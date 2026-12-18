@@ -34,6 +34,8 @@ export function tidyBlocks(root: Element, ctx: Context): void {
   for (const element of [...blocks].reverse()) {
     if (!element.isConnected) continue;
     if (element.hasAttribute('data-latex') || element.hasAttribute('data-callout')) continue;
+    if (element.hasAttribute('data-comment-block')) continue; // Its text is an attribute (PEN-366).
+
     if (ctx.fromPenmoss && (element.localName === 'p' || HEADINGS.has(element.localName))) continue;
     const text = (element.textContent ?? '').replace(/\u00a0/g, ' ').trim();
     if (text || element.querySelector(CONTENT_LEAVES)) continue;

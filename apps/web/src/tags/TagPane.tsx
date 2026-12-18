@@ -10,6 +10,8 @@ import {
   type ReactNode,
 } from 'react';
 import { useNoteList } from '../notes/hooks';
+import { useItemIcon } from '../plugins/item-icons';
+import { IconValue } from '../plugins/ItemIcons';
 import { useStoredCollapse } from '../shell/collapsed';
 import { useShowTag } from '../search/show-tag';
 import { SectionHead } from '../shell/SectionHead';
@@ -81,9 +83,7 @@ export function TagPane({ tools }: { readonly tools?: ReactNode } = {}) {
             data-tip={`Show Notes Tagged #${node.tag}`}
             onClick={() => showTag(node.tag)}
           >
-            <span className="tag-hash" aria-hidden="true">
-              #
-            </span>
+            <TagMark tag={node.tag} />
             {/* A tag is the person's word, as they typed it: never Title Cased (the UI audit). */}
             <span className="tag-label" data-user-text="">
               {node.name}
@@ -262,5 +262,17 @@ export function TagsPageLink({ current }: { readonly current: boolean }) {
     >
       <Icon name="list" size={14} />
     </a>
+  );
+}
+
+/** A tag's mark before its name: the icon set on it (PEN-371), or #. */
+function TagMark({ tag }: { readonly tag: string }) {
+  const icon = useItemIcon('tag', tag);
+  return icon ? (
+    <IconValue value={icon} size={12} className="tag-hash" />
+  ) : (
+    <span className="tag-hash" aria-hidden="true">
+      #
+    </span>
   );
 }

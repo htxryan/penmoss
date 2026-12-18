@@ -31,8 +31,19 @@ import {
 } from './filter-options';
 import type { Source } from '../sources/registry';
 import type { TagSearch } from './show-tag';
+import { useBookmarks } from '../notes/quick-access';
+import {
+  findBookmark,
+  flatBookmarks,
+  MAX_BOOKMARK_NAME,
+  newBookmarkId,
+  type Bookmark,
+  type SavedSearchFilters,
+} from '@penmoss/core/quick-access';
 import { useTrackedDialog } from '../analytics/dialog';
+import { useTypedLength } from '../analytics/typed';
 import { counted, listDate } from '@penmoss/core/words';
+import { KeyChip } from '../notes/KeyChip';
 
 /** This device's words answer each keystroke at once (A111); Enter answers without waiting. */
 const TYPING_MS = 60;
@@ -139,11 +150,61 @@ export function SearchOverlay({
   const tracked = useTrackedDialog('search');
   const list = useNoteList();
   const workspace = useWorkspaceState();
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initial?.query ?? '');
   const mode = APP_SEARCH_MODE;
   const [filters, setFilters] = useState<SearchFilters>(() =>
-    initial ? { ...NO_FILTERS, notebookId: initial.notebookId, tag: initial.tag } : NO_FILTERS,
+    initial
+      ? {
+          ...NO_FILTERS,
+          notebookId: initial.notebookId,
+          tag: initial.tag,
+          folderId: initial.folderId ?? null,
+        }
+      : NO_FILTERS,
   );
+  /** Match Case (PEN-378): words and operator terms as cased. */
+  const [matchCase, setMatchCase] = useState(initial?.matchCase === true);
+  const bookmarks = useBookmarks();
+  const saved = useMemo(
+    () =>
+      flatBookmarks(bookmarks.list).filter(
+        (item): item is Extract<Bookmark, { kind: 'search' }> => item.kind === 'search',
+      ),
+    [bookmarks.list],
+  );
+  /** The search as a bookmark (PEN-370): its words and the filters a saved search keeps. */
+  const asBookmark = (name?: string): Extract<Bookmark, { kind: 'search' }> => {
+    const kept: { -readonly [K in keyof SavedSearchFilters]: SavedSearchFilters[K] } = {};
+    if (filters.notebookId) kept.notebookId = filters.notebookId;
+    if (filters.folderId) kept.folderId = filters.folderId;
+    if (filters.tag) kept.tag = filters.tag;
+    if (matchCase) kept.matchCase = true;
+    return {
+      kind: 'search',
+      id: newBookmarkId('search'),
+      name: name?.trim() || query.trim(),
+      query: query.trim(),
+      ...(Object.keys(kept).length > 0 ? { filters: kept } : {}),
+    };
+  };
+  const savedAs = query.trim() ? findBookmark(bookmarks.list, asBookmark()) : null;
+  const [saveNotice, setSaveNotice] = useState<string | null>(null);
+  /** Save Search asks for a name (Ryan, PEN-378): the query is the name when none is typed. */
+  const [naming, setNaming] = useState(false);
+  const bar = useRef<HTMLDivElement>(null);
+  /** Back to the search field once the name is put away. */
+  const doneNaming = () => {
+    setNaming(false);
+    requestAnimationFrame(() => bar.current?.querySelector('input')?.focus());
+  };
+  const save = (name: string) => {
+    doneNaming();
+    setSaveNotice(
+      bookmarks.add(asBookmark(name))
+        ? 'Saved to Quick Access.'
+        : 'Quick Access is full: remove a bookmark to save this search.',
+    );
+  };
   const [range, setRange] = useState(0);
   /**
    * The latest answer, with the request it answers (searching while that is not the current
@@ -206,11 +267,17 @@ export function SearchOverlay({
   /** No words, but a filter that lists notes on its own. */
   const browsing = !query.trim() && browsable(filters);
   const asking = Boolean(query.trim()) || browsing;
-  const requestKey = JSON.stringify([query, mode, filters]);
+  const requestKey = JSON.stringify([query, mode, filters, matchCase]);
   useEffect(() => {
     if (!query.trim() && !browsable(filters)) return;
     const controller = new AbortController();
-    const request = { input: query, mode, filters, submitted: submitted === requestKey };
+    const request = {
+      input: query,
+      mode,
+      filters,
+      matchCase,
+      submitted: submitted === requestKey,
+    };
     let final = false;
     const show = (outcome: SearchOutcome, done: boolean) => {
       if (controller.signal.aborted || final) return;
@@ -255,7 +322,7 @@ export function SearchOverlay({
     };
     // `changes`: notes changed while Search is open (a note just tagged, one synced in) are
     // found again, so a tag's notes stay whole without a keystroke.
-  }, [service, query, mode, filters, requestKey, submitted, changes]);
+  }, [service, query, mode, filters, matchCase, requestKey, submitted, changes]);
 
   const outcome = asking ? (answer?.outcome ?? null) : null;
   const answered = answer?.key === requestKey;
@@ -281,7 +348,9 @@ export function SearchOverlay({
     optionName: 'result',
   });
   const status = !asking
-    ? 'Type to search every note.'
+    ? saved.length > 0
+      ? 'Type to search every note, or run a saved search.'
+      : 'Type to search every note.'
     : searching && !outcome
       ? 'Searching…'
       : outcome && browsing
@@ -293,8 +362,14 @@ export function SearchOverlay({
           : '';
 
   return (
-    <ModalOverlay testId="search" className="palette search" label="Search" onClose={onClose}>
-      <div className="dlg-search">
+    <ModalOverlay
+      testId="search"
+      className="palette search"
+      label="Search"
+      onClose={onClose}
+      onEscape={onClose}
+    >
+      <div className="dlg-search" ref={bar}>
         <span className="search-icon" aria-hidden="true">
           <Icon name="search" />
         </span>
@@ -303,12 +378,53 @@ export function SearchOverlay({
           picker={picker}
           type="search"
           aria-label="Search notes"
-          placeholder="Search notes…  “phrase”  prefix*"
+          placeholder="Search notes…  “phrase”  path:  tag:  [property]  /regex/"
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setSaveNotice(null);
+          }}
         />
+        <button
+          type="button"
+          className="search-bar-button search-match-case"
+          data-ui="option"
+          aria-pressed={matchCase}
+          aria-label="Match Case"
+          data-tip="Match Case"
+          data-event="search.match-case"
+          data-testid="search-match-case"
+          onClick={() => setMatchCase(!matchCase)}
+        >
+          Aa
+        </button>
+        {query.trim() ? (
+          <button
+            type="button"
+            className="search-bar-button search-save"
+            data-ui="option"
+            aria-pressed={savedAs !== null}
+            data-event="search.save"
+            data-testid="search-save"
+            disabled={!bookmarks.canChange}
+            onClick={() => {
+              if (savedAs) {
+                bookmarks.remove(savedAs.id);
+                setSaveNotice('Removed from Quick Access.');
+              } else {
+                setSaveNotice(null);
+                setNaming(true);
+              }
+            }}
+          >
+            {savedAs ? 'Saved' : 'Save Search…'}
+          </button>
+        ) : null}
         <DialogClose label="Close Search" onClose={onClose} />
       </div>
+      {naming && query.trim() && !savedAs ? (
+        <SaveSearchName query={query.trim()} onSave={save} onCancel={doneNaming} />
+      ) : null}
       <div className="search-controls">
         {sources.length > 1 ? (
           <div className="search-filter">
@@ -422,6 +538,11 @@ export function SearchOverlay({
             {outcome.notice}
           </span>
         ) : null}
+        {saveNotice ? (
+          <span className="search-notice" data-testid="search-save-notice">
+            {saveNotice}
+          </span>
+        ) : null}
         {outcome?.wordsOnly && !outcome.notice ? (
           <span
             className="search-words-only"
@@ -450,7 +571,7 @@ export function SearchOverlay({
             onClick={(event) => choose(hit, tabIntentOf(event))}
           >
             <span className="search-hit-title">
-              {hit.key ? <span className="pm-key-chip">{hit.key}</span> : null}
+              {hit.key ? <KeyChip text={hit.key} /> : null}
               {hit.titleHighlighted ? (
                 <Marked text={hit.titleHighlighted} />
               ) : (
@@ -489,6 +610,41 @@ export function SearchOverlay({
           </div>
         ))}
       </PickerListbox>
+      {!asking && saved.length > 0 ? (
+        <div className="search-saved" data-testid="search-saved">
+          <div className="grp-h">Saved Searches</div>
+          {saved.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className="opt search-saved-item"
+              data-ui="item"
+              data-event="search.saved"
+              data-testid="search-saved-item"
+              onClick={() => {
+                setQuery(item.query);
+                setMatchCase(item.filters?.matchCase === true);
+                setFilters({
+                  ...NO_FILTERS,
+                  notebookId: item.filters?.notebookId ?? null,
+                  folderId: item.filters?.folderId ?? null,
+                  tag: item.filters?.tag ?? null,
+                });
+              }}
+            >
+              <Icon name="search" size={14} />
+              <span className="ot" data-user-text="">
+                {item.name}
+              </span>
+              {item.name !== item.query ? (
+                <span className="os" data-user-text="">
+                  {item.query}
+                </span>
+              ) : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
       {/* The list's empty state, as the palette's (T39 pass 2); the status line counts. */}
       {asking && outcome && !searching && hits.length === 0 ? (
         <p className="dlg-empty" data-testid="search-empty">
@@ -512,5 +668,74 @@ export function SearchOverlay({
         Close
       </div>
     </ModalOverlay>
+  );
+}
+
+/**
+ * Save Search's name (Ryan, PEN-378): the query shows as the field's placeholder, and Save (or
+ * Return) with nothing typed keeps it as the name. Escape puts the field away, not Search.
+ */
+function SaveSearchName({
+  query,
+  onSave,
+  onCancel,
+}: {
+  readonly query: string;
+  readonly onSave: (name: string) => void;
+  readonly onCancel: () => void;
+}) {
+  const [name, setName] = useState('');
+  const tracked = useTrackedDialog('saveSearch');
+  const typed = useTypedLength('saveSearch', 'name', name);
+  const keep = () => {
+    tracked.done();
+    onSave(name);
+  };
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => field.current?.focus(), []);
+  return (
+    <div className="search-name" data-testid="search-name">
+      <input
+        ref={field}
+        className="input search-name-field"
+        aria-label="Search Name"
+        placeholder={query}
+        maxLength={MAX_BOOKMARK_NAME}
+        value={name}
+        data-testid="search-name-field"
+        {...typed}
+        onChange={(event) => setName(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            keep();
+          } else if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            onCancel();
+          }
+        }}
+      />
+      <button
+        type="button"
+        className="btn"
+        data-ui="dismiss"
+        data-event="search.save.cancel"
+        data-testid="search-name-cancel"
+        onClick={onCancel}
+      >
+        Cancel
+      </button>
+      <button
+        type="button"
+        className="btn primary"
+        data-ui="submit"
+        data-event="search.save.confirm"
+        data-testid="search-name-save"
+        onClick={keep}
+      >
+        Save
+      </button>
+    </div>
   );
 }

@@ -96,6 +96,7 @@ describe('Settings → Sidebar (PEN-146)', () => {
     expect(ids()).toEqual([
       'search',
       'tags',
+      'properties',
       'tasks',
       'today',
       'this-week',

@@ -208,6 +208,9 @@ class AnalyticsCatalogue(
                 "fullWidth" to BOOL,
                 "themeMode" to oneOf(THEME_MODES),
                 "tabs" to COUNT,
+                // The Mac's and the web's panes and stacked panes (PEN-368); never on a phone.
+                "panes" to COUNT,
+                "stacked" to COUNT,
             ),
             // PEN-177: session detail, by refs and block positions, never a word.
             "note.open" to mapOf(

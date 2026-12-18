@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
@@ -29,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.trackedClick
+import app.penmoss.analytics.typedLength
 import app.penmoss.ui.common.Button
 import app.penmoss.ui.common.KeyChip
 import app.penmoss.ui.common.LucideAssets
@@ -188,6 +190,7 @@ internal fun HomeShortcutRow(
     onTasks: () -> Unit = {},
     onJournal: () -> Unit = {},
     onCapture: () -> Unit = {},
+    onProperties: () -> Unit = {},
 ) {
     val lucide = rememberLucideIcons()
     @Composable
@@ -201,6 +204,8 @@ internal fun HomeShortcutRow(
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp).testTag("homeShortcuts")) {
         TipIconButton(SettingsIcons.Search, "Search", onClick = trackedClick("home.shortcut.search", onSearch), modifier = Modifier.testTag("homeSearch"))
         if (shortcuts.tags) TipIconButton(SettingsIcons.Tag, "Tags", onClick = trackedClick("home.shortcut.tags", onTags), modifier = Modifier.testTag("homeTagsShortcut"))
+        // Lucide's archive, as the Mac's sidebar draws Properties (PEN-377).
+        if (shortcuts.properties) Lucide("archive", "Properties", "homeProperties", trackedClick("home.shortcut.properties", onProperties))
         if (shortcuts.tasks) TipIconButton(SettingsIcons.Checklist, "Tasks", onClick = trackedClick("home.shortcut.tasks", onTasks), modifier = Modifier.testTag("homeTasksShortcut"))
         if (shortcuts.today) TipIconButton(SettingsIcons.Today, "Today", onClick = trackedClick("home.shortcut.today", onToday), modifier = Modifier.testTag("homeToday"))
         if (shortcuts.thisWeek) TipIconButton(SettingsIcons.Week, "This Week", onClick = trackedClick("home.shortcut.this-week", onThisWeek), modifier = Modifier.testTag("homeThisWeek"))
@@ -208,5 +213,123 @@ internal fun HomeShortcutRow(
         if (shortcuts.graph) TipIconButton(SettingsIcons.Graph, "Graph", onClick = trackedClick("home.shortcut.graph", onGraph), modifier = Modifier.testTag("homeGraph"))
         if (shortcuts.commands) TipIconButton(SettingsIcons.Command, "Commands", onClick = trackedClick("home.shortcut.commands", onCommands), modifier = Modifier.testTag("homeCommands"))
         if (shortcuts.capture) Lucide("zap", "Capture", "homeCapture", trackedClick("home.shortcut.capture", onCapture))
+    }
+}
+
+/** One choice in a Quick Access bookmark's long-press menu (PEN-370). */
+internal data class BookmarkMenuItem(val label: String, val tag: String, val event: String, val action: () -> Unit)
+
+/**
+ * A Quick Access bookmark on Home that is not a note (PEN-370): a folder, a heading, a saved
+ * search, or a group (its bookmarks under it, one step in, unless it is closed). A long press
+ * offers [menu]: Rename…, the groups to move it to, Remove from Quick Access, Move Up and Move Down.
+ */
+@Composable
+internal fun BookmarkRow(
+    row: HomeBookmark,
+    onOpen: () -> Unit,
+    menu: List<BookmarkMenuItem>,
+    modifier: Modifier = Modifier,
+    /** A group's: whether its bookmarks show, and how many it holds. */
+    open: Boolean = true,
+    count: Int = 0,
+) {
+    var showing by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    val lucide = rememberLucideIcons()
+    val bookmark = row.bookmark
+    val group = bookmark is app.penmoss.engine.settings.Bookmark.Group
+    val icon = when (bookmark) {
+        is app.penmoss.engine.settings.Bookmark.Folder -> "folder"
+        is app.penmoss.engine.settings.Bookmark.Heading -> "heading"
+        is app.penmoss.engine.settings.Bookmark.Search -> "search"
+        is app.penmoss.engine.settings.Bookmark.Group -> if (open) "chevron-down" else "chevron-right"
+        is app.penmoss.engine.settings.Bookmark.Note -> "file-text"
+    }
+    val clickId = when (bookmark) {
+        is app.penmoss.engine.settings.Bookmark.Folder -> "sidebar.quick-access.folder"
+        is app.penmoss.engine.settings.Bookmark.Heading -> "sidebar.quick-access.heading"
+        is app.penmoss.engine.settings.Bookmark.Search -> "sidebar.quick-access.search"
+        is app.penmoss.engine.settings.Bookmark.Group -> "sidebar.quick-access.group.toggle"
+        is app.penmoss.engine.settings.Bookmark.Note -> "sidebar.quick-access.note"
+    }
+    Box(modifier) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    role = Role.Button,
+                    onClickLabel = if (group) (if (open) "Close" else "Open") else "Open",
+                    onLongClickLabel = "Quick Access Actions",
+                    onLongClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        showing = true
+                    },
+                    onClick = trackedClick(clickId, onOpen),
+                )
+                .padding(start = if (row.group != null) 40.dp else 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            val glyph = lucide?.icon(icon)
+            if (glyph != null) {
+                androidx.compose.material3.Icon(
+                    LucideAssets.vector(glyph),
+                    contentDescription = null,
+                    modifier = Modifier.padding(end = 12.dp).size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Column(Modifier.weight(1f)) {
+                Text(row.label, style = MaterialTheme.roles.rowLabel, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (row.detail != null) {
+                    Text(
+                        row.detail,
+                        style = MaterialTheme.roles.meta,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("quickAccessDetail"),
+                    )
+                }
+            }
+            if (group) Text(count.toString(), style = MaterialTheme.roles.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        DropdownMenu(expanded = showing, onDismissRequest = { showing = false }) {
+            for (item in menu) {
+                DropdownMenuItem(
+                    text = { Text(item.label) },
+                    onClick = trackedClick(item.event) {
+                        showing = false
+                        item.action()
+                    },
+                    modifier = Modifier.testTag(item.tag),
+                )
+            }
+        }
+    }
+}
+
+/** Rename… for a group or a saved search in Quick Access (PEN-370). */
+@Composable
+internal fun BookmarkRenameDialog(current: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    val tracked = app.penmoss.analytics.rememberTrackedDialog("quickAccessRename")
+    var text by remember { mutableStateOf(current) }
+    val ok = text.isNotBlank()
+    val save = { if (ok) tracked.done { onDismiss(); onSave(text.trim()) }() }
+    app.penmoss.ui.common.PenmossDialog(
+        title = "Rename",
+        onDismiss = onDismiss,
+        clearOfKeyboard = true,
+        confirm = { app.penmoss.ui.common.DialogButton("Save", event = "sidebar.quick-access.rename.save", onClick = save, enabled = ok, modifier = Modifier.testTag("quickAccessRenameSave")) },
+        dismiss = { app.penmoss.ui.common.DialogButton("Cancel", event = "sidebar.quick-access.rename.cancel", onClick = onDismiss) },
+    ) {
+        app.penmoss.ui.common.OutlinedTextField(
+            value = text,
+            onValueChange = { text = it.replace("\n", " ").take(app.penmoss.engine.search.SearchNavCore.MAX_BOOKMARK_NAME) },
+            singleLine = true,
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { save() }),
+            modifier = Modifier.fillMaxWidth().testTag("quickAccessRenameField").typedLength("quickAccessRename", "name", text),
+        )
     }
 }

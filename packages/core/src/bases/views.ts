@@ -228,18 +228,30 @@ export const LAYOUTS = [
   { type: 'table', label: 'Table', icon: 'base' },
   { type: 'kanban', label: 'Board', icon: 'board' },
   { type: 'cards', label: 'Cards', icon: 'cards' },
+  { type: 'list', label: 'List', icon: 'list' },
 ] as const;
 
 export type LayoutType = (typeof LAYOUTS)[number]['type'];
 
-/** Whether Penmoss shows this layout (Obsidian's List and Map, a plugin's, are kept, not shown). */
+/** Whether Penmoss shows this layout itself (a plugin's, Map among them, is drawn by its plugin). */
 export function isShownLayout(type: string): type is LayoutType {
   return LAYOUTS.some((layout) => layout.type === type);
 }
 
-/** A layout's icon; a layout Penmoss doesn't show has a list's. */
-export function layoutIcon(type: string): (typeof LAYOUTS)[number]['icon'] | 'list' {
-  return LAYOUTS.find((layout) => layout.type === type)?.icon ?? 'list';
+/** A layout's icon; a plugin's layout, or one Penmoss doesn't know, has the plugin icon. */
+export function layoutIcon(type: string): (typeof LAYOUTS)[number]['icon'] | 'plugin' {
+  return LAYOUTS.find((layout) => layout.type === type)?.icon ?? 'plugin';
+}
+
+/**
+ * What a plugin's layout may be called (PEN-376): lower case letters, digits and dashes, not one
+ * of Penmoss's own. A `.base` file names it as `type`, as Obsidian names a plugin's view.
+ */
+const PLUGIN_LAYOUT = /^[a-z][a-z0-9-]{1,39}$/;
+
+/** Whether a view of this type can be added: one of Penmoss's layouts, or a plugin's. */
+export function isLayoutType(type: string): boolean {
+  return isShownLayout(type) || PLUGIN_LAYOUT.test(type);
 }
 
 /** Row heights, as the file's `rowHeight` names them. */

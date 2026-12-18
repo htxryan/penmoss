@@ -6,6 +6,7 @@ import { SourceScopeOr } from '../sources/context';
 import { useSourcesRegistry, useSourcesState } from '../sources/hooks';
 import { NoteSourceScope } from '../sources/NoteSourceScope';
 import { TagsPage, type ShowTag } from '../tags/TagsPage';
+import { PropertiesPage } from '../properties/PropertiesPage';
 import { TasksPage } from '../tasks/TasksPage';
 import { TrashView } from '../trash/TrashView';
 import { AppBar } from './AppBar';
@@ -101,6 +102,14 @@ export function ShellPage({
       <>
         <AppBar title="Tags" />
         <TagsPage onShowTag={showTag} />
+      </>
+    );
+  }
+  if (route.name === 'properties') {
+    return (
+      <>
+        <AppBar title="Properties" />
+        <PropertiesPage />
       </>
     );
   }

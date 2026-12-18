@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.penmoss.search.NotebookSearch
+import app.penmoss.search.SearchAnswer
 import app.penmoss.search.SearchRequest
 import app.penmoss.search.SearchResult
 import app.penmoss.search.searchNotebooks
@@ -48,22 +49,22 @@ class SearchNotebooksTest {
     private val both = listOf(personal, work)
 
     private fun search(id: String, name: String, vararg titles: String) =
-        NotebookSearch(id, name) { request -> titles.map { SearchResult("$id-$it", it, "", request.input) } }
+        NotebookSearch(id, name) { request -> SearchAnswer(titles.map { SearchResult("$id-$it", it, "", request.input) }) }
 
     @Test
     fun resultsComeGroupedByNotebookEachNamingIt() = runBlocking {
         val searches = listOf(search("p", "Personal", "Beds", "Seeds"), search("w", "Work", "Plan"))
-        val all = searchNotebooks(searches, SearchRequest("garden"))
+        val all = searchNotebooks(searches, SearchRequest("garden")).results
         assertEquals(listOf("Beds", "Seeds", "Plan"), all.map { it.title })
         assertEquals(listOf("Personal", "Personal", "Work"), all.map { it.notebook })
         assertEquals(listOf("p", "p", "w"), all.map { it.notebookId })
         // One notebook chosen: its results alone, unnamed, as the Mac's.
-        val one = searchNotebooks(searches, SearchRequest("garden"), notebookId = "w")
+        val one = searchNotebooks(searches, SearchRequest("garden"), notebookId = "w").results
         assertEquals(listOf("Plan"), one.map { it.title })
         assertNull(one.single().notebook)
         assertEquals("w", one.single().notebookId)
         // A phone with one notebook: no names.
-        assertEquals(listOf(null, null), searchNotebooks(searches.take(1), SearchRequest("garden")).map { it.notebook })
+        assertEquals(listOf(null, null), searchNotebooks(searches.take(1), SearchRequest("garden")).results.map { it.notebook })
     }
 
     @Test

@@ -12,6 +12,8 @@
     "./workspace": "./src/workspace.ts",
     "./records": "./src/records.ts",
     "./tags": "./src/tags.ts",
+    "./code-blocks": "./src/code-blocks.ts",
+    "./property-bases": "./src/property-bases.ts",
     "./tasks": "./src/tasks.ts",
     "./properties": "./src/properties.ts",
     "./base": "./src/base.ts",
@@ -37,7 +39,9 @@
     "./unsupported": "./src/unsupported.ts",
     "./description": "./src/description.ts",
     "./bundle": "./src/bundle.ts",
-    "./obsidian": "./src/obsidian.ts"
+    "./obsidian": "./src/obsidian.ts",
+    "./templates": "./src/templates.ts",
+    "./note-composer": "./src/note-composer.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",

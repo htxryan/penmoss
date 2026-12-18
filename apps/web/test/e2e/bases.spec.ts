@@ -193,9 +193,12 @@ test('the header is one docked row: the name, the view’s stats, Options and Ne
   // A narrow window: name and stats on the first row, Options and New Note sharing the next.
   await page.setViewportSize({ width: 520, height: 800 });
   await expect(head.getByTestId('base-new-note')).toBeVisible();
+  // The header lays out again after the resize: wait for that rather than read it mid-way.
+  const top = async (testId: string) =>
+    Math.round((await page.getByTestId(testId).boundingBox())?.y ?? -1);
+  await expect.poll(async () => (await top('base-options')) - (await top('base-new-note'))).toBe(0);
   const optionsBox = (await page.getByTestId('base-options').boundingBox())!;
   const newNoteBox = (await page.getByTestId('base-new-note').boundingBox())!;
-  expect(Math.round(optionsBox.y)).toBe(Math.round(newNoteBox.y));
   expect(Math.round(optionsBox.width)).toBe(Math.round(newNoteBox.width));
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(520);
   await page.screenshot({ path: test.info().outputPath('header-narrow.png') });

@@ -1,0 +1,125 @@
+/*
+ * Find and Replace (PEN-360): a bar under the note's top bar, in its colour, one row to find and
+ * one to replace. Its controls fill the row, flush, a hairline between groups (ux-conventions,
+ * Bars); the fields take the room left.
+ */
+.find-bar {
+  /* In the note's column, between its top bar and the text; only the text scrolls. */
+  position: relative;
+  z-index: 2;
+  border-bottom: 1px solid var(--pm-border-soft);
+  background: var(--pm-sidebar);
+}
+
+.find-row {
+  display: flex;
+  align-items: stretch;
+  height: 2.5rem;
+}
+
+.find-row + .find-row {
+  border-top: 1px solid var(--pm-border-soft);
+}
+
+.find-row > .icon-btn,
+.find-row > .menu-anchor > .icon-btn {
+  width: 2.5rem;
+  height: 100%;
+  border-left: 1px solid var(--pm-border-soft);
+}
+
+.find-row > .menu-anchor {
+  display: flex;
+}
+
+.find-row > .find-toggle {
+  border-left: 0;
+  border-right: 1px solid var(--pm-border-soft);
+}
+
+.find-row > .icon-btn[hidden] {
+  display: none;
+}
+
+.find-field {
+  flex: 1;
+  min-width: 4rem;
+  height: 100%;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--pm-fg);
+  font-family: inherit;
+  font-size: var(--pm-text-field);
+  outline: none;
+}
+
+.find-field:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--pm-focus);
+}
+
+.find-field[aria-invalid='true'] {
+  color: var(--pm-danger);
+}
+
+/* With Replace hidden for a note that cannot change, the field starts where the toggle was. */
+.find-replace-row > .find-field {
+  padding-left: calc(2.5rem + 0.75rem);
+}
+
+.find-count {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 0 0.75rem;
+  color: var(--pm-color-meta);
+  font-size: var(--pm-text-meta);
+  white-space: nowrap;
+}
+
+.find-count:empty {
+  padding: 0;
+}
+
+.find-count[data-invalid] {
+  color: var(--pm-danger);
+}
+
+.find-options-on {
+  background: var(--pm-accent-soft);
+  color: var(--pm-accent);
+}
+
+.find-action {
+  flex: none;
+  height: 100%;
+  padding: 0 0.9rem;
+  border: 0;
+  border-left: 1px solid var(--pm-border-soft);
+  border-radius: 0;
+  background: none;
+  color: var(--pm-fg);
+  font-family: inherit;
+  font-size: var(--pm-text-item);
+  cursor: pointer;
+}
+
+.find-action:hover:not(:disabled) {
+  background: var(--pm-hover);
+}
+
+.find-action:disabled {
+  color: var(--pm-muted);
+  cursor: default;
+}
+
+/* The Markdown source's matches (CSS Custom Highlight API): as the editor's. */
+::highlight(pm-find-source) {
+  background-color: color-mix(in srgb, var(--pm-search-match) 40%, transparent);
+}
+
+::highlight(pm-find-source-current) {
+  background-color: var(--pm-search-match);
+  color: var(--pm-fg);
+}

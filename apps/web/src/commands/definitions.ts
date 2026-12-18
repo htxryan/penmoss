@@ -23,7 +23,9 @@ export type CommandArea =
   | 'Appearance'
   | 'Sync'
   // PEN-140: the main window's note tabs.
-  | 'Tabs';
+  | 'Tabs'
+  // Plugin API 2 (PEN-364, PEN-361): plugins' editor actions.
+  | 'Plugins';
 
 /**
  * Where a command's keys act. `editor`: only while the note body has focus.
@@ -95,10 +97,15 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   // T49 (D41, A797): a bug report or feature request to the Penmoss board. No default keys.
   global('app.sendFeedback', 'Send Feedback', 'General'),
   global('app.home', 'Close the Note', 'Navigation'),
+  // PEN-372: the Homepage, this device's chosen note (Settings → Note → On Launch). No keys.
+  global('app.homepage', 'Go to Homepage', 'Navigation'),
+  // PEN-373: a note at random from the open note's notebook. No default keys, as in Obsidian.
+  global('note.random', 'Open Random Note', 'Navigation'),
   // T41 (A508): the sidebar down to an icon rail. Mod+\\, as Notion's sidebar key.
   global('app.toggleSidebar', 'Collapse or Expand the Sidebar', 'Navigation', ['Mod+\\']),
-  // T17. Around the open note when there is one.
-  global('app.graph', 'Graph', 'Navigation', ['Mod+Shift+G']),
+  // T17. Around the open note when there is one. ⌥⌘G on Apple platforms since PEN-360 gave ⇧⌘G
+  // to Find Previous, as every Mac app has it; Ctrl+Shift+G elsewhere.
+  global('app.graph', 'Graph', 'Navigation', [applePlatformOr('Mod+Alt+G', 'Mod+Shift+G')]),
   // ⌘⌥ on Apple platforms; elsewhere Ctrl+Alt is AltGr, which types on many layouts (Polish ń
   // is AltGr+N), so those defaults drop Ctrl: Alt+N, Alt+Shift+N, Alt+Shift+H, Alt+W (A90).
   global('note.new', 'New Note', 'Note', [applePlatformOr('Mod+Alt+N', 'Alt+N')]),
@@ -106,12 +113,30 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   global('base.new', 'New Base', 'Note'),
   // PEN-297: a page (Pages, a plugin shipped with the app) in the folder New Note would use.
   global('page.new', 'New Page…', 'Note'),
+  // PEN-363: a note from a template of the notebook's Templates folder, in that folder; and a
+  // template put in at the caret of the open note. No default keys.
+  global('note.newFromTemplate', 'New Note from Template…', 'Note'),
+  global('note.insertTemplate', 'Insert Template…', 'Note'),
+  // PEN-373, Note Composer: the selection (or the heading's section) to a note of its own, and the
+  // open note into another. No default keys.
+  global('note.extract', 'Extract to New Note…', 'Note'),
+  global('note.merge', 'Merge into Note…', 'Note'),
   // T30. To today's note under ## Captures, or a new note in Inbox. The Mac app also has a
   // system-wide hotkey for its capture window (A226).
   global('app.capture', 'Quick Capture…', 'Note', ['Mod+Shift+K']),
   // PEN-208 T5 (A1759): a vault's notes into a folder named after it.
   global('app.importObsidian', 'Import Obsidian Vault…', 'Note'),
   global('note.toggleSource', 'Toggle Markdown Source', 'Note', ['Mod+Shift+M']),
+  // PEN-360: Find and Replace in the open note. ⌘F is a command's own default, so A90 lets it
+  // be one; outside a note nothing answers it and the browser's find runs. ⌘⌥F as in Obsidian,
+  // Ctrl+H elsewhere; ⌘G as every Mac app (F3 elsewhere). Find Previous is ⇧⌘G, as every Mac
+  // app (Graph moved to ⌥⌘G); Shift+F3 elsewhere. Shift+Enter in the bar steps back too.
+  global('note.find', 'Find in Note', 'Note', ['Mod+F']),
+  global('note.findReplace', 'Find and Replace', 'Note', [applePlatformOr('Mod+Alt+F', 'Mod+H')]),
+  global('note.findNext', 'Find Next', 'Note', [applePlatformOr('Mod+G', 'F3')]),
+  global('note.findPrevious', 'Find Previous', 'Note', [
+    applePlatformOr('Mod+Shift+G', 'Shift+F3'),
+  ]),
   global('note.delete', 'Move to Trash', 'Note'),
   // T39. A note into another folder without dragging it (keyboard, phone); no default key.
   global('note.move', 'Move to Folder…', 'Note'),
@@ -129,8 +154,11 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   global('note.backlinks', 'Show or Hide the Note’s Metadata', 'Note', [
     applePlatformOr('Mod+Alt+Shift+I', 'Alt+Shift+I'),
   ]),
-  // PEN-311 item 14: Backlinks, a tab of their own beside Metadata. No default keys.
-  global('note.backlinksPanel', 'Show or Hide the Note’s Backlinks', 'Navigation'),
+  // PEN-311 item 14: Backlinks, a tab of their own beside Metadata; Links since PEN-373, with
+  // Outgoing Links under them. The id is kept, so bindings made for it still work. No default keys.
+  global('note.backlinksPanel', 'Show or Hide the Note’s Links', 'Navigation'),
+  // PEN-362: the note's footnotes, a tab after Links. No default keys.
+  global('note.footnotesPanel', 'Show or Hide the Note’s Footnotes', 'Navigation'),
   // T48 (A770): the note's comment threads, beside the note where the Info panel goes. ⌘⌥⇧A,
   // as Google Docs' discussion threads (A951: ⌘⌥⇧C is Copy as Rich Text's in the note's body);
   // Alt+Shift+C elsewhere (A90). A new thread on the selection is the editor's Comment.
@@ -144,6 +172,8 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   global('app.trash', 'Trash', 'Navigation'),
   // PEN-68: every tag, with what each means. No default keys.
   global('app.tags', 'Tags', 'Navigation'),
+  // PEN-377: every property, with its type, notes and options. No default keys.
+  global('app.properties', 'Properties', 'Navigation'),
   global('app.tasks', 'Tasks', 'Navigation'),
   // T45 (A710): the open note in a window of its own (a popup on the web). ⌘⌥O (Alt+O elsewhere,
   // A90): free in the app, the browsers and macOS.
@@ -155,6 +185,10 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   // T51 (A946): the open note in Quick Access (the menu bar icon, the sidebar, Android's Home),
   // or out of it. No default keys.
   global('note.pinQuickAccess', 'Pin or Unpin from Quick Access', 'Note'),
+  // PEN-370: the heading the caret is under, as a Quick Access bookmark.
+  global('note.bookmarkHeading', 'Add Heading to Quick Access', 'Note'),
+  // PEN-372: the open note (a base, a page) as this device's Homepage. No default keys.
+  global('note.setHomepage', 'Set as Homepage', 'Note'),
   // T45. Back and Forward in a note window: ⌘[ and ⌘] in the Mac app; in a browser its own
   // keys (the same ones) go back and forward, and the commands leave the keys to it.
   global('window.back', 'Back', 'Navigation', [applePlatformOr('Mod+[', 'Alt+Left')]),
@@ -186,6 +220,8 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   global('journal.week', 'The Week of This Daily Note', 'Daily notes'),
   global('journal.calendar', 'Show the Calendar', 'Daily notes'),
   global('journal.settings', 'Time Zone and Templates', 'Daily notes'),
+  // PEN-363: Settings → Templates, the notebooks' Templates folders. No default keys.
+  global('app.templates', 'Templates Settings', 'General'),
   global('note.addTag', 'Add a Tag to This Note', 'Tags'),
   global('folder.new', 'New Folder', 'Folders', [
     applePlatformOr('Mod+Alt+Shift+N', 'Alt+Shift+N'),
@@ -240,6 +276,18 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   global('tab.duplicate', 'Duplicate Tab', 'Tabs'),
   global('tab.moveToWindow', 'Move Tab to New Window', 'Tabs'),
   global('tab.all', 'Show All Tabs', 'Tabs'),
+  // PEN-368: panes in the main window, each with its own tabs. No default keys (⌘\\, VS Code's
+  // split, is Collapse the Sidebar); the View menu, a tab's menu and the palette have them.
+  global('pane.splitRight', 'Split Right', 'Tabs'),
+  global('pane.splitDown', 'Split Down', 'Tabs'),
+  global('pane.focusNext', 'Focus Next Pane', 'Tabs'),
+  global('pane.focusPrevious', 'Focus Previous Pane', 'Tabs'),
+  global('pane.moveTab', 'Move Tab to Next Pane', 'Tabs'),
+  global('pane.stack', 'Stack or Unstack Tabs', 'Tabs'),
+  global('pane.close', 'Close Pane', 'Tabs'),
+  // PEN-374: named layouts of panes and tabs, kept on this device.
+  global('workspace.open', 'Workspaces…', 'Tabs'),
+  global('workspace.save', 'Save Workspace…', 'Tabs'),
   global('note.fullWidth', 'Toggle Full-Width Notes', 'Note', [
     applePlatformOr('Mod+Alt+Shift+W', 'Alt+Shift+W'),
   ]),

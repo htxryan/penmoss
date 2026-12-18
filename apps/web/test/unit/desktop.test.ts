@@ -110,7 +110,14 @@ describe('menus from the command registry (T29, A222)', () => {
     ]);
     const edit = menus.find((menu) => menu.label === 'Edit')!;
     expect(edit.groups[0]!.map((item) => item.id)).toEqual(['editor.undo', 'editor.redo']);
-    expect(edit.groups.at(-1)!.map((item) => item.id)).toEqual(['app.search']);
+    // Search, then Find and Replace in the open note (PEN-360).
+    expect(edit.groups.at(-1)!.map((item) => item.id)).toEqual([
+      'app.search',
+      'note.find',
+      'note.findReplace',
+      'note.findNext',
+      'note.findPrevious',
+    ]);
     expect(menus[0]!.groups.flat().map((item) => item.id)).toEqual([
       'app.settings',
       'app.checkForUpdates',

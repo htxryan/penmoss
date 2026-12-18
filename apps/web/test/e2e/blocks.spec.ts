@@ -215,13 +215,23 @@ const recordAllLoads = (page: Page) =>
     });
   });
 
+/** Mermaid's plugin frame (PEN-389), where its diagrams are drawn. */
+const mermaidFrame = (page: Page) =>
+  page.locator('iframe[data-testid="plugin-service-frame"][data-plugin="app.penmoss.mermaid"]');
+
 const rendererLoads = async (page: Page) => {
   const { full, names } = await page.evaluate(() => ({
     full: document.documentElement.dataset['resourceBufferFull'] === 'true',
     names: performance
       .getEntriesByType('resource')
       .map((entry) => entry.name)
-      .filter((name) => /katex|mermaid/i.test(name) && !name.includes('/packages/editor/src/')),
+      .filter(
+        (name) =>
+          /katex|mermaid/i.test(name) &&
+          !name.includes('/packages/editor/src/') &&
+          // The plugin's manifest, read with the app's own plugins, isn't Mermaid itself.
+          !name.includes('penmoss-plugin.json'),
+      ),
   }));
   expect(full, 'the Resource Timing buffer filled up, so loads went unrecorded').toBe(false);
   return names;
@@ -235,8 +245,10 @@ async function writeDiagramsAndMath(page: Page) {
   await page.keyboard.type('graph TD\n  A[Write] --> B{Render?}\n  B -->|yes| C[Diagram]');
   const diagram = editor.locator('.pm-code-block[data-language="mermaid"]');
   await expect(diagram).toHaveAttribute('data-mode', 'edit');
-  await expect(diagram.locator('.pm-diagram-output svg')).toBeVisible({ timeout: 15_000 });
-  await expect(diagram.locator('.pm-diagram-output svg')).toContainText('Diagram');
+  // Mermaid draws in its plugin's frame (PEN-389); the note shows the picture it sends.
+  const picture = diagram.locator('.pm-diagram-output img.pm-diagram-picture');
+  await expect(picture).toBeVisible({ timeout: 15_000 });
+  expect(decodeURIComponent((await picture.getAttribute('src')) ?? '')).toContain('Diagram');
   await diagram.getByRole('button', { name: 'Preview Diagram' }).click();
   await expect(diagram).toHaveAttribute('data-mode', 'preview');
   await expect(diagram.locator('pre')).toBeHidden();
@@ -271,6 +283,9 @@ async function writeDiagramsAndMath(page: Page) {
 }
 
 test('T12: Mermaid and KaTeX load only for notes that need them, and render', async ({ page }) => {
+  // Two notes, and Mermaid's plugin frame loading hundreds of unbundled dev-server modules: about
+  // 26 s on an idle Mac, so the default 30 s ran out whenever other builds shared it (PEN-389).
+  test.setTimeout(60_000);
   const errors = collectErrors(page);
   // The dev server loads every module as its own resource, and Mermaid alone is hundreds:
   // past Chrome's default buffer of 250 entries, later loads (KaTeX) would go unrecorded.
@@ -284,6 +299,7 @@ test('T12: Mermaid and KaTeX load only for notes that need them, and render', as
   await page.keyboard.type('const cost = "$5";');
   await expect(body(page).locator('.hljs-string')).toBeVisible();
   expect(await rendererLoads(page)).toEqual([]);
+  await expect(mermaidFrame(page)).toHaveCount(0);
 
   await page.reload();
   await expect(body(page)).toContainText('const cost');
@@ -291,7 +307,8 @@ test('T12: Mermaid and KaTeX load only for notes that need them, and render', as
   await writeDiagramsAndMath(page);
   const loads = await rendererLoads(page);
   expect(loads.some((name) => /katex/i.test(name))).toBe(true);
-  expect(loads.some((name) => /mermaid/i.test(name))).toBe(true);
+  // Mermaid loads in its plugin's own frame, started by the first diagram.
+  await expect(mermaidFrame(page)).toHaveCount(1);
 
   await noteAction(page, 'toggle-markdown');
   const source = page.getByTestId('note-markdown');
@@ -345,14 +362,8 @@ test('T12: the production build renders diagrams, formulas and code under the ap
         ),
       )
       .toBe(true);
-    // Mermaid loaded when the diagram first needed it (A23).
-    expect(
-      await page.evaluate(() =>
-        performance
-          .getEntriesByType('resource')
-          .some((entry) => /\/mermaid\.core-[^/]+\.js$/.test(entry.name)),
-      ),
-    ).toBe(true);
+    // Mermaid loaded when the diagram first needed it (A23), in its plugin's frame (PEN-389).
+    await expect(mermaidFrame(page)).toHaveCount(1);
     expect(
       await page.evaluate(() => (window as unknown as { cspViolations: string[] }).cspViolations),
     ).toEqual([]);
@@ -387,18 +398,16 @@ test('T12: diagram text cannot run script, follow a link or lower the security l
   );
   const diagram = body(page).locator('.pm-code-block[data-language="mermaid"]');
   const output = diagram.locator('.pm-diagram-output');
-  await expect(output.locator('svg')).toBeVisible({ timeout: 15_000 });
-  await expect(output.locator('svg')).toContainText('Link');
-  expect(await output.locator('[onerror], [onclick]').count()).toBe(0);
-  expect(
-    await output.evaluate((element) =>
-      [...element.querySelectorAll('a')].map(
-        (link) => link.getAttribute('href') ?? link.getAttribute('xlink:href') ?? '',
-      ),
-    ),
-  ).not.toContainEqual(expect.stringMatching(/^javascript:/i));
-  await output.getByText('Link', { exact: true }).click();
-  await output.getByText('Label', { exact: true }).click();
+  // The diagram comes from Mermaid's sandboxed plugin frame (PEN-389) as a picture: an <img>
+  // runs no script and follows no link, whatever its SVG says.
+  const picture = output.locator('img.pm-diagram-picture');
+  await expect(picture).toBeVisible({ timeout: 15_000 });
+  const svg = decodeURIComponent((await picture.getAttribute('src')) ?? '');
+  expect(svg).toContain('Link');
+  expect(svg).not.toMatch(/javascript:/i);
+  expect(svg).not.toMatch(/\son(error|click)=/i);
+  expect(await output.locator('svg, a, [onerror], [onclick]').count()).toBe(0);
+  await picture.click();
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => (window as { pwned?: unknown }).pwned)).toBeUndefined();
   await expect(page).toHaveURL(ULID);
@@ -415,7 +424,9 @@ test('T11/T12: hidden diagram source and folded toggle bodies take no stray edit
   await page.keyboard.press('Enter');
   await page.keyboard.type('graph TD\n  A --> B');
   const diagram = body(page).locator('.pm-code-block[data-language="mermaid"]');
-  await expect(diagram.locator('.pm-diagram-output svg')).toBeVisible({ timeout: 15_000 });
+  await expect(diagram.locator('.pm-diagram-output img.pm-diagram-picture')).toBeVisible({
+    timeout: 15_000,
+  });
   // ArrowDown at the end of the source leaves the block for a new paragraph.
   await page.keyboard.press('ArrowDown');
   await page.keyboard.type('After');

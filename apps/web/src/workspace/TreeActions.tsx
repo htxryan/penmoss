@@ -196,6 +196,7 @@ export function TreeActions({
               })
             }
             onNewFolder={() => chooseNew(startNewFolder)}
+            folderId={null}
           />
         </ContextMenu>
       ) : null}

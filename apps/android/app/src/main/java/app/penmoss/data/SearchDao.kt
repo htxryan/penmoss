@@ -28,6 +28,18 @@ interface SearchDao {
     @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.IGNORE)
     suspend fun addTags(tags: List<NoteTagEntity>)
 
+    /** Listed notes' `aliases` properties that pass Search's filters (PEN-365). */
+    @RawQuery
+    suspend fun aliasRows(query: SupportSQLiteQuery): List<AliasRow>
+
+    /** The same, as it changes: `[[` completion's aliases (PEN-365). */
+    @Query(
+        "SELECT p.noteId AS noteId, p.value AS value, n.title AS title, n.updatedAt AS updatedAt FROM note_properties p " +
+            "JOIN notes n ON n.id = p.noteId WHERE p.name = 'aliases' AND n.deleted = 0 AND n.gone = 0 AND n.kind != 'base' " +
+            "ORDER BY n.updatedAt DESC",
+    )
+    fun observeAliasRows(): Flow<List<AliasRow>>
+
     /** A note's properties as `/sync/changes` last said (B5), in the note's order. */
     @Query("SELECT * FROM note_properties WHERE noteId = :noteId ORDER BY position")
     suspend fun propertiesOf(noteId: String): List<NotePropertyEntity>

@@ -196,6 +196,7 @@ export class EditorHost extends HostNoteActions {
         this.toggleSymbol(message.noteId, message.index);
         return;
       case 'directory':
+        this.baseDirectory = message.bases ?? [];
         this.setDirectory(message.notes);
         return;
       case 'create':
@@ -242,6 +243,21 @@ export class EditorHost extends HostNoteActions {
       case 'blocks':
         this.blocks(message.noteId, message.purpose, message.query);
         return;
+      case 'find':
+      case 'findStep':
+      case 'findReplace':
+      case 'findClose':
+        this.finder.handle(message);
+        return;
+      case 'insertTemplate':
+      case 'templateAnswers':
+      case 'extract':
+      case 'extractTo':
+      case 'outgoing':
+      case 'linkMention':
+      case 'createLinked':
+        this.composer.handle(message);
+        return;
       case 'insert':
         this.insertBlock(message.noteId, message.item);
         return;
@@ -250,6 +266,9 @@ export class EditorHost extends HostNoteActions {
         return;
       case 'block':
         this.blockAction(message.noteId, message.action);
+        return;
+      case 'pluginAction':
+        this.pluginAction(message.noteId, message.plugin, message.action);
         return;
       case 'folds':
         this.folds = { noteId: message.noteId, folds: { ...message.folds } };
@@ -278,8 +297,20 @@ export class EditorHost extends HostNoteActions {
       case 'noteChanged':
         this.linked.changed(message.noteId);
         return;
+      case 'baseEmbed':
+        this.bases.received(message);
+        return;
+      case 'basesChanged':
+        this.bases.changed();
+        return;
+      case 'baseLayoutFailed':
+        this.bases.layoutFailed(message.id, message.why);
+        return;
       case 'showHeading':
         this.showHeading(message.noteId, message.heading);
+        return;
+      case 'showFootnote':
+        this.showFootnote(message.noteId, message.index);
         return;
       case 'commentDraft':
       case 'commentCreate':

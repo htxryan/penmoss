@@ -14,10 +14,16 @@ import {
   findProperty,
   isShownLayout,
   laneKind,
+  layoutState,
+  optionProperties,
+  queryJson,
+  withColumns,
+  withSetting,
+  withView,
   laneValue,
   propertyLabel,
 } from '@penmoss/core/bases';
-import { MAX_QUICK_ACCESS } from '@penmoss/core/quick-access';
+import { MAX_BOOKMARKS } from '@penmoss/core/quick-access';
 import {
   type PropertyType,
   type PropertyValue,
@@ -42,7 +48,7 @@ import { Icon } from '@penmoss/ui/icons';
 import type * as Y from '@y/y';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useCommand, useCommands } from '../commands/hooks';
+import { useCommand, useCommandShown, useCommands } from '../commands/hooks';
 import { EditOptionsDialog } from '../notes/EditOptions';
 import { COPIED_AGENT_REFERENCE, useCopyAgentReference } from '../notes/agent-reference';
 import { useOpenInBrowser } from '../notes/open-in-browser';
@@ -68,7 +74,10 @@ import { BoardView } from './BoardView';
 import { BulkBar } from './BulkBar';
 import { CardsView } from './CardsView';
 import { useBaseSelection } from './selection';
-import { type BuilderContext, useOpenBase } from './model';
+import { ListView } from './ListView';
+import { PluginLayoutView } from './PluginLayoutView';
+import { usePluginRegistry } from '../plugins/use-plugins';
+import { type BuilderContext, saveView, useOpenBase } from './model';
 import { fillNewNote } from './new-note';
 import { BasePopover, PopRow } from './Popover';
 import { useBaseFiles, useBaseQuery } from './query';
@@ -83,12 +92,10 @@ import {
   SortPanel,
   type Tool,
 } from './Tools';
+import { shownViews } from './shown-views';
 import { ViewTabs } from './ViewTabs';
 import { ViewSettings } from './ViewSettings';
 import './base.css';
-
-/** The view each base showed last in this window, so coming back keeps it. */
-const shownViews = new Map<string, string>();
 
 export function BaseRoute({ id }: { readonly id: string }) {
   const { open, title, base } = useOpenBase(id);
@@ -195,6 +202,34 @@ function BasePage({
   }, [result]);
   const selection = useBaseSelection(orderedIds, `${id}:${view?.name ?? ''}`);
 
+  // A plugin's layout (PEN-376): its rows carry what its Property options name, too.
+  const registry = usePluginRegistry();
+  const plugged =
+    view && !isShownLayout(view.type) ? registry.baseViews().get(view.type) : undefined;
+  const layoutView = useMemo(
+    () =>
+      plugged?.on && view ? withColumns(view, optionProperties(view, plugged.view.options)) : null,
+    [plugged, view],
+  );
+  const layoutBase = useMemo(
+    () => (layoutView ? withView(base, layoutView) : null),
+    [base, layoutView],
+  );
+  const layoutResult = useBaseQuery(layoutBase, layoutView?.id, self, files);
+  const shownLayout = useMemo(
+    () =>
+      layoutResult && view
+        ? layoutState(
+            queryJson(layoutResult),
+            view,
+            (noteId) => displayTitle(titles.get(noteId) ?? ''),
+            { id, title: displayTitle(title) },
+            { embedded: false, readOnly: false },
+          )
+        : null,
+    [layoutResult, view, titles, id, title],
+  );
+
   const saveCell = (noteId: string, name: string, value: PropertyValue, type: PropertyType) => {
     if (isChoiceType(type)) workspace.addPropertyOptions(name, optionValuesOf(value));
     notes
@@ -211,6 +246,10 @@ function BasePage({
   };
 
   const tabs = useTabs();
+  const openRow = (noteId: string, where: 'here' | 'tab') => {
+    if (where === 'tab' && tabs) tabs.open(notePath(noteId), false);
+    else navigate(notePath(noteId));
+  };
   const newNote = (
     extra: Readonly<Record<string, PropertyValue>> = {},
     folder?: { readonly id: string | null; readonly name: string },
@@ -312,7 +351,7 @@ function BasePage({
     () => {
       if (!quickAccess.toggle(id)) {
         showToast({
-          text: `Quick Access is full: it holds ${MAX_QUICK_ACCESS} notes. Unpin one to pin this base.`,
+          text: `Quick Access is full: it holds ${MAX_BOOKMARKS} bookmarks. Remove one to pin this base.`,
           tone: 'error',
         });
       }
@@ -324,6 +363,8 @@ function BasePage({
 
   const commands = useCommands();
   const runCommand = (command: string) => commands.run(command);
+  // Set as Homepage while the Homepage plugin is on (PEN-389).
+  const homepageShown = useCommandShown('note.setHomepage');
   const stripEnd = useStripEnd();
   const phone = useNarrowWindow();
   const pinned = quickAccess.ids.includes(id);
@@ -385,6 +426,15 @@ function BasePage({
         >
           {pinned ? 'Unpin from Quick Access' : 'Pin to Quick Access'}
         </MenuItem>
+        {homepageShown ? (
+          <MenuItem
+            icon="home"
+            data-command="note.setHomepage"
+            onClick={() => runCommand('note.setHomepage')}
+          >
+            Set as Homepage
+          </MenuItem>
+        ) : null}
         <MenuItem
           icon="windowNew"
           data-command="note.openInNewWindow"
@@ -541,6 +591,7 @@ function BasePage({
               doc={doc}
               view={view}
               properties={properties}
+              layout={plugged?.on ? plugged.view : undefined}
               onClose={() => setTool(null)}
             />
           ) : null}
@@ -558,11 +609,28 @@ function BasePage({
             onClose={() => setTool(null)}
           />
         ) : null}
-        {!isShownLayout(view.type) ? (
+        {plugged?.on && shownLayout ? (
+          <div className="bx-body bx-layoutbody" data-testid="base-layout">
+            <PluginLayoutView
+              plugin={plugged.plugin}
+              layout={plugged.view}
+              state={shownLayout}
+              onOpenNote={openRow}
+              onSettings={(settings) => {
+                let next = view;
+                for (const [key, value] of Object.entries(settings)) {
+                  next = withSetting(next, key, value === null ? undefined : value);
+                }
+                saveView(doc, next);
+              }}
+            />
+          </div>
+        ) : !isShownLayout(view.type) ? (
           <div className="bx-body">
             <p className="bx-empty t-help" data-testid="base-not-shown">
-              Penmoss doesn’t show this layout yet. It stays in the base’s file as it was, so
-              Obsidian still shows it.
+              {plugged
+                ? `Turn on ${plugged.plugin.manifest.name} in Settings → Plugins to show this view.`
+                : 'Penmoss doesn’t show this layout yet. It stays in the base’s file as it was, so Obsidian still shows it.'}
             </p>
           </div>
         ) : result && view.type === 'table' ? (
@@ -597,6 +665,15 @@ function BasePage({
             }}
             onChooseLanes={() => setTool('view')}
             selection={selection}
+          />
+        ) : result && view.type === 'list' ? (
+          <ListView
+            base={base}
+            view={view}
+            result={result}
+            properties={properties}
+            schema={schema}
+            titleOf={titleOf}
           />
         ) : result && view.type === 'cards' ? (
           <CardsView

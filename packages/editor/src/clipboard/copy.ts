@@ -6,13 +6,7 @@
  * text (no markdown syntax). With nothing selected, the explicit commands
  * copy the whole note.
  */
-import {
-  DOMSerializer,
-  Slice,
-  type Fragment,
-  type Node as PMNode,
-  type Schema,
-} from '@tiptap/pm/model';
+import { DOMSerializer, Fragment, Slice, type Node as PMNode, type Schema } from '@tiptap/pm/model';
 import type { EditorState } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { PENMOSS_MARKER } from './sanitize';
@@ -61,6 +55,34 @@ export function clipboardSerializer(schema: Schema): DOMSerializer {
     };
   }
   if (schema.nodes['table']) nodes['table'] = () => ['table', ['tbody', 0]];
+  // Hidden comments (PEN-366) carry their text in an attribute only, so a rich-text app shows
+  // nothing of them and another note reads them back.
+  if (schema.nodes['hiddenComment']) {
+    nodes['hiddenComment'] = (node: PMNode) => [
+      'span',
+      { 'data-hidden-comment': '', 'data-text': node.attrs['text'] as string },
+    ];
+  }
+  if (schema.nodes['commentBlock']) {
+    nodes['commentBlock'] = (node: PMNode) => [
+      'div',
+      { 'data-comment-block': '', 'data-text': node.textContent },
+    ];
+  }
+  // Footnotes (PEN-362) read as superscript: a reference its label, rather than `[^1]`, and an
+  // inline one its text, rather than `^[…]`.
+  if (schema.nodes['inlineFootnote']) {
+    nodes['inlineFootnote'] = (node: PMNode) => {
+      const markdown = node.attrs['markdown'] as string;
+      return ['sup', { 'data-inline-footnote': '', 'data-markdown': markdown }, markdown];
+    };
+  }
+  if (schema.nodes['footnoteReference']) {
+    nodes['footnoteReference'] = (node: PMNode) => {
+      const label = node.attrs['label'] as string;
+      return ['sup', { 'data-footnote-ref': '', 'data-label': label }, label];
+    };
+  }
   return new DOMSerializer(nodes, base.marks);
 }
 
@@ -89,9 +111,26 @@ export function selectionSlice(state: EditorState): Slice {
   return content === slice.content ? slice : new Slice(content, slice.openStart, slice.openEnd);
 }
 
+/** `fragment` without its block comments (PEN-366), which rich text leaves out. */
+function withoutCommentBlocks(fragment: Fragment): Fragment {
+  const kept: PMNode[] = [];
+  let changed = false;
+  fragment.forEach((node) => {
+    if (node.type.name === 'commentBlock') {
+      changed = true;
+      return;
+    }
+    const content = node.isLeaf ? node.content : withoutCommentBlocks(node.content);
+    if (content !== node.content) changed = true;
+    kept.push(content === node.content ? node : node.copy(content));
+  });
+  return changed ? Fragment.fromArray(kept) : fragment;
+}
+
 /** Readable plain text for a slice: block text separated by blank lines, no markup. */
 function plainText(slice: Slice): string {
-  return slice.content.textBetween(0, slice.content.size, '\n\n', leafText).replace(/\s+$/, '');
+  const content = withoutCommentBlocks(slice.content);
+  return content.textBetween(0, content.size, '\n\n', leafText).replace(/\s+$/, '');
 }
 
 /**

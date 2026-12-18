@@ -61,6 +61,7 @@ import { PropertyCell, TextCell } from './cells';
 import { type BuilderContext, kindOf, saveView, useWindowMenu } from './model';
 import { BasePopover } from './Popover';
 import type { BaseSelection } from './selection';
+import { KeyChip } from '../notes/KeyChip';
 
 const GROUP_HEIGHT = 32;
 const OVERSCAN = 12;
@@ -315,7 +316,7 @@ export function TableView({
     const hasKeyColumn = columns.some((each) => each.id === 'file.key');
     if (column.id === 'file.key') {
       const text = displayText(value);
-      return text ? <span className="pm-key-chip">{text}</span> : null;
+      return text ? <KeyChip text={text} /> : null;
     }
     if (column.id === 'file.name' || column.id === 'file.basename') {
       return (
@@ -328,9 +329,7 @@ export function TableView({
           onClick={linkHandler(notePath(row.file.id))}
         >
           <Icon name="file" size={14} />
-          {row.file.key && !hasKeyColumn ? (
-            <span className="pm-key-chip">{row.file.key}</span>
-          ) : null}
+          {row.file.key && !hasKeyColumn ? <KeyChip text={row.file.key} /> : null}
           <span data-user-text="">{titleOf(row.file.id)}</span>
         </a>
       );

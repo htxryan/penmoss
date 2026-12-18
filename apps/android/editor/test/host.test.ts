@@ -119,6 +119,7 @@ describe('EditorHost', () => {
         ai: 'inherit',
         descriptionAsks: false,
         properties: [],
+        footnotes: [],
       },
       // And its comment threads (T48), none here.
       { v: 1, type: 'comments', noteId: NOTE, open: 0, active: null, threads: [] },
@@ -292,6 +293,39 @@ describe('EditorHost', () => {
     // The caret is on the middle line, after the link.
     expect(selection.from).toBeGreaterThan(middle);
     expect(selection.from).toBeLessThan(middle + doc.child(1).nodeSize);
+  });
+
+  it('offers a note by its alias and links to its title, showing the alias (PEN-365)', () => {
+    const { host, editor } = threeLines();
+    host.handle({
+      v: 1,
+      type: 'directory',
+      notes: [{ id: 'n2', title: 'Garden plan', aliases: ['Veg patch'] }],
+    });
+    typeInto(editor, '[[veg');
+    tapOption('Veg patch');
+    const link = JSON.stringify(editor.state.doc.child(1).toJSON());
+    expect(link).toContain('"noteId":"n2"');
+    expect(link).toContain('"target":"Garden plan"');
+    expect(link).toContain('"alias":"Veg patch"');
+  });
+
+  it('offers bases after ![[, by path where two share a name, as the web does (PEN-375 B7)', () => {
+    const { host, editor } = threeLines();
+    host.handle({
+      v: 1,
+      type: 'directory',
+      notes: [{ id: 'n2', title: 'Garden plan' }],
+      bases: [
+        { id: '01JD2Z7Q8R4T6Y8W0E2R4T6YB4', title: 'Books' },
+        { id: '01JD2Z7Q8R4T6Y8W0E2R4T6YB5', title: 'Reading', path: 'Home/Shelf' },
+        { id: '01JD2Z7Q8R4T6Y8W0E2R4T6YB6', title: 'Reading', path: 'Work' },
+      ],
+    });
+    typeInto(editor, '![[read');
+    expect(document.body.textContent).toContain('Shelf');
+    tapOption('Reading');
+    expect(JSON.stringify(editor.state.doc.child(1).toJSON())).toContain('Home/Shelf/Reading.base');
   });
 
   it('leaves a read-only note alone when tapped below its text', () => {

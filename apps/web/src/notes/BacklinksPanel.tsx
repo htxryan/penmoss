@@ -1,4 +1,15 @@
-import { Backlinks } from '@penmoss/ui/panels/Backlinks';
+import { aliasesOf } from '@penmoss/core/aliases';
+import {
+  linkMentions,
+  mentionMatcher,
+  outgoingOf,
+  pointLinks,
+  type MentionTarget,
+  type Outgoing,
+} from '@penmoss/editor';
+import { Backlinks, type OutgoingProps } from '@penmoss/ui/panels/Backlinks';
+import type { CollabEditor } from '@penmoss/editor';
+type Editor = CollabEditor['editor'];
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import {
   hasTabs,
@@ -19,11 +30,79 @@ import {
 } from './backlinks';
 import { noteHref } from './directory';
 import { useNoteList, useNotes } from './hooks';
+import { showToast } from '../toasts/toasts';
 import { useDirectory } from './directory-hooks';
 import { displayTitle } from './list';
 
 /** How long the list must be quiet before the panel asks again (never before its first look). */
 const RELOAD_DELAY_MS = 800;
+
+/** How long typing must pause before Outgoing Links looks at the note again (PEN-373). */
+const OUTGOING_DELAY_MS = 300;
+
+/**
+ * Outgoing Links (PEN-373): read from the open editor as it changes (typing pauses), or, with no
+ * editor (a base's or plugin item's panel), from the note's stored links, with no mentions.
+ */
+function useOutgoing(
+  noteId: string,
+  editor: Editor | null,
+  list: ReturnType<typeof useNoteList>,
+  localLinks: () => ReturnType<ReturnType<typeof useNotes>['localLinks']>,
+): Outgoing {
+  // Every note's names, matched in one pass: built again only when a title or alias changes.
+  const namesKey = useMemo(
+    () =>
+      list
+        .filter((entry) => entry.kind !== 'base')
+        .map(
+          (entry) =>
+            `${entry.id}\u0001${entry.title}\u0001${aliasesOf(entry.properties).join('\u0001')}`,
+        )
+        .join('\u0000'),
+    [list],
+  );
+  const matcher = useMemo(() => {
+    const targets: MentionTarget[] = list
+      .filter((entry) => entry.kind !== 'base')
+      .map((entry) => ({
+        id: entry.id,
+        title: displayTitle(entry.title),
+        names: aliasesOf(entry.properties),
+      }));
+    return mentionMatcher(targets);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `namesKey` stands for the list.
+  }, [namesKey]);
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    if (!editor) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const changed = ({ transaction }: { transaction: { docChanged: boolean } }) => {
+      if (!transaction.docChanged) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => setRevision((value) => value + 1), OUTGOING_DELAY_MS);
+    };
+    editor.on('update', changed);
+    return () => {
+      editor.off('update', changed);
+      if (timer) clearTimeout(timer);
+    };
+  }, [editor]);
+  return useMemo(() => {
+    if (editor && !editor.isDestroyed) return outgoingOf(editor.state.doc, noteId, matcher);
+    const own = localLinks().find((note) => note.id === noteId);
+    const links = new Map<string, { noteId: string | null; target: string; count: number }>();
+    for (const link of own?.links ?? []) {
+      const key = link.noteId ?? `?${link.target.toLocaleLowerCase()}`;
+      const entry = links.get(key);
+      if (entry) entry.count++;
+      else if (link.noteId !== noteId)
+        links.set(key, { noteId: link.noteId, target: link.target, count: 1 });
+    }
+    return { links: [...links.values()], mentions: [] };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `revision` is when the note changed.
+  }, [editor, noteId, matcher, revision, editor ? null : list]);
+}
 
 /**
  * The open note's backlinks (T16), from this device's index, reloaded when other notes change
@@ -32,7 +111,14 @@ const RELOAD_DELAY_MS = 800;
  * (PEN-337): the linked mentions come from the link index in memory, and what was shown for the
  * note last time stands while the unlinked mentions are looked for again.
  */
-export function BacklinksPanel({ noteId }: { noteId: string }) {
+export function BacklinksPanel({
+  noteId,
+  editor = null,
+}: {
+  noteId: string;
+  /** The open note's editor: Outgoing Links reads it and Link edits it (PEN-373). */
+  editor?: Editor | null;
+}) {
   const notes = useNotes();
   const directory = useDirectory();
   const list = useNoteList();
@@ -41,6 +127,9 @@ export function BacklinksPanel({ noteId }: { noteId: string }) {
 
   const own = list.find((entry) => entry.id === noteId);
   const title = own ? displayTitle(own.title) : '';
+  // Its other names (PEN-365): a mention of any is an unlinked mention.
+  const aliases = aliasesOf(own?.properties);
+  const aliasKey = aliases.join('\u0000');
   // Other notes' titles and edit times (this note's typing changes neither).
   const others = useMemo(() => othersKey(list, noteId), [list, noteId]);
   // Linked mentions need no read of the store: at once, and as other notes change.
@@ -61,25 +150,75 @@ export function BacklinksPanel({ noteId }: { noteId: string }) {
 
   // The first look is at once; a look after other notes change waits for them to settle.
   const looked = useRef<string | null>(null);
+  // A look that ends after a newer one began still shows, while the panel is up: dropping it
+  // left "Looking for mentions…" up until something else drew the panel again.
+  const mounted = useRef(true);
+  const asked = useRef(0);
+  const shownLook = useRef(0);
+  useEffect(
+    () => () => {
+      mounted.current = false;
+    },
+    [],
+  );
   useEffect(() => {
-    let current = true;
+    mounted.current = true;
     const first = looked.current !== noteId;
     looked.current = noteId;
-    const look = () =>
-      loadBacklinks(notes, noteId, title, listKey(list)).then(
+    const look = () => {
+      const which = ++asked.current;
+      return loadBacklinks(notes, noteId, title, listKey(list), aliases).then(
         (found) => {
-          if (current) setLoaded({ id: noteId, data: found });
+          // Never an older look's lists over a newer one's.
+          if (!mounted.current || which < shownLook.current) return;
+          shownLook.current = which;
+          setLoaded({ id: noteId, data: found });
         },
         (error: unknown) => console.warn('[backlinks] could not load', error),
       );
+    };
     const timer = first ? null : setTimeout(() => void look(), RELOAD_DELAY_MS);
     if (first) void look();
     return () => {
-      current = false;
       if (timer) clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `others` stands for the list.
-  }, [notes, noteId, title, others, tick]);
+  }, [notes, noteId, title, aliasKey, others, tick]);
+
+  const found = useOutgoing(noteId, editor, list, () => notes.localLinks());
+  const outgoing: OutgoingProps = {
+    links: found.links.map((link) => {
+      const id = link.noteId ?? directory.resolve(link.target);
+      return { noteId: id, title: (id ? directory.title(id) : null) ?? link.target };
+    }),
+    mentions: found.mentions,
+    onCreate: (title) => {
+      const id = directory.resolve(title) ?? directory.create(title);
+      if (!id) return;
+      if (editor && editor.isEditable) pointLinks(editor, title, id);
+      navigate(noteHref(id));
+    },
+    onLink:
+      editor && editor.isEditable
+        ? (id) => {
+            const entry = list.find((item) => item.id === id);
+            if (!entry) return;
+            const title = displayTitle(entry.title);
+            const count = linkMentions(editor, {
+              id,
+              title,
+              names: aliasesOf(entry.properties),
+            });
+            if (count > 0) {
+              showToast({
+                text: count === 1 ? `Linked “${title}”` : `Linked “${title}” ${count} times`,
+                tone: 'done',
+                testId: 'links-linked',
+              });
+            }
+          }
+        : null,
+  };
 
   const onOpen = (id: string, event: MouseEvent<HTMLAnchorElement>) => {
     if (isWindowClick(event)) {
@@ -110,6 +249,7 @@ export function BacklinksPanel({ noteId }: { noteId: string }) {
       hrefOf={(id) => noteHref(id)}
       onOpen={onOpen}
       headless
+      outgoing={outgoing}
     />
   );
 }

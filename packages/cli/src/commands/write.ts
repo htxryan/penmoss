@@ -7,13 +7,18 @@ import {
   type PropertyType,
   type PropertyValue,
 } from '@penmoss/core/properties';
-import { LocalError, propertiesOp, type LocalNoteContent } from '@penmoss/git-notebook/local';
+import {
+  LocalError,
+  propertiesOp,
+  withoutUndo,
+  type LocalNoteContent,
+} from '@penmoss/git-notebook/local';
 import { UsageError, type FlagSpec } from '../args';
-import type { Command, Context } from '../command';
+import { group, type Command, type Context } from '../command';
 import { ApiError, CliError, EXIT } from '../errors';
-import { editJson, editTail, named } from '../format';
+import { dim, editJson, editTail, iso, named } from '../format';
 import { resolveFolder, resolveNote } from '../refs';
-import { noteJson, readContent } from './read';
+import { NOTE_ROW, noteJson, readContent } from './read';
 
 /** `text` as one shell word (#174 review): single-quoted, so nothing in it is expanded. */
 const shellWord = (text: string): string => `'${text.replaceAll("'", `'\\''`)}'`;
@@ -42,13 +47,28 @@ function noteAndDash(context: Context, what: string): { ref: string; dash: boole
 
 // --- new ---
 
+/** `--answer Question=Answer`, each once: the template's questions' answers (PEN-363). */
+function answersOf(given: readonly string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const each of given) {
+    const at = each.indexOf('=');
+    const question = at > 0 ? each.slice(0, at).trim() : '';
+    if (!question) throw new UsageError(`--answer takes question=answer, not “${each}”`);
+    out[question] = each.slice(at + 1);
+  }
+  return out;
+}
+
 export const create: Command = {
   name: 'new',
   onNotebook: 'change',
   summary: 'Create a note',
-  usage: ['new [<title>] [-] [--text <markdown>] [--tag <tag>]… [--folder <folder>] [--key <key>]'],
+  usage: [
+    'new [<title>] [-] [--text <markdown>] [--tag <tag>]… [--folder <folder>] [--key <key>] [--template <template> [--answer <question>=<answer>]…]',
+  ],
   description: [
     'Creates a note with a title, a markdown body (- reads it from stdin, or --text), tags and a folder (its path from the top, such as Projects/Garden, or its id). Notes in a folder with a key counter automatically get the next key unless --key is passed. Prints the new note’s id.',
+    'With --template it starts from a template (its title or id; penmoss template ls lists them): its text filled in ({{title}}, {{date}} and the rest), tags and properties, the body given going after its text. Without a title, a template titled with placeholders names the note. Templater’s questions (penmoss template ls lists them) take --answer, one each; a question left out is its default.',
   ],
   flags: [
     TEXT,
@@ -65,10 +85,24 @@ export const create: Command = {
       value: 'key',
       description: 'Explicit sequential key (e.g. PEN-342), overriding the folder counter',
     },
+    {
+      name: 'template',
+      type: 'string',
+      value: 'template',
+      description: 'Start from this template (its title or id)',
+    },
+    {
+      name: 'answer',
+      type: 'list',
+      value: 'question=answer',
+      description: 'With --template, the answer to one of its questions (repeat for more)',
+    },
   ],
   examples: [
     'echo "Buy seeds." | penmoss new "Garden plan" - --tag garden',
     'penmoss new "Ideas" --text "- one" --folder Projects',
+    'penmoss new --template Meeting --folder Work',
+    'penmoss new --template Standup --answer "Topic=Launch"',
   ],
   async run(context) {
     const positionals = [...context.positionals];
@@ -84,26 +118,37 @@ export const create: Command = {
     const folderRef = context.string('folder');
     const folderId = folderRef === undefined ? null : await resolveFolder(context, folderRef);
     const key = context.string('key');
-    const reply = await context.write(
-      (notebook) =>
-        notebook.create({
-          title,
-          markdown,
-          tags: context.list('tag').map(tagName).filter(Boolean),
-          folderId,
-          ...(key !== undefined ? { key } : {}),
-        }).reply,
-    );
+    const template = context.string('template');
+    const answers = answersOf(context.list('answer'));
+    if (template === undefined && Object.keys(answers).length > 0)
+      throw new UsageError('--answer goes with --template');
+    const input = {
+      title,
+      markdown,
+      tags: context.list('tag').map(tagName).filter(Boolean),
+      folderId,
+      ...(key !== undefined ? { key } : {}),
+    };
+    let unanswered: string[] = [];
+    const { reply, made } = await context.write((notebook) => {
+      if (template === undefined) return { reply: notebook.create(input).reply, made: title };
+      const created = notebook.createFromTemplate(template, input, null, null, answers);
+      unanswered = created.unanswered;
+      return { reply: created.reply, made: notebook.noteSummary(created.reply.id)?.title ?? title };
+    });
     context.emit(
       {
         id: reply.id,
         ...(reply.key ? { key: reply.key } : {}),
-        title: title ?? null,
+        title: made ?? null,
         created: true,
         ...editJson(reply),
+        ...(unanswered.length > 0 ? { unanswered } : {}),
       },
-      () =>
-        `Created ${reply.key ? `${reply.key} ` : ''}${named(title, reply.id)}${editTail(reply)}`,
+      () => [
+        `Created ${reply.key ? `${reply.key} ` : ''}${named(made, reply.id)}${editTail(reply)}`,
+        ...(unanswered.length > 0 ? [`Left at their defaults: ${unanswered.join(', ')}`] : []),
+      ],
     );
   },
 };
@@ -319,7 +364,7 @@ async function sectionErrors<T>(
       const title = replacing?.title ?? null;
       if (replacing && title !== null && title.includes(replacing.find)) {
         throw withHints(error, [
-          `“${replacing.find}” is in the note’s title, which edit does not change. To change the title: penmoss set-title ${id} ${shellWord(title.split(replacing.find).join(replacing.replacement))}`,
+          `“${replacing.find}” is in the note’s title, which edit does not change. To change the title: penmoss rename ${id} ${shellWord(title.split(replacing.find).join(replacing.replacement))}`,
         ]);
       }
       throw withHints(error, [`See the exact text with: penmoss cat ${id} --body`]);
@@ -374,13 +419,13 @@ function withHints(error: ApiError, hints: readonly string[]): ApiError {
   ]);
 }
 
-// --- set-title ---
+// --- rename ---
 
-export const setTitle: Command = {
-  name: 'set-title',
+export const renameNote: Command = {
+  name: 'rename',
   onNotebook: 'change',
   summary: 'Change a note’s title',
-  usage: ['set-title <note> <title> [--base <version>]'],
+  usage: ['rename <note> <title> [--base <version>]'],
   description: [
     'Gives the note a new title, as Rename does in the apps; its id, links to it by id and its text stay. Its file in the repository is renamed at the next sync. An empty title is refused.',
     'With --base, the change is refused (exit 5) if the note changed since that version (penmoss cat <note> --json shows it).',
@@ -394,10 +439,7 @@ export const setTitle: Command = {
       description: 'Refuse if the note changed since this version',
     },
   ],
-  examples: [
-    'penmoss set-title "Garden plan" "Garden plan 2027"',
-    'penmoss set-title 01J… "Ideas"',
-  ],
+  examples: ['penmoss rename "Garden plan" "Garden plan 2027"', 'penmoss rename 01J… "Ideas"'],
   async run(context) {
     const [ref, title, extra] = context.positionals;
     if (ref === undefined) throw new UsageError('missing note');
@@ -457,102 +499,49 @@ const propertyText = (value: PropertyValue): string =>
           ? JSON.stringify(value)
           : String(value);
 
-export const prop: Command = {
-  name: 'prop',
-  onNotebook: 'change',
-  summary: 'List, read, set or remove a note’s properties',
-  usage: [
-    'prop <note>',
-    'prop <note> <name>',
-    'prop <note> <name> <value> [--type <type>] [--base <version>]',
-    'prop <note> --unset <name>… [--base <version>]',
-  ],
-  description: [
-    'A note’s properties are the fields in its frontmatter besides Penmoss’s own (status, rating, author …), as in Obsidian. With only a note, prop lists them; with a name, it prints that value.',
-    `With a value, it sets the property: true and false are a checkbox, a number is a number, anything else is text. --type says what the value is: ${PROPERTY_TYPES.join(', ')}; a list or multiselect is its items separated by commas. A property the notebook gives a type (penmoss prop-type) takes that type.`,
-    'With --base, the change is refused (exit 5) if the property changed since that version (penmoss cat <note> --json shows it).',
-    NOTE_HELP,
-  ],
-  flags: [
-    { name: 'type', type: 'string', value: 'type', description: 'The value’s type' },
-    {
-      name: 'unset',
-      type: 'list',
-      value: 'name',
-      description: 'A property to remove (repeat for more)',
-    },
-    {
-      name: 'base',
-      type: 'integer',
-      value: 'version',
-      description: 'Refuse if the note changed since this version',
-    },
-  ],
-  examples: [
-    'penmoss prop "The Overstory"',
-    'penmoss prop "The Overstory" status finished',
-    'penmoss prop "The Overstory" finished 2026-11-28 --type date',
-    'penmoss prop "The Overstory" genre "fiction, trees" --type list',
-    'penmoss prop "The Overstory" --unset lent',
-  ],
-  async run(context) {
-    const [ref, name, raw, extra] = context.positionals;
-    if (ref === undefined) throw new UsageError('missing note');
-    if (extra !== undefined) {
-      throw new UsageError(`unexpected argument “${extra}” (quote a value with spaces)`);
-    }
-    const unset = context.list('unset');
-    const type = context.string('type');
-    if (raw === undefined && unset.length === 0) {
-      if (type !== undefined) throw new UsageError('--type needs a value to set');
-      const content = await readContent(context, ref);
-      const properties = content.properties ?? {};
-      if (name === undefined) {
-        context.emit({ id: content.id, properties }, () =>
-          Object.entries(properties)
-            .map(([key, value]) => `${key}: ${propertyText(value)}`)
-            .join('\n'),
-        );
-        return;
-      }
-      if (!(name in properties)) {
-        throw new CliError(
-          EXIT.NOT_FOUND,
-          `${named(content.title, content.id)} has no property “${name}”.`,
-          'not_found',
-          undefined,
-          [`List its properties with penmoss prop ${shellWord(content.id)}.`],
-        );
-      }
-      context.emit({ id: content.id, name, value: properties[name] ?? null }, () =>
-        propertyText(properties[name] ?? null),
-      );
-      return;
-    }
-    const changes: Record<string, PropertyValue> = {};
-    if (name !== undefined) {
-      if (raw === undefined)
-        throw new UsageError(`missing a value for “${name}” (or use --unset ${name})`);
-      changes[name] = propertyArgument(raw, type);
-    }
-    for (const each of unset) changes[each] = null;
-    const note = await resolveNote(context, ref);
-    const reply = await context.write((notebook) =>
-      notebook.edit(note.id, propertiesOp({ properties: changes }), context.number('base') ?? null),
+/** A note's properties, or one of them (`prop get`). */
+async function getProperty(context: Context): Promise<void> {
+  const [ref, name] = context.args(['note', 'name'], 1);
+  const content = await readContent(context, ref!);
+  const properties = content.properties ?? {};
+  if (name === undefined) {
+    context.emit({ id: content.id, properties }, () =>
+      Object.entries(properties)
+        .map(([key, value]) => `${key}: ${propertyText(value)}`)
+        .join('\n'),
     );
-    const said = [
-      ...(name !== undefined ? [`set ${name}`] : []),
-      ...(unset.length > 0 ? [`removed ${unset.join(', ')}`] : []),
-    ].join(' and ');
-    context.emit(
-      { ...editJson(reply), properties: changes },
-      () =>
-        `${said.charAt(0).toUpperCase()}${said.slice(1)} on ${named(note.title, note.id)}${editTail(reply)}`,
+    return;
+  }
+  if (!(name in properties)) {
+    throw new CliError(
+      EXIT.NOT_FOUND,
+      `${named(content.title, content.id)} has no property “${name}”.`,
+      'not_found',
+      undefined,
+      [`List its properties with penmoss prop get ${shellWord(content.id)}.`],
     );
-  },
-};
+  }
+  context.emit({ id: content.id, name, value: properties[name] ?? null }, () =>
+    propertyText(properties[name] ?? null),
+  );
+}
 
-// --- prop-type ---
+/** Sets (`prop set`) or removes (`prop unset`) a note's properties. */
+async function changeProperties(
+  context: Context,
+  ref: string,
+  changes: Record<string, PropertyValue>,
+  said: string,
+): Promise<void> {
+  const note = await resolveNote(context, ref);
+  const reply = await context.write((notebook) =>
+    notebook.edit(note.id, propertiesOp({ properties: changes }), context.number('base') ?? null),
+  );
+  context.emit(
+    { ...editJson(reply), properties: changes },
+    () => `${said} on ${named(note.title, note.id)}${editTail(reply)}`,
+  );
+}
 
 /** A property's type and options as one line: `select: To Read, Reading`. */
 function schemaLine(entry: {
@@ -564,97 +553,212 @@ function schemaLine(entry: {
   return `${entry.name}  ${entry.type}${options ? `: ${options}` : ''}`;
 }
 
-export const propType: Command = {
-  name: 'prop-type',
-  onNotebook: 'change',
-  summary: 'Show or set the type a property has in every note',
+const notesWord = (n: number) => `${n} ${n === 1 ? 'note' : 'notes'}`;
+
+/** The type the notebook gives a property, shown or set (`prop type`). */
+async function propertyType(context: Context): Promise<void> {
+  const [name, type] = context.args(['name', 'type'], 2);
+  const options = context.list('option');
+  const renames = context.list('rename');
+  const unset = context.bool('unset');
+  if (type === undefined && !unset) {
+    if (options.length > 0 || renames.length > 0) {
+      throw new UsageError('--option and --rename need a type');
+    }
+    const { properties } = await context.read((notebook) => notebook.propertySchema());
+    if (name === undefined) {
+      context.emit({ properties }, () =>
+        properties.length === 0
+          ? 'No property has a type of its own: each note’s value says its type.'
+          : properties.map(schemaLine),
+      );
+      return;
+    }
+    const entry = properties.find((each) => each.name === name);
+    context.emit(entry ?? { name, type: null }, () =>
+      entry
+        ? [
+            entry.type,
+            ...(entry.options ?? []).map(
+              (option) =>
+                `  ${option.value}  ${option.notes} ${option.notes === 1 ? 'note' : 'notes'}`,
+            ),
+          ]
+        : `${name} has no type of its own: each note’s value says its type.`,
+    );
+    return;
+  }
+  if (name === undefined) throw new UsageError('missing a property name');
+  if (unset && type !== undefined) throw new UsageError('give a type or --unset, not both');
+  const renamed: Record<string, string> = {};
+  for (const each of renames) {
+    const at = each.indexOf('=');
+    if (at <= 0) throw new UsageError(`--rename takes old=new, not “${each}”`);
+    renamed[each.slice(0, at)] = each.slice(at + 1);
+  }
+  const reply = await context.write((notebook) =>
+    notebook.setPropertySchema({
+      name,
+      type: unset ? null : type,
+      ...(options.length > 0 ? { options: options.map((value) => ({ value })) } : {}),
+      ...(renames.length > 0 ? { renames: renamed } : {}),
+    }),
+  );
+  context.emit(reply, () => [
+    reply.type === null
+      ? `${reply.name} has no type of its own now.`
+      : schemaLine({ name: reply.name, type: reply.type, options: reply.options ?? [] }),
+    ...(reply.notes.length > 0 ? [`Changed ${notesWord(reply.notes.length)}.`] : []),
+  ]);
+}
+
+/**
+ * Properties (PEN-208, PEN-377, B9): one group, as the app's Properties page and a note's
+ * properties are one subject: `prop ls` the notebook's, `prop get`/`set`/`unset` a note's, and
+ * `prop type`, `prop rename` and `prop rm` a property in every note.
+ */
+export const prop: Command = group({
+  name: 'prop',
+  onNotebook: true,
+  summary: 'List, read and change properties, in a note or in every note',
   usage: [
-    'prop-type',
-    'prop-type <name>',
-    'prop-type <name> <type> [--option <text>…] [--rename <old>=<new>…]',
-    'prop-type <name> --unset',
+    'prop ls',
+    'prop get <note> [<name>]',
+    'prop set <note> <name> <value> [--type <type>] [--base <version>]',
+    'prop unset <note> <name>… [--base <version>]',
+    'prop type [<name>]',
+    'prop type <name> <type> [--option <text>…] [--rename <old>=<new>…]',
+    'prop type <name> --unset',
+    'prop rename <from> <to>',
+    'prop rm <name>',
   ],
   description: [
-    'The notebook gives a property one type for every note (status a select, rating a number); a name without one is typed from each note’s value. With no name, prop-type lists them; with a name, it prints its type and, for a select or multiselect, its options in order, with how many notes hold each.',
-    `With a type (${PROPERTY_TYPES.join(', ')}), it sets it. A select or multiselect without --option keeps its options and gains the values its notes hold. --option, repeated, gives its options in order: one left out is cleared from the notes that hold it, and --rename old=new renames one in them instead. --unset takes the type away.`,
-    'A select is written to the file as text and a multiselect as a list, so Obsidian reads them as text and a list.',
+    'A note’s properties are the fields in its frontmatter besides Penmoss’s own (status, rating, author …), as in Obsidian.',
+    'ls lists every property the notebook’s notes have (Trash left out), as the app’s Properties page does: its name, its type and how many notes have it. get prints a note’s properties, or the value of one.',
+    `set sets one: true and false are a checkbox, a number is a number, anything else is text. --type says what the value is: ${PROPERTY_TYPES.join(', ')}; a list or multiselect is its items separated by commas. A property the notebook gives a type (prop type) takes that type. unset removes them from the note. With --base, set and unset are refused (exit 5) if the note changed since that version (penmoss cat <note> --json shows it).`,
+    'type shows the type the notebook gives a property in every note, or every such type; with a type it sets it. A select or multiselect without --option keeps its options and gains the values its notes hold. --option, repeated, gives its options in order: one left out is cleared from the notes that hold it, and --rename old=new renames one in them instead. --unset takes the type away.',
+    'rename renames the property in every note that has it (Trash too) and in every base that names it. A note that already has <to> keeps one: equal values merge, lists join, an empty one takes the other; a different value keeps <to>’s (the old one stays in the note’s history), and the note is listed as kept. rm deletes the property, and its value, from every note that has it (Trash too), with its type and options. No note is deleted.',
+    NOTE_HELP,
   ],
   flags: [
-    { name: 'option', type: 'list', value: 'text', description: 'An option, in order (repeat)' },
+    { name: 'type', type: 'string', value: 'type', description: 'With set: the value’s type' },
+    {
+      name: 'base',
+      type: 'integer',
+      value: 'version',
+      description: 'With set or unset: refuse if the note changed since this version',
+    },
+    {
+      name: 'option',
+      type: 'list',
+      value: 'text',
+      description: 'With type: an option, in order (repeat)',
+    },
     {
       name: 'rename',
       type: 'list',
       value: 'old=new',
-      description: 'Rename an option in every note (repeat)',
+      description: 'With type: rename an option in every note (repeat)',
     },
-    { name: 'unset', type: 'boolean', description: 'Take the property’s type away' },
+    { name: 'unset', type: 'boolean', description: 'With type: take the property’s type away' },
   ],
   examples: [
-    'penmoss prop-type',
-    'penmoss prop-type status select',
-    'penmoss prop-type status select --option "To Read" --option Reading --option Finished',
-    'penmoss prop-type status select --option "To Read" --option "In Progress" --rename Reading="In Progress"',
-    'penmoss prop-type rating number',
-    'penmoss prop-type status --unset',
+    'penmoss prop ls',
+    'penmoss prop get "The Overstory"',
+    'penmoss prop set "The Overstory" status finished',
+    'penmoss prop set "The Overstory" finished 2026-11-28 --type date',
+    'penmoss prop set "The Overstory" genre "fiction, trees" --type list',
+    'penmoss prop unset "The Overstory" lent',
+    'penmoss prop type status select --option "To Read" --option Reading --option Finished',
+    'penmoss prop rename status stage',
+    'penmoss prop rm lent',
   ],
-  async run(context) {
-    const [name, type] = context.args(['name', 'type'], 2);
-    const options = context.list('option');
-    const renames = context.list('rename');
-    const unset = context.bool('unset');
-    if (type === undefined && !unset) {
-      if (options.length > 0 || renames.length > 0) {
-        throw new UsageError('--option and --rename need a type');
-      }
-      const { properties } = await context.read((notebook) => notebook.propertySchema());
-      if (name === undefined) {
+  subcommands: [
+    {
+      name: 'ls',
+      async run(context) {
+        context.args([]);
+        const { properties } = await context.read((notebook) => notebook.listProperties());
         context.emit({ properties }, () =>
           properties.length === 0
-            ? 'No property has a type of its own: each note’s value says its type.'
-            : properties.map(schemaLine),
-        );
-        return;
-      }
-      const entry = properties.find((each) => each.name === name);
-      context.emit(entry ?? { name, type: null }, () =>
-        entry
-          ? [
-              entry.type,
-              ...(entry.options ?? []).map(
-                (option) =>
-                  `  ${option.value}  ${option.notes} ${option.notes === 1 ? 'note' : 'notes'}`,
+            ? 'No note has a property.'
+            : properties.map(
+                (row) =>
+                  `${schemaLine({ name: row.name, type: row.type, options: row.options })}  ${notesWord(row.notes)}`,
               ),
-            ]
-          : `${name} has no type of its own: each note’s value says its type.`,
-      );
-      return;
-    }
-    if (name === undefined) throw new UsageError('missing a property name');
-    if (unset && type !== undefined) throw new UsageError('give a type or --unset, not both');
-    const renamed: Record<string, string> = {};
-    for (const each of renames) {
-      const at = each.indexOf('=');
-      if (at <= 0) throw new UsageError(`--rename takes old=new, not “${each}”`);
-      renamed[each.slice(0, at)] = each.slice(at + 1);
-    }
-    const reply = await context.write((notebook) =>
-      notebook.setPropertySchema({
-        name,
-        type: unset ? null : type,
-        ...(options.length > 0 ? { options: options.map((value) => ({ value })) } : {}),
-        ...(renames.length > 0 ? { renames: renamed } : {}),
-      }),
-    );
-    context.emit(reply, () => [
-      reply.type === null
-        ? `${reply.name} has no type of its own now.`
-        : schemaLine({ name: reply.name, type: reply.type, options: reply.options ?? [] }),
-      ...(reply.notes.length > 0
-        ? [`Changed ${reply.notes.length} ${reply.notes.length === 1 ? 'note' : 'notes'}.`]
-        : []),
-    ]);
-  },
-};
+        );
+      },
+    },
+    { name: 'get', run: getProperty },
+    {
+      name: 'set',
+      changes: true,
+      async run(context) {
+        const [ref, name, raw, extra] = context.positionals;
+        if (ref === undefined) throw new UsageError('missing note');
+        if (name === undefined) throw new UsageError('missing property name');
+        if (raw === undefined) throw new UsageError(`missing a value for “${name}”`);
+        if (extra !== undefined) {
+          throw new UsageError(`unexpected argument “${extra}” (quote a value with spaces)`);
+        }
+        await changeProperties(
+          context,
+          ref,
+          { [name]: propertyArgument(raw, context.string('type')) },
+          `Set ${name}`,
+        );
+      },
+    },
+    {
+      name: 'unset',
+      changes: true,
+      async run(context) {
+        const [ref, ...names] = context.positionals;
+        if (ref === undefined) throw new UsageError('missing note');
+        if (names.length === 0) throw new UsageError('missing property name');
+        await changeProperties(
+          context,
+          ref,
+          Object.fromEntries(names.map((name) => [name, null])),
+          `Removed ${names.join(', ')}`,
+        );
+      },
+    },
+    {
+      name: 'type',
+      changes: true,
+      run: propertyType,
+    },
+    {
+      name: 'rename',
+      changes: true,
+      async run(context) {
+        const [from, to] = context.args(['from', 'to']);
+        const reply = withoutUndo(
+          await context.write((notebook) => notebook.renameProperty({ from: from!, to: to! })),
+        );
+        context.emit(reply, () => [
+          `Renamed ${reply.from} to ${reply.to} in ${notesWord(reply.notes.length)}${reply.bases.length > 0 ? ` and ${reply.bases.length} ${reply.bases.length === 1 ? 'base' : 'bases'}` : ''}.`,
+          ...(reply.kept.length > 0
+            ? [`${notesWord(reply.kept.length)} already had a different ${reply.to}, and kept it.`]
+            : []),
+        ]);
+      },
+    },
+    {
+      name: 'rm',
+      aliases: ['delete'],
+      changes: true,
+      async run(context) {
+        const [name] = context.args(['name']);
+        const reply = withoutUndo(
+          await context.write((notebook) => notebook.deleteProperty({ name: name! })),
+        );
+        context.emit(reply, () => `Deleted ${reply.name} from ${notesWord(reply.notes.length)}.`);
+      },
+    },
+  ],
+});
 
 // --- daily ---
 
@@ -758,34 +862,16 @@ export const daily: Command = {
 export const mv: Command = {
   name: 'mv',
   onNotebook: 'change',
-  summary: 'Move a note, or a folder, to a folder',
-  usage: ['mv <note> <folder>', 'mv --folder <folder> <folder>'],
+  summary: 'Move a note to a folder',
+  usage: ['mv <note> <folder>'],
   description: [
-    'Moves the note into a folder: its path from the top (Projects/Garden, ignoring case), its id, or / for the top level. The folder must exist: mv does not create folders (penmoss mkdir does). The note keeps its id and links.',
-    'With --folder the first argument is a folder, moved with everything in it; a folder cannot move into itself or one of its subfolders.',
+    'Moves the note into a folder: its path from the top (Projects/Garden, ignoring case), its id, or / for the top level. The folder must exist: mv does not create folders (penmoss folder new does). The note keeps its id and links. To move a folder: penmoss folder mv.',
     NOTE_HELP,
   ],
-  flags: [{ name: 'folder', type: 'boolean', description: 'Move a folder rather than a note' }],
-  examples: [
-    'penmoss mv "Garden plan" Projects/Garden',
-    'penmoss mv "Garden plan" /',
-    'penmoss mv --folder Projects/Garden Archive',
-  ],
+  flags: [],
+  examples: ['penmoss mv "Garden plan" Projects/Garden', 'penmoss mv "Garden plan" /'],
   async run(context) {
     const [ref, folderRef] = context.args(['note', 'folder']);
-    if (context.bool('folder')) {
-      const id = await resolveFolder(context, ref!);
-      if (id === null) throw new UsageError('the top level is not a folder to move');
-      const parentId = await resolveFolder(context, folderRef!);
-      const reply = await context.write((notebook) =>
-        notebook.patchFolder(id, { changeParent: true, parentId }),
-      );
-      context.emit(
-        { id: reply.id, parentId: reply.parentId },
-        () => `Moved ${ref} to ${parentId === null ? 'the top level' : folderRef!}.`,
-      );
-      return;
-    }
     const note = await resolveNote(context, ref!);
     let folderId: string | null;
     try {
@@ -794,7 +880,7 @@ export const mv: Command = {
       if (!(error instanceof CliError && error.code === 'folder_not_found')) throw error;
       throw new CliError(error.exitCode, error.message, error.code, error.details, [
         ...error.hints,
-        'mv does not create folders: make it with penmoss mkdir (or move the note to an existing one).',
+        'mv does not create folders: make it with penmoss folder new (or move the note to an existing one).',
       ]);
     }
     const reply = await context.write((notebook) => notebook.move(note.id, folderId));
@@ -835,41 +921,112 @@ export const trash: Command = {
 
 // --- tag ---
 
-export const tag: Command = {
+/** Adds (`tag add`) or removes (`tag rm`) tags on a note. */
+async function tagNote(context: Context, removing: boolean): Promise<void> {
+  const [ref, ...given] = context.positionals;
+  if (ref === undefined) throw new UsageError('missing note');
+  const tags = given.map(tagName).filter(Boolean);
+  if (tags.length === 0) throw new UsageError(`missing a tag to ${removing ? 'remove' : 'add'}`);
+  const note = await resolveNote(context, ref);
+  const reply = await context.write((notebook) =>
+    notebook.edit(
+      note.id,
+      { op: 'tag', add: removing ? [] : tags, remove: removing ? tags : [] },
+      null,
+    ),
+  );
+  const change = tags.map((each) => `${removing ? '-' : '+'}#${each}`).join(' ');
+  context.emit(
+    editJson(reply),
+    () => `Tagged ${named(note.title, note.id)}: ${change}${editTail(reply)}`,
+  );
+}
+
+/**
+ * Tags (B9): one group, `tag ls` the notebook's tags or a tag's notes, `tag add` and `tag rm` a
+ * note's, and `tag rename` a tag in every note.
+ */
+export const tag: Command = group({
   name: 'tag',
-  onNotebook: 'change',
-  summary: 'Add or remove tags on a note',
-  usage: ['tag <note> [<tag>…] [--remove <tag>]…'],
+  onNotebook: true,
+  summary: 'List tags, tag a note, or rename a tag in every note',
+  usage: [
+    'tag ls [<tag>]',
+    'tag add <note> <tag>…',
+    'tag rm <note> <tag>…',
+    'tag rename <from> <to> [--merge]',
+  ],
   description: [
-    'Adds the tags given after the note (with or without #) and removes those given with --remove, in the note’s properties. Tags nest with /, e.g. projects/garden. #tags written in the text stay.',
+    'ls lists every tag with its note count, or with a tag the notes that have it (nested tags included).',
+    'add and rm add and remove tags (with or without #) in the note’s properties. Tags nest with /, e.g. projects/garden. #tags written in the text stay.',
+    'rename renames the tag in every note that has it, nested tags included (projects/garden follows projects). Renaming to a tag that exists merges the two, and needs --merge (exit 5 without it). The rename is an edit of each note, so it is not in the notebook’s Agent activity: each note’s History reverts its part (Revert this edit), and the repository’s history keeps every change.',
     NOTE_HELP,
   ],
   flags: [
     {
-      name: 'remove',
-      type: 'list',
-      value: 'tag',
-      description: 'A tag to remove (repeat for more)',
+      name: 'merge',
+      type: 'boolean',
+      description: 'With rename: merge into a tag that exists already',
     },
   ],
-  examples: ['penmoss tag "Garden plan" garden projects/2027 --remove someday'],
-  async run(context) {
-    const [ref, ...added] = context.positionals;
-    if (ref === undefined) throw new UsageError('missing note');
-    const add = added.map(tagName).filter(Boolean);
-    const remove = context.list('remove').map(tagName).filter(Boolean);
-    if (add.length === 0 && remove.length === 0)
-      throw new UsageError('give tags to add, or --remove <tag>');
-    const note = await resolveNote(context, ref);
-    const reply = await context.write((notebook) =>
-      notebook.edit(note.id, { op: 'tag', add, remove }, null),
-    );
-    const change = [...add.map((each) => `+#${each}`), ...remove.map((each) => `-#${each}`)].join(
-      ' ',
-    );
-    context.emit(
-      editJson(reply),
-      () => `Tagged ${named(note.title, note.id)}: ${change}${editTail(reply)}`,
-    );
-  },
-};
+  examples: [
+    'penmoss tag ls',
+    'penmoss tag ls homelab',
+    'penmoss tag add "Garden plan" garden projects/2027',
+    'penmoss tag rm "Garden plan" someday',
+    'penmoss tag rename veg vegetables --merge',
+  ],
+  subcommands: [
+    {
+      name: 'ls',
+      async run(context) {
+        const [wanted] = context.args(['tag'], 1);
+        const { color } = context;
+        if (wanted === undefined) {
+          const { tags } = await context.read((notebook) => notebook.tags());
+          context.emit({ tags }, () =>
+            tags.length > 0
+              ? tags.map((each) => `#${each.name}  ${dim(String(each.notes), color)}`)
+              : 'No tags yet.',
+          );
+          return;
+        }
+        const listed = await context.read((notebook) => notebook.tagged(tagName(wanted)));
+        context.emit(
+          {
+            tag: listed.tag,
+            notes: listed.notes.map((note) => ({
+              id: note.id,
+              title: note.title,
+              updatedAt: iso(note.updatedAt),
+            })),
+          },
+          () =>
+            listed.notes.length > 0
+              ? listed.notes.map((note) => NOTE_ROW(note.id, note.title, note.updatedAt, color))
+              : `No notes tagged #${listed.tag}.`,
+        );
+      },
+    },
+    { name: 'add', changes: true, run: (context) => tagNote(context, false) },
+    { name: 'rm', aliases: ['remove'], changes: true, run: (context) => tagNote(context, true) },
+    {
+      name: 'rename',
+      changes: true,
+      async run(context) {
+        const [from, to] = context.args(['from', 'to']);
+        const reply = await context.write((notebook) =>
+          notebook.renameTag({
+            from: tagName(from!),
+            to: tagName(to!),
+            merge: context.bool('merge'),
+          }),
+        );
+        context.emit(
+          reply,
+          () => `Renaming #${reply.from} to #${reply.to} in ${notesWord(reply.notes.length)}.`,
+        );
+      },
+    },
+  ],
+});

@@ -24,7 +24,7 @@ import kotlinx.serialization.json.JsonPrimitive
 /*
  * Settings → Home on the phone (T42, A576; T40 ST12, A650; PEN-146): the Mac's Sidebar page, the
  * synced `sidebar.*` settings Home reads. The phone's shortcuts are Home's row of icons (T51,
- * A932): Search, which always shows, then Tags (A1438), Today, This Week, Journal,
+ * A932): Search, which always shows, then Tags (A1438), Properties (PEN-377), Today, This Week, Journal,
  * Graph, Commands and Capture (Journal and Capture the phone's own, A1613, A1615). A
  * hidden shortcut still runs from its keys, Search's actions and the launcher, as on the Mac.
  */
@@ -32,6 +32,7 @@ import kotlinx.serialization.json.JsonPrimitive
 /** Which of Home's shortcuts show. */
 data class HomeShortcuts(
     val tags: Boolean = true,
+    val properties: Boolean = true,
     val tasks: Boolean = true,
     val today: Boolean = true,
     val thisWeek: Boolean = true,
@@ -44,6 +45,7 @@ data class HomeShortcuts(
     companion object {
         fun of(settings: Settings) = HomeShortcuts(
             tags = settings.shows(DisplayKeys.TAGS),
+            properties = settings.shows(DisplayKeys.PROPERTIES),
             tasks = settings.shows(DisplayKeys.TASKS),
             today = settings.shows(DisplayKeys.TODAY),
             thisWeek = settings.shows(DisplayKeys.THIS_WEEK),
@@ -59,6 +61,7 @@ data class HomeShortcuts(
             fun shows(key: String) = shown[key] ?: true
             return HomeShortcuts(
                 tags = shows(DisplayKeys.TAGS),
+                properties = shows(DisplayKeys.PROPERTIES),
                 tasks = shows(DisplayKeys.TASKS),
                 today = shows(DisplayKeys.TODAY),
                 thisWeek = shows(DisplayKeys.THIS_WEEK),
@@ -80,6 +83,7 @@ data class DisplayChoice(val key: String, val label: String, val shown: Boolean)
  */
 fun displayChoices(settings: Settings): List<DisplayChoice> = listOf(
     DisplayChoice(DisplayKeys.TAGS, "Tags", settings.shows(DisplayKeys.TAGS)),
+    DisplayChoice(DisplayKeys.PROPERTIES, "Properties", settings.shows(DisplayKeys.PROPERTIES)),
     DisplayChoice(DisplayKeys.TASKS, "Tasks", settings.shows(DisplayKeys.TASKS)),
     DisplayChoice(DisplayKeys.TODAY, "Today", settings.shows(DisplayKeys.TODAY)),
     DisplayChoice(DisplayKeys.THIS_WEEK, "This Week", settings.shows(DisplayKeys.THIS_WEEK)),

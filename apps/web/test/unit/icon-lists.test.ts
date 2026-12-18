@@ -19,6 +19,7 @@ describe('the app icon lists', () => {
       note: 'file',
       symbols: 'star',
       journal: 'journal',
+      templates: 'copy',
       'quick-capture': 'inbox',
       shortcuts: 'keyboard',
       'ai-descriptions': 'sparkle',
@@ -52,6 +53,7 @@ describe('the app icon lists', () => {
     expect(SHORTCUTS.map((s) => [s.command, s.label, s.icon])).toEqual([
       ['app.search', 'Search', 'search'],
       ['app.tags', 'Tags', 'hash'],
+      ['app.properties', 'Properties', 'properties'],
       ['app.tasks', 'Tasks', 'checklist'],
       ['journal.today', 'Today', 'today'],
       ['journal.thisWeek', 'This Week', 'week'],
@@ -66,6 +68,7 @@ describe('the app icon lists', () => {
       ['editor.italic', 'italic'],
       ['editor.code', 'code'],
       ['editor.link', 'link'],
+      ['editor.hiddenComment', 'eyeOff'],
       ['style', 'heading'],
       ['block', 'grip'],
       ['editor.bulletList', 'list'],

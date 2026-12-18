@@ -8,6 +8,7 @@
 import {
   forget,
   frameGrant,
+  keepOnceOn,
   parsePageGrants,
   type PageGrant,
   PluginRegistry,
@@ -20,6 +21,7 @@ import {
   type PluginGrant,
   type PluginStates,
 } from '@penmoss/plugins';
+import { DAD_JOKES_SETTING } from '@penmoss/core/settings';
 import { deviceStorage } from '../shell/device-pref';
 import type { KeyValueStore } from '../shell/key-value';
 
@@ -29,6 +31,15 @@ export const pluginStateKey = (notebookId: string): string => `penmoss.plugins.$
 const pageGrantsKey = (notebookId: string): string => `penmoss.pluginPages.${notebookId}`;
 /** Where its plugin folders' manifests, as last read at its head, are kept. */
 const pluginFoldersKey = (notebookId: string): string => `penmoss.pluginFolders.${notebookId}`;
+
+/**
+ * Set once this device has kept Pages and Excalidraw on in the notebooks it had when every plugin
+ * began off (Ryan's answer, 18 Dec 2026); notebooks added since start with every plugin off.
+ */
+export const BEGAN_OFF_KEY = 'penmoss.pluginsBeganOff';
+/** Where this device notes that Dad Jokes followed the old Dad Jokes setting once (PEN-389). */
+const JOKES_KEPT_KEY = 'penmoss.dadJokesKept';
+const DAD_JOKES_ID = 'app.penmoss.dad-jokes';
 
 const SHIPPED_ONLY = new PluginRegistry(SHIPPED, [], {});
 
@@ -115,6 +126,32 @@ export class PluginService {
     const text = this.read(pluginStateKey(from));
     if ((this.read(pluginStateKey(to)) ?? null) === (text ?? null)) return;
     this.write(pluginStateKey(to), text);
+  }
+
+  /**
+   * The first time this device lists its notebooks after every plugin began off: in each, Pages
+   * and Excalidraw stay on as they were (unless turned off), so no one's pages or drawings go.
+   * Later lists, and notebooks added since, change nothing.
+   */
+  keepOnceOnIn(notebookIds: readonly string[]): void {
+    if (this.read(BEGAN_OFF_KEY) !== null) return;
+    for (const id of notebookIds) {
+      const states = this.states(id);
+      const kept = keepOnceOn(states, SHIPPED);
+      if (kept !== states) this.save(id, kept);
+    }
+    this.write(BEGAN_OFF_KEY, '1');
+  }
+
+  /**
+   * Once on this device (PEN-389): Dad Jokes off in the Primary Notebook where the person had
+   * turned jokes off (`home.dadJokes`, the setting its switch replaced). Called with the Primary
+   * Notebook's settings once they're read.
+   */
+  keepJokesOff(notebookId: string, settings: Readonly<Record<string, unknown>>): void {
+    if (this.read(JOKES_KEPT_KEY) !== null) return;
+    if (settings[DAD_JOKES_SETTING] === false) this.turnOff(notebookId, DAD_JOKES_ID);
+    this.write(JOKES_KEPT_KEY, '1');
   }
 
   turnOn(notebookId: string, manifest: Manifest): void {

@@ -135,7 +135,8 @@ describe('the Properties section (PEN-208)', () => {
     const options = [...host.querySelectorAll('datalist option')].map((o) =>
       o.getAttribute('value'),
     );
-    expect(options).toEqual(['rating', 'status']);
+    // Aliases is always offered, as a list (PEN-365).
+    expect(options).toEqual(['rating', 'status', 'aliases']);
   });
 });
 

@@ -267,7 +267,7 @@ export function nodeNotebooks(options: NodeNotebooksOptions): NotebookIo {
 
     async remove(name, force) {
       const entry = await registry.find(name);
-      await clones.withLock(entry, 'penmoss notebook remove', async () => {
+      await clones.withLock(entry, 'penmoss notebook rm', async () => {
         const meta = (await new FileStorage(clones.dir(entry)).load())?.meta;
         const unsynced = meta ? pendingCount(meta) : 0;
         if (unsynced > 0 && !force) {

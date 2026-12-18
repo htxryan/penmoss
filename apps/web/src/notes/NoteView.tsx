@@ -5,11 +5,14 @@ import {
   COMMENT_OPEN_EVENT,
   copyText,
   highlightTargetNode,
+  editorFindTarget,
+  revealPosition,
   revealThread,
   selectionAnchor,
   showCommentThreads,
   showPendingComment,
   type BackspaceIntoTitleDetail,
+  type FindTarget,
 } from '@penmoss/editor';
 import { findHeading } from '@penmoss/core/line-symbols';
 import { findCheckboxSymbol } from '@penmoss/core/tasks';
@@ -42,8 +45,10 @@ import { showToast } from '../toasts/toasts';
 import { NoteStats } from './note-stats';
 import { useNoteList, useNotes } from './hooks';
 import { useDirectory } from './directory-hooks';
+import { WebBaseEmbeds } from '../bases/embeds';
 import { markdownDoc, noteMarkdown } from './markdown';
 import { MarkdownSource } from './MarkdownSource';
+import { FindBar, type FindBarRequest } from './FindBar';
 import { noteOpened } from './recent';
 import { pastedTitle } from '@penmoss/model/title';
 import { caretOnLastLine, fitHeight, isLineBreak } from './title-field';
@@ -61,10 +66,16 @@ import { panelTabPref } from './panel-tabs';
 import { useNotePanelInTab } from './panel-in-tab';
 import { useDefaultPanelMode, usePaneWidth } from './panel-mode';
 import { usePaneSize } from '../shell/pane-widths';
-import { useQuickAccess } from './quick-access';
-import { MAX_QUICK_ACCESS } from '@penmoss/core/quick-access';
+import { useBookmarks, useQuickAccess } from './quick-access';
+import {
+  MAX_BOOKMARKS,
+  findBookmark,
+  newBookmarkId,
+  type Bookmark,
+} from '@penmoss/core/quick-access';
 import { useNoteFolders } from '../workspace/tree';
 import { useSource, useSourcesState } from '../sources/hooks';
+import { noteFieldAsker } from '../plugins/note-fields';
 import { PhoneFormatBar } from './PhoneFormatBar';
 import { useShowTag } from '../search/show-tag';
 import { useFullWidth } from './width';
@@ -72,11 +83,12 @@ import { trashedNote } from '../trash/trashed';
 import { useTabScroll } from '../tabs/page';
 import { closeTabsOfTrashed } from '../tabs/trash';
 import { openNoteWindow } from '../window/open';
-import { symbolSource } from './symbols';
+import { noteSymbolSource, symbolSource } from './symbols';
 import { useWorkspace } from '../workspace/hooks';
 import { useLayoutPart } from '../analytics/layout';
 import { useScrollArea } from '../analytics/scroll';
 import { displayTitle } from '@penmoss/core/titles';
+import { useFeatureOn } from '../plugins/features';
 
 /** "Copied as Markdown" after an explicit copy (T15), in the window's toast stack (PEN-63). */
 function showCopied(text: string, ok: boolean): void {
@@ -131,6 +143,13 @@ export function NoteView({
   const lead = useContext(TitleBarLead);
   // Wikilinks (T16): titles and completion from the registry; new notes are filed beside this one.
   const links = useMemo(() => directory.forNote(id), [directory, id]);
+  // Bases in the note (PEN-375): `this` in them is this note.
+  const workspace = useWorkspace();
+  const embedSource = useSource();
+  const bases = useMemo(
+    () => new WebBaseEmbeds({ noteId: id, notes, workspace, links, source: embedSource }),
+    [id, notes, workspace, links, embedSource],
+  );
   // T53 item 9 (A985): the panel is open on one tab beside the note's strip of tab icons, or
   // closed, this note's own or the device's default; in a narrow pane it lies over the text, and
   // starts closed there unless this note was left open.
@@ -169,11 +188,9 @@ export function NoteView({
   const [noteDraft, setNoteDraft] = useState(false);
   const copyAgentReference = useCopyAgentReference();
   const showTag = useShowTag();
-  // The person's line symbols (T44), one live source for every editor of this workspace.
-  const workspace = useWorkspace();
-  const symbols = useMemo(() => symbolSource(workspace), [workspace]);
   /** Quick Access (T51, A946): whether this note is pinned, and the ⋯ menu's Pin or Unpin. */
   const quickAccess = useQuickAccess();
+  const bookmarks = useBookmarks();
   const pinned = quickAccess.pinned(id);
   const sourceKeys = useKeys('note.toggleSource');
   const [fullWidth] = useFullWidth();
@@ -189,7 +206,9 @@ export function NoteView({
   const noteList = useNoteList();
   const entry = noteList.find((item) => item.id === id);
   const title = entry?.title ?? '';
-  const noteKey = entry?.key ?? null;
+  // The key's chip and conflict banner while Note Keys is on in its notebook (PEN-389).
+  const keysOn = useFeatureOn('noteKeys');
+  const noteKey = keysOn ? (entry?.key ?? null) : null;
   const collidingNotes = useMemo(
     () => (noteKey ? noteList.filter((other) => other.id !== id && other.key === noteKey) : []),
     [noteKey, noteList, id],
@@ -198,6 +217,12 @@ export function NoteView({
   const trail = useNoteFolders(id);
   // A note at the top level: the phone's app bar names its notebook (T52).
   const noteSource = useSource();
+  // The person's line symbols (T44), live, while Line Symbols is on in the note's notebook (PEN-389).
+  const noteNotebookId = noteSource?.id ?? null;
+  const symbols = useMemo(
+    () => noteSymbolSource(symbolSource(workspace), noteNotebookId),
+    [workspace, noteNotebookId],
+  );
   const topNotebook = noteSource?.name;
   // With two notebooks or more open, the breadcrumb starts with the note's (T64 item 5).
   const openSources = useSourcesState();
@@ -216,7 +241,7 @@ export function NoteView({
     unsupported,
     enterBody,
     dontKeep,
-  } = useNoteEditor({ id, links, symbols, onNotice: setNotice, onCopied: showCopied });
+  } = useNoteEditor({ id, links, bases, symbols, onNotice: setNotice, onCopied: showCopied });
   const threads = useThreads(replica);
   useGoneDeliveries(replica, noteSource?.workspace ?? null);
   /** The read-only markdown source view (T11): null while the editor shows. */
@@ -325,8 +350,8 @@ export function NoteView({
   useEffect(() => {
     const collab = editorRef.current;
     if (!ready || !collab) return;
-    return stats.attach(collab.editor);
-  }, [ready, stats, editorRef]);
+    return stats.attach(collab.editor, noteFieldAsker(noteSource));
+  }, [ready, stats, editorRef, noteSource]);
 
   // The tab's place in the note, unless a heading or task was asked for (PEN-140, A1500, PEN-214).
   useTabScroll(tabPage, scrollRef, ready, heading !== null || task !== null);
@@ -350,6 +375,8 @@ export function NoteView({
     );
     if (index < 0) return;
     const found = headings[index]!.offset;
+    // A heading in a folded section shows first (PEN-361): its folds open.
+    revealPosition(collab.editor.view, found + 1);
     const dom = collab.editor.view.nodeDOM(found);
     if (dom instanceof HTMLElement) dom.scrollIntoView({ block: 'start' });
     highlightTargetNode(collab.editor, found);
@@ -569,6 +596,59 @@ export function NoteView({
     });
   };
 
+  // Find and Replace (PEN-360): the bar under the note's top bar, over the editor or the source.
+  const [findRequest, setFindRequest] = useState<FindBarRequest | null>(null);
+  const [sourceFindTarget, setSourceFindTarget] = useState<FindTarget | null>(null);
+  const editorTarget = useMemo(
+    () => (editor && ready ? editorFindTarget(editor.editor) : null),
+    [editor, ready],
+  );
+  const findTarget = showSource ? sourceFindTarget : editorTarget;
+  const findEditable = editor?.editor.isEditable !== false;
+  /** Opens the bar (or asks it again): the selection's text, when short, is the query. */
+  const openFind = (replace: boolean, step?: 1 | -1) => {
+    const collab = editorRef.current;
+    let query: string | undefined;
+    if (!step && collab && !showSource) {
+      const { from, to } = collab.editor.state.selection;
+      const text = collab.editor.state.doc.textBetween(from, to, '\n');
+      if (text.length > 0 && text.length <= 200 && !text.includes('\n')) query = text;
+    }
+    setFindRequest((was) => ({
+      replace,
+      query,
+      seq: (was?.seq ?? 0) + 1,
+      step,
+      focus: !step || !was,
+    }));
+  };
+  useCommand(
+    'note.find',
+    () => openFind(false),
+    () => findTarget !== null,
+  );
+  useCommand(
+    'note.findReplace',
+    () => openFind(true),
+    () => findTarget !== null && findEditable,
+  );
+  useCommand(
+    'note.findNext',
+    () => openFind(findRequest?.replace ?? false, 1),
+    () => findTarget !== null,
+  );
+  useCommand(
+    'note.findPrevious',
+    () => openFind(findRequest?.replace ?? false, -1),
+    () => findTarget !== null,
+  );
+  // Another note in this view: the bar closes.
+  const [findFor, setFindFor] = useState(id);
+  if (findFor !== id) {
+    setFindFor(id);
+    setFindRequest(null);
+  }
+
   // ⌘⇧M / Ctrl+Shift+M by default (as in the prototype), through the command registry (T20).
   useCommand('note.toggleSource', () => toggleSourceRef.current());
   useCommand('note.delete', onDelete);
@@ -627,6 +707,7 @@ export function NoteView({
   useCommand('note.togglePanel', () => flipPanelRef.current());
   useCommand('note.backlinks', () => togglePanelRef.current('info'));
   useCommand('note.backlinksPanel', () => togglePanelRef.current('backlinks'));
+  useCommand('note.footnotesPanel', () => togglePanelRef.current('footnotes'));
   useCommand('note.comments', () => togglePanelRef.current('comments'));
   useCommand('note.history', () => togglePanelRef.current('history'));
   useCommand('note.localGraph', () => togglePanelRef.current('graph'));
@@ -646,11 +727,46 @@ export function NoteView({
     () => {
       if (!quickAccess.toggle(id)) {
         setNotice(
-          `Quick Access is full: it holds ${MAX_QUICK_ACCESS} notes. Unpin one to pin this note.`,
+          `Quick Access is full: it holds ${MAX_BOOKMARKS} bookmarks. Remove one to pin this note.`,
         );
       }
     },
     () => quickAccess.canChange,
+  );
+  // PEN-370: the heading the caret is under, as a Quick Access bookmark that opens the note there.
+  useCommand(
+    'note.bookmarkHeading',
+    () => {
+      const editor = editorRef.current?.editor;
+      if (!editor) return;
+      const { doc, selection } = editor.state;
+      let heading: string | null = null;
+      doc.forEach((node, offset) => {
+        if (offset <= selection.from && node.type.name === 'heading') {
+          heading = node.textContent.trim() || heading;
+        }
+      });
+      if (heading === null) {
+        setNotice('Put the cursor under a heading to add it to Quick Access.');
+        return;
+      }
+      const item: Bookmark = {
+        kind: 'heading',
+        id: newBookmarkId('heading'),
+        noteId: id,
+        heading,
+      };
+      if (findBookmark(bookmarks.list, item)) {
+        setNotice(`“${heading as string}” is in Quick Access.`);
+      } else if (bookmarks.add(item)) {
+        setNotice(`Added “${heading as string}” to Quick Access.`);
+      } else {
+        setNotice(
+          `Quick Access is full: it holds ${MAX_BOOKMARKS} bookmarks. Remove one to add this heading.`,
+        );
+      }
+    },
+    () => bookmarks.canChange && replica !== null,
   );
   // T45 (A710): always a new window, so several can show this note.
   useCommand('note.openInNewWindow', () => openNoteWindow(id));
@@ -722,6 +838,9 @@ export function NoteView({
         fullWidth={fullWidth}
         canOpenInBrowser={canOpenInBrowser}
       />
+      {findRequest && findTarget && !preview ? (
+        <FindBar target={findTarget} request={findRequest} onClose={() => setFindRequest(null)} />
+      ) : null}
       {error ? (
         <p className="error" role="alert">
           {error}
@@ -760,6 +879,7 @@ export function NoteView({
                 markdown={source ?? ''}
                 editable={editor?.editor.isEditable !== false}
                 onEdit={applySource}
+                onFindTarget={setSourceFindTarget}
               />
             </div>
           ) : null}
@@ -958,6 +1078,7 @@ export function NoteView({
           onToggleTab={togglePanel}
           onClose={() => setPanelMode('closed')}
           replica={replica}
+          editor={ready ? editor : null}
           folder={trail}
           stats={stats}
           addingTag={tagsPinned ? panelAddingTag : addingTag}

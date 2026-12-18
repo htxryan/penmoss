@@ -7,8 +7,10 @@ import app.penmoss.engine.bridge.BlockPurpose
 import app.penmoss.engine.bridge.BridgeProtocol
 import app.penmoss.engine.bridge.CopyFormat
 import app.penmoss.engine.bridge.CopyScope
+import app.penmoss.engine.bridge.FindPattern
 import app.penmoss.engine.bridge.ParityFromEditor
 import app.penmoss.engine.bridge.ParityToEditor
+import app.penmoss.engine.bridge.PluginActionOffer
 import app.penmoss.engine.bridge.TextCounts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
@@ -24,7 +26,14 @@ import java.text.NumberFormat
 import java.util.Locale
 
 /** The open note's counts (T41, A505; T40 P8, NT24), as the page last took them. */
-data class NoteCounts(val words: Int, val characters: Int, val minutes: Int, val selection: TextCounts?) {
+data class NoteCounts(
+    val words: Int,
+    val characters: Int,
+    val minutes: Int,
+    val selection: TextCounts?,
+    /** The plugins' note facts (Token Count's, PEN-389), each a row of Info. */
+    val fields: List<app.penmoss.engine.bridge.NoteFieldValue> = emptyList(),
+) {
     /** `1,204 words · 6,780 characters · 5 min read`, as the web's status bar reads. */
     val label: String
         get() = listOfNotNull(wordsLabel(words), charactersLabel(characters), readingLabel(minutes)).joinToString(" · ")
@@ -44,6 +53,16 @@ data class NoteCounts(val words: Int, val characters: Int, val minutes: Int, val
         fun readingLabel(minutes: Int): String? = if (minutes == 0) null else "$minutes min read"
     }
 }
+
+/** What the page last said find has (PEN-360): see [ParityFromEditor.Found]. */
+data class FindState(val pattern: FindPattern, val count: Int, val current: Int, val editable: Boolean) {
+    companion object {
+        val NONE = FindState(FindPattern.EMPTY, 0, -1, true)
+    }
+}
+
+/** Find's options, as the find bar's Find Options menu sets them (PEN-360). */
+data class FindOptions(val matchCase: Boolean = false, val wholeWord: Boolean = false, val regex: Boolean = false)
 
 /** The page's answer for the + sheet or Turn into: the entries for one search. */
 data class BlockChoices(val purpose: BlockPurpose, val query: String, val items: List<BlockEntry>)
@@ -80,6 +99,11 @@ class NoteTools(
     /** The page's latest answer for the + sheet or Turn into (ED4, ED5). */
     val choices: StateFlow<BlockChoices?> = _choices.asStateFlow()
 
+    private val _found = MutableStateFlow(FindState.NONE)
+
+    /** What find has now (PEN-360), as the page says after each change. */
+    val found: StateFlow<FindState> = _found.asStateFlow()
+
     private val _source = MutableStateFlow(false)
 
     /** The Markdown source shows in place of the note (ED17). */
@@ -111,7 +135,7 @@ class NoteTools(
         if (message.noteId != noteId) return
         when (message) {
             is ParityFromEditor.Clipboard -> _clips.tryEmit(message)
-            is ParityFromEditor.Counts -> _counts.value = NoteCounts(message.words, message.characters, message.minutes, message.selection)
+            is ParityFromEditor.Counts -> _counts.value = NoteCounts(message.words, message.characters, message.minutes, message.selection, message.fields)
             is ParityFromEditor.Blocks -> _choices.value = BlockChoices(message.purpose, message.query, message.items)
             is ParityFromEditor.Folds -> {
                 held = message.folds
@@ -119,6 +143,7 @@ class NoteTools(
             }
             // What shows, as the page says after each change (review S6).
             is ParityFromEditor.Source -> _source.value = message.on
+            is ParityFromEditor.Found -> _found.value = FindState(message.pattern, message.count, message.current, message.editable)
             is ParityFromEditor.BlockDeleted -> _deleted.tryEmit(message.label)
             // Files are [NoteFiles]'.
             is ParityFromEditor.File, is ParityFromEditor.FileInfo, is ParityFromEditor.OpenFile -> Unit
@@ -136,6 +161,30 @@ class NoteTools(
     fun pageReloaded() {
         _source.value = false
         _choices.value = null
+        _found.value = FindState.NONE
+    }
+
+    /** Searches the note, or its source while it shows, for [query] (PEN-360); empty clears. */
+    fun find(query: String, options: FindOptions) {
+        if (!showing()) return
+        val capped = query.take(MAX_FIND_QUERY)
+        send(BridgeProtocol.encode(ParityToEditor.Find(noteId, capped, options.matchCase, options.wholeWord, options.regex)))
+    }
+
+    /** Goes to the next match ([forward]) or the previous one. */
+    fun findStep(forward: Boolean) {
+        if (showing()) send(BridgeProtocol.encode(ParityToEditor.FindStep(noteId, forward)))
+    }
+
+    /** Replaces the current match, or every one ([all]), with [replacement]. */
+    fun findReplace(replacement: String, all: Boolean) {
+        if (showing()) send(BridgeProtocol.encode(ParityToEditor.FindReplace(noteId, replacement.take(MAX_FIND_QUERY), all)))
+    }
+
+    /** The find bar closed: the matches clear. */
+    fun findClose() {
+        _found.value = FindState.NONE
+        if (showing()) send(BridgeProtocol.encode(ParityToEditor.FindClose(noteId)))
     }
 
     /** Copy as Markdown or rich text (ED9): the note, or the selection. */
@@ -199,9 +248,16 @@ class NoteTools(
         if (showing()) send(BridgeProtocol.encode(ParityToEditor.Block(noteId, action)))
     }
 
+    /** A plugin's editor action from the Block menu (PEN-367). */
+    fun pluginAction(offer: PluginActionOffer) {
+        if (showing()) send(BridgeProtocol.encode(ParityToEditor.PluginAction(noteId, offer.plugin, offer.id)))
+    }
+
     companion object {
         const val MAX_PLAIN_CHARS = 1_000_000
         const val MAX_BLOCK_QUERY = 100
+        /** Find's longest query and replacement (PEN-360): longer is cut, as the page refuses it. */
+        const val MAX_FIND_QUERY = 1000
         private const val OPENING = "Still opening the note. Try again in a moment."
         const val NO_TEXT = "There is no text on the clipboard to paste."
         const val TRUNCATED = "Only the first 1,000,000 characters were pasted."

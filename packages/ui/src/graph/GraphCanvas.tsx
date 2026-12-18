@@ -7,6 +7,11 @@
  * changes, and input only asks for a frame: one draw per frame however many
  * pointer events arrive.
  */
+import {
+  PREVIEW_HOVER_EVENT,
+  PREVIEW_LEAVE_EVENT,
+  type PreviewHoverDetail,
+} from '../link-preview-events';
 import { counted } from '@penmoss/core/words';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { type Layout, type LayoutNode } from './layout';
@@ -22,6 +27,7 @@ import {
 } from './renderer';
 import { readTheme, watchTheme } from './theme';
 import { clampZoom } from './view';
+import { DEFAULT_GRAPH_TUNING, type GraphTuning } from '@penmoss/core/graph-tuning';
 
 export interface GraphCanvasProps {
   readonly data: GraphData;
@@ -33,6 +39,8 @@ export interface GraphCanvasProps {
   readonly groupName?: (group: string | null) => string | null;
   readonly onOpen: (id: string, newTab: boolean) => void;
   readonly label: string;
+  /** The display and force sliders (PEN-379); Penmoss's own when absent. */
+  readonly tuning?: GraphTuning;
 }
 
 /** What tests and the perf harness read from the canvas element (`penmossGraph`). */
@@ -44,6 +52,8 @@ interface GraphInspector {
   /** Milliseconds of work (layout step plus drawing) for recent frames. */
   frameTimes(): number[];
   readonly nodeCount: number;
+  /** A shown node's colour group's colour (PEN-379): null when no group finds it, undefined without groups. */
+  colourOf(id: string): number | null | undefined;
   /** Whether the layout runs in a worker (a big graph) rather than on the page. */
   readonly inWorker: boolean;
 }
@@ -55,9 +65,19 @@ type Drag =
   | { kind: 'pan'; startX: number; startY: number; origin: Transform; moved: boolean }
   | { kind: 'node'; node: LayoutNode; startX: number; startY: number; moved: boolean };
 
-export function GraphCanvas({ data, groups, centre, groupName, onOpen, label }: GraphCanvasProps) {
+export function GraphCanvas({
+  data,
+  groups,
+  centre,
+  groupName,
+  onOpen,
+  label,
+  tuning = DEFAULT_GRAPH_TUNING,
+}: GraphCanvasProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  /** Where the hovered note is drawn, marked for the app's hover preview (PEN-369). */
+  const previewRef = useRef<HTMLSpanElement>(null);
   const [announcement, setAnnouncement] = useState('');
   // Mutable view state, read by the frame loop.
   const view = useRef({
@@ -76,8 +96,8 @@ export function GraphCanvas({ data, groups, centre, groupName, onOpen, label }: 
     schedule: () => {},
     typed: { text: '', at: 0 },
   });
-  const latest = useRef({ onOpen, groups, centre, groupName });
-  latest.current = { onOpen, groups, centre, groupName };
+  const latest = useRef({ onOpen, groups, centre, groupName, tuning });
+  latest.current = { onOpen, groups, centre, groupName, tuning };
 
   // The frame loop, the theme and the canvas size: once per mount.
   useEffect(() => {
@@ -108,6 +128,7 @@ export function GraphCanvas({ data, groups, centre, groupName, onOpen, label }: 
         focused: focused(),
         centre: latest.current.centre,
         neighbours: neighbours(),
+        display: latest.current.tuning,
       });
     };
     const frame = () => {
@@ -171,6 +192,8 @@ export function GraphCanvas({ data, groups, centre, groupName, onOpen, label }: 
       get nodeCount() {
         return state.layout?.nodes.length ?? 0;
       },
+      colourOf: (id) =>
+        state.layout?.nodes.find((candidate) => candidate.node.id === id)?.node.colour,
       get inWorker() {
         return state.layout?.inWorker ?? false;
       },
@@ -187,7 +210,14 @@ export function GraphCanvas({ data, groups, centre, groupName, onOpen, label }: 
     };
   }, []);
 
-  // A new layout whenever the shown graph changes, starting from the old positions.
+  const forces = [
+    tuning.nodeSize,
+    tuning.centreForce,
+    tuning.repelForce,
+    tuning.linkForce,
+    tuning.linkDistance,
+  ].join(' ');
+  // A new layout whenever the shown graph or a force changes, starting from the old positions.
   useEffect(() => {
     const state = view.current;
     const previous = new Map(
@@ -195,7 +225,9 @@ export function GraphCanvas({ data, groups, centre, groupName, onOpen, label }: 
     );
     state.layout?.stop();
     // Big graphs move into place in a worker (A1794): each new position asks for a frame.
-    const layout = openLayout(data, centre, previous, () => state.schedule());
+    const layout = openLayout(data, centre, previous, () => state.schedule(), {
+      tuning: latest.current.tuning,
+    });
     state.layout = layout;
     const byId = new Map(layout.nodes.map((node) => [node.node.id, node]));
     state.hovered = null;
@@ -206,7 +238,13 @@ export function GraphCanvas({ data, groups, centre, groupName, onOpen, label }: 
     }
     state.draw();
     state.schedule();
-  }, [data, centre]);
+    // `forces` stands for the sliders the layout reads; the others only redraw (below).
+  }, [data, centre, forces]);
+
+  // A Display slider moved: drawn again, where the nodes are.
+  useEffect(() => {
+    view.current.draw();
+  }, [tuning.linkThickness, tuning.textFade]);
 
   function zoomAt(px: number, py: number, factor: number) {
     const state = view.current;
@@ -227,6 +265,25 @@ export function GraphCanvas({ data, groups, centre, groupName, onOpen, label }: 
     return { x: (clientX - rect.left - x) / k, y: (clientY - rect.top - y) / k };
   }
 
+  /** Tells the app's hover preview (PEN-369) which note the pointer is on, if any. */
+  function hoverPreview(node: LayoutNode | null, now: boolean) {
+    const anchor = previewRef.current;
+    if (!anchor) return;
+    if (anchor.dataset['previewNote']) {
+      anchor.dispatchEvent(new CustomEvent(PREVIEW_LEAVE_EVENT, { bubbles: true }));
+      delete anchor.dataset['previewNote'];
+    }
+    if (!node || node.node.kind !== 'note') return;
+    const { x, y, k } = view.current.transform;
+    const size = Math.max(8, node.radius * 2 * k);
+    anchor.style.left = `${node.x * k + x - size / 2}px`;
+    anchor.style.top = `${node.y * k + y - size / 2}px`;
+    anchor.style.width = anchor.style.height = `${size}px`;
+    anchor.dataset['previewNote'] = node.node.id;
+    const detail: PreviewHoverDetail = { now };
+    anchor.dispatchEvent(new CustomEvent(PREVIEW_HOVER_EVENT, { bubbles: true, detail }));
+  }
+
   function hit(clientX: number, clientY: number) {
     const state = view.current;
     if (!state.layout) return null;
@@ -241,11 +298,18 @@ export function GraphCanvas({ data, groups, centre, groupName, onOpen, label }: 
       return;
     }
     const links = counted(node.node.degree, 'link');
+    const kind = node.node.kind;
     const group =
-      node.node.kind === 'tag' ? 'tag' : (latest.current.groupName?.(node.node.group) ?? null);
+      kind === 'tag'
+        ? 'tag'
+        : kind === 'unresolved'
+          ? 'no such note'
+          : kind === 'attachment'
+            ? 'file'
+            : (latest.current.groupName?.(node.node.group) ?? null);
     setAnnouncement(
       `${node.node.label}, ${links}${group ? `, ${group}` : ''}. Enter opens${
-        node.node.kind === 'tag' ? ' nothing' : ''
+        kind !== 'note' ? ' nothing' : ''
       }.`,
     );
   }
@@ -408,6 +472,7 @@ export function GraphCanvas({ data, groups, centre, groupName, onOpen, label }: 
             state.hovered = node;
             event.currentTarget.style.cursor = node?.node.kind === 'note' ? 'pointer' : '';
             state.schedule();
+            hoverPreview(node, event.metaKey || event.ctrlKey);
           }
         }}
         onPointerUp={(event) => {
@@ -431,9 +496,11 @@ export function GraphCanvas({ data, groups, centre, groupName, onOpen, label }: 
           if (state.hovered && !drag.current) {
             state.hovered = null;
             state.schedule();
+            hoverPreview(null, false);
           }
         }}
       />
+      <span ref={previewRef} className="pm-graph-preview-anchor" aria-hidden="true" />
       <p id="pm-graph-help" className="sr-only">
         Arrow keys move between notes, Enter opens the note, plus and minus zoom, 0 fits the graph,
         and typing jumps to a title.

@@ -1151,6 +1151,64 @@
   padding: 9px 10px 10px;
 }
 
+/* List (PEN-376): bullets, numbers or none; the first property is the item's link, the rest
+   follow on the line or as indented lines. */
+.bx-list {
+  margin: 12px 0 0;
+  padding-left: 22px;
+  font-size: var(--pm-text-item);
+}
+.bx-list-none {
+  padding-left: 0;
+  list-style: none;
+}
+.bx-litem {
+  padding: 3px 0;
+  overflow-wrap: anywhere;
+}
+.bx-litem::marker {
+  color: var(--pm-muted);
+}
+.bx-litemlink {
+  color: var(--pm-fg);
+  text-decoration: none;
+}
+.bx-litemlink:hover {
+  text-decoration: underline;
+}
+.bx-lprops {
+  margin: 2px 0 0;
+  padding-left: 18px;
+  list-style: none;
+}
+.bx-linline .bx-chips,
+.bx-lprops .bx-chips {
+  display: inline-flex;
+  vertical-align: middle;
+}
+.bx-sepinput {
+  width: 72px;
+}
+
+/* A plugin's layout (PEN-376): its frame fills the body, edge to edge. */
+.bx-layoutbody {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+.bx-layoutframe {
+  flex: 1 1 0;
+  min-height: 0;
+  border-top: 1px solid var(--pm-border-soft);
+}
+.bx-numinput {
+  width: 88px;
+}
+.bx-textinput {
+  width: 180px;
+}
+
 /* The phone layout's app bar names the base (PEN-278): the header keeps the stats, Options and
    New Note, and Base Actions at its end. */
 @media (max-width: 700px) {

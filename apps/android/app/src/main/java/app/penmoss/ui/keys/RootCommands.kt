@@ -24,6 +24,10 @@ data class RootActions(
     val newBase: () -> Unit = {},
     /** New Page… (PEN-297): a page at the top level, opened, as the Mac's `page.new`. */
     val newPage: () -> Unit = {},
+    /** New Note from Template… (PEN-363): the template picker, then the note at the top level. */
+    val newFromTemplate: () -> Unit = {},
+    /** Open Random Note (PEN-373): a note of the notebook, never the one in front. */
+    val randomNote: () -> Unit = {},
     val sort: (mode: String) -> Unit,
     val capture: () -> Unit,
     val toggleDark: () -> Unit,
@@ -43,7 +47,11 @@ object CommandRoutes {
     const val APPEARANCE = "settings/appearance"
     const val DAILY = "settings/daily"
     const val DISPLAY = "settings/display"
+    const val NOTE = "settings/note"
     const val SYMBOLS = "settings/symbols"
+
+    /** Settings → Templates (PEN-363): the notebook's Templates folder. */
+    const val TEMPLATES = "settings/templates"
 
     /** Settings → Git notebooks (T50 G7, A856). */
     const val GIT_NOTEBOOKS = "settings/git"
@@ -58,6 +66,8 @@ object CommandRoutes {
     /** Tags (T40 P6; A1677): the notebook's tags and what each means. */
     const val TAGS = "tags"
 
+    /** Properties (PEN-377): every property, its type and notes; rename, retype or delete one. */
+    const val PROPERTIES = "properties"
     /** Tasks across notes (PEN-214): open and completed checklist items. */
     const val TASKS = "tasks"
 }
@@ -88,6 +98,13 @@ fun RootCommands(actions: RootActions, inbox: DeepLinkInbox) {
     RegisterCommand("journal.calendar") { actions.open(CommandRoutes.JOURNAL) }
     RegisterCommand("app.trash") { actions.open(CommandRoutes.TRASH) }
     RegisterCommand("app.home") { actions.home() }
+    // Go to Homepage (PEN-372): the note Set as Homepage chose on this phone, in its notebook.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // With none chosen yet, Settings → Note, where Launch says how to choose one.
+    RegisterCommand("app.homepage") {
+        val home = app.penmoss.git.LaunchPrefs.homepage(context)
+        if (home == null) actions.open(CommandRoutes.NOTE) else app.penmoss.ui.MainActivity.openNotebook(context, home.localId, note = home.noteId)
+    }
     RegisterCommand("journal.today") { actions.today() }
     RegisterCommand("journal.thisWeek") { actions.thisWeek() }
     RegisterCommand("note.new") { actions.newNote() }
@@ -102,6 +119,11 @@ fun RootCommands(actions: RootActions, inbox: DeepLinkInbox) {
     RegisterCommand("note.fullWidth") { actions.toggleFullWidth() }
     RegisterCommand("app.graph") { actions.graph() }
     RegisterCommand("app.tags") { actions.open(CommandRoutes.TAGS) }
+    RegisterCommand("app.properties") { actions.open(CommandRoutes.PROPERTIES) }
+    // Templates (PEN-363) and Open Random Note (PEN-373).
+    RegisterCommand("app.templates") { actions.open(CommandRoutes.TEMPLATES) }
+    RegisterCommand("note.newFromTemplate") { actions.newFromTemplate() }
+    RegisterCommand("note.random") { actions.randomNote() }
     RegisterCommand("app.tasks") { actions.open(CommandRoutes.TASKS) }
 
     val launched by inbox.action.collectAsStateWithLifecycle()
@@ -128,8 +150,11 @@ fun FolderCommands(
     sort: (String) -> Unit,
     newBase: () -> Unit = {},
     newPage: () -> Unit = {},
+    /** New Note from Template… (PEN-363): the note goes in this folder. */
+    newFromTemplate: (() -> Unit)? = null,
 ) {
     RegisterCommand("note.new") { newNote() }
+    if (newFromTemplate != null) RegisterCommand("note.newFromTemplate") { newFromTemplate() }
     RegisterCommand("folder.new") { newFolder() }
     RegisterCommand("base.new") { newBase() }
     RegisterCommand("page.new") { newPage() }

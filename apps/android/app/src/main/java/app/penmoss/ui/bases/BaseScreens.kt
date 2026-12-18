@@ -157,7 +157,7 @@ fun BaseRoute(
                     StatsRow(reply, onOptions = { sheet = BaseSheet.Options })
                     ViewTabs(reply, onPick = state::pick, onAdd = { sheet = BaseSheet.NewView })
                     HorizontalDivider()
-                    BaseBody(graph, state, reply, selected, toggleSelect, onOpenNote, onSheet = { sheet = it })
+                    BaseBody(graph, state, reply, selected, toggleSelect, onOpenNote, onSheet = { sheet = it }, say = say)
                 }
             }
         }
@@ -267,7 +267,10 @@ private fun BaseBulkTopBar(
     )
 }
 
-/** The view's layout: a Table, a Board or Cards; a layout Penmoss doesn't show says so. */
+/**
+ * The view's layout: a Table, a Board, Cards or a List; a plugin's (a Map) in its frame, or what
+ * turns it on; a layout nothing here draws says so.
+ */
 @Composable
 private fun BaseBody(
     graph: NotebookGraph,
@@ -277,13 +280,24 @@ private fun BaseBody(
     onToggleSelect: (String) -> Unit,
     onOpenNote: (String) -> Unit,
     onSheet: (BaseSheet) -> Unit,
+    say: (Said) -> Unit,
 ) {
     val view = reply.shownView ?: return
     when (view.type) {
         "table" -> BaseTable(state, reply, view, selected, onToggleSelect, onOpenNote, onSheet)
         "kanban" -> BaseBoard(state, reply, view, selected, onToggleSelect, onOpenNote, onSheet)
         "cards" -> BaseCards(graph, state, reply, view, selected, onToggleSelect, onOpenNote)
-        else -> EmptyMessage("Penmoss doesn’t show this layout. Obsidian keeps it in the base’s file.")
+        "list" -> BaseList(state, reply, view, onOpenNote)
+        else -> {
+            val choice = state.layouts[view.type]
+            val layoutState = state.layoutState
+            when {
+                choice == null -> EmptyMessage("Penmoss doesn’t show this layout. Obsidian keeps it in the base’s file.")
+                !choice.on -> EmptyMessage("Turn on ${choice.plugin.name} in Settings → Plugins to show this view.", Modifier.testTag("baseLayoutOff"))
+                layoutState == null -> Box(Modifier.fillMaxSize())
+                else -> BasePluginLayout(graph, state, view.id, choice, layoutState, onOpenNote, say)
+            }
+        }
     }
 }
 

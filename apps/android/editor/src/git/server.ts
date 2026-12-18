@@ -107,6 +107,7 @@ import { fromBase64, toBase64 } from 'lib0/buffer';
 import * as Y from '@y/y';
 import { capNoteText, noteExcerpt } from '@penmoss/core/note-text';
 import { sha256Hex, sha256HexText } from '@penmoss/core/attachments';
+import { MAX_COLOUR_GROUPS } from '@penmoss/ui/graph/model';
 import { displayTitle } from '@penmoss/core/titles';
 import { copyNote } from '@penmoss/model/records';
 
@@ -785,12 +786,84 @@ export class LocalServer {
         const id = noteIdOf(args);
         return done(await this.write(() => this.notebook.duplicateNote(id)));
       }
+      // Templates and Note Composer (PEN-363, PEN-373): the notebook's templates (with their
+      // properties, for folder templates), one template's content, Merge into Note… and Open
+      // Random Note, as the Mac's.
+      case 'templates': {
+        const listed = this.notebook.templates();
+        return done({
+          folderId: listed.folderId,
+          templates: listed.templates.map((template) => ({
+            ...template,
+            properties: this.notebook.templateContent(template.id).properties,
+          })),
+        });
+      }
+      case 'templateContent':
+        return done(this.notebook.templateContent(noteIdOf(args)));
+      case 'mergeNotes': {
+        const from = noteIdOf(args);
+        const into = noteIdOf({ id: args['into'] });
+        const place = args['place'] === 'start' ? 'start' : 'end';
+        return done(await this.write(() => this.notebook.mergeNotes(from, into, place)));
+      }
+      case 'randomNote': {
+        const folderId = textOf(args['folderId']);
+        const tag = textOf(args['tag']);
+        const except = textOf(args['except']);
+        return done({
+          id: this.notebook.randomNote({
+            folderId: folderId || null,
+            tag: tag || null,
+            except: except || null,
+          }),
+        });
+      }
       case 'trashNote':
         return done(await this.trash(noteIdOf(args)));
       case 'restoreNote':
         return done(await this.restore(noteIdOf(args), args));
       case 'backlinks':
         return done(this.notebook.backlinks(noteIdOf(args)));
+      case 'searchNotes': {
+        // Search's operators, Match Case and aliases (PEN-378, PEN-365): a query Kotlin's own
+        // index cannot answer is read here, by the same parser as every client's.
+        const tag = textOf(args['tag']);
+        const folderId = textOf(args['folderId']);
+        const after = args['after'];
+        const limit = args['limit'];
+        return done(
+          await this.notebook.search({
+            q: textOf(args['q']) ?? '',
+            mode: 'full-text',
+            ...(tag ? { tag } : {}),
+            ...(folderId ? { folderId } : {}),
+            ...(typeof after === 'number' ? { after } : {}),
+            ...(typeof limit === 'number' ? { limit } : {}),
+            ...(args['matchCase'] === true ? { matchCase: true } : {}),
+          }),
+        );
+      }
+      case 'graphExtras':
+        // Unresolved links and attachments for the graph's filters (PEN-379): Room keeps neither.
+        return done(this.notebook.graphExtras());
+      case 'graphMatches': {
+        // Every note each search finds: the graph's Filter, then its colour groups (PEN-379).
+        const queries = Array.isArray(args['queries'])
+          ? (args['queries'] as unknown[]).filter((q): q is string => typeof q === 'string')
+          : [];
+        const ids: string[][] = [];
+        for (const q of queries.slice(0, 1 + MAX_COLOUR_GROUPS)) {
+          ids.push(
+            q.trim()
+              ? (await this.notebook.search({ q, mode: 'full-text', every: true })).results.map(
+                  (result) => result.id,
+                )
+              : [],
+          );
+        }
+        return done({ ids });
+      }
       case 'queryBase': {
         // `GET /bases/:id/rows` (PEN-268): a view's rows, groups and summaries, run here by the
         // same engine as every client's, so Kotlin draws them and never evaluates.
@@ -821,6 +894,45 @@ export class LocalServer {
             ...(typeof offset === 'number' ? { offset } : {}),
             ...(typeof limit === 'number' ? { limit } : {}),
           }),
+        );
+      }
+      // A base in a note (PEN-375): the editor page asks the app, which asks here, so the
+      // phone's embed shows what the Mac's does. `this` is the note the embed is in.
+      case 'baseEmbed': {
+        const view = args['view'];
+        const thisId = args['thisId'];
+        const layouts = args['layouts'];
+        return done(
+          this.notebook.baseEmbed({
+            ...(typeof args['target'] === 'string' ? { target: args['target'] } : {}),
+            ...(typeof args['yaml'] === 'string' ? { yaml: args['yaml'] } : {}),
+            view: typeof view === 'string' ? view : null,
+            thisId: typeof thisId === 'string' ? thisId : null,
+            ...(layouts && typeof layouts === 'object'
+              ? {
+                  layouts: layouts as Readonly<
+                    Record<string, readonly { readonly key: string; readonly type: string }[]>
+                  >,
+                }
+              : {}),
+          }),
+        );
+      }
+      // A plugin's layout of a view (PEN-376): the rows its frame on the phone draws.
+      case 'baseLayout': {
+        const view = textOf(args['view']);
+        const options = Array.isArray(args['options'])
+          ? (args['options'] as unknown[]).flatMap((each) =>
+              each &&
+              typeof each === 'object' &&
+              typeof (each as Body)['key'] === 'string' &&
+              typeof (each as Body)['type'] === 'string'
+                ? [{ key: (each as Body)['key'] as string, type: (each as Body)['type'] as string }]
+                : [],
+            )
+          : [];
+        return done(
+          this.notebook.baseLayout({ id: noteIdOf(args), ...(view ? { view } : {}), options }),
         );
       }
       case 'changeBase': {
@@ -993,6 +1105,23 @@ export class LocalServer {
             }),
           ),
         );
+      // The Properties screen (PEN-377), as the Mac's Properties page: every property with its
+      // type, notes and options; Rename… in every note and base; Delete… from every note.
+      case 'listProperties':
+        return done(this.notebook.listProperties());
+      case 'propertyNotes':
+        return done(this.notebook.propertyNotes({ name: args['name'] }));
+      case 'renameProperty':
+        return done(
+          await this.write(() =>
+            this.notebook.renameProperty({ from: args['from'], to: args['to'] }),
+          ),
+        );
+      case 'deleteProperty':
+        return done(await this.write(() => this.notebook.deleteProperty({ name: args['name'] })));
+      // The Properties screen's Undo (B3), while this page is open: as the Mac's toast.
+      case 'undoPropertyChange':
+        return done(await this.write(() => this.notebook.undoPropertyChange(textOf(args['undo']))));
       // A value set in the sheet that isn't an option yet becomes one.
       case 'addPropertyOptions': {
         const values = Array.isArray(args['values'])

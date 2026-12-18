@@ -11,11 +11,11 @@
  * A626, A711).
  */
 import type { KeyRef, NoteLink } from '@penmoss/core/links';
-import type { ExtractedTask } from '@penmoss/core/tasks';
 import type { NoteKind } from '@penmoss/model/note';
 import {
   linksField,
   valuesField,
+  type BodyExtras,
   type NoteRecord,
   type PropertyTypes,
   type PropertyValues,
@@ -142,7 +142,7 @@ export class ReplicaKeeper {
     links?: readonly NoteLink[] | undefined;
     keyRefs?: readonly KeyRef[] | undefined;
     picture?: string | undefined;
-    tasks?: readonly ExtractedTask[] | undefined;
+    extras?: BodyExtras | undefined;
     at: number;
   } | null = null;
   /** The last write reused an old text, so a refresh write is due. */
@@ -377,7 +377,7 @@ export class ReplicaKeeper {
         links: replica.links?.(),
         keyRefs: replica.keyRefs?.(),
         picture: replica.picture?.(),
-        tasks: replica.tasks?.(),
+        extras: replica.extras?.(),
         at: now,
       };
       const trash = described.deleted ? trashInfo?.() : undefined;
@@ -406,7 +406,7 @@ export class ReplicaKeeper {
           ? { key: noteKey }
           : {}),
       ...(described.deleted ? { deleted: true } : {}),
-      ...linksField(described.links, described.picture, described.keyRefs, described.tasks),
+      ...linksField(described.links, described.picture, described.keyRefs, described.extras),
       ...(described.deletedAt !== undefined ? { deletedAt: described.deletedAt } : {}),
       ...(described.deletedFrom !== undefined ? { deletedFrom: described.deletedFrom } : {}),
       updatedAt: caughtUp ? now : (this.contentAt ?? now),

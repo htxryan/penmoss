@@ -50,6 +50,10 @@ export interface LocalLinks {
   readonly updatedAt: number;
   readonly unsynced: boolean;
   readonly links: readonly NoteLink[];
+  /** Its tags, for the graph's tag filter and tag nodes (PEN-379). */
+  readonly tags?: readonly string[];
+  /** Its pictures and files, for the graph's attachment nodes (PEN-379). */
+  readonly attachments?: readonly { readonly path: string; readonly name: string }[];
 }
 
 /** Keys in the notes store that are not notes (T7 keeps the WorkspaceDoc under `workspace`). */
@@ -120,6 +124,11 @@ export interface NotesOptions {
   readonly persistStorage?: () => Promise<boolean>;
   /** Where the notebook's attachments go and come from (its engine and clone, A1032). */
   readonly attachments?: AttachmentsElsewhere;
+  /**
+   * Whether bare key mentions (`PEN-342`) link in the Backlinks panel and the graph: the Note
+   * Keys plugin (PEN-389). Absent: always.
+   */
+  readonly bareKeys?: () => boolean;
 }
 
 /** What the store reports about database versions (see NoteStore.open). */

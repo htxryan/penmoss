@@ -129,6 +129,24 @@
       }
     },
     {
+      "id": "app.homepage",
+      "title": "Go to Homepage",
+      "area": "Navigation",
+      "scope": "global",
+      "android": {
+        "elsewhere": "Settings → Note → Launch: On Launch’s Homepage opens it at a cold start (PEN-372)"
+      }
+    },
+    {
+      "id": "note.random",
+      "title": "Open Random Note",
+      "area": "Navigation",
+      "scope": "global",
+      "android": {
+        "search": true
+      }
+    },
+    {
       "id": "app.toggleSidebar",
       "title": "Collapse or Expand the Sidebar",
       "area": "Navigation",
@@ -174,6 +192,42 @@
       }
     },
     {
+      "id": "note.newFromTemplate",
+      "title": "New Note from Template…",
+      "area": "Note",
+      "scope": "global",
+      "android": {
+        "search": true
+      }
+    },
+    {
+      "id": "note.insertTemplate",
+      "title": "Insert Template…",
+      "area": "Note",
+      "scope": "global",
+      "android": {
+        "elsewhere": "A note's ⋮ menu: Insert Template…, or Template… in the editor's + menu (PEN-363)"
+      }
+    },
+    {
+      "id": "note.extract",
+      "title": "Extract to New Note…",
+      "area": "Note",
+      "scope": "global",
+      "android": {
+        "elsewhere": "A note's ⋮ menu: Extract to New Note… (PEN-373)"
+      }
+    },
+    {
+      "id": "note.merge",
+      "title": "Merge into Note…",
+      "area": "Note",
+      "scope": "global",
+      "android": {
+        "elsewhere": "A note's ⋮ menu: Merge into Note… (PEN-373)"
+      }
+    },
+    {
       "id": "app.capture",
       "title": "Quick Capture…",
       "area": "Note",
@@ -198,6 +252,42 @@
       "scope": "global",
       "android": {
         "elsewhere": "A note's ⋮ menu: View Markdown source, or the command's keys on a hardware keyboard (ED17)"
+      }
+    },
+    {
+      "id": "note.find",
+      "title": "Find in Note",
+      "area": "Note",
+      "scope": "global",
+      "android": {
+        "elsewhere": "A note's ⋮ menu: Find in Note, or the command's keys on a hardware keyboard (ED18, PEN-360)"
+      }
+    },
+    {
+      "id": "note.findReplace",
+      "title": "Find and Replace",
+      "area": "Note",
+      "scope": "global",
+      "android": {
+        "elsewhere": "A note's ⋮ menu: Find and Replace, or the command's keys on a hardware keyboard (ED18, PEN-360)"
+      }
+    },
+    {
+      "id": "note.findNext",
+      "title": "Find Next",
+      "area": "Note",
+      "scope": "global",
+      "android": {
+        "elsewhere": "The find bar's Next Match, or the command's keys on a hardware keyboard (ED18, PEN-360)"
+      }
+    },
+    {
+      "id": "note.findPrevious",
+      "title": "Find Previous",
+      "area": "Note",
+      "scope": "global",
+      "android": {
+        "elsewhere": "The find bar's Previous Match, or the command's keys on a hardware keyboard (ED18, PEN-360)"
       }
     },
     {
@@ -256,11 +346,20 @@
     },
     {
       "id": "note.backlinksPanel",
-      "title": "Show or Hide the Note’s Backlinks",
+      "title": "Show or Hide the Note’s Links",
       "area": "Navigation",
       "scope": "global",
       "android": {
-        "elsewhere": "The note panel's Backlinks tab, or the command's keys (PEN-311 item 14)"
+        "elsewhere": "The note panel's Links tab, or the command's keys (PEN-311 item 14, PEN-373)"
+      }
+    },
+    {
+      "id": "note.footnotesPanel",
+      "title": "Show or Hide the Note’s Footnotes",
+      "area": "Navigation",
+      "scope": "global",
+      "android": {
+        "elsewhere": "The note panel's Footnotes tab (PEN-362)"
       }
     },
     {
@@ -309,6 +408,15 @@
       }
     },
     {
+      "id": "app.properties",
+      "title": "Properties",
+      "area": "Navigation",
+      "scope": "global",
+      "android": {
+        "search": true
+      }
+    },
+    {
       "id": "app.tasks",
       "title": "Tasks",
       "area": "Navigation",
@@ -342,6 +450,24 @@
       "scope": "global",
       "android": {
         "elsewhere": "A note's ⋮ menu: Pin to Quick Access or Unpin from Quick Access, its pins on Home (T51, A946, A950)"
+      }
+    },
+    {
+      "id": "note.bookmarkHeading",
+      "title": "Add Heading to Quick Access",
+      "area": "Note",
+      "scope": "global",
+      "android": {
+        "elsewhere": "A note's ⋮ menu: Add Heading to Quick Access, for the heading above the caret (PEN-370)"
+      }
+    },
+    {
+      "id": "note.setHomepage",
+      "title": "Set as Homepage",
+      "area": "Note",
+      "scope": "global",
+      "android": {
+        "elsewhere": "A note’s, a base’s or a page’s ⋮ menu: Set as Homepage (PEN-372)"
       }
     },
     {
@@ -465,6 +591,15 @@
       "id": "journal.settings",
       "title": "Time Zone and Templates",
       "area": "Daily notes",
+      "scope": "global",
+      "android": {
+        "search": true
+      }
+    },
+    {
+      "id": "app.templates",
+      "title": "Templates Settings",
+      "area": "General",
       "scope": "global",
       "android": {
         "search": true
@@ -867,6 +1002,87 @@
       }
     },
     {
+      "id": "pane.splitRight",
+      "title": "Split Right",
+      "area": "Tabs",
+      "scope": "global",
+      "android": {
+        "na": "The Mac app’s and the web’s main window splits into panes and keeps workspaces (PEN-368, PEN-374); the phone shows one note at a time with its system Back."
+      }
+    },
+    {
+      "id": "pane.splitDown",
+      "title": "Split Down",
+      "area": "Tabs",
+      "scope": "global",
+      "android": {
+        "na": "The Mac app’s and the web’s main window splits into panes and keeps workspaces (PEN-368, PEN-374); the phone shows one note at a time with its system Back."
+      }
+    },
+    {
+      "id": "pane.focusNext",
+      "title": "Focus Next Pane",
+      "area": "Tabs",
+      "scope": "global",
+      "android": {
+        "na": "The Mac app’s and the web’s main window splits into panes and keeps workspaces (PEN-368, PEN-374); the phone shows one note at a time with its system Back."
+      }
+    },
+    {
+      "id": "pane.focusPrevious",
+      "title": "Focus Previous Pane",
+      "area": "Tabs",
+      "scope": "global",
+      "android": {
+        "na": "The Mac app’s and the web’s main window splits into panes and keeps workspaces (PEN-368, PEN-374); the phone shows one note at a time with its system Back."
+      }
+    },
+    {
+      "id": "pane.moveTab",
+      "title": "Move Tab to Next Pane",
+      "area": "Tabs",
+      "scope": "global",
+      "android": {
+        "na": "The Mac app’s and the web’s main window splits into panes and keeps workspaces (PEN-368, PEN-374); the phone shows one note at a time with its system Back."
+      }
+    },
+    {
+      "id": "pane.stack",
+      "title": "Stack or Unstack Tabs",
+      "area": "Tabs",
+      "scope": "global",
+      "android": {
+        "na": "The Mac app’s and the web’s main window splits into panes and keeps workspaces (PEN-368, PEN-374); the phone shows one note at a time with its system Back."
+      }
+    },
+    {
+      "id": "pane.close",
+      "title": "Close Pane",
+      "area": "Tabs",
+      "scope": "global",
+      "android": {
+        "na": "The Mac app’s and the web’s main window splits into panes and keeps workspaces (PEN-368, PEN-374); the phone shows one note at a time with its system Back."
+      }
+    },
+    {
+      "id": "workspace.open",
+      "title": "Workspaces…",
+      "area": "Tabs",
+      "scope": "global",
+      "android": {
+        "na": "The Mac app’s and the web’s main window splits into panes and keeps workspaces (PEN-368, PEN-374); the phone shows one note at a time with its system Back."
+      }
+    },
+    {
+      "id": "workspace.save",
+      "title": "Save Workspace…",
+      "area": "Tabs",
+      "scope": "global",
+      "android": {
+        "na": "The Mac app’s and the web’s main window splits into panes and keeps workspaces (PEN-368, PEN-374); the phone shows one note at a time with its system Back."
+      }
+    },
+    {
       "id": "note.fullWidth",
       "title": "Toggle Full-Width Notes",
       "area": "Note",
@@ -1056,6 +1272,24 @@
       }
     },
     {
+      "id": "editor.hiddenComment",
+      "title": "Toggle Hidden Comment",
+      "area": "Editor",
+      "scope": "editor",
+      "android": {
+        "elsewhere": "The selection menu's Hidden Comment, or typing %% in the note (PEN-366)"
+      }
+    },
+    {
+      "id": "editor.footnote",
+      "title": "Insert Footnote",
+      "area": "Insert",
+      "scope": "editor",
+      "android": {
+        "elsewhere": "A note's slash menu's Footnote, or typing [^ in the note (PEN-362)"
+      }
+    },
+    {
       "id": "editor.undo",
       "title": "Undo",
       "area": "Editor",
@@ -1161,6 +1395,42 @@
       "scope": "editor",
       "android": {
         "elsewhere": "The note's formatting bar in a table: Add Column (A483)"
+      }
+    },
+    {
+      "id": "editor.fold",
+      "title": "Fold",
+      "area": "Editor",
+      "scope": "editor",
+      "android": {
+        "elsewhere": "A heading's or list item's chevron, or the command's keys on a hardware keyboard (PEN-361)"
+      }
+    },
+    {
+      "id": "editor.unfold",
+      "title": "Unfold",
+      "area": "Editor",
+      "scope": "editor",
+      "android": {
+        "elsewhere": "A folded heading's or list item's chevron or …, or the command's keys on a hardware keyboard (PEN-361)"
+      }
+    },
+    {
+      "id": "editor.foldAll",
+      "title": "Fold All",
+      "area": "Editor",
+      "scope": "editor",
+      "android": {
+        "elsewhere": "A note's ⋮ menu: Fold All (PEN-361)"
+      }
+    },
+    {
+      "id": "editor.unfoldAll",
+      "title": "Unfold All",
+      "area": "Editor",
+      "scope": "editor",
+      "android": {
+        "elsewhere": "A note's ⋮ menu: Unfold All (PEN-361)"
       }
     },
     {
@@ -1533,6 +1803,15 @@
       }
     },
     {
+      "id": "editor.insert.base",
+      "title": "Insert: Base",
+      "area": "Insert",
+      "scope": "editor",
+      "android": {
+        "elsewhere": "A note's slash menu: Base; its embedded bases render on the phone too (A1926)"
+      }
+    },
+    {
       "id": "editor.insert.blockMath",
       "title": "Insert: Math Block",
       "area": "Insert",
@@ -1544,6 +1823,24 @@
     {
       "id": "editor.insert.inlineMath",
       "title": "Insert: Inline Math",
+      "area": "Insert",
+      "scope": "editor",
+      "android": {
+        "elsewhere": "A note's slash menu (ED3)"
+      }
+    },
+    {
+      "id": "editor.insert.footnote",
+      "title": "Insert: Footnote",
+      "area": "Insert",
+      "scope": "editor",
+      "android": {
+        "elsewhere": "A note's slash menu (ED3)"
+      }
+    },
+    {
+      "id": "editor.insert.hiddenComment",
+      "title": "Insert: Hidden Comment",
       "area": "Insert",
       "scope": "editor",
       "android": {
@@ -1620,6 +1917,7 @@
         "app.status",
         "app.privacy",
         "app.gitNotebooks",
+        "app.templates",
         "app.display",
         "app.home",
         "journal.thisWeek"
@@ -1627,11 +1925,11 @@
     },
     {
       "query": "tr",
-      "ids": ["app.trash", "theme.toggleDark", "app.capture"]
+      "ids": ["app.trash", "theme.toggleDark", "note.newFromTemplate", "app.capture"]
     },
     {
       "query": "new",
-      "ids": ["note.new", "folder.new"]
+      "ids": ["note.new", "folder.new", "note.newFromTemplate"]
     },
     {
       "query": "theme",
@@ -1639,7 +1937,7 @@
     },
     {
       "query": "nw",
-      "ids": ["note.new", "folder.new"]
+      "ids": ["note.new", "folder.new", "note.newFromTemplate"]
     },
     {
       "query": "zzz",

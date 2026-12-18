@@ -300,6 +300,7 @@ private fun ActionsSheet(
     val relayUrl = notebookSettings.settings.relayUrl
     val pinned = state.baseId in settings.settings.quickAccess
     val tracked = rememberTrackedDialog("baseActions")
+    val context = LocalContext.current
     val then = { next: BaseSheet? -> tracked.done { onSheet(next) }() }
     ModalBottomSheet(onDismissRequest = { onSheet(null) }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         SheetBody("baseActionsSheet") {
@@ -315,6 +316,13 @@ private fun ActionsSheet(
                     say(Said(toggleQuickAccess(graph, state.baseId), SnackbarTone.Done))
                 },
             )
+            // While the Homepage plugin is on in the Primary Notebook (PEN-389).
+            if (app.penmoss.ui.plugins.rememberFeatureOn(graph, app.penmoss.engine.settings.PluginFeatures.HOMEPAGE)) {
+                SheetAction("Set as Homepage", "baseActionSetHomepage", "note.menu.set-homepage", {
+                    then(null)
+                    say(Said(app.penmoss.git.setAsHomepage(context, graph.localId, state.baseId), SnackbarTone.Done))
+                })
+            }
             SheetAction("Copy Agent Reference", "baseActionCopyReference", "note.menu.copy-agent-reference", {
                 then(null)
                 onCopyAgentReference()
@@ -481,7 +489,9 @@ private fun NewViewSheet(state: BaseScreenState, reply: BaseScreenReply, onDismi
                     .typedLength("baseNewView", "name", name),
             )
             SheetLabel("Layout")
-            Segments(LAYOUTS, layout, "base.view.new-layout", "baseNewViewLayout") { layout = it }
+            // Penmoss's layouts, then each a plugin that's on adds (PEN-376): Map, ….
+            val plugged = state.layouts.values.filter { it.on }.map { it.layout.type to it.layout.name }
+            Segments(LAYOUTS + plugged, layout, "base.view.new-layout", "baseNewViewLayout") { layout = it }
             if (problem != null && name.isNotEmpty()) SheetHelp(problem)
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = trackedClick("base.view.new-cancel", onDismiss)) { Text("Cancel") }

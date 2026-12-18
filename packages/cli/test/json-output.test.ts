@@ -105,7 +105,7 @@ describe('--json output', () => {
       baseVersion: 7,
       summary: 'Replaced section “Plans” · +1 −2 lines',
     });
-    expect(await json(nb, ['tag', id, 'x'])).toEqual({
+    expect(await json(nb, ['tag', 'add', id, 'x'])).toEqual({
       id,
       changed: true,
       baseVersion: 8,
@@ -168,7 +168,7 @@ describe('--json output', () => {
         },
       ],
     });
-    expect(await json(nb, ['ls', '--tags'])).toEqual({
+    expect(await json(nb, ['tag', 'ls'])).toEqual({
       tags: [
         { name: 'travel', notes: 1 },
         { name: 'x', notes: 1 },

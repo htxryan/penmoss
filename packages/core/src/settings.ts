@@ -14,6 +14,7 @@ import { AI_DESCRIPTION_NOTEBOOK_SETTING, AI_PROVIDER_SETTING } from './ai-descr
 import { normalizeRelayUrl } from './penmoss-links';
 import { DISPLAY_SETTING_KEYS, PHONE_SHORTCUT_SETTING_KEYS } from './display';
 import { FONT_SETTING_KEYS } from './fonts';
+import { ICON_SETTING_PREFIX } from './item-icons';
 import { STATUS_BAR_SETTING, UNDER_TITLE_SETTING } from './note-metadata';
 import {
   DEFAULT_DAILY_TEMPLATE,
@@ -55,18 +56,42 @@ export const GUIDED_NEW_BASE_SETTING = 'bases.guided';
 export const RELAY_URL_SETTING = 'relay.url';
 
 /**
+ * The graph's Filter, its toggles and its colour groups (PEN-379; Ryan chose "sync per notebook",
+ * 17 Dec 2026): the notebook's own, as JSON text, so every Mac and phone shows its graph alike.
+ * `@penmoss/ui/graph/model`'s `graphSettingsOf` reads it; anything unreadable is the default.
+ */
+export const GRAPH_VIEW_SETTING = 'graph.view';
+/** The longest graph view a notebook keeps, in characters (17 searches of 500, escaped, and the rest). */
+export const GRAPH_VIEW_MAX_CHARS = 20_000;
+
+/**
+ * A plugin's own settings in a notebook (Plugin API 2; Ryan's answer, 18 Dec 2026: they follow
+ * the notebook and sync): `plugin.<plugin id>`, its chosen values as JSON text (`{"format":"iso"}`).
+ * A value it no longer offers reads as the default.
+ */
+export const PLUGIN_SETTING_PREFIX = 'plugin.';
+export const pluginSettingKey = (pluginId: string): string => `${PLUGIN_SETTING_PREFIX}${pluginId}`;
+/** The longest a plugin's settings may be in a notebook, in characters. */
+export const PLUGIN_SETTINGS_MAX_CHARS = 4_000;
+
+/**
  * A git notebook's own settings (A827): the same in every client of the notebook, kept in its
  * notebook map. Its badge (PEN-140, A1504: `badge.color`, `badge.glyph`) is one: it names the
- * notebook on every Mac. So is its AI Descriptions value (PEN-161, `ai.description`) and its
- * Relay URL (PEN-354, `relay.url`). Every other key is a device's.
+ * notebook on every Mac. So is its AI Descriptions value (PEN-161, `ai.description`), its
+ * Relay URL (PEN-354, `relay.url`), the icons on its notes, folders and tags (PEN-371,
+ * `icon.<target>.<id>`), its graph's view (PEN-379, `graph.view`) and its plugins' settings
+ * (`plugin.<id>`). Every other key is a device's.
  */
 export function isNotebookSetting(key: string): boolean {
   return (
     key === TIME_ZONE_SETTING ||
     key === AI_DESCRIPTION_NOTEBOOK_SETTING ||
     key === RELAY_URL_SETTING ||
+    key === GRAPH_VIEW_SETTING ||
     key.startsWith('template.') ||
-    key.startsWith('badge.')
+    key.startsWith('badge.') ||
+    key.startsWith(ICON_SETTING_PREFIX) ||
+    key.startsWith(PLUGIN_SETTING_PREFIX)
   );
 }
 

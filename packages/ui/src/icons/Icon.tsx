@@ -146,6 +146,8 @@ const PATHS = {
       <path d="m7.1 9 3.7 6.4M17 8l-3.8 7.3M8.2 6.8l7.6-.6" />
     </>
   ),
+  // PEN-362: a page's text over a short rule and its footnote, a raised 1 beside the text.
+  footnote: <path d="M4 6.5h10M4 10.5h10M4 15h5M4 18.5h14M17 5.5l1.5-1v5" />,
   hash: <path d="M9.5 4 7.5 20M16.5 4l-2 16M4.5 9h15M4 15h15" />,
   history: <path d="M3.8 12a8.2 8.2 0 1 0 2.5-5.9M3.8 4.2v4h4M12 7.5V12l3 2" />,
   inbox: (
@@ -212,6 +214,13 @@ const PATHS = {
       <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
       <circle cx="16" cy="7" r="2" />
       <circle cx="10" cy="17" r="2" />
+    </>
+  ),
+  // The Properties page (PEN-377): Lucide's archive, as Obsidian's All Properties.
+  properties: (
+    <>
+      <rect width="20" height="5" x="2" y="3" rx="1" />
+      <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4" />
     </>
   ),
   list: (
@@ -436,6 +445,21 @@ const PATHS = {
   addRow: <path d="M4.5 4.5h15v9h-15zM4.5 9h15M12 4.5v9M12 16v5M9.5 18.5h5" />,
   addColumn: <path d="M4.5 4.5h9v15h-9zM9 4.5v15M4.5 12h9M16 12h5M18.5 9.5v5" />,
   widthFull: <path d="M3.5 5v14M20.5 5v14M7 12h10M9.5 9.5 7 12l2.5 2.5M14.5 9.5 17 12l-2.5 2.5" />,
+  // PEN-368: a pane split in two, side by side or one above the other.
+  splitRight: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="1.5" />
+      <path d="M12 4.5v15" />
+    </>
+  ),
+  splitDown: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="1.5" />
+      <path d="M3.5 12h17" />
+    </>
+  ),
+  // The Homepage (PEN-372).
+  home: <path d="M4 11 12 4.5 20 11M6.5 9v10.5h4v-5h3v5h4V9" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;

@@ -38,6 +38,7 @@ import { serveEngine, serveGuard } from '../src/git/page';
 import { commitPurges } from '@penmoss/git-notebook/purge-check';
 import { setBody } from '@penmoss/model/history';
 import { NOTE_ROOT } from '@penmoss/model/replica';
+import { keepOnceOn, SHIPPED } from '@penmoss/plugins';
 import { zipOf } from '../../../../packages/git-notebook/test/support/archives';
 import { parseMarkdown } from '@penmoss/core';
 import { docToDelta } from '@y/prosemirror';
@@ -1094,6 +1095,88 @@ describe('bases on the phone (PEN-27)', () => {
   });
 });
 
+describe('properties, embedded bases and plugin layouts on the phone (PEN-375–PEN-377)', () => {
+  it('lists, renames and deletes a property, embeds a base and gives a Map its rows', async () => {
+    const phone = fakeApp({ remote: new MemoryRemote() });
+    await phone.app.call('open', { notebookId: NOTEBOOK, name: 'Work', create: true });
+    await settle(phone.app);
+    const note = (id: string, title: string, properties: Record<string, string>) => {
+      const doc = new Y.Doc();
+      initNote(doc, { id, created: '2026-10-29T10:00:00-05:00', kind: 'note' }, title);
+      for (const [name, value] of Object.entries(properties)) setProperty(doc, name, value);
+      return { id, update: [toBase64(Y.encodeStateAsUpdate(doc))], folderId: null, text: true };
+    };
+    await phone.call('batch', {
+      notes: [
+        note(NOTE, 'Paris', { place: '48.85, 2.35', stage: 'Visited' }),
+        note(SECOND_NOTE, 'Lyon', { stage: 'Planned' }),
+      ],
+    });
+    const listed = (await phone.call('listProperties')).json as {
+      properties: { name: string; notes: number }[];
+    };
+    expect(listed.properties.map((row) => [row.name, row.notes])).toEqual([
+      ['place', 1],
+      ['stage', 2],
+    ]);
+    const notes = (await phone.call('propertyNotes', { name: 'stage' })).json as {
+      notes: { title: string }[];
+    };
+    expect(notes.notes.map((each) => each.title)).toEqual(['Lyon', 'Paris']);
+    const renamed = await phone.call('renameProperty', { from: 'stage', to: 'status' });
+    expect(renamed.status).toBe(200);
+    expect((renamed.json!['notes'] as string[]).sort()).toEqual([NOTE, SECOND_NOTE].sort());
+
+    const base = (await phone.call('createBase', { folderId: null, title: 'Places' })).json![
+      'id'
+    ] as string;
+    const map = await phone.call('changeBase', {
+      id: base,
+      change: { op: 'addView', name: 'Map', layout: 'map' },
+    });
+    const view = map.json!['view'] as string;
+    await phone.call('changeBase', {
+      id: base,
+      change: { op: 'setSetting', view, key: 'coordinates', value: 'note.place' },
+    });
+    const layout = (
+      await phone.call('baseLayout', {
+        id: base,
+        view,
+        options: [{ key: 'coordinates', type: 'property' }],
+      })
+    ).json as {
+      view: { type: string };
+      rows: { title: string; values: Record<string, unknown> }[];
+    };
+    expect(layout.view.type).toBe('map');
+    expect(layout.rows.find((row) => row.title === 'Paris')?.values['note.place']).toBe(
+      '48.85, 2.35',
+    );
+
+    const embed = (
+      await phone.call('baseEmbed', { target: 'Places.base', view: 'Map', thisId: NOTE })
+    ).json as { kind: string; view: { type: string } };
+    expect(embed).toMatchObject({ kind: 'ok', view: { type: 'map' } });
+    expect(
+      (
+        (await phone.call('baseEmbed', { target: 'Nope.base', thisId: NOTE })).json as {
+          kind: string;
+        }
+      ).kind,
+    ).toBe('missing');
+
+    const deleted = await phone.call('deleteProperty', { name: 'place' });
+    expect(deleted.json!['notes']).toEqual([NOTE]);
+    // The snackbar's Undo (B3): the value back, while this page is open.
+    const undone = await phone.call('undoPropertyChange', { undo: deleted.json!['undo'] });
+    expect(undone.json!['notes']).toEqual([NOTE]);
+    expect((await phone.call('undoPropertyChange', { undo: deleted.json!['undo'] })).status).toBe(
+      404,
+    );
+  });
+});
+
 describe('plugins and their items (PEN-296)', () => {
   const timeline = {
     id: 'com.example.timeline',
@@ -1142,18 +1225,36 @@ describe('plugins and their items (PEN-296)', () => {
     await mac.push(commit!);
     await settle(phone.app);
 
-    // Off until turned on; turned on with less than it asks now, it is paused.
+    // Every plugin is off until turned on, shipped ones too; turned on with less than it asks
+    // now, a notebook's is paused.
     const off = (await phone.call('plugins', { states: '{}' })).json as {
       plugins: Array<{ id: string; status: string }>;
       broken: Array<{ folder: string }>;
     };
     expect(off.plugins.map((p) => [p.id, p.status])).toEqual([
-      ['app.penmoss.pages', 'on'],
-      ['app.penmoss.excalidraw', 'on'],
+      ['app.penmoss.pages', 'off'],
+      ['app.penmoss.excalidraw', 'off'],
+      ['app.penmoss.maps', 'off'],
+      ['app.penmoss.dates', 'off'],
+      ['app.penmoss.icons', 'off'],
+      ['app.penmoss.tables', 'off'],
+      ['app.penmoss.outliner', 'off'],
+      ['app.penmoss.templater', 'off'],
+      ['app.penmoss.mermaid', 'off'],
+      ['app.penmoss.token-count', 'off'],
+      ['app.penmoss.line-symbols', 'off'],
+      ['app.penmoss.dad-jokes', 'off'],
+      ['app.penmoss.hover-previews', 'off'],
+      ['app.penmoss.workspaces', 'off'],
+      ['app.penmoss.homepage', 'off'],
+      ['app.penmoss.footnotes-tab', 'off'],
+      ['app.penmoss.note-keys', 'off'],
       ['com.example.timeline', 'off'],
     ]);
     expect(off.broken.map((b) => b.folder)).toEqual(['odd']);
+    // A phone that had Pages and Excalidraw before plugins began off keeps them on.
     const states = JSON.stringify({
+      ...keepOnceOn({}, SHIPPED),
       'com.example.timeline': { on: true, permissions: ['bases'], network: [] },
     });
     const summary = (await phone.call('plugins', { states })).json!;
@@ -1241,7 +1342,25 @@ describe('plugins and their items (PEN-296)', () => {
     const after = (await phone.call('plugins', { states: '{}' })).json as {
       plugins: Array<{ id: string }>;
     };
-    expect(after.plugins.map((p) => p.id)).toEqual(['app.penmoss.pages', 'app.penmoss.excalidraw']);
+    expect(after.plugins.map((p) => p.id)).toEqual([
+      'app.penmoss.pages',
+      'app.penmoss.excalidraw',
+      'app.penmoss.maps',
+      'app.penmoss.dates',
+      'app.penmoss.icons',
+      'app.penmoss.tables',
+      'app.penmoss.outliner',
+      'app.penmoss.templater',
+      'app.penmoss.mermaid',
+      'app.penmoss.token-count',
+      'app.penmoss.line-symbols',
+      'app.penmoss.dad-jokes',
+      'app.penmoss.hover-previews',
+      'app.penmoss.workspaces',
+      'app.penmoss.homepage',
+      'app.penmoss.footnotes-tab',
+      'app.penmoss.note-keys',
+    ]);
     const message = remote.commits.get(remote.branches.get('main')!)!.message;
     expect(message).toMatch(/^Penmoss: remove plugin timeline \[skip ci\]/);
   });
@@ -1411,6 +1530,55 @@ describe('the guard (A876)', () => {
     expect(verdict.added).toEqual([NOTE]);
     expect(verdict.reversed).toEqual([]);
     expect(await app.call('guard.purgedAt', { localId: 'L', root: '', head })).toEqual([]);
+  });
+});
+
+describe('templates, Merge into Note and Open Random Note on the phone (PEN-363, PEN-373)', () => {
+  it('lists templates with their properties, reads one, merges notes and picks one at random', async () => {
+    const phone = fakeApp({ remote: new MemoryRemote() });
+    await phone.app.call('open', { notebookId: NOTEBOOK, name: 'Work', create: true });
+    await settle(phone.app);
+    const note = (id: string, title: string, markdown: string, folderId: string | null) => {
+      const doc = new Y.Doc();
+      initNote(doc, { id, created: '2026-10-29T10:00:00-05:00', kind: 'note' }, title);
+      setBody(doc, docToDelta(parseMarkdown(markdown).doc));
+      return { id, update: [toBase64(Y.encodeStateAsUpdate(doc))], folderId, text: true };
+    };
+    await phone.call('createFolder', { id: FOLDER, name: 'Templates', parentId: null });
+    await phone.call('batch', {
+      notes: [
+        note(NOTE, 'Meeting', '# {{title}}\n\nAgenda', FOLDER),
+        note(SECOND_NOTE, 'Kitchen', 'Tiles. See [[Beds]].', null),
+      ],
+    });
+    expect((await phone.call('templates', {})).json).toEqual({ folderId: null, templates: [] });
+    expect(
+      (
+        await phone.call('putSettings', {
+          set: { 'template.folder': FOLDER },
+          base: { 'template.folder': null },
+        })
+      ).status,
+    ).toBe(200);
+    const listed = await phone.call('templates', {});
+    expect(listed.json).toMatchObject({
+      folderId: FOLDER,
+      templates: [{ id: NOTE, title: 'Meeting', properties: {} }],
+    });
+    const content = await phone.call('templateContent', { id: NOTE });
+    expect(content.json).toMatchObject({ title: 'Meeting', markdown: '# {{title}}\n\nAgenda\n' });
+    expect((await phone.call('templateContent', { id: SECOND_NOTE })).status).toBe(404);
+
+    // Random: another note than the open one; in a folder, its note.
+    expect((await phone.call('randomNote', { except: NOTE })).json).toEqual({ id: SECOND_NOTE });
+    expect((await phone.call('randomNote', { folderId: FOLDER })).json).toEqual({ id: NOTE });
+
+    // Merge the kitchen into the meeting: at its start, and the kitchen in Trash.
+    const merged = await phone.call('mergeNotes', { id: SECOND_NOTE, into: NOTE, place: 'start' });
+    expect(merged.status).toBe(200);
+    expect(merged.json).toMatchObject({ id: NOTE, mergedFromId: SECOND_NOTE });
+    expect((await phone.call('randomNote', {})).json).toEqual({ id: NOTE });
+    expect((await phone.call('mergeNotes', { id: NOTE, into: NOTE })).status).toBe(400);
   });
 });
 
@@ -2679,10 +2847,16 @@ describe('a base’s screen and its changes on the engine page (PEN-271)', () =>
     const cards = (await phone.call('baseScreen', { id, view: 'Covers' })).json!;
     expect(cards['pictures']).toEqual({ [dune]: { kind: 'colour', colour: '#b8862b' } });
 
+    // A List (PEN-376), numbered, with its properties on the line.
+    await change({ op: 'addView', name: 'Reading List', layout: 'list' });
+    await change({ op: 'setSetting', view: 'Reading List', key: 'markers', value: 'number' });
+    const list = (await phone.call('baseScreen', { id, view: 'Reading List' })).json!;
+    expect(list['view']).toMatchObject({ name: 'Reading List', type: 'list' });
+
     // The screens as the phone decodes and draws them (BaseScreenTest): a contract, with the
     // base's and views' made-up ids named instead, so the Kotlin side reads what this page writes.
-    const views = (cards['definition'] as { views: { id: string; name: string }[] }).views;
-    let text = JSON.stringify({ table, board, cards });
+    const views = (list['definition'] as { views: { id: string; name: string }[] }).views;
+    let text = JSON.stringify({ table, board, cards, list });
     for (const [from, to] of [
       [id, 'BASE'],
       [String(made.json?.['id']), 'NEWNOTE'],
@@ -2718,7 +2892,7 @@ describe('a base’s screen and its changes on the engine page (PEN-271)', () =>
     const after = (await phone.call('baseScreen', { id })).json!;
     expect(after['base']).toMatchObject({ title: 'Reading' });
     expect((after['definition'] as { views: { name: string }[] }).views.map((v) => v.name)).toEqual(
-      ['Table', 'By Status', 'Shelf'],
+      ['Table', 'By Status', 'Shelf', 'Reading List'],
     );
     await phone.app.call('stop');
   });

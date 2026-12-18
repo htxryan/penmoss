@@ -1,6 +1,7 @@
 package app.penmoss.ui.note
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
@@ -19,6 +20,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.trackedClick
 import app.penmoss.engine.bridge.CopyFormat
 import app.penmoss.ui.common.TipIconButton
@@ -27,8 +29,9 @@ import app.penmoss.ui.open
 // The note's ⋮ menu.
 /**
  * The note's ⋮ menu (T51, A937), in the web's groups with the phone's own tools: the panel's
- * tabs and Markdown source; the copies (with Copy Agent Reference, T52 item 4); Find in Note and Word Count; then Pin to Quick Access,
- * Move to Folder… and Move to Trash, last as on the web (T39 pass 3, A890). Tags are in the
+ * tabs and Markdown source; the copies (with Copy Agent Reference, T52 item 4); Find in Note, Find and Replace, Fold All, Unfold All and Word Count;
+ * Insert Template…, Extract to New Note… and Merge into Note… (PEN-363, PEN-373); then Pin to Quick Access,
+ * Set as Homepage (PEN-372), Move to Folder… and Move to Trash, last as on the web (T39 pass 3, A890). Tags are in the
  * Metadata tab and Send Feedback in Home's ⋮ and Settings → About.
  */
 @Composable
@@ -43,10 +46,15 @@ internal fun NoteMenu(
     onSource: (Boolean) -> Unit = {},
     onCopy: (CopyFormat) -> Unit = {},
     onFind: () -> Unit = {},
+    onFindReplace: () -> Unit = {},
+    onFoldAll: () -> Unit = {},
+    onUnfoldAll: () -> Unit = {},
     onCount: () -> Unit = {},
     /** Whether the note is in Quick Access (T51, A946); none offered when null (a git notebook's note). */
     pinned: Boolean? = null,
     onPin: () -> Unit = {},
+    /** Add Heading to Quick Access… (PEN-370): pick one of the note's headings; none when null. */
+    onBookmarkHeading: (() -> Unit)? = null,
     canMove: Boolean = true,
     onMove: () -> Unit = {},
     onTrash: () -> Unit = {},
@@ -56,6 +64,13 @@ internal fun NoteMenu(
     onCopyAgentReference: (() -> Unit)? = null,
     /** Open in Browser via Relay (PEN-354); hidden when null (no Relay URL configured). */
     onOpenInBrowser: (() -> Unit)? = null,
+    /** Set as Homepage (PEN-372); none offered when null. */
+    onSetHomepage: (() -> Unit)? = null,
+    /** Insert Template… (PEN-363); none offered when null. */
+    onInsertTemplate: (() -> Unit)? = null,
+    /** Extract to New Note… and Merge into Note… (PEN-373); none offered when null. */
+    onExtract: (() -> Unit)? = null,
+    onMerge: (() -> Unit)? = null,
 ) {
     Box {
         TipIconButton(Icons.Default.MoreVert, "Note Actions", onClick = trackedClick("note.actions.open") { onOpen(true) }, modifier = Modifier.testTag("noteMore"))
@@ -95,8 +110,22 @@ internal fun NoteMenu(
             }
             HorizontalDivider()
             NoteMenuItem("Find in Note", "noteFind", ready, close, event = "note.menu.find", action = onFind)
+            NoteMenuItem("Find and Replace", "noteFindReplace", ready, close, event = "note.menu.find-replace", action = onFindReplace)
+            NoteMenuItem("Fold All", "noteFoldAll", ready, close, event = "note.menu.fold-all", action = onFoldAll)
+            NoteMenuItem("Unfold All", "noteUnfoldAll", ready, close, event = "note.menu.unfold-all", action = onUnfoldAll)
             NoteMenuItem("Word Count", "noteWordCount", ready, close, event = "note.menu.word-count", action = onCount)
             HorizontalDivider()
+            // Templates and Note Composer (PEN-363, PEN-373), as the Mac's Note menu has them.
+            if (onInsertTemplate != null) {
+                NoteMenuItem("Insert Template…", "noteInsertTemplate", ready && !source, close, event = "note.menu.insert-template", action = onInsertTemplate)
+            }
+            if (onExtract != null) {
+                NoteMenuItem("Extract to New Note…", "noteExtract", ready && !source, close, event = "note.menu.extract", action = onExtract)
+            }
+            if (onMerge != null) {
+                NoteMenuItem("Merge into Note…", "noteMerge", ready, close, event = "note.menu.merge", action = onMerge)
+            }
+            if (onInsertTemplate != null || onExtract != null || onMerge != null) HorizontalDivider()
             if (pinned != null) {
                 NoteMenuItem(
                     if (pinned) "Unpin from Quick Access" else "Pin to Quick Access",
@@ -106,6 +135,12 @@ internal fun NoteMenu(
                     event = if (pinned) "note.menu.quick-access.unpin" else "note.menu.quick-access.pin",
                     action = onPin,
                 )
+            }
+            if (onBookmarkHeading != null) {
+                NoteMenuItem("Add Heading to Quick Access…", "noteBookmarkHeading", ready, close, event = "note.menu.quick-access.heading", action = onBookmarkHeading)
+            }
+            if (onSetHomepage != null) {
+                NoteMenuItem("Set as Homepage", "noteSetHomepage", true, close, event = "note.menu.set-homepage", action = onSetHomepage)
             }
             if (onOpenInBrowser != null) {
                 NoteMenuItem("Open in Browser", "noteOpenInBrowser", true, close, event = "note.menu.open-in-browser", action = onOpenInBrowser)
@@ -128,4 +163,33 @@ internal fun NoteMenuItem(label: String, tag: String, enabled: Boolean, close: (
         },
         modifier = Modifier.testTag(tag),
     )
+}
+
+/**
+ * Add Heading to Quick Access… (PEN-370): the note's headings, one to pick; the Mac adds the
+ * heading above the caret, which a phone's keyboard-less reading rarely has.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+internal fun HeadingBookmarkSheet(headings: List<String>, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    val tracked = app.penmoss.analytics.rememberTrackedDialog("headingBookmark")
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss) {
+        app.penmoss.ui.common.SheetTitle("Add Heading to Quick Access")
+        if (headings.isEmpty()) {
+            Text(
+                "This note has no headings yet.",
+                Modifier.padding(horizontal = 16.dp, vertical = 12.dp).testTag("headingBookmarkNone"),
+            )
+        }
+        androidx.compose.foundation.lazy.LazyColumn(Modifier.testTag("headingBookmarkChoices")) {
+            items(headings.size) { index ->
+                val heading = headings[index]
+                DropdownMenuItem(
+                    text = { Text(heading, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                    onClick = trackedClick("note.menu.quick-access.heading.pick", tracked.done { onPick(heading) }),
+                    modifier = Modifier.testTag("headingBookmark-$index"),
+                )
+            }
+        }
+    }
 }

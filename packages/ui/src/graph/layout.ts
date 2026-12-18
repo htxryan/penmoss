@@ -15,6 +15,7 @@ import {
   type SimulationLinkDatum,
   type SimulationNodeDatum,
 } from 'd3-force';
+import { DEFAULT_GRAPH_TUNING, type GraphTuning } from '@penmoss/core/graph-tuning';
 import type { GraphData, GraphNode } from './model';
 
 export interface LayoutNode extends SimulationNodeDatum {
@@ -44,8 +45,8 @@ export interface Layout {
   stop(): void;
 }
 
-const radiusOf = (node: GraphNode) =>
-  node.kind === 'tag' ? 3.5 : 4 + Math.min(10, Math.sqrt(node.degree) * 2.2);
+const radiusOf = (node: GraphNode, size: number) =>
+  (node.kind !== 'note' ? 3.5 : 4 + Math.min(10, Math.sqrt(node.degree) * 2.2)) * size;
 
 /** Each node's start and the links between them, as a layout begins. */
 export interface LayoutStart {
@@ -65,6 +66,7 @@ export function layoutStart(
   data: GraphData,
   centre: string | null = null,
   previous?: ReadonlyMap<string, { x: number; y: number }>,
+  tuning: GraphTuning = DEFAULT_GRAPH_TUNING,
 ): LayoutStart {
   let reused = 0;
   const nodes: LayoutNode[] = data.nodes.map((node, i) => {
@@ -79,7 +81,7 @@ export function layoutStart(
         : before
           ? { x: before.x, y: before.y }
           : { x: Math.cos(angle) * r, y: Math.sin(angle) * r };
-    return { node, radius: radiusOf(node), ...at };
+    return { node, radius: radiusOf(node, tuning.nodeSize), ...at };
   });
   const byId = new Map(nodes.map((node) => [node.node.id, node]));
   const links = data.edges.map((edge) => ({
@@ -90,8 +92,15 @@ export function layoutStart(
   return { nodes, links, reused };
 }
 
-/** A layout of `start`'s nodes, moving them in place. */
-export function simulateLayout(start: LayoutStart, centre: string | null = null): Layout {
+/**
+ * A layout of `start`'s nodes, moving them in place. `tuning`'s forces scale Penmoss's own
+ * (PEN-379's sliders): the pull to the middle, the push apart, a link's pull and its length.
+ */
+export function simulateLayout(
+  start: LayoutStart,
+  centre: string | null = null,
+  tuning: GraphTuning = DEFAULT_GRAPH_TUNING,
+): Layout {
   const { nodes, reused } = start;
   const count = nodes.length;
   const links = start.links as LayoutLink[];
@@ -100,19 +109,19 @@ export function simulateLayout(start: LayoutStart, centre: string | null = null)
     .force(
       'charge',
       forceManyBody<LayoutNode>()
-        .strength(count > 800 ? -45 : -90)
+        .strength((count > 800 ? -45 : -90) * tuning.repelForce)
         .theta(0.9)
         .distanceMax(600),
     )
     .force(
       'link',
       forceLink<LayoutNode, LayoutLink>(links)
-        .distance((link) => (link.tag ? 30 : 46))
-        .strength(0.35),
+        .distance((link) => (link.tag ? 30 : 46) * tuning.linkDistance)
+        .strength(Math.min(1, 0.35 * tuning.linkForce)),
     )
     .force('collide', forceCollide<LayoutNode>((node) => node.radius + 2).iterations(1))
-    .force('x', forceX<LayoutNode>(0).strength(0.04))
-    .force('y', forceY<LayoutNode>(0).strength(0.04))
+    .force('x', forceX<LayoutNode>(0).strength(0.04 * tuning.centreForce))
+    .force('y', forceY<LayoutNode>(0).strength(0.04 * tuning.centreForce))
     .stop();
   // Mostly known positions: a gentler start.
   if (count > 0 && reused / count > 0.5) simulation.alpha(0.4);
@@ -155,6 +164,7 @@ export function createLayout(
   data: GraphData,
   centre: string | null = null,
   previous?: ReadonlyMap<string, { x: number; y: number }>,
+  tuning: GraphTuning = DEFAULT_GRAPH_TUNING,
 ): Layout {
-  return simulateLayout(layoutStart(data, centre, previous), centre);
+  return simulateLayout(layoutStart(data, centre, previous, tuning), centre, tuning);
 }

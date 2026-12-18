@@ -22,6 +22,8 @@ export interface SidebarPlace {
   readonly openNote: string | null;
   readonly graphOpen: boolean;
   readonly tagsOpen: boolean;
+  /** The Properties page is the page showing (PEN-377). */
+  readonly propertiesOpen?: boolean;
   readonly tasksOpen?: boolean;
 }
 
@@ -68,6 +70,7 @@ export function SidebarBody({
           openNote={place.openNote}
           graphOpen={place.graphOpen}
           tagsOpen={place.tagsOpen}
+          propertiesOpen={place.propertiesOpen ?? false}
           tasksOpen={place.tasksOpen ?? false}
           shownNote={activeId}
           rail={rail}

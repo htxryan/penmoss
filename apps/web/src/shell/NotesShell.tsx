@@ -1,12 +1,13 @@
-import { useRef, useState, type CSSProperties } from 'react';
+import { useRef, type CSSProperties } from 'react';
 import { useLayoutPart } from '../analytics/layout';
 import { useCommand } from '../commands/hooks';
 import { graphPath } from '../graph/path';
 import { JournalCommands } from '../journal/PeriodNav';
 import { navigate } from '../router';
 import { JournalScope } from '../sources/JournalScope';
-import { TabStripEnd, useTabs, useTabsState } from '../tabs/hooks';
-import { TabStrip } from '../tabs/TabStrip';
+import { TabStripEnd, useLayoutState, useTabs, useTabsState } from '../tabs/hooks';
+import { groupCount } from '../tabs/layout';
+import { PaneLayout } from '../tabs/PaneLayout';
 import { TabsSheetHost } from '../tabs/TabsSheet';
 import { UpdateNotice } from '../updates/UpdatesSettings';
 import { useUpdateNotice } from '../updates/notice';
@@ -68,7 +69,7 @@ export function NotesShell({ route, params }: { route: ShellRoute; params: URLSe
   // No panel while no note is in the shell; Settings in its place keeps the last one (PEN-174).
   useLayoutPart('panel', 'none', 'base');
 
-  // The open note, for the graph command (Mod+Shift+G by default): the graph opens around it (T17).
+  // The open note, for the graph command: the graph opens around it (T17).
   const openNote = noteId ?? (route.name === 'graph' ? params.get('note') : null);
   useCommand('app.graph', () => navigate(graphPath(openNote)));
 
@@ -81,7 +82,7 @@ export function NotesShell({ route, params }: { route: ShellRoute; params: URLSe
   const pageKey = tabsState
     ? `${tabsState.active}:${tabsState.tabs.find((tab) => tab.id === tabsState.active)?.index ?? 0}`
     : '';
-  const [stripEnd, setStripEnd] = useState<HTMLElement | null>(null);
+  const layout = useLayoutState();
   // Reveal in Sidebar: the sidebar shows (expanded from the rail, the drawer opened).
   useOnRevealNote(() => {
     if (phone) drawer.show();
@@ -120,6 +121,7 @@ export function NotesShell({ route, params }: { route: ShellRoute; params: URLSe
             openNote,
             graphOpen: route.name === 'graph',
             tagsOpen: route.name === 'tags',
+            propertiesOpen: route.name === 'properties',
             tasksOpen: route.name === 'tasks',
           }}
           notebooks={notebooks}
@@ -135,26 +137,28 @@ export function NotesShell({ route, params }: { route: ShellRoute; params: URLSe
         ) : null}
         {/* The narrow window's tabs (PEN-140, AC13), from the app bar's Tabs button. */}
         {phone && tabs ? <TabsSheetHost /> : null}
-        <main className="note-main" inert={drawer.open} tabIndex={-1}>
+        <main
+          className="note-main"
+          inert={drawer.open}
+          tabIndex={-1}
+          data-panes={strip && layout ? groupCount(layout) : undefined}
+        >
           {strip ? (
-            <TabStrip lead={navInTitleBar ? <TitleNav /> : null} onEnd={setStripEnd} />
-          ) : null}
-          <div
-            className="tab-panel"
-            id="tab-panel"
-            role={strip ? 'tabpanel' : undefined}
-            aria-labelledby={strip && tabsState ? `tab-${tabsState.active}` : undefined}
-          >
-            <TabStripEnd.Provider value={strip ? stripEnd : null}>
-              <ShellPage
-                route={route}
-                params={params}
-                phone={phone}
-                pageKey={pageKey}
-                titleNav={navInTitleBar && !strip}
-              />
-            </TabStripEnd.Provider>
-          </div>
+            // The panes (PEN-368), each with its strip; one pane is today's note pane.
+            <PaneLayout phone={false} lead={navInTitleBar ? <TitleNav /> : null} />
+          ) : (
+            <div className="tab-panel" id="tab-panel">
+              <TabStripEnd.Provider value={null}>
+                <ShellPage
+                  route={route}
+                  params={params}
+                  phone={phone}
+                  pageKey={pageKey}
+                  titleNav={navInTitleBar}
+                />
+              </TabStripEnd.Provider>
+            </div>
+          )}
         </main>
       </div>
     </DrawerContext.Provider>

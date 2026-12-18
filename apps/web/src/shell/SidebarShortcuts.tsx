@@ -15,7 +15,7 @@ import { addressOf } from '../address';
 
 /**
  * The sidebar's top row (T36; the icon rail's items, T41, A508): New Note, filled with the
- * accent so it stands out (T52), then Search, Tags (R2-9), Today, This Week, Graph and Commands,
+ * accent so it stands out (T52), then Search, Tags (R2-9), Properties (PEN-377), Today, This Week, Graph and Commands,
  * as one row of icon buttons (T51, A932), each named by its `aria-label` and its tooltip with its
  * keys; the rail has them as a column. Settings → Sidebar hides any but New Note and Search, on
  * the sidebar and the rail alike (A576); a hidden one's command, keys and palette entry still
@@ -27,6 +27,7 @@ export function SidebarShortcuts({
   openNote,
   graphOpen,
   tagsOpen = false,
+  propertiesOpen = false,
   tasksOpen = false,
   shownNote,
   rail = false,
@@ -37,6 +38,8 @@ export function SidebarShortcuts({
   readonly graphOpen: boolean;
   /** The Tags page is the page showing. */
   readonly tagsOpen?: boolean;
+  /** The Properties page is the page showing (PEN-377). */
+  readonly propertiesOpen?: boolean;
   /** The Tasks page is the page showing. */
   readonly tasksOpen?: boolean;
   /** The note the page shows, if it shows one. */
@@ -61,6 +64,8 @@ export function SidebarShortcuts({
             current={
               shortcut.command === 'app.tags'
                 ? tagsOpen
+                : shortcut.command === 'app.properties'
+                  ? propertiesOpen
                 : shortcut.command === 'app.tasks'
                   ? tasksOpen
                   : shownNote !== null && current[shortcut.command] === shownNote

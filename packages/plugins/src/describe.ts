@@ -2,11 +2,19 @@
  * The words Settings → Plugins and Turn On… say about a plugin (PEN-296), one source for the
  * Mac and Android (Android's screens read `describeRegistry` from the engine page).
  */
+import { PLUGIN_FEATURES } from '@penmoss/core/plugin-features';
 import { networkWords, permissionWords } from './state';
-import type { Permission } from './manifest';
+import type {
+  BaseViewManifest,
+  CodeBlockManifest,
+  NoteFieldManifest,
+  Permission,
+  SettingManifest,
+} from './manifest';
 import { blockTypes, DRAWING_ITEM } from './blocks';
 import { originVersion, type PluginOrigin } from './origin';
 import type { PluginRegistry, RegisteredPlugin } from './registry';
+import { appWide, notOnAndroid } from '@penmoss/core/plugin-features';
 
 /** What a plugin adds, in a few words: “Page items, 1 command”. */
 export function pluginAdds(plugin: RegisteredPlugin): string {
@@ -14,11 +22,22 @@ export function pluginAdds(plugin: RegisteredPlugin): string {
   const parts: string[] = [];
   for (const kind of m.kinds) parts.push(`${kind.name} items`);
   for (const block of m.blocks) parts.push(`${block.name} blocks`);
+  for (const view of m.baseViews) parts.push(`${view.name} layout for bases`);
   const count = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
   if (m.commands.length) parts.push(count(m.commands.length, 'command', 'commands'));
   if (m.panels.length) parts.push(count(m.panels.length, 'panel', 'panels'));
   if (m.tools.length) parts.push(count(m.tools.length, 'agent tool', 'agent tools'));
-  return parts.join(', ');
+  for (const suggester of m.suggesters) parts.push(`${suggester.title} suggestions`);
+  if (m.actions.length) parts.push(count(m.actions.length, 'editor action', 'editor actions'));
+  if (m.decorations)
+    parts.push(`icons on ${listWords(m.decorations.icons.on.map((target) => `${target}s`))}`);
+  // PEN-363: a plugin that fills templates (`templates.fill`, the point's one job).
+  if (m.templates) parts.push('template fields');
+  for (const block of m.codeBlocks) parts.push(`${block.title}s`);
+  for (const field of m.noteFields) parts.push(`${field.title} in a note’s facts`);
+  for (const feature of m.features) parts.push(PLUGIN_FEATURES[feature].title);
+  const text = parts.join(', ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** Each thing a plugin may reach, as Turn On… lists it. */
@@ -52,6 +71,9 @@ export const TURN_ON_ROW_ICONS = [
   'comment',
   'page',
   'globe',
+  'columns',
+  'list',
+  'star',
 ] as const;
 
 const article = (word: string) => (/^[aeiou]/i.test(word) ? 'an' : 'a');
@@ -91,6 +113,11 @@ export function pluginAddRows(plugin: RegisteredPlugin): TurnOnRow[] {
       name: `${block.name} Blocks`,
       detail: `${block.insert.title} in a note’s / menu`,
     })),
+    ...m.baseViews.map((view) => ({
+      icon: view.icon,
+      name: `${view.name} Layout`,
+      detail: 'In a base’s New View',
+    })),
     ...m.commands.map((command) => {
       const kind = kindFor(plugin, command.when);
       return {
@@ -114,7 +141,65 @@ export function pluginAddRows(plugin: RegisteredPlugin): TurnOnRow[] {
       name: tool.name,
       detail: toolDoes(tool.description),
     })),
+    ...m.suggesters.map((suggester) => ({
+      icon: 'pencil',
+      name: `${suggester.title} Suggestions`,
+      detail: `In a note, as you type ${suggester.trigger}`,
+    })),
+    ...m.actions.map((action) => ({
+      icon: action.scope === 'table' ? 'columns' : action.scope === 'list' ? 'list' : 'command',
+      name: action.title,
+      detail: ACTION_WHERE[action.scope],
+    })),
+    ...(m.decorations
+      ? [
+          {
+            icon: 'star',
+            name: 'Icons',
+            detail: `Set Icon… on ${listWords(m.decorations.icons.on.map((t) => `${t}s`))}`,
+          },
+        ]
+      : []),
+    ...(m.templates
+      ? [
+          {
+            icon: 'file',
+            name: 'Templates',
+            detail: m.templates.fill
+              ? 'Fills in templates as you use them'
+              : 'Picks the template for a new note in a folder',
+          },
+        ]
+      : []),
+    ...m.codeBlocks.map((block) => ({
+      icon: 'picture',
+      name: block.title,
+      detail: `In a note, in place of a ${block.language} code block`,
+    })),
+    ...m.noteFields.map((field) => ({
+      icon: 'hash',
+      name: field.title,
+      detail: 'With a note’s word count, in its facts',
+    })),
+    ...m.features.map((feature) => ({
+      icon: 'star',
+      name: PLUGIN_FEATURES[feature].title,
+      detail: PLUGIN_FEATURES[feature].detail,
+    })),
   ];
+}
+
+const ACTION_WHERE: Readonly<Record<'table' | 'list' | 'selection', string>> = {
+  table: 'In the command palette, in a table',
+  list: 'In the command palette, in a list',
+  selection: 'In the command palette, with text selected',
+};
+
+/** `a, b and c`. */
+function listWords(words: readonly string[]): string {
+  return words.length <= 1
+    ? (words[0] ?? '')
+    : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]!}`;
 }
 
 const ASK_ROWS: Readonly<
@@ -196,10 +281,30 @@ interface PluginSummary {
   /** Its block types' ids (PEN-296 T10): the note's page asks for its files when it has any. */
   readonly blocks: readonly string[];
   /**
+   * API 2 (PEN-367, PEN-371): whether it has a service frame (the note's page starts it for its
+   * suggesters and actions), its settings as Settings → Plugins shows them, and what it lets have
+   * an icon.
+   */
+  readonly service: boolean;
+  readonly settings: readonly SettingManifest[];
+  readonly icons: readonly string[];
+  /**
    * Its block types as the palette offers them (PEN-296 T5; Android's Search actions): the
    * `Insert: …` title and the slash item that inserts one. Excalidraw's has a command of its own.
    */
   readonly inserts: readonly { readonly title: string; readonly item: string }[];
+  /** Its layouts for bases (PEN-376): what New View offers, and View Settings' rows. */
+  readonly layouts: readonly BaseViewManifest[];
+  /** PEN-389: the code blocks it draws, the note facts it works out and the app's features it turns on. */
+  readonly codeBlocks: readonly CodeBlockManifest[];
+  readonly noteFields: readonly NoteFieldManifest[];
+  readonly features: readonly string[];
+  /**
+   * Whether its features are all the whole app's (Settings → Plugins lists it under the Primary
+   * Notebook only), and whether Android has none of them (Android doesn't list it).
+   */
+  readonly appWide: boolean;
+  readonly notOnAndroid: boolean;
 }
 
 export interface RegistrySummary {
@@ -241,9 +346,18 @@ export function describeRegistry(registry: PluginRegistry): RegistrySummary {
         describable: kind.agentGuide !== undefined,
       })),
       blocks: plugin.manifest.blocks.map((block) => block.id),
+      service: plugin.manifest.service !== undefined,
+      settings: plugin.manifest.settings,
+      icons: plugin.manifest.decorations?.icons.on ?? [],
       inserts: blockTypes(registry)
         .filter((type) => type.plugin.id === plugin.id && type.item !== DRAWING_ITEM)
         .map((type) => ({ title: `Insert: ${type.insert.title}`, item: type.item })),
+      layouts: plugin.manifest.baseViews,
+      codeBlocks: plugin.manifest.codeBlocks,
+      noteFields: plugin.manifest.noteFields,
+      features: plugin.manifest.features,
+      appWide: appWide(plugin.manifest.features),
+      notOnAndroid: notOnAndroid(plugin.manifest.features),
     })),
     broken: registry.broken.map((broken) => ({
       folder: broken.folder,

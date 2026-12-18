@@ -28,6 +28,7 @@ import { linkHandler, notePath } from '../router';
 import { Menu, MenuItem } from '../shell/Menu';
 import { useWindowMenu } from './model';
 import type { BaseSelection } from './selection';
+import { KeyChip } from '../notes/KeyChip';
 
 type QueryRow = QueryResult['rows'][number];
 
@@ -303,9 +304,7 @@ function BoardCard({
         data-event="base.board.open"
         onClick={linkHandler(notePath(row.file.id))}
       >
-        {row.file.key && !fields.includes('file.key') ? (
-          <span className="pm-key-chip">{row.file.key}</span>
-        ) : null}
+        {row.file.key && !fields.includes('file.key') ? <KeyChip text={row.file.key} /> : null}
         <span data-user-text="">{title}</span>
       </a>
       <CardFields row={row} fields={fields} properties={properties} schema={schema} base={base} />

@@ -145,7 +145,7 @@ const ADVICE: Readonly<Record<string, string>> = {
   folder_cycle: 'Choose a parent outside the folder you are moving.',
   setting_changed: 'Call get_settings again, then retry with the values it gives as base.',
   invalid_setting:
-    'Call get_settings to see this notebook’s settings: timeZone, template.daily and template.weekly.',
+    'Call get_settings to see this notebook’s settings: timeZone, template.daily and template.weekly. An icon is lucide:<name> or one character.',
   version_not_found: NO_VERSION,
   not_in_note:
     'Pass a path the note links to, exactly as read_note shows it (attachments/<hash>.<ext>).',
@@ -155,7 +155,7 @@ const ADVICE: Readonly<Record<string, string>> = {
   tag_exists:
     'Check with list_tags that merging the two tags is what the user wants, then call rename_tag again with merge: true.',
   setting_not_allowed:
-    'A git notebook keeps only its time zone and its daily and weekly templates (timeZone, template.daily, template.weekly).',
+    "A git notebook keeps only its time zone, its daily and weekly templates, its Templates folder, its badge, its AI Descriptions value, the icons on its notes, folders and tags, its graph's view and its plugins' settings (timeZone, template.daily, template.weekly, template.folder, badge.*, ai.description, icon.note.<id>, icon.folder.<id>, icon.tag.<name>, graph.view, plugin.<plugin id> as JSON text).",
   // The base tools' (PEN-272).
   is_base: 'That is a base: read it with read_base or query_base, change it with update_base.',
   is_item: "That is a plugin's item, such as a page: read and change it with its own tools.",
@@ -272,6 +272,7 @@ export function describeRefusal(error: {
 const MEANING_SEARCH_TAIL =
   'by their words and their meaning: "hybrid" (the default) finds notes that use your words and notes about what you mean in other words, ' +
   '"semantic" by meaning alone, and "full-text" by words exactly ("a phrase", prefix*, -excluded, title:word). ' +
+  'Operators narrow it (PEN-378): path:, file:, tag:, line:(…), block:(…), section:(…), task:, task-todo:, task-done:, [property] or [property:value], /regex/, -operator to exclude; a query of operators alone lists the notes they pass. matchCase: true matches words and operator terms as cased. ' +
   'Filter by folderId (with its subfolders), tag (with nested tags) and updated time. ' +
   'A query that is a note id, short id (3K4S-YQ8NGC5M, or its last 8 characters), or sequential key (PEN-342) finds that note first. ' +
   'Results give each note id, title, a snippet with matches in **bold**, the heading of the passage that matched, tags, its description when it has one, when it was last updated, its baseVersion and foundBy; ' +
@@ -281,6 +282,7 @@ const MEANING_SEARCH_TAIL =
 const WORD_SEARCH_TAIL =
   'by their words: "full-text" matches words exactly ("a phrase", prefix*, -excluded, title:word); ' +
   '"hybrid" (the default) is the same here, since a git notebook has no meaning search, and "semantic" is refused. ' +
+  'Operators narrow it (PEN-378): path:, file:, tag:, line:(…), block:(…), section:(…), task:, task-todo:, task-done:, [property] or [property:value], /regex/, -operator to exclude; a query of operators alone lists the notes they pass. matchCase: true matches words and operator terms as cased. ' +
   'Filter by folderId (with its subfolders), tag (with nested tags) and updated time. ' +
   'A query that is a note id, short id (3K4S-YQ8NGC5M, or its last 8 characters), or sequential key (PEN-342) finds that note first. ' +
   'Results give each note id, title, a snippet with matches in **bold**, tags, its description when it has one, when it was last updated and its baseVersion; call read_note for the full text.';
@@ -303,6 +305,10 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
           },
           folderId: { type: 'string', maxLength: 80, description: 'Only notes in this folder.' },
           tag: { type: 'string', maxLength: 200, description: 'Only notes with this tag.' },
+          matchCase: {
+            type: 'boolean',
+            description: 'Match words and operator terms as cased (false).',
+          },
           updatedAfter: {
             type: 'string',
             description: 'Only notes edited after this ISO 8601 date or time, e.g. 2026-10-01.',
@@ -532,6 +538,17 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
             'Custom properties, each name to its value (text, a number, true or false, a date as YYYY-MM-DD, or a list of text), as frontmatter fields such as status or rating.',
         },
         folderId: { type: 'string', maxLength: 80, description: 'A folder id from list_folder.' },
+        template: {
+          type: 'string',
+          maxLength: 500,
+          description:
+            'Start from this template (an id or title from list_templates): its text filled in ({{title}}, {{date}}, {{time}} and the rest, and Templater\u2019s), tags and properties. markdown goes after its text; your title, tags and properties win. Without title, a template titled with placeholders names the note.',
+        },
+        answers: {
+          type: 'object',
+          description:
+            'With template: the answers to its questions (the questions list_templates gives), each label to its answer as text (at most 20, each up to 2,000 characters). A question left out is its default, and the reply\u2019s unanswered names it.',
+        },
         key: {
           type: 'string',
           maxLength: 32,
@@ -546,6 +563,15 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       }),
       write: true,
       annotations: { ...WRITE, title: 'Create a note' },
+    },
+    {
+      name: 'list_templates',
+      title: 'List templates',
+      description:
+        'The notebook’s templates: each note in its Templates folder (set in Settings → Templates) and the folders below it, with its id, title, subfolder and the questions it asks (Templater’s {{prompt:…}}, each with its default). Pass one to create_note as template, and the questions’ answers as answers. folderId is null when no Templates folder is set.',
+      inputSchema: object({}),
+      write: false,
+      annotations: { ...READ, title: 'List templates' },
     },
     {
       name: 'append_to_note',
@@ -724,6 +750,38 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       ),
       write: true,
       annotations: { ...WRITE, title: 'Copy a note' },
+    },
+    {
+      name: 'merge_notes',
+      title: 'Merge notes',
+      description:
+        'Merge a note into another, as Merge into Note does in the app: its text goes at the end of into (or the start, with place: "start"), its tags and properties join (into’s own win), every link to it points at into, and it goes to Trash (restore_note brings it back, without undoing the merge). Both must be in the same notebook. Returns into’s id, its new baseVersion and how many notes were relinked.',
+      inputSchema: object(
+        {
+          id: { ...ID, description: 'The note to merge, which goes to Trash.' },
+          into: { ...ID, description: 'The note it goes into.' },
+          place: {
+            type: 'string',
+            enum: ['end', 'start'],
+            description: 'Where its text goes in into: end (default) or start.',
+          },
+        },
+        ['id', 'into'],
+      ),
+      write: true,
+      annotations: { ...WRITE, destructiveHint: true, title: 'Merge notes' },
+    },
+    {
+      name: 'random_note',
+      title: 'Pick a random note',
+      description:
+        'A note picked at random, as Open Random Note does in the app: from the whole notebook, or a folder and its subfolders (folderId), or the notes with a tag or one nested under it (tag). Returns its id, title and description (read it with read_note), or note: null when none matches.',
+      inputSchema: object({
+        folderId: { type: 'string', maxLength: 80, description: 'A folder id from list_folder.' },
+        tag: { type: 'string', maxLength: 200, description: 'A tag, without #.' },
+      }),
+      write: false,
+      annotations: { ...READ, idempotentHint: false, title: 'Pick a random note' },
     },
     {
       name: 'trash_note',
@@ -1008,9 +1066,9 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       name: 'get_settings',
       title: 'Get settings',
       description:
-        'This git notebook’s own settings: timeZone, template.daily and template.weekly (how its daily and weekly notes are made). A setting not listed has its default.',
+        'This git notebook’s own settings: timeZone, template.daily and template.weekly (how its daily and weekly notes are made) template.folder (its Templates folder’s id) and template.for.<folderId> (the template a new note in that folder starts from, a note id). A setting not listed has its default.',
       several:
-        'Each notebook’s own settings (pass notebook for one): timeZone, template.daily and template.weekly (how its daily and weekly notes are made). A setting not listed has its default.',
+        'Each notebook’s own settings (pass notebook for one): timeZone, template.daily and template.weekly (how its daily and weekly notes are made) template.folder (its Templates folder’s id) and template.for.<folderId> (the template a new note in that folder starts from, a note id). A setting not listed has its default.',
       inputSchema: object({}),
       write: false,
       annotations: { ...READ, title: 'Get settings' },
@@ -1019,10 +1077,14 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       name: 'set_settings',
       title: 'Change settings',
       description:
-        'Change this git notebook’s settings (timeZone, template.daily, template.weekly): set maps each key to its new value (null brings back the default). ' +
+        'Change this git notebook’s settings (timeZone, template.daily, template.weekly, template.folder, template.for.<folderId>): set maps each key to its new value (null brings back the default). ' +
+        'An icon on a note, folder or tag is icon.note.<id>, icon.folder.<id> or icon.tag.<name>: lucide:<name> (a Lucide icon) or one character, then optionally a space and its colour (a badge preset such as red, or #rrggbb); null removes it. ' +
+        "A plugin's settings are plugin.<plugin id>: JSON text of its setting ids and values, as list_plugins describes them. " +
         'Pass base, the values get_settings gave you (null for unset), to be refused with setting_changed if one changed since; without base, the current values are used.',
       several:
-        'Change the settings of the notebook you pass (timeZone, template.daily, template.weekly): set maps each key to its new value (null brings back the default). ' +
+        'Change the settings of the notebook you pass (timeZone, template.daily, template.weekly, template.folder, template.for.<folderId>): set maps each key to its new value (null brings back the default). ' +
+        'An icon on a note, folder or tag is icon.note.<id>, icon.folder.<id> or icon.tag.<name>: lucide:<name> (a Lucide icon) or one character, then optionally a space and its colour (a badge preset such as red, or #rrggbb); null removes it. ' +
+        "A plugin's settings are plugin.<plugin id>: JSON text of its setting ids and values, as list_plugins describes them. " +
         'Pass base, the values get_settings gave you (null for unset), to be refused with setting_changed if one changed since; without base, the current values are used.',
       inputSchema: object(
         {
@@ -1102,7 +1164,7 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       title: 'Read a base',
       description:
         'A base’s whole definition, as its .base file’s YAML (format yaml, the default) or as JSON: its filters (and, or, not of expressions), formulas, property display names, summaries and views. ' +
-        'Each view has a name, unique in the base, a type (table, kanban for a Board, cards; list and map are kept, not shown), its own filters, order (the properties shown, e.g. file.name, status, formula.age), sort, groupBy, summaries, limit and settings.',
+        'Each view has a name, unique in the base, a type (table, kanban for a Board, cards, list, or a plugin’s layout such as map, drawn while its plugin is on), its own filters, order (the properties shown, e.g. file.name, status, formula.age), sort, groupBy, summaries, limit and settings.',
       inputSchema: object(
         {
           id: { ...ID, description: 'The base’s id or short id, from list_bases.' },
@@ -1179,7 +1241,7 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       description:
         'Change any part of a base. yaml replaces its whole definition with a .base file’s YAML (read_base first; a view keeps its place in the apps while its name is kept). ' +
         'changes are applied in order, each an object with op: ' +
-        'addView {name, layout: table, kanban or cards}; renameView {view, name}; duplicateView {view}; deleteView {view}; ' +
+        'addView {name, layout: table, kanban, cards, list or a plugin’s layout such as map}; renameView {view, name}; duplicateView {view}; deleteView {view}; ' +
         'setView {view, key: order, sort, groupBy, groupOrder, summaries or limit, value (null removes it)}; ' +
         'setSetting {view, key, value} for other view settings (e.g. image, cardSize, rowHeight); ' +
         'setFilter {scope: all (every view) or view, view, expression (e.g. status == "Reading"; empty or true clears it)}; ' +
@@ -1242,6 +1304,57 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       ),
       write: true,
       annotations: { ...WRITE, destructiveHint: true, idempotentHint: true, title: 'Delete a tag' },
+    },
+    {
+      name: 'list_properties',
+      title: 'List the properties',
+      description:
+        'Every custom property this notebook’s notes have (Trash left out), as the app’s Properties page lists them: its name, its type, how many notes have it, and a select’s or multiselect’s options.',
+      several:
+        'Every custom property the notes of each notebook have (pass notebook for one; Trash left out), as the app’s Properties page lists them: its name, its type, how many notes have it, and a select’s or multiselect’s options.',
+      inputSchema: object({}),
+      write: false,
+      annotations: { ...READ, title: 'List the properties' },
+    },
+    {
+      name: 'rename_property',
+      title: 'Rename a property',
+      description:
+        'Rename a custom property in every note of this notebook that has it (Trash too), keeping each value, with its type and options, and in every base that names it: columns, sorts, groups, filters and formulas. ' +
+        'A note that already has a property called to gets one: equal values merge, lists join without duplicates, an empty one takes the other; a different single value keeps to’s, the old one stays in the note’s history, and the note is listed in kept. Returns the notes and bases it changed.',
+      several:
+        'Rename a custom property in every note of the notebook you pass that has it (Trash too), keeping each value, with its type and options, and in every base that names it: columns, sorts, groups, filters and formulas. ' +
+        'A note that already has a property called to gets one: equal values merge, lists join without duplicates, an empty one takes the other; a different single value keeps to’s, the old one stays in the note’s history, and the note is listed in kept. Returns the notes and bases it changed.',
+      inputSchema: object(
+        {
+          from: { type: 'string', maxLength: 64, description: 'The property’s name now.' },
+          to: { type: 'string', maxLength: 64, description: 'Its new name.' },
+        },
+        ['from', 'to'],
+      ),
+      write: true,
+      annotations: { ...WRITE, destructiveHint: true, title: 'Rename a property' },
+    },
+    {
+      name: 'delete_property',
+      title: 'Delete a property',
+      description:
+        'Delete a custom property, and its value, from every note that has it (Trash too, so a restore never brings it back), with its type and options, as Delete on the app’s Properties page does. No note is deleted. ' +
+        'Ask the user first unless they asked for it. Returns the notes it changed.',
+      several:
+        'Delete a custom property, and its value, from every note of the notebook you pass that has it (Trash too, so a restore never brings it back), with its type and options, as Delete on the app’s Properties page does. No note is deleted. ' +
+        'Ask the user first unless they asked for it. Returns the notes it changed.',
+      inputSchema: object(
+        { name: { type: 'string', maxLength: 64, description: 'The property’s name.' } },
+        ['name'],
+      ),
+      write: true,
+      annotations: {
+        ...WRITE,
+        destructiveHint: true,
+        idempotentHint: true,
+        title: 'Delete a property',
+      },
     },
     {
       name: 'tag_note',

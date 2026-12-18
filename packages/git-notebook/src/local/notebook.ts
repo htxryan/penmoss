@@ -85,8 +85,10 @@ import {
   PROPERTY_OPTION_LIMITS,
   PROPERTY_TYPES,
   propertyNameProblem,
+  propertyRows,
   withOptions,
   type PropertyOption,
+  type PropertyRow,
   type PropertyOptionColour,
   type PropertySchemaEntry,
   type PropertyType,
@@ -102,6 +104,26 @@ import {
   setPropertySchemaEntry,
 } from '@penmoss/model/workspace';
 import * as Y from '@y/y';
+import { timeZoneOf } from '@penmoss/core/settings';
+import {
+  clockIn,
+  fillNoteTemplate,
+  findTemplate,
+  hasPlaceholder,
+  newNoteTitle,
+  TEMPLATE_FOLDER_SETTING,
+  templatesIn,
+  type TemplateEntry,
+} from '@penmoss/core/templates';
+import { folderAndBelow, pickRandomNote } from '@penmoss/core/random-note';
+import { mergeTemplateMeta, readTemplate } from '@penmoss/model/templates';
+import {
+  agentTemplateQuestions,
+  fillForAgent,
+  type AgentTemplateQuestion,
+} from '@penmoss/plugins/template-fills';
+import { readProperties } from '@penmoss/model/properties';
+import { mergeNoteInto, retargetLinks, type MergePlace } from '@penmoss/model/note-composer';
 import type { ActivityEntry } from '../agent-activity';
 import type { GitNotebookEngine } from '../engine';
 import type { GitHistory, GitVersion } from '../history';
@@ -121,6 +143,7 @@ import {
   type LocalSearchAnswer,
   type LocalSearchInput,
 } from './search';
+import { LocalPropertyChanges, type PropertyRenamed } from './property-changes';
 import { LocalTags } from './tags';
 import {
   LocalTransfer,
@@ -179,10 +202,14 @@ const utf8 = (text: string) => encoder.encode(text).byteLength;
 /** Exact title match, ignoring the case of A–Z only (SQLite NOCASE, A175). */
 const nocase = (text: string) => text.replace(/[A-Z]/g, (c) => c.toLowerCase());
 
+/** What can be a template, or a random note: a note, or a journal note; never a base or an item. */
+const TEMPLATE_KINDS: ReadonlySet<string> = new Set(['note', 'daily', 'weekly']);
+
 export class LocalNotebook {
   private readonly notes: NoteCatalog;
   private readonly searcher: LocalSearch;
   private readonly tagger: LocalTags;
+  private readonly properties: LocalPropertyChanges;
   private readonly folderer: LocalFolders;
   private readonly versioner: LocalVersions;
   private readonly comments: LocalComments;
@@ -213,6 +240,7 @@ export class LocalNotebook {
     this.notes = new NoteCatalog(ops);
     this.searcher = new LocalSearch(this.notes);
     this.tagger = new LocalTags(this.notes, (id, op) => this.edit(id, op, null));
+    this.properties = new LocalPropertyChanges(this.notes);
     this.folderer = new LocalFolders(this.notes);
     this.versioner = new LocalVersions(this.notes, clock, commitNow, served);
     this.comments = new LocalComments(this.notes, clock);
@@ -840,6 +868,181 @@ export class LocalNotebook {
     };
   }
 
+  // --- templates and Note Composer (PEN-363, PEN-373) ---
+
+  /** list_templates: the notes in the notebook's Templates folder and below, sorted. */
+  templates(): { folderId: string | null; templates: TemplateEntry[] } {
+    const setting = this.settingsOf.settings().settings[TEMPLATE_FOLDER_SETTING];
+    const { folders, notes } = readWorkspace(this.workspace);
+    const folderId =
+      typeof setting === 'string' && folders.some((folder) => folder.id === setting)
+        ? setting
+        : null;
+    if (!folderId) return { folderId: null, templates: [] };
+    const titles = new Map(
+      this.notes
+        .live()
+        .filter((note) => TEMPLATE_KINDS.has(note.kind))
+        .map((note) => [note.id, note.title.trim() || 'Untitled']),
+    );
+    return {
+      folderId,
+      templates: templatesIn(folderId, folders, notes, (id) => titles.get(id) ?? null),
+    };
+  }
+
+  /**
+   * A template as a phone fills it (PEN-363): its title, its text as markdown, its tags, and its
+   * properties (by name).
+   */
+  templateContent(id: string): {
+    id: string;
+    title: string;
+    markdown: string;
+    tags: string[];
+    properties: Record<string, unknown>;
+  } {
+    if (!this.templates().templates.some((template) => template.id === id)) {
+      throw new LocalError(404, 'template_not_found', 'No such template');
+    }
+    const { doc } = this.notes.requireNote(id);
+    const content = readTemplate(doc);
+    const properties: Record<string, unknown> = {};
+    for (const property of readProperties(doc)) properties[property.name] = property.value;
+    return {
+      id,
+      title: content.title,
+      markdown: content.markdown,
+      tags: [...content.tags],
+      properties,
+    };
+  }
+
+  /** A template's questions (Templater's `{{prompt:…}}`), which create_note's `answers` answer. */
+  templateQuestions(id: string): AgentTemplateQuestion[] {
+    return agentTemplateQuestions(readTemplate(this.notes.requireNote(id).doc).markdown);
+  }
+
+  /**
+   * create_note's `template` (PEN-363): a new note from a template, filled as the apps fill it
+   * ({{title}}, {{date}}, {{time}} and the rest, in the notebook's time zone, then Templater's,
+   * its questions answered by `answers`), its tags and properties added (the call's own win), and
+   * `markdown` after the template's text. `unanswered` names the questions left at their default.
+   */
+  createFromTemplate(
+    template: string,
+    input: Parameters<LocalNotebook['create']>[0],
+    key: string | null = null,
+    ttlMs: number | null = null,
+    answers: Readonly<Record<string, string>> = {},
+  ): { status: 200 | 201; reply: LocalEditReply; template: string; unanswered: string[] } {
+    const found = findTemplate(this.templates().templates, template);
+    if (!found) {
+      throw new LocalError(
+        404,
+        'template_not_found',
+        'No such template: list_templates gives the notebook\u2019s templates',
+      );
+    }
+    const content = readTemplate(this.notes.requireNote(found.id).doc);
+    const clock = clockIn(timeZoneOf(this.settingsOf.settings().settings), new Date(this.clock()));
+    const title =
+      input.title ??
+      (hasPlaceholder(content.title)
+        ? fillForAgent(newNoteTitle(content.title, { clock, title: '' }), clock, answers)
+        : undefined);
+    const filled = fillForAgent(
+      fillNoteTemplate(content.markdown, { clock, title: title ?? '' }),
+      clock,
+      answers,
+    );
+    const unanswered = agentTemplateQuestions(`${content.title}\n${content.markdown}`)
+      .map((question) => question.name)
+      .filter((name) => answers[name] === undefined);
+    const extra = input.markdown?.trim() ?? '';
+    const made = this.create(
+      {
+        ...input,
+        title,
+        markdown: extra ? (filled.trim() ? `${filled.trimEnd()}\n\n${extra}` : extra) : filled,
+      },
+      key,
+      ttlMs,
+    );
+    if (made.status === 201) {
+      const doc = this.ops.note(made.reply.id)!;
+      mergeTemplateMeta(doc, { tags: content.tags, properties: content.properties });
+      return {
+        ...made,
+        reply: { ...made.reply, baseVersion: this.notes.remember(made.reply.id, doc) },
+        template: found.id,
+        unanswered,
+      };
+    }
+    return { ...made, template: found.id, unanswered };
+  }
+
+  /**
+   * merge_notes (PEN-373): `fromId`'s text goes at the end (or start) of `intoId`'s, its tags
+   * and properties join (`intoId`'s win), every link to it points at `intoId`, and it goes to
+   * Trash, as Merge into Note does in the apps.
+   */
+  mergeNotes(
+    fromId: string,
+    intoId: string,
+    place: MergePlace = 'end',
+  ): { id: string; mergedFromId: string; relinked: number; baseVersion: number } {
+    if (fromId === intoId) {
+      throw new LocalError(400, 'invalid_request', 'A note can\u2019t be merged into itself');
+    }
+    const from = this.notes.writableNote(fromId);
+    const into = this.notes.writableNote(intoId);
+    mergeNoteInto(into.doc, from.doc, place);
+    let relinked = 0;
+    for (const note of this.notes.live()) {
+      if (note.id === fromId || !note.links.some((link) => link.noteId === fromId)) continue;
+      const linking = note.id === intoId ? into.doc : this.notes.writableNote(note.id).doc;
+      retargetLinks(linking, fromId, intoId, into.info.title);
+      relinked++;
+    }
+    this.trash(fromId);
+    return {
+      id: intoId,
+      mergedFromId: fromId,
+      relinked,
+      baseVersion: this.notes.remember(intoId, into.doc),
+    };
+  }
+
+  /** random_note (PEN-373): any note, or one in a folder (and below) or with a tag (and below). */
+  randomNote(
+    input: {
+      readonly folderId?: string | null;
+      readonly tag?: string | null;
+      /** The open note: another is picked while there is one (the apps' Open Random Note). */
+      readonly except?: string | null;
+    },
+    random: () => number = Math.random,
+  ): string | null {
+    const { folders } = readWorkspace(this.workspace);
+    if (input.folderId && !this.notes.folder(input.folderId)) {
+      throw new LocalError(422, 'folder_not_found', 'No such folder');
+    }
+    const candidates = this.notes
+      .live()
+      .filter((note) => TEMPLATE_KINDS.has(note.kind))
+      .map((note) => ({ id: note.id, folderId: note.folderId, tags: note.tags }));
+    return pickRandomNote(
+      candidates,
+      {
+        folders: input.folderId ? folderAndBelow(input.folderId, folders) : null,
+        tag: input.tag ?? null,
+        except: input.except ?? null,
+      },
+      random,
+    );
+  }
+
   // --- search, tags and links ---
 
   /** Gives search meaning (A1156), or takes it away (null: words only, as before). */
@@ -1018,6 +1221,55 @@ export class LocalNotebook {
   }
 
   /**
+   * `list_properties` (PEN-377): every custom property the live notes have, and each one the
+   * schema names, with its type, how many notes have it and a choice's options.
+   */
+  listProperties(): { properties: PropertyRow[] } {
+    return {
+      properties: propertyRows(
+        this.notes.live().map((note) => note.properties),
+        readPropertySchema(this.workspace),
+      ),
+    };
+  }
+
+  /**
+   * The notes that have property [name] (PEN-377), by title, for the phone's Properties screen,
+   * whose store doesn't hold the notes' properties.
+   */
+  propertyNotes(input: { readonly name: unknown }): { notes: { id: string; title: string }[] } {
+    const name = typeof input.name === 'string' ? input.name : '';
+    const notes = this.notes
+      .live()
+      .filter((note) => note.kind !== 'base' && Object.hasOwn(note.properties, name))
+      .map((note) => ({ id: note.id, title: note.title }));
+    notes.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
+    return { notes };
+  }
+
+  /**
+   * `rename_property` (PEN-377): renames a property in every note that has it and every base that
+   * names it, merging into a note's own `to` (see `LocalPropertyChanges`), with an undo id.
+   */
+  renameProperty(input: { readonly from: unknown; readonly to: unknown }): PropertyRenamed {
+    return this.properties.renameProperty(input);
+  }
+
+  /** `delete_property` (PEN-377): removes a property from every note that has it, with an undo id. */
+  deleteProperty(input: { readonly name: unknown }): {
+    name: string;
+    notes: string[];
+    undo: string;
+  } {
+    return this.properties.deleteProperty(input);
+  }
+
+  /** Undo for the app's Rename… or Delete… of a property, while this notebook is open. */
+  undoPropertyChange(undo: string): { notes: string[]; bases: string[] } {
+    return this.properties.undoPropertyChange(undo);
+  }
+
+  /**
    * `describe_tags` (PEN-68): each tag with what it means, its note count (with nested tags) and
    * its parents' descriptions; every tag, or `wanted` and the tags nested under each.
    */
@@ -1072,6 +1324,11 @@ export class LocalNotebook {
     return this.searcher.backlinks(id);
   }
 
+  /** Unresolved links and attachments for Android's graph (PEN-379). */
+  graphExtras() {
+    return this.searcher.graphExtras();
+  }
+
   // --- folders ---
 
   /**
@@ -1097,6 +1354,16 @@ export class LocalNotebook {
     readonly limit?: number;
   }): BaseScreen {
     return this.bases.screen(input);
+  }
+
+  /** A plugin's layout of a base's view (PEN-376): its rows, for the phone's plugin frame. */
+  baseLayout(input: Parameters<LocalBases['layout']>[0]) {
+    return this.bases.layout(input);
+  }
+
+  /** A base in a note (PEN-375): what an embed or a ```base block shows. */
+  baseEmbed(input: Parameters<LocalBases['embed']>[0]) {
+    return this.bases.embed(input);
   }
 
   /** One change to a base (PEN-271, B13): a view's tools, the view tabs, Base Settings. */

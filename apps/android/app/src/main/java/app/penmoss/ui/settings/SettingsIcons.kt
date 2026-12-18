@@ -120,6 +120,9 @@ object SettingsIcons {
     /** A row's drag handle (PEN-146): two columns of dots. */
     val Drag = icon("Drag", "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01")
 
+    /** Settings → Templates (PEN-363): the web's `copy`. */
+    val Copy = icon("Templates", rect(8.5f, 8.5f, 11f, 11f, 2f) + "M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5")
+
     /**
      * A Settings page's icon by the name core's registry gives it (`SettingsCore.PAGES`, the web's
      * icon names); `SettingsIconsTest` checks every page has one.
@@ -128,6 +131,7 @@ object SettingsIcons {
         "palette" -> Palette
         "panelL" -> PanelLeft
         "file" -> Note
+        "copy" -> Copy
         "star" -> Star
         "journal" -> Journal
         "inbox" -> Inbox

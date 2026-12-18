@@ -543,7 +543,7 @@ class GitCrossEngineTest {
         cliAdd(home, remote)
         val joined = NodeGitRunner.cli(home, "notebook", "add", GitTestRepos.url(remote), "--name", "agent", "--agent", "Claude Code")
         assertEquals(joined.stderr, 0, joined.code)
-        val made = NodeGitRunner.cli(home, "mkdir", "Ideas", "--notebook", "agent")
+        val made = NodeGitRunner.cli(home, "folder", "new", "Ideas", "--notebook", "agent")
         assertEquals(made.stderr, 0, made.code)
         assertEquals("synced", engine.sync().phase)
 

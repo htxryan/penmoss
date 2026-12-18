@@ -85,6 +85,28 @@ test.use({
         },
       },
       {
+        title: 'Fullscreen Demo',
+        folder: 'Garden',
+        kind: 'app.penmoss.pages/page',
+        item: {
+          ext: 'page',
+          files: {
+            'index.html': [
+              '<button id="go">Go Fullscreen</button><p id="state">Not Fullscreen</p><script>',
+              'document.getElementById("go").addEventListener("click", () => {',
+              '  document.documentElement.requestFullscreen().then(',
+              '    () => { document.getElementById("state").textContent = "Fullscreen"; },',
+              '    (e) => { document.getElementById("state").textContent = "Refused: " + e.message; });',
+              '});',
+              'document.addEventListener("fullscreenchange", () => {',
+              '  if (!document.fullscreenElement) document.getElementById("state").textContent = "Left Fullscreen";',
+              '});',
+              '</script>',
+            ].join(''),
+          },
+        },
+      },
+      {
         title: 'Anchor Nav',
         folder: 'Garden',
         kind: 'app.penmoss.pages/page',
@@ -341,4 +363,20 @@ test('React/JSX + Tailwind + Lucide artifact page saves CRDT data, opens Page Da
   await expect(shown.getByTestId('artifact-status')).toContainText('rows:0');
   await expect(shown.getByTestId('artifact-status')).toContainText('changes:3');
   expect(errors).toEqual([]);
+});
+
+test('a page goes fullscreen after a click, and back (PEN-359)', async ({ page }) => {
+  await openPage(page, 'Fullscreen Demo');
+  // Both frames delegate fullscreen; the sandbox itself is as it was.
+  const outer = page.locator('[data-testid="plugin-frame"]');
+  await expect(outer).toHaveAttribute('allow', 'fullscreen');
+  await expect(outer).toHaveAttribute('sandbox', 'allow-scripts allow-forms');
+  const inner = viewer(page).locator('[data-testid="page-frame"]').last();
+  await expect(inner).toHaveAttribute('allow', 'fullscreen');
+  await expect(inner).toHaveAttribute('sandbox', 'allow-scripts allow-forms');
+  await preview(page).getByRole('button', { name: 'Go Fullscreen' }).click();
+  await expect(preview(page).locator('#state')).toHaveText('Fullscreen');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => document.exitFullscreen().catch(() => undefined));
+  await expect(preview(page).locator('#state')).toHaveText('Left Fullscreen');
 });

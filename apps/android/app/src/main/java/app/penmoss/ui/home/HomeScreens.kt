@@ -62,6 +62,7 @@ import app.penmoss.ui.common.EmptyMessage
 import app.penmoss.ui.common.FolderRowView
 import app.penmoss.ui.common.KeepSelectionShown
 import app.penmoss.ui.common.LocalNoteSelection
+import app.penmoss.ui.common.NoteItem
 import app.penmoss.ui.common.NoteList
 import app.penmoss.ui.common.NoteRowView
 import app.penmoss.ui.common.NotebookBadgeView
@@ -82,6 +83,15 @@ fun HomeScreen(ui: HomeUi, actions: HomeActions) {
     // The spinner shows until the pass asked for ends: not one already running, and not 3 s
     // more when the pass fails at once (T39 review).
     var pulled by remember { mutableStateOf(false) }
+    // Quick Access's closed groups, and the group or saved search being renamed (PEN-370).
+    var closedGroups by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(listOf<String>()) }
+    var renaming by remember { mutableStateOf<app.penmoss.engine.settings.Bookmark?>(null) }
+    renaming?.let { item ->
+        val name = (item as? app.penmoss.engine.settings.Bookmark.Group)?.name ?: (item as? app.penmoss.engine.settings.Bookmark.Search)?.name.orEmpty()
+        BookmarkRenameDialog(name, onDismiss = { renaming = null }) { next ->
+            actions.onBookmarks { app.penmoss.engine.settings.Bookmarks.renamed(it, item.id, next) }
+        }
+    }
     // System Back ends Reorder mode first, instead of leaving Home (T40 P4 review S6).
     BackHandler(enabled = ui.reordering) { actions.onReorder(false) }
     val refresh by rememberUpdatedState(actions.onRefresh)
@@ -186,6 +196,15 @@ fun HomeScreen(ui: HomeUi, actions: HomeActions) {
                                     },
                                     modifier = Modifier.testTag("homeNewBase"),
                                 )
+                                // New Note from Template… (PEN-363), at the top level, as the Mac's New menu.
+                                DropdownMenuItem(
+                                    text = { Text("New Note from Template…") },
+                                    onClick = trackedClick("tree.new-from-template") {
+                                        more = false
+                                        actions.onNewFromTemplate()
+                                    },
+                                    modifier = Modifier.testTag("homeNewFromTemplate"),
+                                )
                                 // New <Kind>… (PEN-296): New Page…, and another maker's kinds.
                                 for (kind in actions.newItems) {
                                     val pages = kind.kind == PAGES_KIND
@@ -245,7 +264,7 @@ fun HomeScreen(ui: HomeUi, actions: HomeActions) {
             Column(Modifier.fillMaxSize()) {
                 if (slowSync && !pulled) LinearProgressIndicator(Modifier.fillMaxWidth().testTag("syncProgress"))
                 // The sidebar's shortcuts as one row of icons (T51, A932); Display hides any but Search.
-                if (!ui.reordering && notesPage) HomeShortcutRow(ui.shortcuts, actions.onSearch, actions.onToday, actions.onThisWeek, actions.onGraph, actions.onCommands, actions.onTags, actions.onTasks, actions.onJournal, actions.onCapture)
+                if (!ui.reordering && notesPage) HomeShortcutRow(ui.shortcuts, actions.onSearch, actions.onToday, actions.onThisWeek, actions.onGraph, actions.onCommands, actions.onTags, actions.onTasks, actions.onJournal, actions.onCapture, actions.onProperties)
                 // The status line became a dot on the section titles (T51, A933). Going offline or
                 // stopping is still announced, from above the list, which a dot in it scrolled
                 // away would not be (A530).
@@ -303,7 +322,7 @@ fun HomeScreen(ui: HomeUi, actions: HomeActions) {
                             item(key = "joke", contentType = "joke") { HomeJoke(joke) }
                         }
                         item(key = "actions", contentType = "actions") {
-                            if (ui.keyConflictNotes.isNotEmpty()) {
+                            if (ui.keyConflictNotes.isNotEmpty() && app.penmoss.ui.common.LocalNoteKeys.current) {
                                 val distinctKeys = ui.keyConflictNotes.mapNotNull { it.key }.distinct().size
                                 Column(
                                     Modifier
@@ -361,17 +380,45 @@ fun HomeScreen(ui: HomeUi, actions: HomeActions) {
                                             )
                                         }
                                     }
-                                    items(ui.quickAccess, key = { "quick:${it.id}" }, contentType = { "pin" }) { note ->
-                                        val at = ui.quickAccess.indexOf(note)
-                                        QuickAccessRow(
-                                            note = note,
-                                            notebook = ui.quickAccessNotebooks[note.id].takeIf { ui.layout.quickAccessNotebook },
-                                            onOpen = actions.onOpen,
-                                            onRemove = { actions.onQuickAccessRemove(note.id) },
-                                            onMoveUp = if (at > 0) ({ actions.onQuickAccessMove(note.id, at - 1) }) else null,
-                                            onMoveDown = if (at < ui.quickAccess.size - 1) ({ actions.onQuickAccessMove(note.id, at + 1) }) else null,
-                                            modifier = Modifier.testTag("homeQuickAccess-${note.id}"),
-                                        )
+                                    if (ui.bookmarks.isEmpty()) {
+                                        items(ui.quickAccess, key = { "quick:${it.id}" }, contentType = { "pin" }) { note ->
+                                            val at = ui.quickAccess.indexOf(note)
+                                            QuickAccessRow(
+                                                note = note,
+                                                notebook = ui.quickAccessNotebooks[note.id].takeIf { ui.layout.quickAccessNotebook },
+                                                onOpen = actions.onOpen,
+                                                onRemove = { actions.onQuickAccessRemove(note.id) },
+                                                onMoveUp = if (at > 0) ({ actions.onQuickAccessMove(note.id, at - 1) }) else null,
+                                                onMoveDown = if (at < ui.quickAccess.size - 1) ({ actions.onQuickAccessMove(note.id, at + 1) }) else null,
+                                                modifier = Modifier.testTag("homeQuickAccess-${note.id}"),
+                                            )
+                                        }
+                                    } else {
+                                        // Bookmarks of every kind, and groups (PEN-370).
+                                        val shownRows = ui.bookmarks.filter { it.group == null || it.group !in closedGroups }
+                                        items(shownRows, key = { "bookmark:${it.bookmark.id}" }, contentType = { "bookmark" }) { row ->
+                                            val menu = bookmarkMenu(ui.bookmarks, row, actions) { renaming = it }
+                                            val note = row.note
+                                            if (note != null) {
+                                                BookmarkNoteRow(row, note, ui, actions, menu)
+                                            } else {
+                                                val id = row.bookmark.id
+                                                BookmarkRow(
+                                                    row,
+                                                    onOpen = {
+                                                        if (row.bookmark is app.penmoss.engine.settings.Bookmark.Group) {
+                                                            closedGroups = if (id in closedGroups) closedGroups - id else closedGroups + id
+                                                        } else {
+                                                            actions.onBookmark(row.bookmark)
+                                                        }
+                                                    },
+                                                    menu = menu,
+                                                    open = id !in closedGroups,
+                                                    count = ui.bookmarks.count { it.group == id },
+                                                    modifier = Modifier.testTag("homeBookmark-$id"),
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                                 SidebarLayout.NOTEBOOKS -> {
@@ -418,3 +465,79 @@ internal const val SLOW_SYNC_MS = 1_000L
 
 /** Room under a list for a floating button (56 dp, its 16 dp margin, and some air). */
 internal val FAB_CLEARANCE = 88.dp
+
+/**
+ * A pinned note among Quick Access's bookmarks (PEN-370): the row it always had, one step in when
+ * it sits in a group, with the bookmark's menu.
+ */
+@Composable
+private fun BookmarkNoteRow(row: HomeBookmark, note: NoteItem, ui: HomeUi, actions: HomeActions, menu: List<BookmarkMenuItem>) {
+    BookmarkRow(
+        row.copy(label = note.title, detail = ui.quickAccessNotebooks[note.id].takeIf { ui.layout.quickAccessNotebook }),
+        onOpen = { actions.onOpen(note.id) },
+        menu = menu,
+        modifier = Modifier.testTag("homeQuickAccess-${note.id}"),
+    )
+}
+
+/**
+ * A Quick Access bookmark's long-press menu (PEN-370), as the Mac's: Rename… for a group or a
+ * saved search; Move to “Group” for each group it is not in, Move Out of Group, Move to New
+ * Group; Remove from Quick Access (Remove Group keeps its bookmarks); Move Up and Move Down
+ * among its neighbours.
+ */
+internal fun bookmarkMenu(rows: List<HomeBookmark>, row: HomeBookmark, actions: HomeActions, onRename: (app.penmoss.engine.settings.Bookmark) -> Unit): List<BookmarkMenuItem> {
+    val item = row.bookmark
+    val id = item.id
+    val isGroup = item is app.penmoss.engine.settings.Bookmark.Group
+    val change = actions.onBookmarks
+    val out = mutableListOf<BookmarkMenuItem>()
+    if (isGroup || item is app.penmoss.engine.settings.Bookmark.Search) {
+        out += BookmarkMenuItem("Rename…", "quickAccessRename", "sidebar.quick-access.rename") { onRename(item) }
+    }
+    if (!isGroup) {
+        for (group in rows.filter { it.bookmark is app.penmoss.engine.settings.Bookmark.Group && it.bookmark.id != row.group }) {
+            out += BookmarkMenuItem("Move to “${group.label}”", "quickAccessMoveToGroup-${group.bookmark.id}", "sidebar.quick-access.move-to-group") {
+                change { app.penmoss.engine.settings.Bookmarks.moved(it, id, group.bookmark.id, Int.MAX_VALUE) }
+            }
+        }
+        if (row.group != null) {
+            out += BookmarkMenuItem("Move Out of Group", "quickAccessMoveOut", "sidebar.quick-access.move-out") {
+                change { list ->
+                    val at = list.indexOfFirst { it.id == row.group } + 1
+                    app.penmoss.engine.settings.Bookmarks.moved(list, id, null, at)
+                }
+            }
+        }
+        out += BookmarkMenuItem("Move to New Group", "quickAccessNewGroup", "sidebar.quick-access.new-group") {
+            // Named New Group, and renamed at once, as on the Mac.
+            val group = app.penmoss.engine.settings.Bookmark.Group(app.penmoss.engine.settings.Bookmarks.newId("group"), "New Group", emptyList())
+            onRename(group)
+            change { list ->
+                val at = app.penmoss.engine.settings.Bookmarks.locate(list, id)
+                val placed = app.penmoss.engine.settings.Bookmarks.added(list, group) ?: return@change null
+                val moved = app.penmoss.engine.settings.Bookmarks.moved(placed, group.id, null, if (at?.first == null) at?.second ?: placed.size else list.indexOfFirst { it.id == at.first } + 1)
+                app.penmoss.engine.settings.Bookmarks.moved(moved, id, group.id, 0)
+            }
+        }
+    }
+    out += if (isGroup) {
+        BookmarkMenuItem("Remove Group", "quickAccessRemoveGroup", "sidebar.quick-access.remove-group") {
+            change { app.penmoss.engine.settings.Bookmarks.removed(it, id) }
+        }
+    } else {
+        BookmarkMenuItem("Remove from Quick Access", "quickAccessRemove", "sidebar.quick-access.remove") {
+            change { app.penmoss.engine.settings.Bookmarks.removed(it, id) }
+        }
+    }
+    // Its neighbours: the rows at its level, in its group or at the top.
+    val level = rows.filter { it.group == row.group && (row.group != null || it.group == null) }
+    val at = level.indexOfFirst { it.bookmark.id == id }
+    fun moveTo(target: HomeBookmark) = change { list ->
+        val place = app.penmoss.engine.settings.Bookmarks.locate(list, target.bookmark.id) ?: return@change null
+        app.penmoss.engine.settings.Bookmarks.moved(list, id, row.group, place.second)
+    }
+    if (at > 0) out += BookmarkMenuItem("Move Up", "quickAccessMoveUp", "sidebar.quick-access.move-up") { moveTo(level[at - 1]) }
+    if (at in 0 until level.size - 1) out += BookmarkMenuItem("Move Down", "quickAccessMoveDown", "sidebar.quick-access.move-down") { moveTo(level[at + 1]) }
+    return out
+}

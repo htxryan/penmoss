@@ -442,3 +442,48 @@ export function remapOptions(
   }
   return undefined;
 }
+
+/** One row of the Properties page (PEN-377): a property, its type, how many notes have it. */
+export interface PropertyRow {
+  readonly name: string;
+  /** The schema's type, else the type most of its notes' values read as. */
+  readonly type: PropertyType;
+  readonly notes: number;
+  /** A Select's or Multi-select's options, from the schema. */
+  readonly options: readonly PropertyOption[];
+}
+
+/**
+ * Every property the notes have, and each one only the schema names, by name (case aside): the
+ * Properties page's list on the Mac, the web and Android, and `list_properties`.
+ */
+export function propertyRows(
+  notes: Iterable<Readonly<Record<string, PropertyValue>>>,
+  schema: PropertySchema = {},
+): PropertyRow[] {
+  const counts = new Map<string, { notes: number; types: Map<PropertyType, number> }>();
+  for (const properties of notes) {
+    for (const [name, value] of Object.entries(properties)) {
+      let entry = counts.get(name);
+      if (!entry) counts.set(name, (entry = { notes: 0, types: new Map() }));
+      entry.notes += 1;
+      const type = propertyTypeOf({ name, value }, schema);
+      entry.types.set(type, (entry.types.get(type) ?? 0) + 1);
+    }
+  }
+  for (const name of Object.keys(schema)) {
+    if (!counts.has(name)) counts.set(name, { notes: 0, types: new Map() });
+  }
+  return [...counts]
+    .map(([name, entry]): PropertyRow => {
+      const given = schema[name]?.type;
+      const most = [...entry.types].sort((a, b) => b[1] - a[1])[0]?.[0];
+      return {
+        name,
+        type: given ?? most ?? 'text',
+        notes: entry.notes,
+        options: schema[name]?.options ?? [],
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+}

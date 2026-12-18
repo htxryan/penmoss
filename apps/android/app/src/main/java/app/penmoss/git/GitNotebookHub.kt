@@ -330,8 +330,36 @@ class GitNotebookHub(
     private suspend fun refreshOffMain() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { refresh() }
 
     private fun refresh() {
-        listed.value = runCatching { notebooks.list() }.getOrDefault(emptyList())
+        val read = runCatching { notebooks.list() }
+        listed.value = read.getOrDefault(emptyList())
         listRead.value = true
+        // The notebooks this phone had when every plugin began off keep Pages and Excalidraw on.
+        val had = read.getOrNull() ?: return
+        if (!prefs.getBoolean(PLUGINS_BEGAN_OFF, false)) io.launch { keepPluginsOnceOn(had.map { it.localId }) }
+    }
+
+    /**
+     * Once, on the first list after every plugin began off (Ryan's answer, 18 Dec 2026): each
+     * notebook here keeps Pages and Excalidraw on, as they were ([PluginsBeganOff]). Notebooks added
+     * since start with every plugin off.
+     */
+    private suspend fun keepPluginsOnceOn(localIds: List<String>) {
+        if (prefs.getBoolean(PLUGINS_BEGAN_OFF, false)) return
+        // Dad Jokes stays off where this phone had turned jokes off (PEN-389).
+        val jokesOff = runCatching { !app.penmoss.engine.settings.DadJokes.on(main().store.settingsNow().settings) }.getOrDefault(false)
+        for (id in localIds) {
+            try {
+                val settings = graph(id).store.settings
+                val states = settings.pluginStatesNow()
+                val kept = app.penmoss.ui.plugins.PluginsBeganOff.keepOnceOn(states, jokesOff)
+                if (kept != states) settings.keepPluginStates(kept)
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                app.penmoss.log.PenmossLog.warn("PenmossGit", "Could not keep a notebook's plugins on", error)
+            }
+        }
+        prefs.edit { putBoolean(PLUGINS_BEGAN_OFF, true) }
     }
 
     // --- this phone's choices ---
@@ -842,6 +870,8 @@ class GitNotebookHub(
         private const val SCHEDULED = "background.scheduled"
         private const val BACKGROUND_EVERY = "background.everyMin"
         private const val IN_STEP = "settingsInStep"
+        /** Set once the notebooks here kept Pages and Excalidraw on when every plugin began off. */
+        private const val PLUGINS_BEGAN_OFF = "plugins.beganOff"
         private const val SAME_PLUGINS = "samePlugins"
 
         /** At most this many device settings in one change, as the notes server takes them. */

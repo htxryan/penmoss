@@ -106,7 +106,16 @@ test('the sidebar: a row of shortcut icons, a sync dot, icons in the footer (A93
 
   // One row, New Note first (T52), each icon named, its keys in its tooltip.
   const row = sidebar.getByTestId('sidebar-shortcuts');
-  const names = ['New Note', 'Search', 'Tags', 'Today', 'This Week', 'Graph', 'Commands'];
+  const names = [
+    'New Note',
+    'Search',
+    'Tags',
+    'Properties',
+    'Today',
+    'This Week',
+    'Graph',
+    'Commands',
+  ];
   const tops = new Set<number>();
   const lefts: number[] = [];
   for (const name of names) {

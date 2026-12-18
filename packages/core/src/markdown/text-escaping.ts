@@ -137,6 +137,8 @@ function escapeText(text: string, node: Text, state: State, info: Info): string 
     config.beforeNode?.type ?? '',
     config.afterNode?.type ?? '',
     (node.data as Record<string, unknown> | undefined)?.[ESCAPE_OPEN_AUTOLINK] ? '1' : '',
+    (node.data as Record<string, unknown> | undefined)?.[ESCAPE_PERCENT] ? '1' : '',
+    (node.data as Record<string, unknown> | undefined)?.[ESCAPE_CARET] ? '1' : '',
     text,
   ]);
   const known = recent.get(key);
@@ -168,10 +170,50 @@ function escapeTextNow(text: string, node: Text, state: State, info: Info): stri
     while (start > 0 && value[start - 1] === '=' && !isEscaped(value, start - 1)) start--;
     value = value.slice(0, start) + '\\='.repeat(value.length - start);
   }
-  return escapeOpenAutolink(
-    guardEncodedEdges(escapeAsWritten(value, before, after), before, after),
+  return escapeCaret(
+    escapePercent(
+      escapeOpenAutolink(
+        guardEncodedEdges(escapeAsWritten(value, before, after), before, after),
+        node,
+      ),
+      node,
+      after,
+    ),
     node,
   );
+}
+
+/** Set on a text node that ends in `^` right before a link: it would open an inline footnote. */
+export const ESCAPE_CARET = 'penmossEscapeCaret';
+
+/** Escapes the text's last `^` when the serialiser flagged it (`guardSpanEdges`, PEN-362). */
+function escapeCaret(value: string, node: Text): string {
+  const data = node.data as Record<string, unknown> | undefined;
+  if (!data?.[ESCAPE_CARET] || !value.endsWith('^') || isEscaped(value, value.length - 1)) {
+    return value;
+  }
+  return `${value.slice(0, -1)}\\^`;
+}
+
+/** Set on a text node whose `%%` must be escaped: it shares its block with a hidden comment. */
+export const ESCAPE_PERCENT = 'penmossEscapePercent';
+
+/**
+ * Escapes each bare `%` that another `%` follows (in the text, or the comment after it), when the
+ * serialiser flagged the text (`guardSpanEdges`): beside a comment, `%%` would pair with its
+ * markers (PEN-366).
+ */
+function escapePercent(value: string, node: Text, after: string): string {
+  const data = node.data as Record<string, unknown> | undefined;
+  if (!data?.[ESCAPE_PERCENT]) return value;
+  let out = '';
+  for (let index = 0; index < value.length; index++) {
+    const char = value[index]!;
+    const next = index + 1 < value.length ? value[index + 1] : after;
+    if (char === '%' && next === '%' && !isEscaped(value, index)) out += '\\%';
+    else out += char;
+  }
+  return out;
 }
 
 /** The first characters of a delimiter run beside text: emphasis, strong, strikethrough, highlight. */

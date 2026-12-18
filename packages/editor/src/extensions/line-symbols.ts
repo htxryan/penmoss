@@ -660,8 +660,12 @@ function toggleListItem(editor: Editor, kind: SymbolKind): boolean {
   return false;
 }
 
-/** Whether a symbol can go on the selection's lines (it holds a paragraph, item or heading). */
-export const canHaveSymbols = (state: EditorState): boolean => symbolLines(state).length > 0;
+/**
+ * Whether a symbol can go on the selection's lines (it holds a paragraph, item or heading), and
+ * there are symbols to put (none while Line Symbols is off, PEN-389).
+ */
+export const canHaveSymbols = (state: EditorState): boolean =>
+  lineSymbolsOf(state).length > 0 && symbolLines(state).length > 0;
 
 /**
  * Toggles the symbol in slot `index` (0-based) on every line in the selection (A740, A744):

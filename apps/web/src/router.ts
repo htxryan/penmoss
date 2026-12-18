@@ -23,6 +23,7 @@ export type Route =
   | { readonly name: 'trash' }
   /** Every tag, with what each means (PEN-68). */
   | { readonly name: 'tags' }
+  | { readonly name: 'properties' }
   /** Tasks across notes (PEN-214). */
   | { readonly name: 'tasks' }
   | {
@@ -46,6 +47,8 @@ export const SETTINGS_SECTIONS = [
   'symbols',
   // Writing.
   'journal',
+  // PEN-363: each notebook's Templates folder.
+  'templates',
   'quick-capture',
   'shortcuts',
   // AI Descriptions (PEN-161): a short description of each note, for agents.
@@ -121,6 +124,8 @@ export function parseRoute(pathname: string): Route {
       return { name: 'trash' };
     case '/tags':
       return { name: 'tags' };
+    case '/properties':
+      return { name: 'properties' };
     case '/tasks':
       return { name: 'tasks' };
     case '/settings':

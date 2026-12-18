@@ -29,6 +29,9 @@ import app.penmoss.engine.notes.DeepLink
 import app.penmoss.engine.notes.DeepLinks
 import app.penmoss.git.GitNotebookActivity
 import app.penmoss.git.LastPlace
+import app.penmoss.git.LaunchPrefs
+import app.penmoss.git.LaunchStep
+import app.penmoss.git.launchStep
 import app.penmoss.git.NotebooksHome
 import app.penmoss.graph
 import app.penmoss.ui.common.PenmossTheme
@@ -299,9 +302,42 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Where the app was left (A1624), when that notebook is still here ([present]); else the primary's notes list (A1608). */
+    /**
+     * What On Launch chose (PEN-372): where the app was left (A1624), when that notebook is still
+     * here ([present]), else the primary's notes list (A1608); or today's note, the Homepage or a
+     * new note.
+     */
     private suspend fun land(present: List<String>) {
         if (present.isEmpty()) return
+        val step = withContext(Dispatchers.IO) {
+            val context = this@MainActivity
+            // Without the Homepage plugin in the Primary Notebook, the last session (PEN-389); the
+            // choice is kept for when it's on again.
+            val journal = graph.git.journal()
+            val homepageOn = journal != null && runCatching {
+                app.penmoss.engine.settings.PluginFeatures.on(
+                    graph.git.graph(journal).store.settings.pluginStatesNow(),
+                    app.penmoss.engine.settings.PluginFeatures.HOMEPAGE,
+                )
+            }.getOrDefault(false)
+            launchStep(
+                if (homepageOn) LaunchPrefs.choice(context) else app.penmoss.git.OnLaunch.RESTORE,
+                present,
+                graph.git.journal(),
+                LaunchPrefs.homepage(context),
+                LastPlace.read(context),
+            ) { localId, noteId -> runCatching { graph.git.source(localId).graph.database.notes().note(noteId) }.getOrNull() }
+        }
+        when (step) {
+            is LaunchStep.Today -> show(step.localId, LauncherAction.Today)
+            is LaunchStep.New -> show(step.localId, LauncherAction.NewNote)
+            is LaunchStep.Note -> show(step.localId, note = step.noteId)
+            LaunchStep.Restore -> restore(present)
+        }
+    }
+
+    /** Where the app was left (A1624), when that notebook is still here ([present]); else the primary's notes list (A1608). */
+    private suspend fun restore(present: List<String>) {
         val last = withContext(Dispatchers.IO) { LastPlace.read(this@MainActivity) }?.takeIf { it.localId in present }
         if (last != null) {
             show(last.localId, restore = last)

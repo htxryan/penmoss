@@ -39,6 +39,19 @@ describe('third-party-notices.txt', () => {
     expect(notices).toContain('MIT License\n\nCopyright (c) 2020 Excalidraw');
   });
 
+  it('holds MapLibre GL JS’s licence, at the version the Maps plugin ships (PEN-376)', () => {
+    const plugin = JSON.parse(
+      readFileSync(at('../../../../plugins/maps/package.json'), 'utf8'),
+    ) as { dependencies: Record<string, string> };
+    const version = plugin.dependencies['maplibre-gl'];
+    expect(notices).toContain(`MapLibre GL JS ${version} (https://maplibre.org)`);
+    const licence = readFileSync(
+      at('../../../../plugins/maps/node_modules/maplibre-gl/LICENSE.txt'),
+      'utf8',
+    ).trim();
+    expect(notices).toContain(licence);
+  });
+
   it('holds every Excalidraw font family’s notice, and the OFL and MIT licences they are under (A1878)', () => {
     const fonts = at(
       '../../../../plugins/excalidraw/node_modules/@excalidraw/excalidraw/dist/prod/fonts/',

@@ -5,12 +5,14 @@
  */
 import { type LinkResolver } from '@penmoss/core';
 import {
+  type DocJson,
+  type KeyRef,
+  type NoteAttachment,
+  type NoteLink,
+  extractAttachments,
   extractKeyRefs,
   extractLinks,
   firstPicture,
-  type DocJson,
-  type KeyRef,
-  type NoteLink,
 } from '@penmoss/core/links';
 import { type NoteSection } from '@penmoss/core/search';
 import { extractTasks, type ExtractedTask } from '@penmoss/core/tasks';
@@ -85,14 +87,16 @@ export interface NoteInfo {
   readonly links: NoteLink[];
   /** Bare key mentions in prose, resolved live against the notebook's keys. */
   readonly keyRefs: KeyRef[];
+  /** Its checklist items and checkbox symbols: the Tasks view (PEN-214) and search's task operators. */
+  readonly tasks: readonly ExtractedTask[];
+  /** The notebook's pictures and files it shows, for the graph (PEN-379). */
+  readonly attachments: NoteAttachment[];
   /** Its properties' names and types (PEN-208), for the names other notes use. */
   readonly propertyTypes: Readonly<Record<string, PropertyType>>;
   /** Its properties' values by name, in order (B5): what bases query. */
   readonly properties: Readonly<Record<string, PropertyValue>>;
   /** Its first picture's `src` (PEN-270): Cards' The Note's First Picture. */
   readonly picture?: string;
-  /** Its checklist items and checkbox line symbols (PEN-214). */
-  readonly tasks: readonly ExtractedTask[];
 }
 
 /** A note id as the notes API takes one. */
@@ -154,10 +158,11 @@ export class NoteCatalog {
       deleted: isDeleted(doc),
       links: extractLinks(body),
       keyRefs: extractKeyRefs(body),
+      tasks: extractTasks(body),
+      attachments: extractAttachments(body),
       propertyTypes: propertyTypesOf(doc),
       properties: propertyValuesOf(doc),
       ...(picture ? { picture } : {}),
-      tasks: extractTasks(body),
     };
     this.cache.set(id, info);
     return info;

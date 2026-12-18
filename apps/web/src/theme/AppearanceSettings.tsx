@@ -11,7 +11,6 @@ import {
 import { useId, useState, type CSSProperties } from 'react';
 import { CompactTitleBarSetting } from '../desktop/CompactTitleBarSetting';
 import { desktop } from '../desktop/bridge';
-import { DadJokesSetting } from '../shell/DadJokesSetting';
 import { TooltipDelaySetting } from '../shell/TooltipDelaySetting';
 import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
 import { AppPreview } from './AppPreview';
@@ -162,7 +161,6 @@ export function AppearanceSettings() {
             >
               <FontSettings onSizeDraft={setSizeDraft} />
               <TooltipDelaySetting />
-              <DadJokesSetting />
             </div>
             <p className="settings-help">
               Fonts lie over the theme’s own. Code keeps the theme’s monospace font. A custom font

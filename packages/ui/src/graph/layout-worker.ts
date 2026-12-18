@@ -38,8 +38,9 @@ self.onmessage = (event: MessageEvent<ToLayout>) => {
   const message = event.data;
   if (message.type === 'start') {
     layout = simulateLayout(
-      layoutStart(message.data, message.centre, new Map(message.previous)),
+      layoutStart(message.data, message.centre, new Map(message.previous), message.tuning),
       message.centre,
+      message.tuning,
     );
     run();
     return;

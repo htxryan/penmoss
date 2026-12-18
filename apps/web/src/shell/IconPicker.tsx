@@ -22,6 +22,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type ReactNode,
 } from 'react';
 import { DialogClose } from './DialogClose';
 import { useTrackedDialog } from '../analytics/dialog';
@@ -135,6 +136,8 @@ export function IconPicker({
   problemOf,
   onPick,
   onClose,
+  header,
+  tint,
 }: {
   /** The dialog’s heading, in Title Case ("Choose an Icon"); its × is "Close Icon Picker". */
   readonly title: string;
@@ -149,6 +152,10 @@ export function IconPicker({
   /** Stores the pick; a sentence saying why not keeps the picker open with it. */
   readonly onPick: (value: string, tab: PickerTab) => string | null | void;
   readonly onClose: () => void;
+  /** A row under the search field (Set Icon…'s Colour). */
+  readonly header?: ReactNode;
+  /** The icons' colour in the grid, as CSS (the colour Set Icon… will give them). */
+  readonly tint?: string | undefined;
 }) {
   const id = useId();
   const tracked = useTrackedDialog('iconPicker');
@@ -324,7 +331,14 @@ export function IconPicker({
   const noun = tab === 'icons' ? 'icons' : 'characters';
   const titleId = `${id}-title`;
   return (
-    <ModalOverlay testId={testId} className="icon-picker" labelledBy={titleId} onClose={onClose}>
+    <ModalOverlay
+      testId={testId}
+      className="icon-picker"
+      labelledBy={titleId}
+      onClose={onClose}
+      // Escape anywhere in it closes it: its tabs, its grid, a header's controls (a colour's).
+      onEscape={onClose}
+    >
       <div className="dlg-title">
         <h2 id={titleId}>{title}</h2>
         <DialogClose
@@ -387,10 +401,12 @@ export function IconPicker({
           onKeyDown={onKeyDown}
         />
       </div>
+      {header}
       <div
         ref={scroller}
         className="icon-picker-scroll"
         data-testid={`${testId}-grid`}
+        style={tint ? { color: tint } : undefined}
         onScroll={(event) => {
           const top = event.currentTarget.scrollTop;
           setView((now) => (now.top === top ? now : { ...now, top }));

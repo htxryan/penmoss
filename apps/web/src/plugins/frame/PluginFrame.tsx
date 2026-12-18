@@ -16,7 +16,13 @@ import { resolveInAppLink } from '../../notes/in-app-link';
 import { PageAccessPrompt } from '../PageAccessDialog';
 import { webPageData } from '../page-data';
 import { plugins } from '../service';
-import { startPluginFrame, type FramePlatform, type PageAccess } from '@penmoss/plugins/frame';
+import {
+  FRAME_ALLOW,
+  FRAME_SANDBOX,
+  startPluginFrame,
+  type FramePlatform,
+  type PageAccess,
+} from '@penmoss/plugins/frame';
 import type { StartedFrame } from '@penmoss/plugin-runner/host';
 import { notePath, navigate } from '../../router';
 import { showToast } from '../../toasts/toasts';
@@ -243,7 +249,9 @@ export function PluginFrame({
     <>
       <iframe
         className="plugin-frame"
-        sandbox="allow-scripts allow-forms"
+        sandbox={FRAME_SANDBOX}
+        allow={FRAME_ALLOW}
+        allowFullScreen
         src={state.url}
         title={title}
         data-testid={testId}

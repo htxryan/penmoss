@@ -18,11 +18,13 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.test.espresso.Espresso
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onChild
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
@@ -595,5 +597,68 @@ class ScreensTest {
         compose.waitForIdle()
         compose.onAllNodesWithTag("quickAccessNotebook", useUnmergedTree = true).assertCountEquals(2)
         compose.onNodeWithText("Work", useUnmergedTree = true).assertExists()
+    }
+
+    /** Quick Access's bookmarks on Home (PEN-370): a folder, a heading, a search and a group, each with its menu. */
+    @Test
+    fun quickAccessListsBookmarksOfEveryKindAndGroupsThem() {
+        val folder = app.penmoss.engine.settings.Bookmark.Folder("folder-1", "f1")
+        val heading = app.penmoss.engine.settings.Bookmark.Heading("heading-1", "p1", "Spring")
+        val search = app.penmoss.engine.settings.Bookmark.Search("search-1", "Open Tasks", "task-todo:")
+        val group = app.penmoss.engine.settings.Bookmark.Group("group-1", "Work", listOf(app.penmoss.engine.settings.Bookmark.Note("p1")))
+        val list = listOf(folder, heading, search, group)
+        val notes = listOf(note("p1", "Garden plan"))
+        val opened = mutableListOf<String>()
+        var changed: List<app.penmoss.engine.settings.Bookmark>? = null
+        compose.setContent {
+            PenmossTheme {
+                HomeScreen(
+                    HomeUi(
+                        page = HomePage.QUICK_ACCESS,
+                        recent = emptyList(),
+                        folders = emptyList(),
+                        status = "Synced",
+                        syncing = false,
+                        quickAccess = notes,
+                        bookmarks = homeBookmarks(list, notes, mapOf("f1" to "Projects"), null),
+                    ),
+                    HomeActions(
+                        onBookmark = { opened += it.id },
+                        onBookmarks = { change -> changed = change(list) },
+                    ),
+                )
+            }
+        }
+        compose.onNodeWithTag("homeBookmark-folder-1").onChild().assertTextContains("Projects")
+        compose.onNodeWithTag("homeBookmark-heading-1").onChild().assertTextContains("Spring")
+        compose.onNodeWithTag("homeBookmark-heading-1").onChild().assertTextContains("Garden plan")
+        compose.onNodeWithTag("homeBookmark-search-1").onChild().assertTextContains("Open Tasks").performClick()
+        compose.onNodeWithTag("homeBookmark-folder-1").performClick()
+        assertEquals(listOf("search-1", "folder-1"), opened)
+
+        // The group closes and opens; its note is one step in.
+        compose.onNodeWithTag("homeQuickAccess-p1").assertExists()
+        compose.onNodeWithTag("homeBookmark-group-1").onChild().assertTextContains("Work").performClick()
+        compose.onNodeWithTag("homeQuickAccess-p1").assertDoesNotExist()
+        compose.onNodeWithTag("homeBookmark-group-1").performClick()
+        compose.onNodeWithTag("homeQuickAccess-p1").assertExists()
+
+        // A long press moves the folder into the group.
+        compose.onNodeWithTag("homeBookmark-folder-1").performTouchInput { longClick() }
+        compose.onNodeWithTag("quickAccessRename").assertDoesNotExist()
+        compose.onNodeWithTag("quickAccessMoveToGroup-group-1").assertTextEquals("Move to “Work”").performClick()
+        assertEquals(listOf(heading, search, group.copy(items = group.items + folder)), changed)
+
+        // A search is renamed in a dialog.
+        compose.onNodeWithTag("homeBookmark-search-1").performTouchInput { longClick() }
+        compose.onNodeWithTag("quickAccessRename").performClick()
+        compose.onNodeWithTag("quickAccessRenameField").performTextReplacement("Tasks To Do")
+        compose.onNodeWithTag("quickAccessRenameSave").performClick()
+        assertEquals("Tasks To Do", (changed!![2] as app.penmoss.engine.settings.Bookmark.Search).name)
+
+        // Removing a group keeps its bookmarks.
+        compose.onNodeWithTag("homeBookmark-group-1").performTouchInput { longClick() }
+        compose.onNodeWithTag("quickAccessRemoveGroup").assertTextEquals("Remove Group").performClick()
+        assertEquals(listOf(folder, heading, search, app.penmoss.engine.settings.Bookmark.Note("p1")), changed)
     }
 }

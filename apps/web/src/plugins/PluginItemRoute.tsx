@@ -4,7 +4,7 @@
  * plugin's viewer. While its plugin is off here, or isn't in this notebook, it says so and
  * offers to turn it on (T1).
  */
-import { MAX_QUICK_ACCESS } from '@penmoss/core/quick-access';
+import { MAX_BOOKMARKS } from '@penmoss/core/quick-access';
 import { displayTitle } from '@penmoss/core/titles';
 import { readTitle, setTitle } from '@penmoss/model/note';
 import {
@@ -29,7 +29,7 @@ import {
   type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { useCommand, useCommands } from '../commands/hooks';
+import { useCommand, useCommandShown, useCommands } from '../commands/hooks';
 import { COPIED_AGENT_REFERENCE, useCopyAgentReference } from '../notes/agent-reference';
 import { useOpenInBrowser } from '../notes/open-in-browser';
 import { OpenInAppButton } from '../relay/OpenInAppButton';
@@ -331,7 +331,7 @@ function ItemPage({
     () => {
       if (!quickAccess.toggle(id)) {
         showToast({
-          text: `Quick Access is full: it holds ${MAX_QUICK_ACCESS} notes. Unpin one to pin this ${info.name.toLowerCase()}.`,
+          text: `Quick Access is full: it holds ${MAX_BOOKMARKS} bookmarks. Remove one to pin this ${info.name.toLowerCase()}.`,
           tone: 'error',
         });
       }
@@ -342,6 +342,8 @@ function ItemPage({
   const canOpenInBrowser = useOpenInBrowser(id);
   const commands = useCommands();
   const run = (command: string) => commands.run(command);
+  // Set as Homepage while the Homepage plugin is on (PEN-389).
+  const homepageShown = useCommandShown('note.setHomepage');
   const stripEnd = useStripEnd();
   const pinned = quickAccess.ids.includes(id);
   const actions = (
@@ -403,6 +405,15 @@ function ItemPage({
         >
           {pinned ? 'Unpin from Quick Access' : 'Pin to Quick Access'}
         </MenuItem>
+        {homepageShown ? (
+          <MenuItem
+            icon="home"
+            data-command="note.setHomepage"
+            onClick={() => run('note.setHomepage')}
+          >
+            Set as Homepage
+          </MenuItem>
+        ) : null}
         <MenuItem
           icon="windowNew"
           data-command="note.openInNewWindow"

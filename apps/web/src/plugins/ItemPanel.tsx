@@ -16,16 +16,21 @@ import { useAgentSent } from '../notes/use-agent-sent';
 import { showToast } from '../toasts/toasts';
 import { record } from '../analytics/record';
 import { NoteStats } from '../notes/note-stats';
-import type { SidePanelTab } from '../notes/NoteActions';
+import type { NotePanelTab, SidePanelTab } from '../notes/NoteActions';
 import { NoteSidePanel, type ExtraPanelTab } from '../notes/NoteSidePanel';
 import { useNotePanelInTab } from '../notes/panel-in-tab';
-import { panelTabPref } from '../notes/panel-tabs';
+import { PANEL_TABS, panelTabPref } from '../notes/panel-tabs';
 import { usePaneWidth } from '../notes/panel-mode';
 import { usePaneSize } from '../shell/pane-widths';
 import { useNoteFolders } from '../workspace/tree';
 import type { CommentsDraft } from '../notes/CommentsPanel';
 import { PluginFrame } from './frame/PluginFrame';
 import { PageChat } from './PageChat';
+
+/** A plugin item has no text, so no footnotes (PEN-362): the note's other tabs. */
+const ITEM_TABS: readonly NotePanelTab[] = PANEL_TABS.map((entry) => entry.tab).filter(
+  (tab) => tab !== 'footnotes',
+);
 
 /** What the item's frames ask of the panel: open a tab, write a comment, show a thread. */
 export interface ItemPanelControl {
@@ -69,7 +74,9 @@ export function ItemColumns({
   const pane = usePaneWidth(columnsRef, panelWidth);
   const inTab = useNotePanelInTab(id, pane.wide);
   const { panelMode, setPanelMode } = inTab;
-  const [tab, setTab] = useState<SidePanelTab>(inTab.panelTab);
+  const [tab, setTab] = useState<SidePanelTab>(
+    ITEM_TABS.includes(inTab.panelTab) ? inTab.panelTab : 'info',
+  );
   const [tabFocus, setTabFocus] = useState(0);
   const [activeThread, setActiveThread] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState<CommentsDraft>(false);
@@ -255,6 +262,7 @@ export function ItemColumns({
         {...(noun ? { noun } : {})}
         floatingThread={null}
         extraTabs={panels}
+        only={ITEM_TABS}
       />
     </div>
   );

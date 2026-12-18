@@ -25,6 +25,24 @@ const WORDS: Readonly<Record<string, readonly string[]>> = {
     'Remove “{}”?',
     'Its value, “{}”, goes with it.',
   ],
+  // The Properties page and screen (PEN-377): every property, its type, notes, rename and delete.
+  'All Properties': [
+    'No properties in this notebook yet.',
+    '{} is {} in every note.',
+    'Renamed {} to {} in {}',
+    '{} already had a different {}, and kept it.',
+    'Deleted {} from {}.',
+    'Delete {}?',
+    'Removes {} and its value from {}, Trash included. The notes stay.',
+    'Delete Property',
+    'Notes with {}',
+    '{} exists already: renaming merges the two.',
+  ],
+  // A plugin's base layout (PEN-376): turning it on, and its View Settings.
+  'Base layouts': [
+    'Turn on {} in Settings → Plugins to show this view.',
+    'This layout has no settings.',
+  ],
   'First run': [
     'Welcome to Penmoss',
     'Get Started',
@@ -179,6 +197,18 @@ const WORDS: Readonly<Record<string, readonly string[]>> = {
     'Line ⇄ numbered item',
   ],
   Dialogs: ['Close Send Feedback'],
+  // On Launch and the Homepage (PEN-372): Settings → Note → Launch, and Set as Homepage.
+  'On Launch': [
+    'Last Session',
+    'Today’s Note',
+    'New Note',
+    'On Launch',
+    'Set as Homepage',
+    'This is your Homepage now: Penmoss opens it at launch.',
+    'This is your Homepage now. Settings → Note → On Launch can open it at launch.',
+    'Last Session, Today’s Note, Homepage or New Note',
+    'The note On Launch and Go to Homepage open',
+  ],
   'Page Data': [
     'Page Data',
     'Page Data…',
@@ -224,6 +254,28 @@ const WORDS: Readonly<Record<string, readonly string[]>> = {
     'The primary notebook’s changes go to the others',
     'What agents changed, in every notebook, with Undo',
     'Files an issue in htxryan/penmoss with your GitHub account',
+  ],
+  // Templates (PEN-363): the template picker, a plugin's questions and New's Note from Template….
+  Templates: [
+    'No Templates folder yet.',
+    'Choose Templates Folder…',
+    'No templates yet: add a note to the Templates folder.',
+    'No template matches “{}”',
+    'Fill in Template',
+    'Note from Template…',
+  ],
+  // Note Composer and Open Random Note (PEN-373): Extract, Merge into Note and a random note.
+  'Note Composer': [
+    'Extract to New Note',
+    'Leave Behind',
+    'Merge “{}” into “{}”?',
+    'Put It At',
+    'End of Note',
+    'Start of Note',
+    'Merge into note…',
+    'Open Random Note',
+    'No other note to open.',
+    'No note in this folder yet.',
   ],
 };
 

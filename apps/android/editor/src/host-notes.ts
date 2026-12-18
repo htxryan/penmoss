@@ -8,13 +8,27 @@ import { capNoteText, MAX_NOTE_HEADINGS_BYTES } from '@penmoss/core/note-text';
 import { noteHeadings } from '@penmoss/core/search';
 import { findHeading } from '@penmoss/core/line-symbols';
 import {
+  EXTRACT_EVENT,
   attachNoteUsage,
   createCollabEditor,
+  footnoteIndexOf,
+  goToFootnoteAt,
   noteExtensions,
   openLightboxNow,
+  revealPosition,
   setNativeClipboard,
+  storedTableWidths,
   UnsupportedContentError,
 } from '@penmoss/editor';
+
+/** The page's own storage (the WebView keeps it), or null where there is none or it throws. */
+function pageStorage(): Storage | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
 import { noteFields } from '@penmoss/model/note-fields';
 import { bindTitleField } from '@penmoss/model/title';
 import { readIdentity, readTitle } from '@penmoss/model/note';
@@ -34,6 +48,8 @@ import { NoteComments, PHONE_AUTHOR } from './comments';
 import type { CommentToEditor } from './comments-protocol';
 import {
   BRIDGE_VERSION,
+  MAX_FOOTNOTE_TEXT,
+  MAX_REPORTED_FOOTNOTES,
   MAX_REPORTED_LINKS,
   type Compacted,
   type FromEditor,
@@ -123,6 +139,8 @@ export abstract class HostNotes extends HostEditing {
       heading,
     );
     if (index < 0) return;
+    // A heading in a folded section shows first (PEN-361): its folds open.
+    revealPosition(editor.view, headings[index]!.offset + 1);
     const dom = editor.view.nodeDOM(headings[index]!.offset);
     if (!(dom instanceof HTMLElement)) return;
     dom.scrollIntoView({ block: 'start' });
@@ -202,7 +220,30 @@ export abstract class HostNotes extends HostEditing {
       ai: readAiSetting(doc),
       descriptionAsks: descriptionAsks(doc),
       properties: readProperties(doc).map(infoProperty),
+      footnotes: this.footnoteEntries(editor).map((entry) => ({
+        number: entry.number,
+        label: entry.label,
+        text: entry.text === null ? null : entry.text.slice(0, MAX_FOOTNOTE_TEXT),
+      })),
     };
+  }
+
+  /** The note's footnotes as its editor numbers them (PEN-362): none until it shows. */
+  private footnoteEntries(editor: Editor | null) {
+    if (!editor || editor.isDestroyed) return [];
+    return (footnoteIndexOf(editor.state)?.entries ?? []).slice(0, MAX_REPORTED_FOOTNOTES);
+  }
+
+  /**
+   * Goes to footnote `index` of the list `noteInfo` last reported (PEN-362): its definition, or
+   * its first reference when it has none. One the note no longer has leaves the caret alone.
+   */
+  protected showFootnote(noteId: string, index: number): void {
+    const editor = this.current?.noteId === noteId ? this.current.collab?.editor : null;
+    if (!editor || editor.isDestroyed) return;
+    const entry = this.footnoteEntries(editor)[index];
+    const target = entry ? (entry.definition ?? entry.references[0] ?? null) : null;
+    if (target !== null) goToFootnoteAt(editor.view, target);
   }
 
   close(): void {
@@ -210,6 +251,8 @@ export abstract class HostNotes extends HostEditing {
     // closing (`close`, or the note opened again).
     this.pluginBlocks.finish('cancel');
     const open = this.current;
+    this.finder.close();
+    this.composer.close();
     this.current = null;
     // A selection or a delete belongs to the note as it was shown (re-review).
     this.captured = null;
@@ -403,10 +446,16 @@ export abstract class HostNotes extends HostEditing {
           links,
           images,
           files,
+          // Bases in the note (PEN-375): the engine works them out, through the app.
+          bases: this.bases.services(noteId),
           // Drawings (PEN-189): Excalidraw over the note, under the note screen's drawing bar.
           drawings: this.pluginBlocks.services,
+          // Plugin API 2 (PEN-367): plugins' suggesters, from their service frames.
+          plugins: this.editorPlugins.services,
           // Toggles open as this phone left them (T40 P8, ED8), kept by the app per note.
           foldState: this.foldState(noteId),
+          // Column widths (PEN-364): this phone's, in the page's own storage.
+          tableWidths: storedTableWidths(noteId, pageStorage()),
           // Line symbols (T44, A747): the synced list, the picker's Edit symbols… opening
           // Settings → Symbols, and a hardware keyboard's shortcut for each.
           symbols: this.symbolSource,
@@ -415,6 +464,10 @@ export abstract class HostNotes extends HostEditing {
           symbolShortcut: symbolShortcutOf((id) => this.keys.keysOf(id)),
           // Comment threads (T48): their highlights, and the editor's Comment command.
           comments: true,
+          // Templates and Note Composer (PEN-363, PEN-373): the + sheet's Template… opens the
+          // app's picker; Extract to New Note asks the app for its dialog.
+          pickTemplate: () => this.post({ v: BRIDGE_VERSION, type: 'pickTemplate', noteId }),
+          extract: true,
           // Copy as Markdown of a whole note carries its frontmatter, as on the web (T15).
           clipboard: {
             note: () => noteFields(noteId, replica),
@@ -432,6 +485,10 @@ export abstract class HostNotes extends HostEditing {
       editor.setEditable(message.editable);
       cleanups.push(this.prepareForTyping(open, editor));
       cleanups.push(this.countWords(open, editor));
+      // The selection toolbar's Extract to New Note (PEN-373): the app opens its dialog.
+      const extract = () => this.composer.handle({ v: BRIDGE_VERSION, type: 'extract', noteId });
+      editor.view.dom.addEventListener(EXTRACT_EVENT, extract);
+      cleanups.push(() => editor.view.dom.removeEventListener(EXTRACT_EVENT, extract));
       // A body selection kept for the selection menu follows edits made meanwhile (B2).
       const follow = ({
         transaction,

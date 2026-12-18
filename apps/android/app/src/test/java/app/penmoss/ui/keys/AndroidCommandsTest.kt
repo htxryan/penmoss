@@ -77,6 +77,7 @@ class AndroidCommandsTest {
         info = { ran += "info" },
         localGraph = { ran += "local graph" },
         comments = { ran += "comments" },
+        setHomepage = { ran += "set homepage" },
         pinQuickAccess = { ran += "pin" },
         copyAgentReference = { ran += "agent reference" },
         addNoteComment = { ran += "note comment" },

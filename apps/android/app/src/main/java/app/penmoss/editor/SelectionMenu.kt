@@ -40,6 +40,9 @@ interface SelectionHooks {
 
     /** The note takes comments now: Comment is offered only then. */
     val canComment: Boolean get() = false
+
+    /** Hidden Comment (PEN-366): the selection becomes a `%%hidden comment%%`. */
+    fun hiddenComment() {}
 }
 
 /**
@@ -124,6 +127,7 @@ class SelectionMenu(
             COPY_RICH -> hooks.copyAs(CopyFormat.RICH)
             PASTE_PLAIN -> hooks.pastePlain()
             COMMENT -> hooks.comment()
+            HIDDEN_COMMENT -> hooks.hiddenComment()
             else -> return inner.onActionItemClicked(mode, item)
         }
         mode.finish()
@@ -177,6 +181,10 @@ class SelectionMenu(
                 menu.add(Menu.NONE, COMMENT, Menu.CATEGORY_SECONDARY, COMMENT_LABEL).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
             }
         }
+        // Hidden Comment (PEN-366), for a selection in a note that can be changed, at the end.
+        if (hooks.editable && hasSelection(menu) && menu.findItem(HIDDEN_COMMENT) == null) {
+            menu.add(Menu.NONE, HIDDEN_COMMENT, Menu.CATEGORY_SECONDARY, HIDDEN_COMMENT_LABEL).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
+        }
         val system = menu.findItem(android.R.id.pasteAsPlainText)
         if (system != null) {
             menu.removeItem(android.R.id.pasteAsPlainText)
@@ -193,6 +201,8 @@ class SelectionMenu(
         const val PASTE_PLAIN = 0x50e0_0003
         const val COMMENT = 0x50e0_0004
         const val COMMENT_LABEL = "Comment"
+        const val HIDDEN_COMMENT = 0x50e0_0005
+        const val HIDDEN_COMMENT_LABEL = "Hidden Comment"
         const val COPY_MARKDOWN_LABEL = "Copy as Markdown"
         const val COPY_RICH_LABEL = "Copy as rich text"
         const val PASTE_PLAIN_LABEL = "Paste as plain text"

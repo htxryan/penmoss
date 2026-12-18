@@ -364,6 +364,37 @@ data class PropertyNameList(val properties: List<PropertyName> = emptyList())
 @Serializable
 data class DuplicatedNote(val id: String, val title: String = "", val folderId: String? = null)
 
+/** One of the notebook's templates (PEN-363): its subfolder of the Templates folder, and its properties. */
+@Serializable
+data class TemplateEntry(
+    val id: String,
+    val title: String,
+    val folder: String = "",
+    val properties: JsonObject = JsonObject(emptyMap()),
+)
+
+/** The notebook's templates (PEN-363); [folderId] is null while no Templates folder is chosen. */
+@Serializable
+data class TemplateList(val folderId: String? = null, val templates: List<TemplateEntry> = emptyList())
+
+/** A template's content, for the note page to fill in and put in (PEN-363). */
+@Serializable
+data class TemplateContent(
+    val id: String,
+    val title: String,
+    val markdown: String,
+    val tags: List<String> = emptyList(),
+    val properties: JsonObject = JsonObject(emptyMap()),
+)
+
+/** Merge into Note…'s answer (PEN-373): the note merged into, and how many notes were relinked. */
+@Serializable
+data class MergedNote(val id: String, val mergedFromId: String, val relinked: Int = 0)
+
+/** Open Random Note's answer (PEN-373): null when no note matches. */
+@Serializable
+data class RandomNote(val id: String? = null)
+
 /** One of a Select's or Multi-select's options (PEN-267): its text and colour (a badge preset's id). */
 @Serializable
 data class PropertyOption(val value: String, val colour: String = "slate")
@@ -382,6 +413,47 @@ data class SchemaProperty(val name: String, val type: String, val options: List<
 
 @Serializable
 data class PropertySchemaList(val properties: List<SchemaProperty> = emptyList())
+
+/** One row of the Properties screen (PEN-377): a property, its type, its notes and options. */
+@Serializable
+data class PropertyRow(
+    val name: String,
+    val type: String = "text",
+    val notes: Int = 0,
+    val options: List<PropertyOption> = emptyList(),
+)
+
+@Serializable
+data class PropertyRowList(val properties: List<PropertyRow> = emptyList())
+
+/**
+ * Rename…'s answer (PEN-377): the notes and bases changed, the notes that already had a different
+ * value under the new name and kept it (B4), and the undo id for the snackbar's Undo (B3).
+ */
+@Serializable
+data class PropertyRenamed(
+    val from: String,
+    val to: String,
+    val notes: List<String> = emptyList(),
+    val bases: List<String> = emptyList(),
+    val kept: List<String> = emptyList(),
+    val undo: String = "",
+)
+
+/** A note that has a property, on the Properties screen's Notes With list (PEN-377). */
+@Serializable
+data class PropertyNote(val id: String, val title: String = "")
+
+@Serializable
+data class PropertyNoteList(val notes: List<PropertyNote> = emptyList())
+
+/** Delete…'s answer (PEN-377): the notes it changed. */
+@Serializable
+data class PropertyDeleted(val name: String, val notes: List<String> = emptyList(), val undo: String = "")
+
+/** A rename's or delete's Undo (B3): the notes and bases put back. */
+@Serializable
+data class PropertyUndone(val notes: List<String> = emptyList(), val bases: List<String> = emptyList())
 
 /** The engine page's `setPropertySchema` answer: the type and options now, and the notes changed. */
 @Serializable
@@ -441,7 +513,67 @@ data class PluginSummary(
     /** Turn On…'s rows (PEN-331): what it adds, and what it may reach. */
     val addRows: List<TurnOnRow> = emptyList(),
     val askRows: List<TurnOnRow> = emptyList(),
+    /** Its suggesters and editor actions run in a frame of its own (API 2, PEN-367). */
+    val service: Boolean = false,
+    /** Its own settings (API 2), chosen on each device and never in the notebook (A1810). */
+    val settings: List<PluginSettingSummary> = emptyList(),
+    /** What it lets you give an icon (PEN-371): `note`, `folder` or `tag`. */
+    val icons: List<String> = emptyList(),
+    /** Its layouts for bases (PEN-376), such as Maps' Map: drawn by its frame on the base's screen. */
+    val layouts: List<PluginLayoutSummary> = emptyList(),
+    /** The code blocks it draws, such as Mermaid's diagrams (PEN-389), drawn by the note's page. */
+    val codeBlocks: List<PluginCodeBlockSummary> = emptyList(),
+    /** The note facts it works out, such as Token Count (PEN-389), for the Info sheet. */
+    val noteFields: List<PluginNoteFieldSummary> = emptyList(),
+    /** The app's features it turns on (PEN-389), such as `lineSymbols`. */
+    val features: List<String> = emptyList(),
+    /** Its features are all the whole app's: listed under the Primary Notebook only. */
+    val appWide: Boolean = false,
+    /** The phone has none of its features (Hover Previews, Saved Workspaces): not listed. */
+    val notOnAndroid: Boolean = false,
 )
+
+/** A code block a plugin draws (PEN-389): its fence's language, its name, and the slash item's. */
+@Serializable
+data class PluginCodeBlockSummary(val language: String, val title: String, val insert: PluginCodeBlockInsert? = null)
+
+@Serializable
+data class PluginCodeBlockInsert(val title: String, val keywords: List<String> = emptyList())
+
+/** A note fact a plugin works out (PEN-389): its id and its name. */
+@Serializable
+data class PluginNoteFieldSummary(val id: String, val title: String)
+
+/**
+ * A plugin's layout for bases (PEN-376): the `type` a view names, its name and icon, and its
+ * options (View Settings' rows: `key`, `label`, `type` and each type's own fields), as its manifest
+ * gives them; the engine page reads the options' properties for its frame.
+ */
+@Serializable
+data class PluginLayoutSummary(
+    val type: String,
+    val name: String,
+    val icon: String = "",
+    val entry: String = "",
+    val options: List<JsonObject> = emptyList(),
+)
+
+/** One of a plugin's settings (API 2): a choice of options, or a toggle, with its default. */
+@Serializable
+data class PluginSettingSummary(
+    val id: String,
+    val title: String,
+    val help: String? = null,
+    /** `select` or `toggle`. */
+    val type: String,
+    val options: List<PluginSettingOption> = emptyList(),
+    /** An option's id for a select, true or false for a toggle. */
+    val default: JsonPrimitive,
+)
+
+/** One option of a plugin's select setting. */
+@Serializable
+data class PluginSettingOption(val id: String, val title: String)
 
 /** One row of Turn On… (PEN-331): an icon's name, what it is, and where it shows or what it reaches. */
 @Serializable
@@ -791,6 +923,46 @@ data class AgentActivityList(val entries: List<AgentActivityEntry> = emptyList()
 /** `POST /api/agent-activity/:id/undo`: undone, or undone before; [notice] says what it could not put back. */
 @Serializable
 data class ActivityUndone(val id: Long = 0, val undone: Boolean = true, val alreadyUndone: Boolean = false, val notice: String? = null)
+
+/**
+ * A search read by the engine page (PEN-378): what its operators, Match Case and aliases found,
+ * best first, matched words marked with U+0002…U+0003, and a notice for a query it could not
+ * read (an unreadable regular expression).
+ */
+@Serializable
+data class NoteSearchReply(
+    val results: List<Hit> = emptyList(),
+    val notice: String? = null,
+) {
+    @Serializable
+    data class Hit(
+        val id: String,
+        val title: String = "",
+        val titleHighlighted: String = "",
+        val snippet: String = "",
+        val tags: List<String> = emptyList(),
+        val updatedAt: Long = 0,
+    )
+}
+
+/** The engine page's `graphExtras` (PEN-379): what the graph draws that Room does not keep. */
+@Serializable
+data class GraphExtrasReply(val notes: List<Note> = emptyList()) {
+    @Serializable
+    data class Note(
+        val id: String,
+        /** Its links to notes that do not exist, by the name written. */
+        val unresolved: List<String> = emptyList(),
+        val attachments: List<Attachment> = emptyList(),
+    )
+
+    @Serializable
+    data class Attachment(val path: String, val name: String = "")
+}
+
+/** The engine page's `graphMatches` (PEN-379): every note each search found, in order. */
+@Serializable
+data class GraphMatchesReply(val ids: List<List<String>> = emptyList())
 
 /**
  * `GET /api/notes/:id/backlinks` (T16; T40 P7, LK5, LK6): the notes linking to a note, each link
