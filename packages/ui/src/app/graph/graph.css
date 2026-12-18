@@ -270,3 +270,9 @@
   width: 0.8rem;
   height: 0.8rem;
 }
+
+/* Where the hovered note is drawn, for the hover preview to sit beside (PEN-369). */
+.pm-graph-preview-anchor {
+  position: absolute;
+  pointer-events: none;
+}

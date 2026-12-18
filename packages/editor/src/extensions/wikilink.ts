@@ -319,6 +319,9 @@ class WikilinkView implements NodeView {
       delete this.dom.dataset['noteId'];
       this.dom.removeAttribute('href');
     }
+    // The section the app's hover preview shows (PEN-369).
+    if (ref.noteId && ref.heading) this.dom.dataset['heading'] = ref.heading;
+    else delete this.dom.dataset['heading'];
     this.dom.title =
       state === 'broken'
         ? `“${ref.target}” was deleted or is not on this device yet`

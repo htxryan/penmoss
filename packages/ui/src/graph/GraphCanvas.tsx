@@ -7,6 +7,11 @@
  * changes, and input only asks for a frame: one draw per frame however many
  * pointer events arrive.
  */
+import {
+  PREVIEW_HOVER_EVENT,
+  PREVIEW_LEAVE_EVENT,
+  type PreviewHoverDetail,
+} from '../link-preview-events';
 import { counted } from '@penmoss/core/words';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { type Layout, type LayoutNode } from './layout';
@@ -60,6 +65,8 @@ type Drag =
 export function GraphCanvas({ data, groups, centre, groupName, onOpen, label }: GraphCanvasProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  /** Where the hovered note is drawn, marked for the app's hover preview (PEN-369). */
+  const previewRef = useRef<HTMLSpanElement>(null);
   const [announcement, setAnnouncement] = useState('');
   // Mutable view state, read by the frame loop.
   const view = useRef({
@@ -229,6 +236,25 @@ export function GraphCanvas({ data, groups, centre, groupName, onOpen, label }: 
     const rect = canvasRef.current!.getBoundingClientRect();
     const { x, y, k } = view.current.transform;
     return { x: (clientX - rect.left - x) / k, y: (clientY - rect.top - y) / k };
+  }
+
+  /** Tells the app's hover preview (PEN-369) which note the pointer is on, if any. */
+  function hoverPreview(node: LayoutNode | null, now: boolean) {
+    const anchor = previewRef.current;
+    if (!anchor) return;
+    if (anchor.dataset['previewNote']) {
+      anchor.dispatchEvent(new CustomEvent(PREVIEW_LEAVE_EVENT, { bubbles: true }));
+      delete anchor.dataset['previewNote'];
+    }
+    if (!node || node.node.kind !== 'note') return;
+    const { x, y, k } = view.current.transform;
+    const size = Math.max(8, node.radius * 2 * k);
+    anchor.style.left = `${node.x * k + x - size / 2}px`;
+    anchor.style.top = `${node.y * k + y - size / 2}px`;
+    anchor.style.width = anchor.style.height = `${size}px`;
+    anchor.dataset['previewNote'] = node.node.id;
+    const detail: PreviewHoverDetail = { now };
+    anchor.dispatchEvent(new CustomEvent(PREVIEW_HOVER_EVENT, { bubbles: true, detail }));
   }
 
   function hit(clientX: number, clientY: number) {
@@ -419,6 +445,7 @@ export function GraphCanvas({ data, groups, centre, groupName, onOpen, label }: 
             state.hovered = node;
             event.currentTarget.style.cursor = node?.node.kind === 'note' ? 'pointer' : '';
             state.schedule();
+            hoverPreview(node, event.metaKey || event.ctrlKey);
           }
         }}
         onPointerUp={(event) => {
@@ -442,9 +469,11 @@ export function GraphCanvas({ data, groups, centre, groupName, onOpen, label }: 
           if (state.hovered && !drag.current) {
             state.hovered = null;
             state.schedule();
+            hoverPreview(null, false);
           }
         }}
       />
+      <span ref={previewRef} className="pm-graph-preview-anchor" aria-hidden="true" />
       <p id="pm-graph-help" className="sr-only">
         Arrow keys move between notes, Enter opens the note, plus and minus zoom, 0 fits the graph,
         and typing jumps to a title.

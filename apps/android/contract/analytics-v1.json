@@ -781,6 +781,7 @@
     ],
     "dialog": [
       "palette",
+      "linkPreview",
       "quickOpen",
       "search",
       "recent",
@@ -1236,6 +1237,7 @@
       "workspaces.toast.undo",
       "workspaces.toast.dismiss",
       "settings.note.on-launch",
+      "settings.note.link-preview",
       "settings.note.homepage-choose",
       "settings.note.homepage-clear",
       "note.menu.set-homepage",
@@ -1498,6 +1500,7 @@
       "note.backlinks.linked",
       "note.backlinks.unlinked",
       "note.footnotes.open",
+      "link.preview.open",
       "note.breadcrumb",
       "note.breadcrumb.level",
       "note.copy-notice.dismiss",
@@ -2374,6 +2377,7 @@
     "note": ["open", "typing", "blocks", "cursor", "select"],
     "input": [
       "palette",
+      "linkPreview",
       "quickOpen",
       "search",
       "recent",

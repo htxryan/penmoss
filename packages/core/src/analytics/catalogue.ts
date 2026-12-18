@@ -332,6 +332,8 @@ export const SCREEN_NAMES: readonly string[] = [
 /** Dialogs and overlays. */
 export const DIALOG_NAMES: readonly string[] = [
   'palette',
+  // PEN-369: a link's hover preview.
+  'linkPreview',
   'quickOpen',
   'search',
   'recent',
@@ -941,6 +943,8 @@ export const CLICK_NAMES: readonly string[] = [
   'workspaces.toast.dismiss',
   // On Launch and the Homepage, Settings → Note (PEN-372).
   'settings.note.on-launch',
+  // PEN-369: Preview Links on Hover.
+  'settings.note.link-preview',
   'settings.note.homepage-choose',
   'settings.note.homepage-clear',
   // Set as Homepage in Android's ⋮ menus of a note, a base and a page.
@@ -1208,6 +1212,7 @@ export const CLICK_NAMES: readonly string[] = [
   'note.backlinks.linked',
   'note.backlinks.unlinked',
   'note.footnotes.open',
+  'link.preview.open',
   'note.breadcrumb',
   'note.breadcrumb.level',
   'note.copy-notice.dismiss',

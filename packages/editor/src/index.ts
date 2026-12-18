@@ -28,6 +28,8 @@ export {
 } from './extensions/block-items';
 export { pastePlainText, setNativeClipboard, type NativeClipboardPayload } from './clipboard';
 export {
+  // PEN-369: the app's hover preview opens links as the note's own do.
+  openWhere,
   type KeyMatch,
   type OpenWhere,
   type LinkServices,
