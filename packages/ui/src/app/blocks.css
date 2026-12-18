@@ -1658,7 +1658,7 @@
   content: '%%';
   padding: 0 0.1em;
   font-family: var(--pm-mono);
-  font-size: 0.8em;
+  font-size: var(--pm-note-comment-marker-size);
   font-style: normal;
   opacity: 0.6;
 }
@@ -1714,7 +1714,7 @@
 .pm-inline-footnote-face {
   padding: 0 0.1em;
   color: var(--pm-link);
-  font-size: 0.75em;
+  font-size: var(--pm-note-footnote-ref-size);
   font-weight: var(--pm-weight-medium);
   line-height: 0;
   vertical-align: super;
@@ -1745,7 +1745,7 @@
   display: flex;
   gap: 0.5rem;
   align-items: baseline;
-  font-size: 0.9em;
+  font-size: var(--pm-note-footnote-size);
 }
 
 .note-body .pm-footnote-def + .pm-footnote-def {

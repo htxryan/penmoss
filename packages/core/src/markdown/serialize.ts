@@ -539,8 +539,7 @@ function guardSpanEdges(children: PhrasingContent[]): PhrasingContent[] {
 function holdsComment(children: readonly PhrasingContent[]): boolean {
   return children.some(
     (child) =>
-      child.type === 'hiddenComment' ||
-      ('children' in child && holdsComment(child.children)),
+      child.type === 'hiddenComment' || ('children' in child && holdsComment(child.children)),
   );
 }
 
