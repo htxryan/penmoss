@@ -249,7 +249,6 @@ export class EditorHost extends HostNoteActions {
         this.finder.handle(message);
         return;
       case 'insertTemplate':
-      case 'folderTemplate':
       case 'templateAnswers':
       case 'extract':
       case 'extractTo':

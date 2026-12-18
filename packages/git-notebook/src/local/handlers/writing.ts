@@ -1,6 +1,8 @@
 /** The local MCP server's note-writing tools: create, edit, move, copy, trash and attach. */
 import { sha256HexText } from '@penmoss/core/attachments';
+import { isRecord } from '@penmoss/core/guards';
 import type { SectionMode } from '@penmoss/model/edit-engine';
+import { LocalError } from '../catalog';
 import { CREATE_RETRY_WINDOW_MS, propertiesOp } from '../notebook';
 import { type Args, type Handler, edit, edited, pick } from './shared';
 
@@ -17,9 +19,32 @@ async function createKey(args: Args): Promise<{ key: string; ttlMs: number | nul
     ...(args['properties'] !== undefined ? [args['properties']] : []),
     ...(args['key'] !== undefined ? [{ key: args['key'] }] : []),
     ...(args['template'] !== undefined ? [{ template: args['template'] }] : []),
+    ...(args['answers'] !== undefined ? [{ answers: args['answers'] }] : []),
   ]);
   const hex = (await sha256HexText(canonical)).slice(0, 32);
   return { key: `mcp-auto:${hex}`, ttlMs: CREATE_RETRY_WINDOW_MS };
+}
+
+/** The most answers create_note takes, and the longest answer (PEN-363). */
+const MAX_ANSWERS = 20;
+const MAX_ANSWER_CHARS = 2_000;
+
+/** create_note's `answers`: each label to its text; refused when it is anything else. */
+function answersOf(value: unknown): Record<string, string> {
+  if (value === undefined) return {};
+  const entries = isRecord(value) ? Object.entries(value) : null;
+  if (
+    !entries ||
+    entries.length > MAX_ANSWERS ||
+    !entries.every(([, answer]) => typeof answer === 'string' && answer.length <= MAX_ANSWER_CHARS)
+  ) {
+    throw new LocalError(
+      400,
+      'invalid_request',
+      `answers maps each question to its answer as text: at most ${MAX_ANSWERS}, each up to ${MAX_ANSWER_CHARS} characters`,
+    );
+  }
+  return Object.fromEntries(entries) as Record<string, string>;
 }
 
 export const WRITING_HANDLERS: Readonly<Record<string, Handler>> = {
@@ -35,12 +60,19 @@ export const WRITING_HANDLERS: Readonly<Record<string, Handler>> = {
     };
     // From a template (PEN-363): filled, its tags and properties added.
     if (typeof args['template'] === 'string') {
-      const made = notebook.createFromTemplate(args['template'], input, key, ttlMs);
+      const made = notebook.createFromTemplate(
+        args['template'],
+        input,
+        key,
+        ttlMs,
+        answersOf(args['answers']),
+      );
       return {
         data: {
           ...edited(made.reply).data,
           created: made.status === 201,
           templateId: made.template,
+          ...(made.unanswered.length > 0 ? { unanswered: made.unanswered } : {}),
         },
       };
     }

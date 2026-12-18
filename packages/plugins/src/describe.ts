@@ -23,7 +23,8 @@ export function pluginAdds(plugin: RegisteredPlugin): string {
   if (m.actions.length) parts.push(count(m.actions.length, 'editor action', 'editor actions'));
   if (m.decorations)
     parts.push(`icons on ${listWords(m.decorations.icons.on.map((target) => `${target}s`))}`);
-  if (m.templates) parts.push(templateWords(m.templates));
+  // PEN-363: a plugin that fills templates (`templates.fill`, the point's one job).
+  if (m.templates) parts.push('template fields');
   const text = parts.join(', ');
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
@@ -160,12 +161,6 @@ export function pluginAddRows(plugin: RegisteredPlugin): TurnOnRow[] {
         ]
       : []),
   ];
-}
-
-/** What a plugin's `templates` point does (PEN-363), in a few words. */
-function templateWords(templates: NonNullable<RegisteredPlugin['manifest']['templates']>): string {
-  if (templates.fill && templates.folders) return 'template fields and folder templates';
-  return templates.fill ? 'template fields' : 'folder templates';
 }
 
 const ACTION_WHERE: Readonly<Record<'table' | 'list' | 'selection', string>> = {

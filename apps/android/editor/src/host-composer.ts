@@ -29,7 +29,7 @@ import {
   writeBody,
 } from '@penmoss/model/templates';
 import { createYjs14Replica } from '@penmoss/model/yjs14';
-import { fillWithTemplatePlugins, folderTemplateOf, type TemplatePlugin } from '@penmoss/plugins';
+import { fillWithTemplatePlugins, type TemplatePlugin } from '@penmoss/plugins';
 import { ulid } from '@penmoss/core/ids';
 import type { Editor } from '@tiptap/core';
 import { toBase64 } from 'lib0/buffer';
@@ -83,9 +83,6 @@ export class PageComposer {
     switch (message.type) {
       case 'insertTemplate':
         void this.insertTemplate(message.noteId, message.template, message.fresh);
-        return;
-      case 'folderTemplate':
-        void this.folderTemplate(message.noteId, message.folder, message.templates);
         return;
       case 'templateAnswers': {
         const answer = this.answering.get(message.request);
@@ -174,21 +171,6 @@ export class PageComposer {
     const body = templateBody(filled.markdown, this.hooks.links());
     if (body) insertTemplate(editor, body.toJSON());
     mergeTemplateMeta(doc, meta);
-  }
-
-  /** A new note in a folder: a plugin may pick the folder's template, which the app then sends. */
-  private async folderTemplate(
-    noteId: string,
-    folder: string,
-    templates: Parameters<typeof folderTemplateOf>[2],
-  ): Promise<void> {
-    const id = await folderTemplateOf(
-      this.hooks.templatePlugins(),
-      folder,
-      templates,
-      (plugin, text) => this.hooks.notice(noteId, `${plugin} couldn’t choose a template: ${text}`),
-    );
-    if (id) this.hooks.post({ v: BRIDGE_VERSION, type: 'templateWanted', noteId, templateId: id });
   }
 
   /** What Extract would take: the selection, or the heading's section at the caret. */

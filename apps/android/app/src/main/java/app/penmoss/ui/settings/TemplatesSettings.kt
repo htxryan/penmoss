@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -18,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.NotebookGraph
@@ -25,12 +27,43 @@ import app.penmoss.analytics.trackedClick
 import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.roles
+import app.penmoss.engine.api.TemplateEntry
 import app.penmoss.ui.folders.FolderPickerSheet
+import app.penmoss.ui.note.TemplatePickerMode
+import app.penmoss.ui.note.TemplatePickerSheet
+import app.penmoss.ui.note.TemplatesLoad
+import app.penmoss.ui.note.loadTemplates
 import kotlinx.coroutines.flow.combine
 import kotlinx.serialization.json.JsonPrimitive
 
 /** The notebook's Templates folder (PEN-363), core's `template.folder`: a folder's id. */
 internal const val TEMPLATE_FOLDER_SETTING = "template.folder"
+
+/** A folder's template (PEN-363), core's `template.for.<folderId>`: the template note's id. */
+internal const val FOLDER_TEMPLATE_PREFIX = "template.for."
+
+/** The folder templates in [values], folder id to template id, in key order (core's `folderTemplatesOf`). */
+internal fun folderTemplatesOf(values: Map<String, kotlinx.serialization.json.JsonElement>): List<Pair<String, String>> =
+    values.keys.filter { it.startsWith(FOLDER_TEMPLATE_PREFIX) }.sorted().mapNotNull { key ->
+        val template = (values[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        val folder = key.removePrefix(FOLDER_TEMPLATE_PREFIX)
+        if (template.isNullOrEmpty() || folder.isEmpty()) null else folder to template
+    }
+
+/**
+ * The template a new note in [folderId] starts from: that folder's, else the nearest folder's
+ * above it ([parentOf]); null when none has one (core's `folderTemplateIdFor`).
+ */
+internal fun folderTemplateIdFor(values: Map<String, kotlinx.serialization.json.JsonElement>, folderId: String?, parentOf: (String) -> String?): String? {
+    val seen = mutableSetOf<String>()
+    var at = folderId
+    while (at != null && seen.add(at)) {
+        val template = (values[FOLDER_TEMPLATE_PREFIX + at] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        if (!template.isNullOrEmpty()) return template
+        at = parentOf(at)
+    }
+    return null
+}
 
 /** What a template may hold, filled in when it's used (PEN-363), as the Mac's page lists it. */
 private val TEMPLATE_PLACEHOLDERS = listOf(
@@ -64,6 +97,11 @@ internal fun TemplatesSettingsRoute(host: SettingsHost, onBack: () -> Unit) {
                 TemplatesFolderRow(graph, named = graphs.size > 1, watched = graph !== host.notebook)
             }
             Help("A note in the Templates folder is a template: New Note from Template… and Insert Template… list them.", Modifier.padding(top = 8.dp))
+            GroupTitle("Folder Templates")
+            for (graph in graphs) {
+                FolderTemplateRows(graph, named = graphs.size > 1, watched = graph !== host.notebook)
+            }
+            Help("A new note in the folder, or a folder inside it, starts from its template.", Modifier.padding(top = 8.dp))
             GroupTitle("Placeholders")
             for ((code, meaning) in TEMPLATE_PLACEHOLDERS) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -121,6 +159,93 @@ private fun TemplatesFolderRow(graph: NotebookGraph, named: Boolean, watched: Bo
                 if (id != null) graph.changeSetting(TEMPLATE_FOLDER_SETTING, JsonPrimitive(id))
             },
             onDismiss = { picking = false },
+        )
+    }
+}
+
+/**
+ * One notebook's Folder Templates (PEN-363), as the Mac's table: a row for each folder with a
+ * template and its Remove, then Add Folder Template…, which picks the folder and then the template.
+ */
+@Composable
+private fun FolderTemplateRows(graph: NotebookGraph, named: Boolean, watched: Boolean) {
+    DisposableEffect(graph, watched) {
+        val release = if (watched) graph.sync.watch() else null
+        onDispose { release?.invoke() }
+    }
+    val state by graph.settings.collectAsStateWithLifecycle()
+    val rows = folderTemplatesOf(state.settings.values)
+    val choices by remember(graph) {
+        combine(graph.store.folders.observeFolders(), graph.store.folders.observeRootSortMode()) { folders, mode ->
+            Items.folderChoices(mode, folders).filter { it.id != null }
+        }
+    }.collectAsStateWithLifecycle(emptyList())
+    val folders by remember(graph) { graph.store.folders.observeFolders() }.collectAsStateWithLifecycle(emptyList())
+    // The templates' titles, read again as the rows change (a template added or renamed elsewhere).
+    var templates by remember(graph) { mutableStateOf<List<TemplateEntry>?>(null) }
+    LaunchedEffect(graph, rows) { templates = (loadTemplates(graph) as? TemplatesLoad.Loaded)?.list?.templates }
+    var picking by remember { mutableStateOf<String?>(null) }
+    var pickingFolder by remember { mutableStateOf(false) }
+    for ((folderId, templateId) in rows) {
+        val path = app.penmoss.ui.bases.folderPathOf(folders, folderId)
+        val title = templates?.firstOrNull { it.id == templateId }?.title
+        ListItem(
+            headlineContent = { Text(path ?: "A folder this phone doesn’t have", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            supportingContent = {
+                Text(
+                    when {
+                        title != null -> "Starts from “${title.ifBlank { "Untitled" }}”"
+                        templates == null -> "Reading the templates…"
+                        else -> "A template that’s no longer in Templates"
+                    },
+                )
+            },
+            trailingContent = {
+                TextButton(
+                    onClick = trackedClick("settings.templates.folder-template-remove") { graph.changeSetting(FOLDER_TEMPLATE_PREFIX + folderId, null) },
+                    enabled = state.known,
+                    modifier = Modifier.testTag("folderTemplateRemove-$folderId"),
+                ) { Text("Remove") }
+            },
+            modifier = Modifier.testTag("folderTemplate-$folderId"),
+        )
+    }
+    ListItem(
+        headlineContent = { Text(if (named) graph.name else "Add Folder Template…") },
+        supportingContent = if (named) {
+            { Text("Add Folder Template…") }
+        } else if (rows.isEmpty()) {
+            { Text("No folder has a template yet") }
+        } else {
+            null
+        },
+        trailingContent = { Text("›", style = MaterialTheme.roles.rowLabel) },
+        modifier = Modifier.settingRow(settingId("Folder Templates")).testTag("folderTemplateAdd-${graph.localId}")
+            .clickable(enabled = state.known, role = Role.Button, onClick = trackedClick("settings.templates.folder-template-add") { pickingFolder = true }),
+    )
+    if (pickingFolder) {
+        FolderPickerSheet(
+            title = "Folder Template",
+            choices = choices,
+            current = null,
+            onPick = { id ->
+                pickingFolder = false
+                if (id != null) picking = id
+            },
+            onDismiss = { pickingFolder = false },
+        )
+    }
+    picking?.let { folderId ->
+        TemplatePickerSheet(
+            graph = graph,
+            mode = TemplatePickerMode.FOLDER,
+            title = "Template for “${app.penmoss.ui.bases.folderPathOf(folders, folderId) ?: "Folder"}”",
+            onPick = { template ->
+                picking = null
+                graph.changeSetting(FOLDER_TEMPLATE_PREFIX + folderId, JsonPrimitive(template.id))
+            },
+            onChooseFolder = { picking = null },
+            onDismiss = { picking = null },
         )
     }
 }

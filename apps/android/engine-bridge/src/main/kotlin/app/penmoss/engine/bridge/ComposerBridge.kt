@@ -59,10 +59,6 @@ sealed interface ComposerToEditor : ToEditor {
         val fresh: Boolean,
     ) : ComposerToEditor
 
-    /** A new note in [folder] (its path): the plugins that choose folder templates pick one of [templates]. */
-    data class FolderTemplate(override val noteId: String, val folder: String, val templates: JsonArray) :
-        ComposerToEditor
-
     /** The answers to [ComposerFromEditor.TemplateQuestions] [request], by name; null: cancelled. */
     data class TemplateAnswers(override val noteId: String, val request: Int, val answers: Map<String, String>?) :
         ComposerToEditor
@@ -103,9 +99,6 @@ sealed interface ComposerFromEditor : FromEditor {
         val questions: List<TemplateQuestion>,
     ) : ComposerFromEditor
 
-    /** The template a plugin chose for this new note ([ComposerToEditor.FolderTemplate]). */
-    data class TemplateWanted(override val noteId: String, val templateId: String) : ComposerFromEditor
-
     /** What Extract would take, titled [title]; both null when there is nothing to take. */
     data class ExtractAsk(override val noteId: String, val request: Int?, val title: String?) : ComposerFromEditor
 
@@ -134,10 +127,6 @@ object ComposerBridge {
             is ComposerToEditor.InsertTemplate -> {
                 put("template", buildTemplate(message))
                 put("fresh", message.fresh)
-            }
-            is ComposerToEditor.FolderTemplate -> {
-                put("folder", message.folder)
-                put("templates", message.templates)
             }
             is ComposerToEditor.TemplateAnswers -> {
                 put("request", message.request)
@@ -176,7 +165,6 @@ object ComposerBridge {
                     }
                 }
             }
-            is ComposerFromEditor.TemplateWanted -> put("templateId", message.templateId)
             is ComposerFromEditor.ExtractAsk -> {
                 put("request", message.request?.let(::JsonPrimitive) ?: JsonNull)
                 put("title", message.title?.let(::JsonPrimitive) ?: JsonNull)
@@ -220,11 +208,6 @@ object ComposerBridge {
                 value.flag("fresh") ?: return null,
             )
         }
-        "folderTemplate" -> ComposerToEditor.FolderTemplate(
-            noteId,
-            value.string("folder")?.takeIf { it.length <= MAX_TEXT } ?: return null,
-            (value["templates"] as? JsonArray)?.takeIf { it.size <= MAX_LISTED } ?: return null,
-        )
         "templateAnswers" -> ComposerToEditor.TemplateAnswers(
             noteId,
             value.whole("request") ?: return null,
@@ -280,10 +263,6 @@ object ComposerBridge {
                 },
             )
         }
-        "templateWanted" -> ComposerFromEditor.TemplateWanted(
-            noteId,
-            value.string("templateId")?.takeIf(BridgeProtocol.NOTE_ID::matches) ?: return null,
-        )
         "extract" -> {
             val request = value["request"]
             val title = value["title"]
@@ -343,7 +322,6 @@ object ComposerBridge {
 
     private fun typeOf(message: ComposerToEditor) = when (message) {
         is ComposerToEditor.InsertTemplate -> "insertTemplate"
-        is ComposerToEditor.FolderTemplate -> "folderTemplate"
         is ComposerToEditor.TemplateAnswers -> "templateAnswers"
         is ComposerToEditor.Extract -> "extract"
         is ComposerToEditor.ExtractTo -> "extractTo"
@@ -355,7 +333,6 @@ object ComposerBridge {
     private fun typeOf(message: ComposerFromEditor) = when (message) {
         is ComposerFromEditor.PickTemplate -> "pickTemplate"
         is ComposerFromEditor.TemplateQuestions -> "templateQuestions"
-        is ComposerFromEditor.TemplateWanted -> "templateWanted"
         is ComposerFromEditor.ExtractAsk -> "extract"
         is ComposerFromEditor.Extracted -> "extracted"
         is ComposerFromEditor.Outgoing -> "outgoing"

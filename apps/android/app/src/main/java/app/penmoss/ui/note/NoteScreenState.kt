@@ -77,12 +77,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Pictures one trip to the photo picker may bring. */
 private const val MAX_PICKED = 10
+
+/** How long a new note waits for its notebook's settings before it starts without a folder's template. */
+private const val SETTINGS_WAIT_MS = 5_000L
 
 /** Where the move picker starts: the folder the note is in or going to (null: the top level). */
 internal data class MovePick(val current: String?)
@@ -646,8 +651,8 @@ internal fun rememberNoteScreenState(
         view.requestFocus()
         view.context.getSystemService(InputMethodManager::class.java)?.showSoftInput(view, 0)
     }
-    // A note from a template (PEN-363): filled in once made; a plain new note may get its folder's
-    // template, as a plugin that chooses folder templates (Templater) answers.
+    // A note from a template (PEN-363): filled in once made; a plain new note gets its folder's
+    // template (Settings → Templates' Folder Templates), while that note is one of the templates.
     var templateStarted by rememberSaveable(noteId) { mutableStateOf(false) }
     LaunchedEffect(state.phase) {
         val asked = create ?: return@LaunchedEffect
@@ -659,9 +664,12 @@ internal fun rememberNoteScreenState(
             return@LaunchedEffect
         }
         graph.device.scope.launch {
+            val settings = withTimeoutOrNull(SETTINGS_WAIT_MS) { graph.settings.first { it.known } } ?: return@launch
+            val byId = folders.value.associateBy { it.id }
+            val id = app.penmoss.ui.settings.folderTemplateIdFor(settings.settings.values, asked.folderId) { byId[it]?.parentId }
+                ?: return@launch
             val listed = runCatching { graph.api.templates() }.getOrNull() ?: return@launch
-            val folder = app.penmoss.ui.bases.folderPathOf(folders.value, asked.folderId).orEmpty()
-            composer.folderTemplate(folder, listed.templates)
+            if (listed.templates.any { it.id == id }) composer.insertTemplate(id, fresh = true)
         }
     }
     // Rename from a list (T40 P4, NT10): the caret goes in the title once the note is open.

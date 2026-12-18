@@ -11,20 +11,12 @@ const NOTE_ID = /^[A-Za-z0-9_-]{1,80}$/;
 const MAX_TEMPLATE_CHARS = 200_000;
 const MAX_TEXT = 2_000;
 const MAX_TITLE = 500;
-const MAX_LISTED = 500;
 
 /** A template as the engine's `templateContent` gives it. */
 export interface TemplatePayload {
   readonly title: string;
   readonly markdown: string;
   readonly tags: readonly string[];
-  readonly properties: Readonly<Record<string, unknown>>;
-}
-
-/** One template a folder template may be: its id, title and properties. */
-interface FolderCandidate {
-  readonly id: string;
-  readonly title: string;
   readonly properties: Readonly<Record<string, unknown>>;
 }
 
@@ -38,14 +30,6 @@ export type ComposerToEditor =
       readonly noteId: string;
       readonly template: TemplatePayload;
       readonly fresh: boolean;
-    }
-  /** A new note in `folder` (its path): the plugins that choose folder templates pick one. */
-  | {
-      readonly v: 1;
-      readonly type: 'folderTemplate';
-      readonly noteId: string;
-      readonly folder: string;
-      readonly templates: readonly FolderCandidate[];
     }
   /** The answers to `templateQuestions` `request`, by name; null: cancelled. */
   | {
@@ -100,13 +84,6 @@ export type ComposerFromEditor =
         readonly value: string;
       }[];
     }
-  /** The template a plugin chose for this new note (`folderTemplate`). */
-  | {
-      readonly v: 1;
-      readonly type: 'templateWanted';
-      readonly noteId: string;
-      readonly templateId: string;
-    }
   /** What Extract would take, titled `title`; both null when there is nothing to take. */
   | {
       readonly v: 1;
@@ -138,7 +115,6 @@ export type ComposerFromEditor =
 
 export const COMPOSER_TO_EDITOR_TYPES: ReadonlySet<string> = new Set([
   'insertTemplate',
-  'folderTemplate',
   'templateAnswers',
   'extract',
   'extractTo',
@@ -166,20 +142,6 @@ function template(value: unknown): TemplatePayload | null {
   return { title, markdown, tags: tags as string[], properties };
 }
 
-function candidates(value: unknown): FolderCandidate[] | null {
-  if (!Array.isArray(value) || value.length > MAX_LISTED) return null;
-  const out: FolderCandidate[] = [];
-  for (const each of value) {
-    if (!isRecord(each)) return null;
-    const id = each['id'];
-    const title = text(each['title'], MAX_TITLE);
-    const properties = each['properties'] ?? {};
-    if (!isString(id) || !NOTE_ID.test(id) || title === null || !isRecord(properties)) return null;
-    out.push({ id, title, properties });
-  }
-  return out;
-}
-
 /** Reads one of these messages from the app (its type is one of COMPOSER_TO_EDITOR_TYPES). */
 export function parseComposerMessage(
   value: Readonly<Record<string, unknown>>,
@@ -190,12 +152,6 @@ export function parseComposerMessage(
       const read = template(value['template']);
       if (!read || typeof value['fresh'] !== 'boolean') return null;
       return { v: 1, type: 'insertTemplate', noteId, template: read, fresh: value['fresh'] };
-    }
-    case 'folderTemplate': {
-      const folder = text(value['folder'], MAX_TEXT);
-      const templates = candidates(value['templates']);
-      if (folder === null || !templates) return null;
-      return { v: 1, type: 'folderTemplate', noteId, folder, templates };
     }
     case 'templateAnswers': {
       const request = whole(value['request']);

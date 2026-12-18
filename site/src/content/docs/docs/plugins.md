@@ -52,7 +52,7 @@ Each is on until you turn it off in **Settings → Plugins**, where its settings
 | **Icons**                  | **Set Icon…** in a note's, folder's or tag's menu. The notebook keeps the icon, so your other devices show it too.                                                                                                           |
 | **Advanced Tables**        | With the cursor in a table: **Sort Column Ascending**, **Sort Column Descending** and **Evaluate Formulas**, which fills cells from a `<!-- TBLFM: … -->` line under the table, as Obsidian's Advanced Tables writes.        |
 | **Outliner**               | In a list: **Move Item Up** and **Move Item Down** (⌘⇧↑ and ⌘⇧↓) take the items under it along. **Zoom In to Item** (⌘.) shows one item alone; **Zoom Out to Whole Note** (⌘⇧.) shows the rest again.                        |
-| **Templater**              | More in [templates](/docs/templates/#templater): where the cursor starts, questions to fill in, days counted from today, and a template for each folder.                                                                     |
+| **Templater**              | More in [templates](/docs/templates/#templater): where the cursor starts, questions to fill in and days counted from today.                                                                                                  |
 
 ## Add a plugin to a notebook
 

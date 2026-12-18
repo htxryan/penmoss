@@ -21,9 +21,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 
 /** A plugin's questions before it fills a template (Templater's `{{prompt:…}}`): the Fill in Template dialog. */
 data class TemplateQuestionsAsk(val request: Int, val plugin: String, val questions: List<TemplateQuestion>)
@@ -36,8 +33,8 @@ data class OutgoingState(val links: List<OutgoingLink>, val mentions: List<Outgo
 
 /**
  * Templates and Note Composer for one open note (PEN-363, PEN-373), as the Mac has them: a
- * template put in at the caret or into a new note, a plugin's questions, a folder's template
- * (Templater's), Extract to New Note… and the Links tab's Outgoing Links. The page fills and
+ * template put in at the caret or into a new note, a plugin's questions, Extract to New Note…
+ * and the Links tab's Outgoing Links. The page fills and
  * edits the note (Kotlin never reads Yjs, A11); this class fetches templates from the notebook's
  * engine, stores the note Extract makes, and holds what the note screen shows.
  */
@@ -83,7 +80,6 @@ class NoteComposer(
         when (message) {
             is ComposerFromEditor.PickTemplate -> _picking.tryEmit(Unit)
             is ComposerFromEditor.TemplateQuestions -> _questions.value = TemplateQuestionsAsk(message.request, message.plugin, message.questions)
-            is ComposerFromEditor.TemplateWanted -> insertTemplate(message.templateId, fresh = true)
             is ComposerFromEditor.ExtractAsk -> {
                 val request = message.request
                 val title = message.title
@@ -128,17 +124,6 @@ class NoteComposer(
                 ComposerToEditor.InsertTemplate(noteId, content.title, content.markdown, content.tags, content.properties, fresh),
             ),
         )
-    }
-
-    /** A new note in [folder] (its path): the plugins that choose folder templates may pick one of [templates]. */
-    fun folderTemplate(folder: String, templates: List<app.penmoss.engine.api.TemplateEntry>) {
-        if (stopped || templates.isEmpty()) return
-        val candidates = JsonArray(
-            templates.map {
-                JsonObject(mapOf("id" to JsonPrimitive(it.id), "title" to JsonPrimitive(it.title), "properties" to it.properties))
-            },
-        )
-        send(BridgeProtocol.encode(ComposerToEditor.FolderTemplate(noteId, folder, candidates)))
     }
 
     /** The Fill in Template dialog's answers by name; null: cancelled (nothing is put in). */

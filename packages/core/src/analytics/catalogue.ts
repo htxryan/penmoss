@@ -464,6 +464,7 @@ export const DIALOG_NAMES: readonly string[] = [
   // Templates (PEN-363): the pickers and a plugin's questions; Note Composer (PEN-373).
   'newFromTemplate',
   'insertTemplate',
+  'folderTemplate',
   'templateQuestions',
   'extract',
   'mergePicker',
@@ -850,6 +851,8 @@ export const CLICK_NAMES: readonly string[] = [
   'tree.folder-menu.random-note',
   'settings.templates.folder',
   'settings.templates.clear',
+  'settings.templates.folder-template-add',
+  'settings.templates.folder-template-remove',
   'template-picker.choose',
   'template-picker.choose-folder',
   'template-questions.answer',

@@ -14,8 +14,55 @@ import { isoWeek, isoWeekday, longDate, todayIn, type PlainDate } from './period
 /** The notebook's Templates folder (PEN-363): a folder id, kept with `template.*` (A827). */
 export const TEMPLATE_FOLDER_SETTING = 'template.folder';
 
-/** The property on a template that names the folders it starts new notes in (Templater). */
-export const TEMPLATE_FOLDER_PROPERTY = 'Template Folder';
+/**
+ * Folder templates (PEN-363): `template.for.<folderId>` names the template (a note id) a new note
+ * in that folder, or a folder inside it, starts from; the nearest folder's wins. Settings →
+ * Templates lists them as a table; they are the notebook's own, as its other settings (A827).
+ */
+const FOLDER_TEMPLATE_PREFIX = 'template.for.';
+
+/** The setting that names the folder `folderId`'s template. */
+export const folderTemplateSetting = (folderId: string): string =>
+  `${FOLDER_TEMPLATE_PREFIX}${folderId}`;
+
+/** One row of the Folder Templates table: a folder and the template its new notes start from. */
+export interface FolderTemplate {
+  readonly folderId: string;
+  readonly templateId: string;
+}
+
+/** The notebook's folder templates, in the order their keys sort. */
+export function folderTemplatesOf(settings: Readonly<Record<string, unknown>>): FolderTemplate[] {
+  return Object.keys(settings)
+    .filter((key) => key.startsWith(FOLDER_TEMPLATE_PREFIX))
+    .sort()
+    .flatMap((key) => {
+      const templateId = settings[key];
+      const folderId = key.slice(FOLDER_TEMPLATE_PREFIX.length);
+      return typeof templateId === 'string' && templateId && folderId
+        ? [{ folderId, templateId }]
+        : [];
+    });
+}
+
+/**
+ * The template a new note in `folderId` starts from: that folder's, else the nearest folder's
+ * above it; null when none has one (or at the top level).
+ */
+export function folderTemplateIdFor(
+  settings: Readonly<Record<string, unknown>>,
+  folderId: string | null,
+  folders: readonly TemplateFolder[],
+): string | null {
+  const byId = new Map(folders.map((folder) => [folder.id, folder]));
+  const seen = new Set<string>();
+  for (let at = folderId; at && !seen.has(at); at = byId.get(at)?.parentId ?? null) {
+    seen.add(at);
+    const templateId = settings[folderTemplateSetting(at)];
+    if (typeof templateId === 'string' && templateId) return templateId;
+  }
+  return null;
+}
 
 /** The moment a template is filled at: a calendar date and a wall-clock time, in a time zone. */
 export interface TemplateClock {

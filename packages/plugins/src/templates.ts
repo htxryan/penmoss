@@ -1,10 +1,9 @@
 /**
  * Plugins and templates (API 2, PEN-363), the same on the Mac, the web and Android: after core has
  * filled a template, each plugin on that fills templates (`templates.fill`) is asked to fill its
- * own placeholders, in turn; one may first ask the person questions, which the app shows. A new
- * note made in a folder asks the plugins that choose folder templates (`templates.folders`) which
- * template it starts from. A plugin that fails, is slow or answers wrongly is skipped: the
- * template as filled so far stands, and the app says so.
+ * own placeholders, in turn; one may first ask the person questions, which the app shows. A
+ * plugin that fails, is slow or answers wrongly is skipped: the template as filled so far stands,
+ * and the app says so.
  */
 import type { Manifest } from './manifest';
 
@@ -91,39 +90,4 @@ export async function fillWithTemplatePlugins(
     }
   }
   return { markdown };
-}
-
-/** A template a folder template can be, with its properties as the note holds them. */
-export interface FolderTemplateCandidate {
-  readonly id: string;
-  readonly title: string;
-  readonly properties: Readonly<Record<string, unknown>>;
-}
-
-/**
- * The template a new note in `folder` starts from, as the first plugin on that chooses folder
- * templates answers (`{ template: <id> }`, or `{ template: null }` for none); null when none.
- */
-export async function folderTemplateOf(
-  plugins: readonly TemplatePlugin[],
-  folder: string,
-  templates: readonly FolderTemplateCandidate[],
-  onProblem: (plugin: string, problem: string) => void,
-): Promise<string | null> {
-  if (templates.length === 0) return null;
-  for (const plugin of plugins) {
-    if (!plugin.manifest.templates?.folders) continue;
-    try {
-      const answer = (await plugin.ask('template:folder', { folder, templates })) as {
-        template?: unknown;
-      } | null;
-      const id = answer?.template;
-      if (typeof id === 'string' && templates.some((template) => template.id === id)) return id;
-      if (id === null || id === undefined) continue;
-      throw new Error('It named no template of the folder');
-    } catch (error) {
-      onProblem(plugin.manifest.name, error instanceof Error ? error.message : String(error));
-    }
-  }
-  return null;
 }

@@ -542,7 +542,12 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
           type: 'string',
           maxLength: 500,
           description:
-            'Start from this template (an id or title from list_templates): its text filled in ({{title}}, {{date}}, {{time}} and the rest), tags and properties. markdown goes after its text; your title, tags and properties win. Without title, a template titled with placeholders names the note.',
+            'Start from this template (an id or title from list_templates): its text filled in ({{title}}, {{date}}, {{time}} and the rest, and Templater\u2019s), tags and properties. markdown goes after its text; your title, tags and properties win. Without title, a template titled with placeholders names the note.',
+        },
+        answers: {
+          type: 'object',
+          description:
+            'With template: the answers to its questions (the questions list_templates gives), each label to its answer as text (at most 20, each up to 2,000 characters). A question left out is its default, and the reply\u2019s unanswered names it.',
         },
         key: {
           type: 'string',
@@ -563,7 +568,7 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       name: 'list_templates',
       title: 'List templates',
       description:
-        'The notebook’s templates: each note in its Templates folder (set in Settings → Templates) and the folders below it, with its id, title and subfolder. Pass one to create_note as template. folderId is null when no Templates folder is set.',
+        'The notebook’s templates: each note in its Templates folder (set in Settings → Templates) and the folders below it, with its id, title, subfolder and the questions it asks (Templater’s {{prompt:…}}, each with its default). Pass one to create_note as template, and the questions’ answers as answers. folderId is null when no Templates folder is set.',
       inputSchema: object({}),
       write: false,
       annotations: { ...READ, title: 'List templates' },
@@ -1061,9 +1066,9 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       name: 'get_settings',
       title: 'Get settings',
       description:
-        'This git notebook’s own settings: timeZone, template.daily and template.weekly (how its daily and weekly notes are made) and template.folder (its Templates folder’s id). A setting not listed has its default.',
+        'This git notebook’s own settings: timeZone, template.daily and template.weekly (how its daily and weekly notes are made) template.folder (its Templates folder’s id) and template.for.<folderId> (the template a new note in that folder starts from, a note id). A setting not listed has its default.',
       several:
-        'Each notebook’s own settings (pass notebook for one): timeZone, template.daily and template.weekly (how its daily and weekly notes are made) and template.folder (its Templates folder’s id). A setting not listed has its default.',
+        'Each notebook’s own settings (pass notebook for one): timeZone, template.daily and template.weekly (how its daily and weekly notes are made) template.folder (its Templates folder’s id) and template.for.<folderId> (the template a new note in that folder starts from, a note id). A setting not listed has its default.',
       inputSchema: object({}),
       write: false,
       annotations: { ...READ, title: 'Get settings' },
@@ -1072,11 +1077,11 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       name: 'set_settings',
       title: 'Change settings',
       description:
-        'Change this git notebook’s settings (timeZone, template.daily, template.weekly, template.folder): set maps each key to its new value (null brings back the default). ' +
+        'Change this git notebook’s settings (timeZone, template.daily, template.weekly, template.folder, template.for.<folderId>): set maps each key to its new value (null brings back the default). ' +
         'An icon on a note, folder or tag is icon.note.<id>, icon.folder.<id> or icon.tag.<name>: lucide:<name> (a Lucide icon) or one character; null removes it. ' +
         'Pass base, the values get_settings gave you (null for unset), to be refused with setting_changed if one changed since; without base, the current values are used.',
       several:
-        'Change the settings of the notebook you pass (timeZone, template.daily, template.weekly, template.folder): set maps each key to its new value (null brings back the default). ' +
+        'Change the settings of the notebook you pass (timeZone, template.daily, template.weekly, template.folder, template.for.<folderId>): set maps each key to its new value (null brings back the default). ' +
         'An icon on a note, folder or tag is icon.note.<id>, icon.folder.<id> or icon.tag.<name>: lucide:<name> (a Lucide icon) or one character; null removes it. ' +
         'Pass base, the values get_settings gave you (null for unset), to be refused with setting_changed if one changed since; without base, the current values are used.',
       inputSchema: object(

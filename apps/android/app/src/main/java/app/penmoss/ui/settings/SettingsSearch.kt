@@ -56,6 +56,7 @@ val SETTINGS_INDEX: List<SettingEntry> = listOf(
     entry("Daily Template", "Daily Notes", SettingsRoutes.DAILY, "What a new daily note starts with", "journal", "today"),
     entry("Weekly Template", "Daily Notes", SettingsRoutes.DAILY, "What a new weekly note starts with", "journal", "week"),
     entry("Templates Folder", "Templates", SettingsRoutes.TEMPLATES, "The folder whose notes are templates", "template", "templater", "placeholders"),
+    entry("Folder Templates", "Templates", SettingsRoutes.TEMPLATES, "The template a new note in a folder starts from", "template", "folder template", "new note"),
     entry("Saves To", "Quick Capture", SettingsRoutes.CAPTURE, "Today’s note or a new note in Inbox", "capture", "inbox", "share", "widget", "tile"),
     entry("Save Page Text", "Quick Capture", SettingsRoutes.CAPTURE, "A link’s page saved in a new note", "links", "web page", "clip", "article", "url"),
     entry("Save Screenshot", "Quick Capture", SettingsRoutes.CAPTURE, "A full-length picture of a link’s page", "links", "web page", "clip", "screenshot", "url"),

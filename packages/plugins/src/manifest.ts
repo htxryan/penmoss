@@ -220,12 +220,11 @@ export type SettingManifest =
 
 /**
  * Templates (API 2, PEN-363): the plugin's service fills a template after core has
- * (`template:fill`, given the markdown and answering with it, or with questions to ask first),
- * and names the template a new note in a folder starts from (`template:folder`).
+ * (`template:fill`, given the markdown and answering with it, or with questions to ask first).
+ * A folder's template is core's (Settings → Templates), not a plugin's.
  */
 interface TemplatesManifest {
   readonly fill: boolean;
-  readonly folders: boolean;
 }
 
 /**
@@ -1269,18 +1268,14 @@ function parseApi2(
   if (root['templates'] !== undefined) {
     const record = check.object(root['templates'], 'templates');
     if (record) {
-      const flag = (key: 'fill' | 'folders') => {
-        const value = record[key];
-        if (value === undefined) return false;
-        if (typeof value !== 'boolean') check.fail(`templates.${key}`, 'must be true or false');
-        return value === true;
-      };
-      const fill = flag('fill');
-      const folders = flag('folders');
-      const unknown = Object.keys(record).filter((key) => key !== 'fill' && key !== 'folders');
+      const value = record['fill'];
+      if (value !== undefined && typeof value !== 'boolean')
+        check.fail('templates.fill', 'must be true or false');
+      const fill = value === true;
+      const unknown = Object.keys(record).filter((key) => key !== 'fill');
       if (unknown.length > 0) check.fail('templates', `has no ${unknown.join(', ')}`);
-      if (!fill && !folders) check.fail('templates', 'must turn on fill, folders or both');
-      else templates = { fill, folders };
+      if (!fill) check.fail('templates', 'must turn on fill');
+      else templates = { fill };
     }
   }
 

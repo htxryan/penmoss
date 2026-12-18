@@ -13,4 +13,4 @@ Open Settings with ⌘, on the Mac, or from **☰** on Android. **Search Setting
 
 ## From the CLI or an agent
 
-`penmoss settings` and the `get_settings` and `set_settings` tools read and change a notebook's own settings: `timeZone`, `template.daily`, `template.weekly`, `template.folder` (the Templates folder's id), and icons: `icon.note.<id>`, `icon.folder.<id>` and `icon.tag.<name>`, each `lucide:<name>` or a character. Nothing else in Settings can be changed from outside the apps.
+`penmoss settings` and the `get_settings` and `set_settings` tools read and change a notebook's own settings: `timeZone`, `template.daily`, `template.weekly`, `template.folder` (the Templates folder's id), `template.for.<folderId>` (that folder's [template](/docs/templates/#folder-templates)), and icons: `icon.note.<id>`, `icon.folder.<id>` and `icon.tag.<name>`, each `lucide:<name>` or a character. Nothing else in Settings can be changed from outside the apps.

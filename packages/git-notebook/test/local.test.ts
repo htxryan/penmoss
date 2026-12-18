@@ -1068,12 +1068,27 @@ describe('the local MCP server', () => {
         folderId: meetings,
         markdown: '# {{title}}\n\nOn {{date:dddd D MMMM}} at {{time}}.\n\n{{cursor}}',
         tags: ['meeting'],
-        properties: { status: 'open', 'Template Folder': 'Work' },
+        properties: { status: 'open' },
       })
     )['id'] as string;
+    const standup = (
+      await call('create_note', {
+        title: 'Standup',
+        folderId: folder,
+        markdown: 'Topic: {{prompt:Topic|Sync}}\n\nOwner: {{prompt:Owner}}\n\nDue {{date+7d}}',
+      })
+    )['id'] as string;
+    // Each template with the questions it asks (Templater's), their defaults too.
     expect(await call('list_templates', {})).toMatchObject({
       folderId: folder,
-      templates: [{ id: meeting, title: 'Meeting {{date}}', folder: 'Work' }],
+      templates: [
+        {
+          id: standup,
+          title: 'Standup',
+          questions: [{ label: 'Topic', default: 'Sync' }, { label: 'Owner' }],
+        },
+        { id: meeting, title: 'Meeting {{date}}', folder: 'Work' },
+      ],
     });
 
     // From the template, by title: filled in the notebook's time zone, named by its title.
@@ -1089,6 +1104,23 @@ describe('the local MCP server', () => {
       '# Meeting 2026-10-29\n\nOn Thursday 29 October at 09:00.\n\nNotes go here.\n',
     );
     expect(note['properties']).toEqual({ status: 'done' });
+    // Templater's placeholders, filled as the plugin does in the apps, with the agent's answers;
+    // a question left out is its default, and the reply says which.
+    const answered = await call('create_note', { template: 'Standup', answers: { Owner: 'Ana' } });
+    expect(answered['unanswered']).toEqual(['Topic']);
+    expect((await call('read_note', { id: answered['id'] }))['body']).toBe(
+      'Topic: Sync\n\nOwner: Ana\n\nDue 2026-11-05\n',
+    );
+    const badAnswers = await tool('create_note', { template: 'Standup', answers: { Owner: 7 } });
+    expect(badAnswers.isError).toBe(true);
+    expect(badAnswers.content[0]!.text).toContain('answers');
+    // Folder Templates (Settings → Templates): a folder's template is a setting the notebook keeps.
+    await call('set_settings', { set: { [`template.for.${meetings}`]: standup } });
+    expect((await call('get_settings', {}))['settings']).toMatchObject({
+      [`template.for.${meetings}`]: standup,
+    });
+    const notAnId = await tool('set_settings', { set: { [`template.for.${meetings}`]: 'a b' } });
+    expect(notAnId.isError).toBe(true);
     const missing = await tool('create_note', { template: 'Nope' });
     expect(missing.isError).toBe(true);
     expect(missing.content[0]!.text).toContain('template_not_found');

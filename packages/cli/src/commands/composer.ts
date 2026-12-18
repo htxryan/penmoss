@@ -13,22 +13,41 @@ export const templates: Command = {
   summary: 'List the notebook’s templates',
   usage: ['templates'],
   description: [
-    'Lists the notes in the notebook’s Templates folder (set in Settings → Templates) and the folders below it. Make a note from one with penmoss new --template.',
+    'Lists the notes in the notebook’s Templates folder (set in Settings → Templates) and the folders below it, with the questions each asks (Templater’s). Make a note from one with penmoss new --template, answering them with --answer.',
   ],
   flags: [],
   examples: ['penmoss templates', 'penmoss new --template Meeting'],
   async run(context) {
     context.args([]);
-    const listed = await context.read((notebook) => notebook.templates());
+    const listed = await context.read((notebook) => {
+      const read = notebook.templates();
+      return {
+        ...read,
+        templates: read.templates.map((template) => {
+          const questions = notebook.templateQuestions(template.id);
+          return questions.length > 0
+            ? {
+                ...template,
+                questions: questions.map((question) => ({
+                  label: question.label,
+                  ...(question.value ? { default: question.value } : {}),
+                })),
+              }
+            : template;
+        }),
+      };
+    });
     context.emit(listed, () =>
       listed.folderId === null
         ? 'No Templates folder yet: choose one in Settings → Templates.'
         : listed.templates.length === 0
           ? 'No templates yet: add a note to the Templates folder.'
-          : listed.templates.map(
-              (template) =>
-                `${template.title}${template.folder ? `  ${dim(template.folder, context.color)}` : ''}  ${dim(template.id, context.color)}`,
-            ),
+          : listed.templates.flatMap((template) => [
+              `${template.title}${template.folder ? `  ${dim(template.folder, context.color)}` : ''}  ${dim(template.id, context.color)}`,
+              ...('questions' in template
+                ? [`  asks: ${template.questions.map((question) => question.label).join(', ')}`]
+                : []),
+            ]),
     );
   },
 };

@@ -14,6 +14,7 @@
     "./frame": "./src/frame/index.ts",
     "./vite": "./vite.ts",
     "./agent": "./src/agent/index.ts",
+    "./template-fills": "./src/template-fills.ts",
     "./block-picture": "./src/block-picture.ts",
     "./origin": "./src/origin.ts"
   },

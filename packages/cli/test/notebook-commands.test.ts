@@ -236,6 +236,32 @@ describe('penmoss notebook', () => {
     expect(standup.stdout).toBe('# Standup\n\nAgenda\n\nNotes.\n');
     const missing = await cli(['new', '--template', 'Nope', ...nb]);
     expect(missing.code).toBe(4);
+    // Templater's questions: listed by templates, answered with --answer, the rest their defaults.
+    const asks = await cli([
+      'new',
+      'Review',
+      '--text',
+      'By {{prompt:Owner}} on {{prompt:Topic|Launch}}',
+      '--folder',
+      'Templates',
+      ...nb,
+    ]);
+    expect(asks.code, asks.stderr).toBe(0);
+    expect((await cli(['templates', ...nb])).stdout).toContain('asks: Owner, Topic');
+    const reviewed = await cli([
+      'new',
+      'Q4 Review',
+      '--template',
+      'Review',
+      '--answer',
+      'Owner=Ana',
+      ...nb,
+      '--json',
+    ]);
+    expect(reviewed.code, reviewed.stderr).toBe(0);
+    expect(reviewed.json()['unanswered']).toEqual(['Topic']);
+    expect((await cli(['cat', 'Q4 Review', '--body', ...nb])).stdout).toBe('By Ana on Launch\n');
+    expect((await cli(['new', 'X', '--answer', 'Owner=Ana', ...nb])).code).toBe(2);
 
     expect((await cli(['new', 'Old', '--text', 'Older text.', '--tag', 'idea', ...nb])).code).toBe(
       0,
