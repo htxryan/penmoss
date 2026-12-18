@@ -79,6 +79,7 @@ import app.penmoss.engine.bridge.BlockAction
 import app.penmoss.engine.bridge.PluginActionOffer
 import app.penmoss.engine.bridge.BlockEntry
 import app.penmoss.engine.bridge.BlockPurpose
+import app.penmoss.ui.common.ConfirmDialog
 import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.SheetTitle
@@ -167,8 +168,8 @@ private val FIND_OPTIONS = listOf(
 /**
  * Find and Replace in the note (ED18, PEN-360), as on the Mac and the web: a bar under the top bar
  * with Show Replace, the query, "3 of 12", Previous and Next, Find Options (Match Case, Whole Word,
- * Regular Expression) and Close; Replace's row has the replacement, Replace and Replace All. Enter
- * goes to the next match; closing clears the highlights.
+ * Regular Expression) and Close; Replace's row has the replacement, Replace and Replace All…, which
+ * asks first. Enter goes to the next match; closing clears the highlights.
  */
 @Composable
 internal fun FindBar(
@@ -187,6 +188,7 @@ internal fun FindBar(
     val options = FindOptions(matchCase, wholeWord, regex)
     var showReplace by rememberSaveable { mutableStateOf(request.replace) }
     var optionsOpen by remember { mutableStateOf(false) }
+    var confirming by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     val replaceFocus = remember { FocusRequester() }
     DisposableEffect(target) { onDispose { target.clear() } }
@@ -301,11 +303,27 @@ internal fun FindBar(
                         modifier = Modifier.testTag("findReplace"),
                     ) { Text("Replace") }
                     TextButton(
-                        onClick = trackedClick("editor.find.replace-all") { target.replace(replacement, all = true) },
+                        onClick = trackedClick("editor.find.replace-all") { confirming = true },
                         enabled = canReplace,
                         modifier = Modifier.testTag("findReplaceAll"),
-                    ) { Text("Replace All") }
+                    ) { Text("Replace All…") }
                 }
+            }
+            if (confirming && canReplace) {
+                ConfirmDialog(
+                    title = if (state.count == 1) "Replace 1 Match?" else "Replace All ${state.count} Matches?",
+                    body = "Each becomes “$replacement”. Undo takes them all back.",
+                    confirmLabel = "Replace All",
+                    confirmEvent = "editor.find.replace-all-confirm",
+                    cancelEvent = "editor.find.replace-all-cancel",
+                    onConfirm = {
+                        confirming = false
+                        target.replace(replacement, all = true)
+                    },
+                    onDismiss = { confirming = false },
+                    confirmTag = "findReplaceAllConfirm",
+                    dialog = "findReplaceAll",
+                )
             }
         }
     }

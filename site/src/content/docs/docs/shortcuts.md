@@ -19,7 +19,7 @@ With a hardware keyboard on Android, or in a [browser](/docs/browser/) on Window
 | Switch to a Recent Note        | ⌘E      | Ctrl+E                  |
 | Today's Note                   | ⌘D      | Ctrl+D                  |
 | This Week's Note               | ⌘⌥W     | Alt+W, Ctrl+Shift+W     |
-| Graph                          | ⌘⇧G     | Ctrl+Shift+G            |
+| Graph                          | ⌘⌥G     | Ctrl+Shift+G            |
 | Back / Forward                 | ⌘[ / ⌘] | Alt+← / Alt+→           |
 | Collapse or Expand the Sidebar | ⌘\\     | Ctrl+\\                 |
 | Keyboard Shortcuts             | ⌘/      | Ctrl+/                  |
@@ -62,7 +62,7 @@ Saved workspaces (**Window → Workspaces…**) are kept on this device only.
 | Find in Note                     | ⌘F   | Ctrl+F                  |
 | Find and Replace                 | ⌘⌥F  | Ctrl+H                  |
 | Find Next                        | ⌘G   | F3                      |
-| Find Previous                    | ⌘⌥G  | Shift+F3                |
+| Find Previous                    | ⌘⇧G  | Shift+F3                |
 | Version History                  | ⌘⌥⇧H | Alt+Shift+H             |
 | Show or Hide the Note's Metadata | ⌘⌥⇧I | Alt+Shift+I             |
 | Show or Hide Comments            | ⌘⌥⇧A | Alt+Shift+C             |
