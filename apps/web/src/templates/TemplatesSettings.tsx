@@ -258,7 +258,7 @@ function FolderTemplateRows({
               <NotebookBadge source={source} decorative /> {source.name}
             </>
           ) : rows.length === 0 ? (
-            'No folder has a template yet'
+            'No Folder Templates Yet'
           ) : (
             'Another Folder'
           )
