@@ -255,6 +255,12 @@ export class CodePreview {
       picture.className = 'pm-diagram-picture';
       picture.alt = 'Diagram';
       picture.draggable = false;
+      // Its size from the start, so the note doesn't jump while the picture decodes.
+      const size = svgSize(result.svg);
+      if (size) {
+        picture.width = size.width;
+        picture.height = size.height;
+      }
       picture.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(result.svg)}`;
       this.output.replaceChildren(picture);
       this.message.textContent = '';
@@ -277,3 +283,15 @@ export class CodePreview {
 
 /** The first word of a block's name, which its errors start with: `Mermaid: …`. */
 const titleWord = (title: string) => title.split(/\s+/)[0] || title;
+
+/** An SVG's drawn size from its root's viewBox (as Mermaid writes it), or its width and height. */
+function svgSize(svg: string): { width: number; height: number } | null {
+  const root = /<svg\b[^>]*>/i.exec(svg)?.[0];
+  if (!root) return null;
+  const box = /\sviewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)\s*["']/i.exec(root);
+  const attr = (name: string) =>
+    Number(new RegExp(`\\s${name}\\s*=\\s*["']\\s*([\\d.]+)(?:px)?\\s*["']`, 'i').exec(root)?.[1]);
+  const width = box ? Number(box[1]) : attr('width');
+  const height = box ? Number(box[2]) : attr('height');
+  return width > 0 && height > 0 ? { width: Math.round(width), height: Math.round(height) } : null;
+}

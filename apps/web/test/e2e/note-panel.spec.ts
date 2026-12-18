@@ -567,6 +567,9 @@ test('the note panel is vertical tabs, open or closed, with no tab row; Comments
 });
 // T53, items 9, fidelity.
 test('the note panel keeps one set of columns, rows and gaps on every tab', async ({ page }) => {
+  // Six tabs, each measured once it settles (about 2.5 s each), after Token Count's frame
+  // (PEN-389) has counted the note: past the default 30 s.
+  test.setTimeout(60_000);
   const errors = collectErrors(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');

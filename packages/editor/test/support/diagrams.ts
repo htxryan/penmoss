@@ -34,7 +34,7 @@ export function fakeDiagrams(): PluginEditorServices & {
       services.asked.push({ language, source, theme });
       if (/-->\s*$/.test(source)) return Promise.resolve({ error: 'Parse error on line 2' });
       return Promise.resolve({
-        svg: `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><text>${source.length}</text></svg>`,
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" width="100%" viewBox="0 0 120 80"><text>${source.length}</text></svg>`,
       });
     },
     subscribe: (listener: () => void) => {

@@ -197,6 +197,8 @@ describe('mermaid blocks', () => {
     await vi.waitFor(() => expect(block.dataset['diagram']).toBe('rendered'));
     const picture = block.querySelector<HTMLImageElement>('img.pm-diagram-picture')!;
     expect(picture.src).toMatch(/^data:image\/svg\+xml;charset=utf-8,%3Csvg/);
+    // Sized from the SVG's viewBox before it decodes, so the note doesn't jump.
+    expect([picture.width, picture.height]).toEqual([120, 80]);
     expect(block.querySelector('svg')).toBeNull();
     expect(plugins.asked[0]).toMatchObject({ language: 'mermaid', source: 'graph TD\n  A --> B' });
     expect(Object.keys(plugins.asked[0]!.theme.colours)).toEqual(
