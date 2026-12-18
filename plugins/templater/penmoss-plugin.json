@@ -1,0 +1,11 @@
+{
+  "id": "app.penmoss.templater",
+  "name": "Templater",
+  "version": "1.0.0",
+  "api": 2,
+  "description": "More in templates: where the caret starts, questions to fill in, dates from today, and a template for each folder.",
+  "author": "Penmoss",
+  "homepage": "https://penmoss.app/docs/plugins/templater/",
+  "service": "service.html",
+  "templates": { "fill": true, "folders": true }
+}

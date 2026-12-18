@@ -219,6 +219,16 @@ export type SettingManifest =
     };
 
 /**
+ * Templates (API 2, PEN-363): the plugin's service fills a template after core has
+ * (`template:fill`, given the markdown and answering with it, or with questions to ask first),
+ * and names the template a new note in a folder starts from (`template:folder`).
+ */
+interface TemplatesManifest {
+  readonly fill: boolean;
+  readonly folders: boolean;
+}
+
+/**
  * Decorations (API 2): the app offers Set Icon… and Remove Icon on these, keeps the choice in
  * the notebook and draws the icon, from its own set, while the plugin is on (PEN-371).
  */
@@ -287,6 +297,8 @@ export interface Manifest {
   readonly actions: readonly ActionManifest[];
   readonly settings: readonly SettingManifest[];
   readonly decorations?: DecorationsManifest;
+  /** What it does with templates (PEN-363); absent is nothing. */
+  readonly templates?: TemplatesManifest;
   /** Layouts for bases (PEN-376); absent in a manifest is none. */
   readonly baseViews: readonly BaseViewManifest[];
   readonly permissions: readonly Permission[];
@@ -1055,13 +1067,14 @@ export function parseManifest(json: unknown): ManifestResult {
       extra.suggesters.length +
       extra.actions.length +
       (extra.decorations ? 1 : 0) +
+      (extra.templates ? 1 : 0) +
       baseViews.length ===
       0 &&
     check.problems.length === 0
   ) {
     check.fail(
       '(manifest)',
-      'adds nothing: give it kinds, commands, panels, tools, blocks, suggesters, actions, decorations or base layouts',
+      'adds nothing: give it kinds, commands, panels, tools, blocks, suggesters, actions, decorations, templates or base layouts',
     );
   }
   if (check.problems.length > 0 || !id || !name || !version || !description || !author) {
@@ -1087,6 +1100,7 @@ export function parseManifest(json: unknown): ManifestResult {
       actions: extra.actions,
       settings: extra.settings,
       ...(extra.decorations ? { decorations: extra.decorations } : {}),
+      ...(extra.templates ? { templates: extra.templates } : {}),
       baseViews,
       permissions,
       network,
@@ -1109,8 +1123,9 @@ function parseApi2(
   actions: ActionManifest[];
   settings: SettingManifest[];
   decorations?: DecorationsManifest;
+  templates?: TemplatesManifest;
 } {
-  const used = ['service', 'suggesters', 'actions', 'settings', 'decorations'].filter(
+  const used = ['service', 'suggesters', 'actions', 'settings', 'decorations', 'templates'].filter(
     (key) => root[key] !== undefined,
   );
   const service =
@@ -1250,8 +1265,30 @@ function parseApi2(
     }
   }
 
-  if ((suggesters.length > 0 || actions.length > 0) && !service) {
-    check.fail('service', 'is needed for suggesters and actions: the file that answers them');
+  let templates: TemplatesManifest | undefined;
+  if (root['templates'] !== undefined) {
+    const record = check.object(root['templates'], 'templates');
+    if (record) {
+      const flag = (key: 'fill' | 'folders') => {
+        const value = record[key];
+        if (value === undefined) return false;
+        if (typeof value !== 'boolean') check.fail(`templates.${key}`, 'must be true or false');
+        return value === true;
+      };
+      const fill = flag('fill');
+      const folders = flag('folders');
+      const unknown = Object.keys(record).filter((key) => key !== 'fill' && key !== 'folders');
+      if (unknown.length > 0) check.fail('templates', `has no ${unknown.join(', ')}`);
+      if (!fill && !folders) check.fail('templates', 'must turn on fill, folders or both');
+      else templates = { fill, folders };
+    }
+  }
+
+  if ((suggesters.length > 0 || actions.length > 0 || templates) && !service) {
+    check.fail(
+      'service',
+      'is needed for suggesters, actions and templates: the file that answers them',
+    );
   }
   return {
     used,
@@ -1260,6 +1297,7 @@ function parseApi2(
     actions,
     settings,
     ...(decorations ? { decorations } : {}),
+    ...(templates ? { templates } : {}),
   };
 }
 

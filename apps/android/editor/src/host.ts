@@ -248,6 +248,16 @@ export class EditorHost extends HostNoteActions {
       case 'findClose':
         this.finder.handle(message);
         return;
+      case 'insertTemplate':
+      case 'folderTemplate':
+      case 'templateAnswers':
+      case 'extract':
+      case 'extractTo':
+      case 'outgoing':
+      case 'linkMention':
+      case 'createLinked':
+        this.composer.handle(message);
+        return;
       case 'insert':
         this.insertBlock(message.noteId, message.item);
         return;

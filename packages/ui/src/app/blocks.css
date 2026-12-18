@@ -952,6 +952,7 @@
 .pm-toolbar[data-mode='link'] .pm-toolbar-turn,
 .pm-toolbar[data-mode='link'] .pm-toolbar-copy,
 .pm-toolbar[data-mode='link'] .pm-toolbar-comment,
+.pm-toolbar[data-mode='link'] .pm-toolbar-extract,
 .pm-toolbar[data-mode='link'] .pm-toolbar-separator {
   display: none;
 }

@@ -9,6 +9,7 @@ import { BrowserExtensionSettings } from '../extension/BrowserExtensionSettings'
 import { addressOf, appPath } from '../address';
 import { JournalSettings } from '../journal/JournalSettings';
 import { QuickCaptureSettings } from '../journal/QuickCaptureSettings';
+import { TemplatesSettings } from '../templates/TemplatesSettings';
 import { GitNotebooksSettings } from '../sources/GitNotebooksSettings';
 import { useEveryOpenNoteList } from '../sources/lists';
 import { AgentActivitySettings } from '../sources/AgentActivitySettings';
@@ -232,6 +233,8 @@ function SectionContent({
           <JournalSettings />
         </JournalScope>
       );
+    case 'templates':
+      return <TemplatesSettings />;
     case 'quick-capture':
       return <QuickCaptureSettings />;
     case 'shortcuts':

@@ -249,6 +249,8 @@ class SearchScreensTest {
             home = { did += "home" },
             newNote = { did += "new note" },
             newFolder = { did += "new folder" },
+            newFromTemplate = { did += "from template" },
+            randomNote = { did += "random" },
             capture = { did += "capture" },
             periodic = { did += "periodic ${it.wire}" },
             toggleDark = { did += "dark" },
@@ -258,8 +260,8 @@ class SearchScreensTest {
         assertFalse(runSearchAction("app.toggleSidebar", targets))
         assertEquals(
             listOf(
-                "open settings/shortcuts", "open settings", "open settings/shortcuts", "open settings/git", "open settings/about", "open settings/privacy", "feedback", "home", "open graph", "new note", "capture",
-                "open trash", "open tags", "open properties", "periodic daily", "periodic weekly", "open journal", "open settings/daily", "new folder",
+                "open settings/shortcuts", "open settings", "open settings/shortcuts", "open settings/git", "open settings/about", "open settings/privacy", "feedback", "home", "random", "open graph", "new note", "from template", "capture",
+                "open trash", "open tags", "open properties", "periodic daily", "periodic weekly", "open journal", "open settings/daily", "open settings/templates", "new folder",
                 "open settings/appearance", "open settings/display", "open settings/symbols", "open settings/appearance", "dark",
             ),
             did,

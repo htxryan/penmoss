@@ -80,6 +80,7 @@ import { EmptyFolderRow, FolderTreeRow, NewFolderRow, NoteTreeRow, type RowPlace
 import { revealNotebooks, useOnRevealNote } from '../shell/reveal-notebooks';
 import { showToast, type ToastTone } from '../toasts/toasts';
 import { useSource, useSourcesState } from '../sources/hooks';
+import { randomNoteOf } from '../composer/random-note';
 import type { Source } from '../sources/registry';
 import {
   ancestors,
@@ -1313,6 +1314,7 @@ export function FolderTree({
             onNewBase={() => newBaseIn(newMenu.folderId)}
             onNewItem={(pluginId, kind) => newItemIn(newMenu.folderId, pluginId, kind)}
             onNewFolder={() => newFolderIn(newMenu.folderId)}
+            folderId={newMenu.folderId}
           />
         </ContextMenu>
       ) : null}
@@ -1648,6 +1650,7 @@ function FolderMenuItems({
   /** Closes the menu (Set Icon… opens the icon picker after it, PEN-371). */
   onClose: () => void;
 }) {
+  const source = useSource();
   return (
     <>
       {/* One New, its flyout every kind of thing the folder can hold (PEN-341). */}
@@ -1660,6 +1663,7 @@ function FolderMenuItems({
           onNewBase={() => onNewBase(id)}
           onNewItem={(pluginId, kind) => onNewItem(id, pluginId, kind)}
           onNewFolder={() => onNewFolder(id)}
+          folderId={id}
         />
       </SubMenu>
       {onTransfer ? (
@@ -1679,6 +1683,24 @@ function FolderMenuItems({
         onClick={() => onBookmark(id)}
       >
         {bookmarked ? 'Remove from Quick Access' : 'Add to Quick Access'}
+      </MenuItem>
+      {/* Open Random Note in the folder and its subfolders (PEN-373). */}
+      <MenuItem
+        icon="file"
+        data-testid="folder-menu-random"
+        data-event="tree.folder-menu.random-note"
+        onClick={() => {
+          const note = source ? randomNoteOf(source, { folderId: id }) : null;
+          if (note) navigate(notePath(note));
+          else
+            showToast({
+              text: 'No note in this folder yet.',
+              tone: 'error',
+              testId: 'random-none',
+            });
+        }}
+      >
+        Open Random Note
       </MenuItem>
       <div className="menu-sep" role="separator" />
       {/* AI Descriptions for the folder and the folders in it (PEN-161), and Describe Notes Now. */}

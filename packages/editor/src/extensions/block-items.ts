@@ -17,6 +17,7 @@ import { insertFootnote } from './footnotes';
 import { tableFromHeaders } from './table';
 import type { LinkServices } from './wikilink';
 import { capitalise } from '@penmoss/core/words';
+import { templatePickerOf } from './templates';
 
 interface BlockContext {
   readonly editor: Editor;
@@ -574,12 +575,33 @@ export function blockItem(type: BlockType): BlockItem {
   };
 }
 
-/** Every item, with the plugin blocks on here after the Mermaid diagram. */
+/**
+ * Insert Template… (PEN-363) as a block item, last, where the app picks templates: the typed
+ * `/query` goes, then the app's picker opens and puts the template in at the caret. Not one of
+ * BLOCK_ITEMS, so it makes no "Insert: …" command of its own (the app's `note.insertTemplate` is).
+ */
+function templateItem(pick: () => void): BlockItem {
+  return {
+    id: 'template',
+    label: 'Template…',
+    keywords: ['templates', 'snippet', 'boilerplate'],
+    icon: '❏',
+    insert: (context) => {
+      const ok = start(context).run();
+      if (ok) pick();
+      return ok;
+    },
+  };
+}
+
+/** Every item, with the plugin blocks on here after the Mermaid diagram, and Template… last. */
 function itemsWithBlocks(editor: Editor): readonly BlockItem[] {
   const blocks = blockTypesOf(editor).map(blockItem);
-  if (blocks.length === 0) return BLOCK_ITEMS;
+  const pick = templatePickerOf(editor);
+  const tail = pick ? [templateItem(pick)] : [];
+  if (blocks.length === 0) return tail.length > 0 ? [...BLOCK_ITEMS, ...tail] : BLOCK_ITEMS;
   const at = BLOCK_ITEMS.findIndex((item) => item.id === 'mermaid') + 1;
-  return [...BLOCK_ITEMS.slice(0, at), ...blocks, ...BLOCK_ITEMS.slice(at)];
+  return [...BLOCK_ITEMS.slice(0, at), ...blocks, ...BLOCK_ITEMS.slice(at), ...tail];
 }
 
 /** The items to offer for the caret's position and the editor's services. */

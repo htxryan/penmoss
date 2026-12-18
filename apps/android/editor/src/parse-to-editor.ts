@@ -13,6 +13,7 @@ import {
 import { COMMAND_ID_PATTERN } from '@penmoss/editor/keys';
 import { isRecord, isString } from './guards';
 import { COMMENT_TO_EDITOR_TYPES, parseCommentMessage } from './comments-protocol';
+import { COMPOSER_TO_EDITOR_TYPES, parseComposerMessage } from './composer-protocol';
 import {
   BLOCK_ACTIONS,
   BLOCK_ID,
@@ -525,8 +526,12 @@ export function parseToEditor(raw: string): ToEditor | null {
     }
     default:
       // Comment threads (T48): read by their own module.
-      return COMMENT_TO_EDITOR_TYPES.has(String(value['type']))
-        ? parseCommentMessage(value, noteId)
+      if (COMMENT_TO_EDITOR_TYPES.has(String(value['type']))) {
+        return parseCommentMessage(value, noteId);
+      }
+      // Templates and Note Composer (PEN-363, PEN-373).
+      return COMPOSER_TO_EDITOR_TYPES.has(String(value['type']))
+        ? parseComposerMessage(value, noteId)
         : null;
   }
 }

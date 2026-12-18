@@ -112,6 +112,21 @@ import {
   setPropertySchemaEntry,
 } from '@penmoss/model/workspace';
 import * as Y from '@y/y';
+import { timeZoneOf } from '@penmoss/core/settings';
+import {
+  clockIn,
+  fillNoteTemplate,
+  findTemplate,
+  hasPlaceholder,
+  newNoteTitle,
+  TEMPLATE_FOLDER_SETTING,
+  templatesIn,
+  type TemplateEntry,
+} from '@penmoss/core/templates';
+import { folderAndBelow, pickRandomNote } from '@penmoss/core/random-note';
+import { CURSOR_MARK, mergeTemplateMeta, readTemplate } from '@penmoss/model/templates';
+import { readProperties } from '@penmoss/model/properties';
+import { mergeNoteInto, retargetLinks, type MergePlace } from '@penmoss/model/note-composer';
 import type { ActivityEntry } from '../agent-activity';
 import type { GitNotebookEngine } from '../engine';
 import type { GitHistory, GitVersion } from '../history';
@@ -188,6 +203,9 @@ const utf8 = (text: string) => encoder.encode(text).byteLength;
 
 /** Exact title match, ignoring the case of A–Z only (SQLite NOCASE, A175). */
 const nocase = (text: string) => text.replace(/[A-Z]/g, (c) => c.toLowerCase());
+
+/** What can be a template, or a random note: a note, or a journal note; never a base or an item. */
+const TEMPLATE_KINDS: ReadonlySet<string> = new Set(['note', 'daily', 'weekly']);
 
 export class LocalNotebook {
   private readonly notes: NoteCatalog;
@@ -848,6 +866,169 @@ export class LocalNotebook {
       created: day.created,
       ...(day.restoredFromTrash ? { restoredFromTrash: true } : {}),
     };
+  }
+
+  // --- templates and Note Composer (PEN-363, PEN-373) ---
+
+  /** list_templates: the notes in the notebook's Templates folder and below, sorted. */
+  templates(): { folderId: string | null; templates: TemplateEntry[] } {
+    const setting = this.settingsOf.settings().settings[TEMPLATE_FOLDER_SETTING];
+    const { folders, notes } = readWorkspace(this.workspace);
+    const folderId =
+      typeof setting === 'string' && folders.some((folder) => folder.id === setting)
+        ? setting
+        : null;
+    if (!folderId) return { folderId: null, templates: [] };
+    const titles = new Map(
+      this.notes
+        .live()
+        .filter((note) => TEMPLATE_KINDS.has(note.kind))
+        .map((note) => [note.id, note.title.trim() || 'Untitled']),
+    );
+    return {
+      folderId,
+      templates: templatesIn(folderId, folders, notes, (id) => titles.get(id) ?? null),
+    };
+  }
+
+  /**
+   * A template as a phone fills it (PEN-363): its title, its text as markdown, its tags, and its
+   * properties (by name, the Template Folder one too, which folder templates read).
+   */
+  templateContent(id: string): {
+    id: string;
+    title: string;
+    markdown: string;
+    tags: string[];
+    properties: Record<string, unknown>;
+  } {
+    if (!this.templates().templates.some((template) => template.id === id)) {
+      throw new LocalError(404, 'template_not_found', 'No such template');
+    }
+    const { doc } = this.notes.requireNote(id);
+    const content = readTemplate(doc);
+    const properties: Record<string, unknown> = {};
+    for (const property of readProperties(doc)) properties[property.name] = property.value;
+    return {
+      id,
+      title: content.title,
+      markdown: content.markdown,
+      tags: [...content.tags],
+      properties,
+    };
+  }
+
+  /**
+   * create_note's `template` (PEN-363): a new note from a template, filled as the apps fill it
+   * ({{title}}, {{date}}, {{time}} and the rest, in the notebook's time zone), its tags and
+   * properties added (the call's own win), and `markdown` after the template's text.
+   */
+  createFromTemplate(
+    template: string,
+    input: Parameters<LocalNotebook['create']>[0],
+    key: string | null = null,
+    ttlMs: number | null = null,
+  ): { status: 200 | 201; reply: LocalEditReply; template: string } {
+    const found = findTemplate(this.templates().templates, template);
+    if (!found) {
+      throw new LocalError(
+        404,
+        'template_not_found',
+        'No such template: list_templates gives the notebook\u2019s templates',
+      );
+    }
+    const content = readTemplate(this.notes.requireNote(found.id).doc);
+    const clock = clockIn(timeZoneOf(this.settingsOf.settings().settings), new Date(this.clock()));
+    const title =
+      input.title ??
+      (hasPlaceholder(content.title)
+        ? newNoteTitle(content.title, { clock, title: '' })
+        : undefined);
+    const filled = fillNoteTemplate(content.markdown, { clock, title: title ?? '' })
+      // A caret has no meaning to an agent: Templater's {{cursor}} (and its mark) go.
+      .replace(/\{\{\s*cursor\s*\}\}/gi, '')
+      .replaceAll(CURSOR_MARK, '');
+    const extra = input.markdown?.trim() ?? '';
+    const made = this.create(
+      {
+        ...input,
+        title,
+        markdown: extra ? (filled.trim() ? `${filled.trimEnd()}\n\n${extra}` : extra) : filled,
+      },
+      key,
+      ttlMs,
+    );
+    if (made.status === 201) {
+      const doc = this.ops.note(made.reply.id)!;
+      mergeTemplateMeta(doc, { tags: content.tags, properties: content.properties });
+      return {
+        ...made,
+        reply: { ...made.reply, baseVersion: this.notes.remember(made.reply.id, doc) },
+        template: found.id,
+      };
+    }
+    return { ...made, template: found.id };
+  }
+
+  /**
+   * merge_notes (PEN-373): `fromId`'s text goes at the end (or start) of `intoId`'s, its tags
+   * and properties join (`intoId`'s win), every link to it points at `intoId`, and it goes to
+   * Trash, as Merge into Note does in the apps.
+   */
+  mergeNotes(
+    fromId: string,
+    intoId: string,
+    place: MergePlace = 'end',
+  ): { id: string; mergedFromId: string; relinked: number; baseVersion: number } {
+    if (fromId === intoId) {
+      throw new LocalError(400, 'invalid_request', 'A note can\u2019t be merged into itself');
+    }
+    const from = this.notes.writableNote(fromId);
+    const into = this.notes.writableNote(intoId);
+    mergeNoteInto(into.doc, from.doc, place);
+    let relinked = 0;
+    for (const note of this.notes.live()) {
+      if (note.id === fromId || !note.links.some((link) => link.noteId === fromId)) continue;
+      const linking = note.id === intoId ? into.doc : this.notes.writableNote(note.id).doc;
+      retargetLinks(linking, fromId, intoId, into.info.title);
+      relinked++;
+    }
+    this.trash(fromId);
+    return {
+      id: intoId,
+      mergedFromId: fromId,
+      relinked,
+      baseVersion: this.notes.remember(intoId, into.doc),
+    };
+  }
+
+  /** random_note (PEN-373): any note, or one in a folder (and below) or with a tag (and below). */
+  randomNote(
+    input: {
+      readonly folderId?: string | null;
+      readonly tag?: string | null;
+      /** The open note: another is picked while there is one (the apps' Open Random Note). */
+      readonly except?: string | null;
+    },
+    random: () => number = Math.random,
+  ): string | null {
+    const { folders } = readWorkspace(this.workspace);
+    if (input.folderId && !this.notes.folder(input.folderId)) {
+      throw new LocalError(422, 'folder_not_found', 'No such folder');
+    }
+    const candidates = this.notes
+      .live()
+      .filter((note) => TEMPLATE_KINDS.has(note.kind))
+      .map((note) => ({ id: note.id, folderId: note.folderId, tags: note.tags }));
+    return pickRandomNote(
+      candidates,
+      {
+        folders: input.folderId ? folderAndBelow(input.folderId, folders) : null,
+        tag: input.tag ?? null,
+        except: input.except ?? null,
+      },
+      random,
+    );
   }
 
   // --- search, tags and links ---

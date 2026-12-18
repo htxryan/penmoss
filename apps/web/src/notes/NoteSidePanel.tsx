@@ -20,6 +20,8 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import type { CollabEditor } from '@penmoss/editor';
+type Editor = CollabEditor['editor'];
 import { useKeys } from '../commands/hooks';
 import { AboutVersions } from '../history/AboutVersions';
 import { HistoryPanel } from '../history/HistoryPanel';
@@ -75,8 +77,11 @@ export function NoteSidePanel<T extends SidePanelTab = NotePanelTab>({
   extraTabs = [],
   only,
   kind = 'note',
+  editor = null,
 }: {
   id: string;
+  /** The note's editor, once it is ready: the Links tab's Outgoing Links reads it (PEN-373). */
+  editor?: Editor | null;
   /** The tabs shown, when not all of them: a base has Metadata, Comments and History (PEN-311). */
   only?: readonly NotePanelTab[];
   /** A base's Metadata is its details alone. */
@@ -258,7 +263,7 @@ export function NoteSidePanel<T extends SidePanelTab = NotePanelTab>({
                 onAddingTag={onAddingTag}
               />
             ) : tab === 'backlinks' ? (
-              <BacklinksPanel noteId={id} />
+              <BacklinksPanel noteId={id} editor={editor} />
             ) : tab === 'footnotes' ? (
               <FootnotesPanel editor={editor} />
             ) : tab === 'comments' ? (

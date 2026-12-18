@@ -156,6 +156,8 @@ describe('describeRegistry', () => {
       ['app.penmoss.icons', 'on', 'Icons on notes, folders and tags', []],
       ['app.penmoss.tables', 'on', '3 editor actions', []],
       ['app.penmoss.outliner', 'on', '4 editor actions', []],
+      // Templater (PEN-363): template fields and folder templates.
+      ['app.penmoss.templater', 'on', 'Template fields and folder templates', []],
       [
         'com.example.timeline',
         'off',

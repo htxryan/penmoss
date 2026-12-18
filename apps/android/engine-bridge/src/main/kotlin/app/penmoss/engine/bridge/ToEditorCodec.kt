@@ -196,6 +196,7 @@ internal fun BridgeProtocol.encodeToEditor(message: ToEditor): String = buildJso
         is ParityToEditor -> EditorParity.encode(this, message)
         is CommentToEditor -> CommentsBridge.encode(this, message)
         is DrawingToEditor -> DrawingBridge.encode(this, message)
+        is ComposerToEditor -> ComposerBridge.encode(this, message)
     }
 }.toString()
 
@@ -387,6 +388,7 @@ internal fun BridgeProtocol.decodeToEditorMessage(raw: String): ToEditor? {
         else -> EditorParity.decodeToEditor(value.string("type"), noteId, value)
             ?: CommentsBridge.decodeToEditor(value.string("type"), noteId, value)
             ?: DrawingBridge.decodeToEditor(value.string("type"), noteId, value)
+            ?: ComposerBridge.decodeToEditor(value.string("type"), noteId, value)
     }
 }
 

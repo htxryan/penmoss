@@ -866,6 +866,9 @@ importers:
       '@penmoss/plugin-tables':
         specifier: workspace:*
         version: link:../../plugins/tables
+      '@penmoss/plugin-templater':
+        specifier: workspace:*
+        version: link:../../plugins/templater
       '@y/y':
         specifier: 14.0.0-rc.29
         version: 14.0.0-rc.29
@@ -1040,6 +1043,22 @@ importers:
         version: 8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
 
   plugins/tables:
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.2
+        version: 24.19.2
+      vite:
+        specifier: 8.3.5
+        version: 8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+      vitest:
+        specifier: 5.0.5
+        version: 5.0.5(@types/node@24.19.2)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  plugins/templater:
+    dependencies:
+      '@penmoss/core':
+        specifier: workspace:*
+        version: link:../../packages/core
     devDependencies:
       '@types/node':
         specifier: 24.19.2

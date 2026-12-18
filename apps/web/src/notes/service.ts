@@ -156,6 +156,8 @@ export class Notes {
   private localApplied = 0;
   private focusTitleOf: string | null = null;
   private focusBodyOf: string | null = null;
+  /** Where the body asked for above puts its caret (PEN-363); null: at its start. */
+  private focusBodyAt: number | null = null;
   private stopped: (() => void) | null = null;
   /** The running pass of `fillLinks`, if any. */
   private linksFilling: Promise<void> | null = null;
@@ -1023,9 +1025,13 @@ export class Notes {
     note.close();
   }
 
-  /** Asks the note's body to take focus once it opens (the palette and switcher, T20). */
-  requestBodyFocus(id: string): void {
+  /**
+   * Asks the note's body to take focus once it opens (the palette and switcher, T20), at `at`
+   * when given (a template's `{{cursor}}`, PEN-363), else at its start.
+   */
+  requestBodyFocus(id: string, at: number | null = null): void {
     this.focusBodyOf = id;
+    this.focusBodyAt = at;
   }
 
   /** Whether the note's body should take focus when it opens (asked once). */
@@ -1033,6 +1039,13 @@ export class Notes {
     if (this.focusBodyOf !== id) return false;
     this.focusBodyOf = null;
     return true;
+  }
+
+  /** Where the body's caret goes as it takes focus (asked once, after `takeBodyFocus`). */
+  takeBodyCaret(): number | null {
+    const at = this.focusBodyAt;
+    this.focusBodyAt = null;
+    return at;
   }
 
   /** Whether the note was just created here, so its title field should take focus (asked once). */

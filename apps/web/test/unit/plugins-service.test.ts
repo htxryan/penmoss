@@ -84,6 +84,7 @@ describe('the plugin service', () => {
       'app.penmoss.icons',
       'app.penmoss.tables',
       'app.penmoss.outliner',
+      'app.penmoss.templater',
     ]);
   });
 });

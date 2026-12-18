@@ -34,6 +34,7 @@ import { models } from './commands/models';
 import { analytics } from './commands/analytics';
 import { base } from './commands/base';
 import { keys } from './commands/keys';
+import { merge, random, templates } from './commands/composer';
 import { page } from './commands/page';
 import { plugin } from './commands/plugin';
 import { recordRun, type RunSeen } from './analytics';
@@ -51,6 +52,9 @@ export const COMMANDS: readonly Command[] = [
   daily,
   ls,
   mv,
+  merge,
+  random,
+  templates,
   trash,
   restore,
   tag,

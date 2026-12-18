@@ -104,7 +104,7 @@ internal fun NotePanelHost(note: NoteScreenState, tab: PanelTab, openComments: I
     }
 }
 
-/** The panel's Backlinks tab (PEN-311 item 14; LK5, LK6): linked, then unlinked, mentions. */
+/** The panel's Links tab (PEN-311 item 14, PEN-373; LK5, LK6): its backlinks, then its Outgoing Links. */
 @Composable
 internal fun NoteBacklinksTab(note: NoteScreenState, onOpenNote: (String) -> Unit) {
     val backlinksUi by note.backlinks.ui.collectAsStateWithLifecycle()
@@ -112,6 +112,9 @@ internal fun NoteBacklinksTab(note: NoteScreenState, onOpenNote: (String) -> Uni
     val titles = remember(directory) { directory.associate { it.id to it.title.ifBlank { Items.UNTITLED } } }
     // Read again each time the tab shows, with the title as the phone has it (LK6).
     LaunchedEffect(Unit) { note.backlinks.load(note.editor.title) }
+    // The page sends Outgoing Links once the note shows, and again as it changes (PEN-373).
+    val outgoing by note.composer.outgoing.collectAsStateWithLifecycle()
+    LaunchedEffect(note.ready) { if (note.ready) note.composer.askOutgoing() }
     androidx.compose.foundation.lazy.LazyColumn(
         Modifier.fillMaxWidth().navigationBarsPadding().testTag("backlinksList"),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -120,6 +123,20 @@ internal fun NoteBacklinksTab(note: NoteScreenState, onOpenNote: (String) -> Uni
             note.closePanel()
             onOpenNote(id)
         }, System.currentTimeMillis())
+        // Outgoing Links (PEN-373): what this note links to, and the notes it names unlinked.
+        outgoingItems(
+            outgoing,
+            editable = note.editable,
+            onOpen = { id ->
+                note.closePanel()
+                onOpenNote(id)
+            },
+            onCreate = { title ->
+                note.closePanel()
+                note.composer.createLinked(title)
+            },
+            onLink = note.composer::linkMention,
+        )
     }
 }
 

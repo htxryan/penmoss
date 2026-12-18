@@ -5,6 +5,7 @@
  * at it. Enter pressed in the title before the body opens waits for it. A note holding node types
  * a later version wrote shows read-only, as text (A158).
  */
+import { templateRequest } from '../templates/template-request';
 import { editorPluginServices } from '../plugins/plugin-services';
 import {
   createCollabEditor,
@@ -224,7 +225,10 @@ export function useNoteEditor({
         // Not from a dialog opened while the note was being read (Search again, the palette):
         // what is typed there stays there.
         if (view.dom.ownerDocument.activeElement?.closest('[role="dialog"]')) return;
-        collab.editor.commands.setTextSelection(1);
+        const at = notes.takeBodyCaret();
+        collab.editor.commands.setTextSelection(
+          at !== null && at <= view.state.doc.content.size ? at : 1,
+        );
         focusPlacedCaret(view);
       });
       teardown = () => {
@@ -321,6 +325,10 @@ export function useNoteEditor({
               // Comment threads (T48): their passages, and the selection toolbar's Comment.
               comments: true,
               onEditSymbols: () => commands.run('app.symbols', { source: 'menu' }),
+              // The slash menu's Template… (PEN-363): the picker, then the template at the caret.
+              pickTemplate: () => templateRequest.set({ mode: 'insert', noteId: id }),
+              // The selection toolbar's Extract to New Note (PEN-373): the command's dialog.
+              extract: true,
               symbolShortcut: symbolShortcutOf((id) => commands.keysOf(id)),
               // Copy as Markdown of a whole note carries its frontmatter, like the source view (T15).
               clipboard: {

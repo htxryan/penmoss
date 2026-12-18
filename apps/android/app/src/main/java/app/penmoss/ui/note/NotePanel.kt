@@ -94,7 +94,8 @@ import kotlin.math.sin
 enum class PanelTab(val label: String, val icon: ImageVector, val tag: String) {
     METADATA("Metadata", SettingsIcons.Info, "panelMetadata"),
     // A tab of their own, out of Metadata (PEN-311 item 14).
-    BACKLINKS("Backlinks", EditorIcons.Link, "panelBacklinks"),
+    // Links (PEN-373): the backlinks and the Outgoing Links, as the Mac's tab.
+    BACKLINKS("Links", EditorIcons.Link, "panelBacklinks"),
     // The note's footnotes in number order (PEN-362).
     FOOTNOTES("Footnotes", EditorIcons.Footnote, "panelFootnotes"),
     COMMENTS("Comments", SettingsIcons.Comment, "panelComments"),

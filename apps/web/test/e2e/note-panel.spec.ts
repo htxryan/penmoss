@@ -68,7 +68,7 @@ test.describe('in a 1440 × 900 window', () => {
     await expect(tablist.getByRole('tab')).toHaveCount(6);
     for (const [id, name] of [
       ['info', 'Metadata'],
-      ['backlinks', 'Backlinks'],
+      ['backlinks', 'Links'],
       ['footnotes', 'Footnotes'],
       ['comments', 'Comments'],
       ['history', 'History'],
@@ -494,12 +494,12 @@ test('the Info panel: tags edited there, the description, details with the id, a
   // The frontmatter shown nowhere else, the id, is a row of Details (PEN-161).
   await expect(panel.getByTestId('info-id')).toHaveText(id);
   await expect(panel.getByTestId('ai-description')).toBeVisible();
-  // Backlinks have a tab of their own (PEN-311 item 14), with no second heading.
+  // Backlinks and Outgoing Links share the Links tab (PEN-311 item 14, PEN-373), a heading each.
   await expect(panel.getByTestId('backlinks')).toHaveCount(0);
   await page.getByTestId('note-tab-backlinks').click();
-  const backlinks = page.getByRole('complementary', { name: 'Backlinks' });
+  const backlinks = page.getByRole('complementary', { name: 'Links' });
   await expect(backlinks.getByTestId('backlinks')).toBeVisible();
-  await expect(backlinks.locator('.bl-heading')).toHaveCount(0);
+  await expect(backlinks.locator('.bl-heading')).toHaveText([/^Backlinks/, /^Outgoing Links/]);
   await expect(backlinks.getByRole('heading', { name: /^Linked Mentions/ })).toBeVisible();
   await page.getByTestId('note-tab-info').click();
 

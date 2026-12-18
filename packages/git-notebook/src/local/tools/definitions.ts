@@ -155,7 +155,7 @@ const ADVICE: Readonly<Record<string, string>> = {
   tag_exists:
     'Check with list_tags that merging the two tags is what the user wants, then call rename_tag again with merge: true.',
   setting_not_allowed:
-    "A git notebook keeps only its time zone, its daily and weekly templates, its badge, its AI Descriptions value, the icons on its notes, folders and tags, and its graph's view (timeZone, template.daily, template.weekly, badge.*, ai.description, icon.note.<id>, icon.folder.<id>, icon.tag.<name>, graph.view).",
+    "A git notebook keeps only its time zone, its daily and weekly templates, its Templates folder, its badge, its AI Descriptions value, the icons on its notes, folders and tags, and its graph's view (timeZone, template.daily, template.weekly, template.folder, badge.*, ai.description, icon.note.<id>, icon.folder.<id>, icon.tag.<name>, graph.view).",
   // The base tools' (PEN-272).
   is_base: 'That is a base: read it with read_base or query_base, change it with update_base.',
   is_item: "That is a plugin's item, such as a page: read and change it with its own tools.",
@@ -538,6 +538,12 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
             'Custom properties, each name to its value (text, a number, true or false, a date as YYYY-MM-DD, or a list of text), as frontmatter fields such as status or rating.',
         },
         folderId: { type: 'string', maxLength: 80, description: 'A folder id from list_folder.' },
+        template: {
+          type: 'string',
+          maxLength: 500,
+          description:
+            'Start from this template (an id or title from list_templates): its text filled in ({{title}}, {{date}}, {{time}} and the rest), tags and properties. markdown goes after its text; your title, tags and properties win. Without title, a template titled with placeholders names the note.',
+        },
         key: {
           type: 'string',
           maxLength: 32,
@@ -552,6 +558,15 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       }),
       write: true,
       annotations: { ...WRITE, title: 'Create a note' },
+    },
+    {
+      name: 'list_templates',
+      title: 'List templates',
+      description:
+        'The notebook’s templates: each note in its Templates folder (set in Settings → Templates) and the folders below it, with its id, title and subfolder. Pass one to create_note as template. folderId is null when no Templates folder is set.',
+      inputSchema: object({}),
+      write: false,
+      annotations: { ...READ, title: 'List templates' },
     },
     {
       name: 'append_to_note',
@@ -730,6 +745,38 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       ),
       write: true,
       annotations: { ...WRITE, title: 'Copy a note' },
+    },
+    {
+      name: 'merge_notes',
+      title: 'Merge notes',
+      description:
+        'Merge a note into another, as Merge into Note does in the app: its text goes at the end of into (or the start, with place: "start"), its tags and properties join (into’s own win), every link to it points at into, and it goes to Trash (restore_note brings it back, without undoing the merge). Both must be in the same notebook. Returns into’s id, its new baseVersion and how many notes were relinked.',
+      inputSchema: object(
+        {
+          id: { ...ID, description: 'The note to merge, which goes to Trash.' },
+          into: { ...ID, description: 'The note it goes into.' },
+          place: {
+            type: 'string',
+            enum: ['end', 'start'],
+            description: 'Where its text goes in into: end (default) or start.',
+          },
+        },
+        ['id', 'into'],
+      ),
+      write: true,
+      annotations: { ...WRITE, destructiveHint: true, title: 'Merge notes' },
+    },
+    {
+      name: 'random_note',
+      title: 'Pick a random note',
+      description:
+        'A note picked at random, as Open Random Note does in the app: from the whole notebook, or a folder and its subfolders (folderId), or the notes with a tag or one nested under it (tag). Returns its id, title and description (read it with read_note), or note: null when none matches.',
+      inputSchema: object({
+        folderId: { type: 'string', maxLength: 80, description: 'A folder id from list_folder.' },
+        tag: { type: 'string', maxLength: 200, description: 'A tag, without #.' },
+      }),
+      write: false,
+      annotations: { ...READ, idempotentHint: false, title: 'Pick a random note' },
     },
     {
       name: 'trash_note',
@@ -1014,9 +1061,9 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       name: 'get_settings',
       title: 'Get settings',
       description:
-        'This git notebook’s own settings: timeZone, template.daily and template.weekly (how its daily and weekly notes are made). A setting not listed has its default.',
+        'This git notebook’s own settings: timeZone, template.daily and template.weekly (how its daily and weekly notes are made) and template.folder (its Templates folder’s id). A setting not listed has its default.',
       several:
-        'Each notebook’s own settings (pass notebook for one): timeZone, template.daily and template.weekly (how its daily and weekly notes are made). A setting not listed has its default.',
+        'Each notebook’s own settings (pass notebook for one): timeZone, template.daily and template.weekly (how its daily and weekly notes are made) and template.folder (its Templates folder’s id). A setting not listed has its default.',
       inputSchema: object({}),
       write: false,
       annotations: { ...READ, title: 'Get settings' },
@@ -1025,11 +1072,11 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       name: 'set_settings',
       title: 'Change settings',
       description:
-        'Change this git notebook’s settings (timeZone, template.daily, template.weekly): set maps each key to its new value (null brings back the default). ' +
+        'Change this git notebook’s settings (timeZone, template.daily, template.weekly, template.folder): set maps each key to its new value (null brings back the default). ' +
         'An icon on a note, folder or tag is icon.note.<id>, icon.folder.<id> or icon.tag.<name>: lucide:<name> (a Lucide icon) or one character; null removes it. ' +
         'Pass base, the values get_settings gave you (null for unset), to be refused with setting_changed if one changed since; without base, the current values are used.',
       several:
-        'Change the settings of the notebook you pass (timeZone, template.daily, template.weekly): set maps each key to its new value (null brings back the default). ' +
+        'Change the settings of the notebook you pass (timeZone, template.daily, template.weekly, template.folder): set maps each key to its new value (null brings back the default). ' +
         'An icon on a note, folder or tag is icon.note.<id>, icon.folder.<id> or icon.tag.<name>: lucide:<name> (a Lucide icon) or one character; null removes it. ' +
         'Pass base, the values get_settings gave you (null for unset), to be refused with setting_changed if one changed since; without base, the current values are used.',
       inputSchema: object(

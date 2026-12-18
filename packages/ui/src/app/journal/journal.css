@@ -222,6 +222,11 @@
   width: 13rem;
 }
 
+/* A segmented choice (Extract's Leave Behind, Merge's Put It At): its options' width, never stretched. */
+.settings-field > .seg {
+  justify-self: start;
+}
+
 .template-input {
   width: 100%;
   height: auto;

@@ -2,6 +2,7 @@
 
 import { type Props } from '@penmoss/core/analytics';
 import { type CommentFromEditor } from './comments-protocol';
+import { type ComposerFromEditor } from './composer-protocol';
 import {
   type BlockEntry,
   type BlockPurpose,
@@ -499,4 +500,6 @@ export type FromEditor =
       readonly request?: string;
     }
   /** Comment threads (T48): `comments-protocol.ts`. */
-  | CommentFromEditor;
+  | CommentFromEditor
+  /** Templates and Note Composer (PEN-363, PEN-373): `composer-protocol.ts`. */
+  | ComposerFromEditor;

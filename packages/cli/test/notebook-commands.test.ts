@@ -198,6 +198,61 @@ describe('penmoss notebook', () => {
     expect((await cli(['ls', '--notebook', 'nope'])).code).toBe(4);
   });
 
+  it('lists templates, makes a note from one, merges notes and picks a random one (PEN-363, PEN-373)', async () => {
+    const cli = machine('t');
+    await cli(['notebook', 'add', remote('templates'), '--name', 'nb']);
+    const nb = ['--notebook', 'nb', '--no-sync'];
+    expect((await cli(['templates', ...nb])).stdout).toContain('No Templates folder yet');
+    const folder = (await cli(['mkdir', 'Templates', ...nb, '--json'])).json()['id'] as string;
+    expect((await cli(['settings', 'template.folder', folder, ...nb])).code).toBe(0);
+    const tmpl = await cli([
+      'new',
+      'Meeting',
+      '--text',
+      '# {{title}}\n\nAgenda',
+      '--folder',
+      'Templates',
+      '--tag',
+      'meeting',
+      ...nb,
+    ]);
+    expect(tmpl.code, tmpl.stderr).toBe(0);
+    const listed = await cli(['templates', ...nb, '--json']);
+    expect(listed.json()).toMatchObject({ folderId: folder, templates: [{ title: 'Meeting' }] });
+
+    const made = await cli([
+      'new',
+      'Standup',
+      '--template',
+      'meeting',
+      '--text',
+      'Notes.',
+      ...nb,
+      '--json',
+    ]);
+    expect(made.code, made.stderr).toBe(0);
+    expect(made.json()).toMatchObject({ title: 'Standup', created: true });
+    const standup = await cli(['cat', 'Standup', '--body', ...nb]);
+    expect(standup.stdout).toBe('# Standup\n\nAgenda\n\nNotes.\n');
+    const missing = await cli(['new', '--template', 'Nope', ...nb]);
+    expect(missing.code).toBe(4);
+
+    expect((await cli(['new', 'Old', '--text', 'Older text.', '--tag', 'idea', ...nb])).code).toBe(
+      0,
+    );
+    const merged = await cli(['merge', 'Old', 'Standup', '--start', ...nb]);
+    expect(merged.code, merged.stderr).toBe(0);
+    expect(merged.stdout).toContain('Merged');
+    expect((await cli(['cat', 'Standup', '--body', ...nb])).stdout).toBe(
+      'Older text.\n\n# Standup\n\nAgenda\n\nNotes.\n',
+    );
+    expect((await cli(['cat', 'Old', ...nb])).code).toBe(4);
+
+    const picked = await cli(['random', '--tag', 'idea', ...nb, '--json']);
+    expect(picked.json()).toMatchObject({ title: 'Standup' });
+    expect((await cli(['random', '--tag', 'none', ...nb])).stdout).toBe('No note matches.\n');
+  });
+
   it('imports an Obsidian vault and its bases, then only what is new (PEN-208, PEN-273)', async () => {
     const cli = machine('m');
     const url = remote('vault');
@@ -569,7 +624,7 @@ describe('penmoss mcp, every notebook (PEN-151)', () => {
     expect(instructions).toContain('served together: Personal');
     expect(instructions).toContain('Work');
     expect(instructions).not.toContain('Diary');
-    expect(list!.result.tools).toHaveLength(68);
+    expect(list!.result.tools).toHaveLength(71);
     // Penmoss's own plugins' tools (PEN-296 T5, PEN-342 T6): Pages' kind and Excalidraw's block.
     expect((list!.result.tools as { name: string }[]).map((tool) => tool.name)).toEqual(
       expect.arrayContaining([
@@ -762,7 +817,7 @@ describe('penmoss mcp --notebook', () => {
       .split('\n')
       .map((line) => JSON.parse(line) as McpReply);
     expect(replies.map((reply) => reply.id)).toEqual([1, 2, 3, 4, 5]);
-    expect(replies[1]!.result.tools).toHaveLength(68);
+    expect(replies[1]!.result.tools).toHaveLength(71);
     expect(replies[2]!.result.structuredContent).toMatchObject({ created: true, changed: true });
     expect(replies[3]!.result.structuredContent?.results?.[0]?.title).toBe('From the agent');
     expect(replies[4]!.result.isError).toBe(true);
@@ -986,7 +1041,7 @@ describe('penmoss mcp --notebook', () => {
       },
     ]);
     const tools = messages.find((m) => m['id'] === 2) as unknown as McpReply;
-    expect(tools.result.tools).toHaveLength(68);
+    expect(tools.result.tools).toHaveLength(71);
 
     // Read by Claude in a new run: seen, pushed at once (no detach, nothing left).
     const read = await cli(['mcp', '--notebook', 'nb', '--channel', '--name', 'laptop:/garden'], {

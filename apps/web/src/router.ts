@@ -45,6 +45,8 @@ export const SETTINGS_SECTIONS = [
   'symbols',
   // Writing.
   'journal',
+  // PEN-363: each notebook's Templates folder.
+  'templates',
   'quick-capture',
   'shortcuts',
   // AI Descriptions (PEN-161): a short description of each note, for agents.

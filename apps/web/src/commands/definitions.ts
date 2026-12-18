@@ -99,6 +99,8 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   global('app.home', 'Close the Note', 'Navigation'),
   // PEN-372: the Homepage, this device's chosen note (Settings → Note → On Launch). No keys.
   global('app.homepage', 'Go to Homepage', 'Navigation'),
+  // PEN-373: a note at random from the open note's notebook. No default keys, as in Obsidian.
+  global('note.random', 'Open Random Note', 'Navigation'),
   // T41 (A508): the sidebar down to an icon rail. Mod+\\, as Notion's sidebar key.
   global('app.toggleSidebar', 'Collapse or Expand the Sidebar', 'Navigation', ['Mod+\\']),
   // T17. Around the open note when there is one.
@@ -110,6 +112,14 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   global('base.new', 'New Base', 'Note'),
   // PEN-297: a page (Pages, a plugin shipped with the app) in the folder New Note would use.
   global('page.new', 'New Page…', 'Note'),
+  // PEN-363: a note from a template of the notebook's Templates folder, in that folder; and a
+  // template put in at the caret of the open note. No default keys.
+  global('note.newFromTemplate', 'New Note from Template…', 'Note'),
+  global('note.insertTemplate', 'Insert Template…', 'Note'),
+  // PEN-373, Note Composer: the selection (or the heading's section) to a note of its own, and the
+  // open note into another. No default keys.
+  global('note.extract', 'Extract to New Note…', 'Note'),
+  global('note.merge', 'Merge into Note…', 'Note'),
   // T30. To today's note under ## Captures, or a new note in Inbox. The Mac app also has a
   // system-wide hotkey for its capture window (A226).
   global('app.capture', 'Quick Capture…', 'Note', ['Mod+Shift+K']),
@@ -141,9 +151,10 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   global('note.backlinks', 'Show or Hide the Note’s Metadata', 'Note', [
     applePlatformOr('Mod+Alt+Shift+I', 'Alt+Shift+I'),
   ]),
-  // PEN-311 item 14: Backlinks, a tab of their own beside Metadata. No default keys.
-  global('note.backlinksPanel', 'Show or Hide the Note’s Backlinks', 'Navigation'),
-  // PEN-362: the note's footnotes, a tab after Backlinks. No default keys.
+  // PEN-311 item 14: Backlinks, a tab of their own beside Metadata; Links since PEN-373, with
+  // Outgoing Links under them. The id is kept, so bindings made for it still work. No default keys.
+  global('note.backlinksPanel', 'Show or Hide the Note’s Links', 'Navigation'),
+  // PEN-362: the note's footnotes, a tab after Links. No default keys.
   global('note.footnotesPanel', 'Show or Hide the Note’s Footnotes', 'Navigation'),
   // T48 (A770): the note's comment threads, beside the note where the Info panel goes. ⌘⌥⇧A,
   // as Google Docs' discussion threads (A951: ⌘⌥⇧C is Copy as Rich Text's in the note's body);
@@ -203,6 +214,8 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   global('journal.week', 'The Week of This Daily Note', 'Daily notes'),
   global('journal.calendar', 'Show the Calendar', 'Daily notes'),
   global('journal.settings', 'Time Zone and Templates', 'Daily notes'),
+  // PEN-363: Settings → Templates, the notebooks' Templates folders. No default keys.
+  global('app.templates', 'Templates Settings', 'General'),
   global('note.addTag', 'Add a Tag to This Note', 'Tags'),
   global('folder.new', 'New Folder', 'Folders', [
     applePlatformOr('Mod+Alt+Shift+N', 'Alt+Shift+N'),

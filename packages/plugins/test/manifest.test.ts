@@ -142,8 +142,43 @@ describe('penmoss-plugin.json', () => {
 
   it('refuses a plugin that adds nothing', () => {
     expect(problems({ ...minimal, kinds: [] })).toEqual([
-      '(manifest): adds nothing: give it kinds, commands, panels, tools, blocks, suggesters, actions, decorations or base layouts',
+      '(manifest): adds nothing: give it kinds, commands, panels, tools, blocks, suggesters, actions, decorations, templates or base layouts',
     ]);
+  });
+
+  // PEN-363: a plugin that fills templates, chooses folder templates, or both.
+  describe('templates', () => {
+    const templater = {
+      ...minimal,
+      api: 2,
+      kinds: [],
+      service: 'service.html',
+      templates: { fill: true, folders: true },
+    };
+
+    it('reads what it does with templates', () => {
+      const result = parseManifest(templater);
+      expect(result.ok && result.manifest.templates).toEqual({ fill: true, folders: true });
+      const fill = parseManifest({ ...templater, templates: { fill: true } });
+      expect(fill.ok && fill.manifest.templates).toEqual({ fill: true, folders: false });
+    });
+
+    it('refuses nothing turned on, unknown keys, non-booleans and no service', () => {
+      expect(problems({ ...templater, templates: {} })).toEqual([
+        'templates: must turn on fill, folders or both',
+      ]);
+      expect(problems({ ...templater, templates: { fill: true, cursor: true } })).toEqual([
+        'templates: has no cursor',
+      ]);
+      expect(problems({ ...templater, templates: { fill: 'yes' } })).toContain(
+        'templates.fill: must be true or false',
+      );
+      const noService: Record<string, unknown> = { ...templater };
+      delete noService['service'];
+      expect(problems(noService)).toEqual([
+        'service: is needed for suggesters, actions and templates: the file that answers them',
+      ]);
+    });
   });
 
   // PEN-376: layouts for bases, with their options drawn by the app.

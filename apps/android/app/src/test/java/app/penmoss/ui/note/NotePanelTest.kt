@@ -57,7 +57,7 @@ class NotePanelTest {
     /** The tabs' names are the Mac's (`apps/web/src/notes/panel-tabs.ts`, PEN-10): History, not Version History. */
     @Test
     fun theTabsAreNamedAsTheMacNamesThem() {
-        assertEquals(listOf("Metadata", "Backlinks", "Footnotes", "Comments", "History", "Local Graph"), PanelTab.entries.map { it.label })
+        assertEquals(listOf("Metadata", "Links", "Footnotes", "Comments", "History", "Local Graph"), PanelTab.entries.map { it.label })
     }
 
     /** PEN-362: the Footnotes tab's rows say what the Mac's say. */

@@ -16,6 +16,7 @@ async function createKey(args: Args): Promise<{ key: string; ttlMs: number | nul
     // Only when given, so a key made before properties (PEN-208) stays the same.
     ...(args['properties'] !== undefined ? [args['properties']] : []),
     ...(args['key'] !== undefined ? [{ key: args['key'] }] : []),
+    ...(args['template'] !== undefined ? [{ template: args['template'] }] : []),
   ]);
   const hex = (await sha256HexText(canonical)).slice(0, 32);
   return { key: `mcp-auto:${hex}`, ttlMs: CREATE_RETRY_WINDOW_MS };
@@ -24,19 +25,36 @@ async function createKey(args: Args): Promise<{ key: string; ttlMs: number | nul
 export const WRITING_HANDLERS: Readonly<Record<string, Handler>> = {
   create_note: async (notebook, args) => {
     const { key, ttlMs } = await createKey(args);
-    const made = notebook.create(
-      {
-        title: args['title'] as string | undefined,
-        ...(args['key'] !== undefined ? { key: args['key'] as string | null } : {}),
-        markdown: (args['markdown'] as string | undefined) ?? '',
-        tags: (args['tags'] as string[] | undefined) ?? [],
-        folderId: (args['folderId'] as string | undefined) ?? null,
-        properties: args['properties'] as Record<string, unknown> | undefined,
-      },
-      key,
-      ttlMs,
-    );
+    const input = {
+      title: args['title'] as string | undefined,
+      ...(args['key'] !== undefined ? { key: args['key'] as string | null } : {}),
+      markdown: (args['markdown'] as string | undefined) ?? '',
+      tags: (args['tags'] as string[] | undefined) ?? [],
+      folderId: (args['folderId'] as string | undefined) ?? null,
+      properties: args['properties'] as Record<string, unknown> | undefined,
+    };
+    // From a template (PEN-363): filled, its tags and properties added.
+    if (typeof args['template'] === 'string') {
+      const made = notebook.createFromTemplate(args['template'], input, key, ttlMs);
+      return {
+        data: {
+          ...edited(made.reply).data,
+          created: made.status === 201,
+          templateId: made.template,
+        },
+      };
+    }
+    const made = notebook.create(input, key, ttlMs);
     return { data: { ...edited(made.reply).data, created: made.status === 201 } };
+  },
+  merge_notes: (notebook, args) => {
+    const into = notebook.noteIdOf(args['into'] as string);
+    const merged = notebook.mergeNotes(
+      args['id'] as string,
+      into,
+      args['place'] === 'start' ? 'start' : 'end',
+    );
+    return { data: { ...merged, shortId: notebook.refNamer()(merged.id) } };
   },
   set_note_key: (notebook, args) => ({
     data: notebook.setNoteKey(args['id'] as string, {

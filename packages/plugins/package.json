@@ -39,6 +39,7 @@
     "@penmoss/plugin-pages": "workspace:*",
     "@penmoss/plugin-runner": "workspace:*",
     "@penmoss/plugin-tables": "workspace:*",
+    "@penmoss/plugin-templater": "workspace:*",
     "@y/y": "14.0.0-rc.29",
     "quickjs-emscripten-core": "0.32.0"
   }

@@ -48,6 +48,7 @@ import app.penmoss.editor.LinkedBases
 import app.penmoss.editor.LinkedNotes
 import app.penmoss.editor.NewNoteRequest
 import app.penmoss.editor.NoteClipboard
+import app.penmoss.editor.NoteComposer
 import app.penmoss.editor.NoteCounts
 import app.penmoss.editor.NoteEditorController
 import app.penmoss.editor.PeriodicNoteRequest
@@ -108,6 +109,8 @@ internal class NoteScreenState(
     val services: EditorPageServices,
     val linked: LinkedNotes,
     val linkedBases: LinkedBases,
+    /** Templates and Note Composer (PEN-363, PEN-373): the page's questions, Extract and Outgoing Links. */
+    val composer: NoteComposer,
     /** The notes linking here, offline from Room and then the index (LK5): the Info tab's list. */
     val backlinks: BacklinksModel,
     /** The note's WebView, once made. */
@@ -349,6 +352,55 @@ internal class NoteScreenState(
 
     /** Set as Homepage (PEN-372): this note is what On Launch's Homepage opens, on this phone. */
     fun setHomepage() = controller.notify(app.penmoss.git.setAsHomepage(context, graph.localId, noteId))
+
+    /** Insert Template…'s picker (PEN-363), from the ⋮ menu or the + sheet's Template…, while open. */
+    var pickingTemplate by mutableStateOf(false)
+
+    /** Puts [templateId] in at the caret: the page fills it, asking a plugin's questions first. */
+    fun insertTemplate(templateId: String) {
+        pickingTemplate = false
+        focusPage()
+        composer.insertTemplate(templateId, fresh = false)
+    }
+
+    /** Merge into Note… (PEN-373): its note picker, then the note chosen, while each shows. */
+    var mergePicking by mutableStateOf(false)
+    var mergeInto by mutableStateOf<Pair<String, String>?>(null)
+    var merging by mutableStateOf(false)
+
+    /**
+     * Merges this note into the one chosen, at its end or ([start]) its start: this phone's edits
+     * to both are sent first, the notebook's engine merges them and moves this one to Trash, and
+     * once a pass brings that here the merged note opens in place of this one.
+     */
+    fun merge(start: Boolean, leave: () -> Unit, open: (String) -> Unit) {
+        val (into, _) = mergeInto ?: return
+        merging = true
+        // Outlives the screen: a merge the person asked for.
+        graph.device.launchReporting(Dispatchers.Main.immediate) {
+            val merged = try {
+                controller.flushAndWait()
+                graph.sync.syncNote(noteId)
+                graph.sync.syncNote(into)
+                graph.api.mergeNotes(noteId, into, start)
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                merging = false
+                mergeInto = null
+                controller.notify("Couldn’t merge: ${error.message?.trimEnd('.') ?: "the notebook didn’t answer"}.")
+                return@launchReporting
+            }
+            controller.close()
+            graph.sync.syncNow()
+            merging = false
+            mergeInto = null
+            leave()
+            open(merged.id)
+        }
+    }
+
+    /** Extract to New Note… (PEN-373): the page says what it would take, then the dialog shows. */
+    fun startExtract() = composer.askExtract()
 }
 
 /**
@@ -441,6 +493,10 @@ internal fun rememberNoteScreenState(
     val linked = remember(noteId) { LinkedNotes(graph.store, graph.sync, graph.device.scope, channel::send) }
     /** The bases the note shows: `![[Name.base]]` and ```base blocks (PEN-375). */
     val linkedBases = remember(noteId) { LinkedBases(graph.store, { graph.api }, graph.device.scope, noteId, channel::send) }
+    /** Templates and Note Composer (PEN-363, PEN-373), on the notebook's process scope as the controller is. */
+    val composer = remember(noteId) {
+        NoteComposer(noteId, graph.store, graph.sync, { graph.api }, graph.device.scope, channel::send, controller::notify)
+    }
     val copies = remember(noteId) { MutableSharedFlow<Pair<PageNote, Boolean>>(extraBufferCapacity = 4) }
     val ownCopy = remember(noteId) { mutableStateOf<PageNote?>(null) }
     val services = remember(noteId) {
@@ -474,6 +530,7 @@ internal fun rememberNoteScreenState(
             services.stop()
             linked.stop()
             linkedBases.stop()
+            composer.stop()
             // The page's last edits are stored before the WebView goes (NoteEditorController.close):
             // outlives the screen, which is going.
             graph.device.launchReporting(Dispatchers.Main.immediate) {
@@ -589,6 +646,24 @@ internal fun rememberNoteScreenState(
         view.requestFocus()
         view.context.getSystemService(InputMethodManager::class.java)?.showSoftInput(view, 0)
     }
+    // A note from a template (PEN-363): filled in once made; a plain new note may get its folder's
+    // template, as a plugin that chooses folder templates (Templater) answers.
+    var templateStarted by rememberSaveable(noteId) { mutableStateOf(false) }
+    LaunchedEffect(state.phase) {
+        val asked = create ?: return@LaunchedEffect
+        if (templateStarted || state.phase != EditorUiState.Phase.READY || state.readOnly) return@LaunchedEffect
+        templateStarted = true
+        val template = asked.templateId
+        if (template != null) {
+            composer.insertTemplate(template, fresh = true)
+            return@LaunchedEffect
+        }
+        graph.device.scope.launch {
+            val listed = runCatching { graph.api.templates() }.getOrNull() ?: return@launch
+            val folder = app.penmoss.ui.bases.folderPathOf(folders.value, asked.folderId).orEmpty()
+            composer.folderTemplate(folder, listed.templates)
+        }
+    }
     // Rename from a list (T40 P4, NT10): the caret goes in the title once the note is open.
     var titleFocused by rememberSaveable(noteId) { mutableStateOf(false) }
     LaunchedEffect(state.phase, focusTitle) {
@@ -649,6 +724,7 @@ internal fun rememberNoteScreenState(
             services = services,
             linked = linked,
             linkedBases = linkedBases,
+            composer = composer,
             backlinks = backlinks,
             holder = holder,
             snackbar = snackbar,

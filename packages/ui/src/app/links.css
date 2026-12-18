@@ -488,6 +488,26 @@ button.pm-key-chip:focus-visible {
   margin-top: 0;
 }
 
+/* The Links panel's two halves (PEN-373): Backlinks, then Outgoing Links. */
+.bl-section {
+  margin-top: 1.25rem;
+}
+
+.bl-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.bl-row > .bl-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.bl-missing {
+  color: var(--pm-muted);
+}
+
 .bl-note {
   margin: 0 0 0.5rem;
   color: var(--pm-muted);
