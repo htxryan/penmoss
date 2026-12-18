@@ -21,7 +21,6 @@ import { settingId } from '../pages/settings-index';
 import { Segmented } from '../shell/Segmented';
 import { GuidedNewBaseSetting } from '../bases/GuidedNewBaseSetting';
 import { OnLaunchSettings } from '../shell/OnLaunchSetting';
-import { LinkPreviewSettings } from './link-preview/LinkPreviewSetting';
 
 /**
  * Settings → Note (PEN-146, the other half of Display, with Note Width and Note Panel from
@@ -54,8 +53,6 @@ export function NoteSettings() {
             </div>
 
             <OnLaunchSettings id={id} />
-
-            <LinkPreviewSettings id={id} />
 
             <GroupHead id={`${id}-bar`} scope>
               Title Bar Buttons

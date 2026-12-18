@@ -2,9 +2,9 @@ import { expect, test, type Page } from './fixtures';
 import { DOC_END } from './keys';
 import { body, collectErrors, holdForProof, newNote, ULID } from './support/app';
 
-// PEN-369: resting on a link shows its note beside it, read-only, with Open; ⌘ shows it at
-// once; Escape and moving away close it; a footnote reference shows its footnote; Settings →
-// Note → Preview Links on Hover turns it off.
+// PEN-369: ⌘ (Ctrl elsewhere) held over a link shows its note beside it, read-only, with Open;
+// a rest alone shows nothing; Escape and moving away close it; a footnote reference shows its
+// footnote.
 
 const SHOTS = process.env['PENMOSS_EVIDENCE'];
 const TAG = `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -18,7 +18,7 @@ async function linkTo(page: Page, title: string) {
   await expect(menu).toBeHidden();
 }
 
-test('PEN-369: a link’s note on hover, ⌘ at once, Escape, Open, footnotes and the setting', async ({
+test('PEN-369: a link’s note with ⌘ held, never on a rest alone; Escape, Open and footnotes', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -35,11 +35,15 @@ test('PEN-369: a link’s note on hover, ⌘ at once, Escape, Open, footnotes an
   const link = body(page).locator('a.pm-wikilink').first();
   await expect(link).toHaveText(target);
 
-  // A rest of half a second shows the note, beside the link and never over it.
+  // A rest alone shows nothing; ⌘ pressed on the link shows the note, beside it, never over it.
   const preview = page.getByTestId('link-preview');
   await page.mouse.move(10, 10);
   await link.hover();
+  await page.waitForTimeout(900);
+  await expect(preview).toHaveCount(0);
+  await page.keyboard.down('ControlOrMeta');
   await expect(preview).toBeVisible();
+  await page.keyboard.up('ControlOrMeta');
   await expect(page.getByTestId('link-preview-title')).toHaveText(target);
   await expect(page.getByTestId('link-preview-body')).toContainText('Tomatoes in the north bed.');
   await expect(page.getByTestId('link-preview-body')).toContainText('Beans by the fence.');
@@ -58,7 +62,7 @@ test('PEN-369: a link’s note on hover, ⌘ at once, Escape, Open, footnotes an
   await page.keyboard.press('Escape');
   await expect(preview).toBeHidden();
 
-  // Away, it goes; ⌘ held shows it at once.
+  // Away, it goes; ⌘ held as the pointer comes shows it at once.
   await page.mouse.move(10, 10);
   await page.keyboard.down('ControlOrMeta');
   await link.hover();
@@ -68,7 +72,9 @@ test('PEN-369: a link’s note on hover, ⌘ at once, Escape, Open, footnotes an
   await expect(preview).toBeHidden();
 
   // Open opens the note.
+  await page.keyboard.down('ControlOrMeta');
   await link.hover();
+  await page.keyboard.up('ControlOrMeta');
   await page.getByTestId('link-preview-open').click();
   await expect(page).toHaveURL(new RegExp(`/notes/${targetId}`));
   await expect(preview).toBeHidden();
@@ -83,25 +89,15 @@ test('PEN-369: a link’s note on hover, ⌘ at once, Escape, Open, footnotes an
   await page.keyboard.type('Twice a week.');
   const reference = body(page).locator('sup.pm-footnote-ref').first();
   await page.mouse.move(10, 10);
+  await page.keyboard.down('ControlOrMeta');
   await reference.hover();
   await expect(preview).toBeVisible();
+  await page.keyboard.up('ControlOrMeta');
   await expect(page.getByTestId('link-preview-title')).toHaveText('Footnote 1');
   await expect(preview).toContainText('Twice a week.');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/link-preview-footnote.png` });
   await page.mouse.move(10, 10);
   await expect(preview).toBeHidden();
 
-  // Off in Settings → Note, nothing shows.
-  const plan = page.url();
-  await page.goto('/settings/note');
-  const setting = page.getByTestId('link-preview-switch');
-  await expect(setting).toBeChecked();
-  await setting.click();
-  await expect(setting).not.toBeChecked();
-  await page.goto(plan);
-  await expect(link).toBeVisible();
-  await link.hover();
-  await page.waitForTimeout(900);
-  await expect(preview).toHaveCount(0);
   expect(errors).toEqual([]);
 });

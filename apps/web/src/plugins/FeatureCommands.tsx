@@ -35,6 +35,17 @@ export function FeatureCommands() {
     () => onIn(journal) + '|' + onIn(noteNotebook || journal),
     () => '|',
   );
+  // Once the Primary Notebook's settings are read: Dad Jokes stays off where jokes were off.
+  useEffect(() => {
+    if (!journal) return;
+    const workspace = sources?.getState().journal?.workspace;
+    if (!workspace) return;
+    const check = () => {
+      if (workspace.getState().loaded) plugins.keepJokesOff(journal, workspace.settings());
+    };
+    check();
+    return workspace.subscribe(check);
+  }, [sources, journal]);
   useEffect(() => {
     const [app = '', note = ''] = on.split('|');
     const isOn = (feature: PluginFeature) =>

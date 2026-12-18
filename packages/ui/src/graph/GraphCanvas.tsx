@@ -27,6 +27,7 @@ import {
 } from './renderer';
 import { readTheme, watchTheme } from './theme';
 import { clampZoom } from './view';
+import { DEFAULT_GRAPH_TUNING, type GraphTuning } from '@penmoss/core/graph-tuning';
 
 export interface GraphCanvasProps {
   readonly data: GraphData;
@@ -38,6 +39,8 @@ export interface GraphCanvasProps {
   readonly groupName?: (group: string | null) => string | null;
   readonly onOpen: (id: string, newTab: boolean) => void;
   readonly label: string;
+  /** The display and force sliders (PEN-379); Penmoss's own when absent. */
+  readonly tuning?: GraphTuning;
 }
 
 /** What tests and the perf harness read from the canvas element (`penmossGraph`). */
@@ -62,7 +65,15 @@ type Drag =
   | { kind: 'pan'; startX: number; startY: number; origin: Transform; moved: boolean }
   | { kind: 'node'; node: LayoutNode; startX: number; startY: number; moved: boolean };
 
-export function GraphCanvas({ data, groups, centre, groupName, onOpen, label }: GraphCanvasProps) {
+export function GraphCanvas({
+  data,
+  groups,
+  centre,
+  groupName,
+  onOpen,
+  label,
+  tuning = DEFAULT_GRAPH_TUNING,
+}: GraphCanvasProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   /** Where the hovered note is drawn, marked for the app's hover preview (PEN-369). */
@@ -85,8 +96,8 @@ export function GraphCanvas({ data, groups, centre, groupName, onOpen, label }: 
     schedule: () => {},
     typed: { text: '', at: 0 },
   });
-  const latest = useRef({ onOpen, groups, centre, groupName });
-  latest.current = { onOpen, groups, centre, groupName };
+  const latest = useRef({ onOpen, groups, centre, groupName, tuning });
+  latest.current = { onOpen, groups, centre, groupName, tuning };
 
   // The frame loop, the theme and the canvas size: once per mount.
   useEffect(() => {
@@ -117,6 +128,7 @@ export function GraphCanvas({ data, groups, centre, groupName, onOpen, label }: 
         focused: focused(),
         centre: latest.current.centre,
         neighbours: neighbours(),
+        display: latest.current.tuning,
       });
     };
     const frame = () => {
@@ -198,7 +210,14 @@ export function GraphCanvas({ data, groups, centre, groupName, onOpen, label }: 
     };
   }, []);
 
-  // A new layout whenever the shown graph changes, starting from the old positions.
+  const forces = [
+    tuning.nodeSize,
+    tuning.centreForce,
+    tuning.repelForce,
+    tuning.linkForce,
+    tuning.linkDistance,
+  ].join(' ');
+  // A new layout whenever the shown graph or a force changes, starting from the old positions.
   useEffect(() => {
     const state = view.current;
     const previous = new Map(
@@ -206,7 +225,9 @@ export function GraphCanvas({ data, groups, centre, groupName, onOpen, label }: 
     );
     state.layout?.stop();
     // Big graphs move into place in a worker (A1794): each new position asks for a frame.
-    const layout = openLayout(data, centre, previous, () => state.schedule());
+    const layout = openLayout(data, centre, previous, () => state.schedule(), {
+      tuning: latest.current.tuning,
+    });
     state.layout = layout;
     const byId = new Map(layout.nodes.map((node) => [node.node.id, node]));
     state.hovered = null;
@@ -217,7 +238,13 @@ export function GraphCanvas({ data, groups, centre, groupName, onOpen, label }: 
     }
     state.draw();
     state.schedule();
-  }, [data, centre]);
+    // `forces` stands for the sliders the layout reads; the others only redraw (below).
+  }, [data, centre, forces]);
+
+  // A Display slider moved: drawn again, where the nodes are.
+  useEffect(() => {
+    view.current.draw();
+  }, [tuning.linkThickness, tuning.textFade]);
 
   function zoomAt(px: number, py: number, factor: number) {
     const state = view.current;

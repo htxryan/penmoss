@@ -1,7 +1,7 @@
 /**
- * Settings → Plugins (PEN-296 T2, A1810): each notebook's plugins on this device. Pages ships
- * with the app and is on until turned off; a plugin in the notebook's `.penmoss/plugins/` is off
- * until turned on, which names what it adds and may reach first. Remove… takes a notebook plugin's
+ * Settings → Plugins (PEN-296 T2, A1810): each notebook's plugins on this device. Every plugin,
+ * shipped with the app or in the notebook's `.penmoss/plugins/`, is off until turned on, which
+ * names what it adds and may reach first; a plugin's own settings are the notebook's. Remove… takes a notebook plugin's
  * folder out of the notebook, on every device. `/settings/plugins/<notebook id>` shows that
  * notebook alone.
  */
@@ -15,6 +15,7 @@ import {
   type PluginOrigin,
   type RegisteredPlugin,
 } from '@penmoss/plugins';
+import { pluginSettingKey } from '@penmoss/core/settings';
 import { Icon } from '@penmoss/ui/icons';
 import { Select } from '@penmoss/ui/controls/Select';
 import { Fragment, useId, useState, useSyncExternalStore } from 'react';
@@ -27,7 +28,7 @@ import { useAllSources, useGitInfo } from '../sources/hooks';
 import type { GitSource } from '../sources/git-source';
 import { desktop } from '../desktop/bridge';
 import { InstallFromGitHub, type InstallStart } from './InstallFromGitHub';
-import { pluginSettings } from './plugin-services';
+import { pluginValues, setPluginValue } from './plugin-services';
 import { plugins } from './service';
 import { setSamePlugins, useSamePluginsChoice } from './same-plugins';
 import { TurnOnDialog } from './TurnOnDialog';
@@ -191,7 +192,7 @@ function NotebookPlugins({
                   : null
               }
             />
-            {plugin.status === 'on' ? <PluginSettingRows plugin={plugin} /> : null}
+            {plugin.status === 'on' ? <PluginSettingRows source={source} plugin={plugin} /> : null}
           </Fragment>
         ))}
         {registry.broken.map((broken) => (
@@ -406,13 +407,22 @@ function PluginRow({
 }
 
 /**
- * A plugin's own settings (API 2), under it while it's on: this device's choices (A1810), which
- * the plugin reads when it next answers.
+ * A plugin's own settings (API 2), under it while it's on: the notebook's choices, the same on
+ * every device of it, which the plugin reads when it next answers.
  */
-function PluginSettingRows({ plugin }: { readonly plugin: RegisteredPlugin }) {
+function PluginSettingRows({
+  source,
+  plugin,
+}: {
+  readonly source: GitSource;
+  readonly plugin: RegisteredPlugin;
+}) {
   const id = useId();
-  useSyncExternalStore(pluginSettings.subscribe, pluginSettings.all);
-  const values = pluginSettings.valuesOf(plugin);
+  useSyncExternalStore(
+    source.workspace.subscribe,
+    () => source.workspace.settings()[pluginSettingKey(plugin.id)],
+  );
+  const values = pluginValues(source, plugin);
   return plugin.manifest.settings.map((setting) => {
     const control = `${id}-${setting.id}`;
     const value = values[setting.id];
@@ -425,21 +435,20 @@ function PluginSettingRows({ plugin }: { readonly plugin: RegisteredPlugin }) {
         label={<span data-user-text="">{setting.title}</span>}
         labelFor={control}
         help={setting.help ? <span data-user-text="">{setting.help}</span> : undefined}
-        scope
       >
         {setting.type === 'toggle' ? (
           <Switch
             id={control}
             checked={value === true}
             data-event="settings.plugins.setting"
-            onChange={(event) => pluginSettings.set(plugin.id, setting.id, event.target.checked)}
+            onChange={(event) => setPluginValue(source, plugin, setting.id, event.target.checked)}
           />
         ) : (
           <Select
             id={control}
             data-event="settings.plugins.setting"
             value={String(value)}
-            onChange={(event) => pluginSettings.set(plugin.id, setting.id, event.target.value)}
+            onChange={(event) => setPluginValue(source, plugin, setting.id, event.target.value)}
           >
             {setting.options.map((option) => (
               <option key={option.id} value={option.id}>

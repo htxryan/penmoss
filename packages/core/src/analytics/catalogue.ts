@@ -355,6 +355,7 @@ export const DIALOG_NAMES: readonly string[] = [
   'newTab',
   'symbolPicker',
   'confirm',
+  'findReplaceAll',
   'this-computer',
   'releaseNotes',
   'lightbox',
@@ -413,6 +414,7 @@ export const DIALOG_NAMES: readonly string[] = [
   'propertyOptions',
   // Workspaces… (PEN-374).
   'workspaces',
+  'workspaceReplace',
   // Choose Homepage, Settings → Note → On Launch (PEN-372).
   'homepage',
   // Bases (PEN-269): a view's tools, a column's filter, New View, the settings, Delete View….
@@ -476,6 +478,9 @@ export const DIALOG_NAMES: readonly string[] = [
   'extract',
   'mergePicker',
   'merge',
+  'graphTuning',
+  // Save Search's name (PEN-378, Ryan's answer): the query is the name when none is typed.
+  'saveSearch',
 ];
 
 /** The Mac's native menu roles, and the tray's and the menu bar's own items. */
@@ -976,13 +981,12 @@ export const CLICK_NAMES: readonly string[] = [
   'workspaces.delete-confirm',
   'workspaces.save',
   'workspaces.replace',
+  'workspaces.replace-cancel',
   'workspaces.done',
   'workspaces.toast.undo',
   'workspaces.toast.dismiss',
   // On Launch and the Homepage, Settings → Note (PEN-372).
   'settings.note.on-launch',
-  // PEN-369: Preview Links on Hover.
-  'settings.note.link-preview',
   'settings.note.homepage-choose',
   'settings.note.homepage-clear',
   // Set as Homepage in Android's ⋮ menus of a note, a base and a page.
@@ -1172,7 +1176,10 @@ export const CLICK_NAMES: readonly string[] = [
   'editor.find.regex',
   'editor.find.replace',
   'editor.find.replace-all',
+  'editor.find.replace-all-cancel',
+  'editor.find.replace-all-confirm',
   'editor.format.attach',
+  'editor.format.hidden-comment',
   'editor.format.block',
   'editor.format.indent',
   'editor.format.insert',
@@ -1916,6 +1923,9 @@ export const CLICK_NAMES: readonly string[] = [
   // Search's Match Case, Save Search and saved searches (PEN-378), on the Mac and Android.
   'search.match-case',
   'search.save',
+  // Save Search's name (Ryan, PEN-378): Save keeps it (the query when none is typed), Cancel doesn't.
+  'search.save.confirm',
+  'search.save.cancel',
   'search.saved',
   // Quick Access's bookmarks (PEN-370): each kind, groups, and a folder's Add to Quick Access.
   'sidebar.quick-access.heading',
@@ -1935,6 +1945,16 @@ export const CLICK_NAMES: readonly string[] = [
   'graph.attachments',
   'graph.colour-groups',
   'graph.colour-group.new',
+  // The graph's Display and Forces sliders (PEN-379, Ryan's answer), and Restore Defaults.
+  'graph.tuning',
+  'graph.tuning.reset',
+  'graph.tuning.text-fade',
+  'graph.tuning.node-size',
+  'graph.tuning.link-thickness',
+  'graph.tuning.centre-force',
+  'graph.tuning.repel-force',
+  'graph.tuning.link-force',
+  'graph.tuning.link-distance',
   'graph.colour-group.query',
   'graph.colour-group.colour',
   'graph.colour-group.up',

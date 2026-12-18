@@ -12,6 +12,9 @@ import { memoryStorage } from './support/memory-storage';
 import { testNotes, testWorkspace } from './support/local-sources';
 import { InStandIn } from './support/one-source';
 import type { Notes } from '../../src/notes/service';
+import { plugins } from '../../src/plugins/service';
+import { PAGES_ID, SHIPPED } from '@penmoss/plugins';
+import { TEST_NOTEBOOK } from './support/local-sources';
 import type { Workspace } from '../../src/workspace/service';
 
 // T52 items 1, 9 and 10: a folder's New Note Here, no Top Level label, and the notebook's
@@ -28,6 +31,11 @@ let chosen: (string | null)[];
 beforeEach(async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.stubGlobal('localStorage', memoryStorage());
+  // Pages on, as a notebook that had it before plugins began off: New offers Page….
+  plugins.turnOn(
+    TEST_NOTEBOOK,
+    SHIPPED.find((each) => each.id === PAGES_ID)!,
+  );
   const store = memoryNotes();
   notes = testNotes(store);
   workspace = testWorkspace(store);

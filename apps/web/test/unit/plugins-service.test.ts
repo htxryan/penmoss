@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { KIND_ICONS, PAGES_ID, SHIPPED } from '@penmoss/plugins';
+import { EXCALIDRAW_ID, KIND_ICONS, PAGES_ID, SHIPPED } from '@penmoss/plugins';
 import { ICON_NAMES } from '@penmoss/ui/icons';
-import { PluginService, pluginStateKey } from '../../src/plugins/service';
+import { BEGAN_OFF_KEY, PluginService, pluginStateKey } from '../../src/plugins/service';
 import { kindIcon } from '../../src/plugins/use-plugins';
 
 function memory(): Storage {
@@ -37,7 +37,59 @@ const timeline = JSON.stringify({
   ],
 });
 
+const FEATURE_PLUGINS = [
+  'app.penmoss.mermaid',
+  'app.penmoss.token-count',
+  'app.penmoss.line-symbols',
+  'app.penmoss.dad-jokes',
+  'app.penmoss.hover-previews',
+  'app.penmoss.workspaces',
+  'app.penmoss.homepage',
+  'app.penmoss.footnotes-tab',
+  'app.penmoss.note-keys',
+];
+
 describe('the plugin service', () => {
+  it('keeps Pages, Excalidraw and the app’s own features on in the notebooks it had when plugins began off, once', () => {
+    const storage = memory();
+    const service = new PluginService({ storage: () => storage });
+    service.turnOff('NB2', PAGES_ID);
+    service.keepOnceOnIn(['NB1', 'NB2']);
+    const on = (id: string) =>
+      service
+        .registryFor(id)
+        .on()
+        .map((plugin) => plugin.id);
+    // The app's own features that became plugins (PEN-389), as they were.
+    const features = SHIPPED.map((m) => m.id).filter((id) => FEATURE_PLUGINS.includes(id));
+    expect(features).toHaveLength(9);
+    expect(on('NB1')).toEqual([PAGES_ID, EXCALIDRAW_ID, ...features]);
+    // One turned off stays off.
+    expect(on('NB2')).toEqual([EXCALIDRAW_ID, ...features]);
+    expect(storage.getItem(BEGAN_OFF_KEY)).toBe('1');
+    // A notebook added since starts with every plugin off.
+    service.keepOnceOnIn(['NB1', 'NB2', 'NB3']);
+    expect(on('NB3')).toEqual([]);
+  });
+
+  it('turns Dad Jokes off once where the person had turned jokes off (PEN-389)', () => {
+    const storage = memory();
+    const service = new PluginService({ storage: () => storage });
+    service.keepOnceOnIn(['NB1']);
+    service.keepJokesOff('NB1', { 'home.dadJokes': false });
+    expect(service.registryFor('NB1').get('app.penmoss.dad-jokes')?.status).toBe('off');
+    // Once: turned on again afterwards, it stays on.
+    service.turnOn('NB1', service.registryFor('NB1').get('app.penmoss.dad-jokes')!.manifest);
+    service.keepJokesOff('NB1', { 'home.dadJokes': false });
+    expect(service.registryFor('NB1').get('app.penmoss.dad-jokes')?.status).toBe('on');
+    // Jokes left on: nothing changes.
+    const otherStorage = memory();
+    const other = new PluginService({ storage: () => otherStorage });
+    other.keepOnceOnIn(['NB1']);
+    other.keepJokesOff('NB1', {});
+    expect(other.registryFor('NB1').get('app.penmoss.dad-jokes')?.status).toBe('on');
+  });
+
   it('keeps each notebook’s plugins on or off on this device alone', () => {
     const storage = memory();
     const service = new PluginService({ storage: () => storage });
@@ -55,7 +107,7 @@ describe('the plugin service', () => {
     });
 
     // Another notebook has its own.
-    expect(service.registryFor('NB2').get(PAGES_ID)?.status).toBe('on');
+    expect(service.registryFor('NB2').get(PAGES_ID)?.status).toBe('off');
     expect(service.registryFor('NB2').get('com.example.timeline')).toBeUndefined();
     // A second window reads what the first stored.
     const other = new PluginService({ storage: () => storage });

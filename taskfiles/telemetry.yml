@@ -1,4 +1,4 @@
-# Usage analytics and its dashboard (docs/analytics.md). No CI job runs these; a change here runs Check, which reads every Taskfile.
+# Usage analytics and its dashboard (docs/analytics.md). telemetry.yml runs telemetry:deploy on each push to main that changes the Worker or its catalogue; a change here runs Check, which reads every Taskfile.
 # Included by Taskfile.yml, flattened: the task names are the same as if they were there.
 version: '3'
 

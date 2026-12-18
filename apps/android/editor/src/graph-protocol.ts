@@ -11,6 +11,7 @@
  * `apps/android/contract/graph-v1.json` holds an example of every message;
  * this file's tests and the Kotlin `GraphProtocol` tests both check it.
  */
+import { graphTuningOf, type GraphTuning } from '@penmoss/core/graph-tuning';
 import { GRAPH_COLOURS, MAX_COLOUR_GROUPS } from '@penmoss/ui/graph/model';
 import { isRecord, isString } from './guards';
 import { NOTE_ID } from './protocol';
@@ -58,6 +59,8 @@ export interface GraphViewMessage {
   readonly unresolved: boolean;
   readonly attachments: boolean;
   readonly colourGroups: readonly GraphColourEntry[];
+  /** The Display and Forces sliders (Ryan's answer); Penmoss's own when absent. */
+  readonly tuning?: GraphTuning;
 }
 
 /** A top-level folder, in the order the lists show them; null is the top level itself. */
@@ -153,7 +156,8 @@ function idsOf(value: unknown): string[] | null {
 
 function viewOf(value: unknown): GraphViewMessage | null {
   if (!isRecord(value)) return null;
-  const { ids, unresolved, attachments, colourGroups } = value;
+  const { ids, unresolved, attachments, colourGroups, tuning } = value;
+  if (tuning !== undefined && !isRecord(tuning)) return null;
   const found = ids === null ? null : idsOf(ids);
   if (ids !== null && !found) return null;
   if (typeof unresolved !== 'boolean' || typeof attachments !== 'boolean') return null;
@@ -168,7 +172,13 @@ function viewOf(value: unknown): GraphViewMessage | null {
     if (!members) return null;
     groups.push({ colour: colour as number, ids: members });
   }
-  return { ids: found, unresolved, attachments, colourGroups: groups };
+  return {
+    ids: found,
+    unresolved,
+    attachments,
+    colourGroups: groups,
+    ...(tuning === undefined ? {} : { tuning: graphTuningOf(tuning) }),
+  };
 }
 
 function groupsOf(value: unknown): GraphGroupEntry[] | null {

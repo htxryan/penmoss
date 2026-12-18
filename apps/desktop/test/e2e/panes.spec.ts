@@ -96,6 +96,10 @@ test('panes, workspaces and the Homepage in the Mac app, and a relaunch', async 
   await expect(page.getByTestId('homepage-set')).toBeVisible();
   await chooseMenu(app, 'pane.splitRight');
   await expect(panes(page)).toHaveCount(2);
+  // The split closes the note's Info panel in both panes (Ryan, L7).
+  for (const pane of await panes(page).all()) {
+    await expect(pane.locator('.note-columns')).toHaveAttribute('data-panel', 'closed');
+  }
   // Each pane's strip is the title bar's first row; its empty part drags the window.
   for (const pane of await panes(page).all()) {
     const strip = (await pane.getByTestId('tab-strip').boundingBox())!;

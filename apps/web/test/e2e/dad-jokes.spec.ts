@@ -1,6 +1,6 @@
 import { expect, test, type Page } from './fixtures';
 import { collectErrors } from './support/app';
-import { setPlugin } from './support/plugins';
+import { setPlugin } from './support/app';
 
 // Dad Jokes, a built-in plugin (PEN-389, PEN-394): on, the empty window's heading is a dad joke
 // (A1576); off, it reads Welcome to Penmoss, the two hints under it either way. The plugin's

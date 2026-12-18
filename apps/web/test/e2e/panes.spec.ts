@@ -80,6 +80,12 @@ test('split panes: split, focus, one note in two panes, move, resize, stack, clo
   await expect(panes(page)).toHaveCount(1);
   await expect(page.getByTestId('pane-divider')).toHaveCount(0);
   const alphaPath = address(page);
+  // The note's Info panel open before the split.
+  const leftColumns = pane(page, 0).locator('.note-columns');
+  if ((await leftColumns.getAttribute('data-panel')) !== 'open') {
+    await pane(page, 0).getByTestId('note-tab-info').click();
+  }
+  await expect(leftColumns).toHaveAttribute('data-panel', 'open');
 
   // Split Right from the tab's menu: a pane on the right with the same note, focused.
   await tabsOf(pane(page, 0)).first().click({ button: 'right' });
@@ -91,20 +97,13 @@ test('split panes: split, focus, one note in two panes, move, resize, stack, clo
   const [left, right] = [await pane(page, 0).boundingBox(), await pane(page, 1).boundingBox()];
   expect(right!.x).toBeGreaterThan(left!.x + left!.width - 2);
   expect(Math.abs(left!.width - right!.width)).toBeLessThan(4);
-  // A pane half the window is too narrow for the note's panel beside the text: it lies over it,
-  // as in a narrow window, and the text keeps its width. The left note's panel, open before the
-  // split, stays open over its text (T53: a pane narrowing moves the panel, never closes it), so
-  // it is closed here to reach the text below.
-  const leftColumns = pane(page, 0).locator('.note-columns');
-  if ((await leftColumns.getAttribute('data-panel')) === 'open') {
-    await expect(leftColumns).toHaveAttribute('data-over', '');
-    await pane(page, 0).getByTestId('note-tab-info').click();
-    await expect(leftColumns).toHaveAttribute('data-panel', 'closed');
-  }
+  // The split closes the note's panel in both panes (Ryan, L7): half the window has no room for
+  // it beside the text.
   const info = pane(page, 1).getByTestId('note-tab-info');
   const rightColumns = pane(page, 1).locator('.note-columns');
-  if ((await rightColumns.getAttribute('data-panel')) === 'open') await info.click();
+  await expect(leftColumns).toHaveAttribute('data-panel', 'closed');
   await expect(rightColumns).toHaveAttribute('data-panel', 'closed');
+  // Opened again, it lies over the text, as in a narrow window, and the text keeps its width.
   const textWidth = (await pane(page, 1).getByTestId('note-title').boundingBox())!.width;
   await info.click();
   await expect(rightColumns).toHaveAttribute('data-panel', 'open');

@@ -107,7 +107,6 @@ const layout = at('note', 'Layout');
 const noteBar = at('note');
 const bases = at('note', 'Bases');
 const launch = at('note', 'Launch');
-const noteLinks = at('note', 'Links');
 const saves = at('quick-capture', 'Saves To');
 const captureMac = at('quick-capture', 'This Mac');
 const links = at('quick-capture', 'Links');
@@ -182,11 +181,6 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   }),
   noteBar('In the Status Bar', {
     aliases: ['word count', 'words', 'characters', 'reading time', 'token count'],
-  }),
-  noteLinks('Preview Links on Hover', {
-    help: 'Rest on a link to see its note, or hold ⌘ or Ctrl',
-    aliases: ['hover', 'page preview', 'link preview', 'popover', 'peek'],
-    feature: 'linkPreviews',
   }),
   bases('Guided New Base', {
     help: 'New Base asks for its notes, properties and layout',

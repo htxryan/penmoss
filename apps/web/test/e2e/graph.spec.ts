@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './fixtures';
+import { GRAPH } from './keys';
 import { ULID, collectErrors } from './support/app';
 
 // T17: the graph from the local link index. Opens from the sidebar and a note, shows the
@@ -118,8 +119,8 @@ test('T17: global and local graphs open notes by click and by keyboard', async (
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(`/notes/${moon}`);
 
-  // Mod+Shift+G opens the graph around the open note.
-  await page.keyboard.press('ControlOrMeta+Shift+G');
+  // Graph's keys open the graph around the open note.
+  await page.keyboard.press(GRAPH);
   await expect(page).toHaveURL(`/graph?note=${moon}`);
   await expect(page.getByTestId('graph-local')).toContainText(MOON);
   expect(errors).toEqual([]);

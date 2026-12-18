@@ -389,4 +389,22 @@ class SearchScreensTest {
         compose.onNodeWithTag("searchSpinner", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithText("Garden plan").assertIsDisplayed()
     }
+
+    /** Ryan's answer (PEN-378): Save Search asks for a name, the query its placeholder, kept when none is typed. */
+    @Test
+    fun saveSearchAsksForANameAndTakesTheQueryWhenNoneIsTyped() {
+        val saved = mutableListOf<String>()
+        var open by mutableStateOf(true)
+        compose.setContent {
+            PenmossTheme { if (open) SaveSearchDialog("tag:garden", onDismiss = { open = false }) { saved += it } }
+        }
+        compose.onNodeWithText("Save Search").assertIsDisplayed()
+        compose.onNodeWithText("tag:garden", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("saveSearchSave").performClick()
+        compose.onNodeWithTag("saveSearchName").performTextInput("Garden Tasks")
+        compose.onNodeWithTag("saveSearchSave").performClick()
+        assertEquals(listOf("", "Garden Tasks"), saved)
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithTag("saveSearchName").assertDoesNotExist()
+    }
 }

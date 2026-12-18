@@ -35,11 +35,13 @@ import { useBookmarks } from '../notes/quick-access';
 import {
   findBookmark,
   flatBookmarks,
+  MAX_BOOKMARK_NAME,
   newBookmarkId,
   type Bookmark,
   type SavedSearchFilters,
 } from '@penmoss/core/quick-access';
 import { useTrackedDialog } from '../analytics/dialog';
+import { useTypedLength } from '../analytics/typed';
 import { counted, listDate } from '@penmoss/core/words';
 import { KeyChip } from '../notes/KeyChip';
 
@@ -171,7 +173,7 @@ export function SearchOverlay({
     [bookmarks.list],
   );
   /** The search as a bookmark (PEN-370): its words and the filters a saved search keeps. */
-  const asBookmark = (): Extract<Bookmark, { kind: 'search' }> => {
+  const asBookmark = (name?: string): Extract<Bookmark, { kind: 'search' }> => {
     const kept: { -readonly [K in keyof SavedSearchFilters]: SavedSearchFilters[K] } = {};
     if (filters.notebookId) kept.notebookId = filters.notebookId;
     if (filters.folderId) kept.folderId = filters.folderId;
@@ -180,13 +182,29 @@ export function SearchOverlay({
     return {
       kind: 'search',
       id: newBookmarkId('search'),
-      name: query.trim(),
+      name: name?.trim() || query.trim(),
       query: query.trim(),
       ...(Object.keys(kept).length > 0 ? { filters: kept } : {}),
     };
   };
   const savedAs = query.trim() ? findBookmark(bookmarks.list, asBookmark()) : null;
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
+  /** Save Search asks for a name (Ryan, PEN-378): the query is the name when none is typed. */
+  const [naming, setNaming] = useState(false);
+  const bar = useRef<HTMLDivElement>(null);
+  /** Back to the search field once the name is put away. */
+  const doneNaming = () => {
+    setNaming(false);
+    requestAnimationFrame(() => bar.current?.querySelector('input')?.focus());
+  };
+  const save = (name: string) => {
+    doneNaming();
+    setSaveNotice(
+      bookmarks.add(asBookmark(name))
+        ? 'Saved to Quick Access.'
+        : 'Quick Access is full: remove a bookmark to save this search.',
+    );
+  };
   const [range, setRange] = useState(0);
   /**
    * The latest answer, with the request it answers (searching while that is not the current
@@ -351,7 +369,7 @@ export function SearchOverlay({
       onClose={onClose}
       onEscape={onClose}
     >
-      <div className="dlg-search">
+      <div className="dlg-search" ref={bar}>
         <span className="search-icon" aria-hidden="true">
           <Icon name="search" />
         </span>
@@ -393,18 +411,20 @@ export function SearchOverlay({
               if (savedAs) {
                 bookmarks.remove(savedAs.id);
                 setSaveNotice('Removed from Quick Access.');
-              } else if (bookmarks.add(asBookmark())) {
-                setSaveNotice('Saved to Quick Access.');
               } else {
-                setSaveNotice('Quick Access is full: remove a bookmark to save this search.');
+                setSaveNotice(null);
+                setNaming(true);
               }
             }}
           >
-            {savedAs ? 'Saved' : 'Save Search'}
+            {savedAs ? 'Saved' : 'Save Search…'}
           </button>
         ) : null}
         <DialogClose label="Close Search" onClose={onClose} />
       </div>
+      {naming && query.trim() && !savedAs ? (
+        <SaveSearchName query={query.trim()} onSave={save} onCancel={doneNaming} />
+      ) : null}
       <div className="search-controls">
         {sources.length > 1 ? (
           <div className="search-filter">
@@ -648,5 +668,74 @@ export function SearchOverlay({
         Close
       </div>
     </ModalOverlay>
+  );
+}
+
+/**
+ * Save Search's name (Ryan, PEN-378): the query shows as the field's placeholder, and Save (or
+ * Return) with nothing typed keeps it as the name. Escape puts the field away, not Search.
+ */
+function SaveSearchName({
+  query,
+  onSave,
+  onCancel,
+}: {
+  readonly query: string;
+  readonly onSave: (name: string) => void;
+  readonly onCancel: () => void;
+}) {
+  const [name, setName] = useState('');
+  const tracked = useTrackedDialog('saveSearch');
+  const typed = useTypedLength('saveSearch', 'name', name);
+  const keep = () => {
+    tracked.done();
+    onSave(name);
+  };
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => field.current?.focus(), []);
+  return (
+    <div className="search-name" data-testid="search-name">
+      <input
+        ref={field}
+        className="input search-name-field"
+        aria-label="Search Name"
+        placeholder={query}
+        maxLength={MAX_BOOKMARK_NAME}
+        value={name}
+        data-testid="search-name-field"
+        {...typed}
+        onChange={(event) => setName(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            keep();
+          } else if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            onCancel();
+          }
+        }}
+      />
+      <button
+        type="button"
+        className="btn"
+        data-ui="dismiss"
+        data-event="search.save.cancel"
+        data-testid="search-name-cancel"
+        onClick={onCancel}
+      >
+        Cancel
+      </button>
+      <button
+        type="button"
+        className="btn primary"
+        data-ui="submit"
+        data-event="search.save.confirm"
+        data-testid="search-name-save"
+        onClick={keep}
+      >
+        Save
+      </button>
+    </div>
   );
 }
