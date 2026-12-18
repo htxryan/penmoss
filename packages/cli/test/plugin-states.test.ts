@@ -50,7 +50,10 @@ describe('plugins.json', () => {
     const file = new PluginStatesFile(home);
     expect(on(await file.read('NB1'))).toEqual(['app.penmoss.pages', 'app.penmoss.excalidraw']);
     expect(on(await file.read('quanta'))).toEqual(['app.penmoss.excalidraw']);
-    expect(JSON.parse(await readFile(join(home, 'plugins.json'), 'utf8')).beganOff).toBe(true);
+    const written = JSON.parse(await readFile(join(home, 'plugins.json'), 'utf8')) as {
+      beganOff?: boolean;
+    };
+    expect(written.beganOff).toBe(true);
 
     // A notebook added since starts with every plugin off, and turning one off is kept.
     await writeFile(
