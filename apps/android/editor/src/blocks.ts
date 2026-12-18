@@ -75,7 +75,11 @@ export function registryOf(entries: readonly BlockPluginEntry[]): {
   const sources: { folder: string; manifest: string | null }[] = [];
   const states: Record<string, PluginStates[string]> = {};
   for (const manifest of SHIPPED) {
-    if (!ids.has(manifest.id)) states[manifest.id] = { on: false, permissions: [], network: [] };
+    // On here as the app said, with what it asks; every plugin is off until turned on, so a
+    // shipped one the app sends needs its state too.
+    states[manifest.id] = ids.has(manifest.id)
+      ? { on: true, permissions: manifest.permissions, network: manifest.network }
+      : { on: false, permissions: [], network: [] };
   }
   for (const entry of entries) {
     if (entry.files === null) continue;

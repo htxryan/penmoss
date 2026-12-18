@@ -44,7 +44,7 @@ export const PLUGIN_FEATURES = {
     scope: 'app',
     android: false,
     title: 'Hover Previews',
-    detail: 'A note’s start when you rest the pointer on a link to it',
+    detail: 'A linked note beside the link while ⌘ (Ctrl elsewhere) is held',
   },
   workspaces: {
     scope: 'app',

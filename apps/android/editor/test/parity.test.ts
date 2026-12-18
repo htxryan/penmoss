@@ -24,6 +24,7 @@ import {
   WAIT_FOR_SYNC,
 } from '../src/host';
 import type { FormatCommand, FromEditor, ToEditor } from '../src/protocol';
+import type { AndroidEditorPlugins } from '../src/editor-plugins';
 
 const NOTE = '01JD2Z7Q8R4T6Y8W0E2R4T6YB1';
 
@@ -668,5 +669,29 @@ describe('counts (NT24)', () => {
     caretIn(host, 'plant', 0, 5);
     vi.advanceTimersByTime(SELECTION_COUNT_MS);
     expect(ofType(sent, 'counts').at(-1)!.selection).toEqual({ words: 1, characters: 5 });
+  });
+
+  it('adds the facts the plugins on work out, such as Token Count’s (PEN-389)', async () => {
+    vi.useFakeTimers();
+    const { host, sent, editor } = opened([paragraph('Plant in May.')]);
+    const plugins = (host as unknown as { editorPlugins: AndroidEditorPlugins }).editorPlugins;
+    vi.spyOn(plugins, 'noteFields').mockReturnValue([
+      { key: 'plugin:app.penmoss.token-count/tokens', title: 'Token Count' },
+    ]);
+    const ask = vi.spyOn(plugins, 'askNoteField').mockResolvedValue('About 4 tokens');
+    editor.commands.insertContent(' Water');
+    await vi.advanceTimersByTimeAsync(COUNT_DELAY_MS);
+    expect(ask).toHaveBeenCalledWith('plugin:app.penmoss.token-count/tokens', 'Plant in May. Water');
+    expect(ofType(sent, 'counts').at(-1)).toMatchObject({
+      words: 4,
+      fields: [{ title: 'Token Count', text: 'About 4 tokens' }],
+    });
+    // A new selection keeps the facts without asking again.
+    caretIn(host, 'Plant', 0, 5);
+    await vi.advanceTimersByTimeAsync(SELECTION_COUNT_MS);
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(ofType(sent, 'counts').at(-1)!.fields).toEqual([
+      { title: 'Token Count', text: 'About 4 tokens' },
+    ]);
   });
 });

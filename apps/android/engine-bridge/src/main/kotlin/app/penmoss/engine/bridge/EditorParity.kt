@@ -105,6 +105,9 @@ data class BlockEntry(
 /** Counts of some text, as the web's status bar counts them (T41, A505). */
 data class TextCounts(val words: Int, val characters: Int)
 
+/** A note fact a plugin worked out (PEN-389), such as Token Count's: its label and one short line. */
+data class NoteFieldValue(val title: String, val text: String)
+
 /** What a file chip's buttons ask (ED12): open the file in another app, or save a copy. */
 enum class FileAction(val wire: String) {
     OPEN("open"),
@@ -252,6 +255,8 @@ sealed interface ParityFromEditor : FromEditor {
         val characters: Int,
         val minutes: Int,
         val selection: TextCounts?,
+        /** The plugins' note facts (Token Count's, PEN-389), once they answer. */
+        val fields: List<NoteFieldValue> = emptyList(),
     ) : ParityFromEditor
 
     /** What shows now, after each change: the Markdown source ([on]) or the note. */
@@ -413,6 +418,16 @@ internal object EditorParity {
                         put("characters", selection.characters)
                     }
                 }
+                if (message.fields.isNotEmpty()) {
+                    putJsonArray("fields") {
+                        message.fields.forEach { field ->
+                            addJsonObject {
+                                put("title", field.title)
+                                put("text", field.text)
+                            }
+                        }
+                    }
+                }
             }
             is ParityFromEditor.Source -> {
                 put("type", "source")
@@ -565,6 +580,14 @@ internal object EditorParity {
                     selection.count("words") ?: return null,
                     selection.count("characters") ?: return null,
                 )
+                else -> return null
+            },
+            when (val fields = value["fields"]) {
+                null -> emptyList()
+                is JsonArray -> fields.map { field ->
+                    val item = field as? JsonObject ?: return null
+                    NoteFieldValue(item.string("title") ?: return null, item.string("text") ?: return null)
+                }
                 else -> return null
             },
         )

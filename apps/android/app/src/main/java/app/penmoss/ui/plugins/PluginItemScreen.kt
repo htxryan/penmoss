@@ -363,10 +363,13 @@ private fun ActionsSheet(
                     say(Said(toggleQuickAccess(graph, id), SnackbarTone.Done))
                 },
             )
-            SheetAction("Set as Homepage", "pluginItemSetHomepage", "note.menu.set-homepage", {
-                then(null)
-                say(Said(app.penmoss.git.setAsHomepage(context, graph.localId, id), SnackbarTone.Done))
-            })
+            // While the Homepage plugin is on in the Primary Notebook (PEN-389).
+            if (app.penmoss.ui.plugins.rememberFeatureOn(graph, app.penmoss.engine.settings.PluginFeatures.HOMEPAGE)) {
+                SheetAction("Set as Homepage", "pluginItemSetHomepage", "note.menu.set-homepage", {
+                    then(null)
+                    say(Said(app.penmoss.git.setAsHomepage(context, graph.localId, id), SnackbarTone.Done))
+                })
+            }
             SheetAction("Copy Agent Reference", "pluginItemCopyReference", "note.menu.copy-agent-reference", {
                 then(null)
                 onCopyAgentReference()

@@ -5,7 +5,7 @@
   "api": 2,
   "description": "Draw flowcharts, sequence diagrams and more from ```mermaid code blocks.",
   "author": "Penmoss",
-  "homepage": "https://penmoss.app/docs/plugins/#mermaid",
+  "homepage": "https://penmoss.app/docs/plugins/#plugins-that-come-with-penmoss",
   "service": "service.html",
   "codeBlocks": [
     {

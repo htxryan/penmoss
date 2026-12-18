@@ -54,7 +54,7 @@ async function sampleNote(page: Page): Promise<string> {
   await page.keyboard.press('Enter');
   await page.keyboard.type('graph LR\n  A[Seed] --> B{Sprout?}\n  B -->|yes| C[Plant]');
   const diagram = body(page).locator('.pm-code-block[data-language="mermaid"]');
-  await expect(diagram.locator('.pm-diagram-output svg')).toBeVisible({ timeout: 15_000 });
+  await expect(diagram.locator('.pm-diagram-output img.pm-diagram-picture')).toBeVisible({ timeout: 15_000 });
   await diagram.getByRole('button', { name: 'Preview Diagram' }).click();
   await expect(diagram).toHaveAttribute('data-mode', 'preview');
   await body(page).locator('p').last().click();
@@ -124,7 +124,7 @@ test.describe.serial('T28: every built-in theme in light and dark, from the pale
     await expect(html(page)).toHaveAttribute('data-mode', 'light');
     await page.goto(`/notes/${id}`);
     await expect(page.getByTestId('note-view')).toHaveAttribute('data-ready', 'true');
-    await expect(body(page).locator('.pm-diagram-output svg')).toBeVisible({ timeout: 15_000 });
+    await expect(body(page).locator('.pm-diagram-output img.pm-diagram-picture')).toBeVisible({ timeout: 15_000 });
   });
 
   test.afterAll(async () => {
@@ -140,8 +140,8 @@ test.describe.serial('T28: every built-in theme in light and dark, from the pale
           await runCommand(page, 'Toggle Dark Mode');
           await expect(html(page)).toHaveAttribute('data-mode', 'dark');
         }
-        const svg = body(page).locator('.pm-diagram-output svg');
-        const drawn = await svg.innerHTML();
+        const picture = body(page).locator('.pm-diagram-output img.pm-diagram-picture');
+        const drawn = await picture.getAttribute('src');
         await runCommand(page, 'Switch Theme…');
         const picker = page.getByRole('dialog', { name: 'Switch Theme' });
         await expect(picker).toBeVisible();
@@ -162,7 +162,7 @@ test.describe.serial('T28: every built-in theme in light and dark, from the pale
           rgb(colours.fg),
         );
         if (theme.id !== 'penmoss' || variant !== 'light') {
-          await expect.poll(() => svg.innerHTML(), { timeout: 10_000 }).not.toBe(drawn);
+          await expect.poll(() => picture.getAttribute('src'), { timeout: 10_000 }).not.toBe(drawn);
         }
         await page.mouse.move(0, 0);
         // Controls fade between colours (120 ms): capture the settled theme.

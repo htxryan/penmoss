@@ -74,9 +74,11 @@ fun PenmossRoot(graph: NotebookGraph, deepLinks: DeepLinkInbox = DeepLinkInbox()
         // New Base's menu items end in "…" while Guided New Base asks first (PEN-274).
         val settings by graph.device.settings.collectAsStateWithLifecycle()
         val conflictingKeys by remember(graph) { graph.database.notes().observeConflictingKeys() }.collectAsStateWithLifecycle(emptyList())
+        val keysOn = app.penmoss.ui.plugins.rememberFeatureOn(graph, app.penmoss.engine.settings.PluginFeatures.NOTE_KEYS)
         CompositionLocalProvider(
             LocalNoteSelection provides selection,
-            app.penmoss.ui.common.LocalKeyConflicts provides conflictingKeys.toSet(),
+            app.penmoss.ui.common.LocalNoteKeys provides keysOn,
+            app.penmoss.ui.common.LocalKeyConflicts provides if (keysOn) conflictingKeys.toSet() else emptySet(),
             app.penmoss.ui.bases.LocalGuidedNewBase provides settings.settings.guidedNewBase,
         ) {
             // Icons on notes, folders and tags while the Icons plugin is on (PEN-371).

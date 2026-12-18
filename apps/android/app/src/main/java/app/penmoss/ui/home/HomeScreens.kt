@@ -322,7 +322,7 @@ fun HomeScreen(ui: HomeUi, actions: HomeActions) {
                             item(key = "joke", contentType = "joke") { HomeJoke(joke) }
                         }
                         item(key = "actions", contentType = "actions") {
-                            if (ui.keyConflictNotes.isNotEmpty()) {
+                            if (ui.keyConflictNotes.isNotEmpty() && app.penmoss.ui.common.LocalNoteKeys.current) {
                                 val distinctKeys = ui.keyConflictNotes.mapNotNull { it.key }.distinct().size
                                 Column(
                                     Modifier

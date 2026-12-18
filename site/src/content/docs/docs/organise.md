@@ -27,7 +27,7 @@ Right-click a folder or note (⋮ on Android) to make, move, rename or delete fo
 
 ### Note Keys
 
-Choose **Key Counter…** on a folder to assign sequential keys (`PEN-1`, `PEN-2`, …) to new notes in that folder and its subfolders. Moving a note keeps its key; copying or duplicating omits it; Trash never lowers the counter.
+With **Note Keys** on in **Settings → Plugins**, choose **Key Counter…** on a folder to assign sequential keys (`PEN-1`, `PEN-2`, …) to new notes in that folder and its subfolders. Moving a note keeps its key; copying or duplicating omits it; Trash never lowers the counter.
 
 - **Migrate Keys from Titles…** moves leading `<PREFIX>-<number>` prefixes from titles into each note's key.
 

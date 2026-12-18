@@ -5,7 +5,7 @@
   "api": 2,
   "description": "Save a layout of panes and tabs, and open it again later.",
   "author": "Penmoss",
-  "homepage": "https://penmoss.app/docs/plugins/#workspaces",
+  "homepage": "https://penmoss.app/docs/plugins/#plugins-that-come-with-penmoss",
   "features": [
     "workspaces"
   ]

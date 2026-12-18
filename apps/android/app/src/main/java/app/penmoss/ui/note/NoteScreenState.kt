@@ -61,7 +61,6 @@ import app.penmoss.engine.bridge.FromEditor
 import app.penmoss.engine.bridge.PageNote
 import app.penmoss.engine.bridge.ToEditor
 import app.penmoss.engine.settings.LineSymbol
-import app.penmoss.engine.settings.LineSymbols
 import app.penmoss.engine.settings.QuickAccess
 import app.penmoss.sync.SyncStatus
 import app.penmoss.ui.common.FolderItem
@@ -563,9 +562,14 @@ internal fun rememberNoteScreenState(
         graph.device.settings.map { ToEditor.Fonts(it.settings.interfaceFont, it.settings.noteFont, it.settings.noteFontSize) }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(DEFAULT_FONTS)
     LaunchedEffect(services, fonts) { services.setFonts(fonts) }
-    // The person's line symbols (T44, A747): the note's margin and the bar's symbol sheet.
-    val symbols = remember { graph.device.settings.map { it.settings.symbols }.distinctUntilChanged() }
-        .collectAsStateWithLifecycle(LineSymbols.DEFAULTS)
+    // The person's line symbols (T44, A747): the note's margin and the bar's symbol sheet; none
+    // while Line Symbols is off in this notebook (PEN-389), so a line's glyphs are its text.
+    val symbols = remember {
+        kotlinx.coroutines.flow.combine(
+            graph.device.settings.map { it.settings.symbols },
+            graph.featureOn(app.penmoss.engine.settings.PluginFeatures.LINE_SYMBOLS),
+        ) { list, on -> if (on) list else emptyList() }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(emptyList())
     LaunchedEffect(services, symbols.value) { services.setSymbols(ToEditor.Symbols(symbols.value)) }
     // Whether the person is typing (A469, review S8, R3): the soft keyboard is up, or a hardware
     // keyboard is connected (the soft one then stays down while typing). A tag tapped otherwise opens.

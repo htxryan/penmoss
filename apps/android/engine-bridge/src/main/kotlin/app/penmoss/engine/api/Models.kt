@@ -513,7 +513,28 @@ data class PluginSummary(
     val icons: List<String> = emptyList(),
     /** Its layouts for bases (PEN-376), such as Maps' Map: drawn by its frame on the base's screen. */
     val layouts: List<PluginLayoutSummary> = emptyList(),
+    /** The code blocks it draws, such as Mermaid's diagrams (PEN-389), drawn by the note's page. */
+    val codeBlocks: List<PluginCodeBlockSummary> = emptyList(),
+    /** The note facts it works out, such as Token Count (PEN-389), for the Info sheet. */
+    val noteFields: List<PluginNoteFieldSummary> = emptyList(),
+    /** The app's features it turns on (PEN-389), such as `lineSymbols`. */
+    val features: List<String> = emptyList(),
+    /** Its features are all the whole app's: listed under the Primary Notebook only. */
+    val appWide: Boolean = false,
+    /** The phone has none of its features (Hover Previews, Saved Workspaces): not listed. */
+    val notOnAndroid: Boolean = false,
 )
+
+/** A code block a plugin draws (PEN-389): its fence's language, its name, and the slash item's. */
+@Serializable
+data class PluginCodeBlockSummary(val language: String, val title: String, val insert: PluginCodeBlockInsert? = null)
+
+@Serializable
+data class PluginCodeBlockInsert(val title: String, val keywords: List<String> = emptyList())
+
+/** A note fact a plugin works out (PEN-389): its id and its name. */
+@Serializable
+data class PluginNoteFieldSummary(val id: String, val title: String)
 
 /**
  * A plugin's layout for bases (PEN-376): the `type` a view names, its name and icon, and its

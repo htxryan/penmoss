@@ -5,7 +5,7 @@
   "api": 2,
   "description": "Choose what Penmoss opens with: your last session, today’s note, a homepage or a new note.",
   "author": "Penmoss",
-  "homepage": "https://penmoss.app/docs/plugins/#homepage",
+  "homepage": "https://penmoss.app/docs/plugins/#plugins-that-come-with-penmoss",
   "features": [
     "homepage"
   ]

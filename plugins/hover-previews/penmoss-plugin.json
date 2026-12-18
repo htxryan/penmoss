@@ -3,9 +3,9 @@
   "name": "Hover Previews",
   "version": "1.0.0",
   "api": 2,
-  "description": "Rest the pointer on a link to see the start of the note it opens.",
+  "description": "Hold ⌘ (Ctrl elsewhere) over a link to see the note it opens beside it.",
   "author": "Penmoss",
-  "homepage": "https://penmoss.app/docs/plugins/#hover-previews",
+  "homepage": "https://penmoss.app/docs/plugins/#plugins-that-come-with-penmoss",
   "features": [
     "linkPreviews"
   ]

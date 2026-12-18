@@ -332,11 +332,13 @@ class GitNotebookHub(
      */
     private suspend fun keepPluginsOnceOn(localIds: List<String>) {
         if (prefs.getBoolean(PLUGINS_BEGAN_OFF, false)) return
+        // Dad Jokes stays off where this phone had turned jokes off (PEN-389).
+        val jokesOff = runCatching { !app.penmoss.engine.settings.DadJokes.on(main().store.settingsNow().settings) }.getOrDefault(false)
         for (id in localIds) {
             try {
                 val settings = graph(id).store.settings
                 val states = settings.pluginStatesNow()
-                val kept = app.penmoss.ui.plugins.PluginsBeganOff.keepOnceOn(states)
+                val kept = app.penmoss.ui.plugins.PluginsBeganOff.keepOnceOn(states, jokesOff)
                 if (kept != states) settings.keepPluginStates(kept)
             } catch (error: kotlinx.coroutines.CancellationException) {
                 throw error

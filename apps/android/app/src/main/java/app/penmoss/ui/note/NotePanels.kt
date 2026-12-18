@@ -51,11 +51,15 @@ import kotlinx.coroutines.launch
 internal fun NotePanelHost(note: NoteScreenState, tab: PanelTab, openComments: Int, onOpenNote: (String) -> Unit, onLocalGraph: () -> Unit) {
     val graph = note.graph
     val noteId = note.noteId
+    // Footnotes while its plugin is on in this notebook (PEN-389); a remembered Footnotes tab
+    // shows Metadata meanwhile.
+    val footnotesOn = app.penmoss.ui.plugins.rememberFeatureOn(graph, app.penmoss.engine.settings.PluginFeatures.FOOTNOTES_TAB)
     NotePanel(
-        tab = tab,
+        tab = if (tab == PanelTab.FOOTNOTES && !footnotesOn) PanelTab.METADATA else tab,
         onTab = note::openPanel,
         onClose = note::closePanel,
         openComments = openComments,
+        hidden = if (footnotesOn) emptySet() else setOf(PanelTab.FOOTNOTES),
     ) { shown ->
         when (shown) {
             PanelTab.METADATA -> NoteInfoTab(note, onOpenNote)
@@ -273,7 +277,9 @@ internal fun NoteInfoTab(note: NoteScreenState, onOpenNote: (String) -> Unit) {
         aiEffective = runCatching { graph.api.aiNote(noteId) }.getOrNull()
     }
     val noteRow by remember(noteId) { graph.database.notes().observe(noteId) }.collectAsStateWithLifecycle(null)
-    val noteKey = noteRow?.noteKey
+    // Info's Key row only while the Note Keys plugin is on (PEN-389).
+    val keysOn = app.penmoss.ui.common.LocalNoteKeys.current
+    val noteKey = noteRow?.noteKey?.takeIf { keysOn }
     val conflictingKeys by remember { graph.database.notes().observeConflictingKeys() }.collectAsStateWithLifecycle(emptyList())
     var editingKey by remember(noteId) { mutableStateOf(false) }
     var keyBusy by remember(noteId) { mutableStateOf(false) }
@@ -303,7 +309,7 @@ internal fun NoteInfoTab(note: NoteScreenState, onOpenNote: (String) -> Unit) {
         kind = infoKind(info),
         noteKey = noteKey,
         keyConflict = noteKey != null && noteKey in conflictingKeys,
-        onEditKey = if (note.ready && !note.editor.readOnly) ({ editingKey = true }) else null,
+        onEditKey = if (keysOn && note.ready && !note.editor.readOnly) ({ editingKey = true }) else null,
         tags = tags,
         inline = remember(allTags, tags) { inlineTags(allTags, tags) },
         canTag = note.ready,

@@ -137,6 +137,10 @@ fun NoteRoute(
     onLocalGraph: () -> Unit = {},
 ) {
     val note = rememberNoteScreenState(graph, noteId, onOpenNote, onOpenTag, create, onMade, focusTitle, periodic, onPeriodicMade, heading, onOpenNoteAt, onOpenDay = { day -> onOpenPeriodic(PeriodKind.DAILY, day) })
+    // Set as Homepage while the Homepage plugin is on in the Primary Notebook (PEN-389).
+    val homepageOn = app.penmoss.ui.plugins.rememberFeatureOn(graph, app.penmoss.engine.settings.PluginFeatures.HOMEPAGE)
+    // Show or Hide the Note's Footnotes while the Footnotes Tab plugin is on here (PEN-389).
+    val footnotesOn = app.penmoss.ui.plugins.rememberFeatureOn(graph, app.penmoss.engine.settings.PluginFeatures.FOOTNOTES_TAB)
     // Its panel open or closed, in the layout usage analytics records (PEN-174).
     app.penmoss.analytics.TrackNotePanel(note.panel != null)
     val controller = note.controller
@@ -174,13 +178,13 @@ fun NoteRoute(
             toggleSource = { tools.setSource(!source) },
             info = { note.togglePanel(PanelTab.METADATA) },
             backlinks = { note.togglePanel(PanelTab.BACKLINKS) },
-            footnotes = { note.togglePanel(PanelTab.FOOTNOTES) },
+            footnotes = { if (footnotesOn) note.togglePanel(PanelTab.FOOTNOTES) },
             localGraph = { note.togglePanel(PanelTab.GRAPH) },
             comments = { note.togglePanel(PanelTab.COMMENTS) },
             pinQuickAccess = note::pin,
             bookmarkHeading = note::startHeadingBookmark,
             copyAgentReference = note.copyAgentReference,
-            setHomepage = note::setHomepage,
+            setHomepage = (note::setHomepage).takeIf { homepageOn },
             addNoteComment = {
                 note.openPanel(PanelTab.COMMENTS)
                 note.comments.startDraft(app.penmoss.engine.bridge.DraftSource.NOTE)
@@ -271,7 +275,7 @@ fun NoteRoute(
                             onTrash = { note.trash(onTrash) },
                             openComments = commentsState.open.takeIf { commentsState.known },
                             onCopyAgentReference = note.copyAgentReference,
-                            onSetHomepage = note::setHomepage,
+                            onSetHomepage = (note::setHomepage).takeIf { homepageOn },
                             // Templates and Note Composer (PEN-363, PEN-373); a new note can merge once made.
                             onInsertTemplate = { note.pickingTemplate = true }.takeIf { note.editable },
                             onExtract = { note.startExtract() }.takeIf { note.editable },
@@ -287,7 +291,8 @@ fun NoteRoute(
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         val noteRow by remember(noteId) { graph.database.notes().observe(noteId) }.collectAsStateWithLifecycle(null)
-        val noteKey = noteRow?.noteKey
+        // No key, chip or duplicate banner while the Note Keys plugin is off (PEN-389).
+        val noteKey = noteRow?.noteKey?.takeIf { app.penmoss.ui.common.LocalNoteKeys.current }
         val colliding by remember(noteKey, noteId) {
             if (noteKey != null) graph.database.notes().observeNotesWithKey(noteKey).map { rows -> rows.filter { it.id != noteId } }
             else flowOf(emptyList())

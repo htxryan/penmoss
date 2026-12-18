@@ -122,9 +122,6 @@ fun AppearanceScreen(
     notePreview: (@Composable (Modifier) -> Unit)? = null,
     /** Which of Home's shortcuts the preview's row shows, as Settings → Home leaves them. */
     homeShortcuts: HomeShortcuts = HomeShortcuts(),
-    /** Dad Jokes (PEN-10, the Mac's A1598): a joke heads Home; none when null. */
-    dadJokes: Boolean? = null,
-    onDadJokes: (Boolean) -> Unit = {},
 ) {
     var previewing by rememberSaveable { mutableStateOf(false) }
     // The tabs hold still under the title and each tab's page scrolls under them, as option 3 draws it.
@@ -156,21 +153,8 @@ fun AppearanceScreen(
                 Text("Customize ${editor.name}…")
             }
         }
-        if (fonts != null || dadJokes != null) GroupTitle("Text", deviceOnly = LocalSettings.isLocal(SettingKeys.INTERFACE_FONT))
+        if (fonts != null) GroupTitle("Text", deviceOnly = LocalSettings.isLocal(SettingKeys.INTERFACE_FONT))
         if (fonts != null) FontsGroup(fonts, enabled)
-        // Last in Text, as on the Mac (A1598); its help says where the phone shows it (A1676).
-        if (dadJokes != null) {
-            Toggle(
-                "Dad Jokes",
-                DAD_JOKES_HELP,
-                dadJokes,
-                enabled,
-                "dadJokes",
-                Modifier.settingRow("dad-jokes"),
-                event = "settings.dad-jokes",
-                onChange = onDadJokes,
-            )
-        }
         }
     }
 }

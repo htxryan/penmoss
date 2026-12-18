@@ -811,6 +811,8 @@ internal fun RootDialogs(root: RootUi) {
     }
 
     root.folderActing?.let { folder ->
+        // Key Counter… and Migrate Keys… only while the Note Keys plugin is on (PEN-389).
+        val keysOn = app.penmoss.ui.common.LocalNoteKeys.current
         FolderSheet(
             name = folder.name,
             folderId = folder.id,
@@ -842,11 +844,11 @@ internal fun RootDialogs(root: RootUi) {
             onKeyCounter = {
                 root.folderActing = null
                 root.folderKeyCounter = folder
-            },
+            }.takeIf { keysOn },
             onMigrateKeys = {
                 root.folderActing = null
                 root.folderMigratingKeys = folder
-            },
+            }.takeIf { keysOn },
             onDelete = {
                 root.folderDeleting = folder
                 root.folderActing = null

@@ -104,6 +104,8 @@ fun KeyChip(
     event: String? = null,
     onClick: (() -> Unit)? = null,
 ) {
+    // Keys show only while the Note Keys plugin is on (PEN-389).
+    if (!LocalNoteKeys.current) return
     val bg = if (conflict) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant
     val fg = if (conflict) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant
     val stroke = if (conflict) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outlineVariant
@@ -134,6 +136,9 @@ fun KindIcon(kind: String, modifier: Modifier = Modifier) {
 }
 
 /** Conflicting sequential note keys across the open notebook, observed from Room. */
+/** Whether the notebook's Note Keys plugin is on (PEN-389): off hides every key chip and key menu. */
+val LocalNoteKeys = androidx.compose.runtime.compositionLocalOf { true }
+
 val LocalKeyConflicts = androidx.compose.runtime.staticCompositionLocalOf<Set<String>> { emptySet() }
 
 /**

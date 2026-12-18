@@ -23,6 +23,12 @@ export type ContentState = (typeof CONTENT_STATES)[number];
 /** Longer than any heading a link names (the server keeps titles to 300 characters too). */
 export const MAX_HEADING_CHARS = 300;
 
+/** A note fact a plugin worked out (PEN-389): its label and one short line. */
+export interface NoteFieldValue {
+  readonly title: string;
+  readonly text: string;
+}
+
 /** A note's outgoing links the page reports (`noteInfo`), at most this many (T40 P7, A473). */
 export const MAX_REPORTED_LINKS = 1000;
 
@@ -358,6 +364,11 @@ export type FromEditor =
       /** Whole minutes to read; 0 for no words. */
       readonly minutes: number;
       readonly selection: TextCounts | null;
+      /**
+       * The note facts the plugins on work out (Token Count's, PEN-389), each with its label,
+       * once they answer; left out while none is on.
+       */
+      readonly fields?: readonly NoteFieldValue[];
     }
   /**
    * A file dropped or pasted into the note (T40 P8, ED12): the path the note
