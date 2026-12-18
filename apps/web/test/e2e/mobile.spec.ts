@@ -230,7 +230,15 @@ test('phone controls are at least 44 px and nothing scrolls sideways', async ({ 
   await openDrawer(page);
   const actions = drawer(page).locator('.sb-actions');
   // One row of icon buttons, New Note first (T51, A932; T52), each still a 44 px target.
-  for (const name of ['New Note', 'Search', 'Tags', 'Today', 'This Week', 'Commands']) {
+  for (const name of [
+    'New Note',
+    'Search',
+    'Tags',
+    'Properties',
+    'Today',
+    'This Week',
+    'Commands',
+  ]) {
     await expectTouchSize(actions.getByRole('button', { name, exact: true }), name);
   }
   await expectTouchSize(actions.getByRole('link', { name: 'Graph', exact: true }), 'Graph');
