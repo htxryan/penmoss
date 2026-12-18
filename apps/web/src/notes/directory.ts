@@ -8,7 +8,7 @@
 import { aliasesOf, aliasHit } from '@penmoss/core/aliases';
 import { FuzzyMatcher } from '@penmoss/core/fuzzy';
 import { parseNoteKey } from '@penmoss/core/keys';
-import { headingsOf, type DocJson } from '@penmoss/core/links';
+import { baseCandidates, headingsOf, type DocJson } from '@penmoss/core/links';
 import type { LinkResolver } from '@penmoss/core';
 import type {
   BaseCandidate,
@@ -141,25 +141,20 @@ export class NoteDirectory implements LinkServices {
   /** Bases for `![[` (PEN-375): by name, or by path where two share one. */
   searchBases(query: string, limit: number): readonly BaseCandidate[] {
     this.list();
-    const bases = this.entries.filter((entry) => entry.kind === 'base');
-    const counts = new Map<string, number>();
-    for (const entry of bases) {
-      const name = displayTitle(entry.title).toLowerCase();
-      counts.set(name, (counts.get(name) ?? 0) + 1);
-    }
-    return this.matcher
-      .filter(bases, query, (entry) => displayTitle(entry.title), limit)
+    const bases = this.entries
+      .filter((entry) => entry.kind === 'base')
       .map((entry) => {
-        const title = displayTitle(entry.title);
         const folder = this.options.folderOf(entry.id);
-        const name = folder ? this.options.folderName(folder) : null;
-        const path = this.options.pathOf?.(entry.id) ?? null;
-        const target =
-          (counts.get(title.toLowerCase()) ?? 0) > 1 && path
-            ? path.replace(/\.base$/i, '') + '.base'
-            : `${title}.base`;
-        return { target, title, ...(name ? { detail: name } : {}) };
+        return {
+          title: displayTitle(entry.title),
+          folder: folder ? this.options.folderName(folder) : null,
+          path: this.options.pathOf?.(entry.id) ?? null,
+        };
       });
+    return baseCandidates(
+      bases,
+      this.matcher.filter(bases, query, (base) => base.title, limit),
+    );
   }
 
   hasKeys(): boolean {

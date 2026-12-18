@@ -4,11 +4,14 @@
  * a read and a write, and a file in Obsidian's own order and style comes back byte for byte.
  *
  * The fixtures take their keys, order and style from `.base` files Obsidian 1.14 wrote in
- * published vaults (a kanban view needs 1.14), with our own content.
+ * published vaults (a kanban view needs 1.14), with our own content. `list.base` is the file
+ * Obsidian 1.15.1 wrote itself, in a vault made in the test VM (Ryan's B8): two List views set
+ * through its Configure View (markers, Indent Properties, Property Separator) beside a Kanban.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { indentsProperties, listMarkersOf, listSeparatorOf } from '../../src/bases/layouts';
 import { baseYaml, parseBaseYaml } from '../../src/bases/yaml';
 
 const read = (name: string) =>
@@ -20,7 +23,7 @@ function parse(text: string) {
 }
 
 describe('.base files Obsidian wrote', () => {
-  for (const name of ['table.base', 'cards.base', 'kanban.base']) {
+  for (const name of ['table.base', 'cards.base', 'kanban.base', 'list.base']) {
     it(`${name} comes back byte for byte`, () => {
       const text = read(name);
       const parsed = parse(text);
@@ -28,6 +31,22 @@ describe('.base files Obsidian wrote', () => {
       expect(baseYaml(parsed.definition)).toBe(text);
     });
   }
+
+  it('reads a List’s markers, indent and separator as Obsidian 1.15 writes them (B8)', () => {
+    const { definition } = parse(read('list.base'));
+    const [, numbered, board, plain] = definition.views;
+    expect([numbered!.type, board!.type, plain!.type]).toEqual(['list', 'kanban', 'list']);
+    expect([
+      listMarkersOf(numbered!),
+      indentsProperties(numbered!),
+      listSeparatorOf(numbered!),
+    ]).toEqual(['number', false, ' · ']);
+    expect([listMarkersOf(plain!), indentsProperties(plain!), listSeparatorOf(plain!)]).toEqual([
+      'none',
+      true,
+      ', ',
+    ]);
+  });
 
   it('keeps a Table’s sorts, column widths and row height', () => {
     const { definition } = parse(read('table.base'));

@@ -116,7 +116,7 @@ describe('penmoss notebook', () => {
     expect(
       (await agent(['notebook', 'add', url, '--name', 'work', '--agent', 'Claude Code'])).code,
     ).toBe(0);
-    expect((await agent(['mkdir', 'From the agent', '--notebook', 'work'])).code).toBe(0);
+    expect((await agent(['folder', 'new', 'From the agent', '--notebook', 'work'])).code).toBe(0);
     await agent(['notebook', 'sync', 'work']);
     const made = hosts.head(url)!;
     // The agent marks its own change undone "by Ryan", past every command.
@@ -137,7 +137,7 @@ describe('penmoss notebook', () => {
     const cli = machine('m');
     await cli(['notebook', 'add', url, '--name', 'nb']);
     const nb = ['--notebook', 'nb', '--no-sync'];
-    expect((await cli(['mkdir', 'Projects/Garden', '-p', ...nb])).code).toBe(0);
+    expect((await cli(['folder', 'new', 'Projects/Garden', '-p', ...nb])).code).toBe(0);
     const beds = await cli([
       'new',
       'Beds',
@@ -156,15 +156,19 @@ describe('penmoss notebook', () => {
     expect(
       (await cli(['edit', 'Beds', '--replace', 'Peppers', '--with', 'Chillies', ...nb])).code,
     ).toBe(0);
-    expect((await cli(['tag', 'Beds', 'garden', ...nb])).code).toBe(0);
-    expect((await cli(['retag', 'garden', 'veg', ...nb])).code).toBe(0);
-    expect((await cli(['ls', '--tags', ...nb, '--json'])).json()).toEqual({
+    expect((await cli(['tag', 'add', 'Beds', 'garden', ...nb])).code).toBe(0);
+    expect((await cli(['tag', 'add', 'Beds', 'someday', ...nb])).code).toBe(0);
+    expect((await cli(['tag', 'rm', 'Beds', 'someday', ...nb])).code).toBe(0);
+    expect((await cli(['tag', 'rename', 'garden', 'veg', ...nb])).code).toBe(0);
+    expect((await cli(['tag', 'ls', ...nb, '--json'])).json()).toEqual({
       tags: [{ name: 'veg', notes: 1 }],
     });
     expect((await cli(['mv', 'Beds', '/', ...nb])).code).toBe(0);
-    expect((await cli(['rename', 'Projects/Garden', 'Allotment', ...nb])).code).toBe(0);
-    expect((await cli(['sort', 'Projects', 'alpha', ...nb])).code).toBe(0);
-    expect((await cli(['rmdir', 'Projects/Allotment', ...nb])).code).toBe(0);
+    expect((await cli(['folder', 'rename', 'Projects/Garden', 'Allotment', ...nb])).code).toBe(0);
+    expect((await cli(['folder', 'sort', 'Projects', 'alpha', ...nb])).code).toBe(0);
+    expect((await cli(['folder', 'new', 'Archive', ...nb])).code).toBe(0);
+    expect((await cli(['folder', 'mv', 'Projects/Allotment', 'Archive', ...nb])).code).toBe(0);
+    expect((await cli(['folder', 'rm', 'Archive/Allotment', ...nb])).code).toBe(0);
     expect((await cli(['trash', 'Beds', ...nb])).code).toBe(0);
     expect((await cli(['cat', 'Beds', ...nb])).code).toBe(4);
     expect((await cli(['restore', bedsId, ...nb, '--json'])).json()).toEqual({
@@ -203,7 +207,9 @@ describe('penmoss notebook', () => {
     await cli(['notebook', 'add', remote('templates'), '--name', 'nb']);
     const nb = ['--notebook', 'nb', '--no-sync'];
     expect((await cli(['templates', ...nb])).stdout).toContain('No Templates folder yet');
-    const folder = (await cli(['mkdir', 'Templates', ...nb, '--json'])).json()['id'] as string;
+    const folder = (await cli(['folder', 'new', 'Templates', ...nb, '--json'])).json()[
+      'id'
+    ] as string;
     expect((await cli(['settings', 'template.folder', folder, ...nb])).code).toBe(0);
     const tmpl = await cli([
       'new',
@@ -427,7 +433,12 @@ describe('penmoss notebook', () => {
       0,
     );
     const set = async (...args: string[]) => {
-      const out = await cli(['prop', 'Overstory', ...args, '--notebook', 'nb']);
+      const out = await cli(['prop', 'set', 'Overstory', ...args, '--notebook', 'nb']);
+      expect(out.code, out.stderr).toBe(0);
+      return out;
+    };
+    const get = async (...args: string[]) => {
+      const out = await cli(['prop', 'get', 'Overstory', ...args, '--notebook', 'nb']);
       expect(out.code, out.stderr).toBe(0);
       return out;
     };
@@ -436,12 +447,12 @@ describe('penmoss notebook', () => {
     await set('finished', '2026-11-28', '--type', 'date');
     await set('genre', 'fiction, trees', '--type', 'list');
     await set('lent', 'false');
-    expect((await set()).stdout).toBe(
+    expect((await get()).stdout).toBe(
       'status: reading\nrating: 4.5\nfinished: 2026-11-28\ngenre: fiction, trees\nlent: false\n',
     );
-    expect((await set('rating')).stdout).toBe('4.5\n');
+    expect((await get('rating')).stdout).toBe('4.5\n');
     const json = JSON.parse(
-      (await cli(['prop', 'Overstory', '--json', '--notebook', 'nb'])).stdout,
+      (await cli(['prop', 'get', 'Overstory', '--json', '--notebook', 'nb'])).stdout,
     ) as {
       properties: Record<string, unknown>;
     };
@@ -452,7 +463,9 @@ describe('penmoss notebook', () => {
       genre: ['fiction', 'trees'],
       lent: false,
     });
-    await set('--unset', 'lent', '--unset', 'genre');
+    expect(
+      (await cli(['prop', 'unset', 'Overstory', 'lent', 'genre', '--notebook', 'nb'])).stdout,
+    ).toContain('Removed lent, genre on');
     expect(
       Object.keys(
         (
@@ -462,14 +475,28 @@ describe('penmoss notebook', () => {
         ).properties,
       ),
     ).toEqual(['status', 'rating', 'finished']);
-    expect((await cli(['prop', 'Overstory', 'created', 'x', '--notebook', 'nb'])).code).not.toBe(0);
     expect(
-      (await cli(['prop', 'Overstory', 'when', 'soon', '--type', 'date', '--notebook', 'nb'])).code,
+      (await cli(['prop', 'set', 'Overstory', 'created', 'x', '--notebook', 'nb'])).code,
+    ).not.toBe(0);
+    expect(
+      (
+        await cli([
+          'prop',
+          'set',
+          'Overstory',
+          'when',
+          'soon',
+          '--type',
+          'date',
+          '--notebook',
+          'nb',
+        ])
+      ).code,
     ).toBe(2);
-    expect((await cli(['prop', 'Overstory', 'missing', '--notebook', 'nb'])).code).toBe(4);
-    // prop-type gives status one type for every note (PEN-267): a Select of its values.
+    expect((await cli(['prop', 'get', 'Overstory', 'missing', '--notebook', 'nb'])).code).toBe(4);
+    // prop type gives status one type for every note (PEN-267): a Select of its values.
     const type = async (...args: string[]) => {
-      const out = await cli(['prop-type', ...args, '--notebook', 'nb']);
+      const out = await cli(['prop', 'type', ...args, '--notebook', 'nb']);
       expect(out.code, out.stderr).toBe(0);
       return out.stdout;
     };
@@ -488,33 +515,37 @@ describe('penmoss notebook', () => {
       ),
     ).toBe('status  select: To Read, In Progress\nChanged 1 note.\n');
     expect(await type('status')).toBe('select\n  To Read  0 notes\n  In Progress  1 note\n');
-    expect((await set('status')).stdout).toBe('In Progress\n');
+    expect((await get('status')).stdout).toBe('In Progress\n');
     // A value set that isn't an option becomes one.
     await set('status', 'Finished');
     expect(await type()).toBe('status  select: To Read, In Progress, Finished\n');
-    const refused = await cli(['prop-type', 'status', 'colour', '--notebook', 'nb']);
+    const refused = await cli(['prop', 'type', 'status', 'colour', '--notebook', 'nb']);
     expect(refused.code).toBe(7);
     expect(refused.stderr).toContain('type is one of');
-    expect((await cli(['prop-type', 'status', '--rename', 'a=b', '--notebook', 'nb'])).code).toBe(
-      2,
-    );
+    expect(
+      (await cli(['prop', 'type', 'status', '--rename', 'a=b', '--notebook', 'nb'])).code,
+    ).toBe(2);
     expect(await type('status', '--unset')).toBe('status has no type of its own now.\n');
-    // props lists every property; prop-rename and prop-delete change every note (PEN-377).
+    // prop ls lists every property; prop rename and prop rm change every note (PEN-377, B9).
     const run = async (...args: string[]) => {
       const out = await cli([...args, '--notebook', 'nb']);
       expect(out.code, out.stderr).toBe(0);
       return out.stdout;
     };
-    expect(await run('props')).toContain('rating  number  1 note');
-    expect(await run('prop-rename', 'rating', 'stars')).toBe(
+    expect(await run('prop', 'ls')).toContain('rating  number  1 note');
+    expect(await run('prop', 'rename', 'rating', 'stars')).toBe(
       'Renamed rating to stars in 1 note.\n',
     );
-    expect(await run('prop', 'Overstory', 'stars')).toBe('4.5\n');
-    expect(await run('prop-delete', 'stars')).toBe('Deleted stars from 1 note.\n');
-    expect(await run('props')).not.toContain('stars');
+    expect(await run('prop', 'get', 'Overstory', 'stars')).toBe('4.5\n');
+    expect(await run('prop', 'rm', 'stars')).toBe('Deleted stars from 1 note.\n');
+    expect(await run('prop', 'ls')).not.toContain('stars');
+    // The old names say what to type now, and never run something else (B9).
+    const moved = await cli(['prop-rename', 'a', 'b', '--notebook', 'nb']);
+    expect(moved.code).toBe(2);
+    expect(moved.stderr).toContain('penmoss prop-rename is now penmoss prop rename');
   });
 
-  it('changes a git note’s title with set-title, and edit --replace says the title is not its text (#170 F10)', async () => {
+  it('changes a git note’s title with rename, and edit --replace says the title is not its text (#170 F10)', async () => {
     const url = remote('titles');
     const cli = machine('m');
     await cli(['notebook', 'add', url, '--name', 'nb']);
@@ -531,20 +562,20 @@ describe('penmoss notebook', () => {
     ]);
     expect(replaced.code).toBe(4);
     expect(replaced.stderr).toContain('is in the note’s title, which edit does not change');
-    expect(replaced.stderr).toContain('penmoss set-title');
+    expect(replaced.stderr).toContain('penmoss rename');
     // Single-quoted for the shell, never JSON (#174 review).
-    expect(replaced.stderr).toContain('set-title ');
-    expect(replaced.stderr).toMatch(/set-title \S+ 'Renamed'/);
-    const retitled = await cli(['set-title', 'From the CLI', 'Renamed', '--notebook', 'nb']);
+    expect(replaced.stderr).toContain('rename ');
+    expect(replaced.stderr).toMatch(/rename \S+ 'Renamed'/);
+    const retitled = await cli(['rename', 'From the CLI', 'Renamed', '--notebook', 'nb']);
     expect(retitled.code, retitled.stderr).toBe(0);
     expect(retitled.stdout).toContain('Retitled');
     const files = hosts.files(url);
     expect(files).toContain('Renamed.md');
     expect(files).not.toContain('From the CLI.md');
     expect((await cli(['cat', 'Renamed', '--notebook', 'nb', '--body'])).stdout).toContain('body');
-    expect((await cli(['set-title', 'Renamed', '  ', '--notebook', 'nb'])).code).toBe(2);
+    expect((await cli(['rename', 'Renamed', '  ', '--notebook', 'nb'])).code).toBe(2);
     // A title of only bidi and format characters is empty too (#174 review).
-    expect((await cli(['set-title', 'Renamed', '‮​⁦', '--notebook', 'nb'])).code).toBe(2);
+    expect((await cli(['rename', 'Renamed', '‮​⁦', '--notebook', 'nb'])).code).toBe(2);
     // A title the shell would expand: quoted so it never is.
     expect((await cli(['new', 'Cost $5', '--notebook', 'nb', '--text', 'x'])).code).toBe(0);
     const costly = await cli([

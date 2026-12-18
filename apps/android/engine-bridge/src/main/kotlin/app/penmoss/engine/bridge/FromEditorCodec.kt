@@ -149,6 +149,28 @@ internal fun BridgeProtocol.encodeFromEditor(message: FromEditor): String = buil
             message.yaml?.let { put("yaml", it) }
             message.view?.let { put("view", it) }
         }
+        is FromEditor.BaseLayout -> {
+            type("baseLayout", message.noteId)
+            put("id", message.id)
+            put("viewType", message.viewType)
+            message.baseId?.let { put("baseId", it) }
+            message.state?.let { put("state", it) }
+            message.box?.let { box ->
+                put(
+                    "box",
+                    buildJsonObject {
+                        put("x", box.x)
+                        put("y", box.y)
+                        put("width", box.width)
+                        put("height", box.height)
+                    },
+                )
+            }
+        }
+        is FromEditor.BaseLayoutGone -> {
+            type("baseLayoutGone", message.noteId)
+            put("id", message.id)
+        }
         is FromEditor.WatchNote -> {
             type("watchNote", message.noteId)
             put("on", message.on)
@@ -383,6 +405,24 @@ internal fun BridgeProtocol.decodeFromEditorMessage(raw: String): FromEditor? {
             if ((target?.length ?: 0) > MAX_BASE_TARGET_CHARS || (yaml?.length ?: 0) > MAX_BASE_YAML_CHARS) return null
             FromEditor.BaseEmbed(noteId, request, target, yaml, value.string("view")?.takeIf { it.length <= MAX_BASE_TARGET_CHARS })
         }
+        "baseLayout" -> {
+            val id = layoutId(value) ?: return null
+            val viewType = value.string("viewType")?.takeIf { it.isNotEmpty() && it.length <= MAX_BASE_TARGET_CHARS } ?: return null
+            val baseId = when (value["baseId"]) {
+                null -> null
+                else -> value.string("baseId")?.takeIf(NOTE_ID::matches) ?: return null
+            }
+            val state = when (val raw = value["state"]) {
+                null -> null
+                else -> raw as? JsonObject ?: return null
+            }
+            val box = when (val raw = value["box"]) {
+                null -> null
+                else -> layoutBoxOf(raw) ?: return null
+            }
+            FromEditor.BaseLayout(noteId, id, viewType, baseId, state, box)
+        }
+        "baseLayoutGone" -> FromEditor.BaseLayoutGone(noteId, layoutId(value) ?: return null)
         "watchNote" -> FromEditor.WatchNote(noteId, value.boolean("on") ?: return null)
         "noteInfo" -> FromEditor.NoteInfo(
             noteId,
@@ -529,3 +569,17 @@ internal const val MAX_BASE_TARGET_CHARS = 1000
 
 /** The longest ```base block the page asks about (PEN-375). */
 internal const val MAX_BASE_YAML_CHARS = 100_000
+
+/** A layout's id (PEN-375 B6): a whole number the page counts up from 1. */
+private fun layoutId(value: JsonObject): Long? =
+    (value["id"] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull?.takeIf { it >= 0 }
+
+/** A layout's box (PEN-375 B6): four whole numbers of CSS pixels, none of the sizes below 0. */
+private fun layoutBoxOf(raw: kotlinx.serialization.json.JsonElement): LayoutBox? {
+    val box = raw as? JsonObject ?: return null
+    fun int(name: String): Int? =
+        (box[name] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull?.takeIf { it in -1_000_000L..1_000_000L }?.toInt()
+    val width = int("width")?.takeIf { it >= 0 } ?: return null
+    val height = int("height")?.takeIf { it >= 0 } ?: return null
+    return LayoutBox(int("x") ?: return null, int("y") ?: return null, width, height)
+}

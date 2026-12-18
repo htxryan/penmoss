@@ -81,7 +81,7 @@ test('the Properties page lists, retypes, renames everywhere and deletes a prope
   const field = page.getByTestId('property-rename');
   await field.fill('stage');
   await field.press('Enter');
-  await expect(page.getByTestId('properties-done')).toContainText(
+  await expect(page.getByTestId('property-done-toast')).toContainText(
     'Renamed status to stage in 2 notes and 2 bases.',
   );
   await expect(row(page, 'stage').getByTestId('property-notes')).toHaveText('2');
@@ -116,4 +116,47 @@ test('Properties is in the command palette', async ({ page }) => {
   await page.keyboard.type('Properties');
   await palette.getByRole('option', { name: /^Properties/ }).click();
   await expect(page.getByTestId('properties-page')).toBeVisible({ timeout: 30_000 });
+});
+
+test('Undo puts back a rename and a delete, and a rename merges a note’s own value (B3, B4)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.goto('/properties');
+  await expect(page.getByTestId('property-row')).toHaveCount(3, { timeout: 30_000 });
+  // Its tab is named for it, never Not Found.
+  await expect(page.getByRole('tab', { name: 'Properties', selected: true })).toBeVisible();
+
+  // rating into lent: Dune has both (5 and true), a clash, so it keeps its lent and is counted.
+  await row(page, 'rating').getByRole('button', { name: 'Rename rating…' }).click();
+  await page.getByTestId('property-rename').fill('lent');
+  await expect(page.getByTestId('property-rename-merges')).toHaveText(
+    'lent exists already: renaming merges the two.',
+  );
+  await page.getByTestId('property-rename').press('Enter');
+  const toast = page.getByTestId('property-done-toast');
+  await expect(toast).toContainText(
+    'Renamed rating to lent in 2 notes. 1 note already had a different lent, and kept it.',
+  );
+  await expect(row(page, 'rating')).toHaveCount(0);
+  await expect(row(page, 'lent').getByTestId('property-notes')).toHaveText('2');
+  await page.screenshot({ path: test.info().outputPath('rename-toast.png') });
+  await toast.getByTestId('property-undo').click();
+  await expect(page.getByTestId('property-undone-toast')).toContainText(
+    'Undone: 2 notes are as they were.',
+  );
+  await expect(row(page, 'rating').getByTestId('property-notes')).toHaveText('2');
+  await expect(row(page, 'lent').getByTestId('property-notes')).toHaveText('1');
+
+  await row(page, 'lent').getByRole('button', { name: 'Delete lent…' }).click();
+  await page
+    .getByTestId('properties-delete-dialog')
+    .getByRole('button', { name: 'Delete Property' })
+    .click();
+  await expect(row(page, 'lent')).toHaveCount(0);
+  await page.getByTestId('property-done-toast').getByTestId('property-undo').click();
+  await expect(row(page, 'lent').getByTestId('property-notes')).toHaveText('1');
+  expect(errors).toEqual([]);
 });

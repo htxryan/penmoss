@@ -42,3 +42,23 @@ describe('code blocks by language (PEN-377)', () => {
     expect(rewriteCodeBlocks(doc, 'base', () => null)).toBe(0);
   });
 });
+
+describe('a base written in a note (PEN-377, B3)', () => {
+  it('renames a property in its ```base block, and Undo puts the text back', async () => {
+    const { renamePropertyInBaseBlocks, revertBaseEdit } = await import('../src/property-bases');
+    const doc = new Y.Doc();
+    const yaml = 'filters: status == "Finished"\nviews:\n  - type: table\n    name: Done\n';
+    doc.transact(() => {
+      code(doc.get(NOTE_ROOT), 'base', yaml);
+      code(doc.get(NOTE_ROOT), 'base', 'views: [oops');
+    });
+    const log = renamePropertyInBaseBlocks(doc, 'status', 'stage')!;
+    expect(log.blocks).toHaveLength(1);
+    const body = () => JSON.stringify(doc.get(NOTE_ROOT).toDeltaDeep().toJSON());
+    expect(body()).toContain('filters: stage');
+    expect(revertBaseEdit(doc, log)).toBe(true);
+    expect(body()).toContain('filters: status');
+    expect(body()).toContain('views: [oops');
+    expect(renamePropertyInBaseBlocks(doc, 'nope', 'other')).toBeNull();
+  });
+});

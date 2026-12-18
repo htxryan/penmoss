@@ -74,9 +74,8 @@ export function registryOf(entries: readonly BlockPluginEntry[]): {
   const files = new Map<string, ReadonlyMap<string, Uint8Array>>();
   const sources: { folder: string; manifest: string | null }[] = [];
   const states: Record<string, PluginStates[string]> = {};
+  // Each of Penmoss's own that the app says is on, as it allowed (every plugin starts off, A1953).
   for (const manifest of SHIPPED) {
-    // On here as the app said, with what it asks; every plugin is off until turned on, so a
-    // shipped one the app sends needs its state too.
     states[manifest.id] = ids.has(manifest.id)
       ? { on: true, permissions: manifest.permissions, network: manifest.network }
       : { on: false, permissions: [], network: [] };

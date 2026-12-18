@@ -76,7 +76,7 @@ export function noteFor(issue, repo = BACKLOG.repo) {
   };
 }
 
-/** How each property is written: `penmoss prop <note> <name> <value> --type <type>`. */
+/** How each property is written: `penmoss prop set <note> <name> <value> --type <type>`. */
 const TYPES = /** @type {Record<string, string>} */ ({
   State: 'select',
   Kind: 'select',
@@ -165,7 +165,16 @@ export function intake({ run, dryRun = false, log = () => {} }) {
       ),
     );
     for (const [name, value] of Object.entries(note.properties))
-      penmoss(['prop', made.id, name, String(value), '--type', TYPES[name] ?? 'text', '--no-sync']);
+      penmoss([
+        'prop',
+        'set',
+        made.id,
+        name,
+        String(value),
+        '--type',
+        TYPES[name] ?? 'text',
+        '--no-sync',
+      ]);
     const label =
       typeof made.key === 'string' && made.key ? `${made.key}: ${note.title}` : note.title;
     copied.push(label);

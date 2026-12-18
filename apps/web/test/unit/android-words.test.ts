@@ -30,13 +30,13 @@ const WORDS: Readonly<Record<string, readonly string[]>> = {
     'No properties in this notebook yet.',
     '{} is {} in every note.',
     'Renamed {} to {} in {}',
-    '{} already had {}, and kept both.',
+    '{} already had a different {}, and kept it.',
     'Deleted {} from {}.',
     'Delete {}?',
     'Removes {} and its value from {}, Trash included. The notes stay.',
     'Delete Property',
     'Notes with {}',
-    '{} exists already: rename it first, or delete it.',
+    '{} exists already: renaming merges the two.',
   ],
   // A plugin's base layout (PEN-376): turning it on, and its View Settings.
   'Base layouts': [
