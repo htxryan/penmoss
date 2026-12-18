@@ -109,6 +109,10 @@ fun IconPicker(
     title: String = "Choose an Icon",
     /** Offers a character in place of an icon (PEN-371's Set Icon…, as the web's Characters tab). */
     onCharacters: (() -> Unit)? = null,
+    /** A row under the search field (Set Icon…'s Colour). */
+    header: (@Composable () -> Unit)? = null,
+    /** The icons' colour in the grid (the colour Set Icon… will give them). */
+    tint: Color? = null,
 ) {
     val context = LocalContext.current
     val recents = remember(context) { RecentIcons(context) }
@@ -168,6 +172,7 @@ fun IconPicker(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("icon-search").typedLength("iconPicker", "query", query),
                 )
+                header?.invoke()
                 onCharacters?.let { characters ->
                     androidx.compose.material3.TextButton(
                         onClick = trackedClick("icon-picker.tab", characters),
@@ -219,7 +224,7 @@ fun IconPicker(
                                     Icon(
                                         LucideAssets.vector(cell.icon),
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        tint = tint ?: MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.size(24.dp),
                                     )
                                 }

@@ -33,4 +33,26 @@ object SearchNavCore {
 
     /** The longest graph view a notebook keeps, in characters. */
     const val GRAPH_VIEW_MAX_CHARS: Int = 20000
+
+    /** The graph's Display and Forces sliders, in order (core's `graph-tuning.ts`); each defaults to 1. */
+    val GRAPH_SLIDERS: List<GraphSliderSpec> = listOf(
+        GraphSliderSpec("textFade", "Text Fade Threshold", "graph.tuning.text-fade", "display", 0.0, 2.0, 0.1),
+        GraphSliderSpec("nodeSize", "Node Size", "graph.tuning.node-size", "display", 0.5, 2.0, 0.1),
+        GraphSliderSpec("linkThickness", "Link Thickness", "graph.tuning.link-thickness", "display", 0.25, 3.0, 0.25),
+        GraphSliderSpec("centreForce", "Centre Force", "graph.tuning.centre-force", "forces", 0.0, 3.0, 0.1),
+        GraphSliderSpec("repelForce", "Repel Force", "graph.tuning.repel-force", "forces", 0.0, 3.0, 0.1),
+        GraphSliderSpec("linkForce", "Link Force", "graph.tuning.link-force", "forces", 0.0, 2.0, 0.1),
+        GraphSliderSpec("linkDistance", "Link Distance", "graph.tuning.link-distance", "forces", 0.25, 3.0, 0.05),
+    )
 }
+
+/** One of the graph's sliders: its key in `graph.view`'s `tuning`, words, analytics id, section and range. */
+data class GraphSliderSpec(
+    val key: String,
+    val label: String,
+    val event: String,
+    val section: String,
+    val min: Double,
+    val max: Double,
+    val step: Double,
+)

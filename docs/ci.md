@@ -237,3 +237,10 @@ Ryan then edits the notes and publishes the draft, which makes it Latest: `https
 
 - **The token** is penmoss.app's: `PENMOSS_SITE_CLOUDFLARE_TOKEN` in the `site-deploy` environment (above). Its Workers Scripts and penmoss.app Workers Routes permissions cover the relay's Worker and its `mcp.penmoss.app` domain. Without it the job warns and stops.
 - **By hand**, from a Mac signed in to Cloudflare: `task relay:deploy` (`docs/relay.md`).
+
+## Deploying usage analytics (A1956)
+
+`.github/workflows/telemetry.yml` deploys the ingest Worker, `t.penmoss.app`, on every push to `main` that changes `apps/telemetry/`, `packages/core/` (the catalogue it bundles), the lockfile, `taskfiles/telemetry.yml`, the workflow or the setup action. It runs `task telemetry:deploy` (D1's migrations, then `wrangler deploy`) on a hosted Ubuntu runner, one deploy at a time, then checks that `t.penmoss.app` answers. The Worker drops names its catalogue lacks, so a merged change that adds names is live before that commit's Alpha builds are. A dispatch (Actions → Telemetry → Run workflow) deploys the chosen branch.
+
+- **The token** is penmoss.app's: `PENMOSS_SITE_CLOUDFLARE_TOKEN` in the `site-deploy` environment (above). For the migrations it also needs **Account → D1: Edit**; add it to the token once. Without the token the job warns and stops.
+- **By hand**, from a Mac signed in to Cloudflare: `task telemetry:deploy`.

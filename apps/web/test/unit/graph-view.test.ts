@@ -16,6 +16,8 @@ describe("the graph's view, the notebook's own", () => {
       query: 'path:Garden',
       unresolved: true,
       colourGroups: [{ query: 'tag:veg', colour: 2 }],
+      // Ryan's "add the sliders" (S2): kept with the rest.
+      tuning: { ...DEFAULT_GRAPH_SETTINGS.tuning, repelForce: 2.5, textFade: 0.5 },
     };
     expect(graphViewOf({ 'graph.view': graphViewText(view) })).toEqual(view);
     expect(graphViewOf({})).toEqual(DEFAULT_GRAPH_SETTINGS);

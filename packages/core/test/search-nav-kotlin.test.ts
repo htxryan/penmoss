@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { ALIASES_PROPERTY, MAX_ALIASES } from '../src/aliases';
 import { generated, kotlinFile, kotlinString } from '../src/node/kotlin-source';
 import { BOOKMARKS_SETTING, MAX_BOOKMARK_NAME, MAX_BOOKMARKS } from '../src/quick-access';
+import { GRAPH_SLIDERS } from '../src/graph-tuning';
 import { GRAPH_VIEW_MAX_CHARS, GRAPH_VIEW_SETTING } from '../src/settings';
 import { looksLikeOperators, OPERATOR_SHAPE } from '../src/search/operators';
 
@@ -20,6 +21,9 @@ const FILE = resolve(
   '../../../apps/android/engine-bridge/src/main/kotlin/app/penmoss/engine/search/SearchNavCore.kt',
 );
 const INDENT = '    ';
+/** A number as a Kotlin Double literal. */
+const kotlinDouble = (value: number): string =>
+  Number.isInteger(value) ? `${value}.0` : String(value);
 
 function kotlin(): string {
   return kotlinFile({
@@ -55,7 +59,27 @@ function kotlin(): string {
         '',
         `${INDENT}/** The longest graph view a notebook keeps, in characters. */`,
         `${INDENT}const val GRAPH_VIEW_MAX_CHARS: Int = ${GRAPH_VIEW_MAX_CHARS}`,
+        '',
+        `${INDENT}/** The graph's Display and Forces sliders, in order (core's \`graph-tuning.ts\`); each defaults to 1. */`,
+        `${INDENT}val GRAPH_SLIDERS: List<GraphSliderSpec> = listOf(`,
+        ...GRAPH_SLIDERS.map(
+          (slider) =>
+            `${INDENT}${INDENT}GraphSliderSpec(${kotlinString(slider.key)}, ${kotlinString(slider.label)}, ${kotlinString(slider.event)}, ${kotlinString(slider.section)}, ${kotlinDouble(slider.min)}, ${kotlinDouble(slider.max)}, ${kotlinDouble(slider.step)}),`,
+        ),
+        `${INDENT})`,
         '}',
+      ].join('\n'),
+      [
+        "/** One of the graph's sliders: its key in `graph.view`'s `tuning`, words, analytics id, section and range. */",
+        'data class GraphSliderSpec(',
+        `${INDENT}val key: String,`,
+        `${INDENT}val label: String,`,
+        `${INDENT}val event: String,`,
+        `${INDENT}val section: String,`,
+        `${INDENT}val min: Double,`,
+        `${INDENT}val max: Double,`,
+        `${INDENT}val step: Double,`,
+        ')',
       ].join('\n'),
     ],
   });

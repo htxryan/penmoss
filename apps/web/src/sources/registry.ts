@@ -14,6 +14,7 @@
 import type { DesktopGit, GitNotebookInfo } from '../desktop/bridge';
 import type { ChangedRecords, StoreSync } from '../window/store-sync';
 import { GitSource, type GitSourceDeps } from './git-source';
+import { plugins } from '../plugins/service';
 
 export type Source = GitSource;
 
@@ -126,7 +127,10 @@ export class Sources {
   async refresh(): Promise<void> {
     const git = this.options.git;
     if (!git) return;
-    const listed = await git.list().catch(() => [] as GitNotebookInfo[]);
+    const answer = await git.list().catch(() => null);
+    const listed = answer ?? ([] as GitNotebookInfo[]);
+    // The notebooks this device had when plugins began off keep Pages and Excalidraw on.
+    if (answer) plugins.keepOnceOnIn(answer.map((info) => info.notebookId));
     const byId = new Map(listed.map((info) => [info.notebookId, info]));
     const kept: GitSource[] = [];
     for (const source of this.git) {

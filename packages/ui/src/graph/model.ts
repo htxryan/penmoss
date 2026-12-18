@@ -1,3 +1,4 @@
+import { DEFAULT_GRAPH_TUNING, graphTuningOf, type GraphTuning } from '@penmoss/core/graph-tuning';
 import { displayTitle } from '@penmoss/core/titles';
 /**
  * The graph's data (T17): notes as nodes and wikilinks as undirected edges,
@@ -307,6 +308,8 @@ export interface GraphSettings {
   readonly unresolved: boolean;
   readonly attachments: boolean;
   readonly colourGroups: readonly GraphColourGroup[];
+  /** The display and force sliders (Ryan's answer), each a multiple of Penmoss's own. */
+  readonly tuning: GraphTuning;
 }
 
 export const DEFAULT_GRAPH_SETTINGS: GraphSettings = {
@@ -317,6 +320,7 @@ export const DEFAULT_GRAPH_SETTINGS: GraphSettings = {
   unresolved: false,
   attachments: false,
   colourGroups: [],
+  tuning: DEFAULT_GRAPH_TUNING,
 };
 
 const text = (value: unknown, max = MAX_QUERY): string | null =>
@@ -350,6 +354,7 @@ export function graphSettingsOf(stored: unknown): GraphSettings {
           : [];
       })
       .slice(0, MAX_COLOUR_GROUPS),
+    tuning: graphTuningOf(value['tuning']),
   };
 }
 

@@ -369,14 +369,14 @@ test('every control on screen has its own id or a reason (PEN-175 ac1)', async (
   // --- Settings: every section its nav lists, a notebook's own page with each tab, its agents,
   // the usage data, and the theme editor.
   await open(page, '/settings');
-  const paths = await page
-    .getByRole('navigation', { name: 'Settings Sections' })
-    .getByRole('link')
-    .evaluateAll((links) =>
-      links
-        .map((link) => link.getAttribute('href') ?? '')
-        .filter((href) => /^\/settings\/[a-z-]+$/.test(href)),
-    );
+  const sections = page.getByRole('navigation', { name: 'Settings Sections' }).getByRole('link');
+  // Read once the nav is drawn: on a busy machine the page can still be loading here.
+  await expect(sections.first()).toBeVisible();
+  const paths = await sections.evaluateAll((links) =>
+    links
+      .map((link) => link.getAttribute('href') ?? '')
+      .filter((href) => /^\/settings\/[a-z-]+$/.test(href)),
+  );
   expect(paths.length).toBeGreaterThanOrEqual(13);
   for (const path of paths) {
     await open(page, path);

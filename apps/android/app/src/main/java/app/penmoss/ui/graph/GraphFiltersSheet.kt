@@ -20,6 +20,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -27,14 +28,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.typedLength
 import app.penmoss.engine.bridge.GraphProtocol
+import app.penmoss.engine.search.GraphSliderSpec
+import app.penmoss.engine.search.SearchNavCore
 import app.penmoss.ui.common.IconButton
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.SectionTitle
@@ -42,6 +47,7 @@ import app.penmoss.ui.common.SheetTitle
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.Toggle
 import app.penmoss.ui.common.roles
+import kotlin.math.roundToInt
 
 /** The colour groups under the graph's controls (PEN-379): each colour and its search, as the web's legend. */
 @Composable
@@ -126,6 +132,54 @@ internal fun GraphFiltersSheet(
                 ) { Text("New Colour Group") }
             }
         }
+    }
+}
+
+/**
+ * The graph's Display and Forces (Ryan's "add the sliders"), the web's panel of the same name:
+ * text fade, node size and link thickness, then the layout's four forces, from core's list. Each
+ * change applies at once; Restore Defaults puts every slider back at 1.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun GraphTuningSheet(filters: GraphFilters, onChange: (GraphFilters) -> Unit, onDismiss: () -> Unit) {
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val tracked = rememberTrackedDialog("graphTuning")
+    ModalBottomSheet(onDismissRequest = tracked.done(onDismiss), sheetState = sheet) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+            SheetTitle("Display and Forces")
+            for ((section, title) in listOf("display" to "Display", "forces" to "Forces")) {
+                SectionTitle(title, Modifier.testTag("graphSliders-$section"))
+                for (slider in SearchNavCore.GRAPH_SLIDERS) {
+                    if (slider.section == section) {
+                        TuningSlider(slider, filters.tuning[slider.key] ?: 1.0) { onChange(filters.tuned(slider.key, it)) }
+                    }
+                }
+            }
+            TextButton(
+                onClick = trackedClick("graph.tuning.reset") { onChange(filters.copy(tuning = GraphFilters.DEFAULT_TUNING)) },
+                enabled = filters.tuning != GraphFilters.DEFAULT_TUNING,
+                modifier = Modifier.padding(horizontal = 8.dp).testTag("graphTuningReset"),
+            ) { Text("Restore Defaults") }
+        }
+    }
+}
+
+@Composable
+private fun TuningSlider(slider: GraphSliderSpec, value: Double, onChange: (Double) -> Unit) {
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        // Seen, not read: the slider says its name and value itself.
+        Text(slider.label, Modifier.clearAndSetSemantics {}, style = MaterialTheme.roles.body)
+        val state = "${(value * 100).roundToInt()}%"
+        Slider(
+            value = value.toFloat(),
+            // No tick marks, which crowd a fine step; `tuned` holds it to the step.
+            onValueChange = { onChange(it.toDouble()) },
+            // Counted when let go (PEN-175), never its value.
+            onValueChangeFinished = trackedClick(slider.event) {},
+            valueRange = slider.min.toFloat()..slider.max.toFloat(),
+            modifier = Modifier.semantics { contentDescription = slider.label; stateDescription = state }.testTag("graphSlider-${slider.key}"),
+        )
     }
 }
 

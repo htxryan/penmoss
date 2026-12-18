@@ -274,9 +274,10 @@ export function formatDate(date: PlainDate, form: DateForm): string {
 
 /** The phrases the list offers as you type, in order: each is completed from what was typed. */
 const PHRASES = [
+  // Obsidian's Natural Language Dates offers these three first, in this order (P1).
   'today',
-  'tomorrow',
   'yesterday',
+  'tomorrow',
   'now',
   ...WEEKDAYS.map((day) => `this ${day}`),
   ...WEEKDAYS.map((day) => `next ${day}`),
@@ -295,7 +296,7 @@ const MOST = 8;
 
 /**
  * What the list offers for `query` (what follows `@`): the day it names, if it names one, then
- * the phrases it begins; with nothing typed, Today, Tomorrow and Yesterday. Each inserts the
+ * the phrases it begins; with nothing typed, Today, Yesterday and Tomorrow, as Obsidian's Natural Language Dates. Each inserts the
  * date in `form`; the day the query names also offers the ISO date when that isn't `form`.
  */
 export function dateOptions(

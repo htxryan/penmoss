@@ -4,10 +4,11 @@ import {
   gitNotebook,
   holdForProof,
   launch,
+  type Launched,
   mainBounds,
   newNote,
   removeDataDirs,
-  type Launched,
+  turnOnPlugins,
 } from './support';
 
 // PEN-375 to PEN-377 in the Mac app: a base's List and Map views, a base shown in a note by
@@ -65,6 +66,7 @@ test('a List and a Map, a base in a note, and Properties renaming one everywhere
   // No network in the VM's tests: the map falls back to its plain style, its pins still placed.
   await page.route('https://tiles.openfreemap.org/**', (route) => route.abort());
   await gitNotebook(launched, 'Personal');
+  await turnOnPlugins(page, ['app.penmoss.maps']);
 
   await newNote(page, 'Dune', 'A desert planet.');
   await addProperty(page, 'status', 'Reading');
