@@ -53,6 +53,8 @@ plugins/outliner/app/
 plugins/maps/app/
 # Templater's service frame (PEN-363).
 plugins/templater/app/
+plugins/mermaid/app/
+plugins/token-count/app/
 
 # QuickJS's engine, copied beside a bundle by its build (PEN-335); never kept in a package.
 /packages/*/emscripten-module.wasm

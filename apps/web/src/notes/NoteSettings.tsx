@@ -105,10 +105,13 @@ export function NoteSettings() {
               data-setting="under-the-title"
               data-testid="metadata-under-title"
             >
-              {METADATA_FIELDS.map((field) => (
+              {[
+                ...METADATA_FIELDS.map((field) => ({ id: field, title: METADATA_FIELD_NAMES[field] })),
+                ...metadata.pluginFields,
+              ].map(({ id: field, title }) => (
                 <Chip
                   key={field}
-                  label={METADATA_FIELD_NAMES[field]}
+                  label={title}
                   checked={metadata.underTitle.includes(field)}
                   disabled={!metadata.canChange}
                   testId={`metadata-title-${field}`}
@@ -128,10 +131,16 @@ export function NoteSettings() {
               data-setting="in-the-status-bar"
               data-testid="metadata-status-bar"
             >
-              {STATUS_BAR_FIELDS.map((field) => (
+              {[
+                ...STATUS_BAR_FIELDS.map((field) => ({
+                  id: field,
+                  title: METADATA_FIELD_NAMES[field],
+                })),
+                ...metadata.pluginFields,
+              ].map(({ id: field, title }) => (
                 <Chip
                   key={field}
-                  label={METADATA_FIELD_NAMES[field]}
+                  label={title}
                   checked={metadata.statusBar.includes(field)}
                   disabled={!metadata.canChange}
                   testId={`metadata-status-${field}`}

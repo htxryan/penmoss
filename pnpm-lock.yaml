@@ -483,9 +483,6 @@ importers:
       fake-indexeddb:
         specifier: 6.2.6
         version: 6.2.6
-      gpt-tokenizer:
-        specifier: 4.1.0
-        version: 4.1.0
       lib0:
         specifier: 1.0.0-rc.36
         version: 1.0.0-rc.36
@@ -723,9 +720,6 @@ importers:
       lowlight:
         specifier: 3.3.0
         version: 3.3.0
-      mermaid:
-        specifier: 12.2.0
-        version: 12.2.0
     devDependencies:
       fast-check:
         specifier: 4.10.2
@@ -842,18 +836,39 @@ importers:
       '@penmoss/model':
         specifier: workspace:*
         version: link:../model
+      '@penmoss/plugin-dad-jokes':
+        specifier: workspace:*
+        version: link:../../plugins/dad-jokes
       '@penmoss/plugin-dates':
         specifier: workspace:*
         version: link:../../plugins/dates
       '@penmoss/plugin-excalidraw':
         specifier: workspace:*
         version: link:../../plugins/excalidraw
+      '@penmoss/plugin-footnotes-tab':
+        specifier: workspace:*
+        version: link:../../plugins/footnotes-tab
+      '@penmoss/plugin-homepage':
+        specifier: workspace:*
+        version: link:../../plugins/homepage
+      '@penmoss/plugin-hover-previews':
+        specifier: workspace:*
+        version: link:../../plugins/hover-previews
       '@penmoss/plugin-icons':
         specifier: workspace:*
         version: link:../../plugins/icons
+      '@penmoss/plugin-line-symbols':
+        specifier: workspace:*
+        version: link:../../plugins/line-symbols
       '@penmoss/plugin-maps':
         specifier: workspace:*
         version: link:../../plugins/maps
+      '@penmoss/plugin-mermaid':
+        specifier: workspace:*
+        version: link:../../plugins/mermaid
+      '@penmoss/plugin-note-keys':
+        specifier: workspace:*
+        version: link:../../plugins/note-keys
       '@penmoss/plugin-outliner':
         specifier: workspace:*
         version: link:../../plugins/outliner
@@ -869,6 +884,12 @@ importers:
       '@penmoss/plugin-templater':
         specifier: workspace:*
         version: link:../../plugins/templater
+      '@penmoss/plugin-token-count':
+        specifier: workspace:*
+        version: link:../../plugins/token-count
+      '@penmoss/plugin-workspaces':
+        specifier: workspace:*
+        version: link:../../plugins/workspaces
       '@y/y':
         specifier: 14.0.0-rc.29
         version: 14.0.0-rc.29
@@ -926,6 +947,8 @@ importers:
         specifier: 5.0.5
         version: 5.0.5(@types/node@24.19.2)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
+  plugins/dad-jokes: {}
+
   plugins/dates:
     dependencies:
       '@penmoss/core':
@@ -979,7 +1002,15 @@ importers:
         specifier: 5.0.5
         version: 5.0.5(@types/node@24.19.2)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
+  plugins/footnotes-tab: {}
+
+  plugins/homepage: {}
+
+  plugins/hover-previews: {}
+
   plugins/icons: {}
+
+  plugins/line-symbols: {}
 
   plugins/maps:
     dependencies:
@@ -999,6 +1030,24 @@ importers:
       vitest:
         specifier: 5.0.5
         version: 5.0.5(@types/node@24.19.2)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  plugins/mermaid:
+    dependencies:
+      mermaid:
+        specifier: 12.2.0
+        version: 12.2.0
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.2
+        version: 24.19.2
+      vite:
+        specifier: 8.3.5
+        version: 8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+      vitest:
+        specifier: 5.0.5
+        version: 5.0.5(@types/node@24.19.2)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  plugins/note-keys: {}
 
   plugins/outliner:
     devDependencies:
@@ -1069,6 +1118,27 @@ importers:
       vitest:
         specifier: 5.0.5
         version: 5.0.5(@types/node@24.19.2)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  plugins/token-count:
+    dependencies:
+      '@penmoss/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      gpt-tokenizer:
+        specifier: 4.1.0
+        version: 4.1.0
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.2
+        version: 24.19.2
+      vite:
+        specifier: 8.3.5
+        version: 8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+      vitest:
+        specifier: 5.0.5
+        version: 5.0.5(@types/node@24.19.2)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  plugins/workspaces: {}
 
   site:
     devDependencies:

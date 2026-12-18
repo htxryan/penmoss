@@ -71,6 +71,7 @@ import {
 } from '@penmoss/core/quick-access';
 import { useNoteFolders } from '../workspace/tree';
 import { useSource, useSourcesState } from '../sources/hooks';
+import { noteFieldAsker } from '../plugins/note-fields';
 import { PhoneFormatBar } from './PhoneFormatBar';
 import { useShowTag } from '../search/show-tag';
 import { useFullWidth } from './width';
@@ -335,8 +336,8 @@ export function NoteView({
   useEffect(() => {
     const collab = editorRef.current;
     if (!ready || !collab) return;
-    return stats.attach(collab.editor);
-  }, [ready, stats, editorRef]);
+    return stats.attach(collab.editor, noteFieldAsker(noteSource));
+  }, [ready, stats, editorRef, noteSource]);
 
   // The tab's place in the note, unless a heading was asked for (PEN-140, A1500).
   useTabScroll(tabPage, scrollRef, ready, heading !== null);
@@ -988,7 +989,6 @@ export function NoteView({
         </div>
         <NoteSidePanel
           id={id}
-          editor={ready ? (editor?.editor ?? null) : null}
           tab={panelTab}
           open={showPanel}
           over={panelOver}
@@ -1000,7 +1000,7 @@ export function NoteView({
           onToggleTab={togglePanel}
           onClose={() => setPanelMode('closed')}
           replica={replica}
-          editor={editor}
+          editor={ready ? editor : null}
           folder={trail}
           stats={stats}
           addingTag={tagsPinned ? panelAddingTag : addingTag}

@@ -20,7 +20,7 @@ import { copyText } from '@penmoss/editor';
 import type { Yjs14Replica } from '@penmoss/model/yjs14';
 import type { MetadataField } from '@penmoss/core/note-metadata';
 import { Icon } from '@penmoss/ui/icons';
-import { useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import { shortWhen } from '@penmoss/core/words';
 import { useTypedLength } from '../analytics/typed';
 import { NoteTags } from '../tags/NoteTags';
@@ -35,7 +35,6 @@ import type { OpenNote } from './open-note';
 import { kindLabel } from './kind';
 import { gitNotebookPath, linkHandler } from '../router';
 import { charactersLabel, readingLabel, wordsLabel } from '@penmoss/model/stats';
-import { tokensLabel } from './tokens';
 import { DescriptionSection } from './DescriptionSection';
 import { PropertiesSection } from './PropertiesSection';
 import { addressOf } from '../address';
@@ -271,7 +270,7 @@ function useNoteDetails(noteId: string, replica: Yjs14Replica | null) {
   return details && details.replica === replica ? details : null;
 }
 
-type TextField = Exclude<MetadataField, 'tags' | 'description'>;
+type TextField = MetadataField;
 
 /** Each field's value as a short label, as the status bar and the row under the title show it. */
 function useFieldTexts(
@@ -279,13 +278,15 @@ function useFieldTexts(
   replica: Yjs14Replica | null,
   folder: readonly string[],
   stats: NoteStats,
-): Readonly<Record<TextField, string>> {
+): Readonly<Record<TextField, string | undefined>> {
   const entry = useNoteList().find((item) => item.id === noteId);
   const notebook = useNoteNotebookName();
   const details = useNoteDetails(noteId, replica);
-  const { doc, tokens } = useNoteCounts(stats);
+  const { doc, fields } = useNoteCounts(stats);
   const created = details?.fields['created'];
   return {
+    // The plugins' note fields (PEN-389): Token Count's `tokens`.
+    ...fields,
     notebook,
     folder: folder.length > 0 ? folder.join(' / ') : 'Top level',
     created: details
@@ -295,7 +296,6 @@ function useFieldTexts(
     words: doc ? wordsLabel(doc.words) : '',
     characters: doc ? charactersLabel(doc.characters) : '',
     reading: doc ? readingLabel(doc.minutes) : '',
-    tokens: tokens !== null ? tokensLabel(tokens) : '',
   };
 }
 
@@ -351,7 +351,8 @@ export function InfoPanel({
   const notebookName = useNoteNotebookName();
   const gitNotebooks = useAllSources().all.length;
   const details = useNoteDetails(noteId, replica);
-  const { doc, tokens } = useNoteCounts(stats);
+  const { doc, fields: counted } = useNoteCounts(stats);
+  const { pluginFields } = useNoteMetadataSettings();
   const fields = details?.fields ?? {};
   const kind = kindLabel(fields['type']);
   const frontmatterTags = Array.isArray(fields['tags']) ? (fields['tags'] as string[]) : [];
@@ -584,11 +585,13 @@ export function InfoPanel({
             <dd data-testid="info-reading">
               {doc ? (doc.minutes > 0 ? `${doc.minutes} min` : '—') : '…'}
             </dd>
-            {/* An estimate, with GPT-4o's tokenizer (feedback of 6 Nov 2026; tokens.ts). */}
-            <dt>Token Count</dt>
-            <dd data-testid="info-tokens" title="Estimated with GPT-4o’s tokenizer">
-              {tokens !== null ? tokens.toLocaleString('en-US') : '…'}
-            </dd>
+            {/* The plugins' note fields (PEN-389), such as Token Count's estimate. */}
+            {pluginFields.map((field) => (
+              <Fragment key={field.id}>
+                <dt>{field.title}</dt>
+                <dd data-testid={`info-${field.id}`}>{counted[field.id] ?? '…'}</dd>
+              </Fragment>
+            ))}
           </>
         )}
         {/* The frontmatter shown nowhere else (PEN-161): the note's id. */}

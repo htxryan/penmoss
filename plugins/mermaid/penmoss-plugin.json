@@ -1,0 +1,20 @@
+{
+  "id": "app.penmoss.mermaid",
+  "name": "Mermaid",
+  "version": "1.0.0",
+  "api": 2,
+  "description": "Draw flowcharts, sequence diagrams and more from ```mermaid code blocks.",
+  "author": "Penmoss",
+  "homepage": "https://penmoss.app/docs/plugins/#mermaid",
+  "service": "service.html",
+  "codeBlocks": [
+    {
+      "language": "mermaid",
+      "title": "Mermaid Diagram",
+      "insert": {
+        "title": "Diagram: Mermaid",
+        "keywords": ["flowchart", "chart", "graph", "sequence"]
+      }
+    }
+  ]
+}

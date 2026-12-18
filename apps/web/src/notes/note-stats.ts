@@ -9,7 +9,7 @@ import { useNotes, useSyncState } from './hooks';
 import { gitSaveStatus, type SaveStatus } from './save-status';
 import type { OpenNote } from './open-note';
 import { docText, textStats, type TextStats } from '@penmoss/model/stats';
-import { loadTokenCounter } from './tokens';
+import type { NoteFieldAsker } from '../plugins/note-fields';
 
 type Editor = CollabEditor['editor'];
 
@@ -21,9 +21,19 @@ export interface NoteCounts {
   readonly doc: TextStats | null;
   /** Counts of the selected text; null when nothing is selected. */
   readonly selection: TextStats | null;
-  /** The note's Token Count (`tokens.ts`); null until counted, or when it could not be. */
-  readonly tokens: number | null;
+  /**
+   * The plugins' note fields (PEN-389), by id: Token Count's `tokens`, `1,204 tokens`. A field
+   * is missing until its plugin answers, or when it can't.
+   */
+  readonly fields: Readonly<Record<string, string>>;
 }
+
+const NO_FIELDS: Readonly<Record<string, string>> = {};
+
+const sameFields = (a: Readonly<Record<string, string>>, b: Readonly<Record<string, string>>) =>
+  a === b ||
+  (Object.keys(a).length === Object.keys(b).length &&
+    Object.entries(a).every(([key, value]) => b[key] === value));
 
 const same = (a: TextStats | null, b: TextStats | null) =>
   a === b ||
@@ -35,7 +45,7 @@ const same = (a: TextStats | null, b: TextStats | null) =>
 
 /** The open note's counts, taken after typing pauses; the bar and the panel subscribe. */
 export class NoteStats {
-  private counts: NoteCounts = { doc: null, selection: null, tokens: null };
+  private counts: NoteCounts = { doc: null, selection: null, fields: NO_FIELDS };
   private readonly listeners = new Set<() => void>();
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -45,8 +55,10 @@ export class NoteStats {
 
   readonly get = (): NoteCounts => this.counts;
 
-  /** Follows `editor` until the returned function is called. */
-  attach(editor: Editor): () => void {
+  /** Follows `editor` until the returned function is called; `plugins` work out its fields. */
+  attach(editor: Editor, plugins?: NoteFieldAsker): () => void {
+    // A plugin turned on or off counts again (its field comes or goes).
+    const offPlugins = plugins?.subscribe?.(() => onUpdate()) ?? null;
     let docTimer: ReturnType<typeof setTimeout> | null = null;
     let selectionTimer: ReturnType<typeof setTimeout> | null = null;
     let idle: number | null = null;
@@ -60,11 +72,18 @@ export class NoteStats {
         const text = docText(editor.state.doc);
         this.set({ ...this.counts, doc: textStats(text) });
         const doc = editor.state.doc;
-        void loadTokenCounter().then(
-          (count) => {
+        const wanted = plugins?.fields() ?? [];
+        if (wanted.length === 0 && this.counts.fields !== NO_FIELDS)
+          this.set({ ...this.counts, fields: NO_FIELDS });
+        void Promise.all(
+          wanted.map(async ({ id }) => [id, await plugins!.ask(id, text)] as const),
+        ).then(
+          (answers) => {
             // Only while the note still reads this way: a later count replaces it.
             if (detached || editor.isDestroyed || editor.state.doc !== doc) return;
-            this.set({ ...this.counts, tokens: count(text) });
+            const fields: Record<string, string> = {};
+            for (const [id, value] of answers) if (value !== null) fields[id] = value;
+            this.set({ ...this.counts, fields });
           },
           () => undefined,
         );
@@ -97,12 +116,13 @@ export class NoteStats {
     editor.on('selectionUpdate', onSelection);
     return () => {
       detached = true;
+      offPlugins?.();
       editor.off('update', onUpdate);
       editor.off('selectionUpdate', onSelection);
       if (docTimer !== null) clearTimeout(docTimer);
       if (selectionTimer !== null) clearTimeout(selectionTimer);
       if (idle !== null && typeof cancelIdleCallback === 'function') cancelIdleCallback(idle);
-      this.set({ doc: null, selection: null, tokens: null });
+      this.set({ doc: null, selection: null, fields: NO_FIELDS });
     };
   }
 
@@ -110,7 +130,7 @@ export class NoteStats {
     if (
       same(next.doc, this.counts.doc) &&
       same(next.selection, this.counts.selection) &&
-      next.tokens === this.counts.tokens
+      sameFields(next.fields, this.counts.fields)
     )
       return;
     this.counts = next;
