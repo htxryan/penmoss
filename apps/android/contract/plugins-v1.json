@@ -366,7 +366,7 @@
       "shipped": true,
       "folder": null,
       "origin": null,
-      "status": "on",
+      "status": "off",
       "adds": "Template fields and folder templates",
       "asks": [],
       "addRows": [
