@@ -270,3 +270,42 @@
   width: 0.8rem;
   height: 0.8rem;
 }
+
+/* Display and Forces (PEN-379): two sections of sliders side by side, each a label and its slider. */
+.pm-graph-tuning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.75rem 2rem;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--pm-border);
+  font-size: var(--pm-text-item);
+}
+
+.pm-graph-sliders {
+  display: grid;
+  grid-template-columns: auto 12rem;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pm-graph-sliders legend {
+  margin-bottom: 0.35rem;
+  padding: 0;
+}
+
+.pm-graph-slider {
+  display: contents;
+}
+
+.pm-graph-slider input[type='range'] {
+  width: 100%;
+  accent-color: var(--pm-accent);
+}
+
+.pm-graph-tuning > .pm-graph-button {
+  align-self: flex-end;
+}

@@ -101,7 +101,7 @@
       "shipped": true,
       "folder": null,
       "origin": null,
-      "status": "on",
+      "status": "off",
       "adds": "Map layout for bases",
       "asks": ["Read Your Bases", "Reach tiles.openfreemap.org"],
       "addRows": [
@@ -184,7 +184,7 @@
       "shipped": true,
       "folder": null,
       "origin": null,
-      "status": "on",
+      "status": "off",
       "adds": "Dates suggestions, 3 editor actions",
       "asks": [],
       "addRows": [
@@ -251,7 +251,7 @@
       "shipped": true,
       "folder": null,
       "origin": null,
-      "status": "on",
+      "status": "off",
       "adds": "Icons on notes, folders and tags",
       "asks": [],
       "addRows": [
@@ -281,7 +281,7 @@
       "shipped": true,
       "folder": null,
       "origin": null,
-      "status": "on",
+      "status": "off",
       "adds": "3 editor actions",
       "asks": [],
       "addRows": [
@@ -321,7 +321,7 @@
       "shipped": true,
       "folder": null,
       "origin": null,
-      "status": "on",
+      "status": "off",
       "adds": "4 editor actions",
       "asks": [],
       "addRows": [
@@ -366,7 +366,7 @@
       "shipped": true,
       "folder": null,
       "origin": null,
-      "status": "on",
+      "status": "off",
       "adds": "Template fields and folder templates",
       "asks": [],
       "addRows": [

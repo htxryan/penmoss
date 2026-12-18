@@ -81,7 +81,16 @@ test('PEN-360: replace and replace all change the note, in one undo step', async
   await replacement.fill('pepper');
   await page.getByTestId('find-replace').click();
   await expect(page.getByTestId('find-count')).toHaveText(/of 3$/);
+  // Replace All… asks first, naming how many; Cancel changes nothing.
   await page.getByTestId('find-replace-all').click();
+  const confirm = page.getByTestId('find-replace-all-confirm');
+  await expect(confirm.getByRole('heading')).toHaveText('Replace All 3 Matches?');
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
+  await expect(confirm).toBeHidden();
+  await expect(page.getByTestId('find-count')).toHaveText(/of 3$/);
+  await page.getByTestId('find-replace-all').click();
+  await holdForProof(page, 600);
+  await confirm.getByRole('button', { name: 'Replace All' }).click();
   await expect(page.getByTestId('find-count')).toHaveText('No Matches');
   // The buttons are now disabled; focus is back in the replacement, inside the bar.
   await expect(replacement).toBeFocused();
@@ -98,7 +107,10 @@ test('PEN-360: replace and replace all change the note, in one undo step', async
   await expect(page.getByTestId('find-count')).toHaveText('Not a Valid Pattern');
   await field.fill('pe(p+)er');
   await replacement.fill('pa$1er');
+  // ⌘↩ asks too; Return answers Replace All.
   await replacement.press('ControlOrMeta+Enter');
+  await expect(confirm).toBeVisible();
+  await page.keyboard.press('Enter');
   await expect(editor).toContainText('Plant the papper in May.');
 
   // Esc closes the bar from any of its controls and clears the marks; the editor has the caret.
@@ -152,6 +164,10 @@ test('PEN-360: find and replace in the Markdown source', async ({ page }) => {
   await expect(page.getByTestId('find-count')).toHaveText('1 of 2');
   await page.getByTestId('find-replacement').fill('cat');
   await page.getByTestId('find-replace-all').click();
+  await page
+    .getByTestId('find-replace-all-confirm')
+    .getByRole('button', { name: 'Replace All' })
+    .click();
   await expect(source).toContainText('one cat, two cat');
   await page.getByTestId('find-close').click();
   // The note itself changed.

@@ -23,6 +23,7 @@ import app.penmoss.ui.common.PenmossTheme
 import app.penmoss.ui.graph.GraphColourGroup
 import app.penmoss.ui.graph.GraphFilters
 import app.penmoss.ui.graph.GraphFiltersSheet
+import app.penmoss.ui.graph.GraphTuningSheet
 import app.penmoss.ui.graph.graphSwatches
 import app.penmoss.ui.home.HomeActions
 import app.penmoss.ui.home.HomePage
@@ -72,6 +73,11 @@ class SearchNavInstrumentedTest {
                                 HomeActions(),
                             )
                             1 -> HeadingBookmarkSheet(listOf("Spring Planting", "Watering", "Harvest"), onPick = {}, onDismiss = {})
+                            3 -> GraphTuningSheet(
+                                GraphFilters().tuned("nodeSize", 1.5).tuned("linkDistance", 2.0),
+                                onChange = {},
+                                onDismiss = {},
+                            )
                             else -> GraphFiltersSheet(
                                 GraphFilters(
                                     query = "path:Garden -tag:archive",
@@ -103,12 +109,23 @@ class SearchNavInstrumentedTest {
             waitFor("the sheet's colour groups") { nodes(scenario).firstOrNull { "New Colour Group" in it.texts() } }
             SystemClock.sleep(1_000)
             ProofShot.capture("pen-379-graph-filters-android")
+
+            // Ryan's "add the sliders": the Display and Forces sheet.
+            stage = 3
+            waitFor("the Display and Forces sheet") { nodes(scenario).firstOrNull { "Display and Forces" in it.texts() } }
+            // Each slider says its own name (its label is seen, not read).
+            waitFor("the sheet's forces") { nodes(scenario).firstOrNull { "Link Distance" in it.described() } }
+            assertTrue(nodes(scenario).any { "Text Fade Threshold" in it.described() })
+            SystemClock.sleep(1_000)
+            ProofShot.capture("pen-379-graph-display-and-forces-android")
             ProofShot.take()
         }
     }
 
     private fun SemanticsNode.texts(): List<String> =
         config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+
+    private fun SemanticsNode.described(): List<String> = config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
 
     /** Every laid-out Compose semantics node on screen now, in every window (a sheet's too). */
     private fun nodes(scenario: ActivityScenario<ComponentActivity>): List<SemanticsNode> {

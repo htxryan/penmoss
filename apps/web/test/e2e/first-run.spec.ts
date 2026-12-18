@@ -102,10 +102,13 @@ test('the welcome, then a new notebook made in an empty repository, with its sam
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/sample-guide.png` });
   expect((await host.notebooks.list()).map((notebook) => notebook.name)).toEqual(['Field Notes']);
 
-  // Its link opens the garden note, with its drawing.
+  // Its link opens the garden note, with its drawing: its picture, while Excalidraw is off, as
+  // every plugin starts in a new notebook.
   await view.locator('a.pm-wikilink', { hasText: 'Garden Plan' }).click();
   await expect(page.getByTestId('note-title')).toHaveValue('Garden Plan');
-  const drawing = view.getByTestId('drawing');
+  const drawing = view
+    .getByTestId('image')
+    .filter({ has: page.getByAltText('Excalidraw Diagram') });
   await expect(drawing).toHaveAttribute('data-state', 'ready', { timeout: 20_000 });
   expect(
     await drawing.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth),

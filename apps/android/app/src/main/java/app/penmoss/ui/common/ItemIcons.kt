@@ -1,7 +1,18 @@
 package app.penmoss.ui.common
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -15,16 +26,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.NotebookGraph
+import app.penmoss.analytics.rememberTrackedDialog
+import app.penmoss.analytics.trackedClick
 import app.penmoss.engine.api.stringOrNull
 import app.penmoss.ui.plugins.rememberPlugins
 import app.penmoss.ui.settings.CharacterPicker
+import app.penmoss.ui.settings.ColourPicker
 import app.penmoss.ui.settings.IconPicker
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.json.JsonObject
@@ -32,9 +51,10 @@ import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Icons on notes, folders and tags (PEN-371), as the web's `item-icons`: each is the notebook's
- * own setting, `icon.<target>.<id>`, holding `lucide:<name>` or a character, so every device
- * shows the same one. Shown, and offered in the menus, only while a plugin that adds icons on
- * that target is on here ([targets]).
+ * own setting, `icon.<target>.<id>`, holding `lucide:<name>` or a character, then after a space
+ * its colour when it has one (a badge preset's name or `#rrggbb`, core's `iconParts`), so every
+ * device shows the same one. Shown, and offered in the menus, only while a plugin that adds icons
+ * on that target is on here ([targets]).
  */
 class ItemIcons(
     /** `note`, `folder` and `tag`, for each a plugin on here adds icons on. */
@@ -54,13 +74,36 @@ class ItemIcons(
         fun key(target: String, id: String) = "icon.$target.$id"
 
         private val LUCIDE = Regex("^lucide:[a-z0-9]+(?:-[a-z0-9]+)*$")
+        private val HEX = Regex("^#[0-9a-f]{6}$")
 
-        /** As `iconValueProblem` (`@penmoss/core/item-icons`): Lucide's name, or a few code points. */
-        fun valid(value: String): Boolean = when {
-            value.isEmpty() || value.length > 64 -> false
-            value.startsWith("lucide:") -> LUCIDE.matches(value)
-            else -> value.codePointCount(0, value.length) <= 12 && value.none { it.isWhitespace() || it.isISOControl() }
+        /** Core's `ICON_COLOUR_PRESETS`: the notebook badge's presets. */
+        val COLOURS: List<String> = app.penmoss.engine.settings.NotebookBadges.PRESETS.map { it.id }
+
+        /** A stored value's icon and colour (null: the text's own), as core's `iconParts`. */
+        fun parts(value: String): Pair<String, String?> {
+            val space = value.indexOf(' ')
+            return if (space < 0) value to null else value.substring(0, space) to value.substring(space + 1)
         }
+
+        /** The stored value of an icon and its colour, as core's `iconValue`. */
+        fun valueOf(icon: String, colour: String?): String = if (colour == null) icon else "$icon ${colour.lowercase()}"
+
+        fun isColour(colour: String): Boolean = colour in COLOURS || HEX.matches(colour)
+
+        /** As `iconValueProblem` (`@penmoss/core/item-icons`): Lucide's name, or a few code points, and a colour or none. */
+        fun valid(value: String): Boolean {
+            if (value.isEmpty() || value.length > 64) return false
+            val (icon, colour) = parts(value)
+            if (colour != null && !isColour(colour)) return false
+            return when {
+                icon.startsWith("lucide:") -> LUCIDE.matches(icon)
+                else -> icon.isNotEmpty() && icon.codePointCount(0, icon.length) <= 12 && icon.none { it.isWhitespace() || it.isISOControl() }
+            }
+        }
+
+        /** An icon's colour as the screen draws it: a preset's or its hex; null for the text's own. */
+        fun colourHex(colour: String?): String? =
+            colour?.let { name -> app.penmoss.engine.settings.NotebookBadges.PRESETS.firstOrNull { it.id == name }?.hex ?: name }
     }
 }
 
@@ -100,46 +143,114 @@ private val NOUNS = mapOf("note" to "Note", "folder" to "Folder", "tag" to "Tag"
 private fun ItemIconPicker(icons: ItemIcons) {
     val asked by ItemIconRequests.asked.collectAsState()
     val request = asked ?: return
-    var characters by remember(request) { mutableStateOf(false) }
+    val current = icons.of(request.target, request.id)?.let(ItemIcons::parts)
+    var characters by remember(request) { mutableStateOf(current != null && !current.first.startsWith("lucide:")) }
+    // The Colour (Ryan's answer, 18 Dec 2026): a new one applies at once to the icon it has; a pick takes it.
+    var colour by remember(request) { mutableStateOf(current?.second) }
     val title = "Choose an Icon for the ${NOUNS[request.target] ?: "Item"}"
     val close = { ItemIconRequests.asked.value = null }
     val pick = { value: String ->
-        icons.set(request.target, request.id, value)
+        icons.set(request.target, request.id, ItemIcons.valueOf(value, colour))
         close()
     }
-    val current = icons.of(request.target, request.id)
+    val chooseColour = { chosen: String? ->
+        colour = chosen
+        if (current != null) icons.set(request.target, request.id, ItemIcons.valueOf(current.first, chosen))
+    }
+    val header: @Composable () -> Unit = { IconColourRow(colour, chooseColour) }
     if (characters) {
         CharacterPicker(
-            current = current?.takeUnless { it.startsWith("lucide:") } ?: "",
+            current = current?.first?.takeUnless { it.startsWith("lucide:") } ?: "",
             refusal = { glyph -> if (ItemIcons.valid(glyph)) null else "An icon is one character." },
             onPick = pick,
             onDismiss = close,
             title = title,
+            header = header,
         )
     } else {
         IconPicker(
-            current = current?.removePrefix("lucide:")?.takeIf { current.startsWith("lucide:") },
+            current = current?.first?.removePrefix("lucide:")?.takeIf { current.first.startsWith("lucide:") },
             onPick = pick,
             onDismiss = close,
             title = title,
             onCharacters = { characters = true },
+            header = header,
+            tint = ItemIcons.colourHex(colour)?.let(::badgeColour),
         )
+    }
+}
+
+/**
+ * Set Icon…'s Colour, as the web's: Default (the text's own colour), the badge's ten presets, and
+ * Custom… with the colour picker, wrapped so each shows on a narrow phone.
+ */
+@Composable
+private fun IconColourRow(colour: String?, onChoose: (String?) -> Unit) {
+    var custom by remember { mutableStateOf(false) }
+    Column(Modifier.testTag("item-icon-colour")) {
+        Text("Colour", style = MaterialTheme.roles.groupHead)
+        FlowRow(
+            Modifier.fillMaxWidth().padding(vertical = 6.dp).selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            ColourSwatch("Default", null, colour == null, "itemIconColour-default") { onChoose(null) }
+            for (preset in app.penmoss.engine.settings.NotebookBadges.PRESETS) {
+                ColourSwatch(preset.label, preset.hex, colour == preset.id, "itemIconColour-${preset.id}") { onChoose(preset.id) }
+            }
+            TextButton(onClick = trackedClick("colour-picker.open") { custom = true }, modifier = Modifier.testTag("itemIconColour-custom")) {
+                Text(if (colour != null && colour.startsWith("#")) "Custom: ${colour.uppercase()}" else "Custom…")
+            }
+        }
+    }
+    if (custom) {
+        val tracked = rememberTrackedDialog("colourPicker")
+        PenmossDialog(
+            onDismiss = { custom = false },
+            title = "Custom Colour",
+            content = {
+                // An icon's colour is opaque: the picker's opacity is left out.
+                ColourPicker(hex = ItemIcons.colourHex(colour) ?: "#5b6b5a", onChange = { onChoose(it.take(7).lowercase()) })
+            },
+            confirm = { DialogButton("Done", event = "colour-picker.done", onClick = tracked.done { custom = false }, modifier = Modifier.testTag("itemIconColourDone")) },
+        )
+    }
+}
+
+/** One colour to choose: its swatch (Default shows the text's colour), checked when chosen. */
+@Composable
+private fun ColourSwatch(label: String, hex: String?, checked: Boolean, tag: String, onClick: () -> Unit) {
+    val fill = hex?.let(::badgeColour) ?: MaterialTheme.colorScheme.onSurface
+    Box(
+        Modifier
+            .size(36.dp)
+            .background(fill, RectangleShape)
+            .border(2.dp, if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface, RectangleShape)
+            .selectable(selected = checked, role = Role.RadioButton, onClick = trackedClick("colour-picker.swatch", onClick))
+            .testTag(tag)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (checked) Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.surface)
     }
 }
 
 /** An item's icon: Lucide's, drawn as the app's icons are, or its character. */
 @Composable
 fun ItemIconView(value: String, modifier: Modifier = Modifier, size: Dp = 20.dp) {
-    if (value.startsWith("lucide:")) {
+    val (glyph, colour) = ItemIcons.parts(value)
+    val tint = ItemIcons.colourHex(colour)?.let(::badgeColour)
+    if (glyph.startsWith("lucide:")) {
         val icons = rememberLucideIcons()
-        val icon = icons?.icon(value.removePrefix("lucide:"))
-        Box(modifier.size(size).testTag("item-icon"), contentAlignment = Alignment.Center) {
-            if (icon != null) Icon(LucideAssets.vector(icon), contentDescription = null, Modifier.size(size), tint = MaterialTheme.colorScheme.primary)
+        val icon = icons?.icon(glyph.removePrefix("lucide:"))
+        Box(modifier.size(size).testTag("item-icon").semantics { stateDescription = value }, contentAlignment = Alignment.Center) {
+            if (icon != null) Icon(LucideAssets.vector(icon), contentDescription = null, Modifier.size(size), tint = tint ?: MaterialTheme.colorScheme.primary)
         }
     } else {
         val text = with(LocalDensity.current) { (size * 0.9f).toSp() }
-        Box(modifier.size(size).testTag("item-icon"), contentAlignment = Alignment.Center) {
-            Text(value, fontSize = text, lineHeight = text, textAlign = TextAlign.Center, maxLines = 1)
+        Box(modifier.size(size).testTag("item-icon").semantics { stateDescription = value }, contentAlignment = Alignment.Center) {
+            Text(glyph, fontSize = text, lineHeight = text, textAlign = TextAlign.Center, maxLines = 1, color = tint ?: androidx.compose.ui.graphics.Color.Unspecified)
         }
     }
 }

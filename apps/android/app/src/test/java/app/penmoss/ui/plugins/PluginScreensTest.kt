@@ -43,6 +43,7 @@ import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -112,8 +113,8 @@ class PluginScreensTest {
             return contract.copy(
                 plugins = contract.plugins.filter { it.folder == null || it.folder !in removed }.map { plugin ->
                     when {
-                        // Penmoss's own are on until turned off.
-                        plugin.shipped -> plugin.copy(status = if (on(plugin.id) == false) "off" else "on")
+                        // Every plugin is off until turned on, Penmoss's own too.
+                        plugin.shipped -> plugin.copy(status = if (on(plugin.id) == true) "on" else "off")
                         else -> {
                             val allowed = state[plugin.id]?.jsonObject?.get("network")?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
                             plugin.copy(
@@ -183,6 +184,11 @@ class PluginScreensTest {
     )
     private val graph = NotebookGraph(context, device, PenmossDatabase.inMemory(context), "local-test", "01JBN00000000000000000TEST", "Work", api)
 
+    // A notebook this phone had before plugins began off: Pages and Excalidraw on, the rest off.
+    init {
+        runBlocking { graph.store.settings.keepPluginStates(PluginsBeganOff.keepOnceOn("{}")) }
+    }
+
     @After
     fun close() {
         github.close()
@@ -200,7 +206,8 @@ class PluginScreensTest {
     fun theEnginePagesAnswerDecodesAndEachKindHasAnIcon() {
         val shipped = listOf("app.penmoss.pages", "app.penmoss.excalidraw", "app.penmoss.maps", "app.penmoss.dates", "app.penmoss.icons", "app.penmoss.tables", "app.penmoss.outliner", "app.penmoss.templater")
         assertEquals(shipped + "com.example.timeline", contract.plugins.map { it.id })
-        assertEquals(shipped.map { "on" } + "paused", contract.plugins.map { it.status })
+        // Pages and Excalidraw kept on from before plugins began off; the rest off until turned on.
+        assertEquals(listOf("on", "on") + shipped.drop(2).map { "off" } + "paused", contract.plugins.map { it.status })
         assertEquals(listOf("odd"), contract.broken.map { it.folder })
         assertEquals("New Page…", contract.plugins[0].kinds.single().newTitle)
         // Every kind's icon is one the phone draws, never the fallback by accident.
@@ -280,21 +287,35 @@ class PluginScreensTest {
     }
 
     @Test
-    fun aPluginsOwnSettingShowsUnderItAndIsKeptOnThisPhone() {
-        context.getSharedPreferences("penmoss.ui", Context.MODE_PRIVATE).edit().clear().commit()
-        DevicePluginSettings.forget()
+    fun aPluginsOwnSettingShowsUnderItAndFollowsTheNotebook() {
+        runBlocking {
+            graph.store.settings.keepPluginStates(PluginsBeganOff.keepOnceOn("""{"app.penmoss.dates":{"on":true,"permissions":[],"network":[]}}"""))
+            // The notebook's settings as its last sync gave them: none set yet.
+            graph.store.settings.useDeviceSettings(kotlinx.serialization.json.JsonObject(emptyMap()))
+        }
         showSettings()
         // Natural Language Dates' Insert Dates As (API 2), its default first.
         val row = "pluginSetting-app.penmoss.dates-format"
+        await(row)
         compose.onNodeWithTag(row).performScrollTo()
         compose.onNodeWithText("Insert Dates As").assertExists()
         compose.onNodeWithText("Link to Journal").assertExists()
         compose.onNodeWithTag(row).performClick()
         await("$row-iso")
         compose.onNodeWithTag("$row-iso").performClick()
+        // The menu closes and the row says what was picked.
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("$row-iso", useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
         compose.waitUntil(5_000) { compose.onAllNodesWithText("ISO Date").fetchSemanticsNodes().isNotEmpty() }
-        val kept = context.getSharedPreferences("penmoss.ui", Context.MODE_PRIVATE).getString("penmoss.pluginSettings", null)
-        assertEquals("""{"app.penmoss.dates":{"format":"iso"}}""", kept)
+        // The notebook's own setting, sent with its next sync: every Mac and phone reads the same.
+        compose.waitUntil(5_000) { graph.settings.value.settings.values["plugin.app.penmoss.dates"] != null }
+        assertEquals(JsonPrimitive("""{"format":"iso"}"""), graph.settings.value.settings.values["plugin.app.penmoss.dates"])
+        // Back to the default keeps nothing.
+        compose.onNodeWithTag(row).performClick()
+        await("$row-link")
+        compose.onNodeWithTag("$row-link").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("$row-link", useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("Link to Journal").assertExists()
+        compose.waitUntil(5_000) { graph.settings.value.settings.values["plugin.app.penmoss.dates"].let { it == null || it is kotlinx.serialization.json.JsonNull } }
     }
 
     @Test
