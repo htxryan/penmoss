@@ -314,7 +314,8 @@ class PluginScreensTest {
         await("$row-link")
         compose.onNodeWithTag("$row-link").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("$row-link", useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
-        compose.onNodeWithText("Link to Journal").assertExists()
+        // The row says so once the notebook's settings have it (a write, then the flow).
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Link to Journal").fetchSemanticsNodes().isNotEmpty() }
         compose.waitUntil(5_000) { graph.settings.value.settings.values["plugin.app.penmoss.dates"].let { it == null || it is kotlinx.serialization.json.JsonNull } }
     }
 
