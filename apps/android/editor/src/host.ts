@@ -196,6 +196,7 @@ export class EditorHost extends HostNoteActions {
         this.toggleSymbol(message.noteId, message.index);
         return;
       case 'directory':
+        this.baseDirectory = message.bases ?? [];
         this.setDirectory(message.notes);
         return;
       case 'create':
@@ -302,6 +303,9 @@ export class EditorHost extends HostNoteActions {
         return;
       case 'basesChanged':
         this.bases.changed();
+        return;
+      case 'baseLayoutFailed':
+        this.bases.layoutFailed(message.id, message.why);
         return;
       case 'showHeading':
         this.showHeading(message.noteId, message.heading);

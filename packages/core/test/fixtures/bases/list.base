@@ -1,0 +1,14 @@
+views:
+  - type: table
+    name: View
+  - type: list
+    name: Reading List
+    markers: number
+    indentProperties: false
+    separator: " · "
+  - type: kanban
+    name: View 2
+  - type: list
+    name: Plain
+    markers: none
+    indentProperties: true

@@ -191,6 +191,9 @@ interface PenmossApi {
     /** Delete… (PEN-377): from every note that has it, Trash too. */
     suspend fun deleteProperty(name: String): PropertyDeleted = throw UnsupportedOperationException("deleteProperty")
 
+    /** Undo of a rename or delete (B3), while the notebook's page is open. */
+    suspend fun undoPropertyChange(undo: String): PropertyUndone = throw UnsupportedOperationException("undoPropertyChange")
+
     /**
      * A base's view (PEN-268, `/bases/:id/rows`): its rows, groups and summaries as the engine
      * page's query engine works them out, [limit] rows from [offset]. [view] is its name or id
@@ -216,8 +219,16 @@ interface PenmossApi {
     /**
      * A base in a note (PEN-375): `![[Name.base#View]]` ([target], [view]) or a ```base block
      * ([yaml]) in the note [thisId], as core's `BaseEmbed`, passed to the editor page as it is.
+     * [layouts]: each plugin layout type that is on here, with its options, so a view of one comes
+     * with its rows for the plugin's page (PEN-375 B6).
      */
-    suspend fun baseEmbed(target: String?, yaml: String?, view: String?, thisId: String): JsonObject =
+    suspend fun baseEmbed(
+        target: String?,
+        yaml: String?,
+        view: String?,
+        thisId: String,
+        layouts: Map<String, List<JsonObject>> = emptyMap(),
+    ): JsonObject =
         throw UnsupportedOperationException("Bases need a git notebook's engine page")
 
     /**

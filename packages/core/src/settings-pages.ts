@@ -230,6 +230,7 @@ export const SETTING_LABELS: Readonly<Record<string, string>> = {
   [QUICK_ACCESS_NOTEBOOK_SETTING]: 'Show Notebook Names in Quick Access',
   [QUICK_ACCESS_IN_DRAWER_SETTING]: 'Quick Access Notes in the Sidebar',
   [sidebarSetting('tags')]: 'Tags',
+  [sidebarSetting('properties')]: 'Properties',
   [sidebarSetting('today')]: 'Today',
   [sidebarSetting('thisWeek')]: 'This Week',
   [sidebarSetting('graph')]: 'Graph',

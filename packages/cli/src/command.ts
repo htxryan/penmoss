@@ -38,6 +38,11 @@ export class Context {
     readonly session: NotebookSession | null = null,
   ) {}
 
+  /** This context for a subcommand: the positionals after its name (`prop rename <from> <to>`). */
+  after(count = 1): Context {
+    return new Context(this.io, this.positionals.slice(count), this.flags, this.session);
+  }
+
   get json(): boolean {
     return this.flags['json'] === true;
   }
@@ -140,4 +145,55 @@ export class Context {
       `no ${options.what}: pass - to read it from stdin (e.g. echo "…" | penmoss …), or --text "…"`,
     );
   }
+}
+
+/** One subcommand of a group (`penmoss prop rename`): its name, and whether it changes the notebook. */
+export interface Subcommand {
+  readonly name: string;
+  /** Older names it still answers to, never listed. */
+  readonly aliases?: readonly string[];
+  /** For a group that runs on a notebook: whether this one changes it (a read otherwise). */
+  readonly changes?: boolean;
+  /** Runs with the positionals after its name. */
+  run(context: Context): Promise<void>;
+}
+
+/**
+ * A command made of subcommands, `penmoss <group> <subcommand> …` (B9): every group names its
+ * subcommands with the same verbs (ls, show, get, new, set, unset, add, rm, mv, rename), so one
+ * that lists is `ls` and one that deletes is `rm` everywhere.
+ */
+export function group(
+  spec: Omit<Command, 'run' | 'changes' | 'onNotebook'> & {
+    readonly onNotebook?: boolean;
+    readonly subcommands: readonly Subcommand[];
+  },
+): Command {
+  const { subcommands, onNotebook, ...command } = spec;
+  const names = subcommands.map((each) => each.name);
+  const find = (name: string | undefined) =>
+    name === undefined
+      ? undefined
+      : subcommands.find((each) => each.name === name || each.aliases?.includes(name));
+  const reads = subcommands.some((each) => !each.changes);
+  return {
+    ...command,
+    ...(onNotebook
+      ? {
+          onNotebook: reads ? ('read' as const) : ('change' as const),
+          ...(reads
+            ? { changes: ([name]: readonly string[]) => find(name)?.changes === true }
+            : {}),
+        }
+      : {}),
+    async run(context) {
+      const [name] = context.positionals;
+      if (name === undefined) throw new UsageError(`missing what to do: ${names.join(', ')}`);
+      const subcommand = find(name);
+      if (!subcommand) {
+        throw new UsageError(`unknown ${command.name} command “${name}” (${names.join(', ')})`);
+      }
+      await subcommand.run(context.after());
+    },
+  };
 }

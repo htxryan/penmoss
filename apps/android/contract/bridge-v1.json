@@ -1,5 +1,5 @@
 {
-  "$comment": "Every message of the Android editor bridge, version 1 (T32, A282; T33 added messages, A300, A309, A311; T38 added create, setTag, created and tags; T43 added the notebook of open, create and copyConflicts (A766), removed again with the rest of T43 on Android since a git notebook has no notebooks inside it (A912); T40 P1 added width, P1b preview; T40 P4 added focusTitle; T40 P5 added createPeriodic, createdPeriodic and periodicNav; T40 P8 added copy, clipboard, insertPlain, source, blocks, insert, turnInto, block, folds and counts, the table and heading 4–6 commands, and the state's table, code and block fields; the P8 reviews added captureSelection, undoDelete, and source and blockDeleted from the page; part two added file, fileStored, insertFiles, fileInfo, openFile and webPictures; T40 P7 added noteContent both ways, noteChanged, showHeading, watchNote, noteInfo, and openNote's heading; T40 P9 added keys and command, a createPeriodic request tag its error echoes, and each period target's period; T44 added symbols, symbol, and the state's symbols and canSymbol; T48 added commentDraft both ways, commentCreate, commentReply, commentEdit, commentDelete, commentDeleteThread, commentStatus, commentTarget and commentActive, and comments and commentOpen from the page; its review added commentAuthor, who the phone writes as, a removed first comment's removed, A784, and the failed delivery state with its reason; T51 added fonts, A944, and lightbox and closeLightbox, A948; T60 put the agent writer in place of the token in a thread's target, added the gone reason, A1062, commentSessions, A1077, and commentSent, A1078; PEN-161 added setDescription, setAiDescription and answerDescription, and noteInfo's description, descriptionBy, ai and descriptionAsks; PEN-175 added scroll, how far down the note is, and click, a tracked control in the note used, for usage data; PEN-177 added usage, one event of session detail: a note's shape, typing, splices, cursor and selection by block position and length, never a word or an id). PEN-208 T3 added setProperty, renameProperty, retypeProperty and removeProperty, and noteInfo’s properties (each with its type, its value as text, a list’s items, and the types a change to would lose it). PEN-297 T8 added place, where a thread on lines or an element of a plugin item's file is, to a thread and to commentDraft from the page. PEN-296 removed commentAuthor, which no app sent after the hosted server went: the phone writes comments as \"You\", as the Mac does (D49), and the page refuses it. PEN-367 added pluginAction and openDay, a link to a day no note has yet, a plugin's editor action from the Block menu, and the state's actions, the ones that apply at the caret. Checked by apps/android/editor/test/contract.test.ts and the Kotlin BridgeProtocolTest; invalidFromEditor holds messages the page must never send, which the app refuses. Updates are base64 Yjs bytes that Kotlin never reads. A real `theme` carries the whole theme /sync/tree resolved (A305); the example names a built-in only. PEN-363 and PEN-373 added the templates and Note Composer messages (ComposerBridge.kt, composer-protocol.ts): insertTemplate (into a new note when fresh), a plugin's templateQuestions and their templateAnswers, folderTemplate and templateWanted, pickTemplate from the + sheet, extract (asked, then answered), extractTo and extracted, the Links tab's outgoing, linkMention and createLinked.",
+  "$comment": "Every message of the Android editor bridge, version 1 (T32, A282; T33 added messages, A300, A309, A311; T38 added create, setTag, created and tags; T43 added the notebook of open, create and copyConflicts (A766), removed again with the rest of T43 on Android since a git notebook has no notebooks inside it (A912); T40 P1 added width, P1b preview; T40 P4 added focusTitle; T40 P5 added createPeriodic, createdPeriodic and periodicNav; T40 P8 added copy, clipboard, insertPlain, source, blocks, insert, turnInto, block, folds and counts, the table and heading 4–6 commands, and the state's table, code and block fields; the P8 reviews added captureSelection, undoDelete, and source and blockDeleted from the page; part two added file, fileStored, insertFiles, fileInfo, openFile and webPictures; T40 P7 added noteContent both ways, noteChanged, showHeading, watchNote, noteInfo, and openNote's heading; T40 P9 added keys and command, a createPeriodic request tag its error echoes, and each period target's period; T44 added symbols, symbol, and the state's symbols and canSymbol; T48 added commentDraft both ways, commentCreate, commentReply, commentEdit, commentDelete, commentDeleteThread, commentStatus, commentTarget and commentActive, and comments and commentOpen from the page; its review added commentAuthor, who the phone writes as, a removed first comment's removed, A784, and the failed delivery state with its reason; T51 added fonts, A944, and lightbox and closeLightbox, A948; T60 put the agent writer in place of the token in a thread's target, added the gone reason, A1062, commentSessions, A1077, and commentSent, A1078; PEN-161 added setDescription, setAiDescription and answerDescription, and noteInfo's description, descriptionBy, ai and descriptionAsks; PEN-175 added scroll, how far down the note is, and click, a tracked control in the note used, for usage data; PEN-177 added usage, one event of session detail: a note's shape, typing, splices, cursor and selection by block position and length, never a word or an id). PEN-208 T3 added setProperty, renameProperty, retypeProperty and removeProperty, and noteInfo’s properties (each with its type, its value as text, a list’s items, and the types a change to would lose it). PEN-297 T8 added place, where a thread on lines or an element of a plugin item's file is, to a thread and to commentDraft from the page. PEN-296 removed commentAuthor, which no app sent after the hosted server went: the phone writes comments as \"You\", as the Mac does (D49), and the page refuses it. PEN-367 added pluginAction and openDay, a link to a day no note has yet, a plugin's editor action from the Block menu, and the state's actions, the ones that apply at the caret. Checked by apps/android/editor/test/contract.test.ts and the Kotlin BridgeProtocolTest; invalidFromEditor holds messages the page must never send, which the app refuses. Updates are base64 Yjs bytes that Kotlin never reads. A real `theme` carries the whole theme /sync/tree resolved (A305); the example names a built-in only.",
   "toEditor": [
     {
       "v": 1,
@@ -258,6 +258,27 @@
         {
           "id": "01JD2Z7Q8R4T6Y8W0E2R4T6YB3",
           "title": ""
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "type": "directory",
+      "notes": [
+        {
+          "id": "01JD2Z7Q8R4T6Y8W0E2R4T6YB2",
+          "title": "Garden plan"
+        }
+      ],
+      "bases": [
+        {
+          "id": "01JD2Z7Q8R4T6Y8W0E2R4T6YB4",
+          "title": "Books"
+        },
+        {
+          "id": "01JD2Z7Q8R4T6Y8W0E2R4T6YB5",
+          "title": "Reading",
+          "path": "Home/Shelf"
         }
       ]
     },
@@ -673,6 +694,13 @@
     },
     {
       "v": 1,
+      "type": "baseLayoutFailed",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "id": 1,
+      "why": "This layout shows in the base. Open Base to see it."
+    },
+    {
+      "v": 1,
       "type": "showHeading",
       "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
       "heading": "Beds"
@@ -875,82 +903,6 @@
       "type": "commentSessions",
       "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
       "sessions": []
-    },
-    {
-      "v": 1,
-      "type": "insertTemplate",
-      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
-      "template": {
-        "title": "Meeting {{date}}",
-        "markdown": "## Attendees\n\n- {{cursor}}\n\n## Notes\n",
-        "tags": ["meeting"],
-        "properties": {
-          "status": "draft"
-        }
-      },
-      "fresh": false
-    },
-    {
-      "v": 1,
-      "type": "folderTemplate",
-      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
-      "folder": "Work/Meetings",
-      "templates": [
-        {
-          "id": "01JD2Z7Q8R4T6Y8W0E2R4T6YB3",
-          "title": "Meeting",
-          "properties": {
-            "Template Folder": "Work/Meetings"
-          }
-        }
-      ]
-    },
-    {
-      "v": 1,
-      "type": "templateAnswers",
-      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
-      "request": 1,
-      "answers": {
-        "Project": "Penmoss"
-      }
-    },
-    {
-      "v": 1,
-      "type": "templateAnswers",
-      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
-      "request": 2,
-      "answers": null
-    },
-    {
-      "v": 1,
-      "type": "extract",
-      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1"
-    },
-    {
-      "v": 1,
-      "type": "extractTo",
-      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
-      "request": 3,
-      "title": "Holiday ideas",
-      "folderId": null,
-      "leave": "link"
-    },
-    {
-      "v": 1,
-      "type": "outgoing",
-      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1"
-    },
-    {
-      "v": 1,
-      "type": "linkMention",
-      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
-      "target": "01JD2Z7Q8R4T6Y8W0E2R4T6YB2"
-    },
-    {
-      "v": 1,
-      "type": "createLinked",
-      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
-      "title": "Holiday ideas"
     }
   ],
   "fromEditor": [
@@ -1444,6 +1396,42 @@
       "request": 3,
       "target": "Reading/Books.base",
       "view": "Shelf"
+    },
+    {
+      "v": 1,
+      "type": "baseLayout",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "id": 1,
+      "viewType": "map",
+      "baseId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB4",
+      "state": {
+        "rows": []
+      },
+      "box": {
+        "x": 16,
+        "y": 420,
+        "width": 360,
+        "height": 400
+      }
+    },
+    {
+      "v": 1,
+      "type": "baseLayout",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "id": 1,
+      "viewType": "map",
+      "box": {
+        "x": 16,
+        "y": 460,
+        "width": 360,
+        "height": 400
+      }
+    },
+    {
+      "v": 1,
+      "type": "baseLayoutGone",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "id": 1
     },
     {
       "v": 1,
@@ -1993,78 +1981,6 @@
           ]
         }
       ]
-    },
-    {
-      "v": 1,
-      "type": "pickTemplate",
-      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1"
-    },
-    {
-      "v": 1,
-      "type": "templateQuestions",
-      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
-      "request": 1,
-      "plugin": "Templater",
-      "questions": [
-        {
-          "name": "Project",
-          "label": "Project",
-          "value": "Penmoss"
-        }
-      ]
-    },
-    {
-      "v": 1,
-      "type": "templateWanted",
-      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
-      "templateId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB3"
-    },
-    {
-      "v": 1,
-      "type": "extract",
-      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
-      "request": 3,
-      "title": "Holiday ideas"
-    },
-    {
-      "v": 1,
-      "type": "extract",
-      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
-      "request": null,
-      "title": null
-    },
-    {
-      "v": 1,
-      "type": "extracted",
-      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
-      "note": {
-        "id": "01JD2Z7Q8R4T6Y8W0E2R4T6YB2",
-        "title": "Holiday ideas",
-        "update": "AAA="
-      },
-      "folderId": null
-    },
-    {
-      "v": 1,
-      "type": "outgoing",
-      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
-      "links": [
-        {
-          "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB2",
-          "title": "Holiday ideas"
-        },
-        {
-          "noteId": null,
-          "title": "Packing list"
-        }
-      ],
-      "mentions": [
-        {
-          "id": "01JD2Z7Q8R4T6Y8W0E2R4T6YB3",
-          "title": "Meeting",
-          "count": 2
-        }
-      ]
     }
   ],
   "invalidToEditor": [
@@ -2086,6 +2002,7 @@
     "{\"v\":1,\"type\":\"theme\",\"theme\":\"nord\",\"variant\":\"dark\"}",
     "{\"v\":1,\"type\":\"directory\",\"notes\":[{\"id\":\"../x\",\"title\":\"x\"}]}",
     "{\"v\":1,\"type\":\"directory\",\"notes\":[{\"id\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB2\",\"title\":\"x\",\"aliases\":\"Allotment\"}]}",
+    "{\"v\":1,\"type\":\"directory\",\"notes\":[],\"bases\":[{\"id\":\"../x\",\"title\":\"x\"}]}",
     "{\"v\":1,\"type\":\"copyConflicts\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"base\":[],\"edits\":[{\"id\":\"1\",\"update\":\"AAA=\"}],\"into\":{\"noteId\":\"../x\",\"updates\":[]}}",
     "{\"v\":1,\"type\":\"copyConflicts\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"base\":[],\"edits\":[{\"id\":\"1\",\"update\":\"AAA=\"}],\"into\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB3\"}",
     "{\"v\":1,\"type\":\"attachmentStored\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"path\":\"https://evil.test/a.png\",\"ok\":true}",
@@ -2191,11 +2108,7 @@
     "{\"v\":1,\"type\":\"findReplace\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"replacement\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"all\":false}",
     "{\"v\":1,\"type\":\"pluginAction\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"plugin\":\"App Tables\",\"action\":\"sort-asc\"}",
     "{\"v\":1,\"type\":\"pluginAction\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"plugin\":\"app.penmoss.tables\",\"action\":\"Sort\"}",
-    "{\"v\":1,\"type\":\"insertTemplate\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"template\":{\"title\":\"t\",\"markdown\":1,\"tags\":[],\"properties\":{}},\"fresh\":false}",
-    "{\"v\":1,\"type\":\"templateAnswers\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"request\":-1,\"answers\":null}",
-    "{\"v\":1,\"type\":\"extractTo\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"request\":3,\"title\":\"x\",\"folderId\":null,\"leave\":\"move\"}",
-    "{\"v\":1,\"type\":\"linkMention\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"target\":\"../etc\"}",
-    "{\"v\":1,\"type\":\"createLinked\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"title\":\"  \"}"
+    "{\"v\":1,\"type\":\"baseLayoutFailed\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"id\":-1,\"why\":\"x\"}"
   ],
   "invalidFromEditor": [
     "{\"v\":1,\"type\":\"drawing\",\"title\":\"New Excalidraw Diagram\"}",
@@ -2281,7 +2194,6 @@
     "{\"v\":1,\"type\":\"found\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"pattern\":\"pattern\",\"count\":1001,\"current\":0,\"editable\":true}",
     "{\"v\":1,\"type\":\"found\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"pattern\":\"pattern\",\"count\":3,\"current\":0}",
     "{\"v\":1,\"type\":\"state\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"active\":[],\"canUndo\":false,\"canRedo\":false,\"canIndent\":false,\"canOutdent\":false,\"href\":null,\"menu\":false,\"inTable\":false,\"inCode\":false,\"canMoveUp\":false,\"canMoveDown\":false,\"canTurnInto\":false,\"inTitle\":false,\"symbols\":[],\"canSymbol\":false,\"actions\":[{\"plugin\":\"app.penmoss.tables\"}]}",
-    "{\"v\":1,\"type\":\"templateQuestions\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"request\":1,\"plugin\":\"Templater\",\"questions\":[]}",
-    "{\"v\":1,\"type\":\"outgoing\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"links\":[],\"mentions\":[{\"id\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB3\",\"title\":\"Meeting\",\"count\":0}]}"
+    "{\"v\":1,\"type\":\"baseLayout\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"id\":1,\"viewType\":\"map\",\"box\":{\"x\":0,\"y\":0,\"width\":-5,\"height\":10}}"
   ]
 }

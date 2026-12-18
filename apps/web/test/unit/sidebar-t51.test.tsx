@@ -61,6 +61,8 @@ describe('the sidebar (T51)', () => {
       'Search',
       // The Tags page, after Search (R2-9); it has no keys by default (PEN-68).
       'Tags',
+      // All Properties, beside Tags; no keys by default either (A1929).
+      'Properties',
       'Today',
       'This Week',
       'Graph',
@@ -70,6 +72,8 @@ describe('the sidebar (T51)', () => {
       expect(tag).toContain('icon-btn');
       // The keys are always in the tooltip now, not only on the rail; Tags has none by default.
       if (tag.includes('data-command="app.tags"')) expect(tag).toContain('data-tip="Tags"');
+      else if (tag.includes('data-command="app.properties"'))
+        expect(tag).toContain('data-tip="Properties"');
       else expect(tag).toMatch(/data-tip="[^"]+\([^)]+\)"/);
     }
     // Icons alone: no visible label or keys beside them.
