@@ -103,7 +103,10 @@ export function NoteSettings() {
               data-testid="metadata-under-title"
             >
               {[
-                ...METADATA_FIELDS.map((field) => ({ id: field, title: METADATA_FIELD_NAMES[field] })),
+                ...METADATA_FIELDS.map((field) => ({
+                  id: field,
+                  title: METADATA_FIELD_NAMES[field],
+                })),
                 ...metadata.pluginFields,
               ].map(({ id: field, title }) => (
                 <Chip

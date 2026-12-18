@@ -154,7 +154,10 @@ describe('mermaid blocks', () => {
   });
 
   it('adds a diagram with an edit/preview toggle to mermaid code blocks only', () => {
-    const collab = withDiagrams([codeBlock('graph TD\n  A --> B', 'mermaid'), codeBlock('x', 'ts')]);
+    const collab = withDiagrams([
+      codeBlock('graph TD\n  A --> B', 'mermaid'),
+      codeBlock('x', 'ts'),
+    ]);
     const [diagram, plain] = collab.editor.view.dom.querySelectorAll<HTMLElement>('.pm-code-block');
     expect(diagram!.dataset['mode']).toBe('preview');
     expect(diagram!.querySelector('.pm-diagram')).not.toBeNull();

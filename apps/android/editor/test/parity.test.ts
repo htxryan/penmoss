@@ -681,7 +681,10 @@ describe('counts (NT24)', () => {
     const ask = vi.spyOn(plugins, 'askNoteField').mockResolvedValue('About 4 tokens');
     editor.commands.insertContent(' Water');
     await vi.advanceTimersByTimeAsync(COUNT_DELAY_MS);
-    expect(ask).toHaveBeenCalledWith('plugin:app.penmoss.token-count/tokens', 'Plant in May. Water');
+    expect(ask).toHaveBeenCalledWith(
+      'plugin:app.penmoss.token-count/tokens',
+      'Plant in May. Water',
+    );
     expect(ofType(sent, 'counts').at(-1)).toMatchObject({
       words: 4,
       fields: [{ title: 'Token Count', text: 'About 4 tokens' }],

@@ -41,4 +41,3 @@ export function noteFieldAsker(source: GitSource | null): NoteFieldAsker | undef
     subscribe: plugins.subscribe,
   };
 }
-

@@ -117,9 +117,7 @@ function NotebookPlugins({
 }) {
   const info = useGitInfo(source);
   const registry = usePluginRegistry(source.id);
-  const listed = registry.plugins.filter(
-    (plugin) => primary || !appWide(plugin.manifest.features),
-  );
+  const listed = registry.plugins.filter((plugin) => primary || !appWide(plugin.manifest.features));
   const headId = useId();
   const addId = useId();
   const [asking, setAsking] = useState<RegisteredPlugin | null>(null);

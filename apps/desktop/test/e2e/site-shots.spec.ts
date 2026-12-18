@@ -127,7 +127,9 @@ for (const scheme of ['light', 'dark'] as const) {
     // Hero: the project note, with its table, diagram and checklist.
     await openNote(page, id('Driftwood 0.4'));
     await closePanel(page);
-    await expect(body(page).locator('.pm-diagram-output img.pm-diagram-picture').first()).toBeVisible({
+    await expect(
+      body(page).locator('.pm-diagram-output img.pm-diagram-picture').first(),
+    ).toBeVisible({
       timeout: 15_000,
     });
     await rest(page);

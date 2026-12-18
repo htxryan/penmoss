@@ -123,7 +123,9 @@ test('T14: a note built with only the keyboard, through the slash menu and short
   await press('Enter', 2);
   await slash(page, 'mermaid', 'Diagram: Mermaid');
   await type('graph TD\n  A[Pack] --> B[Go]');
-  await expect(editor.locator('.pm-diagram-output img.pm-diagram-picture')).toBeVisible({ timeout: 15_000 });
+  await expect(editor.locator('.pm-diagram-output img.pm-diagram-picture')).toBeVisible({
+    timeout: 15_000,
+  });
   await press('Enter', 3);
   await slash(page, 'math block', 'Math Block');
   await expect(page.getByRole('textbox', { name: 'Formula (LaTeX)' })).toBeFocused();
