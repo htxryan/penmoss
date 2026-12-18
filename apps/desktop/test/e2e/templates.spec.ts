@@ -40,7 +40,7 @@ const menuItems = (app: ElectronApplication, top: string) =>
     top,
   );
 
-const NEW_FOLDER = 'Meta+Alt+Shift+KeyN';
+const NEW_FOLDER = process.platform === 'darwin' ? 'Meta+Alt+Shift+KeyN' : 'Alt+Shift+KeyN';
 const treeRow = (page: Page, name: string) =>
   page
     .getByRole('tree', { name: 'Folders and notes' })
