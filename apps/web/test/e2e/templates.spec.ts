@@ -84,6 +84,11 @@ test('templates: a Templates folder, New Note from Template and Insert Template 
   await page.keyboard.type(folder);
   await page.keyboard.press('Enter');
   await expect(settings.getByTestId('templates-folder-setting')).toContainText(folder);
+  await expect(settings.getByTestId('template-placeholders')).toContainText('{{date}}');
+  await test.info().attach('templates-settings', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  });
   await page.goBack();
   await expect(page.getByTestId('note-view')).toHaveAttribute('data-ready', 'true');
 

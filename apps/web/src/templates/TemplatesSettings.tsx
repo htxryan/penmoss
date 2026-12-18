@@ -1,7 +1,7 @@
 import { TEMPLATE_FOLDER_SETTING } from '@penmoss/core/templates';
 import { Icon } from '@penmoss/ui/icons';
 import { useId, useRef, useState } from 'react';
-import { SettingRow } from '../pages/settings-rows';
+import { GroupHead, SettingRow } from '../pages/settings-rows';
 import { SettingsHeader } from '../pages/SettingsHeader';
 import { SourceScopeOr } from '../sources/context';
 import { useSourcesState } from '../sources/hooks';
@@ -16,8 +16,8 @@ import { templateFolderOf } from './templates';
 /** What a template may hold, filled in when it's used (PEN-363); the Templater plugin adds more. */
 const PLACEHOLDERS: ReadonlyArray<readonly [string, string]> = [
   ['{{title}}', 'The note’s title'],
-  ['{{date}}', 'Today, 2026-12-17'],
-  ['{{time}}', 'Now, 15:40'],
+  ['{{date}}', 'Today’s date'],
+  ['{{time}}', 'Now'],
   ['{{date:dddd D MMMM}}', 'A date in your format'],
   ['{{time:h:mm A}}', 'A time in your format'],
   ['{{longDate}}, {{weekday}}, {{week}}', 'As in Daily Notes'],
@@ -45,19 +45,26 @@ export function TemplatesSettings() {
           </SourceScopeOr>
         ))}
       </div>
-      <div className="settings-group" data-testid="template-placeholders">
-        <h3 className="t-group-head">Placeholders</h3>
-        <dl className="template-placeholders">
-          {PLACEHOLDERS.map(([code, meaning]) => (
-            <div key={code} className="template-placeholder">
-              <dt>
-                <code>{code}</code>
-              </dt>
-              <dd className="t-help muted">{meaning}</dd>
+      <GroupHead id={`${id}-placeholders`}>Placeholders</GroupHead>
+      <div
+        className="settings-group"
+        role="group"
+        aria-labelledby={`${id}-placeholders`}
+        data-testid="template-placeholders"
+      >
+        {PLACEHOLDERS.map(([code, meaning]) => (
+          // A row as SettingRow draws one, but not a setting: Search Settings never lists it.
+          <div key={code} className="settings-row">
+            <div className="settings-row-text">
+              <code className="settings-row-label">{code}</code>
+              <span className="settings-row-help">{meaning}</span>
             </div>
-          ))}
-        </dl>
+          </div>
+        ))}
       </div>
+      <p className="settings-help">
+        The Templater plugin adds prompts, the cursor and dates to come.
+      </p>
     </section>
   );
 }

@@ -19,7 +19,7 @@ Your **Primary Notebook** holds your daily and weekly notes, captures and app se
 
 ### Split and Merge Notes
 
-**Extract to New Note…**, in a note's ⋯ menu (⋮ on Android), moves the selection, or the section under the cursor's heading, to a new note and leaves a link, an embed or nothing. **Merge into Note…** adds the note's text, tags and properties to another note, points its links there and puts it in Trash.
+**Extract to New Note…**, in a note's ⋯ menu (⋮ on Android), moves the selection, or the section under the cursor's heading, to a new note. **Merge into Note…** adds the note to another, points its links there and puts it in Trash.
 
 ## Folders
 
