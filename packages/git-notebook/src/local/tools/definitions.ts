@@ -155,7 +155,7 @@ const ADVICE: Readonly<Record<string, string>> = {
   tag_exists:
     'Check with list_tags that merging the two tags is what the user wants, then call rename_tag again with merge: true.',
   setting_not_allowed:
-    "A git notebook keeps only its time zone, its daily and weekly templates, its badge, its AI Descriptions value, the icons on its notes, folders and tags, and its graph's view (timeZone, template.daily, template.weekly, badge.*, ai.description, icon.note.<id>, icon.folder.<id>, icon.tag.<name>, graph.view).",
+    "A git notebook keeps only its time zone, its daily and weekly templates, its badge, its AI Descriptions value, the icons on its notes, folders and tags, its graph's view and its plugins' settings (timeZone, template.daily, template.weekly, badge.*, ai.description, icon.note.<id>, icon.folder.<id>, icon.tag.<name>, graph.view, plugin.<plugin id> as JSON text).",
   // The base tools' (PEN-272).
   is_base: 'That is a base: read it with read_base or query_base, change it with update_base.',
   is_item: "That is a plugin's item, such as a page: read and change it with its own tools.",
@@ -1027,10 +1027,12 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       description:
         'Change this git notebook’s settings (timeZone, template.daily, template.weekly): set maps each key to its new value (null brings back the default). ' +
         'An icon on a note, folder or tag is icon.note.<id>, icon.folder.<id> or icon.tag.<name>: lucide:<name> (a Lucide icon) or one character; null removes it. ' +
+        "A plugin's settings are plugin.<plugin id>: JSON text of its setting ids and values, as list_plugins describes them. " +
         'Pass base, the values get_settings gave you (null for unset), to be refused with setting_changed if one changed since; without base, the current values are used.',
       several:
         'Change the settings of the notebook you pass (timeZone, template.daily, template.weekly): set maps each key to its new value (null brings back the default). ' +
         'An icon on a note, folder or tag is icon.note.<id>, icon.folder.<id> or icon.tag.<name>: lucide:<name> (a Lucide icon) or one character; null removes it. ' +
+        "A plugin's settings are plugin.<plugin id>: JSON text of its setting ids and values, as list_plugins describes them. " +
         'Pass base, the values get_settings gave you (null for unset), to be refused with setting_changed if one changed since; without base, the current values are used.',
       inputSchema: object(
         {

@@ -1,7 +1,14 @@
 /** Icons on notes, folders and tags (PEN-371): where they're drawn, Set Icon… and its picker. */
-import type { IconTarget } from '@penmoss/core/item-icons';
+import {
+  ICON_COLOUR_PRESETS,
+  iconParts,
+  iconValue,
+  type IconTarget,
+} from '@penmoss/core/item-icons';
 import { Icon, type IconName } from '@penmoss/ui/icons';
-import { useSyncExternalStore } from 'react';
+import { NOTEBOOK_BADGE_COLOURS } from '@penmoss/ui/theme';
+import { useState, useSyncExternalStore } from 'react';
+import { ColourPicker } from '../shell/ColourPicker';
 import { IconPickerDialog } from '../shell/IconPickerDialog';
 import { LUCIDE_PREFIX, LucideSvg, lucideName, useLucideIcon } from '../shell/lucide';
 import { MenuItem } from '../shell/Menu';
@@ -44,7 +51,27 @@ export function ItemIcon({
   return <IconValue value={value} size={size} className={className} fallback={fallback} />;
 }
 
-/** An icon's value drawn: a Lucide icon as it loads, or the character. */
+/** The colours Set Icon… offers by name: the badge's presets, in their order. */
+const COLOUR_LABELS: Readonly<Record<string, string>> = {
+  moss: 'Moss',
+  teal: 'Teal',
+  blue: 'Blue',
+  indigo: 'Indigo',
+  violet: 'Violet',
+  rose: 'Rose',
+  red: 'Red',
+  orange: 'Orange',
+  ochre: 'Ochre',
+  slate: 'Slate',
+};
+
+/** An icon's colour as CSS: a preset's, or its `#rrggbb`; undefined for the text's own. */
+function iconColourCss(colour: string | null): string | undefined {
+  if (colour === null) return undefined;
+  return NOTEBOOK_BADGE_COLOURS[colour as keyof typeof NOTEBOOK_BADGE_COLOURS] ?? colour;
+}
+
+/** An icon's value drawn, in its colour: a Lucide icon as it loads, or the character. */
 export function IconValue({
   value,
   size,
@@ -56,18 +83,20 @@ export function IconValue({
   readonly className?: string | undefined;
   readonly fallback?: IconName | undefined;
 }) {
-  const name = lucideName(value);
+  const { icon, colour } = iconParts(value);
+  const name = lucideName(icon);
   const node = useLucideIcon(name);
   const classes = className ? `item-icon ${className}` : 'item-icon';
+  const color = iconColourCss(colour);
   if (name === null)
     return (
       <span
         className={`${classes} item-icon-glyph`}
-        style={{ fontSize: size, width: size, height: size }}
+        style={{ fontSize: size, width: size, height: size, ...(color ? { color } : {}) }}
         aria-hidden="true"
         data-item-icon={value}
       >
-        {value}
+        {icon}
       </span>
     );
   if (!node)
@@ -78,7 +107,12 @@ export function IconValue({
       <span className={classes} style={{ width: size, height: size }} aria-hidden="true" />
     );
   return (
-    <span className={classes} data-item-icon={value} aria-hidden="true">
+    <span
+      className={classes}
+      data-item-icon={value}
+      aria-hidden="true"
+      style={color ? { color } : undefined}
+    >
       <LucideSvg node={node} name={name} size={size} />
     </span>
   );
@@ -93,23 +127,72 @@ const PICKER_TITLES: Readonly<Record<IconTarget, string>> = {
 /** The icon picker Set Icon… opens: mounted once, at the app's root. */
 export function ItemIconPicker() {
   const open = useSyncExternalStore(subscribeAsked, readAsked, readAsked);
-  const close = closeAsked;
   if (!open) return null;
+  return <ItemIconPickerFor key={`${open.target}.${open.id}`} asked={open} />;
+}
+
+/**
+ * Set Icon…'s picker for one note, folder or tag: Lucide's icons or a character, and the Colour
+ * it is drawn in (Ryan's answer, 18 Dec 2026). A new colour applies at once to the icon it has;
+ * a pick takes the colour chosen.
+ */
+function ItemIconPickerFor({
+  asked,
+}: {
+  readonly asked: NonNullable<ReturnType<typeof readAsked>>;
+}) {
+  const current = asked.current === null ? null : iconParts(asked.current);
+  const [colour, setColour] = useState<string | null>(current?.colour ?? null);
+  const close = closeAsked;
+  const chooseColour = (value: string) => {
+    const next = value === DEFAULT_COLOUR ? null : value;
+    setColour(next);
+    // An icon it has already takes the colour now.
+    if (current) setItemIcon(asked.source, asked.target, asked.id, iconValue(current.icon, next));
+  };
+  const named = colour !== null && colour in COLOUR_LABELS;
   return (
     <IconPickerDialog
-      title={PICKER_TITLES[open.target]}
+      title={PICKER_TITLES[asked.target]}
       tabs={['icons', 'characters']}
-      initialTab={open.current && !open.current.startsWith(LUCIDE_PREFIX) ? 'characters' : 'icons'}
-      value={open.current}
+      initialTab={current && !current.icon.startsWith(LUCIDE_PREFIX) ? 'characters' : 'icons'}
+      value={current?.icon ?? null}
       testId="item-icon-picker"
+      tint={iconColourCss(colour)}
+      header={
+        <div className="item-icon-colour" data-testid="item-icon-colour">
+          <span className="item-icon-colour-label">Colour</span>
+          <ColourPicker
+            label="Icon Colour"
+            value={colour ?? DEFAULT_COLOUR}
+            valueLabel={
+              colour === null ? 'Default' : named ? COLOUR_LABELS[colour]! : colour.toUpperCase()
+            }
+            css={iconColourCss(colour) ?? 'var(--pm-text)'}
+            swatches={[
+              { value: DEFAULT_COLOUR, label: 'Default', css: 'var(--pm-text)' },
+              ...ICON_COLOUR_PRESETS.map((each) => ({
+                value: each,
+                label: COLOUR_LABELS[each]!,
+                css: NOTEBOOK_BADGE_COLOURS[each],
+              })),
+            ]}
+            testId="item-icon-colour-picker"
+            onChange={(value) => chooseColour(value.startsWith('#') ? value.slice(0, 7) : value)}
+          />
+        </div>
+      }
       onPick={(value) => {
-        setItemIcon(open.source, open.target, open.id, value);
+        setItemIcon(asked.source, asked.target, asked.id, iconValue(value, colour));
         close();
       }}
       onClose={close}
     />
   );
 }
+
+/** The Default swatch's value: no colour of its own, the text's. */
+const DEFAULT_COLOUR = 'default';
 
 /**
  * Set Icon… and Remove Icon in a note's, folder's or tag's menu, after a separator unless they

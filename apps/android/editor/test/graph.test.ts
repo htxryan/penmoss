@@ -361,4 +361,14 @@ describe('the graph’s filters and colour groups (PEN-379)', () => {
     // Found by no group: the ungrouped colour.
     expect(h.host.colourOf('d')).toBeNull();
   });
+
+  it('lays the graph out with the Display and Forces sliders it is sent (Ryan’s answer)', () => {
+    const h = harness();
+    showAll(h);
+    const view = { ids: null, unresolved: false, attachments: false, colourGroups: [] };
+    h.send({ v: 1, type: 'view', view });
+    const own = h.host.radiusOf('a')!;
+    h.send({ v: 1, type: 'view', view: { ...view, tuning: { nodeSize: 2 } } });
+    expect(h.host.radiusOf('a')).toBeCloseTo(own * 2);
+  });
 });

@@ -66,6 +66,7 @@ import app.penmoss.engine.bridge.ToGraph
 import app.penmoss.engine.search.SearchNavCore
 import app.penmoss.ui.RootUi
 import app.penmoss.ui.bases.FilterIcon
+import app.penmoss.ui.bases.SlidersIcon
 import app.penmoss.ui.common.BackButton
 import app.penmoss.ui.common.IconButton
 import app.penmoss.ui.common.OutlinedTextField
@@ -287,6 +288,7 @@ fun GraphScreen(
     var shown by remember { mutableStateOf<FromGraph.Shown?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var filtering by rememberSaveable { mutableStateOf(false) }
+    var tuning by rememberSaveable { mutableStateOf(false) }
     val focus = LocalFocusManager.current
 
     Scaffold(
@@ -319,6 +321,12 @@ fun GraphScreen(
                             contentDescription = if (active) "Filters, On" else "Filters",
                             tint = if (active) MaterialTheme.colorScheme.primary else LocalContentColor.current,
                         )
+                    }
+                    IconButton(
+                        onClick = trackedClick("graph.tuning") { tuning = true },
+                        modifier = Modifier.testTag("graphTuning"),
+                    ) {
+                        Icon(SlidersIcon, contentDescription = "Display and Forces")
                     }
                 },
             )
@@ -458,6 +466,7 @@ fun GraphScreen(
         }
     }
     if (filtering) GraphFiltersSheet(filters, onFilters, swatches, onDismiss = { filtering = false })
+    if (tuning) GraphTuningSheet(filters, onFilters, onDismiss = { tuning = false })
 }
 
 /** The page itself: made once no other WebView is alive, fed through a [GraphFeed]. */

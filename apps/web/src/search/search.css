@@ -26,6 +26,21 @@
   border-bottom: 1px solid var(--pm-border);
 }
 
+/* Save Search's name (PEN-378): the field fills the row, Cancel and Save after it. */
+.search-name {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex: none;
+  padding: 0.5rem 0.9rem;
+  border-bottom: 1px solid var(--pm-border);
+}
+
+.search-name-field {
+  flex: 1;
+  min-width: 0;
+}
+
 /* The filters are the shared small select (T51 item 13, A941). */
 .search-filter .pm-select {
   max-width: 11rem;

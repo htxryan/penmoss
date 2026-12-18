@@ -443,6 +443,9 @@ export const DIALOG_NAMES: readonly string[] = [
   'quickAccessRename',
   // Android's graph Filters sheet (PEN-379).
   'graphFilters',
+  'graphTuning',
+  // Save Search's name (PEN-378, Ryan's answer): the query is the name when none is typed.
+  'saveSearch',
 ];
 
 /** The Mac's native menu roles, and the tray's and the menu bar's own items. */
@@ -1815,6 +1818,9 @@ export const CLICK_NAMES: readonly string[] = [
   // Search's Match Case, Save Search and saved searches (PEN-378), on the Mac and Android.
   'search.match-case',
   'search.save',
+  // Save Search's name (Ryan, PEN-378): Save keeps it (the query when none is typed), Cancel doesn't.
+  'search.save.confirm',
+  'search.save.cancel',
   'search.saved',
   // Quick Access's bookmarks (PEN-370): each kind, groups, and a folder's Add to Quick Access.
   'sidebar.quick-access.heading',
@@ -1834,6 +1840,16 @@ export const CLICK_NAMES: readonly string[] = [
   'graph.attachments',
   'graph.colour-groups',
   'graph.colour-group.new',
+  // The graph's Display and Forces sliders (PEN-379, Ryan's answer), and Restore Defaults.
+  'graph.tuning',
+  'graph.tuning.reset',
+  'graph.tuning.text-fade',
+  'graph.tuning.node-size',
+  'graph.tuning.link-thickness',
+  'graph.tuning.centre-force',
+  'graph.tuning.repel-force',
+  'graph.tuning.link-force',
+  'graph.tuning.link-distance',
   'graph.colour-group.query',
   'graph.colour-group.colour',
   'graph.colour-group.up',

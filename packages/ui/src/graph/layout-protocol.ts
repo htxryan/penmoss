@@ -1,4 +1,5 @@
 /** What the graph's page and its layout worker say to each other (`worker-layout.ts`). */
+import type { GraphTuning } from '@penmoss/core/graph-tuning';
 import type { GraphData } from './model';
 
 export type ToLayout =
@@ -7,6 +8,7 @@ export type ToLayout =
       readonly data: GraphData;
       readonly centre: string | null;
       readonly previous: ReadonlyArray<readonly [string, { x: number; y: number }]>;
+      readonly tuning: GraphTuning;
     }
   /** A node held where the pointer is (null: let go). */
   | { readonly type: 'pin'; readonly index: number; readonly at: { x: number; y: number } | null }

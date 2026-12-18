@@ -5,7 +5,7 @@
  * note and the title opens the base; a ```base block shows the notes linking to the note it's in.
  */
 import { expect, type Page, seeded, test } from './fixtures';
-import { body, collectErrors } from './support/app';
+import { body, collectErrors, setPlugin } from './support/app';
 
 const BOOKS = {
   filters: { and: ['file.inFolder("Reading")'] },
@@ -106,6 +106,8 @@ test('the Maps plugin draws a Map view in its frame from the view’s rows', asy
   await page.route('https://tiles.openfreemap.org/**', (route) => route.abort());
   const errors = collectErrors(page, /tiles\.openfreemap\.org|net::ERR_FAILED|WebGL/);
   const { noteIds } = seeded(notebook);
+  // Maps, like every plugin, is off until it's turned on (A1953).
+  await setPlugin(page, 'app.penmoss.maps', true);
   await open(page, noteIds[0]!);
   await page.getByTestId('base-view-tab').filter({ hasText: 'Places' }).click();
   await expect(page.getByTestId('base-layout-frame')).toBeVisible({ timeout: 30_000 });

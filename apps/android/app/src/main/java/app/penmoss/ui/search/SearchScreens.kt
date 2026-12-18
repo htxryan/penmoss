@@ -304,7 +304,7 @@ fun SearchScreen(
                             modifier = Modifier.testTag("searchSave"),
                         ) {
                             val glyph = lucide?.icon(if (saved) "bookmark-check" else "bookmark-plus")
-                            val label = if (saved) "Remove Saved Search" else "Save Search"
+                            val label = if (saved) "Remove Saved Search" else "Save Search…"
                             if (glyph != null) Icon(app.penmoss.ui.common.LucideAssets.vector(glyph), contentDescription = label)
                             else Icon(Icons.Default.Add, contentDescription = label)
                         }
@@ -647,11 +647,34 @@ internal fun SearchRoute(
         query.trim(),
         savedFilters,
     )
+    // Save Search asks for a name (Ryan, PEN-378): the query is the name when none is typed.
+    var naming by remember { mutableStateOf(false) }
     val existing = if (query.isBlank()) null else app.penmoss.engine.settings.Bookmarks.find(bookmarks, candidate)
     val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val dates = remember { DateLabels(System.currentTimeMillis(), java.time.ZoneId.systemDefault()) }
     val here = { result: SearchResult -> result.notebookId == null || result.notebookId == graph.localId }
+    /** Saves this search under [name] (blank: the query), or removes it when it is saved (null). */
+    val keepSearch = { name: String? ->
+        val removed = existing
+        val named = candidate.copy(name = name?.trim()?.takeIf { it.isNotEmpty() } ?: candidate.name)
+        val ok = graph.device.changeBookmarks { list ->
+            if (removed != null) app.penmoss.engine.settings.Bookmarks.removed(list, removed.id) else app.penmoss.engine.settings.Bookmarks.added(list, named)
+        }
+        val said = when {
+            !ok -> "Quick Access is full: it holds ${app.penmoss.engine.search.SearchNavCore.MAX_BOOKMARKS} bookmarks. Remove one to save this search." to
+                app.penmoss.ui.common.SnackbarTone.Error
+            removed != null -> "Removed from Quick Access." to app.penmoss.ui.common.SnackbarTone.Done
+            else -> "Saved to Quick Access." to app.penmoss.ui.common.SnackbarTone.Done
+        }
+        scope.launch { snackbar.say(said.first, said.second) }
+    }
+    if (naming && existing == null && query.isNotBlank()) {
+        SaveSearchDialog(query.trim(), onDismiss = { naming = false }) { name ->
+            naming = false
+            keepSearch(name)
+        }
+    }
     SearchScreen(
         query = query,
         onQuery = { query = it },
@@ -675,17 +698,11 @@ internal fun SearchRoute(
         onMatchCase = { matchCase = it },
         saved = existing != null,
         onSave = {
-            val removed = existing
-            val ok = graph.device.changeBookmarks { list ->
-                if (removed != null) app.penmoss.engine.settings.Bookmarks.removed(list, removed.id) else app.penmoss.engine.settings.Bookmarks.added(list, candidate)
+            if (existing != null) {
+                keepSearch(null)
+            } else {
+                naming = true
             }
-            val said = when {
-                !ok -> "Quick Access is full: it holds ${app.penmoss.engine.search.SearchNavCore.MAX_BOOKMARKS} bookmarks. Remove one to save this search." to
-                    app.penmoss.ui.common.SnackbarTone.Error
-                removed != null -> "Removed from Quick Access." to app.penmoss.ui.common.SnackbarTone.Done
-                else -> "Saved to Quick Access." to app.penmoss.ui.common.SnackbarTone.Done
-            }
-            scope.launch { snackbar.say(said.first, said.second) }
         },
         snackbar = snackbar,
         savedSearches = remember(bookmarks) { app.penmoss.engine.settings.Bookmarks.flat(bookmarks).filterIsInstance<app.penmoss.engine.settings.Bookmark.Search>() },
@@ -755,6 +772,34 @@ internal fun NavGraphBuilder.searchRoutes(root: RootUi, targets: ActionTargets) 
             },
             onOpenElsewhere = { localId, id -> app.penmoss.ui.MainActivity.openNotebook(root.context, localId, note = id) },
             saved = entry.arguments?.getString("saved"),
+        )
+    }
+}
+
+/**
+ * Save Search's name (Ryan, PEN-378), as the Mac asks for it: the query shows as the field's
+ * placeholder, and Save (or Done) with nothing typed keeps it as the name.
+ */
+@Composable
+internal fun SaveSearchDialog(query: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    val tracked = app.penmoss.analytics.rememberTrackedDialog("saveSearch")
+    var text by remember { mutableStateOf("") }
+    val save = { tracked.done { onSave(text) }() }
+    app.penmoss.ui.common.PenmossDialog(
+        title = "Save Search",
+        onDismiss = onDismiss,
+        clearOfKeyboard = true,
+        confirm = { app.penmoss.ui.common.DialogButton("Save", event = "search.save.confirm", onClick = save, modifier = Modifier.testTag("saveSearchSave")) },
+        dismiss = { app.penmoss.ui.common.DialogButton("Cancel", event = "search.save.cancel", onClick = onDismiss) },
+    ) {
+        app.penmoss.ui.common.OutlinedTextField(
+            value = text,
+            onValueChange = { text = it.replace("\n", " ").take(app.penmoss.engine.search.SearchNavCore.MAX_BOOKMARK_NAME) },
+            singleLine = true,
+            placeholder = { Text(query, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { save() }),
+            modifier = Modifier.fillMaxWidth().testTag("saveSearchName").typedLength("saveSearch", "name", text),
         )
     }
 }
