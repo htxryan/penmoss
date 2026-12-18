@@ -16,7 +16,7 @@ import { blockTypeKey, codeBlockKey } from './block-keys';
 import { indentCode } from './extensions/code-block';
 import { openBlockMenu } from './extensions/slash-menu';
 import { CLIPBOARD_COMMANDS, defaultKeys } from './clipboard/commands';
-import { BLOCK_ITEMS, blockItem, type BlockItem } from './extensions/block-items';
+import { BLOCK_ITEMS, blockItem, drawsCodeBlock, type BlockItem } from './extensions/block-items';
 import { blockTypesOf, type BlockType } from './extensions/drawing';
 import {
   deleteSelectedBlock,
@@ -445,6 +445,8 @@ const INSERTS: readonly EditorCommand[] = BLOCK_ITEMS.map((item) => ({
   area: 'Insert',
   run: ({ editor, images, files }) => {
     if ((item.needsImages && !images) || (item.needsFiles && !files)) return false;
+    // Mermaid's diagram: only while its plugin is on here (PEN-389).
+    if (item.codeBlock && !drawsCodeBlock(editor, item.codeBlock)) return false;
     const { from } = editor.state.selection;
     return item.insert({ editor, range: { from, to: from }, images, files });
   },

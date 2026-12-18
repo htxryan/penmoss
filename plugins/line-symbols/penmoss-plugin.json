@@ -1,0 +1,12 @@
+{
+  "id": "app.penmoss.line-symbols",
+  "name": "Line Symbols",
+  "version": "1.0.0",
+  "api": 2,
+  "description": "Mark a line with a symbol, such as ★ important or ? question, shown in its margin.",
+  "author": "Penmoss",
+  "homepage": "https://penmoss.app/docs/plugins/#line-symbols",
+  "features": [
+    "lineSymbols"
+  ]
+}

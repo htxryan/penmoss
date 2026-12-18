@@ -372,7 +372,10 @@ export function noteExtensions(options: NoteExtensionsOptions = {}): AnyExtensio
     alignNode(withAttributes(TaskList, tightAttribute), 'taskList'),
     alignNode(TrackedTaskItem.configure({ nested: true }), 'taskItem'),
     alignNode(
-      withAttributes(PenmossCodeBlock.configure({ bases: options.bases }), codeMetaAttribute),
+      withAttributes(
+        PenmossCodeBlock.configure({ bases: options.bases, plugins: options.plugins }),
+        codeMetaAttribute,
+      ),
       'codeBlock',
     ),
     CodeHighlight,

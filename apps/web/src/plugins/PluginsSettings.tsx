@@ -5,6 +5,7 @@
  * folder out of the notebook, on every device. `/settings/plugins/<notebook id>` shows that
  * notebook alone.
  */
+import { appWide } from '@penmoss/core/plugin-features';
 import {
   isNewer,
   originVersion,
@@ -63,6 +64,7 @@ export function PluginsSettings({ item }: { readonly item?: string | undefined }
             source={source}
             named={several}
             every={same && several}
+            primary={source.id === journal?.id}
           />
         ))
       )}
@@ -103,14 +105,20 @@ function NotebookPlugins({
   source,
   named,
   every,
+  primary,
 }: {
   readonly source: GitSource;
   readonly named: boolean;
   /** Same Plugins is on: this, the primary's, is every notebook's (PEN-338). */
   readonly every: boolean;
+  /** The Primary Notebook: the plugins of the whole app's features show only under it (PEN-389). */
+  readonly primary: boolean;
 }) {
   const info = useGitInfo(source);
   const registry = usePluginRegistry(source.id);
+  const listed = registry.plugins.filter(
+    (plugin) => primary || !appWide(plugin.manifest.features),
+  );
   const headId = useId();
   const addId = useId();
   const [asking, setAsking] = useState<RegisteredPlugin | null>(null);
@@ -158,7 +166,7 @@ function NotebookPlugins({
         )}
       </GroupHead>
       <div className="settings-group" role="group" aria-labelledby={headId}>
-        {registry.plugins.map((plugin) => (
+        {listed.map((plugin) => (
           <Fragment key={plugin.id}>
             <PluginRow
               plugin={plugin}

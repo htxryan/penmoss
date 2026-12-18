@@ -4,8 +4,14 @@ import type { JSONContent } from '@tiptap/core';
 import { NodeSelection } from '@tiptap/pm/state';
 import { describe, expect, it, vi } from 'vitest';
 import { renderMath } from '../src/extensions/math';
+import { availableBlockItems } from '../src/extensions/block-items';
 import { codeBlock, openEditor, paragraph, press, select, type } from './support/editor';
 import { reportVisibleAtOnce, showAll } from './support/intersection';
+import { fakeDiagrams } from './support/diagrams';
+
+/** An editor with the Mermaid plugin on (PEN-389), unless `plugins` says otherwise. */
+const withDiagrams = (content?: JSONContent[], plugins = fakeDiagrams()) =>
+  openEditor(content, { plugins });
 
 type Collab = ReturnType<typeof openEditor>;
 
@@ -138,8 +144,17 @@ describe('math rendering', () => {
 });
 
 describe('mermaid blocks', () => {
+  it('offers Diagram: Mermaid only while a plugin draws it', () => {
+    const plugins = fakeDiagrams();
+    const collab = withDiagrams(undefined, plugins);
+    const ids = () => availableBlockItems(collab.editor).map((item) => item.id);
+    expect(ids()).toContain('mermaid');
+    plugins.set(false);
+    expect(ids()).not.toContain('mermaid');
+  });
+
   it('adds a diagram with an edit/preview toggle to mermaid code blocks only', () => {
-    const collab = openEditor([codeBlock('graph TD\n  A --> B', 'mermaid'), codeBlock('x', 'ts')]);
+    const collab = withDiagrams([codeBlock('graph TD\n  A --> B', 'mermaid'), codeBlock('x', 'ts')]);
     const [diagram, plain] = collab.editor.view.dom.querySelectorAll<HTMLElement>('.pm-code-block');
     expect(diagram!.dataset['mode']).toBe('preview');
     expect(diagram!.querySelector('.pm-diagram')).not.toBeNull();
@@ -152,7 +167,7 @@ describe('mermaid blocks', () => {
   });
 
   it('starts an empty diagram in edit mode, and switches views when the language changes', () => {
-    const collab = openEditor();
+    const collab = withDiagrams();
     const { view } = collab.editor;
     type(view, '```mermaid\n');
     const block = () => view.dom.querySelector<HTMLElement>('.pm-code-block')!;
@@ -165,7 +180,7 @@ describe('mermaid blocks', () => {
   });
 
   it('shows the source and Mermaid’s message for an invalid diagram', async () => {
-    const collab = openEditor([codeBlock('graph TD\n  A -->', 'mermaid'), paragraph('after')]);
+    const collab = withDiagrams([codeBlock('graph TD\n  A -->', 'mermaid'), paragraph('after')]);
     const block = collab.editor.view.dom.querySelector<HTMLElement>('.pm-code-block')!;
     await vi.waitFor(() => expect(block.dataset['diagram']).toBe('error'), { timeout: 10_000 });
     expect(block.querySelector('.pm-diagram-error')!.textContent).toMatch(/^Mermaid: /);
@@ -173,6 +188,37 @@ describe('mermaid blocks', () => {
     // The block still serialises as a fenced mermaid block.
     expect(markdownOf(collab)).toBe('```mermaid\ngraph TD\n  A -->\n```\n\nafter\n');
     select(collab.editor.view, 2);
+  });
+
+  it('shows the plugin’s picture as an image, drawn in the theme’s colours', async () => {
+    const plugins = fakeDiagrams();
+    const collab = withDiagrams([codeBlock('graph TD\n  A --> B', 'mermaid')], plugins);
+    const block = collab.editor.view.dom.querySelector<HTMLElement>('.pm-code-block')!;
+    await vi.waitFor(() => expect(block.dataset['diagram']).toBe('rendered'));
+    const picture = block.querySelector<HTMLImageElement>('img.pm-diagram-picture')!;
+    expect(picture.src).toMatch(/^data:image\/svg\+xml;charset=utf-8,%3Csvg/);
+    expect(block.querySelector('svg')).toBeNull();
+    expect(plugins.asked[0]).toMatchObject({ language: 'mermaid', source: 'graph TD\n  A --> B' });
+    expect(Object.keys(plugins.asked[0]!.theme.colours)).toEqual(
+      expect.arrayContaining(['bg', 'fg', 'accent', 'font']),
+    );
+  });
+
+  it('is a plain code block while no plugin draws it, and draws once one is turned on', async () => {
+    const plugins = fakeDiagrams();
+    plugins.on = false;
+    const collab = withDiagrams([codeBlock('graph TD\n  A --> B', 'mermaid')], plugins);
+    const block = () => collab.editor.view.dom.querySelector<HTMLElement>('.pm-code-block')!;
+    expect(block().querySelector('.pm-diagram')).toBeNull();
+    // Not offered: only kept, as a fence name the picker doesn't list.
+    const listed = [...block().querySelectorAll('option:not([data-custom])')];
+    expect(listed.map((o) => (o as HTMLOptionElement).value)).not.toContain('mermaid');
+    expect(block().querySelector('select')!.value).toBe('mermaid');
+    plugins.set(true);
+    await vi.waitFor(() => expect(block().dataset['diagram']).toBe('rendered'));
+    plugins.set(false);
+    await vi.waitFor(() => expect(block().querySelector('.pm-diagram')).toBeNull());
+    expect(markdownOf(collab)).toBe('```mermaid\ngraph TD\n  A --> B\n```\n');
   });
 });
 
@@ -283,7 +329,7 @@ describe('diagrams off screen', () => {
   it('draws a diagram only once it is near the viewport', async () => {
     reportVisibleAtOnce(false);
     try {
-      const collab = openEditor([
+      const collab = withDiagrams([
         codeBlock('graph TD\n  A -->', 'mermaid'),
         paragraph('between'),
         codeBlock('graph TD\n  B -->', 'mermaid'),
@@ -304,7 +350,7 @@ describe('diagrams off screen', () => {
 
 describe('untrusted diagram and formula input', () => {
   it('never follows a link inside a drawn diagram', () => {
-    const collab = openEditor([codeBlock('graph TD\n  A --> B', 'mermaid')]);
+    const collab = withDiagrams([codeBlock('graph TD\n  A --> B', 'mermaid')]);
     const output = collab.editor.view.dom.querySelector<HTMLElement>('.pm-diagram-output')!;
     const link = document.createElement('a');
     link.setAttribute('href', 'https://example.com/');

@@ -1,0 +1,12 @@
+{
+  "id": "app.penmoss.dad-jokes",
+  "name": "Dad Jokes",
+  "version": "1.0.0",
+  "api": 2,
+  "description": "A dad joke heads the window when no note is open.",
+  "author": "Penmoss",
+  "homepage": "https://penmoss.app/docs/plugins/#dad-jokes",
+  "features": [
+    "dadJokes"
+  ]
+}

@@ -8,6 +8,12 @@
  * `name@example.com` never opens it (the trigger must follow a space or a line's start), and a
  * query that has gone a word past anything the plugin knows closes it, so typing goes on.
  */
+import type {
+  CodeBlockPicture,
+  CodeBlockRenderers,
+  CodeBlockTheme,
+  EditorCodeBlock,
+} from './code-preview';
 import { Extension, type Editor, type Range } from '@tiptap/core';
 import { Fragment, Slice } from '@tiptap/pm/model';
 import { PluginKey, TextSelection, type EditorState } from '@tiptap/pm/state';
@@ -39,8 +45,29 @@ export interface EditorSuggester {
 /** What the editor needs from the app: the suggesters of the plugins on now. */
 export interface PluginEditorServices {
   suggesters(): readonly EditorSuggester[];
+  /** The code blocks the plugins on now draw (PEN-389); none without. */
+  codeBlocks?(): readonly EditorCodeBlock[];
+  /** Asks the plugin that draws `language` for its picture of `source` (PEN-389). */
+  renderCodeBlock?(
+    language: string,
+    source: string,
+    theme: CodeBlockTheme,
+  ): Promise<CodeBlockPicture>;
   /** Called when plugins are turned on or off. */
   subscribe(listener: () => void): () => void;
+}
+
+/** The code blocks plugins draw, as the code block's view asks for them; none without. */
+export function codeBlockRenderers(
+  plugins: PluginEditorServices | undefined,
+): CodeBlockRenderers | undefined {
+  if (!plugins?.codeBlocks || !plugins.renderCodeBlock) return undefined;
+  const { codeBlocks, renderCodeBlock } = plugins;
+  return {
+    codeBlocks: () => codeBlocks.call(plugins),
+    render: (language, source, theme) => renderCodeBlock.call(plugins, language, source, theme),
+    subscribe: (listener) => plugins.subscribe(listener),
+  };
 }
 
 /** Every character a suggester may start on (the manifest's `SUGGEST_TRIGGERS`). */

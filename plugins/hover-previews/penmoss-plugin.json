@@ -1,0 +1,12 @@
+{
+  "id": "app.penmoss.hover-previews",
+  "name": "Hover Previews",
+  "version": "1.0.0",
+  "api": 2,
+  "description": "Rest the pointer on a link to see the start of the note it opens.",
+  "author": "Penmoss",
+  "homepage": "https://penmoss.app/docs/plugins/#hover-previews",
+  "features": [
+    "linkPreviews"
+  ]
+}
