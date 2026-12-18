@@ -321,7 +321,6 @@ private fun ActionsSheet(
     val relayUrl = notebookSettings.settings.relayUrl
     val pinned = id in settings.settings.quickAccess
     val tracked = rememberTrackedDialog("pluginItemActions")
-    val context = androidx.compose.ui.platform.LocalContext.current
     val then = { next: ItemSheet? -> tracked.done { onSheet(next) }() }
     ModalBottomSheet(onDismissRequest = { onSheet(null) }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         SheetBody("pluginItemActionsSheet") {

@@ -296,11 +296,10 @@ private fun ActionsSheet(
 ) {
     val settings by graph.device.settings.collectAsStateWithLifecycle()
     val notebookSettings by graph.settings.collectAsStateWithLifecycle()
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val relayUrl = notebookSettings.settings.relayUrl
     val pinned = state.baseId in settings.settings.quickAccess
     val tracked = rememberTrackedDialog("baseActions")
-    val context = LocalContext.current
     val then = { next: BaseSheet? -> tracked.done { onSheet(next) }() }
     ModalBottomSheet(onDismissRequest = { onSheet(null) }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         SheetBody("baseActionsSheet") {
