@@ -67,11 +67,14 @@ internal class PluginsModel(private val graph: NotebookGraph) {
     /** Turns [id] off here; what it was allowed is forgotten. */
     suspend fun turnOff(id: String) = edit { states -> states + (id to grant(false, emptyList(), emptyList())) }
 
-    /** Removes [folder] from the notebook (every device), then syncs; forgets [id] here. */
+    /**
+     * Removes [folder] from the notebook (every device) and asks for a sync to send it; forgets
+     * [id] here. The list shows it gone at once: it never waits on the network.
+     */
     suspend fun remove(folder: String, id: String?) {
         graph.api.removePlugin(folder)
         if (id != null) edit { states -> states - id }
-        graph.sync.syncNow()
+        graph.sync.requestSync()
     }
 
     private suspend fun edit(change: (Map<String, JsonObject>) -> Map<String, JsonObject>) {
