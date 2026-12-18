@@ -1173,6 +1173,132 @@ describe.concurrent('who commits (#170 F3, F6)', { timeout: 30_000 }, () => {
   });
 });
 
+describe.concurrent(
+  'a notebook on GitHub commits as its no-reply address (PEN-399)',
+  {
+    timeout: 30_000,
+  },
+  () => {
+    /**
+     * A github.com remote that is a bare repository here (`url.insteadOf`), whose hook refuses a
+     * push as GitHub does when a commit carries the account's private email (GH007).
+     */
+    function onGitHub(dir: string) {
+      const remote = bare(dir, 'gh');
+      const path = remote.slice('file://'.length);
+      writeFileSync(
+        join(path, 'hooks', 'pre-receive'),
+        [
+          '#!/bin/sh',
+          'while read old new ref; do',
+          '  if git log --format=%ae "$new" | grep -q "^ryan@private.invalid$"; then',
+          '    echo "error: GH007: Your push would publish a private email address." >&2',
+          '    exit 1',
+          '  fi',
+          'done',
+          '',
+        ].join('\n'),
+        { mode: 0o755 },
+      );
+      const global = join(dir, 'gitconfig');
+      writeFileSync(
+        global,
+        `[user]\n\tname = Ryan\n\temail = ryan@private.invalid\n[url "${remote}"]\n\tinsteadOf = https://github.com/ryan/notes.git\n`,
+      );
+      return {
+        remote: 'https://github.com/ryan/notes.git',
+        gitEnv: { GIT_CONFIG_GLOBAL: global, GIT_CONFIG_NOSYSTEM: '1' },
+      };
+    }
+
+    const authorOf = async (
+      notebooks: GitNotebooks,
+      id: string,
+      head: string | null,
+      file: string,
+    ) => {
+      const made = await notebooks.op(id, 'commit', [
+        head,
+        [[file, new TextEncoder().encode(file)]],
+        'Penmoss: a note',
+      ]);
+      if (!made.ok) throw new Error(made.error.message);
+      const pushed = await notebooks.op(id, 'push', [made.value]);
+      const listed = await notebooks.op(id, 'log', [{ limit: 1 }]);
+      const [last] = (listed.ok ? listed.value : []) as Array<{
+        author: { name: string; email: string };
+      }>;
+      return { head: made.value as string, pushed, author: last?.author ?? null };
+    };
+
+    it('defaults to the account’s no-reply address, not git’s private email', async ({ dir }) => {
+      const { remote, gitEnv } = onGitHub(dir);
+      const asked: Array<string | null> = [];
+      const notebooks = service(dir, {
+        gitEnv,
+        githubAccount: (_entry, token) => {
+          asked.push(token);
+          return Promise.resolve({ id: 1234, login: 'ryan', name: 'Ryan H' });
+        },
+      });
+      const added = await notebooks.add({ remote, branch: 'main', dir: '', name: 'Home' });
+      if (!added.ok || added.value.kind !== 'added') throw new Error('not added');
+      const id = added.value.notebook.localId;
+      const one = await authorOf(notebooks, id, null, 'one.md');
+      expect(one.pushed).toEqual({ ok: true, value: 'pushed' });
+      expect(one.author).toEqual({ name: 'Ryan H', email: '1234+ryan@users.noreply.github.com' });
+      // Settings shows it, and the account is asked for once and kept.
+      expect((await notebooks.list())[0]).toMatchObject({
+        author: null,
+        github: { name: 'Ryan H', email: '1234+ryan@users.noreply.github.com' },
+      });
+      await authorOf(notebooks, id, one.head, 'two.md');
+      expect(asked).toEqual([null]);
+      // An agent's clone commits as it too.
+      expect((await notebooks.forAgent(id))?.entry.author).toEqual({
+        name: 'Ryan H',
+        email: '1234+ryan@users.noreply.github.com',
+      });
+    });
+
+    it('switches a private commit email to the no-reply address when GitHub refuses it (GH007)', async ({
+      dir,
+    }) => {
+      const { remote, gitEnv } = onGitHub(dir);
+      const notebooks = service(dir, {
+        gitEnv,
+        githubAccount: () => Promise.resolve({ id: 1234, login: 'ryan' }),
+      });
+      const added = await notebooks.add({ remote, branch: 'main', dir: '', name: 'Home' });
+      if (!added.ok || added.value.kind !== 'added') throw new Error('not added');
+      const id = added.value.notebook.localId;
+      await notebooks.update(id, { author: { name: 'Ryan', email: 'ryan@private.invalid' } });
+      const refused = await authorOf(notebooks, id, null, 'one.md');
+      // Answered as a rejected push, so the engine builds the commit again in the same sync.
+      expect(refused.pushed).toEqual({ ok: true, value: 'rejected' });
+      expect((await notebooks.list())[0]!.author).toEqual({
+        name: 'Ryan',
+        email: '1234+ryan@users.noreply.github.com',
+      });
+      const again = await authorOf(notebooks, id, null, 'one.md');
+      expect(again.pushed).toEqual({ ok: true, value: 'pushed' });
+      expect(again.author?.email).toBe('1234+ryan@users.noreply.github.com');
+    });
+
+    it('still says how to fix GH007 when the account is not known', async ({ dir }) => {
+      const { remote, gitEnv } = onGitHub(dir);
+      const notebooks = service(dir, { gitEnv, githubAccount: () => Promise.resolve(null) });
+      const added = await notebooks.add({ remote, branch: 'main', dir: '', name: 'Home' });
+      if (!added.ok || added.value.kind !== 'added') throw new Error('not added');
+      const id = added.value.notebook.localId;
+      const refused = await authorOf(notebooks, id, null, 'one.md');
+      expect(refused.pushed).toMatchObject({ ok: false });
+      expect(JSON.stringify(refused.pushed)).toMatch(/GH007/);
+      expect((await notebooks.list())[0]!.github).toBeNull();
+    });
+  },
+);
+
 describe('helpers', () => {
   it('cleans directories and the owner check’s words', () => {
     expect(cleanDir('/docs/notes/')).toBe('docs/notes');

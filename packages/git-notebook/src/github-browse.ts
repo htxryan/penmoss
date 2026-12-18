@@ -12,6 +12,7 @@ import { parseRepo, type PluginOrigin } from '@penmoss/plugins/origin';
 
 export type { PluginOrigin };
 import { fromBase64 } from './github';
+import { gitHubAccount, type GitHubAccount } from './identity';
 import { unpackPlugin, type PluginArchiveKind, type UnpackedPlugin } from './plugin-archive';
 import { MAX_PLUGIN_BYTES } from './plugins';
 
@@ -586,6 +587,19 @@ export class GitHubBrowse {
       folders.push({ path, notebook: notebooks.get(path) ?? null });
     }
     return { ok: true, value: { empty: false, truncated: body?.truncated === true, folders } };
+  }
+
+  /**
+   * The account `token` belongs to (`GET /user`): what its commits' no-reply address is made from
+   * (PEN-399).
+   */
+  async account(token: string): Promise<BrowseResult<GitHubAccount>> {
+    const me = await this.call(`${this.api}/user`, token);
+    if (!me.ok) return me;
+    const account = gitHubAccount(await me.response.json().catch(() => null));
+    return account
+      ? { ok: true, value: account }
+      : { ok: false, error: { reason: 'github', message: 'GitHub did not say who is signed in.' } };
   }
 
   /** The owners a new repository can go under: the account, then its organisations. */

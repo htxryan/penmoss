@@ -7,6 +7,7 @@
  * Commits are built on the remote's head (A822): no merge, no rebase and no working tree. A push
  * is a fast-forward or nothing; a rejected one makes the engine fetch and build again.
  */
+import { isPrivateEmailRefusal } from './identity';
 
 /** A commit's identity and what `History` (G6) shows of it. */
 export interface CommitInfo {
@@ -195,8 +196,6 @@ export function isLoopbackHost(given: string): boolean {
  * client's own place for this notebook's commit identity). Null for any other refusal.
  */
 export function privateEmailAdvice(said: string | null | undefined, where: string): string | null {
-  if (!said || !/GH007|would publish a private email|email privacy restrictions/i.test(said)) {
-    return null;
-  }
+  if (!isPrivateEmailRefusal(said)) return null;
   return `GitHub refused the push: its commits would make your private email address public (GH007). Commit as your GitHub no-reply address instead, the one ending in @users.noreply.github.com in GitHub's Settings → Emails: ${where}. The commits waiting are made again with it at the next sync; nothing is lost.`;
 }

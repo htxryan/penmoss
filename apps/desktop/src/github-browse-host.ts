@@ -19,6 +19,7 @@ import {
   type RepoList,
 } from '@penmoss/git-notebook/github-browse';
 import { gitHubCredential, type CredentialAnswer } from './git-credential';
+import type { GitHubAccount } from '@penmoss/git-notebook/identity';
 
 /** Which sign-in a call used: git's own, or Penmoss's (Sign in with GitHub, T82). */
 type BrowseVia = 'git' | 'penmoss';
@@ -114,6 +115,18 @@ export class GitHubBrowseHost {
     const own = await this.options.penmossToken?.().catch(() => null);
     if (own) return this.withPenmoss(call, own);
     return { ok: false, error: git.reason === 'timeout' ? TIMEOUT : NO_CREDENTIAL };
+  }
+
+  /**
+   * The GitHub account a notebook pushes as (PEN-399), for its commits' no-reply address: its own
+   * token's when it keeps one, else git's sign-in, else Penmoss's first account. Null when none
+   * says.
+   */
+  async account(token: string | null): Promise<GitHubAccount | null> {
+    const answer = token
+      ? await this.browse.account(token).catch(() => null)
+      : await this.withToken((each) => this.browse.account(each)).catch(() => null);
+    return answer?.ok ? answer.value : null;
   }
 
   /** The account `token` belongs to (`GET /user`), for Sign in with GitHub; null when GitHub won't say. */
