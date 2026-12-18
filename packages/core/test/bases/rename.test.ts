@@ -50,6 +50,33 @@ describe('renaming a property in a base (PEN-377)', () => {
     expect(view.settings).toEqual({ coordinates: 'note.stage', label: 'status' });
   });
 
+  it('merges into a property the base names already: one column, one sort, its own settings (B4)', () => {
+    const base: BaseDefinition = {
+      formulas: {},
+      properties: { status: { displayName: 'Status' }, rating: { displayName: 'Stars' } },
+      summaries: {},
+      views: [
+        {
+          id: 'v1',
+          type: 'table',
+          name: 'Table',
+          order: ['file.name', 'note.status', 'rating'],
+          sort: [
+            { property: 'status', direction: 'ASC' },
+            { property: 'note.rating', direction: 'DESC' },
+          ],
+          summaries: { rating: 'Average', status: 'Unique' },
+        },
+      ],
+    };
+    const next = renameInBase(base, 'rating', 'status')!;
+    expect(next.properties).toEqual({ status: { displayName: 'Status' } });
+    const view = next.views[0]!;
+    expect(view.order).toEqual(['file.name', 'note.status']);
+    expect(view.sort).toEqual([{ property: 'status', direction: 'ASC' }]);
+    expect(view.summaries).toEqual({ status: 'Unique' });
+  });
+
   it('says when a base doesn’t name the property', () => {
     expect(renameInBase(emptyBase('v1'), 'status', 'stage')).toBeNull();
   });

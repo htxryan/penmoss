@@ -135,8 +135,10 @@ class EditorPageServices(
             // At once, then at most every directoryEveryMs while sync files notes in.
             // The list's mapping and comparison run off the main thread (PEN-292): Room
             // runs the query again after every write to notes, a sync's too.
-            store.periodic.observeDirectory().distinctUntilChanged().flowOn(kotlinx.coroutines.Dispatchers.Default).conflate().collect { notes ->
-                send(BridgeProtocol.encode(ToEditor.Directory(notes)))
+            // Bases go with them, for `![[` (PEN-375 B7).
+            combine(store.periodic.observeDirectory(), store.periodic.observeBaseDirectory(), ToEditor::Directory)
+                .distinctUntilChanged().flowOn(kotlinx.coroutines.Dispatchers.Default).conflate().collect { directory ->
+                send(BridgeProtocol.encode(directory))
                 delay(directoryEveryMs)
             }
         }

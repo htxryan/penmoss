@@ -17,6 +17,7 @@ import {
 import { ulid } from '@penmoss/core/ids';
 import { aliasHit } from '@penmoss/core/aliases';
 import { parseNoteKey } from '@penmoss/core/keys';
+import { baseCandidates } from '@penmoss/core/links';
 import {
   createCollabEditor,
   noteExtensions,
@@ -493,6 +494,18 @@ export abstract class HostServices extends HostBase {
           ...aliasMatches.map(({ entry, alias }) => candidate(entry, alias)),
           ...titleMatches.map((entry) => candidate(entry)),
         ];
+      },
+      // `![[` offers bases too, named as an embed finds them (PEN-375 B7), as the web does.
+      searchBases: (query, limit) => {
+        const bases = this.baseDirectory.map((base) => ({
+          title: displayTitle(base.title),
+          folder: base.path ? base.path.slice(base.path.lastIndexOf('/') + 1) : null,
+          path: base.path ? `${base.path}/${displayTitle(base.title)}` : null,
+        }));
+        return baseCandidates(
+          bases,
+          this.matcher.filter(bases, query, (base) => base.title, limit),
+        );
       },
       hasKeys: () => this.notes.some((entry) => !!entry.key),
       resolveKey: (rawKey) => {

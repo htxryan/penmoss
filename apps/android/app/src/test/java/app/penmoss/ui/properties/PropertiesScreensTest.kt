@@ -71,7 +71,19 @@ class PropertiesScreensTest {
     }
 
     @Test
-    fun renameRefusesANameTakenOrReservedAndSendsAGoodOne() {
+    fun theSnackbarSaysWhatARenameMergedOrKeptAndWhatUndoPutBack() {
+        // B4: a note that had a different value under the new name kept it, and is counted.
+        assertEquals("Renamed status to stage in 3 notes and 1 base.", PropertyWords.renamed("status", "stage", 3, 1, 0))
+        assertEquals(
+            "Renamed status to stage in 4 notes. 1 note already had a different stage, and kept it.",
+            PropertyWords.renamed("status", "stage", 4, 0, 1),
+        )
+        assertEquals("Deleted lent from 1 note.", PropertyWords.deleted("lent", 1))
+        assertEquals("Undone: 2 notes are as they were.", PropertyWords.undone(2))
+    }
+
+    @Test
+    fun renameRefusesAReservedNameMergesIntoATakenOneAndSendsAGoodOne() {
         val renamed = mutableListOf<String>()
         compose.setContent {
             PenmossTheme {
@@ -80,9 +92,10 @@ class PropertiesScreensTest {
         }
         val field = compose.onNodeWithTag("propertyRenameField")
         field.performTextClearance()
+        // A name taken merges the two (B4): said under the field, never refused.
         field.performTextInput("rating")
-        compose.onNodeWithTag("propertyRenameSave").performClick()
-        compose.onNodeWithTag("propertyRenameError").assertTextEquals("rating exists already: rename it first, or delete it.")
+        compose.onNodeWithTag("propertyRenameMerges").assertTextEquals("rating exists already: renaming merges the two.")
+        compose.onNodeWithTag("propertyRenameError").assertDoesNotExist()
         field.performTextClearance()
         field.performTextInput("tags")
         compose.onNodeWithTag("propertyRenameSave").performClick()

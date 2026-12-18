@@ -14,6 +14,14 @@ import {
   type TextCounts,
 } from './protocol-basics';
 
+/** Where an embed's layout sits in the page (PEN-375 B6), in CSS pixels from its top left. */
+export interface LayoutBox {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
 /** What the app has of another note the page asked for (T40 P7, A470). */
 export const CONTENT_STATES = ['ok', 'missing', 'tooLarge'] as const;
 
@@ -396,6 +404,23 @@ export type FromEditor =
       readonly yaml?: string;
       readonly view?: string;
     }
+  /**
+   * A plugin's layout of a base the open note shows, such as a Map (PEN-375 B6): the app lays the
+   * plugin's own page over `box`, the embed's place in CSS pixels from the page's top left, and
+   * gives it `state` (core's `LayoutState`). Sent again with whichever of the two changed.
+   */
+  | {
+      readonly v: 1;
+      readonly type: 'baseLayout';
+      readonly noteId: string;
+      readonly id: number;
+      readonly viewType: string;
+      readonly baseId?: string;
+      readonly state?: Readonly<Record<string, unknown>>;
+      readonly box?: LayoutBox;
+    }
+  /** That layout's embed went (PEN-375 B6): the app takes its page away. */
+  | { readonly v: 1; readonly type: 'baseLayoutGone'; readonly noteId: string; readonly id: number }
   /**
    * The open note's details for the Info sheet (T40 P7, NT23, A475), read from its own
    * document when it opens and at most every 300 ms while it changes, never per keystroke:
