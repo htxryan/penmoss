@@ -6,7 +6,5 @@
   "description": "Give a folder’s notes keys such as PEN-12, linked wherever they’re named.",
   "author": "Penmoss",
   "homepage": "https://penmoss.app/docs/organise/#note-keys",
-  "features": [
-    "noteKeys"
-  ]
+  "features": ["noteKeys"]
 }

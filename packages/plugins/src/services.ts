@@ -318,8 +318,7 @@ export function noteFieldPlugins<Plugin extends ServicePlugin>(
 }
 
 /** A plugin's note fact as the note's fields name it, `plugin:app.penmoss.token-count/tokens`. */
-export const noteFieldKey = (pluginId: string, fieldId: string) =>
-  `plugin:${pluginId}/${fieldId}`;
+export const noteFieldKey = (pluginId: string, fieldId: string) => `plugin:${pluginId}/${fieldId}`;
 
 /** A note fact's answer, checked: `{ text }` of one short line, or null. */
 export function checkNoteFieldAnswer(answer: unknown): string | null {

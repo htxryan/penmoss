@@ -1184,9 +1184,7 @@ function parseApi2(
     'codeBlocks',
     'noteFields',
     'features',
-  ].filter(
-    (key) => root[key] !== undefined,
-  );
+  ].filter((key) => root[key] !== undefined);
   const service =
     root['service'] === undefined ? undefined : check.file(root, 'service', '(manifest)');
   if (service && !/\.html?$/i.test(service)) check.fail('service', 'must be an .html file');

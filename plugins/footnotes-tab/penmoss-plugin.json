@@ -6,7 +6,5 @@
   "description": "A note’s footnotes, listed in its side panel.",
   "author": "Penmoss",
   "homepage": "https://penmoss.app/docs/plugins/#plugins-that-come-with-penmoss",
-  "features": [
-    "footnotesTab"
-  ]
+  "features": ["footnotesTab"]
 }

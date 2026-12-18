@@ -6,7 +6,5 @@
   "description": "A dad joke heads the window when no note is open.",
   "author": "Penmoss",
   "homepage": "https://penmoss.app/docs/plugins/#plugins-that-come-with-penmoss",
-  "features": [
-    "dadJokes"
-  ]
+  "features": ["dadJokes"]
 }

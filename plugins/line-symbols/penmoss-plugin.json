@@ -6,7 +6,5 @@
   "description": "Mark a line with a symbol, such as ★ important or ? question, shown in its margin.",
   "author": "Penmoss",
   "homepage": "https://penmoss.app/docs/editor/#line-symbols",
-  "features": [
-    "lineSymbols"
-  ]
+  "features": ["lineSymbols"]
 }
