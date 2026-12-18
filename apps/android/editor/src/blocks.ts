@@ -74,8 +74,9 @@ export function registryOf(entries: readonly BlockPluginEntry[]): {
   const files = new Map<string, ReadonlyMap<string, Uint8Array>>();
   const sources: { folder: string; manifest: string | null }[] = [];
   const states: Record<string, PluginStates[string]> = {};
+  // Every plugin is off until turned on (A1953): the app names the shipped ones it has on.
   for (const manifest of SHIPPED) {
-    if (!ids.has(manifest.id)) states[manifest.id] = { on: false, permissions: [], network: [] };
+    states[manifest.id] = { on: ids.has(manifest.id), permissions: [], network: [] };
   }
   for (const entry of entries) {
     if (entry.files === null) continue;
