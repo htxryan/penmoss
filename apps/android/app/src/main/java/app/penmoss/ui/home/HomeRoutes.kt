@@ -163,6 +163,7 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
                 onRefresh = { graph.sync.syncNow() },
                 onTrash = { nav.open(TrashRoutes.TRASH) },
                 onTags = { nav.open("tags") },
+                onProperties = { nav.open(app.penmoss.ui.properties.PROPERTIES_ROUTE) },
                 // Folders at the top level (T40 P4, NT2–NT7).
                 onNewFolder = { root.folderNaming = FolderNaming.Create(null) },
                 onNewBase = { root.newBase(null) },

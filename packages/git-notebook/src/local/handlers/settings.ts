@@ -1,5 +1,6 @@
 /** The local MCP server's settings, property schema and tag tools. */
 import { type Handler } from './shared';
+import { withoutUndo } from '../property-changes';
 
 export const SETTINGS_HANDLERS: Readonly<Record<string, Handler>> = {
   get_settings: (notebook) => ({ data: notebook.settings() }),
@@ -30,10 +31,11 @@ export const SETTINGS_HANDLERS: Readonly<Record<string, Handler>> = {
   }),
   delete_tag: (notebook, args) => ({ data: notebook.deleteTag({ tag: args['tag'] as string }) }),
   list_properties: (notebook) => ({ data: notebook.listProperties() }),
+  // The undo id is the app's (its toast's Undo), not an agent's.
   rename_property: (notebook, args) => ({
-    data: notebook.renameProperty({ from: args['from'], to: args['to'] }),
+    data: withoutUndo(notebook.renameProperty({ from: args['from'], to: args['to'] })),
   }),
   delete_property: (notebook, args) => ({
-    data: notebook.deleteProperty({ name: args['name'] }),
+    data: withoutUndo(notebook.deleteProperty({ name: args['name'] })),
   }),
 };

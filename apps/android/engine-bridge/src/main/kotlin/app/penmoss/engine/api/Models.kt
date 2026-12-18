@@ -395,14 +395,18 @@ data class PropertyRow(
 @Serializable
 data class PropertyRowList(val properties: List<PropertyRow> = emptyList())
 
-/** Rename…'s answer (PEN-377): the notes and bases changed, and the notes that had both names. */
+/**
+ * Rename…'s answer (PEN-377): the notes and bases changed, the notes that already had a different
+ * value under the new name and kept it (B4), and the undo id for the snackbar's Undo (B3).
+ */
 @Serializable
 data class PropertyRenamed(
     val from: String,
     val to: String,
     val notes: List<String> = emptyList(),
     val bases: List<String> = emptyList(),
-    val skipped: List<String> = emptyList(),
+    val kept: List<String> = emptyList(),
+    val undo: String = "",
 )
 
 /** A note that has a property, on the Properties screen's Notes With list (PEN-377). */
@@ -414,7 +418,11 @@ data class PropertyNoteList(val notes: List<PropertyNote> = emptyList())
 
 /** Delete…'s answer (PEN-377): the notes it changed. */
 @Serializable
-data class PropertyDeleted(val name: String, val notes: List<String> = emptyList())
+data class PropertyDeleted(val name: String, val notes: List<String> = emptyList(), val undo: String = "")
+
+/** A rename's or delete's Undo (B3): the notes and bases put back. */
+@Serializable
+data class PropertyUndone(val notes: List<String> = emptyList(), val bases: List<String> = emptyList())
 
 /** The engine page's `setPropertySchema` answer: the type and options now, and the notes changed. */
 @Serializable

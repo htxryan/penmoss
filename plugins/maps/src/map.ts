@@ -188,6 +188,11 @@ function makeMap(): maplibregl.Map | null {
       attributionControl: { compact: true },
     });
     made.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-left');
+    // The attribution starts folded to its ⓘ, as MapLibre folds it at the first drag: opened,
+    // it covers the bottom of a narrow frame, the note in it too (a Map in a note on a phone).
+    made.once('load', () => {
+      element.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
+    });
     // Tiles that don't load (offline): a plain ground, the pins still on it.
     made.on('error', (event) => {
       if (made.isStyleLoaded()) return;

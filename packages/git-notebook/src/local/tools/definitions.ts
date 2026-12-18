@@ -1263,10 +1263,10 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       title: 'Rename a property',
       description:
         'Rename a custom property in every note of this notebook that has it (Trash too), keeping each value, with its type and options, and in every base that names it: columns, sorts, groups, filters and formulas. ' +
-        'A note that already has a property called to keeps both and is listed in skipped. Returns the notes and bases it changed.',
+        'A note that already has a property called to gets one: equal values merge, lists join without duplicates, an empty one takes the other; a different single value keeps to’s, the old one stays in the note’s history, and the note is listed in kept. Returns the notes and bases it changed.',
       several:
         'Rename a custom property in every note of the notebook you pass that has it (Trash too), keeping each value, with its type and options, and in every base that names it: columns, sorts, groups, filters and formulas. ' +
-        'A note that already has a property called to keeps both and is listed in skipped. Returns the notes and bases it changed.',
+        'A note that already has a property called to gets one: equal values merge, lists join without duplicates, an empty one takes the other; a different single value keeps to’s, the old one stays in the note’s history, and the note is listed in kept. Returns the notes and bases it changed.',
       inputSchema: object(
         {
           from: { type: 'string', maxLength: 64, description: 'The property’s name now.' },

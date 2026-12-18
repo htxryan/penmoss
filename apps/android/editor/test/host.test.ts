@@ -294,6 +294,24 @@ describe('EditorHost', () => {
     expect(selection.from).toBeLessThan(middle + doc.child(1).nodeSize);
   });
 
+  it('offers bases after ![[, by path where two share a name, as the web does (PEN-375 B7)', () => {
+    const { host, editor } = threeLines();
+    host.handle({
+      v: 1,
+      type: 'directory',
+      notes: [{ id: 'n2', title: 'Garden plan' }],
+      bases: [
+        { id: '01JD2Z7Q8R4T6Y8W0E2R4T6YB4', title: 'Books' },
+        { id: '01JD2Z7Q8R4T6Y8W0E2R4T6YB5', title: 'Reading', path: 'Home/Shelf' },
+        { id: '01JD2Z7Q8R4T6Y8W0E2R4T6YB6', title: 'Reading', path: 'Work' },
+      ],
+    });
+    typeInto(editor, '![[read');
+    expect(document.body.textContent).toContain('Shelf');
+    tapOption('Reading');
+    expect(JSON.stringify(editor.state.doc.child(1).toJSON())).toContain('Home/Shelf/Reading.base');
+  });
+
   it('leaves a read-only note alone when tapped below its text', () => {
     const { host } = page();
     host.handle(open([toBase64(serverNote('Read', 'Only').encodeStateAsUpdate())], [], false));

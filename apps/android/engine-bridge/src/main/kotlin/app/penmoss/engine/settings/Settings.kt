@@ -73,12 +73,15 @@ object SettingKeys {
 object DisplayKeys {
     /** The Tags shortcut (A1438), first, as core's `SIDEBAR_ITEMS` lists it. */
     const val TAGS = "sidebar.tags"
+
+    /** The Properties screen beside it (PEN-377). */
+    const val PROPERTIES = "sidebar.properties"
     const val TODAY = "sidebar.today"
     const val THIS_WEEK = "sidebar.thisWeek"
     const val GRAPH = "sidebar.graph"
     const val COMMANDS = "sidebar.commands"
 
-    val ALL = listOf(TAGS, TODAY, THIS_WEEK, GRAPH, COMMANDS)
+    val ALL = listOf(TAGS, PROPERTIES, TODAY, THIS_WEEK, GRAPH, COMMANDS)
 
     /** The phone's own shortcuts on Home's row (A1613), core's `PHONE_SHORTCUT_SETTING_KEYS`. */
     const val JOURNAL = "sidebar.journal"

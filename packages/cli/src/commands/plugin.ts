@@ -14,7 +14,9 @@ import type { RegisteredPlugin } from '@penmoss/plugins/registry';
 import { installClash, originVersion } from '@penmoss/plugins/origin';
 import { GitHubBrowse, type BrowseError } from '@penmoss/git-notebook/github-browse';
 
-const SUBCOMMANDS = ['list', 'on', 'off', 'install', 'remove'] as const;
+const SUBCOMMANDS = ['ls', 'on', 'off', 'install', 'rm'] as const;
+/** The verbs every group uses (B9): the older names still work. */
+const ALIASES: Readonly<Record<string, Subcommand>> = { list: 'ls', remove: 'rm' };
 type Subcommand = (typeof SUBCOMMANDS)[number];
 
 function plugins(context: Context) {
@@ -68,7 +70,7 @@ async function change(context: Context, id: string, on: boolean): Promise<void> 
       `The notebook has no plugin ${id}.`,
       'not_found',
       undefined,
-      ['List them with: penmoss plugin list'],
+      ['List them with: penmoss plugin ls'],
     );
   }
   await handle.change((states) => (on ? turnOn(states, plugin.manifest) : turnOff(states, id)));
@@ -185,7 +187,7 @@ async function remove(context: Context, id: string): Promise<void> {
       `The notebook has no plugin ${id}.`,
       'not_found',
       undefined,
-      ['List them with: penmoss plugin list'],
+      ['List them with: penmoss plugin ls'],
     );
   }
   await handle.setFolder(folder, null);
@@ -200,14 +202,14 @@ export const plugin: Command = {
   name: 'plugin',
   onNotebook: 'read',
   // Install and remove change the notebook, so they sync after; list, on and off don't.
-  changes: ([action]) => action === 'install' || action === 'remove',
+  changes: ([action]) => action === 'install' || action === 'rm' || action === 'remove',
   summary: 'List the notebook’s plugins, turn them on or off here, install or remove them',
   usage: [
-    'plugin list',
+    'plugin ls',
     'plugin on <id>',
     'plugin off <id>',
     'plugin install <owner/name or GitHub address>',
-    'plugin remove <id>',
+    'plugin rm <id>',
   ],
   description: [
     'A plugin adds a kind of item to a notebook (Pages adds pages), with tools for agents. Penmoss’s own are on until turned off; one kept in the notebook’s .penmoss/plugins/ is off on each computer until turned on there.',
@@ -216,21 +218,22 @@ export const plugin: Command = {
   ],
   flags: [],
   examples: [
-    'penmoss plugin list',
+    'penmoss plugin ls',
     'penmoss plugin on com.example.kanban',
     'penmoss plugin install github.com/example/kanban',
   ],
   async run(context) {
-    const [action, id, extra] = context.positionals;
+    const [given, id, extra] = context.positionals;
+    const action = given === undefined ? undefined : (ALIASES[given] ?? given);
     if (action === undefined) throw new UsageError(`missing what to do: ${SUBCOMMANDS.join(', ')}`);
     if (!(SUBCOMMANDS as readonly string[]).includes(action)) {
       throw new UsageError(`unknown plugin command “${action}” (${SUBCOMMANDS.join(', ')})`);
     }
-    if (extra !== undefined || (action === 'list' && id !== undefined)) {
+    if (extra !== undefined || (action === 'ls' && id !== undefined)) {
       throw new UsageError(`unexpected argument “${extra ?? id}”`);
     }
     switch (action as Subcommand) {
-      case 'list':
+      case 'ls':
         return list(context);
       case 'on':
       case 'off':
@@ -240,7 +243,7 @@ export const plugin: Command = {
         if (id === undefined)
           throw new UsageError('missing the repository (owner/name or its address)');
         return install(context, id);
-      case 'remove':
+      case 'rm':
         if (id === undefined) throw new UsageError('missing the plugin’s id');
         return remove(context, id);
     }

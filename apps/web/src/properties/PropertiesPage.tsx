@@ -15,12 +15,13 @@ import {
   propertyRows,
   withOptions,
   type PropertyRow,
+  type PropertySchemaEntry,
   type SettablePropertyType,
 } from '@penmoss/core/properties';
 import { counted } from '@penmoss/core/words';
 import { isNoteKind } from '@penmoss/model/note';
 import { Icon } from '@penmoss/ui/icons';
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { EditOptionsDialog } from '../notes/EditOptions';
 import { useNoteList, useNotes } from '../notes/hooks';
 import { displayTitle } from '../notes/list';
@@ -30,11 +31,18 @@ import { ConfirmDialog } from '../shell/ConfirmDialog';
 import { SourceScope } from '../sources/context';
 import { useSource, useSourcesState } from '../sources/hooks';
 import type { Source } from '../sources/registry';
+import { TagDoneToast, type TagDone } from '../tags/TagDoneToast';
 import { showToast } from '../toasts/toasts';
 import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
 import './properties.css';
 
 const notesText = (n: number) => counted(n, 'note');
+
+/** What Rename… says (Android's snackbar says the same): the notes, bases, and those that kept theirs (B4). */
+const renamedText = (from: string, to: string, notes: number, bases: number, kept: number) =>
+  `Renamed ${from} to ${to} in ${notesText(notes)}` +
+  (bases > 0 ? ` and ${counted(bases, 'base')}.` : '.') +
+  (kept > 0 ? ` ${notesText(kept)} already had a different ${to}, and kept it.` : '');
 
 export function PropertiesPage() {
   const sources = useSourcesState().all;
@@ -133,6 +141,9 @@ function NotebookProperties({ name, query }: { readonly name: string; readonly q
   );
   const [renaming, setRenaming] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<PropertyRow | null>(null);
+  // What a rename or delete did, with its Undo (B3), as a tag change's toast.
+  const [done, setDone] = useState<TagDone | null>(null);
+  const closeDone = useCallback(() => setDone(null), []);
   const [editing, setEditing] = useState<PropertyRow | null>(null);
   const [showing, setShowing] = useState<PropertyRow | null>(null);
   const key = query.trim().toLowerCase();
@@ -158,7 +169,17 @@ function NotebookProperties({ name, query }: { readonly name: string; readonly q
     showToast({ text: `${row.name} is ${PROPERTY_TYPE_NAMES[type]} in every note.` });
   };
 
+  /** The types and options of `names` as they are, for an Undo to put back. */
+  const schemaOf = (...names: string[]) =>
+    Object.fromEntries(names.map((each) => [each, schema?.[each] ?? null]));
+  const putSchema = (entries: Record<string, PropertySchemaEntry | null>) => {
+    for (const [each, entry] of Object.entries(entries))
+      workspace.setPropertySchemaEntry(each, entry);
+    void workspace.flush().catch(() => undefined);
+  };
+
   const rename = async (row: PropertyRow, to: string) => {
+    const before = schemaOf(row.name, to);
     const done = await notes.renameProperty(row.name, to);
     const entry = schema?.[row.name];
     if (entry) {
@@ -167,28 +188,31 @@ function NotebookProperties({ name, query }: { readonly name: string; readonly q
       void workspace.flush().catch(() => undefined);
     }
     setRenaming(null);
-    const bases = done.bases.length;
-    showToast({
-      text:
-        `Renamed ${row.name} to ${to} in ${notesText(done.notes.length)}` +
-        (bases > 0 ? ` and ${counted(bases, 'base')}.` : '.') +
-        (done.skipped.length > 0
-          ? ` ${counted(done.skipped.length, 'note')} already had ${to}, and kept both.`
-          : ''),
-      testId: 'properties-done',
+    setDone({
+      text: renamedText(row.name, to, done.notes.length, done.bases.length, done.kept.length),
+      undo: async () => {
+        const undone = await done.undo();
+        putSchema(before);
+        return undone;
+      },
     });
   };
 
   const remove = async (row: PropertyRow) => {
-    const changed = await notes.deleteProperty(row.name);
+    const before = schemaOf(row.name);
+    const done = await notes.deleteProperty(row.name);
     if (schema?.[row.name]) {
       workspace.setPropertySchemaEntry(row.name, null);
       void workspace.flush().catch(() => undefined);
     }
     setDeleting(null);
-    showToast({
-      text: `Deleted ${row.name} from ${notesText(changed.length)}.`,
-      testId: 'properties-done',
+    setDone({
+      text: `Deleted ${row.name} from ${notesText(done.notes.length)}.`,
+      undo: async () => {
+        const undone = await done.undo();
+        putSchema(before);
+        return undone;
+      },
     });
   };
 
@@ -423,6 +447,7 @@ function NotebookProperties({ name, query }: { readonly name: string; readonly q
           </div>
         </ConfirmDialog>
       ) : null}
+      <TagDoneToast kind="property" done={done} onClose={closeDone} />
     </section>
   );
 }
@@ -455,11 +480,9 @@ function RenameField({
 }) {
   const [name, setName] = useState(from);
   const clean = name.trim();
-  const problem =
-    clean === from
-      ? null
-      : (propertyNameProblem(clean) ??
-        (taken.includes(clean) ? `${clean} exists already: rename it first, or delete it.` : null));
+  const problem = clean === from ? null : propertyNameProblem(clean);
+  // Renaming into a property that exists merges the two (B4); Undo puts them back.
+  const merges = !problem && clean !== from && taken.includes(clean);
   return (
     <span className="props-rename">
       <input
@@ -497,6 +520,10 @@ function RenameField({
       {problem ? (
         <span className="kb-error props-problem" role="alert">
           {problem}
+        </span>
+      ) : merges ? (
+        <span className="props-problem t-help" data-testid="property-rename-merges">
+          {`${clean} exists already: renaming merges the two.`}
         </span>
       ) : null}
     </span>

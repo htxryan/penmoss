@@ -39,7 +39,7 @@ A tag is a word after `#`, such as `#ideas`. Tags nest with `/`: `#work/plans` i
 
 Properties are a note's own fields, such as `status: reading`, kept at the top of its file as Obsidian keeps them. **Add Property…** in the note's **Metadata** adds one; click or tap a property's name to rename it, change its type or remove it.
 
-To rename or delete a property in every note, or change its type, choose **Properties** in the command palette. A rename changes your bases too.
+To rename or delete a property in every note, or change its type, open **Properties** beside **Tags**. A rename changes your bases too; where a note has both names, it keeps the value it had under the new one.
 
 A **Select** or **Multi-select** property picks from options shared by every note in the notebook. **Edit Options…** renames, recolours, reorders and deletes options; renaming or deleting one changes every note with it. In the file, a Select is text and a Multi-select a list.
 

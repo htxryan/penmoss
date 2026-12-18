@@ -23,6 +23,7 @@ import app.penmoss.engine.api.PropertyRow
 import app.penmoss.engine.api.PropertyRowList
 import app.penmoss.engine.api.PropertySchemaList
 import app.penmoss.engine.api.PropertySchemaSet
+import app.penmoss.engine.api.PropertyUndone
 import app.penmoss.engine.api.SchemaProperty
 import app.penmoss.engine.api.BacklinksReply
 import app.penmoss.engine.api.BatchEntry
@@ -174,6 +175,9 @@ class GitNotebookApi(
 
     override suspend fun deleteProperty(name: String): PropertyDeleted =
         read("deleteProperty", PropertyDeleted.serializer()) { put("name", name) }
+
+    override suspend fun undoPropertyChange(undo: String): PropertyUndone =
+        read("undoPropertyChange", PropertyUndone.serializer()) { put("undo", undo) }
 
     override suspend fun renameTag(from: String, to: String, noteIds: List<String>): TagRenameReply =
         read("renameTag", TagRenameReply.serializer()) {
@@ -349,12 +353,19 @@ class GitNotebookApi(
             put("options", JsonArray(options))
         }
 
-    override suspend fun baseEmbed(target: String?, yaml: String?, view: String?, thisId: String): JsonObject =
+    override suspend fun baseEmbed(
+        target: String?,
+        yaml: String?,
+        view: String?,
+        thisId: String,
+        layouts: Map<String, List<JsonObject>>,
+    ): JsonObject =
         read("baseEmbed", JsonObject.serializer()) {
             target?.let { put("target", it) }
             yaml?.let { put("yaml", it) }
             view?.let { put("view", it) }
             put("thisId", thisId)
+            if (layouts.isNotEmpty()) put("layouts", JsonObject(layouts.mapValues { (_, options) -> JsonArray(options) }))
         }
 
     override suspend fun changeBase(baseId: String, change: JsonObject): BaseChanged =

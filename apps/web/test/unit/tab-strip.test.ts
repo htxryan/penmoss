@@ -66,14 +66,16 @@ describe('a tab’s face', () => {
     expect(pageTitle('/trash', titleOf)).toBe('Trash');
   });
 
-  it('names the Tags page, and a page that is no longer there as Not Found', () => {
+  it('names the Tags and Properties pages, and a page that is no longer there as Not Found', () => {
     const ids = counter();
     let state = initialState(ids, '/tags');
+    state = openTab(state, '/properties', { ids });
     // A tab kept from before the Time Machine was removed (PEN-190).
     state = openTab(state, '/time-machine?source=nb-1', { ids });
     const named = describeTabs(state, { sourceOf, titleOf: (id) => titles[id], look: (s) => s.id });
     expect(named.map((face) => [face.kind, face.title])).toEqual([
       ['tags', 'Tags'],
+      ['properties', 'Properties'],
       ['other', 'Not Found'],
     ]);
   });

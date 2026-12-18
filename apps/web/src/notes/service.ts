@@ -54,6 +54,7 @@ import { changeOptions } from './option-changes';
 import {
   deletePropertyEverywhere,
   renamePropertyEverywhere,
+  type PropertyDeleted,
   type PropertyRenamed,
 } from './property-changes';
 import { TagChanges } from './tag-changes';
@@ -1149,7 +1150,7 @@ export class Notes {
   }
 
   /** Delete… on the Properties page (PEN-377): `name` gone from every note that has it. */
-  deleteProperty(name: string): Promise<string[]> {
+  deleteProperty(name: string): Promise<PropertyDeleted> {
     return deletePropertyEverywhere(this.propertyHost(), name);
   }
 
