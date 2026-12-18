@@ -8,6 +8,7 @@
  */
 import { createLayout, layoutStart, simulateLayout, type Layout, type LayoutNode } from './layout';
 import type { FromLayout, ToLayout } from './layout-protocol';
+import { DEFAULT_GRAPH_TUNING, type GraphTuning } from '@penmoss/core/graph-tuning';
 import type { GraphData } from './model';
 import { openingTicks, SMALL_GRAPH } from './view';
 
@@ -23,29 +24,33 @@ export function openLayout(
   centre: string | null,
   previous: ReadonlyMap<string, { x: number; y: number }>,
   moved: () => void,
-  options: { readonly worker?: () => Worker } = {},
+  options: { readonly worker?: () => Worker; readonly tuning?: GraphTuning } = {},
 ): Layout {
+  const tuning = options.tuning ?? DEFAULT_GRAPH_TUNING;
   const make =
     options.worker ??
     (typeof Worker === 'undefined'
       ? null
       : () => new Worker(new URL('./layout-worker.ts', import.meta.url), { type: 'module' }));
-  if (data.nodes.length <= SMALL_GRAPH || !make) return settledHere(data, centre, previous);
+  if (data.nodes.length <= SMALL_GRAPH || !make) {
+    return settledHere(data, centre, previous, tuning);
+  }
   let worker: Worker;
   try {
     worker = make();
   } catch {
-    return settledHere(data, centre, previous);
+    return settledHere(data, centre, previous, tuning);
   }
-  return new WorkerLayout(worker, data, centre, previous, moved);
+  return new WorkerLayout(worker, data, centre, previous, moved, tuning);
 }
 
 function settledHere(
   data: GraphData,
   centre: string | null,
   previous: ReadonlyMap<string, { x: number; y: number }>,
+  tuning: GraphTuning,
 ): Layout {
-  const layout = createLayout(data, centre, previous);
+  const layout = createLayout(data, centre, previous, tuning);
   layout.settle(openingTicks(layout.nodes.length));
   return layout;
 }
@@ -66,8 +71,9 @@ class WorkerLayout implements Layout {
     private readonly centre: string | null,
     previous: ReadonlyMap<string, { x: number; y: number }>,
     private readonly moved: () => void,
+    private readonly tuning: GraphTuning,
   ) {
-    const start = layoutStart(data, centre, previous);
+    const start = layoutStart(data, centre, previous, tuning);
     this.nodes = start.nodes;
     this.links = start.links;
     this.nodes.forEach((node, i) => this.index.set(node, i));
@@ -80,7 +86,7 @@ class WorkerLayout implements Layout {
     const failed = () => this.fallBack(start.reused);
     worker.onerror = failed;
     worker.onmessageerror = failed;
-    this.send({ type: 'start', data, centre, previous: [...previous] });
+    this.send({ type: 'start', data, centre, previous: [...previous], tuning });
   }
 
   private send(message: ToLayout): void {
@@ -97,7 +103,11 @@ class WorkerLayout implements Layout {
     if (this.stopped || this.here) return;
     this.worker.terminate();
     this.apply();
-    this.here = simulateLayout({ nodes: this.nodes, links: this.links, reused }, this.centre);
+    this.here = simulateLayout(
+      { nodes: this.nodes, links: this.links, reused },
+      this.centre,
+      this.tuning,
+    );
     this.here.reheat(Math.max(this.reported, SETTLED * 2));
     this.moved();
   }

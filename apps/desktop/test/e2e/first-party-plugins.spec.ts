@@ -4,10 +4,11 @@ import {
   gitNotebook,
   holdForProof,
   launch,
+  type Launched,
   mainBounds,
   newNote,
   removeDataDirs,
-  type Launched,
+  turnOnPlugins,
 } from './support';
 
 // The Obsidian community-plugin features shipped as Penmoss's own plugins (PEN-367, PEN-364,
@@ -56,6 +57,13 @@ test('the shipped plugins answer the editor from main’s runner: dates, tables,
   const { app, page, errors } = launched;
   await mainBounds(app, { x: 0, y: 0, width: 1440, height: 900 });
   await gitNotebook(launched, 'Personal');
+  // Each off until it's turned on (A1953).
+  await turnOnPlugins(page, [
+    'app.penmoss.dates',
+    'app.penmoss.tables',
+    'app.penmoss.outliner',
+    'app.penmoss.icons',
+  ]);
 
   // Natural Language Dates: @ and a day, picked from the editor's own list.
   await newNote(page, 'Errands', 'Call the dentist @tom');

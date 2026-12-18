@@ -90,11 +90,11 @@ describe('formatDate', () => {
 describe('dateOptions', () => {
   const context = { today, now: '14:05', form: 'link' as const };
 
-  it('offers Today, Tomorrow and Yesterday before anything is typed', () => {
+  it('offers Today, Yesterday and Tomorrow before anything is typed, as Obsidian does', () => {
     expect(dateOptions('', context).map((option) => option.title)).toEqual([
       'Today',
-      'Tomorrow',
       'Yesterday',
+      'Tomorrow',
     ]);
   });
 

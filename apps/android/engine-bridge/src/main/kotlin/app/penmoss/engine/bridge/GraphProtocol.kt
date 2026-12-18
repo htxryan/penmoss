@@ -12,6 +12,7 @@ import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
@@ -51,6 +52,8 @@ data class GraphViewFilters(
     val unresolved: Boolean,
     val attachments: Boolean,
     val colourGroups: List<GraphColour>,
+    /** The Display and Forces sliders by key (core's `GRAPH_SLIDERS`); none: Penmoss's own. */
+    val tuning: Map<String, Double> = emptyMap(),
 )
 
 /** A top-level folder in the lists' order; a null id is the top level itself. */
@@ -182,6 +185,7 @@ object GraphProtocol {
                             }
                         }
                     }
+                    if (view.tuning.isNotEmpty()) putJsonObject("tuning") { view.tuning.forEach { (key, value) -> put(key, value) } }
                 }
             }
             is ToGraph.Theme -> {
@@ -300,7 +304,12 @@ object GraphProtocol {
                 ids(group["ids"]) ?: return null,
             )
         } ?: return null
-        return GraphViewFilters(ids, flag("unresolved") ?: return null, flag("attachments") ?: return null, groups)
+        val tuning = when (val raw = value["tuning"]) {
+            null -> emptyMap()
+            is JsonObject -> raw.mapValues { (_, number) -> (number as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull ?: return null }
+            else -> return null
+        }
+        return GraphViewFilters(ids, flag("unresolved") ?: return null, flag("attachments") ?: return null, groups, tuning)
     }
 
     private fun parse(raw: String): JsonObject? {

@@ -155,7 +155,7 @@ private fun NotebookPlugins(graph: NotebookGraph, device: app.penmoss.DeviceGrap
                         }
                     },
                 )
-                if (plugin.status == "on") PluginSettingRows(plugin)
+                if (plugin.status == "on") PluginSettingRows(graph, plugin)
             }
             for (broken in summary.broken) {
                 BrokenRow(broken) {

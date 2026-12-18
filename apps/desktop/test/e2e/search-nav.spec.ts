@@ -52,12 +52,17 @@ test('the Mac searches with operators and Match Case, saves a search to Quick Ac
   await input(page).fill(`file:Mars ${RUN}`);
   await expect.poll(() => resultIds(page)).toEqual([mars]);
   await overlay(page).getByTestId('search-save').click();
+  // It asks for a name, the query its placeholder: Return with nothing typed keeps the query.
+  await expect(overlay(page).getByTestId('search-name-field')).toBeFocused();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/mac-search-name.png` });
+  await page.keyboard.press('Enter');
   await expect(overlay(page).getByTestId('search-save-notice')).toHaveText(
     'Saved to Quick Access.',
   );
+  await expect(input(page)).toBeFocused();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/mac-search-saved.png` });
   // Escape closes Search from its buttons too, not only from the field.
-  await expect(overlay(page).getByTestId('search-save')).toBeFocused();
+  await overlay(page).getByTestId('search-save').focus();
   await page.keyboard.press('Escape');
   await expect(overlay(page)).toBeHidden();
   const saved = page.getByTestId('quick-access').locator('[data-kind="search"]');
@@ -73,4 +78,13 @@ test('the Mac searches with operators and Match Case, saves a search to Quick Ac
   await page.getByTestId('graph-filter').fill(`file:Mars ${RUN}`);
   await expect(page.getByTestId('graph-count')).toHaveText('1 note · 0 links');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/mac-graph-filter.png` });
+
+  // Display and Forces: the sliders, and Restore Defaults.
+  await page.getByTestId('graph-tuning').click();
+  await page.getByTestId('graph-slider-nodeSize').fill('1.8');
+  await expect(page.getByTestId('graph-slider-nodeSize')).toHaveAttribute('aria-valuetext', '180%');
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/mac-graph-display-and-forces.png` });
+  await page.getByTestId('graph-tuning-reset').click();
+  await expect(page.getByTestId('graph-slider-nodeSize')).toHaveValue('1');
+  await page.getByTestId('graph-filter').fill('');
 });

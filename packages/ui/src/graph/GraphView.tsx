@@ -6,6 +6,12 @@
  * app passes the notes and links from its local index, and the notes each
  * search finds.
  */
+import {
+  DEFAULT_GRAPH_TUNING,
+  GRAPH_SLIDERS,
+  isDefaultTuning,
+  type GraphSlider,
+} from '@penmoss/core/graph-tuning';
 import { counted } from '@penmoss/core/words';
 import { useMemo, useState } from 'react';
 import { GraphCanvas } from './GraphCanvas';
@@ -82,6 +88,7 @@ export function GraphView({
     else setHeld(value);
   };
   const [editingGroups, setEditingGroups] = useState(false);
+  const [tuning, setTuning] = useState(false);
   const tags = useMemo(() => tagsOf(notes), [notes]);
   const isLocal = local && note !== null;
   const scope: GraphScope = isLocal ? { kind: 'local', id: note, depth } : { kind: 'global' };
@@ -283,6 +290,18 @@ export function GraphView({
           <Icon name="palette" size={14} />
           Colour Groups
         </button>
+        <button
+          type="button"
+          className="pm-graph-button"
+          aria-pressed={tuning}
+          aria-expanded={tuning}
+          data-event="graph.tuning"
+          data-testid="graph-tuning"
+          onClick={() => setTuning(!tuning)}
+        >
+          <Icon name="sliders" size={14} />
+          Display and Forces
+        </button>
         <p className="pm-graph-count" data-testid="graph-count">
           {counted(noteCount, 'note')} · {counted(linkCount, 'link')}
         </p>
@@ -368,6 +387,38 @@ export function GraphView({
           </button>
         </div>
       )}
+      {tuning && (
+        <div className="pm-graph-tuning" data-testid="graph-tuning-panel">
+          {(['display', 'forces'] as const).map((section) => (
+            <fieldset key={section} className="pm-graph-sliders">
+              <legend className="t-list-head">
+                {section === 'display' ? 'Display' : 'Forces'}
+              </legend>
+              {GRAPH_SLIDERS.filter((slider) => slider.section === section).map((slider) => (
+                <TuningSlider
+                  key={slider.key}
+                  slider={slider}
+                  value={settings.tuning[slider.key]}
+                  onChange={(value) =>
+                    change({ tuning: { ...settings.tuning, [slider.key]: value } })
+                  }
+                />
+              ))}
+            </fieldset>
+          ))}
+          <button
+            type="button"
+            className="pm-graph-button"
+            disabled={isDefaultTuning(settings.tuning)}
+            data-event="graph.tuning.reset"
+            data-testid="graph-tuning-reset"
+            onClick={() => change({ tuning: DEFAULT_GRAPH_TUNING })}
+          >
+            <Icon name="undo" size={14} />
+            Restore Defaults
+          </button>
+        </div>
+      )}
       {grouped ? (
         <ul className="pm-graph-legend" aria-label="Colour Groups" data-testid="graph-legend">
           {settings.colourGroups.map((group, index) =>
@@ -410,6 +461,7 @@ export function GraphView({
           centre={isLocal ? note : null}
           groupName={(group) => names.get(group) ?? null}
           onOpen={onOpen}
+          tuning={settings.tuning}
           label={
             isLocal
               ? `Local graph: ${noteCount} notes within ${depth} links of ${noteTitle ?? 'this note'}`
@@ -418,5 +470,36 @@ export function GraphView({
         />
       )}
     </section>
+  );
+}
+
+/**
+ * One Display or Forces slider (PEN-379): it moves the graph as it slides, and the notebook keeps
+ * where it was let go (the app waits for a pause before writing).
+ */
+function TuningSlider({
+  slider,
+  value,
+  onChange,
+}: {
+  readonly slider: GraphSlider;
+  readonly value: number;
+  readonly onChange: (value: number) => void;
+}) {
+  return (
+    <label className="pm-graph-slider">
+      <span>{slider.label}</span>
+      <input
+        type="range"
+        min={slider.min}
+        max={slider.max}
+        step={slider.step}
+        value={value}
+        aria-valuetext={`${Math.round(value * 100)}%`}
+        data-event={slider.event}
+        data-testid={`graph-slider-${slider.key}`}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+    </label>
   );
 }

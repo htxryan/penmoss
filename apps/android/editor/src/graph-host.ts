@@ -197,6 +197,11 @@ export class GraphHost {
     return this.data.nodes.find((node) => node.id === id)?.colour;
   }
 
+  /** A shown node's drawn radius, which the Node Size slider scales (PEN-379). */
+  radiusOf(id: string): number | undefined {
+    return this.layout?.nodes.find((node) => node.node.id === id)?.radius;
+  }
+
   /** The ids shown now, in layout order. */
   get shownIds(): string[] {
     return this.data.nodes.map((node) => node.id);
@@ -243,7 +248,9 @@ export class GraphHost {
     );
     this.layout?.stop();
     // Big graphs move into place in a worker (A1794): each new position asks for a frame.
-    const layout = openLayout(this.data, centre, previous, () => this.schedule());
+    const layout = openLayout(this.data, centre, previous, () => this.schedule(), {
+      ...(view?.tuning ? { tuning: view.tuning } : {}),
+    });
     this.layout = layout;
     const kept = this.selected?.node.id;
     this.selected = kept ? (layout.nodes.find((node) => node.node.id === kept) ?? null) : null;
@@ -345,6 +352,7 @@ export class GraphHost {
           focused: selected,
           centre: this.scope?.kind === 'local' ? this.scope.noteId : null,
           neighbours: selected ? this.neighbours(selected) : null,
+          ...(this.view?.tuning ? { display: this.view.tuning } : {}),
         },
       );
     }
