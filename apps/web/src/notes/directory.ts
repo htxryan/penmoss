@@ -98,20 +98,23 @@ export class NoteDirectory implements LinkServices {
       (entry) => entry.id !== this.source && entry.kind !== 'base',
     );
     const trimmed = query.trim().toUpperCase();
+    // Keys find and label notes only while the Note Keys plugin is on (PEN-389).
+    const keys = this.options.keysOn?.() ?? true;
     const toCandidate = (entry: NoteListEntry, alias?: string): NoteCandidate => {
       const folder = this.options.folderOf(entry.id);
       const name = folder ? this.options.folderName(folder) : null;
       return {
         id: entry.id,
         title: displayTitle(entry.title),
-        ...(entry.key ? { key: entry.key } : {}),
+        ...(keys && entry.key ? { key: entry.key } : {}),
         ...(name ? { detail: name } : {}),
         ...(alias ? { alias } : {}),
       };
     };
-    const keyMatches = trimmed
-      ? others.filter((entry) => entry.key && entry.key.startsWith(trimmed)).slice(0, limit)
-      : [];
+    const keyMatches =
+      trimmed && keys
+        ? others.filter((entry) => entry.key && entry.key.startsWith(trimmed)).slice(0, limit)
+        : [];
     const seen = new Set(keyMatches.map((entry) => entry.id));
     // A note's other names (PEN-365): a typed alias offers its note, showing the alias.
     const aliasMatches: { entry: NoteListEntry; alias: string }[] = [];
@@ -128,7 +131,7 @@ export class NoteDirectory implements LinkServices {
       others.filter((entry) => !seen.has(entry.id)),
       query,
       (entry) =>
-        entry.key ? `${entry.key} ${displayTitle(entry.title)}` : displayTitle(entry.title),
+        keys && entry.key ? `${entry.key} ${displayTitle(entry.title)}` : displayTitle(entry.title),
       Math.max(0, limit - keyMatches.length - aliasMatches.length),
     );
     return [

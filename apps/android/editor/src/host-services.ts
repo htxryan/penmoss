@@ -495,9 +495,12 @@ export abstract class HostServices extends HostBase {
       search: (query, limit): readonly NoteCandidate[] => {
         const others = this.notes.filter((entry) => entry.id !== noteId);
         const qUpper = query.trim().toUpperCase();
-        const keyMatches = qUpper
-          ? others.filter((entry) => entry.key && entry.key.startsWith(qUpper)).slice(0, limit)
-          : [];
+        // Keys find and label notes only while the Note Keys plugin is on (PEN-389).
+        const keys = this.editorPlugins.features().has('noteKeys');
+        const keyMatches =
+          qUpper && keys
+            ? others.filter((entry) => entry.key && entry.key.startsWith(qUpper)).slice(0, limit)
+            : [];
         const seen = new Set(keyMatches.map((entry) => entry.id));
         // A note's other names (PEN-365), as the web's `[[` offers them.
         const aliasMatches: { entry: DirectoryEntry; alias: string }[] = [];
@@ -513,13 +516,15 @@ export abstract class HostServices extends HostBase {
           others.filter((entry) => !seen.has(entry.id)),
           query,
           (entry) =>
-            entry.key ? `${entry.key} ${displayTitle(entry.title)}` : displayTitle(entry.title),
+            keys && entry.key
+              ? `${entry.key} ${displayTitle(entry.title)}`
+              : displayTitle(entry.title),
           Math.max(0, limit - keyMatches.length - aliasMatches.length),
         );
         const candidate = (entry: DirectoryEntry, alias?: string): NoteCandidate => ({
           id: entry.id,
           title: displayTitle(entry.title),
-          ...(entry.key ? { key: entry.key } : {}),
+          ...(keys && entry.key ? { key: entry.key } : {}),
           ...(entry.folder ? { detail: entry.folder } : {}),
           ...(alias ? { alias } : {}),
         });

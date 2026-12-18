@@ -145,12 +145,14 @@ test('Note Keys: a folder’s keys and Key Counter… while on; off, no chip and
   await page.getByTestId('folder-new-note').click();
   await expect(page).toHaveURL(ULID);
   await expect(page.getByTestId('note-key-chip')).toHaveText('KEY-1');
+  await expect(page.getByTestId('tab-strip').getByRole('tab').first()).toContainText('KEY-1');
   const url = page.url();
 
   await setPlugin(page, 'app.penmoss.note-keys', false);
   await page.goto(url);
   await expect(page.getByTestId('note-view')).toHaveAttribute('data-ready', 'true');
   await expect(page.getByTestId('note-key-chip')).toHaveCount(0);
+  await expect(page.getByTestId('tab-strip').getByRole('tab').first()).not.toContainText('KEY-1');
   await expect(folder.getByTestId('folder-key-prefix')).toHaveCount(0);
   await folder.click({ button: 'right' });
   await expect(page.getByTestId('folder-menu-keys')).toHaveCount(0);
