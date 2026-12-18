@@ -137,7 +137,7 @@ test('the app’s own features as built-in plugins: off in a new notebook, then 
   await gitNotebook(launched, 'Personal');
 
   // Off in a notebook that's new (A1953): no diagram, no Token Count, no Save Workspace….
-  await newNote(page, 'Garden', '');
+  await newNote(page, 'Seed Diagram', '');
   await page.keyboard.type('```mermaid');
   await page.keyboard.press('Enter');
   await page.keyboard.type('graph TD\n  A[Seed] --> B[Sprout]');
@@ -155,7 +155,7 @@ test('the app’s own features as built-in plugins: off in a new notebook, then 
     'app.penmoss.token-count',
     'app.penmoss.workspaces',
   ]);
-  await page.getByRole('treeitem', { name: 'Garden' }).click();
+  await page.getByRole('treeitem', { name: 'Seed Diagram', exact: true }).click();
   // Mermaid draws in its frame from main's runner; the note shows the picture.
   await expect(diagram.locator('img.pm-diagram-picture')).toBeVisible({ timeout: 30_000 });
   await expect(

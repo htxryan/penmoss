@@ -62,10 +62,11 @@ export function codeBlockRenderers(
   plugins: PluginEditorServices | undefined,
 ): CodeBlockRenderers | undefined {
   if (!plugins?.codeBlocks || !plugins.renderCodeBlock) return undefined;
-  const { codeBlocks, renderCodeBlock } = plugins;
   return {
-    codeBlocks: () => codeBlocks.call(plugins),
-    render: (language, source, theme) => renderCodeBlock.call(plugins, language, source, theme),
+    codeBlocks: () => plugins.codeBlocks?.() ?? [],
+    render: (language, source, theme) =>
+      plugins.renderCodeBlock?.(language, source, theme) ??
+      Promise.resolve({ error: 'Its plugin is off' }),
     subscribe: (listener) => plugins.subscribe(listener),
   };
 }
