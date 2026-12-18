@@ -283,6 +283,9 @@ async function writeDiagramsAndMath(page: Page) {
 }
 
 test('T12: Mermaid and KaTeX load only for notes that need them, and render', async ({ page }) => {
+  // Two notes, and Mermaid's plugin frame loading hundreds of unbundled dev-server modules: about
+  // 26 s on an idle Mac, so the default 30 s ran out whenever other builds shared it (PEN-389).
+  test.setTimeout(60_000);
   const errors = collectErrors(page);
   // The dev server loads every module as its own resource, and Mermaid alone is hundreds:
   // past Chrome's default buffer of 250 entries, later loads (KaTeX) would go unrecorded.
