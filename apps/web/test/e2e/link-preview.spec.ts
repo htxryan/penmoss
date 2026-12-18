@@ -6,6 +6,7 @@ import { body, collectErrors, holdForProof, newNote, ULID } from './support/app'
 // once; Escape and moving away close it; a footnote reference shows its footnote; Settings →
 // Note → Preview Links on Hover turns it off.
 
+const SHOTS = process.env['PENMOSS_EVIDENCE'];
 const TAG = `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 /** Types a wikilink to `title` and picks it from the completion. */
@@ -47,6 +48,7 @@ test('PEN-369: a link’s note on hover, ⌘ at once, Escape, Open, footnotes an
   expect(
     previewBox.y >= linkBox.y + linkBox.height || previewBox.y + previewBox.height <= linkBox.y,
   ).toBe(true);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/link-preview.png` });
   await holdForProof(page, 800);
 
   // Into the preview it stays; Escape closes it.
@@ -85,6 +87,7 @@ test('PEN-369: a link’s note on hover, ⌘ at once, Escape, Open, footnotes an
   await expect(preview).toBeVisible();
   await expect(page.getByTestId('link-preview-title')).toHaveText('Footnote 1');
   await expect(preview).toContainText('Twice a week.');
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/link-preview-footnote.png` });
   await page.mouse.move(10, 10);
   await expect(preview).toBeHidden();
 

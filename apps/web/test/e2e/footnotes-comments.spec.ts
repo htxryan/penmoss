@@ -7,6 +7,7 @@ import { body, collectErrors, holdForProof, newNote } from './support/app';
 // drawn, and listed in the note panel's Footnotes tab. PEN-366: `%%hidden comments%%`, kept in
 // the note's markdown and shown dimmed in the editor.
 
+const SHOTS = process.env['PENMOSS_EVIDENCE'];
 const TAG = `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 /** Runs a command from the palette, with the caret where it is. */
@@ -68,6 +69,7 @@ test('PEN-362: footnotes from the [^ menu and ^[…], numbered, listed and kept 
   await editor.locator('p', { hasText: 'Tomatoes need sun' }).click();
   await rows.nth(0).click();
   await expect.poll(() => caretIn(page, '.pm-footnote-def')).toBe(true);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/footnotes-tab.png` });
 
   await holdForProof(page, 600);
 
@@ -130,6 +132,7 @@ test('PEN-366: %%hidden comments%% typed inline, toggled on a selection, kept in
   await page.keyboard.press('Enter');
   await page.keyboard.type('Block of private notes');
   await expect(editor.locator('pre[data-comment-block]')).toContainText('Block of private notes');
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/hidden-comments.png` });
   await holdForProof(page, 600);
 
   await noteAction(page, 'toggle-markdown');
