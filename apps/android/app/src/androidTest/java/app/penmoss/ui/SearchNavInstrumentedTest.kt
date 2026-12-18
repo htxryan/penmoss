@@ -113,8 +113,9 @@ class SearchNavInstrumentedTest {
             // Ryan's "add the sliders": the Display and Forces sheet.
             stage = 3
             waitFor("the Display and Forces sheet") { nodes(scenario).firstOrNull { "Display and Forces" in it.texts() } }
-            waitFor("the sheet's forces") { nodes(scenario).firstOrNull { "Link Distance" in it.texts() } }
-            assertTrue(nodes(scenario).any { "Text Fade Threshold" in it.texts() })
+            // Each slider says its own name (its label is seen, not read).
+            waitFor("the sheet's forces") { nodes(scenario).firstOrNull { "Link Distance" in it.described() } }
+            assertTrue(nodes(scenario).any { "Text Fade Threshold" in it.described() })
             SystemClock.sleep(1_000)
             ProofShot.capture("pen-379-graph-display-and-forces-android")
             ProofShot.take()
@@ -123,6 +124,8 @@ class SearchNavInstrumentedTest {
 
     private fun SemanticsNode.texts(): List<String> =
         config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+
+    private fun SemanticsNode.described(): List<String> = config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
 
     /** Every laid-out Compose semantics node on screen now, in every window (a sheet's too). */
     private fun nodes(scenario: ActivityScenario<ComponentActivity>): List<SemanticsNode> {

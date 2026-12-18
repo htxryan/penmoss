@@ -23,6 +23,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import kotlin.math.roundToLong
 
 /** A colour group as kept (PEN-379): a search, and one of the eight colours (0–7). */
 @Immutable
@@ -62,10 +63,12 @@ data class GraphFilters(
         putJsonObject("tuning") { for ((key, value) in tuning) put(key, value) }
     }.toString()
 
-    /** [key]'s slider moved to [value], held within its range. */
+    /** [key]'s slider moved to [value], held within its range and to its step, as the web's range input. */
     fun tuned(key: String, value: Double): GraphFilters {
         val slider = SearchNavCore.GRAPH_SLIDERS.firstOrNull { it.key == key } ?: return this
-        return copy(tuning = tuning + (key to value.coerceIn(slider.min, slider.max)))
+        val stepped = slider.min + ((value - slider.min) / slider.step).roundToLong() * slider.step
+        val kept = ((stepped * 1e6).roundToLong() / 1e6).coerceIn(slider.min, slider.max)
+        return copy(tuning = tuning + (key to kept))
     }
 
     /**

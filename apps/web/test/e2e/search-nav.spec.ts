@@ -221,6 +221,8 @@ test('Quick Access pins a folder and a heading, and groups them', async ({ page,
 });
 
 test('an alias links from [[ and opens from quick open', async ({ page, notebook }) => {
+  // It takes about 26 s on this Mac, too near the 30 s default: as the file's other tests.
+  test.setTimeout(120_000);
   const errors = collectErrors(page);
   const [, plan, , lone] = notebook!.noteIds;
   await page.goto(`/notes/${lone}`);

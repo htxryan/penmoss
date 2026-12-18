@@ -55,6 +55,9 @@ class GraphFiltersTest {
         assertEquals(2.5, tuned.tuning["repelForce"]!!, 0.0)
         assertEquals(2.0, tuned.tuning["nodeSize"]!!, 0.0)
         assertFalse("nowhere" in tuned.tuning)
+        // Held to its step, as the web's range input: 0.1 for Repel Force.
+        assertEquals(1.3, GraphFilters().tuned("repelForce", 1.2999999).tuning["repelForce"]!!, 0.0)
+        assertEquals(0.3, GraphFilters().tuned("repelForce", 0.27).tuning["repelForce"]!!, 0.0)
         assertEquals(tuned, GraphFilters.of(tuned.toJson()))
         assertEquals(tuned.tuning, GraphFilters.view(tuned, null).tuning)
         // Moved, it is kept; back at 1, nothing is.

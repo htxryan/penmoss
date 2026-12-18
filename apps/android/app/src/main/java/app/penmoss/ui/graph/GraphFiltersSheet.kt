@@ -34,7 +34,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlin.math.roundToInt
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.typedLength
@@ -48,6 +47,7 @@ import app.penmoss.ui.common.SheetTitle
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.Toggle
 import app.penmoss.ui.common.roles
+import kotlin.math.roundToInt
 
 /** The colour groups under the graph's controls (PEN-379): each colour and its search, as the web's legend. */
 @Composable
@@ -173,11 +173,11 @@ private fun TuningSlider(slider: GraphSliderSpec, value: Double, onChange: (Doub
         val state = "${(value * 100).roundToInt()}%"
         Slider(
             value = value.toFloat(),
+            // No tick marks, which crowd a fine step; `tuned` holds it to the step.
             onValueChange = { onChange(it.toDouble()) },
             // Counted when let go (PEN-175), never its value.
             onValueChangeFinished = trackedClick(slider.event) {},
             valueRange = slider.min.toFloat()..slider.max.toFloat(),
-            steps = ((slider.max - slider.min) / slider.step).roundToInt() - 1,
             modifier = Modifier.semantics { contentDescription = slider.label; stateDescription = state }.testTag("graphSlider-${slider.key}"),
         )
     }
