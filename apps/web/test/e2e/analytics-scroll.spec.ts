@@ -147,7 +147,9 @@ test('a note, the folder tree and a Settings page each record how far down they 
   expect(await list.evaluate((element) => element.scrollTop)).toBe(listTop);
   expect(await positions(page, 'sidebar')).toEqual([]);
 
-  // Settings → Appearance, its page scrolled on its own beside the list of pages.
+  // Settings → Appearance, its page scrolled on its own beside the list of pages. A shorter
+  // window, so the page overflows while the built-in plugins' rows are off (PEN-389).
+  await page.setViewportSize({ width: 1280, height: 640 });
   await page.getByTestId('sidebar-settings').click();
   await page
     .getByRole('navigation', { name: /settings sections/i })
