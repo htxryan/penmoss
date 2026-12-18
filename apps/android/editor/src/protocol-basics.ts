@@ -76,6 +76,14 @@ export interface DirectoryEntry {
   readonly aliases?: readonly string[];
 }
 
+/** A base for `![[` (PEN-375 B7): its title and the folders it is filed in, top first. */
+export interface BaseDirectoryEntry {
+  readonly id: string;
+  readonly title: string;
+  /** Its folders' names joined with `/`, as a base's embed target names them; absent at the top. */
+  readonly path?: string;
+}
+
 /** Copy as Markdown or as rich text (T15; T40 P8, ED9). */
 export const COPY_FORMATS = ['markdown', 'rich'] as const;
 export type CopyFormat = (typeof COPY_FORMATS)[number];

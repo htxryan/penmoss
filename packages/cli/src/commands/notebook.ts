@@ -69,7 +69,7 @@ async function tokenFrom(context: Context, value: string | undefined): Promise<s
   return token;
 }
 
-const SUBCOMMANDS = ['add', 'ls', 'sync', 'status', 'set', 'remove', 'token'];
+const SUBCOMMANDS = ['add', 'ls', 'sync', 'status', 'set', 'rm', 'token'];
 
 export const notebook: Command = {
   name: 'notebook',
@@ -80,7 +80,7 @@ export const notebook: Command = {
     'notebook sync [<name>] [--full] [--wait <seconds>]',
     'notebook status <name>',
     'notebook set <name> [--sign | --no-sign] [--author-name <name>] [--author-email <email> | --git-author]',
-    'notebook remove <name> [--force]',
+    'notebook rm <name> [--force]',
     'notebook token <name> (- | --forget)',
   ],
   description: [
@@ -166,7 +166,7 @@ export const notebook: Command = {
     {
       name: 'force',
       type: 'boolean',
-      description: 'With remove: remove even with changes that have not synced',
+      description: 'With rm: remove even with changes that have not synced',
     },
   ],
   examples: [
@@ -177,7 +177,9 @@ export const notebook: Command = {
     'penmoss search standup --notebook work',
   ],
   async run(context) {
-    const [sub, ...rest] = context.positionals;
+    const [given, ...rest] = context.positionals;
+    // `remove` is the older name of `rm` (B9).
+    const sub = given === 'remove' ? 'rm' : given;
     if (sub === undefined || !SUBCOMMANDS.includes(sub)) {
       throw new UsageError(
         sub === undefined
@@ -198,7 +200,7 @@ export const notebook: Command = {
         'author-email',
       ],
       sync: ['full', 'wait'],
-      remove: ['force'],
+      rm: ['force'],
       token: ['forget'],
       set: ['sign', 'no-sign', 'author-name', 'author-email', 'git-author'],
     };
@@ -327,7 +329,7 @@ export const notebook: Command = {
         ]);
         return;
       }
-      case 'remove': {
+      case 'rm': {
         const removed = await io.remove(one('name'), context.bool('force'));
         context.emit(
           { removed: removed.name },

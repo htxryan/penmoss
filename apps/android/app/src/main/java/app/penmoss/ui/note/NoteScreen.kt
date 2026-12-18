@@ -197,6 +197,19 @@ fun NoteRoute(
         if (pending.noteId != noteId || !note.ready) return@LaunchedEffect
         NoteInserts.taken(pending, note.tools.insert(pending.item))
     }
+    // A layout over a base's embed (PEN-375 B6) goes while the page draws over the note's text.
+    LaunchedEffect(note.baseLayouts, note.drawing, note.lightbox) { note.baseLayouts.hide(note.drawing != null || note.lightbox) }
+    note.baseLayouts.link?.let { (plugin, url) ->
+        val context = LocalContext.current
+        app.penmoss.ui.plugins.OpenLinkDialog(
+            plugin,
+            url,
+            onOpen = {
+                note.baseLayouts.link = null
+                EditorWebView.openExternally(context, android.net.Uri.parse(url))
+            },
+        ) { note.baseLayouts.link = null }
+    }
     note.blockLink?.let { link ->
         val context = LocalContext.current
         app.penmoss.ui.plugins.OpenLinkDialog(
@@ -430,6 +443,7 @@ fun NoteRoute(
                                         note.services.onPageMessage(raw)
                                         note.linked.onPageMessage(raw)
                                         note.linkedBases.onPageMessage(raw)
+                                        note.baseLayouts.onPageMessage(raw)
                                     },
                                     onRendererGone = {
                                         note.rendererGone = true
@@ -439,6 +453,7 @@ fun NoteRoute(
                                         note.services.stop()
                                         note.linked.stop()
                                         note.linkedBases.stop()
+                                        note.baseLayouts.stop()
                                         controller.pageGone()
                                     },
                                     onBytes = controller::onPageBytes,

@@ -93,7 +93,9 @@ describe('copying the open issues', () => {
       '--json',
     ]);
     assert.ok(
-      writes.some((w) => w.join(' ').startsWith('prop note-2 Kind Bug --type select --no-sync')),
+      writes.some((w) =>
+        w.join(' ').startsWith('prop set note-2 Kind Bug --type select --no-sync'),
+      ),
     );
     assert.deepEqual(writes.at(-1), ['notebook', 'sync', 'personal-agent']);
   });

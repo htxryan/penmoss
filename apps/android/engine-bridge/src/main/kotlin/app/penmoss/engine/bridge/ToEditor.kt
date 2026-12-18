@@ -16,6 +16,9 @@ data class DirectoryEntry(
     val aliases: List<String> = emptyList(),
 )
 
+/** One base of the phone's list, for `![[` (PEN-375 B7): its folders' names from the top, by `/`; null at the top. */
+data class BaseDirectoryEntry(val id: String, val title: String, val path: String? = null)
+
 /** A whole note the page made: a wikilink's new note, or a conflict copy (A303, A306). */
 data class PageNote(val id: String, val title: String, val update: String)
 
@@ -106,7 +109,7 @@ sealed interface ToEditor {
     data object CloseLightbox : ToEditor
 
     /** The phone's notes, newest first, for wikilinks (A303). */
-    data class Directory(val notes: List<DirectoryEntry>) : ToEditor
+    data class Directory(val notes: List<DirectoryEntry>, val bases: List<BaseDirectoryEntry> = emptyList()) : ToEditor
 
     /**
      * Make a new, empty note with this id, as the web's New note does (T38): the page builds it
@@ -192,6 +195,9 @@ sealed interface ToEditor {
 
     /** The answer to [FromEditor.BaseEmbed] (PEN-375): the engine's `baseEmbed` answer, passed on. */
     data class BaseEmbed(val noteId: String, val request: Long, val embed: JsonObject) : ToEditor
+
+    /** The app couldn't show layout [id] over its embed (PEN-375 B6): the embed says [why] instead. */
+    data class BaseLayoutFailed(val noteId: String, val id: Long, val why: String) : ToEditor
 
     /** The phone's notes or bases changed (PEN-375): the page's base embeds ask again. */
     data class BasesChanged(val noteId: String) : ToEditor

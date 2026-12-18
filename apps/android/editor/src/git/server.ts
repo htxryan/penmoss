@@ -1055,6 +1055,9 @@ export class LocalServer {
         );
       case 'deleteProperty':
         return done(await this.write(() => this.notebook.deleteProperty({ name: args['name'] })));
+      // The Properties screen's Undo (B3), while this page is open: as the Mac's toast.
+      case 'undoPropertyChange':
+        return done(await this.write(() => this.notebook.undoPropertyChange(textOf(args['undo']))));
       // A value set in the sheet that isn't an option yet becomes one.
       case 'addPropertyOptions': {
         const values = Array.isArray(args['values'])
