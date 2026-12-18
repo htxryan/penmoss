@@ -29,6 +29,7 @@ import { list, wordList, wordListLevel } from './sanitize/lists';
 import { copySlice, wrapMarks } from './sanitize/slice';
 import { isHidden, markChanges, styleOf, styleRules } from './sanitize/styles';
 import { table } from './sanitize/tables';
+import { syntaxNode } from './sanitize/syntax';
 import { tidyBlocks } from './sanitize/tidy';
 
 export { PENMOSS_MARKER, type SanitizedHTML, type SanitizeOptions } from './sanitize/context';
@@ -105,6 +106,7 @@ function cleanNode(node: Node, to: Element, ctx: Context, scope: Scope): void {
   const element = node as Element;
   const tag = element.localName;
   if (DROP.has(tag)) return;
+  if (syntaxNode(element, to, ctx, scope, cleanChildren)) return;
   if (isMath(element)) {
     math(element, to, ctx);
     return;

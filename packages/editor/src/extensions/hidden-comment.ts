@@ -105,7 +105,18 @@ export const CommentBlock = TipTapNode.create({
   name: 'commentBlock',
 
   parseHTML() {
-    return [{ tag: 'pre[data-comment-block]', preserveWhitespace: 'full', priority: 61 }];
+    return [
+      { tag: 'pre[data-comment-block]', preserveWhitespace: 'full', priority: 61 },
+      // A copy's (clipboard/copy.ts): its text in an attribute, so other apps show nothing.
+      {
+        tag: 'div[data-comment-block]',
+        priority: 61,
+        getContent: (dom, schema) => {
+          const text = (dom as Element).getAttribute('data-text') ?? '';
+          return text ? Fragment.from(schema.text(text)) : Fragment.empty;
+        },
+      },
+    ];
   },
 
   renderHTML({ HTMLAttributes }) {
