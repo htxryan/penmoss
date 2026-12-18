@@ -347,6 +347,7 @@ export const DIALOG_NAMES: readonly string[] = [
   'newTab',
   'symbolPicker',
   'confirm',
+  'findReplaceAll',
   'this-computer',
   'releaseNotes',
   'lightbox',
@@ -405,6 +406,7 @@ export const DIALOG_NAMES: readonly string[] = [
   'propertyOptions',
   // Workspaces… (PEN-374).
   'workspaces',
+  'workspaceReplace',
   // Choose Homepage, Settings → Note → On Launch (PEN-372).
   'homepage',
   // Bases (PEN-269): a view's tools, a column's filter, New View, the settings, Delete View….
@@ -971,6 +973,7 @@ export const CLICK_NAMES: readonly string[] = [
   'workspaces.delete-confirm',
   'workspaces.save',
   'workspaces.replace',
+  'workspaces.replace-cancel',
   'workspaces.done',
   'workspaces.toast.undo',
   'workspaces.toast.dismiss',
@@ -1165,6 +1168,8 @@ export const CLICK_NAMES: readonly string[] = [
   'editor.find.regex',
   'editor.find.replace',
   'editor.find.replace-all',
+  'editor.find.replace-all-cancel',
+  'editor.find.replace-all-confirm',
   'editor.format.attach',
   'editor.format.block',
   'editor.format.indent',

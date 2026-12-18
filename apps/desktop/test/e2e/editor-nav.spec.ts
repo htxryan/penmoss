@@ -71,6 +71,10 @@ test('find, folding and tables: the Edit and View menu items with their keys act
   expect(find?.label).toBe('Find in Note');
   expect(find?.accelerator).toBe('CommandOrControl+F');
   expect(edit.find((item) => item.id === 'note.findReplace')?.label).toBe('Find and Replace');
+  // ⇧⌘G is Find Previous on a Mac, as every Mac app has it (Graph moved to ⌥⌘G); Shift+F3 elsewhere.
+  expect(edit.find((item) => item.id === 'note.findPrevious')?.accelerator).toBe(
+    mac ? 'CommandOrControl+Shift+G' : 'Shift+F3',
+  );
   const view = await menuItems(app, 'View');
   expect(view.map((item) => item.label)).toEqual(
     expect.arrayContaining(['Fold', 'Unfold', 'Fold All', 'Unfold All']),
@@ -97,8 +101,13 @@ test('find, folding and tables: the Edit and View menu items with their keys act
   await page.getByTestId('find-replacement').fill('pepper');
   await shot(page, 'find-and-replace');
   await page.getByTestId('find-replace-all').click();
+  const confirm = page.getByTestId('find-replace-all-confirm');
+  await expect(confirm.getByRole('heading')).toHaveText('Replace All 3 Matches?');
+  await shot(page, 'replace-all-confirm');
+  await confirm.getByRole('button', { name: 'Replace All' }).click();
   await expect(page.getByTestId('find-count')).toHaveText('No Matches');
   await expect(editor).toContainText('A pepper on the step.');
+  await expect(page.getByTestId('find-replacement')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('find-bar')).toBeHidden();
 

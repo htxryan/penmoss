@@ -119,6 +119,8 @@ export class TabsController implements HistoryDriver, TabsApi {
   private gone: (noteId: string) => boolean = () => false;
   /** Each pane's view, made once (its strip's context). */
   private readonly views = new Map<string, GroupTabs>();
+  /** The last split (Ryan, L7): the panes it narrowed, whose notes close their panels. */
+  private split_: PaneSplit = { seq: 0, at: 0, groups: [] };
   /** Whether saved tabs were found at launch (then they, not the last note, open). */
   readonly restored: boolean;
   /**
@@ -545,12 +547,29 @@ export class TabsController implements HistoryDriver, TabsApi {
   /** Split Right (`row`) or Split Down (`column`): tab `tabId` of its pane, its active by default. */
   split(direction: SplitDirection, tabId?: string): void {
     const group = tabId === undefined ? this.layout.focused : this.groupFor(tabId);
-    this.commitLayout(
-      splitGroup(this.layout, group, direction, {
+    const before = this.layout;
+    this.markSplit(
+      before,
+      splitGroup(before, group, direction, {
         ids: this.ids,
         ...(tabId === undefined ? {} : { tabId }),
       }),
+      group,
     );
+  }
+
+  /** The last split: the panes it narrowed (the one split and the new one), and when. */
+  lastSplit(): PaneSplit {
+    return this.split_;
+  }
+
+  /** Commits a split of pane `target`, noting the panes it narrowed before listeners hear of it. */
+  private markSplit(before: LayoutState, proposed: LayoutState, target: string): void {
+    if (proposed === before) return;
+    const old = new Set(groupOrder(before.tree));
+    const fresh = groupOrder(proposed.tree).filter((id) => !old.has(id));
+    this.split_ = { seq: this.split_.seq + 1, at: Date.now(), groups: [target, ...fresh] };
+    this.commitLayout(proposed);
   }
 
   /** Whether the focused pane can split now (not a bare Home, under the limit). */
@@ -589,7 +608,11 @@ export class TabsController implements HistoryDriver, TabsApi {
     direction: SplitDirection,
     side: 'before' | 'after',
   ): void {
-    this.commitLayout(moveTabToSplit(this.layout, tabId, target, direction, side, this.ids));
+    this.markSplit(
+      this.layout,
+      moveTabToSplit(this.layout, tabId, target, direction, side, this.ids),
+      target,
+    );
   }
 
   /** A divider moved: its split's first side's share. */
@@ -628,6 +651,13 @@ export class TabsController implements HistoryDriver, TabsApi {
     );
     this.commitLayout(merged, 'push');
   }
+}
+
+/** A split's mark: a count, when, and the panes it narrowed (Ryan, L7: their panels close). */
+export interface PaneSplit {
+  readonly seq: number;
+  readonly at: number;
+  readonly groups: readonly string[];
 }
 
 /**
