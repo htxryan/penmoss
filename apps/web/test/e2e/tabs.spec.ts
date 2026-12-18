@@ -148,9 +148,9 @@ test('notes open in the tab on screen or in new tabs, and the keys switch betwee
     '—',
     'note-menu-rename',
     'note-menu-duplicate',
-    // Icons, on by default (PEN-371): Set Icon… beside Rename.
-    'note-menu-set-icon',
+    // No Set Icon…: Icons, like every plugin, is off until it's turned on (A1953).
     'Move to Folder…',
+    '—',
   ]);
   await page.waitForTimeout(2_000);
   await openTab.click();

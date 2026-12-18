@@ -1026,12 +1026,12 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       title: 'Change settings',
       description:
         'Change this git notebook’s settings (timeZone, template.daily, template.weekly): set maps each key to its new value (null brings back the default). ' +
-        'An icon on a note, folder or tag is icon.note.<id>, icon.folder.<id> or icon.tag.<name>: lucide:<name> (a Lucide icon) or one character; null removes it. ' +
+        'An icon on a note, folder or tag is icon.note.<id>, icon.folder.<id> or icon.tag.<name>: lucide:<name> (a Lucide icon) or one character, then optionally a space and its colour (a badge preset such as red, or #rrggbb); null removes it. ' +
         "A plugin's settings are plugin.<plugin id>: JSON text of its setting ids and values, as list_plugins describes them. " +
         'Pass base, the values get_settings gave you (null for unset), to be refused with setting_changed if one changed since; without base, the current values are used.',
       several:
         'Change the settings of the notebook you pass (timeZone, template.daily, template.weekly): set maps each key to its new value (null brings back the default). ' +
-        'An icon on a note, folder or tag is icon.note.<id>, icon.folder.<id> or icon.tag.<name>: lucide:<name> (a Lucide icon) or one character; null removes it. ' +
+        'An icon on a note, folder or tag is icon.note.<id>, icon.folder.<id> or icon.tag.<name>: lucide:<name> (a Lucide icon) or one character, then optionally a space and its colour (a badge preset such as red, or #rrggbb); null removes it. ' +
         "A plugin's settings are plugin.<plugin id>: JSON text of its setting ids and values, as list_plugins describes them. " +
         'Pass base, the values get_settings gave you (null for unset), to be refused with setting_changed if one changed since; without base, the current values are used.',
       inputSchema: object(
@@ -1269,10 +1269,10 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       title: 'Rename a property',
       description:
         'Rename a custom property in every note of this notebook that has it (Trash too), keeping each value, with its type and options, and in every base that names it: columns, sorts, groups, filters and formulas. ' +
-        'A note that already has a property called to keeps both and is listed in skipped. Returns the notes and bases it changed.',
+        'A note that already has a property called to gets one: equal values merge, lists join without duplicates, an empty one takes the other; a different single value keeps to’s, the old one stays in the note’s history, and the note is listed in kept. Returns the notes and bases it changed.',
       several:
         'Rename a custom property in every note of the notebook you pass that has it (Trash too), keeping each value, with its type and options, and in every base that names it: columns, sorts, groups, filters and formulas. ' +
-        'A note that already has a property called to keeps both and is listed in skipped. Returns the notes and bases it changed.',
+        'A note that already has a property called to gets one: equal values merge, lists join without duplicates, an empty one takes the other; a different single value keeps to’s, the old one stays in the note’s history, and the note is listed in kept. Returns the notes and bases it changed.',
       inputSchema: object(
         {
           from: { type: 'string', maxLength: 64, description: 'The property’s name now.' },

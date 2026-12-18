@@ -1,6 +1,8 @@
 package app.penmoss.ui.properties
 
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,10 +24,12 @@ import app.penmoss.ui.common.noteCount
 import app.penmoss.ui.common.say
 import app.penmoss.ui.leave
 import app.penmoss.ui.note.EditOptionsSheet
+import app.penmoss.ui.tags.TAG_UNDO_MS
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Properties' route (PEN-377). */
 internal const val PROPERTIES_ROUTE = "properties"
@@ -66,6 +70,27 @@ internal fun PropertiesRoute(graph: NotebookGraph, onBack: () -> Unit, onOpenNot
         }
     }
     val failed: (String, Throwable) -> Unit = { what, problem -> say("Couldn’t $what: ${problem.message ?: "the notebook didn’t answer."}", SnackbarTone.Error) }
+    // A rename's or delete's snackbar offers Undo (B3), as the Mac's toast and the Tags screen's.
+    val sayUndoable: (String, String) -> Unit = { text, undo ->
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val undone = withTimeoutOrNull(TAG_UNDO_MS) {
+                snackbar.say(text, SnackbarTone.Done, actionLabel = "Undo", duration = SnackbarDuration.Indefinite)
+            } == SnackbarResult.ActionPerformed
+            if (!undone) {
+                snackbar.currentSnackbarData?.dismiss()
+                return@launch
+            }
+            runCatching {
+                val back = graph.api.undoPropertyChange(undo)
+                graph.sync.requestSync()
+                back
+            }.onSuccess { back ->
+                snackbar.say(PropertyWords.undone(back.notes.size), SnackbarTone.Done, duration = SnackbarDuration.Long)
+                load()
+            }.onFailure { failed("undo", it) }
+        }
+    }
 
     PropertiesScreen(rows, onBack, onMenu = { menu = it }, snackbar = snackbar)
 
@@ -154,13 +179,7 @@ internal fun PropertiesRoute(graph: NotebookGraph, onBack: () -> Unit, onOpenNot
                 }.fold(
                     onSuccess = { done ->
                         renaming = null
-                        val bases = done.bases.size
-                        say(
-                            "Renamed ${row.name} to $to in ${noteCount(done.notes.size)}" +
-                                (if (bases > 0) " and ${counted(bases, "base")}." else ".") +
-                                (if (done.skipped.isNotEmpty()) " ${noteCount(done.skipped.size)} already had $to, and kept both." else ""),
-                            SnackbarTone.Done,
-                        )
+                        sayUndoable(PropertyWords.renamed(row.name, to, done.notes.size, done.bases.size, done.kept.size), done.undo)
                         load()
                         null
                     },
@@ -189,13 +208,25 @@ internal fun PropertiesRoute(graph: NotebookGraph, onBack: () -> Unit, onOpenNot
                         graph.store.settings.setPropertySchemaLocally(row.name, null)
                         graph.sync.requestSync()
                         done
-                    }.onSuccess { say("Deleted ${row.name} from ${noteCount(it.notes.size)}.", SnackbarTone.Done); load() }
+                    }.onSuccess { sayUndoable(PropertyWords.deleted(row.name, it.notes.size), it.undo); load() }
                         .onFailure { failed("delete ${row.name}", it) }
                 }
             },
             onDismiss = { deleting = null },
         )
     }
+}
+
+/** What Rename…, Delete… and their Undo say: the Mac's toast's words (B3, B4). */
+internal object PropertyWords {
+    fun renamed(from: String, to: String, notes: Int, bases: Int, kept: Int) =
+        "Renamed $from to $to in ${noteCount(notes)}" +
+            (if (bases > 0) " and ${counted(bases, "base")}." else ".") +
+            (if (kept > 0) " ${noteCount(kept)} already had a different $to, and kept it." else "")
+
+    fun deleted(name: String, notes: Int) = "Deleted $name from ${noteCount(notes)}."
+
+    fun undone(notes: Int) = "Undone: ${if (notes == 1) "1 note is" else "$notes notes are"} as they were."
 }
 
 /** As the base screen waits for a burst of changes to settle before it reads again. */

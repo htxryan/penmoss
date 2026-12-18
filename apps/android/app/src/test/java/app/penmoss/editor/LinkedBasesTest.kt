@@ -23,7 +23,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,7 +43,13 @@ class LinkedBasesTest {
     private val asked = CopyOnWriteArrayList<List<String?>>()
 
     private val api = object : FakeApi() {
-        override suspend fun baseEmbed(target: String?, yaml: String?, view: String?, thisId: String): JsonObject {
+        override suspend fun baseEmbed(
+            target: String?,
+            yaml: String?,
+            view: String?,
+            thisId: String,
+            layouts: Map<String, List<JsonObject>>,
+        ): JsonObject {
             asked += listOf(target, yaml, view, thisId)
             if (target == "Broken.base") error("The notebook isn’t open.")
             return JsonObject(mapOf("kind" to JsonPrimitive("missing"), "target" to JsonPrimitive(target ?: "")))
@@ -93,13 +98,20 @@ class LinkedBasesTest {
         val bases = linked()
         ask(bases, 1, null, yaml = "views:\n  - type: table\n")
         waitFor(1)
-        runBlocking { delay(500) }
-        runBlocking { db.notes().insertIgnore(NoteEntity("n2")) }
-        waitFor(2)
-        assertTrue(sent.last() is ToEditor.BasesChanged)
+        // The watch skips the notes as they were when it started; a change made before its first
+        // read is that read, so the test changes the notes until the page is told (a busy machine).
+        runBlocking {
+            var next = 2
+            withTimeout(15_000) {
+                while (sent.none { it is ToEditor.BasesChanged }) {
+                    db.notes().insertIgnore(NoteEntity("n${next++}"))
+                    delay(500)
+                }
+            }
+        }
         bases.stop()
         val before = sent.size
-        runBlocking { db.notes().insertIgnore(NoteEntity("n3")) }
+        runBlocking { db.notes().insertIgnore(NoteEntity("after")) }
         runBlocking { delay(800) }
         assertEquals(before, sent.size)
     }

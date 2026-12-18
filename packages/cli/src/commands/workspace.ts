@@ -1,5 +1,5 @@
 /**
- * restore, attach, settings and retag (T42 item 12, A568): what the CLI may do beyond editing
+ * restore, attach and settings (T42 item 12, A568): what the CLI may do beyond editing
  * notes, each through the notebook's notes API the MCP tools use, attributed to the clone's
  * writer. Deleting a note for good stays the apps' (A15).
  */
@@ -159,29 +159,5 @@ export const settings: Command = {
       }
       throw error;
     }
-  },
-};
-
-export const retag: Command = {
-  name: 'retag',
-  onNotebook: 'change',
-  summary: 'Rename or merge a tag in every note',
-  usage: ['retag <from> <to> [--merge]'],
-  description: [
-    'Renames the tag in every note that has it, nested tags included (projects/garden follows projects). Renaming to a tag that exists merges the two, and needs --merge (exit 5 without it). The rename is an edit of each note, so it is not in the notebook’s Agent activity: each note’s History reverts its part (Revert this edit), and the repository’s history keeps every change.',
-  ],
-  flags: [{ name: 'merge', type: 'boolean', description: 'Merge into a tag that exists already' }],
-  examples: ['penmoss retag garden gardening', 'penmoss retag veg vegetables --merge'],
-  async run(context) {
-    const [from, to] = context.args(['from', 'to']);
-    const tag = (text: string) => text.trim().replace(/^#/, '');
-    const reply = await context.write((notebook) =>
-      notebook.renameTag({ from: tag(from!), to: tag(to!), merge: context.bool('merge') }),
-    );
-    context.emit(
-      reply,
-      () =>
-        `Renaming #${reply.from} to #${reply.to} in ${reply.notes.length} ${reply.notes.length === 1 ? 'note' : 'notes'}.`,
-    );
   },
 };
