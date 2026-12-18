@@ -397,12 +397,12 @@
       "name": "Templater",
       "version": "1.0.0",
       "author": "Penmoss",
-      "description": "More in templates: where the caret starts, questions to fill in, dates from today, and a template for each folder.",
+      "description": "More in templates: where the caret starts, questions to fill in and dates counted from today.",
       "shipped": true,
       "folder": null,
       "origin": null,
       "status": "off",
-      "adds": "Template fields and folder templates",
+      "adds": "Template fields",
       "asks": [],
       "addRows": [
         {

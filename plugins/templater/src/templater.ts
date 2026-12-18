@@ -7,16 +7,9 @@
  *   the same label is asked once.
  * - `{{date+7d}}`, `{{date-1w:dddd}}`, `{{tomorrow}}`, `{{yesterday:D MMMM}}`: a day counted from
  *   today (d, w, M or y), in a moment-style format (YYYY-MM-DD when none).
- * - Folder templates: a template whose `Template Folder` property names a folder is the one a
- *   new note there (or below) starts from; the nearest folder wins.
  */
 import { addDays, plainDate, type PlainDate } from '@penmoss/core/periodic';
-import {
-  DEFAULT_DATE_FORMAT,
-  formatMoment,
-  TEMPLATE_FOLDER_PROPERTY,
-  type TemplateClock,
-} from '@penmoss/core/templates';
+import { DEFAULT_DATE_FORMAT, formatMoment, type TemplateClock } from '@penmoss/core/templates';
 
 export const CURSOR_MARK = '';
 
@@ -92,55 +85,4 @@ export function fillTemplater(
         return formatMoment(format?.trim() || DEFAULT_DATE_FORMAT, { ...clock, date });
       },
     );
-}
-
-/** A template that may be a folder's, with its properties. */
-export interface Candidate {
-  readonly id: string;
-  readonly title: string;
-  readonly properties: Readonly<Record<string, unknown>>;
-}
-
-const clean = (path: string) =>
-  path
-    .split('/')
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .join('/')
-    .toLocaleLowerCase();
-
-/** The folders a template is for: its `Template Folder` property, one path or a list. */
-function foldersOf(candidate: Candidate): string[] {
-  const value = Object.entries(candidate.properties).find(
-    ([key]) => key.toLocaleLowerCase() === TEMPLATE_FOLDER_PROPERTY.toLocaleLowerCase(),
-  )?.[1];
-  const raw = Array.isArray(value) ? value : [value];
-  return raw
-    .filter((each): each is string => typeof each === 'string')
-    .map((each) => clean(each.replace(/^\[\[|\]\]$/g, '')))
-    .filter(Boolean);
-}
-
-/**
- * The template a new note in `folder` (its path from the top) starts from: the one whose
- * Template Folder is that folder or the nearest above it; the first by title on a tie. Null when
- * none is.
- */
-export function folderTemplate(folder: string, candidates: readonly Candidate[]): string | null {
-  const path = clean(folder);
-  let best: { id: string; title: string; depth: number } | null = null;
-  for (const candidate of candidates) {
-    for (const each of foldersOf(candidate)) {
-      if (path !== each && !path.startsWith(`${each}/`)) continue;
-      const depth = each.split('/').length;
-      if (
-        !best ||
-        depth > best.depth ||
-        (depth === best.depth && candidate.title.localeCompare(best.title) < 0)
-      ) {
-        best = { id: candidate.id, title: candidate.title, depth };
-      }
-    }
-  }
-  return best?.id ?? null;
 }

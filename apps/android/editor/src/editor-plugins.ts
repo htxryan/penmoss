@@ -45,7 +45,7 @@ export interface AndroidEditorPlugins {
   offered(editor: Editor): PluginActionOffer[];
   /** Runs an action on the note, as one undo step; says what went wrong as a notice. */
   run(editor: Editor, pluginId: string, actionId: string): Promise<void>;
-  /** The plugins on that fill templates or choose folder templates (PEN-363), asked by name. */
+  /** The plugins on that fill templates (PEN-363), asked by name. */
   templatePlugins(): TemplatePlugin[];
   /** The notebook's time zone, as the app says. */
   timeZone(): string;

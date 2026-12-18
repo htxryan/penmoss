@@ -4,13 +4,11 @@
  * markdown, then parsed with the notebook's links, so a template's `[[links]]` stay links.
  *
  * A template's tags and properties merge into the note: the note's own values win and tags are
- * the union (the plan's decision 4). Its `Template Folder` property is the Templater plugin's
- * and never copied.
+ * the union (the plan's decision 4).
  */
 import { parseMarkdown, type LinkResolver } from '@penmoss/core';
 import { isEmptyBody } from '@penmoss/core/diff-apply';
 import { schema } from '@penmoss/core/schema';
-import { TEMPLATE_FOLDER_PROPERTY } from '@penmoss/core/templates';
 import { pmnodeToDelta } from '@y/prosemirror';
 import type * as Y from '@y/y';
 import { Slice, type Node as PMNode } from 'prosemirror-model';
@@ -36,9 +34,7 @@ export function readTemplate(doc: Y.Doc): TemplateContent {
     title: readTitle(doc),
     markdown: bodyMarkdown(doc),
     tags: frontmatterTags(doc),
-    properties: readProperties(doc).filter(
-      (property) => property.name !== TEMPLATE_FOLDER_PROPERTY,
-    ),
+    properties: readProperties(doc),
   };
 }
 

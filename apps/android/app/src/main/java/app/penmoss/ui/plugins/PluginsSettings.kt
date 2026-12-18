@@ -131,7 +131,8 @@ private fun NotebookPlugins(
             preview = { archive -> graph.api.pluginPreview(archive.bytes, archive.kind, archive.origin.json, graph.store.settings.pluginStatesNow()) },
             install = { archive, preview ->
                 graph.api.installPlugin(archive.bytes, archive.kind, archive.origin.json, graph.store.settings.pluginStatesNow(), preview.staged)
-                graph.sync.syncNow()
+                // Sent by the next pass; the list shows it at once, never waiting on the network.
+                graph.sync.requestSync()
             },
         )
     }

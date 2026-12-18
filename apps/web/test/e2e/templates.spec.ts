@@ -1,6 +1,6 @@
 import { expect, type Page, test } from './fixtures';
 import { NEW_FOLDER } from './keys';
-import { body, collectErrors, ULID } from './support/app';
+import { body, collectErrors, setPlugin, ULID } from './support/app';
 
 // PEN-363 and PEN-373: a notebook's Templates folder, New Note from Template… and Insert
 // Template… with Templater's cursor and questions, Extract to New Note…, Merge into Note…,
@@ -62,6 +62,7 @@ test('templates: a Templates folder, New Note from Template and Insert Template 
 }) => {
   test.setTimeout(120_000);
   const errors = collectErrors(page);
+  await setPlugin(page, 'app.penmoss.templater', true);
   await page.goto('/');
   await expect(treeOf(page)).toBeVisible();
   await page.getByTestId('tree-root-drop').click();
@@ -119,6 +120,77 @@ test('templates: a Templates folder, New Note from Template and Insert Template 
   await questions.getByTestId('template-questions-done').click();
   await expect(questions).toBeHidden();
   await expect(body(page)).toContainText('Topic: Launch');
+  expect(errors).toEqual([]);
+});
+
+test('Folder Templates in Settings → Templates: New Note in the folder, or one inside it, starts from its template (PEN-363)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await expect(treeOf(page)).toBeVisible();
+  await page.getByTestId('tree-root-drop').click();
+  const templates = `Folder Templates ${RUN}`;
+  await newFolder(page, templates);
+  await newNote(page, `Weekly {{date}} ${RUN}`, ['Wins this week']);
+  await page.getByTestId('tree-root-drop').click();
+  const work = `Work ${RUN}`;
+  await newFolder(page, work);
+  await treeRow(page, work).click();
+  const inner = `Inner ${RUN}`;
+  await newFolder(page, inner);
+  await expect(treeRow(page, inner)).toHaveAttribute('aria-level', '2');
+
+  await page.goto('/settings/templates');
+  const settings = page.getByTestId('templates-settings');
+  await settings.getByTestId('templates-folder-choose').click();
+  await page.keyboard.type(templates);
+  await page.keyboard.press('Enter');
+  await expect(settings.getByTestId('templates-folder-setting')).toContainText(templates);
+
+  // Add Folder Template…: a folder, then a template; a row for it, with Remove.
+  const table = settings.getByTestId('folder-templates');
+  await expect(table.getByTestId('folder-template')).toHaveCount(0);
+  await table.getByTestId('folder-template-add').click();
+  await page.keyboard.type(work);
+  await page.keyboard.press('Enter');
+  const picker = page.getByTestId('template-picker');
+  await expect(picker).toBeVisible();
+  await expect(page.getByRole('dialog', { name: `Template for “${work}”` })).toBeVisible();
+  await page.keyboard.type('weekly');
+  await page.keyboard.press('Enter');
+  await expect(picker).toBeHidden();
+  const row = table.getByTestId('folder-template');
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText(work);
+  await expect(row).toContainText(`Starts from “Weekly {{date}} ${RUN}”`);
+  await test.info().attach('folder-templates', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  });
+
+  // New Note in the folder inside it starts from the template, named by its title.
+  await page.goto('/');
+  await treeRow(page, inner).click();
+  await page
+    .getByRole('button', { name: /^New Note/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(ULID);
+  await expect(page.getByTestId('note-title')).toHaveValue(
+    new RegExp(`^Weekly \\d{4}-\\d{2}-\\d{2} ${RUN}$`),
+  );
+  await expect(body(page)).toContainText('Wins this week');
+  await expect(treeOf(page).getByRole('treeitem', { name: /^Weekly \d{4}/ })).toHaveAttribute(
+    'aria-level',
+    '3',
+  );
+
+  // Remove takes the row away.
+  await page.goto('/settings/templates');
+  await row.getByTestId('folder-template-remove').click();
+  await expect(row).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

@@ -47,16 +47,28 @@ function noteAndDash(context: Context, what: string): { ref: string; dash: boole
 
 // --- new ---
 
+/** `--answer Question=Answer`, each once: the template's questions' answers (PEN-363). */
+function answersOf(given: readonly string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const each of given) {
+    const at = each.indexOf('=');
+    const question = at > 0 ? each.slice(0, at).trim() : '';
+    if (!question) throw new UsageError(`--answer takes question=answer, not “${each}”`);
+    out[question] = each.slice(at + 1);
+  }
+  return out;
+}
+
 export const create: Command = {
   name: 'new',
   onNotebook: 'change',
   summary: 'Create a note',
   usage: [
-    'new [<title>] [-] [--text <markdown>] [--tag <tag>]… [--folder <folder>] [--key <key>] [--template <template>]',
+    'new [<title>] [-] [--text <markdown>] [--tag <tag>]… [--folder <folder>] [--key <key>] [--template <template> [--answer <question>=<answer>]…]',
   ],
   description: [
     'Creates a note with a title, a markdown body (- reads it from stdin, or --text), tags and a folder (its path from the top, such as Projects/Garden, or its id). Notes in a folder with a key counter automatically get the next key unless --key is passed. Prints the new note’s id.',
-    'With --template it starts from a template (its title or id; penmoss templates lists them): its text filled in ({{title}}, {{date}} and the rest), tags and properties, the body given going after its text. Without a title, a template titled with placeholders names the note.',
+    'With --template it starts from a template (its title or id; penmoss template ls lists them): its text filled in ({{title}}, {{date}} and the rest), tags and properties, the body given going after its text. Without a title, a template titled with placeholders names the note. Templater’s questions (penmoss template ls lists them) take --answer, one each; a question left out is its default.',
   ],
   flags: [
     TEXT,
@@ -79,11 +91,18 @@ export const create: Command = {
       value: 'template',
       description: 'Start from this template (its title or id)',
     },
+    {
+      name: 'answer',
+      type: 'list',
+      value: 'question=answer',
+      description: 'With --template, the answer to one of its questions (repeat for more)',
+    },
   ],
   examples: [
     'echo "Buy seeds." | penmoss new "Garden plan" - --tag garden',
     'penmoss new "Ideas" --text "- one" --folder Projects',
     'penmoss new --template Meeting --folder Work',
+    'penmoss new --template Standup --answer "Topic=Launch"',
   ],
   async run(context) {
     const positionals = [...context.positionals];
@@ -100,6 +119,9 @@ export const create: Command = {
     const folderId = folderRef === undefined ? null : await resolveFolder(context, folderRef);
     const key = context.string('key');
     const template = context.string('template');
+    const answers = answersOf(context.list('answer'));
+    if (template === undefined && Object.keys(answers).length > 0)
+      throw new UsageError('--answer goes with --template');
     const input = {
       title,
       markdown,
@@ -107,9 +129,11 @@ export const create: Command = {
       folderId,
       ...(key !== undefined ? { key } : {}),
     };
+    let unanswered: string[] = [];
     const { reply, made } = await context.write((notebook) => {
       if (template === undefined) return { reply: notebook.create(input).reply, made: title };
-      const created = notebook.createFromTemplate(template, input);
+      const created = notebook.createFromTemplate(template, input, null, null, answers);
+      unanswered = created.unanswered;
       return { reply: created.reply, made: notebook.noteSummary(created.reply.id)?.title ?? title };
     });
     context.emit(
@@ -119,8 +143,12 @@ export const create: Command = {
         title: made ?? null,
         created: true,
         ...editJson(reply),
+        ...(unanswered.length > 0 ? { unanswered } : {}),
       },
-      () => `Created ${reply.key ? `${reply.key} ` : ''}${named(made, reply.id)}${editTail(reply)}`,
+      () => [
+        `Created ${reply.key ? `${reply.key} ` : ''}${named(made, reply.id)}${editTail(reply)}`,
+        ...(unanswered.length > 0 ? [`Left at their defaults: ${unanswered.join(', ')}`] : []),
+      ],
     );
   },
 };

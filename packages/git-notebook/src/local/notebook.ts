@@ -114,7 +114,12 @@ import {
   type TemplateEntry,
 } from '@penmoss/core/templates';
 import { folderAndBelow, pickRandomNote } from '@penmoss/core/random-note';
-import { CURSOR_MARK, mergeTemplateMeta, readTemplate } from '@penmoss/model/templates';
+import { mergeTemplateMeta, readTemplate } from '@penmoss/model/templates';
+import {
+  agentTemplateQuestions,
+  fillForAgent,
+  type AgentTemplateQuestion,
+} from '@penmoss/plugins/template-fills';
 import { readProperties } from '@penmoss/model/properties';
 import { mergeNoteInto, retargetLinks, type MergePlace } from '@penmoss/model/note-composer';
 import type { ActivityEntry } from '../agent-activity';
@@ -886,7 +891,7 @@ export class LocalNotebook {
 
   /**
    * A template as a phone fills it (PEN-363): its title, its text as markdown, its tags, and its
-   * properties (by name, the Template Folder one too, which folder templates read).
+   * properties (by name).
    */
   templateContent(id: string): {
     id: string;
@@ -911,17 +916,24 @@ export class LocalNotebook {
     };
   }
 
+  /** A template's questions (Templater's `{{prompt:…}}`), which create_note's `answers` answer. */
+  templateQuestions(id: string): AgentTemplateQuestion[] {
+    return agentTemplateQuestions(readTemplate(this.notes.requireNote(id).doc).markdown);
+  }
+
   /**
    * create_note's `template` (PEN-363): a new note from a template, filled as the apps fill it
-   * ({{title}}, {{date}}, {{time}} and the rest, in the notebook's time zone), its tags and
-   * properties added (the call's own win), and `markdown` after the template's text.
+   * ({{title}}, {{date}}, {{time}} and the rest, in the notebook's time zone, then Templater's,
+   * its questions answered by `answers`), its tags and properties added (the call's own win), and
+   * `markdown` after the template's text. `unanswered` names the questions left at their default.
    */
   createFromTemplate(
     template: string,
     input: Parameters<LocalNotebook['create']>[0],
     key: string | null = null,
     ttlMs: number | null = null,
-  ): { status: 200 | 201; reply: LocalEditReply; template: string } {
+    answers: Readonly<Record<string, string>> = {},
+  ): { status: 200 | 201; reply: LocalEditReply; template: string; unanswered: string[] } {
     const found = findTemplate(this.templates().templates, template);
     if (!found) {
       throw new LocalError(
@@ -935,12 +947,16 @@ export class LocalNotebook {
     const title =
       input.title ??
       (hasPlaceholder(content.title)
-        ? newNoteTitle(content.title, { clock, title: '' })
+        ? fillForAgent(newNoteTitle(content.title, { clock, title: '' }), clock, answers)
         : undefined);
-    const filled = fillNoteTemplate(content.markdown, { clock, title: title ?? '' })
-      // A caret has no meaning to an agent: Templater's {{cursor}} (and its mark) go.
-      .replace(/\{\{\s*cursor\s*\}\}/gi, '')
-      .replaceAll(CURSOR_MARK, '');
+    const filled = fillForAgent(
+      fillNoteTemplate(content.markdown, { clock, title: title ?? '' }),
+      clock,
+      answers,
+    );
+    const unanswered = agentTemplateQuestions(`${content.title}\n${content.markdown}`)
+      .map((question) => question.name)
+      .filter((name) => answers[name] === undefined);
     const extra = input.markdown?.trim() ?? '';
     const made = this.create(
       {
@@ -958,9 +974,10 @@ export class LocalNotebook {
         ...made,
         reply: { ...made.reply, baseVersion: this.notes.remember(made.reply.id, doc) },
         template: found.id,
+        unanswered,
       };
     }
-    return { ...made, template: found.id };
+    return { ...made, template: found.id, unanswered };
   }
 
   /**

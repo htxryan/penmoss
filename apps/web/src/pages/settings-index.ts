@@ -200,6 +200,15 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   at('journal')('Time Zone', { aliases: ['timezone', 'today', 'date'] }),
   at('journal')('Daily Template', { aliases: ['template', 'placeholder', 'journal'] }),
   at('journal')('Weekly Template', { aliases: ['template', 'week'] }),
+  // Templates (PEN-363).
+  at('templates')('Templates Folder', {
+    help: 'The folder whose notes are templates',
+    aliases: ['template', 'templater', 'placeholder'],
+  }),
+  at('templates')('Folder Templates', {
+    help: 'The template a new note in a folder starts from',
+    aliases: ['template', 'folder template', 'new note'],
+  }),
   // Quick Capture.
   saves('Today’s Note'),
   saves('New Note in Inbox', { aliases: ['inbox'] }),

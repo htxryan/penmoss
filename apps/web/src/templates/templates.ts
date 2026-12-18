@@ -9,6 +9,7 @@ import {
   clockIn,
   fillNoteTemplate,
   folderPathOf,
+  folderTemplateIdFor,
   newNoteTitle,
   TEMPLATE_FOLDER_SETTING,
   templatesIn,
@@ -18,12 +19,7 @@ import type { TemplateContent } from '@penmoss/model/templates';
 import { createYjs14Replica } from '@penmoss/model/yjs14';
 import type { AskQuestions } from '@penmoss/plugins';
 import type { Source } from '../sources/registry';
-import {
-  choosesFolderTemplates,
-  fillWithPlugins,
-  folderTemplate,
-  type FilledTemplate,
-} from './plugin-templates';
+import { fillWithPlugins, type FilledTemplate } from './plugin-templates';
 
 export type { TemplateEntry };
 
@@ -171,27 +167,15 @@ export async function templateToInsert(
 }
 
 /**
- * The template a new note in `folderId` starts from, as a plugin that chooses folder templates
- * (Templater) answers; null when no plugin on does, there are no templates, or none is that
- * folder's (PEN-363).
+ * The template a new note in `folderId` starts from (PEN-363): the Folder Templates table's row
+ * for that folder or the nearest above it, while that note is still one of the templates; null
+ * otherwise.
  */
-export async function folderTemplateFor(
-  source: Source,
-  folderId: string | null,
-): Promise<string | null> {
-  if (!choosesFolderTemplates(source)) return null;
-  const templates = listTemplates(source);
-  if (templates.length === 0) return null;
-  const { folders } = source.workspace.getState().snapshot;
-  const path = folderId ? (folderPathOf(folderId, folders) ?? '') : '';
-  const properties = new Map(source.notes.list().map((entry) => [entry.id, entry.properties]));
-  return folderTemplate(
-    source,
-    path,
-    templates.map((template) => ({
-      id: template.id,
-      title: template.title,
-      properties: properties.get(template.id) ?? {},
-    })),
+export function folderTemplateFor(source: Source, folderId: string | null): string | null {
+  const id = folderTemplateIdFor(
+    source.workspace.settings(),
+    folderId,
+    source.workspace.getState().snapshot.folders,
   );
+  return id && listTemplates(source).some((template) => template.id === id) ? id : null;
 }

@@ -39,7 +39,7 @@ export function TemplateOverlay({
   const commands = useCommands();
   const { snapshot } = useWorkspaceState();
   const [asking, setAsking] = useState<Asking | null>(null);
-  // A folder's template (Templater) is known already: no picker, straight to it.
+  // A folder's template (Settings → Templates) is known already: no picker, straight to it.
   const known = ask.mode === 'new' ? ask.templateId : undefined;
   const [busy, setBusy] = useState(known !== undefined);
   // The editor the picker opened over: the caret is in it.

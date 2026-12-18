@@ -6,7 +6,6 @@ import app.penmoss.FakeApi
 import app.penmoss.data.NoteStore
 import app.penmoss.data.PenmossDatabase
 import app.penmoss.engine.api.TemplateContent
-import app.penmoss.engine.api.TemplateEntry
 import app.penmoss.engine.bridge.BridgeProtocol
 import app.penmoss.engine.bridge.ComposerFromEditor
 import app.penmoss.engine.bridge.ComposerToEditor
@@ -156,20 +155,6 @@ class NoteComposerTest {
         // Another note's messages are not this one's.
         page(composer, ComposerFromEditor.Outgoing("n9", emptyList(), emptyList()))
         assertEquals(2, composer.outgoing.value?.links?.size)
-    }
-
-    @Test
-    fun aFolderTemplateIsAskedWithTheCandidatesAndTheChoiceIsPutIn() {
-        val composer = composer()
-        composer.folderTemplate("Work/Meetings", emptyList())
-        assertEquals(0, sent.size)
-        composer.folderTemplate("Work/Meetings", listOf(TemplateEntry("t1", "Meeting", "Templates", JsonObject(mapOf("Template Folder" to JsonPrimitive("Work"))))))
-        val asked = sent.single() as ComposerToEditor.FolderTemplate
-        assertEquals("Work/Meetings", asked.folder)
-        assertEquals(1, asked.templates.size)
-        page(composer, ComposerFromEditor.TemplateWanted("n1", "t1"))
-        waitFor { sent.size == 2 }
-        assertEquals(true, (sent.last() as ComposerToEditor.InsertTemplate).fresh)
     }
 
     @Test

@@ -10,6 +10,10 @@ description: Start notes from templates of your own, with placeholders filled in
 
 Its notes, and those of the folders inside it, are your templates. **New Note from Template…** makes a note from one; **Insert Template…** (or **Template…** in the `/` menu) puts one in at the cursor. Its tags and properties are added to the note; the note's own properties win.
 
+## Folder Templates
+
+In **Settings → Templates**, **Add Folder Template…** picks a folder, then a template. **New Note** in that folder, or one inside it, starts from that template; the nearest folder's wins.
+
 ## Placeholders
 
 | Placeholder       | Becomes                                      |
@@ -27,7 +31,7 @@ Formats use `YYYY`, `MM`, `MMMM`, `D`, `Do`, `dddd`, `ddd`, `HH`, `h`, `mm`, `A`
 
 ## Templater
 
-The **Templater** plugin (on until you turn it off in **Settings → Plugins**) adds:
+The **Templater** plugin (turn it on in **Settings → Plugins**) adds:
 
 | Placeholder                         | Becomes                                             |
 | ----------------------------------- | --------------------------------------------------- |
@@ -37,6 +41,4 @@ The **Templater** plugin (on until you turn it off in **Settings → Plugins**) 
 | `{{date+7d}}`, `{{date-1M:D MMMM}}` | A day counted from today: `d`, `w`, `M` or `y`      |
 | `{{tomorrow}}`, `{{yesterday}}`     | Tomorrow or yesterday, in a format after `:` if any |
 
-### Folder templates
-
-Give a template a `Template Folder` property naming a folder, such as `Work/Meetings`. **New Note** in that folder, or one inside it, then starts from that template; the nearest folder's wins.
+Agents answer its questions with `create_note`'s `answers`, or `penmoss new --answer`.

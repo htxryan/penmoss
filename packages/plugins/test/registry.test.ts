@@ -193,8 +193,8 @@ describe('describeRegistry', () => {
       ['app.penmoss.icons', 'off', 'Icons on notes, folders and tags', []],
       ['app.penmoss.tables', 'off', '3 editor actions', []],
       ['app.penmoss.outliner', 'off', '4 editor actions', []],
-      // Templater (PEN-363): template fields and folder templates.
-      ['app.penmoss.templater', 'off', 'Template fields and folder templates', []],
+      // Templater (PEN-363): template fields.
+      ['app.penmoss.templater', 'off', 'Template fields', []],
       // The app's own features a person may turn off (PEN-389), kept on as they were.
       ['app.penmoss.mermaid', 'on', 'Mermaid Diagrams', []],
       ['app.penmoss.token-count', 'on', 'Token Count in a note’s facts', []],

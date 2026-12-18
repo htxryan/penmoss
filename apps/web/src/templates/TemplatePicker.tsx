@@ -10,17 +10,21 @@ import { usePickerList } from '../shell/picker-list';
 /**
  * New Note from Template… and Insert Template… (PEN-363): the notebook's templates, found as you
  * type, as the Move to Folder picker finds folders. With no Templates folder chosen, it says so
- * and offers Choose Templates Folder…, which opens Settings → Templates.
+ * and offers Choose Templates Folder…, which opens Settings → Templates. Settings → Templates'
+ * Add Folder Template… picks a folder's template with it too (`folder`, titled `label`).
  */
 export function TemplatePicker({
   mode,
+  label: named,
   templates,
   hasFolder,
   onChoose,
   onChooseFolder,
   onClose,
 }: {
-  readonly mode: 'new' | 'insert';
+  readonly mode: 'new' | 'insert' | 'folder';
+  /** The dialog's name when picking a folder's template. */
+  readonly label?: string;
   readonly templates: readonly TemplateEntry[];
   /** Whether the notebook has a Templates folder (an empty one lists nothing). */
   readonly hasFolder: boolean;
@@ -28,7 +32,8 @@ export function TemplatePicker({
   readonly onChooseFolder: () => void;
   readonly onClose: () => void;
 }) {
-  const dialog = mode === 'new' ? 'newFromTemplate' : 'insertTemplate';
+  const dialog =
+    mode === 'new' ? 'newFromTemplate' : mode === 'insert' ? 'insertTemplate' : 'folderTemplate';
   const tracked = useTrackedDialog(dialog);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -45,7 +50,12 @@ export function TemplatePicker({
     onChoose: (index) => choose(items[index]),
     onClose,
   });
-  const label = mode === 'new' ? 'New Note from Template' : 'Insert Template';
+  const label =
+    mode === 'new'
+      ? 'New Note from Template'
+      : mode === 'insert'
+        ? 'Insert Template'
+        : (named ?? 'Folder Template');
   return (
     <ModalOverlay
       testId="template-picker"
@@ -58,7 +68,13 @@ export function TemplatePicker({
           dialog={dialog}
           picker={picker}
           aria-label="Template"
-          placeholder={mode === 'new' ? 'New note from template…' : 'Insert template…'}
+          placeholder={
+            mode === 'new'
+              ? 'New note from template…'
+              : mode === 'insert'
+                ? 'Insert template…'
+                : 'Template for new notes…'
+          }
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
@@ -124,7 +140,7 @@ export function TemplatePicker({
         <span className="keys">
           <kbd>↵</kbd>
         </span>
-        {mode === 'new' ? 'Create' : 'Insert'}
+        {mode === 'new' ? 'Create' : mode === 'insert' ? 'Insert' : 'Use'}
         <span className="grow" />
         <span className="keys">
           <kbd>Esc</kbd>

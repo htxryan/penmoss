@@ -6,6 +6,9 @@ import {
   fillNoteTemplate,
   findTemplate,
   folderPathOf,
+  folderTemplateIdFor,
+  folderTemplateSetting,
+  folderTemplatesOf,
   templatesIn,
   formatMoment,
   newNoteTitle,
@@ -143,5 +146,44 @@ describe('templatesIn', () => {
   it('writes a folder’s path', () => {
     expect(folderPathOf('M', folders)).toBe('Templates/Work/Meetings');
     expect(folderPathOf('gone', folders)).toBeNull();
+  });
+});
+
+describe('folder templates (Settings → Templates)', () => {
+  const folders = [
+    { id: 'work', name: 'Work', parentId: null },
+    { id: 'meet', name: 'Meetings', parentId: 'work' },
+    { id: 'y26', name: '2026', parentId: 'meet' },
+    { id: 'home', name: 'Home', parentId: null },
+  ];
+  const settings = {
+    [folderTemplateSetting('work')]: 'T-WORK',
+    [folderTemplateSetting('meet')]: 'T-MEET',
+    [folderTemplateSetting('gone')]: '',
+    'template.folder': 'templates',
+    timeZone: 'Europe/London',
+  };
+
+  it('lists each folder with a template, by its key', () => {
+    expect(folderTemplatesOf(settings)).toEqual([
+      { folderId: 'meet', templateId: 'T-MEET' },
+      { folderId: 'work', templateId: 'T-WORK' },
+    ]);
+  });
+
+  it('gives a new note the nearest folder’s template', () => {
+    expect(folderTemplateIdFor(settings, 'y26', folders)).toBe('T-MEET');
+    expect(folderTemplateIdFor(settings, 'meet', folders)).toBe('T-MEET');
+    expect(folderTemplateIdFor(settings, 'work', folders)).toBe('T-WORK');
+    expect(folderTemplateIdFor(settings, 'home', folders)).toBeNull();
+    expect(folderTemplateIdFor(settings, null, folders)).toBeNull();
+  });
+
+  it('stops at a loop in the folders', () => {
+    const loop = [
+      { id: 'a', name: 'A', parentId: 'b' },
+      { id: 'b', name: 'B', parentId: 'a' },
+    ];
+    expect(folderTemplateIdFor({}, 'a', loop)).toBeNull();
   });
 });

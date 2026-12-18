@@ -64,10 +64,11 @@ import kotlinx.coroutines.flow.map
  * Extract to New Note…, and Merge into Note…'s note picker and dialog. The words are the Mac's.
  */
 
-/** Which picker: a new note's template, or one to put in at the caret. */
+/** Which picker: a new note's template, one to put in at the caret, or a folder's (Settings → Templates). */
 enum class TemplatePickerMode(val title: String, val dialog: String, val placeholder: String) {
     NEW("New Note from Template", "newFromTemplate", "New note from template…"),
     INSERT("Insert Template", "insertTemplate", "Insert template…"),
+    FOLDER("Folder Template", "folderTemplate", "Template for new notes…"),
 }
 
 /** What the picker shows while the notebook's templates are read, and after. */
@@ -99,6 +100,7 @@ fun TemplatePickerSheet(
     onPick: (TemplateEntry) -> Unit,
     onChooseFolder: () -> Unit,
     onDismiss: () -> Unit,
+    title: String = mode.title,
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val tracked = rememberTrackedDialog(mode.dialog)
@@ -107,7 +109,7 @@ fun TemplatePickerSheet(
     var query by rememberSaveable { mutableStateOf("") }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().testTag("templatePicker")) {
-            SheetTitle(mode.title)
+            SheetTitle(title)
             when (val now = load) {
                 TemplatesLoad.Loading -> PickerNote("Reading the templates…")
                 is TemplatesLoad.Failed -> PickerNote(now.message)

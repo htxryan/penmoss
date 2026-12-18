@@ -20,6 +20,17 @@ const SHOWN_PICTURES: ReadonlySet<string> = new Set([
 const TEXT_FILE = /\.(md|markdown|txt|csv|tsv|json|ya?ml|xml|html?|log)$/;
 const MAX_TEXT_FILE_BYTES = 200_000;
 
+/** A template's questions for list_templates: each label and default, absent when it asks none. */
+const questionsOf = (questions: readonly { label: string; value: string }[]) =>
+  questions.length > 0
+    ? {
+        questions: questions.map((question) => ({
+          label: question.label,
+          ...(question.value ? { default: question.value } : {}),
+        })),
+      }
+    : {};
+
 export const READING_HANDLERS: Readonly<Record<string, Handler>> = {
   // Templates and Open Random Note (PEN-363, PEN-373).
   list_templates: (notebook) => {
@@ -33,6 +44,7 @@ export const READING_HANDLERS: Readonly<Record<string, Handler>> = {
           shortId: short(template.id),
           title: template.title,
           ...(template.folder ? { folder: template.folder } : {}),
+          ...questionsOf(notebook.templateQuestions(template.id)),
         })),
       },
     };

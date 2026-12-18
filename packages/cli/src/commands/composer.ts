@@ -1,37 +1,59 @@
-/** templates, merge and random: templates and Note Composer from the command line (PEN-363, PEN-373). */
+/** template ls, merge and random: templates and Note Composer from the command line (PEN-363, PEN-373). */
 import { UsageError } from '../args';
-import type { Command } from '../command';
+import { type Command, type Context, group } from '../command';
 import { dim, named } from '../format';
 import { resolveFolder, resolveNote } from '../refs';
 
 const NOTE_HELP =
   'A note is its id or its exact title, ignoring the case of A–Z only; a title several notes share is an error listing their ids.';
 
-export const templates: Command = {
-  name: 'templates',
-  onNotebook: 'read',
+/** Templates (B9, A1958): one group, `template ls` the notebook's templates. */
+export const template: Command = group({
+  name: 'template',
+  onNotebook: true,
   summary: 'List the notebook’s templates',
-  usage: ['templates'],
+  usage: ['template ls'],
   description: [
-    'Lists the notes in the notebook’s Templates folder (set in Settings → Templates) and the folders below it. Make a note from one with penmoss new --template.',
+    'ls lists the notes in the notebook’s Templates folder (set in Settings → Templates) and the folders below it, with the questions each asks (Templater’s). Make a note from one with penmoss new --template, answering them with --answer.',
   ],
   flags: [],
-  examples: ['penmoss templates', 'penmoss new --template Meeting'],
-  async run(context) {
-    context.args([]);
-    const listed = await context.read((notebook) => notebook.templates());
-    context.emit(listed, () =>
-      listed.folderId === null
-        ? 'No Templates folder yet: choose one in Settings → Templates.'
-        : listed.templates.length === 0
-          ? 'No templates yet: add a note to the Templates folder.'
-          : listed.templates.map(
-              (template) =>
-                `${template.title}${template.folder ? `  ${dim(template.folder, context.color)}` : ''}  ${dim(template.id, context.color)}`,
-            ),
-    );
-  },
-};
+  examples: ['penmoss template ls', 'penmoss new --template Meeting'],
+  subcommands: [{ name: 'ls', run: listTemplates }],
+});
+
+async function listTemplates(context: Context): Promise<void> {
+  context.args([]);
+  const listed = await context.read((notebook) => {
+    const read = notebook.templates();
+    return {
+      ...read,
+      templates: read.templates.map((template) => {
+        const questions = notebook.templateQuestions(template.id);
+        return questions.length > 0
+          ? {
+              ...template,
+              questions: questions.map((question) => ({
+                label: question.label,
+                ...(question.value ? { default: question.value } : {}),
+              })),
+            }
+          : template;
+      }),
+    };
+  });
+  context.emit(listed, () =>
+    listed.folderId === null
+      ? 'No Templates folder yet: choose one in Settings → Templates.'
+      : listed.templates.length === 0
+        ? 'No templates yet: add a note to the Templates folder.'
+        : listed.templates.flatMap((template) => [
+            `${template.title}${template.folder ? `  ${dim(template.folder, context.color)}` : ''}  ${dim(template.id, context.color)}`,
+            ...('questions' in template
+              ? [`  asks: ${template.questions.map((question) => question.label).join(', ')}`]
+              : []),
+          ]),
+  );
+}
 
 export const merge: Command = {
   name: 'merge',

@@ -1,5 +1,4 @@
 import type { LinkResolver } from '@penmoss/core';
-import { TEMPLATE_FOLDER_PROPERTY } from '@penmoss/core/templates';
 import * as Y from '@y/y';
 import { describe, expect, it } from 'vitest';
 import { bodyMarkdown, noteBody } from '../src/markdown';
@@ -45,11 +44,10 @@ const linkIds = (doc: Y.Doc) => {
 };
 
 describe('templates (PEN-363)', () => {
-  it('reads a template’s text, tags and properties, but not its Template Folder', () => {
+  it('reads a template’s text, tags and properties', () => {
     const template = note('01TMPL', '## Agenda\n\nSee [[Sync Design]]', 'Meeting {{date}}');
     setFrontmatterTag(template, 'meeting', true);
     setProperty(template, 'Status', 'Open');
-    setProperty(template, TEMPLATE_FOLDER_PROPERTY, 'Work/Meetings');
     const read = readTemplate(template);
     expect(read.title).toBe('Meeting {{date}}');
     expect(read.markdown.trim()).toBe('## Agenda\n\nSee [[Sync Design]]');
