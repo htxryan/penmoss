@@ -1,10 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  HIDE_AFTER_MS,
-  HoverIntent,
-  SHOW_AFTER_MS,
-} from '../../src/notes/link-preview/hover-intent';
+import { HIDE_AFTER_MS, HoverIntent } from '../../src/notes/link-preview/hover-intent';
 import { placePreview } from '../../src/notes/link-preview/place';
 import { previewTargetOf } from '../../src/notes/link-preview/targets';
 
@@ -24,22 +20,16 @@ describe('when the preview shows and goes', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it('shows after a rest on the link, and not if the pointer moves on first', () => {
+  it('shows nothing for a rest alone, however long', () => {
     intent.enter('a', false);
-    vi.advanceTimersByTime(SHOW_AFTER_MS - 1);
+    vi.advanceTimersByTime(60_000);
     expect(shown).toEqual([]);
-    vi.advanceTimersByTime(1);
-    expect(shown).toEqual(['a']);
-
-    intent.close();
-    intent.enter('b', false);
-    vi.advanceTimersByTime(SHOW_AFTER_MS / 2);
     intent.leave();
-    vi.advanceTimersByTime(SHOW_AFTER_MS);
-    expect(shown).toEqual(['a', 'hide']);
+    intent.now();
+    expect(shown).toEqual([]);
   });
 
-  it('shows at once with ⌘, held or pressed while resting', () => {
+  it('shows with ⌘, held as the pointer comes or pressed while it is on the link', () => {
     intent.enter('a', true);
     expect(shown).toEqual(['a']);
     intent.close();
@@ -61,11 +51,13 @@ describe('when the preview shows and goes', () => {
     expect(intent.shown).toBe(false);
   });
 
-  it('closes one link’s preview for another’s, which waits its own rest', () => {
+  it('closes one link’s preview for another’s, which shows only with ⌘', () => {
     intent.enter('a', true);
     intent.enter('b', false);
     expect(shown).toEqual(['a', 'hide']);
-    vi.advanceTimersByTime(SHOW_AFTER_MS);
+    vi.advanceTimersByTime(60_000);
+    expect(shown).toEqual(['a', 'hide']);
+    intent.now();
     expect(shown).toEqual(['a', 'hide', 'b']);
     // The same link again (the pointer moved within it) changes nothing.
     intent.enter('b', false);

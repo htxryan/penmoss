@@ -943,8 +943,6 @@ export const CLICK_NAMES: readonly string[] = [
   'workspaces.toast.dismiss',
   // On Launch and the Homepage, Settings → Note (PEN-372).
   'settings.note.on-launch',
-  // PEN-369: Preview Links on Hover.
-  'settings.note.link-preview',
   'settings.note.homepage-choose',
   'settings.note.homepage-clear',
   // Set as Homepage in Android's ⋮ menus of a note, a base and a page.
@@ -1135,6 +1133,7 @@ export const CLICK_NAMES: readonly string[] = [
   'editor.find.replace',
   'editor.find.replace-all',
   'editor.format.attach',
+  'editor.format.hidden-comment',
   'editor.format.block',
   'editor.format.indent',
   'editor.format.insert',

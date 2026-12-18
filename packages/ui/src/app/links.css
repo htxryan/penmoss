@@ -1080,6 +1080,18 @@ button.pm-key-chip:focus-visible {
   min-height: 0;
 }
 
+/* A page (PEN-369): wider, its frame tall. */
+.pm-link-preview:has(.pm-link-preview-page) {
+  width: min(40rem, calc(100vw - 16px));
+}
+
+.pm-link-preview-page {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: min(22rem, 60vh);
+}
+
 /* Hidden comments stay hidden, in a note's blocks and in a footnote's copied text. */
 .pm-link-preview .pm-hidden-comment,
 .pm-link-preview [data-hidden-comment],

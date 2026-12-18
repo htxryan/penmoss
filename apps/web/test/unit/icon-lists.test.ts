@@ -65,6 +65,7 @@ describe('the app icon lists', () => {
       ['editor.italic', 'italic'],
       ['editor.code', 'code'],
       ['editor.link', 'link'],
+      ['editor.hiddenComment', 'eyeOff'],
       ['style', 'heading'],
       ['block', 'grip'],
       ['editor.bulletList', 'list'],

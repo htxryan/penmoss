@@ -27,6 +27,12 @@ object EditorIcons {
     val List = icon("List", "M9.5 6.5H20M9.5 12H20M9.5 17.5H20", dots = listOf(5f to 6.5f, 5f to 12f, 5f to 17.5f))
     // PEN-362: the Footnotes tab, the web's `footnote`: text over a short rule, a raised 1.
     val Footnote = icon("Footnote", "M4 6.5h10M4 10.5h10M4 15h5M4 18.5h14M17 5.5l1.5-1v5")
+    // PEN-366: Hidden Comment on the format bar, the web's `eyeOff`.
+    val HiddenComment = icon(
+        "HiddenComment",
+        "M9.8 6.1A9.8 9.8 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16.8 16.8 0 0 1-3.3 4.1M6.3 7.6A16.8 16.8 0 0 0 2.5 12s3.5 6.5 9.5 6.5c1.6 0 3.1-.4 4.3-1" +
+            "M10.1 10.1a2.8 2.8 0 0 0 3.8 3.8M3.5 3.5l17 17",
+    )
     val NumberedList = icon("NumberedList", "M10 6.5h10M10 12h10M10 17.5h10M4.5 5.5 6 4.5v4M4.5 14.5a1.2 1.2 0 1 1 1.8 1L4.5 18.5h2.2")
     val Checklist = icon(
         "Checklist",

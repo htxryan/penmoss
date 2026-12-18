@@ -1,12 +1,11 @@
 /**
- * When the link preview (PEN-369) shows and goes: after the pointer rests on a link for
- * SHOW_AFTER_MS, at once with ⌘ (Ctrl elsewhere) held or pressed; it stays while the pointer is
- * over the link or the preview, and goes HIDE_AFTER_MS after it leaves both, so the pointer can
- * cross the gap between them. Another link closes it and shows after its own rest. Pure
- * timing over any target, so it is tested without a page.
+ * When the link preview (PEN-369) shows and goes, as in Obsidian's editor: only with ⌘ (Ctrl
+ * elsewhere) held over a link, or pressed while the pointer is on one; resting alone shows nothing
+ * (Ryan, 18 Dec 2026). It stays while the pointer is over the link or the preview, and goes
+ * HIDE_AFTER_MS after it leaves both, so the pointer can cross the gap between them. Another link
+ * closes it. Pure timing over any target, so it is tested without a page.
  */
 
-export const SHOW_AFTER_MS = 500;
 export const HIDE_AFTER_MS = 300;
 
 export interface HoverIntentOptions<T> {
@@ -18,7 +17,7 @@ export interface HoverIntentOptions<T> {
 
 type State<T> =
   | { readonly kind: 'idle' }
-  | { readonly kind: 'waiting'; readonly target: T }
+  | { readonly kind: 'over'; readonly target: T }
   | { readonly kind: 'shown'; readonly target: T }
   | { readonly kind: 'leaving'; readonly target: T };
 
@@ -28,7 +27,7 @@ export class HoverIntent<T> {
 
   constructor(private readonly options: HoverIntentOptions<T>) {}
 
-  /** The link the preview shows, or will show after the rest; null when none. */
+  /** The link under the pointer or shown; null when none. */
   get target(): T | null {
     return this.state.kind === 'idle' ? null : this.state.target;
   }
@@ -37,34 +36,29 @@ export class HoverIntent<T> {
     return this.state.kind === 'shown' || this.state.kind === 'leaving';
   }
 
-  /** The pointer is over a link; `now`: with ⌘ held, no rest. */
+  /** The pointer is over a link; `now`: ⌘ is held, so it shows. */
   enter(target: T, now: boolean): void {
     const current = this.state;
     if (current.kind !== 'idle' && this.options.same(current.target, target)) {
       if (current.kind === 'leaving') this.keep(target);
-      else if (current.kind === 'waiting' && now) this.show(target);
+      else if (current.kind === 'over' && now) this.show(target);
       return;
     }
-    if (now) {
-      this.show(target);
-      return;
-    }
-    // Another link while one shows: that one goes, and this one waits its rest.
+    // Another link: what shows goes, and this one shows only with ⌘.
     this.close();
-    this.state = { kind: 'waiting', target };
-    this.timer = setTimeout(() => this.show(target), SHOW_AFTER_MS);
+    if (now) this.show(target);
+    else this.state = { kind: 'over', target };
   }
 
-  /** ⌘ pressed while waiting on a link: it shows at once. */
+  /** ⌘ pressed with the pointer on a link: it shows. */
   now(): void {
-    if (this.state.kind === 'waiting') this.show(this.state.target);
+    if (this.state.kind === 'over') this.show(this.state.target);
   }
 
   /** The pointer left the link or the preview for somewhere else. */
   leave(): void {
     const current = this.state;
-    if (current.kind === 'waiting') {
-      this.clear();
+    if (current.kind === 'over') {
       this.state = { kind: 'idle' };
       return;
     }

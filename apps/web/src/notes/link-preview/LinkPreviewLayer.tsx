@@ -1,11 +1,11 @@
 /**
- * Hover preview (PEN-369), as Obsidian's Page Preview: resting the pointer on a link to a note
- * shows that note (or its section) read-only beside the link, with Open; ⌘ (Ctrl elsewhere)
- * shows it at once. A footnote reference shows its footnote. One layer for the window: every
- * surface takes part by marking its links (`targets.ts`). Settings → Note → Preview Links on
- * Hover turns it off on this device.
+ * Hover preview (PEN-369), as Obsidian's Page Preview in its editor: ⌘ (Ctrl elsewhere) held
+ * over a link to a note shows that note (or its section) read-only beside the link, with Open; a
+ * page shows in its viewer. A footnote reference shows its footnote.
+ * One layer for the window: every surface takes part by marking its links (`targets.ts`).
  */
 import { sectionOf } from '@penmoss/core/links';
+import { isPluginKind } from '@penmoss/model/item';
 import { openWhere, renderBlocks } from '@penmoss/editor';
 import { editorSchema } from '@penmoss/editor/schema';
 import {
@@ -24,11 +24,10 @@ import {
 } from '@penmoss/ui/link-preview-events';
 import { createPortal } from 'react-dom';
 import { useTrackedDialog } from '../../analytics/dialog';
-import { useDevicePref } from '../../shell/device-pref';
 import { SourcesContext } from '../../sources/hooks';
 import type { Source, Sources } from '../../sources/registry';
 import { HoverIntent } from './hover-intent';
-import { linkPreviewPref } from './preference';
+import { PagePreview } from './ItemPreview';
 import { placePreview, type Placement } from './place';
 import { PREVIEW_SELECTOR, previewTargetOf, sameTarget, type PreviewTarget } from './targets';
 
@@ -39,13 +38,11 @@ const inPreview = (node: EventTarget | null) =>
   node instanceof Element && node.closest(PREVIEW_SELECTOR) !== null;
 
 export function LinkPreviewLayer() {
-  const [on] = useDevicePref(linkPreviewPref);
   const sources = useContext(SourcesContext);
   const [shown, setShown] = useState<PreviewTarget | null>(null);
   const intentRef = useRef<HoverIntent<PreviewTarget> | null>(null);
 
   useEffect(() => {
-    if (!on) return;
     const intent = new HoverIntent<PreviewTarget>({
       show: (target) => {
         if (target.element.isConnected) setShown(target);
@@ -111,9 +108,9 @@ export function LinkPreviewLayer() {
       document.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('blur', onBlur);
     };
-  }, [on]);
+  }, []);
 
-  if (!on || !shown) return null;
+  if (!shown) return null;
   return createPortal(
     <LinkPreview
       key={`${shown.kind}:${shown.kind === 'note' ? shown.noteId : shown.number}`}
@@ -174,19 +171,35 @@ function LinkPreview({
     return showImages(host, source);
   }, [target, loaded, source]);
 
-  // Beside the link, after each change of its content's size.
+  // Beside the link, again whenever its content changes size (a base's rows, a page's frame).
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element || !target.element.isConnected) return;
-    const anchor = target.element.getBoundingClientRect();
-    const size = { width: element.offsetWidth, height: element.scrollHeight };
-    setPlace(
-      placePreview(
+    const measure = () => {
+      if (!target.element.isConnected) return;
+      const anchor = target.element.getBoundingClientRect();
+      const size = { width: element.offsetWidth, height: element.scrollHeight };
+      const next = placePreview(
         { top: anchor.top, left: anchor.left, width: anchor.width, height: anchor.height },
         size,
         { width: window.innerWidth, height: window.innerHeight },
-      ),
-    );
+      );
+      setPlace((last) =>
+        last &&
+        last.left === next.left &&
+        last.top === next.top &&
+        last.maxHeight === next.maxHeight &&
+        last.side === next.side
+          ? last
+          : next,
+      );
+    };
+    measure();
+    const Observer = window.ResizeObserver;
+    if (!Observer) return;
+    const observer = new Observer(measure);
+    for (const child of element.children) observer.observe(child);
+    return () => observer.disconnect();
   }, [target, loaded]);
 
   const open = (event: MouseEvent) => {
@@ -252,12 +265,13 @@ function LinkPreview({
       {target.kind === 'footnote' && target.text === null && !target.content() ? (
         <p className="pm-link-preview-note">No definition yet.</p>
       ) : null}
-      {loaded?.missing ? (
-        <p className="pm-link-preview-note">Not on this device yet.</p>
-      ) : loaded && loaded.kind !== 'note' ? (
-        <p className="pm-link-preview-note">
-          A {loaded.kind === 'base' ? 'base' : 'page'}: Open shows it.
-        </p>
+      {loaded?.missing ? <p className="pm-link-preview-note">Not on this device yet.</p> : null}
+      {target.kind === 'note' &&
+      source &&
+      loaded &&
+      !loaded.missing &&
+      isPluginKind(loaded.kind) ? (
+        <PagePreview source={source} itemId={target.noteId} kind={loaded.kind} />
       ) : null}
       <div
         ref={bodyRef}
