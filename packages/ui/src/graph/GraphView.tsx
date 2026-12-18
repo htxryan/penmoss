@@ -278,30 +278,33 @@ export function GraphView({
           />
           Attachments
         </label>
-        <button
-          type="button"
-          className="pm-graph-button"
-          aria-pressed={editingGroups}
-          aria-expanded={editingGroups}
-          data-event="graph.colour-groups"
-          data-testid="graph-colour-groups"
-          onClick={() => setEditingGroups(!editingGroups)}
-        >
-          <Icon name="palette" size={14} />
-          Colour Groups
-        </button>
-        <button
-          type="button"
-          className="pm-graph-button"
-          aria-pressed={tuning}
-          aria-expanded={tuning}
-          data-event="graph.tuning"
-          data-testid="graph-tuning"
-          onClick={() => setTuning(!tuning)}
-        >
-          <Icon name="sliders" size={14} />
-          Display and Forces
-        </button>
+        {/* The two panels' toggles, equal in width as a pair (Equal answers). */}
+        <div className="pm-graph-panels" role="group" aria-label="Panels">
+          <button
+            type="button"
+            className="pm-graph-button"
+            aria-pressed={editingGroups}
+            aria-expanded={editingGroups}
+            data-event="graph.colour-groups"
+            data-testid="graph-colour-groups"
+            onClick={() => setEditingGroups(!editingGroups)}
+          >
+            <Icon name="palette" size={14} />
+            Colour Groups
+          </button>
+          <button
+            type="button"
+            className="pm-graph-button"
+            aria-pressed={tuning}
+            aria-expanded={tuning}
+            data-event="graph.tuning"
+            data-testid="graph-tuning"
+            onClick={() => setTuning(!tuning)}
+          >
+            <Icon name="sliders" size={14} />
+            Display and Forces
+          </button>
+        </div>
         <p className="pm-graph-count" data-testid="graph-count">
           {counted(noteCount, 'note')} · {counted(linkCount, 'link')}
         </p>

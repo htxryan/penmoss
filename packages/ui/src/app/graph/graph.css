@@ -200,6 +200,12 @@
   outline-offset: -1px;
 }
 
+.pm-graph-panels {
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
 .pm-graph-button,
 .pm-graph-icon,
 .pm-graph-swatch-button {
