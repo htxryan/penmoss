@@ -16,6 +16,7 @@ import {
   ServicePool,
   settingValues,
   type RegisteredPlugin,
+  type TemplatePlugin,
 } from '@penmoss/plugins';
 import { mountServiceFrame, startServiceFrame, type FramePlatform } from '@penmoss/plugins/frame';
 import { registryOf } from './blocks';
@@ -38,6 +39,10 @@ export interface AndroidEditorPlugins {
   offered(editor: Editor): PluginActionOffer[];
   /** Runs an action on the note, as one undo step; says what went wrong as a notice. */
   run(editor: Editor, pluginId: string, actionId: string): Promise<void>;
+  /** The plugins on that fill templates or choose folder templates (PEN-363), asked by name. */
+  templatePlugins(): TemplatePlugin[];
+  /** The notebook's time zone, as the app says. */
+  timeZone(): string;
 }
 
 export function androidEditorPlugins(hooks: EditorPluginHooks): AndroidEditorPlugins {
@@ -103,6 +108,20 @@ export function androidEditorPlugins(hooks: EditorPluginHooks): AndroidEditorPlu
           title: action.title,
         }));
     },
+    templatePlugins() {
+      return on
+        .filter((plugin) => plugin.manifest.templates)
+        .map((plugin) => ({
+          manifest: plugin.manifest,
+          ask: (name: string, data: Readonly<Record<string, unknown>>) =>
+            pool.request(plugin, name, {
+              ...data,
+              ...pluginClock(timeZone),
+              settings: valuesOf(plugin.id),
+            }),
+        }));
+    },
+    timeZone: () => timeZone,
     async run(editor, pluginId, actionId) {
       const plugin = on.find((each) => each.id === pluginId);
       const action = plugin?.manifest.actions.find((each) => each.id === actionId);

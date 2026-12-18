@@ -17,7 +17,7 @@ export function folderAndBelow(
   folders: readonly { readonly id: string; readonly parentId: string | null }[],
 ): Set<string> {
   const out = new Set([folderId]);
-  for (let grew = true; grew; ) {
+  for (let grew = true; grew;) {
     grew = false;
     for (const folder of folders) {
       if (folder.parentId && out.has(folder.parentId) && !out.has(folder.id)) {

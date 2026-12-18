@@ -223,7 +223,7 @@ export type SettingManifest =
  * (`template:fill`, given the markdown and answering with it, or with questions to ask first),
  * and names the template a new note in a folder starts from (`template:folder`).
  */
-export interface TemplatesManifest {
+interface TemplatesManifest {
   readonly fill: boolean;
   readonly folders: boolean;
 }

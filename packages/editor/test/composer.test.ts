@@ -53,34 +53,34 @@ const markdownOf = (collab: Collab) => clipboardMarkdown(collab);
 const canon = (markdown: string) => serializeMarkdown(parseMarkdown(markdown));
 
 describe('Insert Template (PEN-363)', () => {
-  it('puts the template in at the caret, its first paragraph joining the line', async () => {
+  it('puts the template in at the caret, its first paragraph joining the line', () => {
     const collab = open('Before\n\nAfter');
     at(collab, 'Before');
     collab.editor.view.dispatch(
       collab.editor.state.tr.setSelection(TextSelection.create(collab.editor.state.doc, 7)),
     );
     expect(insertTemplate(collab.editor, json('with template\n\n## Agenda'))).toBe(true);
-    expect(await markdownOf(collab)).toBe(canon('Beforewith template\n\n## Agenda\n\nAfter'));
+    expect(markdownOf(collab)).toBe(canon('Beforewith template\n\n## Agenda\n\nAfter'));
   });
 
-  it('puts the caret where {{cursor}} was and leaves no mark behind', async () => {
+  it('puts the caret where {{cursor}} was and leaves no mark behind', () => {
     const collab = open('Start');
     collab.editor.view.dispatch(
       collab.editor.state.tr.setSelection(TextSelection.create(collab.editor.state.doc, 6)),
     );
     insertTemplate(collab.editor, json(`\n\n## Notes\n\n- ${CURSOR_MARK}\n- Second`));
-    expect(await markdownOf(collab)).not.toContain(CURSOR_MARK);
+    expect(markdownOf(collab)).not.toContain(CURSOR_MARK);
     const { $from } = collab.editor.state.selection;
     expect($from.parent.type.name).toBe('paragraph');
     expect($from.node($from.depth - 1).type.name).toBe('listItem');
     expect($from.parent.textContent).toBe('');
   });
 
-  it('is one undo step', async () => {
+  it('is one undo step', () => {
     const collab = open('Text');
     insertTemplate(collab.editor, json('More'));
     collab.undo();
-    expect(await markdownOf(collab)).toBe(canon('Text'));
+    expect(markdownOf(collab)).toBe(canon('Text'));
   });
 });
 
@@ -102,7 +102,9 @@ describe('Extract to New Note (PEN-373)', () => {
   });
 
   it('takes the heading’s section with no selection, up to the next heading of its level', () => {
-    const collab = open('# Top\n\n## Retries\n\nBack off\n\n### Detail\n\nMore\n\n## Next\n\nLater');
+    const collab = open(
+      '# Top\n\n## Retries\n\nBack off\n\n### Detail\n\nMore\n\n## Next\n\nLater',
+    );
     at(collab, 'Back off');
     const target = extractTarget(collab.editor.state)!;
     expect(target).toMatchObject({ kind: 'section', title: 'Retries' });
@@ -120,42 +122,42 @@ describe('Extract to New Note (PEN-373)', () => {
     expect(extractTarget(code.editor.state)).toBeNull();
   });
 
-  it('leaves a link, an embed or nothing in its place, as one undo step', async () => {
+  it('leaves a link, an embed or nothing in its place, as one undo step', () => {
     const note = { id: '01NEW', title: 'Retries' };
     const linked = open('Intro\n\n## Retries\n\nBack off\n\n## Next');
     at(linked, 'Back off');
     replaceExtracted(linked.editor, extractTarget(linked.editor.state)!, note, 'link');
-    expect(await markdownOf(linked)).toBe(canon('Intro\n\n[[Retries]]\n\n## Next'));
+    expect(markdownOf(linked)).toBe(canon('Intro\n\n[[Retries]]\n\n## Next'));
     linked.undo();
-    expect(await markdownOf(linked)).toBe(canon('Intro\n\n## Retries\n\nBack off\n\n## Next'));
+    expect(markdownOf(linked)).toBe(canon('Intro\n\n## Retries\n\nBack off\n\n## Next'));
 
     const embedded = open('Intro\n\n## Retries\n\nBack off');
     at(embedded, 'Back off');
     replaceExtracted(embedded.editor, extractTarget(embedded.editor.state)!, note, 'embed');
-    expect(await markdownOf(embedded)).toBe(canon('Intro\n\n![[Retries]]'));
+    expect(markdownOf(embedded)).toBe(canon('Intro\n\n![[Retries]]'));
 
     const words = open('Say the long part here');
     at(words, 'long part', true);
     replaceExtracted(words.editor, extractTarget(words.editor.state)!, note, 'link');
-    expect(await markdownOf(words)).toBe(canon('Say the [[Retries]] here'));
+    expect(markdownOf(words)).toBe(canon('Say the [[Retries]] here'));
 
     const gone = open('Keep\n\nDrop me');
     at(gone, 'Drop me', true);
     replaceExtracted(gone.editor, extractTarget(gone.editor.state)!, note, 'nothing');
-    expect((await markdownOf(gone)).trim()).toBe('Keep');
+    expect(markdownOf(gone).trim()).toBe('Keep');
   });
 });
 
 describe('Outgoing Links: Link (PEN-373)', () => {
   const sync = { id: '01SYNC', title: 'Sync Design', names: ['sync plan'] };
 
-  it('counts and links every whole-word mention, keeping other spellings as the alias', async () => {
+  it('counts and links every whole-word mention, keeping other spellings as the alias', () => {
     const collab = open(
       'Read sync design first. The Sync Design and the Sync Plan.\n\nNot syncdesign or `Sync Design`.',
     );
     expect(countMentions(collab.editor.state.doc, sync)).toBe(3);
     expect(linkMentions(collab.editor, sync)).toBe(3);
-    expect(await markdownOf(collab)).toBe(
+    expect(markdownOf(collab)).toBe(
       canon(
         'Read [[Sync Design|sync design]] first. The [[Sync Design]] and the [[Sync Design|Sync Plan]].\n\nNot syncdesign or `Sync Design`.',
       ),

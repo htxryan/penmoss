@@ -209,6 +209,7 @@ internal fun BridgeProtocol.encodeFromEditor(message: FromEditor): String = buil
         is ParityFromEditor -> EditorParity.encode(this, message)
         is CommentFromEditor -> CommentsBridge.encode(this, message)
         is DrawingFromEditor -> DrawingBridge.encode(this, message)
+        is ComposerFromEditor -> ComposerBridge.encode(this, message)
         is FromEditor.Error -> {
             put("type", "error")
             put("noteId", message.noteId?.let(::JsonPrimitive) ?: JsonNull)
@@ -425,6 +426,7 @@ internal fun BridgeProtocol.decodeFromEditorMessage(raw: String): FromEditor? {
         else -> EditorParity.decodeFromEditor(type, noteId, value)
             ?: CommentsBridge.decodeFromEditor(type, noteId, value)
             ?: DrawingBridge.decodeFromEditor(type, noteId, value)
+            ?: ComposerBridge.decodeFromEditor(type, noteId, value)
     }
 }
 

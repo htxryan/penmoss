@@ -358,6 +358,36 @@
       "layouts": []
     },
     {
+      "id": "app.penmoss.templater",
+      "name": "Templater",
+      "version": "1.0.0",
+      "author": "Penmoss",
+      "description": "More in templates: where the caret starts, questions to fill in, dates from today, and a template for each folder.",
+      "shipped": true,
+      "folder": null,
+      "origin": null,
+      "status": "on",
+      "adds": "Template fields and folder templates",
+      "asks": [],
+      "addRows": [
+        {
+          "icon": "file",
+          "name": "Templates",
+          "detail": "Fills in templates as you use them"
+        }
+      ],
+      "askRows": [],
+      "permissions": [],
+      "network": [],
+      "kinds": [],
+      "blocks": [],
+      "service": true,
+      "settings": [],
+      "icons": [],
+      "inserts": [],
+      "layouts": []
+    },
+    {
       "id": "com.example.timeline",
       "name": "Timeline",
       "version": "0.1.0",

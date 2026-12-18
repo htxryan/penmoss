@@ -130,7 +130,10 @@ describe('Note Composer: merge (PEN-373)', () => {
   });
 
   it('points every link and embed at the merged note to the note it went into', () => {
-    const doc = note('01ROAD', 'See [[Meeting Notes#Agenda|the agenda]] and [[Sync Design]]\n\n![[Meeting Notes]]');
+    const doc = note(
+      '01ROAD',
+      'See [[Meeting Notes#Agenda|the agenda]] and [[Sync Design]]\n\n![[Meeting Notes]]',
+    );
     expect(retargetLinks(doc, '01MEET', '01SYNC', 'Sync Design')).toBe(true);
     expect(linkIds(doc)).toEqual([
       '01SYNC:Sync Design',

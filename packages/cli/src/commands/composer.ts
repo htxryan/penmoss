@@ -39,7 +39,7 @@ export const merge: Command = {
   summary: 'Merge a note into another',
   usage: ['merge <note> <into> [--start]'],
   description: [
-    'Merges the note into another, as Merge Into Note does in the app: its text goes at the end of <into> (or the start, with --start), its tags and properties join (<into>’s own win), every link to it points at <into>, and it goes to Trash.',
+    'Merges the note into another, as Merge into Note does in the app: its text goes at the end of <into> (or the start, with --start), its tags and properties join (<into>’s own win), every link to it points at <into>, and it goes to Trash.',
     NOTE_HELP,
   ],
   flags: [{ name: 'start', type: 'boolean', description: 'Put its text at the start of <into>' }],
@@ -75,7 +75,11 @@ export const random: Command = {
     { name: 'folder', type: 'string', value: 'folder', description: 'Only this folder and below' },
     { name: 'tag', type: 'string', value: 'tag', description: 'Only notes with this tag' },
   ],
-  examples: ['penmoss random', 'penmoss random --tag ideas', 'penmoss cat "$(penmoss random --json | jq -r .id)"'],
+  examples: [
+    'penmoss random',
+    'penmoss random --tag ideas',
+    'penmoss cat "$(penmoss random --json | jq -r .id)"',
+  ],
   async run(context) {
     context.args([]);
     const folderRef = context.string('folder');

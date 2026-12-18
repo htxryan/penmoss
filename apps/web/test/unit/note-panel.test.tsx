@@ -256,6 +256,9 @@ describe('the note’s ⋯ menu (T51, A937)', () => {
         'Set as Homepage',
         'Open in New Window',
         'Move to Folder…',
+        'Insert Template…',
+        'Extract to New Note…',
+        'Merge into Note…',
         'Move to Trash',
       ],
     ]);

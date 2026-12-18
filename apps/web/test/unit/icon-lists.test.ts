@@ -19,6 +19,7 @@ describe('the app icon lists', () => {
       note: 'file',
       symbols: 'star',
       journal: 'journal',
+      templates: 'copy',
       'quick-capture': 'inbox',
       shortcuts: 'keyboard',
       'ai-descriptions': 'sparkle',

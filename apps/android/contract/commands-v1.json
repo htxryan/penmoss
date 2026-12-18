@@ -138,6 +138,15 @@
       }
     },
     {
+      "id": "note.random",
+      "title": "Open Random Note",
+      "area": "Navigation",
+      "scope": "global",
+      "android": {
+        "search": true
+      }
+    },
+    {
       "id": "app.toggleSidebar",
       "title": "Collapse or Expand the Sidebar",
       "area": "Navigation",
@@ -180,6 +189,42 @@
       "scope": "global",
       "android": {
         "elsewhere": "New Page… in Home's menu and a folder's menu"
+      }
+    },
+    {
+      "id": "note.newFromTemplate",
+      "title": "New Note from Template…",
+      "area": "Note",
+      "scope": "global",
+      "android": {
+        "search": true
+      }
+    },
+    {
+      "id": "note.insertTemplate",
+      "title": "Insert Template…",
+      "area": "Note",
+      "scope": "global",
+      "android": {
+        "elsewhere": "A note's ⋮ menu: Insert Template…, or Template… in the editor's + menu (PEN-363)"
+      }
+    },
+    {
+      "id": "note.extract",
+      "title": "Extract to New Note…",
+      "area": "Note",
+      "scope": "global",
+      "android": {
+        "elsewhere": "A note's ⋮ menu: Extract to New Note… (PEN-373)"
+      }
+    },
+    {
+      "id": "note.merge",
+      "title": "Merge into Note…",
+      "area": "Note",
+      "scope": "global",
+      "android": {
+        "elsewhere": "A note's ⋮ menu: Merge into Note… (PEN-373)"
       }
     },
     {
@@ -301,11 +346,11 @@
     },
     {
       "id": "note.backlinksPanel",
-      "title": "Show or Hide the Note’s Backlinks",
+      "title": "Show or Hide the Note’s Links",
       "area": "Navigation",
       "scope": "global",
       "android": {
-        "elsewhere": "The note panel's Backlinks tab, or the command's keys (PEN-311 item 14)"
+        "elsewhere": "The note panel's Links tab, or the command's keys (PEN-311 item 14, PEN-373)"
       }
     },
     {
@@ -519,6 +564,15 @@
       "id": "journal.settings",
       "title": "Time Zone and Templates",
       "area": "Daily notes",
+      "scope": "global",
+      "android": {
+        "search": true
+      }
+    },
+    {
+      "id": "app.templates",
+      "title": "Templates Settings",
+      "area": "General",
       "scope": "global",
       "android": {
         "search": true
@@ -1321,14 +1375,18 @@
       "title": "Fold All",
       "area": "Editor",
       "scope": "editor",
-      "android": { "elsewhere": "A note's ⋮ menu: Fold All (PEN-361)" }
+      "android": {
+        "elsewhere": "A note's ⋮ menu: Fold All (PEN-361)"
+      }
     },
     {
       "id": "editor.unfoldAll",
       "title": "Unfold All",
       "area": "Editor",
       "scope": "editor",
-      "android": { "elsewhere": "A note's ⋮ menu: Unfold All (PEN-361)" }
+      "android": {
+        "elsewhere": "A note's ⋮ menu: Unfold All (PEN-361)"
+      }
     },
     {
       "id": "editor.symbol1",
@@ -1796,6 +1854,7 @@
         "app.status",
         "app.privacy",
         "app.gitNotebooks",
+        "app.templates",
         "app.display",
         "app.home",
         "journal.thisWeek"
@@ -1803,11 +1862,11 @@
     },
     {
       "query": "tr",
-      "ids": ["app.trash", "theme.toggleDark", "app.capture"]
+      "ids": ["app.trash", "theme.toggleDark", "note.newFromTemplate", "app.capture"]
     },
     {
       "query": "new",
-      "ids": ["note.new", "folder.new"]
+      "ids": ["note.new", "folder.new", "note.newFromTemplate"]
     },
     {
       "query": "theme",
@@ -1815,7 +1874,7 @@
     },
     {
       "query": "nw",
-      "ids": ["note.new", "folder.new"]
+      "ids": ["note.new", "folder.new", "note.newFromTemplate"]
     },
     {
       "query": "zzz",

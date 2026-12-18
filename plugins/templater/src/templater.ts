@@ -28,7 +28,8 @@ export interface Question {
 
 const CURSOR = /\{\{\s*cursor\s*\}\}/i;
 const PROMPT = /\{\{\s*prompt\s*:([^{}|\n]*)(?:\|([^{}\n]*))?\}\}/gi;
-const SHIFTED = /\{\{\s*(date|tomorrow|yesterday)\s*(?:([+-])\s*(\d{1,4})\s*([dwMy]))?\s*(?::([^{}\n]*))?\}\}/g;
+const SHIFTED =
+  /\{\{\s*(date|tomorrow|yesterday)\s*(?:([+-])\s*(\d{1,4})\s*([dwMy]))?\s*(?::([^{}\n]*))?\}\}/g;
 
 /** The template's questions, in order, each label once. */
 export function questionsIn(markdown: string): Question[] {

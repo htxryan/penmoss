@@ -1692,7 +1692,12 @@ function FolderMenuItems({
         onClick={() => {
           const note = source ? randomNoteOf(source, { folderId: id }) : null;
           if (note) navigate(notePath(note));
-          else showToast({ text: 'No note in this folder yet.', tone: 'error', testId: 'random-none' });
+          else
+            showToast({
+              text: 'No note in this folder yet.',
+              tone: 'error',
+              testId: 'random-none',
+            });
         }}
       >
         Open Random Note

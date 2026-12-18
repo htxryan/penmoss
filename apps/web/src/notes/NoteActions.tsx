@@ -190,7 +190,7 @@ export function NoteActions({
       {/* PEN-363, PEN-373: a template at the caret, and Note Composer. */}
       <Item command="note.insertTemplate" icon="file" label="Insert Template…" />
       <Item command="note.extract" icon="page" label="Extract to New Note…" />
-      <Item command="note.merge" icon="branch" label="Merge Into Note…" />
+      <Item command="note.merge" icon="branch" label="Merge into Note…" />
       <Item
         command="note.delete"
         icon="trash"

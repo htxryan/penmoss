@@ -173,7 +173,8 @@ describe('penmoss-plugin.json', () => {
       expect(problems({ ...templater, templates: { fill: 'yes' } })).toContain(
         'templates.fill: must be true or false',
       );
-      const { service: _service, ...noService } = templater;
+      const noService: Record<string, unknown> = { ...templater };
+      delete noService['service'];
       expect(problems(noService)).toEqual([
         'service: is needed for suggesters, actions and templates: the file that answers them',
       ]);

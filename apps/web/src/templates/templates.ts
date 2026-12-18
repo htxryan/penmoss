@@ -43,7 +43,12 @@ export function listTemplates(source: Source): TemplateEntry[] {
   const titles = new Map<string, string>();
   for (const entry of source.notes.list()) {
     // A base or a plugin's item is no template; a daily note can be one.
-    if (entry.kind === undefined || entry.kind === 'note' || entry.kind === 'daily' || entry.kind === 'weekly') {
+    if (
+      entry.kind === undefined ||
+      entry.kind === 'note' ||
+      entry.kind === 'daily' ||
+      entry.kind === 'weekly'
+    ) {
       titles.set(entry.id, entry.title.trim() || 'Untitled');
     }
   }
@@ -51,7 +56,7 @@ export function listTemplates(source: Source): TemplateEntry[] {
 }
 
 /** What a template note holds now (its open copy's, else this device's). */
-export async function readTemplateOf(source: Source, id: string): Promise<TemplateContent> {
+async function readTemplateOf(source: Source, id: string): Promise<TemplateContent> {
   const state = await source.notes.stateOf(id);
   if (!state) throw new Error('That template isn’t on this device yet');
   const { readTemplate } = await import('@penmoss/model/templates');
@@ -65,7 +70,7 @@ export async function readTemplateOf(source: Source, id: string): Promise<Templa
 }
 
 /** Resolves links as the note's editor does: by title, alias or key, written by title. */
-export function linkResolverOf(source: Source): LinkResolver {
+function linkResolverOf(source: Source): LinkResolver {
   const titles = new Map<string, string>();
   const byName = new Map<string, string | null>();
   for (const entry of source.notes.list()) {
@@ -92,7 +97,7 @@ function contextOf(source: Source, title: string) {
  * A template filled for a note titled `title`: core's placeholders, then the plugins'. Null when
  * a plugin asked a question the person cancelled.
  */
-export async function fillTemplateFor(
+async function fillTemplateFor(
   source: Source,
   content: TemplateContent,
   title: string,
@@ -186,7 +191,7 @@ export async function folderTemplateFor(
     templates.map((template) => ({
       id: template.id,
       title: template.title,
-      properties: (properties.get(template.id) ?? {}) as Readonly<Record<string, unknown>>,
+      properties: properties.get(template.id) ?? {},
     })),
   );
 }

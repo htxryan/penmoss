@@ -103,7 +103,7 @@ const TOKENS: ReadonlyArray<readonly [string, (clock: TemplateClock) => string]>
  */
 export function formatMoment(format: string, clock: TemplateClock): string {
   let out = '';
-  for (let at = 0; at < format.length; ) {
+  for (let at = 0; at < format.length;) {
     if (format[at] === '[') {
       const end = format.indexOf(']', at + 1);
       if (end > at) {
@@ -125,7 +125,7 @@ export function formatMoment(format: string, clock: TemplateClock): string {
 }
 
 export const DEFAULT_DATE_FORMAT = 'YYYY-MM-DD';
-export const DEFAULT_TIME_FORMAT = 'HH:mm';
+const DEFAULT_TIME_FORMAT = 'HH:mm';
 
 /** What a template is filled with: the moment, and the note's title. */
 export interface TemplateContext {
@@ -137,7 +137,11 @@ export interface TemplateContext {
 const PLACEHOLDER = /\{\{\s*([A-Za-z]+)\s*(?::([^{}\n]*))?\}\}/g;
 
 /** The value of one of core's placeholders, or null when it is not one. */
-function valueOf(name: string, format: string | undefined, context: TemplateContext): string | null {
+function valueOf(
+  name: string,
+  format: string | undefined,
+  context: TemplateContext,
+): string | null {
   const { clock, title } = context;
   const { date } = clock;
   switch (name) {
@@ -204,7 +208,10 @@ export function sortTemplates<T extends TemplateEntry>(templates: readonly T[]):
 }
 
 /** Templates whose title or folder holds every word typed (the picker's filter). */
-export function filterTemplates<T extends TemplateEntry>(templates: readonly T[], query: string): T[] {
+export function filterTemplates<T extends TemplateEntry>(
+  templates: readonly T[],
+  query: string,
+): T[] {
   const words = query.toLocaleLowerCase('en').split(/\s+/).filter(Boolean);
   if (words.length === 0) return [...templates];
   return templates.filter((template) => {

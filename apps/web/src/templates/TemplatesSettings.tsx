@@ -62,7 +62,13 @@ export function TemplatesSettings() {
   );
 }
 
-function TemplatesFolderRow({ source, named }: { readonly source: Source; readonly named: boolean }) {
+function TemplatesFolderRow({
+  source,
+  named,
+}: {
+  readonly source: Source;
+  readonly named: boolean;
+}) {
   const workspace = useWorkspace();
   useWorkspaceState(); // re-render as folders and settings change (here or by sync)
   const tree = useFolderTree(true).tree;
@@ -112,6 +118,7 @@ function TemplatesFolderRow({ source, named }: { readonly source: Source; readon
           type="button"
           className="btn quiet"
           data-testid="templates-folder-clear"
+          data-ui="item"
           data-event="settings.templates.clear"
           aria-label="No Templates Folder"
           title="No Templates Folder"

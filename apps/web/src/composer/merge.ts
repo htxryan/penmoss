@@ -1,5 +1,5 @@
 /**
- * Merge Into Note (PEN-373, Note Composer) in the Mac app and the web: the note's text, tags and
+ * Merge into Note (PEN-373, Note Composer) in the Mac app and the web: the note's text, tags and
  * properties go into another note, every link to it in the notebook points there instead, and the
  * note goes to Trash, where Restore brings it back (its text stays merged too).
  */
@@ -24,7 +24,11 @@ export async function mergeNotes(
   } finally {
     from.destroy();
   }
-  const title = source.notes.list().find((entry) => entry.id === toId)?.title.trim() || 'Untitled';
+  const title =
+    source.notes
+      .list()
+      .find((entry) => entry.id === toId)
+      ?.title.trim() || 'Untitled';
   const linking = source.notes
     .localLinks()
     .filter((note) => note.id !== fromId && note.links.some((link) => link.noteId === fromId))

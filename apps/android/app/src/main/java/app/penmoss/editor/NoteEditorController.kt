@@ -78,8 +78,11 @@ data class FormatState(
     val actions: List<PluginActionOffer> = emptyList(),
 )
 
-/** A note to make on this phone as it opens (T38): New note, filed in [folderId] (null: the top level). */
-data class NewNoteRequest(val folderId: String?)
+/**
+ * A note to make on this phone as it opens (T38): New note, filed in [folderId] (null: the top
+ * level); [templateId] the template it is made from (PEN-363), filled in once the note shows.
+ */
+data class NewNoteRequest(val folderId: String?, val templateId: String? = null)
 
 /**
  * A daily or weekly note to make on this phone as it opens (T40 P5): Today, This week, the
@@ -575,6 +578,8 @@ class NoteEditorController(
             is ParityFromEditor.FileInfo, is ParityFromEditor.OpenFile -> files.onMessage(message)
             is ParityFromEditor -> tools.onMessage(message)
             is CommentFromEditor -> comments.onMessage(message)
+            // Templates and Note Composer (PEN-363, PEN-373) are the note screen's NoteComposer's.
+            is app.penmoss.engine.bridge.ComposerFromEditor -> Unit
             // The note screen keeps the drawing bar's state itself (PEN-189); a scene is a file's.
             is DrawingFromEditor.Shown -> Unit
             is DrawingFromEditor.SceneWanted -> files.scene(message)

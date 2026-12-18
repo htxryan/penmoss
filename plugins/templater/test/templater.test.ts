@@ -29,9 +29,9 @@ describe('Templater (PEN-363)', () => {
   });
 
   it('counts days from today, keeping a month’s end in range', () => {
-    expect(fillTemplater('{{date+7d}} {{date-1w:dddd}} {{tomorrow}} {{yesterday:D MMMM}}', clock)).toBe(
-      '2026-02-07 Saturday 2026-02-01 30 January',
-    );
+    expect(
+      fillTemplater('{{date+7d}} {{date-1w:dddd}} {{tomorrow}} {{yesterday:D MMMM}}', clock),
+    ).toBe('2026-02-07 Saturday 2026-02-01 30 January');
     expect(fillTemplater('{{date+1M}} {{date-1y:YYYY}}', clock)).toBe('2026-02-28 2025');
     expect(shiftDate(plainDate(2024, 2, 29), 1, 'y').toString()).toBe('2025-02-28');
   });

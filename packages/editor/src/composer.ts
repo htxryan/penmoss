@@ -37,7 +37,7 @@ function takeMarks(tr: Transaction): number | null {
  * A body (a document's JSON, as `@penmoss/model/templates` parses it) as a slice to put in at the
  * caret: a paragraph at either edge is open, so its text joins the line it lands on.
  */
-export function bodySlice(schema: Schema, body: unknown): Slice | null {
+function bodySlice(schema: Schema, body: unknown): Slice | null {
   let doc: PMNode;
   try {
     doc = schema.nodeFromJSON(body);
@@ -79,7 +79,11 @@ export interface ExtractTarget {
 
 /** The first line of some text, shortened, for a suggested title. */
 function firstLine(text: string): string {
-  const line = text.split('\n').find((each) => each.trim())?.trim() ?? '';
+  const line =
+    text
+      .split('\n')
+      .find((each) => each.trim())
+      ?.trim() ?? '';
   return line.length > 80 ? `${line.slice(0, 79).trimEnd()}…` : line;
 }
 
@@ -217,7 +221,10 @@ function matchesIn(text: string, names: readonly string[]): Array<{ from: number
     .sort((a, b) => b.length - a.length);
   if (wanted.length === 0) return [];
   const escaped = wanted.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  const pattern = new RegExp(`(?<![\\p{L}\\p{N}])(?:${escaped.join('|')})(?![\\p{L}\\p{N}])`, 'giu');
+  const pattern = new RegExp(
+    `(?<![\\p{L}\\p{N}])(?:${escaped.join('|')})(?![\\p{L}\\p{N}])`,
+    'giu',
+  );
   const out: Array<{ from: number; to: number }> = [];
   for (const match of text.matchAll(pattern)) {
     out.push({ from: match.index, to: match.index + match[0].length });
@@ -257,7 +264,11 @@ export function linkMentions(editor: Editor, target: MentionTarget): number {
     if (!linkable(state.doc, pos, node)) return false;
     const text = node.text ?? '';
     for (const match of matchesIn(text, [target.title, ...target.names])) {
-      found.push({ from: pos + match.from, to: pos + match.to, text: text.slice(match.from, match.to) });
+      found.push({
+        from: pos + match.from,
+        to: pos + match.to,
+        text: text.slice(match.from, match.to),
+      });
     }
     return false;
   });
@@ -281,14 +292,14 @@ export function linkMentions(editor: Editor, target: MentionTarget): number {
 }
 
 /** A note this one links to or embeds (PEN-373): unresolved links have no `noteId`. */
-export interface OutgoingLink {
+interface OutgoingLink {
   readonly noteId: string | null;
   readonly target: string;
   readonly count: number;
 }
 
 /** Another note this one names without linking to it, and how many times. */
-export interface OutgoingMention {
+interface OutgoingMention {
   readonly id: string;
   readonly title: string;
   readonly count: number;
@@ -327,7 +338,10 @@ export function mentionMatcher(targets: readonly MentionTarget[]): MentionMatche
   const escaped = [...byName.keys()]
     .sort((a, b) => b.length - a.length)
     .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  const pattern = new RegExp(`(?<![\\p{L}\\p{N}])(?:${escaped.join('|')})(?![\\p{L}\\p{N}])`, 'giu');
+  const pattern = new RegExp(
+    `(?<![\\p{L}\\p{N}])(?:${escaped.join('|')})(?![\\p{L}\\p{N}])`,
+    'giu',
+  );
   return { pattern, byName };
 }
 
@@ -380,7 +394,12 @@ export function pointLinks(editor: Editor, target: string, noteId: string): numb
   editor.state.doc.descendants((node, pos) => {
     if (node.type.name !== 'wikilink' && node.type.name !== 'embed') return true;
     if (node.attrs['noteId']) return false;
-    if (String(node.attrs['target'] ?? '').trim().toLocaleLowerCase() !== wanted) return false;
+    if (
+      String(node.attrs['target'] ?? '')
+        .trim()
+        .toLocaleLowerCase() !== wanted
+    )
+      return false;
     tr.setNodeMarkup(pos, undefined, { ...node.attrs, noteId });
     return false;
   });

@@ -25,7 +25,7 @@ const PLACES: ReadonlyArray<{ readonly value: MergePlace; readonly label: string
 const SHOWN = 50;
 
 /**
- * Merge Into Note… (PEN-373, Note Composer): the note to merge into, found as you type, then a
+ * Merge into Note… (PEN-373, Note Composer): the note to merge into, found as you type, then a
  * confirmation that names both notes and says what happens. The text goes at the end (or start),
  * tags and properties join, links follow, and the note goes to Trash.
  */
@@ -37,14 +37,12 @@ export function MergeOverlay({
   readonly onClose: (restoreFocus?: boolean) => void;
 }) {
   const source = useSource();
-  const [into, setInto] = useState<{ readonly id: string; readonly title: string } | null>(null);
+  const [into, setInto] = useState<{ readonly id: string; readonly name: string } | null>(null);
   const [place, setPlace] = useState<MergePlace>('end');
   const [busy, setBusy] = useState(false);
   const id = useId();
   if (!source) return null;
-  const title = displayTitle(
-    source.notes.list().find((entry) => entry.id === noteId)?.title ?? '',
-  );
+  const title = displayTitle(source.notes.list().find((entry) => entry.id === noteId)?.title ?? '');
 
   if (!into) {
     return <MergePicker noteId={noteId} title={title} onChoose={setInto} onClose={onClose} />;
@@ -61,8 +59,8 @@ export function MergeOverlay({
         showToast({
           text:
             relinked > 0
-              ? `Merged into “${into.title}”; links in ${relinked === 1 ? '1 note' : `${relinked} notes`} now point there`
-              : `Merged into “${into.title}”`,
+              ? `Merged into “${into.name}”; links in ${relinked === 1 ? '1 note' : `${relinked} notes`} now point there`
+              : `Merged into “${into.name}”`,
           tone: 'done',
           testId: 'merge-done',
         });
@@ -80,7 +78,7 @@ export function MergeOverlay({
 
   return (
     <ConfirmDialog
-      title={`Merge “${title}” Into “${into.title}”?`}
+      title={`Merge “${title}” into “${into.name}”?`}
       className="confirm merge-dialog"
       dialog="merge"
       testId="merge-dialog"
@@ -88,7 +86,7 @@ export function MergeOverlay({
       onSubmit={merge}
     >
       <p className="t-body">
-        Its text, tags and properties go into “<span data-user-text="">{into.title}</span>”, and
+        Its text, tags and properties go into “<span data-user-text="">{into.name}</span>”, and
         links to it will point there. “<span data-user-text="">{title}</span>” moves to Trash;
         restoring it doesn’t take the text back out.
       </p>
@@ -137,7 +135,7 @@ function MergePicker({
 }: {
   readonly noteId: string;
   readonly title: string;
-  readonly onChoose: (note: { readonly id: string; readonly title: string }) => void;
+  readonly onChoose: (note: { readonly id: string; readonly name: string }) => void;
   readonly onClose: (restoreFocus?: boolean) => void;
 }) {
   const source = useSource();
@@ -157,9 +155,11 @@ function MergePicker({
       .sort((a, b) => b.updatedAt - a.updatedAt);
     const q = query.trim();
     if (!q) {
-      return notes
-        .slice(0, SHOWN)
-        .map((entry) => ({ id: entry.id, title: displayTitle(entry.title), indices: [] as number[] }));
+      return notes.slice(0, SHOWN).map((entry) => ({
+        id: entry.id,
+        title: displayTitle(entry.title),
+        indices: [] as number[],
+      }));
     }
     return notes.flatMap((entry) => {
       const name = displayTitle(entry.title);
@@ -171,14 +171,14 @@ function MergePicker({
     const item = items[index];
     if (!item) return;
     tracked.done();
-    onChoose({ id: item.id, title: item.title });
+    onChoose({ id: item.id, name: item.title });
   };
   const picker = usePickerList({ items, active, setActive, onChoose: choose, onClose });
   return (
     <ModalOverlay
       testId="merge-picker"
       className="palette merge-picker"
-      label={`Merge “${title}” Into a Note`}
+      label={`Merge “${title}” into a Note`}
       onClose={onClose}
     >
       <div className="dlg-search">
@@ -193,7 +193,7 @@ function MergePicker({
             setActive(0);
           }}
         />
-        <DialogClose label="Close Merge Into Note" onClose={() => onClose()} />
+        <DialogClose label="Close Merge into Note" onClose={() => onClose()} />
       </div>
       <PickerListbox picker={picker} label="Notes">
         {items.length === 0 ? (

@@ -63,6 +63,15 @@ object AndroidCommands {
         "note.new" to Coverage.Native(FOLDERS),
         "base.new" to Coverage.Native(FOLDERS),
         "page.new" to Coverage.Native(FOLDERS),
+        // Templates (PEN-363): New Note from Template… in Home's ⋮ and a folder's New, the note's
+        // ⋮ Insert Template… (and the + sheet's Template…), and Settings → Templates.
+        "note.newFromTemplate" to Coverage.Native(FOLDERS),
+        "note.insertTemplate" to Coverage.Native(NOTE),
+        "app.templates" to Coverage.Native(ANYWHERE),
+        // Note Composer and Open Random Note (PEN-373): the note's ⋮, a folder's sheet and Search.
+        "note.extract" to Coverage.Native(NOTE),
+        "note.merge" to Coverage.Native(NOTE),
+        "note.random" to Coverage.Native(ANYWHERE),
         "app.capture" to Coverage.Native(ANYWHERE),
         "app.importObsidian" to Coverage.NotHere("A vault is a folder on a computer: the Mac app and the CLI import it (A1760), and the phone shows what came in."),
         "note.toggleSource" to Coverage.Native(NOTE),

@@ -750,7 +750,7 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       name: 'merge_notes',
       title: 'Merge notes',
       description:
-        'Merge a note into another, as Merge Into Note does in the app: its text goes at the end of into (or the start, with place: "start"), its tags and properties join (into’s own win), every link to it points at into, and it goes to Trash (restore_note brings it back, without undoing the merge). Both must be in the same notebook. Returns into’s id, its new baseVersion and how many notes were relinked.',
+        'Merge a note into another, as Merge into Note does in the app: its text goes at the end of into (or the start, with place: "start"), its tags and properties join (into’s own win), every link to it points at into, and it goes to Trash (restore_note brings it back, without undoing the merge). Both must be in the same notebook. Returns into’s id, its new baseVersion and how many notes were relinked.',
       inputSchema: object(
         {
           id: { ...ID, description: 'The note to merge, which goes to Trash.' },

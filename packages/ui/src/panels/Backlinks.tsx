@@ -181,9 +181,7 @@ export function Backlinks(props: BacklinksProps) {
           ))}
         </ul>
       )}
-      {outgoing ? (
-        <Outgoing {...outgoing} hrefOf={hrefOf} onOpen={onOpen} />
-      ) : null}
+      {outgoing ? <Outgoing {...outgoing} hrefOf={hrefOf} onOpen={onOpen} /> : null}
     </section>
   );
 }

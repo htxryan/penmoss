@@ -185,6 +185,9 @@ fun NoteRoute(
                 note.comments.startDraft(app.penmoss.engine.bridge.DraftSource.NOTE)
             },
             find = note::openFind,
+            insertTemplate = { note.pickingTemplate = true },
+            extract = note::startExtract,
+            merge = { note.mergePicking = true },
         ),
     )
     val background = MaterialTheme.colorScheme.background.toArgb()
@@ -268,6 +271,10 @@ fun NoteRoute(
                             openComments = commentsState.open.takeIf { commentsState.known },
                             onCopyAgentReference = note.copyAgentReference,
                             onSetHomepage = note::setHomepage,
+                            // Templates and Note Composer (PEN-363, PEN-373); a new note can merge once made.
+                            onInsertTemplate = { note.pickingTemplate = true }.takeIf { note.editable },
+                            onExtract = { note.startExtract() }.takeIf { note.editable },
+                            onMerge = { note.mergePicking = true }.takeIf { create == null || ready },
                         )
                     }
                 },
@@ -440,6 +447,7 @@ fun NoteRoute(
                                         note.services.onPageMessage(raw)
                                         note.linked.onPageMessage(raw)
                                         note.linkedBases.onPageMessage(raw)
+                                        note.composer.onPageMessage(raw)
                                     },
                                     onRendererGone = {
                                         note.rendererGone = true
@@ -494,6 +502,7 @@ fun NoteRoute(
     }
 
     NoteDialogs(note, onSyncStorage)
+    NoteComposerDialogs(note, onLeave = onBack, onOpenNote = onOpenNote, onTemplatesFolder = { appCommands.run("app.templates", source = "button") })
     note.panel?.let { tab ->
         NotePanelHost(note, tab, openComments = if (commentsState.known) commentsState.open else 0, onOpenNote = onOpenNote, onLocalGraph = onLocalGraph)
     }
@@ -574,6 +583,72 @@ private fun NoteDialogs(note: NoteScreenState, onSyncStorage: () -> Unit) {
                 note.focusPage()
                 controller.refocus()
             },
+        )
+    }
+}
+
+/**
+ * Templates and Note Composer over the note (PEN-363, PEN-373): Insert Template…'s picker (from
+ * the ⋮ menu or the + sheet's Template…), a plugin's questions, Extract to New Note… and Merge
+ * Into Note….
+ */
+@Composable
+private fun NoteComposerDialogs(note: NoteScreenState, onLeave: () -> Unit, onOpenNote: (String) -> Unit, onTemplatesFolder: () -> Unit) {
+    val graph = note.graph
+    val composer = note.composer
+    LaunchedEffect(composer) { composer.picking.collect { note.pickingTemplate = true } }
+    if (note.pickingTemplate) {
+        TemplatePickerSheet(
+            graph,
+            TemplatePickerMode.INSERT,
+            onPick = { note.insertTemplate(it.id) },
+            onChooseFolder = {
+                note.pickingTemplate = false
+                onTemplatesFolder()
+            },
+            onDismiss = {
+                note.pickingTemplate = false
+                note.focusPage()
+            },
+        )
+    }
+    val questions by composer.questions.collectAsStateWithLifecycle()
+    questions?.let { ask -> TemplateQuestionsDialog(ask, onAnswer = composer::answer) }
+    val extract by composer.extract.collectAsStateWithLifecycle()
+    extract?.let { ask ->
+        ExtractDialog(
+            graph,
+            ask,
+            startFolder = note.placed?.folderId,
+            onExtract = { title, folder, leave ->
+                note.focusPage()
+                composer.extractTo(title, folder, leave)
+            },
+            onDismiss = {
+                composer.cancelExtract()
+                note.focusPage()
+            },
+        )
+    }
+    if (note.mergePicking) {
+        MergePickerSheet(
+            graph,
+            note.noteId,
+            note.editor.title,
+            onPick = { id, title ->
+                note.mergePicking = false
+                note.mergeInto = id to title
+            },
+            onDismiss = { note.mergePicking = false },
+        )
+    }
+    note.mergeInto?.let { (_, into) ->
+        MergeDialog(
+            note.editor.title,
+            into,
+            busy = note.merging,
+            onMerge = { start -> note.merge(start, leave = onLeave, open = onOpenNote) },
+            onDismiss = { note.mergeInto = null },
         )
     }
 }

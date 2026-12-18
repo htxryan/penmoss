@@ -118,7 +118,7 @@ export const SETTINGS_PAGE_SPECS: readonly SettingsPageSpec[] = [
     id: 'templates',
     label: 'Templates',
     group: 'writing',
-    icon: 'file',
+    icon: 'copy',
     command: 'app.templates',
     on: BOTH,
   },

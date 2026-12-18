@@ -42,6 +42,10 @@ data class NoteActions(
     val addNoteComment: () -> Unit = {},
     /** Find and Replace (PEN-360): open the bar, with Replace, or go to the next or previous match ([step]). */
     val find: (replace: Boolean, step: Int) -> Unit = { _, _ -> },
+    /** Insert Template… (PEN-363), Extract to New Note… and Merge into Note… (PEN-373). */
+    val insertTemplate: () -> Unit = {},
+    val extract: () -> Unit = {},
+    val merge: () -> Unit = {},
 )
 
 /**
@@ -125,6 +129,9 @@ internal fun NoteCommandSet(
         actions.pinQuickAccess?.invoke()
     }
     RegisterCommand("note.bookmarkHeading", enabled = { isReady }) { actions.bookmarkHeading() }
+    RegisterCommand("note.insertTemplate", enabled = { canEdit }) { actions.insertTemplate() }
+    RegisterCommand("note.extract", enabled = { canEdit }) { actions.extract() }
+    RegisterCommand("note.merge", enabled = { isReady }) { actions.merge() }
     RegisterCommand("note.addNoteComment", enabled = { canEdit }) { actions.addNoteComment() }
     RegisterCommand("note.setHomepage", enabled = { actions.setHomepage != null }) { actions.setHomepage?.invoke() }
     RegisterCommand("note.copyAgentReference", enabled = { actions.copyAgentReference != null }) {

@@ -3,6 +3,7 @@
 import { type LineSymbol } from '@penmoss/core/line-symbols';
 import { type FontChoice } from '@penmoss/core/fonts';
 import { type CommentToEditor } from './comments-protocol';
+import { type ComposerToEditor } from './composer-protocol';
 import {
   type BlockAction,
   type BlockPurpose,
@@ -423,4 +424,6 @@ export type ToEditor =
    */
   | { readonly v: 1; readonly type: 'symbol'; readonly noteId: string; readonly index: number }
   /** Comment threads (T48): `comments-protocol.ts`. */
-  | CommentToEditor;
+  | CommentToEditor
+  /** Templates and Note Composer (PEN-363, PEN-373): `composer-protocol.ts`. */
+  | ComposerToEditor;

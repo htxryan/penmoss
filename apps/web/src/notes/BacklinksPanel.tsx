@@ -55,7 +55,10 @@ function useOutgoing(
     () =>
       list
         .filter((entry) => entry.kind !== 'base')
-        .map((entry) => `${entry.id}\u0001${entry.title}\u0001${aliasesOf(entry.properties).join('\u0001')}`)
+        .map(
+          (entry) =>
+            `${entry.id}\u0001${entry.title}\u0001${aliasesOf(entry.properties).join('\u0001')}`,
+        )
         .join('\u0000'),
     [list],
   );
@@ -93,7 +96,8 @@ function useOutgoing(
       const key = link.noteId ?? `?${link.target.toLocaleLowerCase()}`;
       const entry = links.get(key);
       if (entry) entry.count++;
-      else if (link.noteId !== noteId) links.set(key, { noteId: link.noteId, target: link.target, count: 1 });
+      else if (link.noteId !== noteId)
+        links.set(key, { noteId: link.noteId, target: link.target, count: 1 });
     }
     return { links: [...links.values()], mentions: [] };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `revision` is when the note changed.
@@ -146,21 +150,36 @@ export function BacklinksPanel({
 
   // The first look is at once; a look after other notes change waits for them to settle.
   const looked = useRef<string | null>(null);
+  // A look that ends after a newer one began still shows, while the panel is up: dropping it
+  // left "Looking for mentions…" up until something else drew the panel again.
+  const mounted = useRef(true);
+  const asked = useRef(0);
+  const shownLook = useRef(0);
+  useEffect(
+    () => () => {
+      mounted.current = false;
+    },
+    [],
+  );
   useEffect(() => {
-    let current = true;
+    mounted.current = true;
     const first = looked.current !== noteId;
     looked.current = noteId;
-    const look = () =>
-      loadBacklinks(notes, noteId, title, listKey(list), aliases).then(
+    const look = () => {
+      const which = ++asked.current;
+      return loadBacklinks(notes, noteId, title, listKey(list), aliases).then(
         (found) => {
-          if (current) setLoaded({ id: noteId, data: found });
+          // Never an older look's lists over a newer one's.
+          if (!mounted.current || which < shownLook.current) return;
+          shownLook.current = which;
+          setLoaded({ id: noteId, data: found });
         },
         (error: unknown) => console.warn('[backlinks] could not load', error),
       );
+    };
     const timer = first ? null : setTimeout(() => void look(), RELOAD_DELAY_MS);
     if (first) void look();
     return () => {
-      current = false;
       if (timer) clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `others` stands for the list.

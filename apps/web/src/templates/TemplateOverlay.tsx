@@ -26,7 +26,7 @@ type Asking = {
 /**
  * The template picker and what follows a pick (PEN-363), in the notebook's scope: a new note
  * from the template, opened; or the template put in at the open note's caret. A plugin's
- * questions (Templater) come between, in Fill In Template.
+ * questions (Templater) come between, in Fill in Template.
  */
 export function TemplateOverlay({
   ask,
@@ -39,7 +39,9 @@ export function TemplateOverlay({
   const commands = useCommands();
   const { snapshot } = useWorkspaceState();
   const [asking, setAsking] = useState<Asking | null>(null);
-  const [busy, setBusy] = useState(false);
+  // A folder's template (Templater) is known already: no picker, straight to it.
+  const known = ask.mode === 'new' ? ask.templateId : undefined;
+  const [busy, setBusy] = useState(known !== undefined);
   // The editor the picker opened over: the caret is in it.
   const editor = useRef(commands.editor);
   const templates = useMemo(
@@ -47,17 +49,6 @@ export function TemplateOverlay({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the snapshot is when the folders change.
     [source, snapshot],
   );
-  const known = ask.mode === 'new' ? ask.templateId : undefined;
-  const started = useRef(false);
-  useEffect(() => {
-    if (!known || started.current || !source) return;
-    started.current = true;
-    const template = templates.find((each) => each.id === known);
-    if (template) choose(template);
-    else onClose();
-  });
-  if (!source) return null;
-
   const askQuestions: AskQuestions = (plugin, questions) =>
     new Promise((resolve) => {
       setAsking({
@@ -82,6 +73,11 @@ export function TemplateOverlay({
   const choose = (template: TemplateEntry) => {
     if (busy) return;
     setBusy(true);
+    apply(template);
+  };
+
+  const apply = (template: TemplateEntry) => {
+    if (!source) return;
     if (ask.mode === 'new') {
       newNoteFromTemplate(source, template, ask.folderId, askQuestions).then((made) => {
         if (!made) {
@@ -107,6 +103,16 @@ export function TemplateOverlay({
       }
     }, failed);
   };
+
+  const started = useRef(false);
+  useEffect(() => {
+    if (!known || started.current || !source) return;
+    started.current = true;
+    const template = templates.find((each) => each.id === known);
+    if (template) apply(template);
+    else onClose();
+  });
+  if (!source) return null;
 
   if (asking) {
     return (

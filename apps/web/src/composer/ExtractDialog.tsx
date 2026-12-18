@@ -25,7 +25,7 @@ const LEAVE: ReadonlyArray<{ readonly value: LeaveBehind; readonly label: string
 ];
 
 /** What Extract leaves behind, the last chosen on this device (Link until then). */
-export const leaveBehindPref = devicePref<LeaveBehind>('penmoss.extractLeaves', {
+const leaveBehindPref = devicePref<LeaveBehind>('penmoss.extractLeaves', {
   parse: (stored) => LEAVE.find((each) => each.value === stored)?.value ?? 'link',
   serialise: (value) => value,
 });
@@ -48,11 +48,13 @@ export function ExtractDialog({
   const { snapshot } = useWorkspaceState();
   const tree = useFolderTree(true).tree;
   const id = useId();
-  const editor = useRef(commands.editor);
-  // What is taken, read once as the dialog opens: the selection may move behind it.
-  const [target] = useState<ExtractTarget | null>(() =>
-    editor.current ? extractTarget(editor.current.editor.state) : null,
-  );
+  // The editor, and what is taken, read once as the dialog opens: the selection may move behind it.
+  const [opened] = useState(() => {
+    const active = commands.editor;
+    return { active, target: active ? extractTarget(active.editor.state) : null };
+  });
+  const editor = useRef(opened.active);
+  const target: ExtractTarget | null = opened.target;
   const here = snapshot.notes.find((entry) => entry.id === noteId)?.folderId ?? null;
   const [title, setTitle] = useState(target?.title ?? '');
   const [folderId, setFolderId] = useState<string | null>(here);
@@ -70,16 +72,20 @@ export function ExtractDialog({
     const made = notes.create(new Date(), { folderId, title: name, focus: false });
     workspace.registerNote(made, folderId);
     void fillExtracted(notes, made, body).catch((error: unknown) =>
-        showToast({
-          text: `Couldn’t fill the new note: ${error instanceof Error ? error.message : String(error)}`,
-          tone: 'error',
-          testId: 'extract-error',
-        }),
-      );
+      showToast({
+        text: `Couldn’t fill the new note: ${error instanceof Error ? error.message : String(error)}`,
+        tone: 'error',
+        testId: 'extract-error',
+      }),
+    );
     replaceExtracted(collab.editor, target, { id: made, title: name || 'Untitled' }, leave);
     onClose(false);
     collab.editor.view.focus();
-    showToast({ text: `Extracted to “${name || 'Untitled'}”`, tone: 'done', testId: 'extract-done' });
+    showToast({
+      text: `Extracted to “${name || 'Untitled'}”`,
+      tone: 'done',
+      testId: 'extract-done',
+    });
   };
 
   return (

@@ -65,7 +65,7 @@ export function useNewNote(source: Source, folder: string | null) {
       return;
     }
     choosing.current = true;
-    folderTemplateFor(source, folder)
+    void folderTemplateFor(source, folder)
       .catch(() => null)
       .then((templateId) => {
         choosing.current = false;

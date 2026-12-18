@@ -75,6 +75,7 @@ export function TemplatePicker({
               type="button"
               className="btn"
               data-testid="template-choose-folder"
+              data-ui="item"
               data-event="template-picker.choose-folder"
               onClick={onChooseFolder}
             >

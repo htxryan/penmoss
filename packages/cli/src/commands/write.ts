@@ -115,8 +115,7 @@ export const create: Command = {
         created: true,
         ...editJson(reply),
       },
-      () =>
-        `Created ${reply.key ? `${reply.key} ` : ''}${named(made, reply.id)}${editTail(reply)}`,
+      () => `Created ${reply.key ? `${reply.key} ` : ''}${named(made, reply.id)}${editTail(reply)}`,
     );
   },
 };

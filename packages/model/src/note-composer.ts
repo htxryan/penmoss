@@ -21,17 +21,16 @@ const LINK_NODES = new Set(['wikilink', 'embed']);
  * The body with every wikilink and embed of `from` pointing at `to` (titled `title`) instead,
  * its heading and alias kept; null when none points at `from`.
  */
-export function retargetedBody(
-  body: PMNode,
-  from: string,
-  to: string,
-  title: string,
-): PMNode | null {
+function retargetedBody(body: PMNode, from: string, to: string, title: string): PMNode | null {
   let changed = false;
   const walk = (node: PMNode): PMNode => {
     if (LINK_NODES.has(node.type.name) && node.attrs['noteId'] === from) {
       changed = true;
-      return node.type.create({ ...node.attrs, noteId: to, target: title }, node.content, node.marks);
+      return node.type.create(
+        { ...node.attrs, noteId: to, target: title },
+        node.content,
+        node.marks,
+      );
     }
     if (node.isLeaf) return node;
     const children: PMNode[] = [];
@@ -83,7 +82,8 @@ export function mergeNoteInto(
   const into = noteBody(target);
   const from = noteBody(source);
   if (!into || !from) throw new RangeError('A note holds content this version can’t read');
-  const merged = place === 'end' ? [...blocks(into), ...blocks(from)] : [...blocks(from), ...blocks(into)];
+  const merged =
+    place === 'end' ? [...blocks(into), ...blocks(from)] : [...blocks(from), ...blocks(into)];
   target.transact(() => {
     if (merged.length > 0) writeBody(target, schema.node('doc', null, merged), origin);
     mergeTemplateMeta(

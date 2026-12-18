@@ -364,6 +364,37 @@ data class PropertyNameList(val properties: List<PropertyName> = emptyList())
 @Serializable
 data class DuplicatedNote(val id: String, val title: String = "", val folderId: String? = null)
 
+/** One of the notebook's templates (PEN-363): its subfolder of the Templates folder, and its properties. */
+@Serializable
+data class TemplateEntry(
+    val id: String,
+    val title: String,
+    val folder: String = "",
+    val properties: JsonObject = JsonObject(emptyMap()),
+)
+
+/** The notebook's templates (PEN-363); [folderId] is null while no Templates folder is chosen. */
+@Serializable
+data class TemplateList(val folderId: String? = null, val templates: List<TemplateEntry> = emptyList())
+
+/** A template's content, for the note page to fill in and put in (PEN-363). */
+@Serializable
+data class TemplateContent(
+    val id: String,
+    val title: String,
+    val markdown: String,
+    val tags: List<String> = emptyList(),
+    val properties: JsonObject = JsonObject(emptyMap()),
+)
+
+/** Merge into Note…'s answer (PEN-373): the note merged into, and how many notes were relinked. */
+@Serializable
+data class MergedNote(val id: String, val mergedFromId: String, val relinked: Int = 0)
+
+/** Open Random Note's answer (PEN-373): null when no note matches. */
+@Serializable
+data class RandomNote(val id: String? = null)
+
 /** One of a Select's or Multi-select's options (PEN-267): its text and colour (a badge preset's id). */
 @Serializable
 data class PropertyOption(val value: String, val colour: String = "slate")

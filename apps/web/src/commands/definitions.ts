@@ -119,7 +119,7 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   // PEN-373, Note Composer: the selection (or the heading's section) to a note of its own, and the
   // open note into another. No default keys.
   global('note.extract', 'Extract to New Note…', 'Note'),
-  global('note.merge', 'Merge Into Note…', 'Note'),
+  global('note.merge', 'Merge into Note…', 'Note'),
   // T30. To today's note under ## Captures, or a new note in Inbox. The Mac app also has a
   // system-wide hotkey for its capture window (A226).
   global('app.capture', 'Quick Capture…', 'Note', ['Mod+Shift+K']),

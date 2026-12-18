@@ -188,7 +188,7 @@ describe('the notebook’s actions (T52, T53)', () => {
     expect(plus.getAttribute('aria-expanded')).toBe('true');
     const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
     expect(menu.getAttribute('aria-label')).toBe('New in This Notebook');
-    expect(menuItems()).toEqual(['Note', 'Base…', 'Page…', 'Folder']);
+    expect(menuItems()).toEqual(['Note', 'Note from Template…', 'Base…', 'Page…', 'Folder']);
     act(() => document.querySelector<HTMLElement>('[data-testid="notebook-new-note"]')!.click());
     expect(document.querySelector('[role="menu"]')).toBeNull();
     const id = /^\/notes\/(.+)$/.exec(location.pathname)![1]!;
@@ -218,7 +218,7 @@ describe('a folder’s New → Note (T52, PEN-341)', () => {
     expect(plus.getAttribute('aria-expanded')).toBe('true');
     const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
     expect(menu.getAttribute('aria-label')).toBe('New in Garden');
-    expect(menuItems()).toEqual(['Note', 'Base…', 'Page…', 'Folder']);
+    expect(menuItems()).toEqual(['Note', 'Note from Template…', 'Base…', 'Page…', 'Folder']);
     act(() => document.querySelector<HTMLElement>('[data-testid="folder-new-note"]')!.click());
     expect(document.querySelector('[role="menu"]')).toBeNull();
     const id = /^\/notes\/(.+)$/.exec(location.pathname)![1]!;

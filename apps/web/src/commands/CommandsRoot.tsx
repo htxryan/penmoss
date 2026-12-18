@@ -180,7 +180,7 @@ type Overlay =
   | { readonly kind: 'newItem'; readonly ask: NewItemAsk }
   /** New Note from Template… and Insert Template… (PEN-363). */
   | { readonly kind: 'template'; readonly ask: TemplateAsk }
-  /** Note Composer (PEN-373): Extract to New Note… and Merge Into Note…. */
+  /** Note Composer (PEN-373): Extract to New Note… and Merge into Note…. */
   | { readonly kind: 'extract'; readonly noteId: string }
   | { readonly kind: 'merge'; readonly noteId: string }
   | null;

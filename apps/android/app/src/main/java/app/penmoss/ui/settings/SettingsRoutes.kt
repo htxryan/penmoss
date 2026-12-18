@@ -63,6 +63,9 @@ internal object SettingsRoutes {
     const val NOTE = "settings/note"
     const val SYMBOLS = "settings/symbols"
     const val DAILY = "settings/daily"
+
+    /** Settings → Templates (PEN-363): each notebook's Templates folder. */
+    const val TEMPLATES = "settings/templates"
     const val ZONE = "settings/daily/zone"
     const val CAPTURE = "settings/capture"
 
@@ -207,6 +210,7 @@ internal fun settingsGroups(
         put("note", noteSummary(settings.fullWidth) to SettingsRoutes.NOTE)
         put("symbols", symbolsSummary(settings) to SettingsRoutes.SYMBOLS)
         put("daily", daily.timeZone to SettingsRoutes.DAILY)
+        put("templates", "Each notebook’s Templates folder" to SettingsRoutes.TEMPLATES)
         put("capture", destinationLabel(settings.captureDestination) to SettingsRoutes.CAPTURE)
         // A hardware keyboard's shortcuts (T40 P9, ST8): how many the person changed.
         put("shortcuts", shortcutsSummary(settings) to CommandRoutes.SHORTCUTS)
@@ -512,6 +516,7 @@ internal fun NavGraphBuilder.settingsRoutes(host: SettingsHost) {
     composable(SettingsRoutes.AGENT_ACTIVITY) { entry -> AgentActivityRoute(device, onBack = back(entry)) }
     // Settings → Plugins (PEN-296, A1810): every notebook's, on this phone.
     composable(SettingsRoutes.PLUGINS) { entry -> app.penmoss.ui.plugins.PluginsSettingsRoute(host, onBack = back(entry)) }
+    composable(SettingsRoutes.TEMPLATES) { entry -> TemplatesSettingsRoute(host, onBack = back(entry)) }
     // Settings → All Notebooks (T50 G7, A856; PEN-146): the app's hub, from a notebook's screens too.
     composable(CommandRoutes.GIT_NOTEBOOKS) { entry ->
         val settings by device.settings.collectAsStateWithLifecycle()

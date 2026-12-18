@@ -74,7 +74,10 @@ export async function fillWithTemplatePlugins(
     try {
       const request = { markdown, title: input.title, folder: input.folder };
       let answer = await plugin.ask('template:fill', request);
-      const asked = answer && typeof answer === 'object' ? questionsOf(answer as Record<string, unknown>) : null;
+      const asked =
+        answer && typeof answer === 'object'
+          ? questionsOf(answer as Record<string, unknown>)
+          : null;
       if (asked) {
         const answers = await askQuestions(name, asked);
         if (answers === null) return null;

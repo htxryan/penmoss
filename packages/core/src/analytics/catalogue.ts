@@ -1239,6 +1239,11 @@ export const CLICK_NAMES: readonly string[] = [
   'note-list.select',
   'note.backlinks.linked',
   'note.backlinks.unlinked',
+  // The Links tab's Outgoing Links (PEN-373), on the Mac and the phone.
+  'note.links.create',
+  'note.links.link',
+  'note.links.mentioned',
+  'note.links.outgoing',
   'note.breadcrumb',
   'note.breadcrumb.level',
   'note.copy-notice.dismiss',
@@ -1255,6 +1260,10 @@ export const CLICK_NAMES: readonly string[] = [
   'note.menu.fold-all',
   'note.menu.unfold-all',
   'note.menu.history',
+  // PEN-363, PEN-373: Insert Template…, Extract to New Note… and Merge into Note… on the phone.
+  'note.menu.extract',
+  'note.menu.insert-template',
+  'note.menu.merge',
   'note.menu.local-graph',
   'note.menu.metadata',
   'note.menu.move',

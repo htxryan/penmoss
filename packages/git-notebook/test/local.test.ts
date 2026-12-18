@@ -608,7 +608,8 @@ describe('the local MCP server', () => {
     // PEN-267: get_property_schema, set_property_schema. PEN-280: read_attachment.
     // Keys: list_key_conflicts, set_note_key, set_folder_keys, migrate_folder_keys.
     // PEN-377: list_properties, rename_property, delete_property.
-    expect(localTools().length).toBe(54);
+    // PEN-363: list_templates. PEN-373: merge_notes, random_note.
+    expect(localTools().length).toBe(57);
     expect((await rpc('nope/nope')).error!.code).toBe(-32601);
     for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
       const reply = await rpc('tools/call', { name, arguments: {} });
@@ -1057,7 +1058,9 @@ describe('the local MCP server', () => {
     // No Templates folder yet: none.
     expect(await call('list_templates', {})).toEqual({ folderId: null, templates: [] });
     const folder = (await call('create_folder', { name: 'Templates' }))['id'] as string;
-    const meetings = (await call('create_folder', { name: 'Work', parentId: folder }))['id'] as string;
+    const meetings = (await call('create_folder', { name: 'Work', parentId: folder }))[
+      'id'
+    ] as string;
     await call('set_settings', { set: { 'template.folder': folder } });
     const meeting = (
       await call('create_note', {
@@ -1082,16 +1085,24 @@ describe('the local MCP server', () => {
     expect(made['templateId']).toBe(meeting);
     const note = await call('read_note', { id: made['id'] });
     expect(note).toMatchObject({ title: 'Meeting 2026-10-29', tags: ['meeting'] });
-    expect(note['body']).toBe('# Meeting 2026-10-29\n\nOn Thursday 29 October at 09:00.\n\nNotes go here.\n');
+    expect(note['body']).toBe(
+      '# Meeting 2026-10-29\n\nOn Thursday 29 October at 09:00.\n\nNotes go here.\n',
+    );
     expect(note['properties']).toEqual({ status: 'done' });
     const missing = await tool('create_note', { template: 'Nope' });
     expect(missing.isError).toBe(true);
     expect(missing.content[0]!.text).toContain('template_not_found');
 
     // Merge: the text at the end, the links pointed at what it went into, and Trash.
-    const kitchen = (await call('create_note', { title: 'Kitchen', markdown: 'Tiles.', tags: ['reno'] }))['id'] as string;
-    const house = (await call('create_note', { title: 'House', markdown: 'Rooms.' }))['id'] as string;
-    const plan = (await call('create_note', { title: 'Plan', markdown: 'See [[Kitchen]].' }))['id'] as string;
+    const kitchen = (
+      await call('create_note', { title: 'Kitchen', markdown: 'Tiles.', tags: ['reno'] })
+    )['id'] as string;
+    const house = (await call('create_note', { title: 'House', markdown: 'Rooms.' }))[
+      'id'
+    ] as string;
+    const plan = (await call('create_note', { title: 'Plan', markdown: 'See [[Kitchen]].' }))[
+      'id'
+    ] as string;
     const merged = await call('merge_notes', { id: kitchen, into: house });
     expect(merged).toMatchObject({ id: house, mergedFromId: kitchen, relinked: 1 });
     const into = await call('read_note', { id: house });
@@ -1103,7 +1114,9 @@ describe('the local MCP server', () => {
     expect(self.isError).toBe(true);
 
     // Random: from a folder, a tag, or nothing that matches.
-    expect(((await call('random_note', { folderId: meetings }))['note'] as { id: string }).id).toBe(meeting);
+    expect(((await call('random_note', { folderId: meetings }))['note'] as { id: string }).id).toBe(
+      meeting,
+    );
     expect(((await call('random_note', { tag: 'reno' }))['note'] as { id: string }).id).toBe(house);
     expect(await call('random_note', { tag: 'none' })).toEqual({ note: null });
   });

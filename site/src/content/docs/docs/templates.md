@@ -12,16 +12,16 @@ Its notes, and those of the folders inside it, are your templates. **New Note fr
 
 ## Placeholders
 
-| Placeholder        | Becomes                                    |
-| ------------------ | ------------------------------------------ |
-| `{{title}}`        | The note's title                           |
-| `{{date}}`         | Today, `2026-12-17`                        |
-| `{{time}}`         | The time now, `14:05`                      |
-| `{{date:D MMMM}}`  | Today in a format of your own, `17 December` |
-| `{{time:h:mm A}}`  | The time in a format of your own, `2:05 PM`  |
-| `{{longDate}}`     | The date in words                          |
-| `{{weekday}}`      | The day of the week                        |
-| `{{week}}`         | The ISO week, such as `W51`                |
+| Placeholder       | Becomes                                      |
+| ----------------- | -------------------------------------------- |
+| `{{title}}`       | The note's title                             |
+| `{{date}}`        | Today, `2026-12-17`                          |
+| `{{time}}`        | The time now, `14:05`                        |
+| `{{date:D MMMM}}` | Today in a format of your own, `17 December` |
+| `{{time:h:mm A}}` | The time in a format of your own, `2:05 PM`  |
+| `{{longDate}}`    | The date in words                            |
+| `{{weekday}}`     | The day of the week                          |
+| `{{week}}`        | The ISO week, such as `W51`                  |
 
 Formats use `YYYY`, `MM`, `MMMM`, `D`, `Do`, `dddd`, `ddd`, `HH`, `h`, `mm`, `A` and the rest of Moment's tokens; text in `[brackets]` stays as written. Days and times are in the notebook's [time zone](/docs/journal/#time-zone). A template titled with a placeholder, such as `Meeting {{date}}`, names the new note.
 

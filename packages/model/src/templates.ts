@@ -58,12 +58,19 @@ export function templateBody(markdown: string, links: LinkResolver): PMNode | nu
  * The body without the cursor mark, and the position the first one stood at (null when none).
  * Every other mark goes too, so none is ever written into a note.
  */
-export function takeCursorMark(body: PMNode): { readonly body: PMNode; readonly at: number | null } {
+export function takeCursorMark(body: PMNode): {
+  readonly body: PMNode;
+  readonly at: number | null;
+} {
   const found: number[] = [];
   body.descendants((node, pos) => {
     if (!node.isText) return true;
     const text = node.text ?? '';
-    for (let index = text.indexOf(CURSOR_MARK); index >= 0; index = text.indexOf(CURSOR_MARK, index + 1)) {
+    for (
+      let index = text.indexOf(CURSOR_MARK);
+      index >= 0;
+      index = text.indexOf(CURSOR_MARK, index + 1)
+    ) {
       found.push(pos + index);
     }
     return false;

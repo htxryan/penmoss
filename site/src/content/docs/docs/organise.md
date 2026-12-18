@@ -17,6 +17,10 @@ Search covers every notebook. Links, embeds, tags and the graph stay inside one.
 
 Your **Primary Notebook** holds your daily and weekly notes, captures and app settings. Each device chooses its own in **Settings → All Notebooks**.
 
+### Split and Merge Notes
+
+**Extract to New Note…**, in a note's ⋯ menu (⋮ on Android), moves the selection, or the section under the cursor's heading, to a new note and leaves a link, an embed or nothing. **Merge into Note…** adds the note's text, tags and properties to another note, points its links there and puts it in Trash.
+
 ## Folders
 
 Right-click a folder or note (⋮ on Android) to make, move, rename or delete folders. **Sort Order…**, in the notebook's ⋯ menu, sorts a folder **Manual**, **A–Z** or **Modified**.

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ConfirmDialog } from '../shell/ConfirmDialog';
 
 /**
- * Fill In Template (PEN-363): a plugin's questions before it fills a template (Templater's
+ * Fill in Template (PEN-363): a plugin's questions before it fills a template (Templater's
  * `{{prompt:Who}}`), one field each, labelled as the template wrote them. Cancel inserts nothing.
  */
 export function TemplateQuestions({
@@ -21,7 +21,7 @@ export function TemplateQuestions({
   );
   return (
     <ConfirmDialog
-      title="Fill In Template"
+      title="Fill in Template"
       className="confirm template-questions"
       dialog="templateQuestions"
       testId="template-questions"
