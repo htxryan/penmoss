@@ -1,6 +1,5 @@
 package app.penmoss.ui.plugins
 
-import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -12,17 +11,17 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.selection.toggleable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.penmoss.NotebookGraph
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.trackedToggle
 import app.penmoss.engine.api.PenmossJson
@@ -31,45 +30,42 @@ import app.penmoss.engine.api.PluginSummary
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.settings.settingId
 import app.penmoss.ui.settings.settingRow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.jsonObject
 
 /**
- * Plugins' own settings on this phone (API 2, A1810): what was chosen for each, by plugin and
- * setting id, kept in this phone's preferences for every notebook, as the Mac keeps them in its
- * own storage. Never in a notebook, never synced.
+ * Plugins' own settings (API 2): the notebook's own, `plugin.<id>` holding the chosen values as
+ * JSON text (core's `pluginSettingKey`), so they follow the notebook to every Mac and phone and
+ * sync (Ryan's answer, 18 Dec 2026). Only values that differ from a setting's default are kept.
  */
-internal object DevicePluginSettings {
-    private const val FILE = "penmoss.ui"
-    private const val KEY = "penmoss.pluginSettings"
-    private val state = MutableStateFlow<Map<String, Map<String, JsonPrimitive>>?>(null)
+internal object NotebookPluginSettings {
+    /** Core's `PLUGIN_SETTING_PREFIX`. */
+    fun key(pluginId: String) = "plugin.$pluginId"
 
-    /** Every plugin's choices here, read once from the preferences. */
-    fun flow(context: Context): StateFlow<Map<String, Map<String, JsonPrimitive>>?> {
-        if (state.value == null) state.value = read(context)
-        return state
+    /** What the notebook holds for [pluginId]: setting id to value, nothing when unreadable. */
+    fun chosen(settings: JsonObject, pluginId: String): Map<String, JsonPrimitive> {
+        val text = (settings[key(pluginId)] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return emptyMap()
+        val json = runCatching { PenmossJson.parseToJsonElement(text) as? JsonObject }.getOrNull() ?: return emptyMap()
+        return json.mapNotNull { (id, value) -> (value as? JsonPrimitive)?.let { id to it } }.toMap()
     }
 
-    fun set(context: Context, pluginId: String, settingId: String, value: JsonPrimitive) {
-        val now = state.value ?: read(context)
-        val next = now + (pluginId to (now[pluginId].orEmpty() + (settingId to value)))
-        state.value = next
-        val json = JsonObject(next.mapValues { (_, values) -> JsonObject(values) }).toString()
-        prefs(context).edit().putString(KEY, json).apply()
+    /** [plugin]'s settings: each one's value in the notebook when it is one it allows, else its default. */
+    fun valuesOf(plugin: PluginSummary, settings: JsonObject): Map<String, JsonPrimitive> {
+        val chosen = chosen(settings, plugin.id)
+        return plugin.settings.associate { setting -> setting.id to valueOf(setting, chosen[setting.id]) }
     }
 
-    /** Reads the preferences again next time (a test's fresh start). */
-    internal fun forget() {
-        state.value = null
+    /** The notebook's `plugin.<id>` with [settingId] set to [value]; null when every value is its default (core's `withPluginValue`). */
+    fun withValue(plugin: PluginSummary, settings: JsonObject, settingId: String, value: JsonPrimitive): JsonElement? {
+        val chosen = chosen(settings, plugin.id) + (settingId to value)
+        val kept = plugin.settings.mapNotNull { setting ->
+            val now = valueOf(setting, chosen[setting.id])
+            if (now == setting.default) null else setting.id to now
+        }.toMap()
+        return if (kept.isEmpty()) null else JsonPrimitive(JsonObject(kept).toString())
     }
-
-    /** [plugin]'s settings: each one's value here when it is one it allows, else its default. */
-    fun valuesOf(plugin: PluginSummary, chosen: Map<String, Map<String, JsonPrimitive>>?): Map<String, JsonPrimitive> =
-        plugin.settings.associate { setting -> setting.id to valueOf(setting, chosen?.get(plugin.id)?.get(setting.id)) }
 
     private fun valueOf(setting: PluginSettingSummary, chosen: JsonPrimitive?): JsonPrimitive = when {
         chosen == null -> setting.default
@@ -77,23 +73,20 @@ internal object DevicePluginSettings {
         setting.type == "select" && chosen.isString && setting.options.any { it.id == chosen.content } -> chosen
         else -> setting.default
     }
-
-    private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-
-    private fun read(context: Context): Map<String, Map<String, JsonPrimitive>> =
-        runCatching {
-            PenmossJson.parseToJsonElement(prefs(context).getString(KEY, null) ?: "{}").jsonObject.mapValues { (_, values) ->
-                values.jsonObject.mapNotNull { (id, value) -> (value as? JsonPrimitive)?.let { id to it } }.toMap()
-            }
-        }.getOrDefault(emptyMap())
 }
 
-/** A plugin's own settings, under it while it's on (API 2): a switch, or a choice of options. */
+/** Chooses one of [plugin]'s settings in [graph]'s notebook; the plugin reads it when it next answers. */
+internal fun choosePluginSetting(graph: NotebookGraph, plugin: PluginSummary, settingId: String, value: JsonPrimitive) {
+    val settings = graph.settings.value.settings.values
+    val next = NotebookPluginSettings.withValue(plugin, settings, settingId, value)
+    if (next != settings[NotebookPluginSettings.key(plugin.id)]) graph.changeSetting(NotebookPluginSettings.key(plugin.id), next)
+}
+
+/** A plugin's own settings, under it while it's on (API 2): a switch, or a choice of options, the notebook's. */
 @Composable
-internal fun PluginSettingRows(plugin: PluginSummary) {
-    val context = LocalContext.current
-    val chosen by DevicePluginSettings.flow(context).collectAsState()
-    val values = DevicePluginSettings.valuesOf(plugin, chosen)
+internal fun PluginSettingRows(graph: NotebookGraph, plugin: PluginSummary) {
+    val settings by graph.settings.collectAsStateWithLifecycle()
+    val values = NotebookPluginSettings.valuesOf(plugin, settings.settings.values)
     for (setting in plugin.settings) {
         val value = values[setting.id] ?: setting.default
         val tag = "pluginSetting-${plugin.id}-${setting.id}"
@@ -107,7 +100,7 @@ internal fun PluginSettingRows(plugin: PluginSummary) {
                 modifier = row.toggleable(
                     value = on,
                     role = Role.Switch,
-                    onValueChange = trackedToggle("settings.plugins.setting") { DevicePluginSettings.set(context, plugin.id, setting.id, JsonPrimitive(it)) },
+                    onValueChange = trackedToggle("settings.plugins.setting") { choosePluginSetting(graph, plugin, setting.id, JsonPrimitive(it)) },
                 ),
             )
         } else {
@@ -126,7 +119,7 @@ internal fun PluginSettingRows(plugin: PluginSummary) {
                             leadingIcon = { RadioButton(selected = option.id == current?.id, onClick = null) },
                             onClick = trackedClick("settings.plugins.setting") {
                                 open = false
-                                DevicePluginSettings.set(context, plugin.id, setting.id, JsonPrimitive(option.id))
+                                choosePluginSetting(graph, plugin, setting.id, JsonPrimitive(option.id))
                             },
                             modifier = Modifier.testTag("$tag-${option.id}"),
                         )

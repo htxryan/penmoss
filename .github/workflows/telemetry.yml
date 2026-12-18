@@ -1,0 +1,87 @@
+# Usage analytics' ingest Worker at t.penmoss.app (PEN-137). It drops every event name its
+# catalogue lacks, so it has to be live before an app that records a new one: every push to main
+# that changes the Worker or the catalogue it bundles (@penmoss/core's analytics) applies D1's
+# migrations and deploys it (Ryan's answer, 18 Dec 2026: "automatically deployed through CD by gh
+# actions"), minutes before the Alpha builds of the same commit are out. A dispatch deploys the
+# chosen branch. `task telemetry:deploy` from a Mac still works by hand.
+name: Telemetry
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/telemetry/**'
+      # The catalogue and the checks the Worker bundles.
+      - 'packages/core/**'
+      - 'pnpm-lock.yaml'
+      - 'taskfiles/telemetry.yml'
+      - '.github/workflows/telemetry.yml'
+      - '.github/actions/setup/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time, in order; a newer push waits for the one running.
+concurrency:
+  group: telemetry-deploy
+  cancel-in-progress: false
+
+env:
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+
+jobs:
+  deploy:
+    name: Deploy t.penmoss.app
+    # A1235: a hosted runner. The token is penmoss.app's (site.yml, relay.yml): an environment
+    # secret limited to main and v* tags, and this workflow never runs on a pull request, so no
+    # fork's code ever sees it. Besides Workers Scripts and penmoss.app's Workers Routes it needs
+    # D1: Edit, for the migrations (docs/ci.md, "Deploying usage analytics").
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: site-deploy
+    permissions:
+      contents: read
+    steps:
+      - name: Without the token, warn and stop
+        id: token
+        env:
+          TOKEN: ${{ secrets.PENMOSS_SITE_CLOUDFLARE_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::warning::PENMOSS_SITE_CLOUDFLARE_TOKEN is not set in the site-deploy environment: t.penmoss.app was not deployed (docs/ci.md, Deploying usage analytics)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.token.outputs.ready == 'true'
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+        if: steps.token.outputs.ready == 'true'
+
+      - name: Apply D1's migrations and deploy the Worker (task telemetry:deploy)
+        if: steps.token.outputs.ready == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.PENMOSS_SITE_CLOUDFLARE_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 6e32c58c0c71b7228ddca35c4c466b6c
+        run: task telemetry:deploy
+
+      - name: The Worker answers at t.penmoss.app
+        if: steps.token.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          # Any answer but a network failure: it serves POST /v1/batch and /v1/forget, nothing else.
+          for _ in 1 2 3 4 5 6; do
+            code="$(curl -s -o /dev/null -w '%{http_code}' https://t.penmoss.app/ || true)"
+            if [ "$code" != "000" ] && [ "${code:0:1}" != "5" ]; then
+              echo "t.penmoss.app answers ($code)"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::t.penmoss.app doesn't answer after the deploy."
+          exit 1

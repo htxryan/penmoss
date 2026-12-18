@@ -123,7 +123,7 @@ test('a page shows in the sidebar with its icon, is found by search, and opens w
   expect(errors).toEqual([]);
 });
 
-test('Settings → Plugins lists Pages, a notebook plugin off until turned on, and one that can’t load', async ({
+test('Settings → Plugins lists Pages on, the plugins shipped since off, a notebook plugin off until turned on, and one that can’t load', async ({
   page,
 }) => {
   const errors = collectErrors(page);
@@ -132,7 +132,12 @@ test('Settings → Plugins lists Pages, a notebook plugin off until turned on, a
   const settings = page.getByTestId('plugins-settings');
   const pages = settings.getByTestId('plugin-row-app.penmoss.pages');
   const timeline = settings.getByTestId('plugin-row-com.example.timeline');
+  // Pages kept on from before every plugin began off; the ones shipped since start off.
   await expect(pages.getByTestId('plugin-switch')).toBeChecked();
+  for (const id of ['app.penmoss.dates', 'app.penmoss.icons', 'app.penmoss.tables'])
+    await expect(
+      settings.getByTestId(`plugin-row-${id}`).getByTestId('plugin-switch'),
+    ).not.toBeChecked();
   // A built-in plugin says only what it is (PEN-340).
   await expect(pages).toContainText('Small web apps in your notebook, made with your agents.');
   await expect(pages).not.toContainText('Comes with Penmoss');

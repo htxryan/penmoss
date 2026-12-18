@@ -1,6 +1,7 @@
 /**
  * Helpers most specs share (web.md 4.3): the page's errors, a note's id from its URL, the note's
- * editor, and a new note made from the keyboard. A spec keeps its own only where it differs.
+ * editor, a new note made from the keyboard, and a plugin turned on or off. A spec keeps its own
+ * only where it differs.
  */
 import { expect, type Page } from '@playwright/test';
 import { NEW_NOTE } from '../keys';
@@ -49,4 +50,19 @@ export async function newNote(page: Page, title: string, text: string): Promise<
   await page.keyboard.type(text);
   await expect(page.getByTestId('note-view')).toHaveAttribute('data-ready', 'true');
   return ULID.exec(new URL(page.url()).pathname)![1]!;
+}
+
+/**
+ * Turns a plugin on (answering Turn On) or off in Settings → Plugins, and waits until its switch
+ * says so. Penmoss's own start off in a new notebook too (A1953).
+ */
+export async function setPlugin(page: Page, id: string, on: boolean): Promise<void> {
+  await page.goto('/settings/plugins');
+  const toggle = page.getByTestId(`plugin-row-${id}`).getByTestId('plugin-switch');
+  if ((await toggle.isChecked()) !== on) {
+    await toggle.click();
+    if (on) await page.getByRole('dialog').getByRole('button', { name: 'Turn On' }).click();
+  }
+  if (on) await expect(toggle).toBeChecked();
+  else await expect(toggle).not.toBeChecked();
 }
