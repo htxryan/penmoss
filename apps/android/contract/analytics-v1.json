@@ -856,7 +856,9 @@
       "wordCount",
       "headingBookmark",
       "quickAccessRename",
-      "graphFilters"
+      "graphFilters",
+      "graphTuning",
+      "saveSearch"
     ],
     "click": [
       "privacy.share.on",
@@ -2012,6 +2014,8 @@
       "note.info.key-cancel",
       "search.match-case",
       "search.save",
+      "search.save.confirm",
+      "search.save.cancel",
       "search.saved",
       "sidebar.quick-access.heading",
       "sidebar.quick-access.folder",
@@ -2029,6 +2033,15 @@
       "graph.attachments",
       "graph.colour-groups",
       "graph.colour-group.new",
+      "graph.tuning",
+      "graph.tuning.reset",
+      "graph.tuning.text-fade",
+      "graph.tuning.node-size",
+      "graph.tuning.link-thickness",
+      "graph.tuning.centre-force",
+      "graph.tuning.repel-force",
+      "graph.tuning.link-force",
+      "graph.tuning.link-distance",
       "graph.colour-group.query",
       "graph.colour-group.colour",
       "graph.colour-group.up",
@@ -2392,6 +2405,8 @@
       "headingBookmark",
       "quickAccessRename",
       "graphFilters",
+      "graphTuning",
+      "saveSearch",
       "settingsSearch"
     ],
     "tree": ["expand", "collapse", "open"]

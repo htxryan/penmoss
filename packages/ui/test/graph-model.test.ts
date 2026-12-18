@@ -169,6 +169,7 @@ describe('the graph’s search filter, colour groups and extra nodes (PEN-379)',
       folder: null,
       orphans: false,
       colourGroups: [{ query: 'path:Work', colour: 10 }, { query: 3 }, 'x'],
+      tuning: { repelForce: 2.5, linkDistance: 99, nodeSize: 'big' },
     });
     expect(read).toMatchObject({
       query: 'tag:garden',
@@ -176,6 +177,8 @@ describe('the graph’s search filter, colour groups and extra nodes (PEN-379)',
       orphans: false,
       unresolved: false,
       colourGroups: [{ query: 'path:Work', colour: 2 }],
+      // The sliders (PEN-379): each within its range, anything else at its default.
+      tuning: { repelForce: 2.5, linkDistance: 3, nodeSize: 1, textFade: 1 },
     });
     expect(graphFiltersOf(read, new Set(['a'])).groups).toEqual(new Set([null]));
     expect(graphFiltersOf(read, new Set(['a'])).ids).toEqual(new Set(['a']));

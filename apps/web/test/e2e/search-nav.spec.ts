@@ -108,6 +108,19 @@ test('search operators, Match Case, aliases and a saved search in Quick Access',
   await input(page).fill('path:Projects/Work');
   await expect.poll(() => resultIds(page)).toEqual([seed]);
   await overlay(page).getByTestId('search-save').click();
+  // Escape puts the name away, not Search.
+  await expect(overlay(page).getByTestId('search-name-field')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(overlay(page).getByTestId('search-name')).toBeHidden();
+  await expect(overlay(page)).toBeVisible();
+  await overlay(page).getByTestId('search-save').click();
+  // It asks for a name, the query its placeholder: Save with nothing typed keeps the query.
+  await expect(overlay(page).getByTestId('search-name-field')).toBeFocused();
+  await expect(overlay(page).getByTestId('search-name-field')).toHaveAttribute(
+    'placeholder',
+    'path:Projects/Work',
+  );
+  await overlay(page).getByTestId('search-name-save').click();
   await expect(overlay(page).getByTestId('search-save-notice')).toHaveText(
     'Saved to Quick Access.',
   );
@@ -308,6 +321,19 @@ test('the graph filters by a search, shows unresolved links and attachments, and
   await expect(page.getByTestId('graph-legend')).toContainText('Mars');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/graph-colour-groups.png` });
 
+  // Display and Forces (Ryan's "add the sliders"): the layout runs again with the new forces.
+  await page.getByTestId('graph-tuning').click();
+  await expect(page.getByTestId('graph-tuning-reset')).toBeDisabled();
+  await page.getByTestId('graph-slider-linkDistance').fill('2.5');
+  await page.getByTestId('graph-slider-linkThickness').fill('2');
+  await expect(page.getByTestId('graph-slider-linkDistance')).toHaveAttribute(
+    'aria-valuetext',
+    '250%',
+  );
+  await expect(page.getByTestId('graph-tuning-reset')).toBeEnabled();
+  await expect.poll(async () => (await graphOf(page)).settled, { timeout: 30_000 }).toBe(true);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/graph-display-and-forces.png` });
+
   // Kept by the notebook (`graph.view`), so every device shows its graph alike.
   const keptView = async (): Promise<unknown> => {
     const stored = await storedSetting(page, 'graph.view');
@@ -317,10 +343,21 @@ test('the graph filters by a search, shows unresolved links and attachments, and
     unresolved: true,
     attachments: true,
     colourGroups: [{ query: 'Mars', colour: 1 }],
+    tuning: { linkDistance: 2.5, linkThickness: 2, repelForce: 1 },
   });
   await page.reload();
   await expect(page.getByTestId('graph-unresolved')).toBeChecked();
   await expect(page.getByTestId('graph-attachments')).toBeChecked();
   await expect.poll(() => colourOf(page, mars!)).toBe(1);
+  await page.getByTestId('graph-tuning').click();
+  await expect(page.getByTestId('graph-slider-linkDistance')).toHaveValue('2.5');
+  // Restore Defaults puts every slider back at 1, and keeps the rest.
+  await page.getByTestId('graph-tuning-reset').click();
+  await expect(page.getByTestId('graph-slider-linkDistance')).toHaveValue('1');
+  await expect(page.getByTestId('graph-tuning-reset')).toBeDisabled();
+  await expect.poll(keptView).toMatchObject({
+    colourGroups: [{ query: 'Mars', colour: 1 }],
+    tuning: { linkDistance: 1, linkThickness: 1 },
+  });
   expect(errors).toEqual([]);
 });

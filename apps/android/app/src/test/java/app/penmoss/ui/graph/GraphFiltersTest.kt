@@ -49,6 +49,26 @@ class GraphFiltersTest {
     }
 
     @Test
+    fun keepsTheDisplayAndForcesSlidersWithinTheirRanges() {
+        // Ryan's "add the sliders" (S2): kept with the filters, each held to its range.
+        val tuned = GraphFilters().tuned("repelForce", 2.5).tuned("nodeSize", 9.0).tuned("nowhere", 2.0)
+        assertEquals(2.5, tuned.tuning["repelForce"]!!, 0.0)
+        assertEquals(2.0, tuned.tuning["nodeSize"]!!, 0.0)
+        assertFalse("nowhere" in tuned.tuning)
+        assertEquals(tuned, GraphFilters.of(tuned.toJson()))
+        assertEquals(tuned.tuning, GraphFilters.view(tuned, null).tuning)
+        // Moved, it is kept; back at 1, nothing is.
+        assertFalse(tuned.toSetting(null) == null)
+        assertNull(tuned.copy(tuning = GraphFilters.DEFAULT_TUNING).toSetting(null))
+        // The web's, with a value out of range and one unreadable.
+        val web = """{"tuning":{"linkThickness":0.5,"centreForce":40,"textFade":"lots"}}"""
+        val read = GraphFilters.of(web).tuning
+        assertEquals(0.5, read["linkThickness"]!!, 0.0)
+        assertEquals(3.0, read["centreForce"]!!, 0.0)
+        assertEquals(1.0, read["textFade"]!!, 0.0)
+    }
+
+    @Test
     fun newGroupsTakeTheFirstFreeColourAndMove() {
         val two = GraphFilters().withNewGroup().withNewGroup()
         assertEquals(listOf(0, 1), two.colourGroups.map { it.colour })
