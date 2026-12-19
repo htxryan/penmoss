@@ -151,6 +151,21 @@ describe('ci.yml', () => {
     assert.equal(ci.match(/sh \.github\/scripts\/system-deps\.sh /g)?.length, 1);
   });
 
+  it('fails the suite step when any of its commands fails, not only the last (PEN-402)', () => {
+    const action = readFileSync(
+      path.join(here, '..', 'actions', 'browser-suite', 'action.yml'),
+      'utf8',
+    );
+    const line = action.match(/^\s*run: (timeout "\$\{MINUTES\}m" bash .*)$/m)?.[1];
+    assert.ok(line, "the suite step's command");
+    const status = (run) =>
+      spawnSync('bash', ['-c', line], { env: { ...process.env, MINUTES: '1', RUN: run } }).status;
+    // The browser app job's shape: two suites, each behind an `if`, the first failing.
+    assert.notEqual(status('if true; then false; fi\nif false; then true; fi'), 0);
+    assert.notEqual(status('false | true'), 0);
+    assert.equal(status('if false; then false; fi\ntrue'), 0);
+  });
+
   it("caches the Electron job's tool packages, and fetches Electron before checking its libraries", () => {
     const desktop = ci.slice(ci.indexOf('\n  desktop-shard:'), ci.indexOf('\n  desktop:'));
     const cache = desktop.indexOf('path: ~/.cache/penmoss-ci/debs');

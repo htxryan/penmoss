@@ -46,6 +46,9 @@ export default defineConfig({
   outputDir: `../../test-results/${proof ? 'proof' : 'e2e'}-${port}`,
   forbidOnly: isCI,
   retries: isCI ? 1 : 0,
+  // A test that passes only on its retry fails the run (PEN-402): the retry keeps its trace, and
+  // the flake gets fixed, not hidden.
+  failOnFlakyTests: isCI,
   // One dashboard on one port: the tests share it, one at a time.
   workers: 1,
   reporter: proof

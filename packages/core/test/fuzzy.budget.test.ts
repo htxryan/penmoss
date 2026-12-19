@@ -1,6 +1,7 @@
 // A wall-clock budget (A1244): `task budgets` runs it, never
 // `task check`. That the matcher folds each title only once is a unit test (fuzzy.test.ts).
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'vitest';
+import { budget } from '../../../scripts/budget.mjs';
 import { FuzzyMatcher } from '../src/fuzzy';
 
 describe('a fuzzy matcher (`[[` completion over a large workspace)', () => {
@@ -28,6 +29,6 @@ describe('a fuzzy matcher (`[[` completion over a large workspace)', () => {
     const started = performance.now();
     for (const query of queries) matcher.filter(titles, query, text, 8);
     const perKeystroke = (performance.now() - started) / queries.length;
-    expect(perKeystroke).toBeLessThan(16);
+    budget('core: fuzzy match over 5,000 notes, a keystroke', perKeystroke, 16);
   });
 });

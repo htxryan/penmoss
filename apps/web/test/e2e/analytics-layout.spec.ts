@@ -94,10 +94,11 @@ test('the main window records its layout as it starts and after each change', as
   const collapse = await expectLayout(page, () => page.getByTestId('toggle-sidebar').click(), {
     sidebar: 'rail',
   });
-  expect(collapse.map((event) => `${event.kind} ${event.name}`)).toEqual([
-    'command app.toggleSidebar',
-    'app layout',
-  ]);
+  // The note's own events left out: its cursor from opening settles up to a second later (the
+  // editor's SettleGate) and can land in this window on a slow runner (PEN-402).
+  expect(
+    collapse.filter((event) => event.kind !== 'note').map((event) => `${event.kind} ${event.name}`),
+  ).toEqual(['command app.toggleSidebar', 'app layout']);
   expect((await layouts(page)).slice(-1)[0]!.props).not.toHaveProperty('sidebarWidth');
   await expectLayout(page, () => page.getByTestId('toggle-sidebar').click(), {
     sidebar: 'shown',

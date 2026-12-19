@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'vitest';
+import { budget } from '../../../scripts/budget.mjs';
 import { parseMarkdown } from '../src/markdown/parse';
 import { serializeMarkdown } from '../src/markdown/serialize';
 import { forgetEscapedText } from '../src/markdown/text-escaping';
@@ -54,11 +55,22 @@ describe('a long note written version after version', () => {
       return performance.now() - start;
     });
 
-    console.log(
-      `Markdown of ${VERSIONS} versions: cold ${median(cold).toFixed(1)} ms, kept ${median(warm).toFixed(1)} ms a version`,
+    const coldMedian = budget(
+      `core: Markdown of ${VERSIONS} versions, cold, a version`,
+      median(cold),
+      null,
     );
-    expect(median(warm)).toBeLessThan(median(cold) * 0.85);
-    expect(warm.reduce((sum, ms) => sum + ms, 0)).toBeLessThan(1500);
+    // Kept is the point: at least 15% under cold.
+    budget(
+      `core: Markdown of ${VERSIONS} versions, kept, a version`,
+      median(warm),
+      coldMedian * 0.85,
+    );
+    budget(
+      `core: Markdown of ${VERSIONS} versions, kept, all`,
+      warm.reduce((sum, ms) => sum + ms, 0),
+      1500,
+    );
   }, 120_000);
 });
 
@@ -95,9 +107,12 @@ describe('many notes of new text written one after another', () => {
     // Only the notes written once the cache was full.
     const full = turning.slice(NOTES / 2);
 
-    console.log(
-      `Markdown of a note of new text: empty cache ${median(empty).toFixed(2)} ms, full ${median(full).toFixed(2)} ms`,
+    const emptyCache = budget(
+      'core: Markdown of new text, empty cache, median',
+      median(empty),
+      null,
     );
-    expect(median(full)).toBeLessThan(median(empty) * 1.5);
+    // A full cache costs under half as much again as an empty one.
+    budget('core: Markdown of new text, full cache, median', median(full), emptyCache * 1.5);
   }, 120_000);
 });
