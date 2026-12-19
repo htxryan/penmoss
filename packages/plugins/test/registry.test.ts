@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { PluginRegistry } from '../src/registry';
-import { SHIPPED, PAGES_ID, EXCALIDRAW_ID } from '../src/shipped';
+import { SHIPPED, PAGES_ID, EXCALIDRAW_ID, MAPS_ID } from '../src/shipped';
 import {
   forget,
   frameGrant,
+  keepOnceOn,
   missingGrants,
   parseStates,
   pluginStatus,
@@ -39,11 +40,41 @@ const timeline = {
 const source = (json: unknown, folder = 'timeline') => ({ folder, manifest: JSON.stringify(json) });
 
 describe('the plugin registry', () => {
-  it('has Pages on by default, and a notebook plugin off until turned on', () => {
+  it('has every plugin off until turned on, shipped ones too', () => {
     const registry = new PluginRegistry(SHIPPED, [source(timeline)], {});
-    expect(registry.get(PAGES_ID)?.status).toBe('on');
-    expect(registry.get('com.example.timeline')?.status).toBe('off');
-    expect(registry.creatable().map((c) => c.key)).toEqual(['app.penmoss.pages/page']);
+    expect(registry.plugins.map((plugin) => plugin.status)).toEqual(
+      registry.plugins.map(() => 'off'),
+    );
+    expect(registry.creatable()).toEqual([]);
+    const pagesOn = new PluginRegistry(SHIPPED, [], turnOn({}, registry.get(PAGES_ID)!.manifest));
+    expect(pagesOn.get(PAGES_ID)?.status).toBe('on');
+    expect(pagesOn.creatable().map((c) => c.key)).toEqual(['app.penmoss.pages/page']);
+  });
+
+  it('keeps Pages, Excalidraw and the app’s own features on where a device had them before plugins began off', () => {
+    const kept = keepOnceOn({}, SHIPPED);
+    const features = [
+      'app.penmoss.mermaid',
+      'app.penmoss.token-count',
+      'app.penmoss.line-symbols',
+      'app.penmoss.dad-jokes',
+      'app.penmoss.hover-previews',
+      'app.penmoss.workspaces',
+      'app.penmoss.homepage',
+      'app.penmoss.footnotes-tab',
+      'app.penmoss.note-keys',
+    ];
+    expect(Object.keys(kept).sort()).toEqual([EXCALIDRAW_ID, PAGES_ID, ...features].sort());
+    const registry = new PluginRegistry(SHIPPED, [], kept);
+    expect(registry.on().map((plugin) => plugin.id)).toEqual([
+      PAGES_ID,
+      EXCALIDRAW_ID,
+      ...features,
+    ]);
+    // One turned off stays off; the rest are left alone.
+    const off = turnOff({}, PAGES_ID);
+    expect(keepOnceOn(off, SHIPPED)[PAGES_ID]?.on).toBe(false);
+    expect(keepOnceOn(kept, SHIPPED)).toBe(kept);
   });
 
   it('turns a plugin on with what it asks, and pauses it when it asks for more', () => {
@@ -85,10 +116,11 @@ describe('the plugin registry', () => {
   });
 
   it('offers commands with when respected', () => {
-    const states = turnOn(
-      {},
-      { id: timeline.id, permissions: ['bases'], network: ['api.example.com'] },
-    );
+    const states = turnOn(keepOnceOn({}, SHIPPED), {
+      id: timeline.id,
+      permissions: ['bases'],
+      network: ['api.example.com'],
+    });
     const registry = new PluginRegistry(SHIPPED, [source(timeline)], states);
     expect(registry.commands().map((c) => c.command.id)).toEqual(['about']);
     expect(registry.commands('com.example.timeline/timeline').map((c) => c.command.id)).toEqual([
@@ -112,7 +144,7 @@ describe('the plugin registry', () => {
       ],
       {},
     );
-    expect(registry.plugins.map((p) => p.id)).toEqual([PAGES_ID, EXCALIDRAW_ID]);
+    expect(registry.plugins.map((p) => p.id)).toEqual(SHIPPED.map((m) => m.id));
     expect(registry.broken.map((b) => [b.folder, b.problems[0]!.field])).toEqual([
       ['bad-json', 'penmoss-plugin.json'],
       ['bad-version', 'version'],
@@ -138,7 +170,11 @@ describe('describeRegistry', () => {
   it('gives Android the plugins with the web’s words', async () => {
     const { describeRegistry } = await import('../src/describe');
     const summary = describeRegistry(
-      new PluginRegistry(SHIPPED, [source(timeline), { folder: 'x', manifest: null }], {}),
+      new PluginRegistry(
+        SHIPPED,
+        [source(timeline), { folder: 'x', manifest: null }],
+        keepOnceOn({}, SHIPPED),
+      ),
     );
     expect(summary.plugins.map((p) => [p.id, p.status, p.adds, p.asks])).toEqual([
       [
@@ -147,8 +183,28 @@ describe('describeRegistry', () => {
         'Page items, 1 command, 1 agent tool',
         ['Read and Add Comments', 'Show Content of Its Own'],
       ],
-      // Drawings, shipped and on, asking for nothing (PEN-296 T11).
+      // Drawings, kept on from before plugins began off, asking for nothing (PEN-296 T11).
       [EXCALIDRAW_ID, 'on', 'Excalidraw Diagram blocks', []],
+      // Maps (PEN-376): a layout for bases, reading the view's rows and OpenFreeMap's tiles; off
+      // until turned on, as every shipped plugin since.
+      [MAPS_ID, 'off', 'Map layout for bases', ['Read Your Bases', 'Reach tiles.openfreemap.org']],
+      // The features Obsidian gets from community plugins (PEN-367, PEN-371, PEN-364, PEN-361).
+      ['app.penmoss.dates', 'off', 'Dates suggestions, 3 editor actions', []],
+      ['app.penmoss.icons', 'off', 'Icons on notes, folders and tags', []],
+      ['app.penmoss.tables', 'off', '3 editor actions', []],
+      ['app.penmoss.outliner', 'off', '4 editor actions', []],
+      // Templater (PEN-363): template fields.
+      ['app.penmoss.templater', 'off', 'Template fields', []],
+      // The app's own features a person may turn off (PEN-389), kept on as they were.
+      ['app.penmoss.mermaid', 'on', 'Mermaid Diagrams', []],
+      ['app.penmoss.token-count', 'on', 'Token Count in a note’s facts', []],
+      ['app.penmoss.line-symbols', 'on', 'Line Symbols', []],
+      ['app.penmoss.dad-jokes', 'on', 'Dad Jokes', []],
+      ['app.penmoss.hover-previews', 'on', 'Hover Previews', []],
+      ['app.penmoss.workspaces', 'on', 'Saved Workspaces', []],
+      ['app.penmoss.homepage', 'on', 'Homepage', []],
+      ['app.penmoss.footnotes-tab', 'on', 'Footnotes Tab', []],
+      ['app.penmoss.note-keys', 'on', 'Note Keys', []],
       [
         'com.example.timeline',
         'off',
@@ -215,8 +271,9 @@ describe('frameGrant (PEN-296 T3)', () => {
     network: ['api.example.com'],
   };
 
-  it('gives a shipped plugin what it asks until it is turned off', () => {
-    expect(frameGrant(pages, true, {})).toEqual({
+  it('gives a shipped plugin what it asks once on, until it is turned off', () => {
+    expect(frameGrant(pages, true, {})).toBeNull();
+    expect(frameGrant(pages, true, turnOn({}, pages))).toEqual({
       permissions: pages.permissions,
       network: pages.network,
     });

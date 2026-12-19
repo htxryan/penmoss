@@ -12,9 +12,19 @@ import { isLocalSetting } from '../src/settings';
 
 describe('Display settings (T42, A576)', () => {
   it('names a setting for each shortcut that may be hidden, never Search', () => {
-    expect(SIDEBAR_ITEMS).toEqual(['tags', 'today', 'thisWeek', 'graph', 'commands']);
+    expect(SIDEBAR_ITEMS).toEqual([
+      'tags',
+      'properties',
+      'tasks',
+      'today',
+      'thisWeek',
+      'graph',
+      'commands',
+    ]);
     expect(DISPLAY_SETTING_KEYS).toEqual([
       'sidebar.tags',
+      'sidebar.properties',
+      'sidebar.tasks',
       'sidebar.today',
       'sidebar.thisWeek',
       'sidebar.graph',

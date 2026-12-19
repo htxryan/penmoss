@@ -1,7 +1,7 @@
 /**
  * The editor host's editing (PEN-186, split from `host.ts`): the native formatting bar and its
  * state, links and symbols, Copy as and paste as plain text, the Markdown source, the + sheet and
- * the Block menu, Delete block's Undo and the toggles kept per note.
+ * the Block menu, Delete block's Undo, the toggles kept per note, and Find and Replace.
  */
 import {
   availableBlockItems,
@@ -24,6 +24,8 @@ import {
   type NativeClipboardPayload,
 } from '@penmoss/editor';
 import { noteSourceMarkdown } from '@penmoss/model/note-fields';
+import { PageComposer } from './host-composer';
+import { PageFind } from './host-find';
 import type { LinkResolver } from '@penmoss/core';
 import type { Editor } from '@tiptap/core';
 import {
@@ -56,6 +58,28 @@ import {
 import { HostServices } from './host-services';
 
 export abstract class HostEditing extends HostServices {
+  /** Find and Replace in the open note (PEN-360, ED18). */
+  protected readonly finder = new PageFind(
+    () => this.current,
+    () => this.elements.root.querySelector<HTMLElement>('.note-source pre'),
+    (message) => this.post(message),
+  );
+
+  /** Templates and Note Composer in the open note (PEN-363, PEN-373). */
+  protected readonly composer = new PageComposer({
+    current: () => this.current,
+    editable: (noteId) => this.editableEditor(noteId),
+    post: (message) => this.post(message),
+    notice: (noteId, message) => this.notice(noteId, message),
+    links: () => this.linkResolver(),
+    notes: () => this.notes,
+    templatePlugins: () => this.editorPlugins.templatePlugins(),
+    timeZone: () => this.editorPlugins.timeZone(),
+    now: () => this.now(),
+    createNote: (from, title) => this.createNote(from, title),
+    known: (entry) => this.setDirectory([entry, ...this.notes]),
+  });
+
   protected editableEditor(noteId: string): Editor | null {
     const editor = this.current?.noteId === noteId ? this.current.collab?.editor : null;
     return editor && !editor.isDestroyed && editor.isEditable ? editor : null;
@@ -64,8 +88,19 @@ export abstract class HostEditing extends HostServices {
   /** A button of the native formatting bar (A301). */
   protected format(command: FormatCommand, href: string | undefined): void {
     const open = this.current;
+    // Folding changes only what this phone shows, so it works in a note that can't be edited too.
+    const shown = open?.collab?.editor;
+    if ((command === 'foldAll' || command === 'unfoldAll') && shown && !shown.isDestroyed) {
+      EDITOR_COMMANDS.find((each) => each.id === SHARED_COMMANDS[command])?.run({ editor: shown });
+      return;
+    }
     const editor = open ? this.editableEditor(open.noteId) : null;
     if (!editor) return;
+    // The selection menu's Hidden Comment (PEN-366): on what was selected as the menu showed.
+    if (command === 'hiddenComment') {
+      const captured = open ? this.take(open.noteId) : null;
+      if (captured?.kind === 'body') this.restore(editor, captured.bookmark);
+    }
     const shared = SHARED_COMMANDS[command];
     if (shared) {
       EDITOR_COMMANDS.find((each) => each.id === shared)?.run({ editor });
@@ -174,6 +209,7 @@ export abstract class HostEditing extends HostServices {
       inTitle: this.elements.root.ownerDocument.activeElement === this.elements.title,
       symbols: [...bar.symbols],
       canSymbol: bar.canSymbol,
+      actions: this.editorPlugins.offered(editor),
     };
     const text = JSON.stringify(current);
     if (text === this.lastState) return;
@@ -468,6 +504,22 @@ export abstract class HostEditing extends HostServices {
     if (!turnInto(editor, item)) this.notice(noteId, 'That block cannot be turned into this');
     editor.commands.scrollIntoView();
     this.scheduleState();
+  }
+
+  /** A plugin's editor action from the Block menu (PEN-367), as one undo step. */
+  protected pluginAction(noteId: string, pluginId: string, actionId: string): void {
+    const open = this.current;
+    const editor = open && !open.sourceOff ? this.editableEditor(noteId) : null;
+    if (!editor) return;
+    if (!editor.view.hasFocus()) editor.view.focus();
+    if (hasPendingUpdates(editor.state)) {
+      this.notice(noteId, WAIT_FOR_SYNC);
+      return;
+    }
+    void this.editorPlugins.run(editor, pluginId, actionId).then(() => {
+      if (!editor.isDestroyed) editor.commands.scrollIntoView();
+      this.scheduleState();
+    });
   }
 
   /** One of the Block menu's actions, by the shared editor command of its name (ED5). */

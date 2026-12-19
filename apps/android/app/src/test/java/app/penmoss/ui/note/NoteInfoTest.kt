@@ -113,6 +113,13 @@ class NoteInfoTest {
         // The sync icon's words, and the web's status-bar counts (no reading time under a minute).
         assertEquals("Waiting to Upload", counted[3].value)
         assertEquals("1 word · 5 characters", counted[4].value)
+        // A plugin's note facts (Token Count's, PEN-389) follow Length, each under its own label.
+        val tokens = infoRows(
+            emptyList(), info, NOW, NOW,
+            counts = NoteCounts(1, 5, 0, null, listOf(app.penmoss.engine.bridge.NoteFieldValue("Token Count", "2"))),
+        )
+        assertEquals(InfoRow("Token Count", "2"), tokens.last())
+        assertEquals(counted.size + 1, tokens.size)
         // A date the phone cannot read is shown as written; before the page says, an ellipsis.
         assertEquals("yesterday-ish", createdLabel("yesterday-ish", NOW))
         assertEquals("…", infoRows(emptyList(), null, null, NOW)[1].value)

@@ -137,7 +137,7 @@ test('notes open in the tab on screen or in new tabs, and the keys switch betwee
   await expect(openTab.getByTestId('menu-click-hint')).toHaveText(/^(⌘|Ctrl)-Click$/);
   await expect(openWindow.getByTestId('menu-click-hint')).toHaveText(/^(⌥|Alt)-Click$/);
   await expect(openWindow).toHaveAccessibleName('Open in New Window');
-  expect((await menuLayout(rowMenu)).slice(0, 11)).toEqual([
+  expect((await menuLayout(rowMenu)).slice(0, 12)).toEqual([
     'note-open-tab',
     'note-open-window',
     '—',
@@ -148,7 +148,9 @@ test('notes open in the tab on screen or in new tabs, and the keys switch betwee
     '—',
     'note-menu-rename',
     'note-menu-duplicate',
+    // No Set Icon…: Icons, like every plugin, is off until it's turned on (A1953).
     'Move to Folder…',
+    '—',
   ]);
   await page.waitForTimeout(2_000);
   await openTab.click();
@@ -563,18 +565,21 @@ test('New Tab asks which note, and makes no tab when cancelled', async ({ page, 
   const next = await context.newPage();
   await next.addInitScript(() => {
     const key = 'penmoss.tabs.main';
-    const saved = JSON.parse(localStorage.getItem(key) ?? '{}') as {
-      tabs?: { id: string }[];
-      active?: string;
+    type Pane = { tabs?: { id: string }[]; active?: string };
+    const saved = JSON.parse(localStorage.getItem(key) ?? '{}') as Pane & {
+      focused?: string;
+      groups?: Record<string, Pane>;
     };
-    if (!saved.tabs || saved.tabs.some((item) => item.id === 'home')) return;
-    saved.tabs.splice(1, 0, {
+    // Version 2 (PEN-368) keeps each pane's tabs under groups; the focused pane takes the Home tab.
+    const pane = saved.groups ? saved.groups[saved.focused ?? ''] : saved;
+    if (!pane?.tabs || pane.tabs.some((item) => item.id === 'home')) return;
+    pane.tabs.splice(1, 0, {
       id: 'home',
       pinned: false,
       index: 0,
       entries: [{ path: '/', scrollTop: 0 }],
     } as never);
-    saved.active = 'home';
+    pane.active = 'home';
     localStorage.setItem(key, JSON.stringify(saved));
     (window as { homeSeeded?: boolean }).homeSeeded = true;
   });
@@ -675,7 +680,8 @@ test('each tab keeps its own Back, scroll and panel, and a reload brings the tab
   await page.waitForTimeout(500);
   await page.reload();
   await expect(tabs(page)).toHaveCount(3, { timeout: 40_000 });
-  expect(await titles(page)).toEqual([BETA, GAMMA, `*${LONG}`]);
+  // The titles come in as the notebooks load after the reload.
+  await expect.poll(() => titles(page)).toEqual([BETA, GAMMA, `*${LONG}`]);
   await expect(tab(page, BETA)).toHaveAttribute('data-pinned', '');
   await shows(page, LONG);
   await expect

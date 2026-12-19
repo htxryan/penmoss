@@ -47,3 +47,43 @@ export function useStoredOpen(key: string): readonly [boolean, () => void] {
   const toggle = useCallback(() => setOpen(!current.read()), [current, setOpen]);
   return [open, toggle] as const;
 }
+
+const sets = new Map<string, DevicePref<ReadonlySet<string>>>();
+
+/**
+ * A set of ids remembered on this device under `key` (a JSON list): Quick Access's closed groups
+ * (PEN-370). The toggle adds an id or takes it out.
+ */
+export function useStoredSet(key: string): readonly [ReadonlySet<string>, (id: string) => void] {
+  let pref = sets.get(key);
+  if (!pref) {
+    pref = devicePref<ReadonlySet<string>>(key, {
+      parse: (stored) => {
+        try {
+          const parsed: unknown = JSON.parse(stored ?? '[]');
+          return new Set(
+            Array.isArray(parsed)
+              ? parsed.filter((id): id is string => typeof id === 'string')
+              : [],
+          );
+        } catch {
+          return new Set<string>();
+        }
+      },
+      serialise: (ids) => (ids.size > 0 ? JSON.stringify([...ids]) : null),
+    });
+    sets.set(key, pref);
+  }
+  const current = pref;
+  const [value, setValue] = useDevicePref(current);
+  const toggle = useCallback(
+    (id: string) => {
+      const next = new Set(current.read());
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      setValue(next);
+    },
+    [current, setValue],
+  );
+  return [value, toggle] as const;
+}

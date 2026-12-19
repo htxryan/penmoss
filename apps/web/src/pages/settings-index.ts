@@ -12,6 +12,7 @@ import {
   settingsPagesOn,
   type SettingsGroupId,
 } from '@penmoss/core/settings-pages';
+import type { PluginFeature } from '@penmoss/core/plugin-features';
 import type { IconName } from '@penmoss/ui/icons';
 import type { SettingsSection } from '../router';
 
@@ -66,6 +67,8 @@ export interface SettingEntry {
   readonly help?: string;
   /** Other names people use for it ("typeface", "text size"). */
   readonly aliases?: readonly string[];
+  /** The feature whose built-in plugin shows it (PEN-389): absent while that plugin is off. */
+  readonly feature?: PluginFeature;
 }
 
 /**
@@ -103,6 +106,7 @@ const sections = at('sidebar', 'Sections');
 const layout = at('note', 'Layout');
 const noteBar = at('note');
 const bases = at('note', 'Bases');
+const launch = at('note', 'Launch');
 const saves = at('quick-capture', 'Saves To');
 const captureMac = at('quick-capture', 'This Mac');
 const links = at('quick-capture', 'Links');
@@ -135,10 +139,6 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   text('Note Font', { aliases: ['typeface', 'editor font'] }),
   text('Note Font Size', { aliases: ['text size', 'font size', 'zoom', 'bigger', 'smaller'] }),
   text('Show Tooltips After', { aliases: ['tooltip', 'hover', 'delay'] }),
-  text('Dad Jokes', {
-    help: 'A joke in place of the heading when no note is open',
-    aliases: ['joke', 'jokes', 'welcome', 'empty window'],
-  }),
   macWindow('Compact Title Bar', {
     help: 'Reopens the windows; your notes are saved first',
     aliases: ['toolbar', 'window'],
@@ -146,6 +146,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   // Sidebar.
   shortcuts('Search', { help: 'Always shown' }),
   shortcuts('Tags'),
+  shortcuts('Tasks'),
   shortcuts('Today', { aliases: ['daily note', 'journal'] }),
   shortcuts('This Week', { aliases: ['weekly note'] }),
   shortcuts('Graph'),
@@ -162,6 +163,16 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   layout('Note Panel', {
     help: 'Backlinks, outline and metadata beside the note',
     aliases: ['backlinks', 'outline', 'info panel'],
+  }),
+  launch('On Launch', {
+    help: 'Last Session, Today’s Note, Homepage or New Note',
+    aliases: ['startup', 'start', 'open at launch', 'restore', 'session', 'default note'],
+    feature: 'homepage',
+  }),
+  launch('Homepage', {
+    help: 'The note On Launch and Go to Homepage open',
+    aliases: ['home page', 'start page', 'default note', 'startup note'],
+    feature: 'homepage',
   }),
   noteBar('Title Bar Buttons', {
     aliases: ['markdown source', 'copy', 'pin', 'new window', 'move to trash'],
@@ -190,6 +201,15 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   at('journal')('Time Zone', { aliases: ['timezone', 'today', 'date'] }),
   at('journal')('Daily Template', { aliases: ['template', 'placeholder', 'journal'] }),
   at('journal')('Weekly Template', { aliases: ['template', 'week'] }),
+  // Templates (PEN-363).
+  at('templates')('Templates Folder', {
+    help: 'The folder whose notes are templates',
+    aliases: ['template', 'templater', 'placeholder'],
+  }),
+  at('templates')('Folder Templates', {
+    help: 'The template a new note in a folder starts from',
+    aliases: ['template', 'folder template', 'new note'],
+  }),
   // Quick Capture.
   saves('Today’s Note'),
   saves('New Note in Inbox', { aliases: ['inbox'] }),
@@ -264,9 +284,29 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     ],
   }),
   // Plugins (PEN-296): Pages' row, in every notebook.
+  at('git-notebooks')('Relay URL', {
+    aliases: ['relay', 'open in browser', 'browser', 'app.penmoss.app', 'mcp.penmoss.app'],
+  }),
   at('plugins')('Pages', {
     help: 'Small web apps in your notebook, made with your agents',
     aliases: ['plugins', 'plug-ins', 'extensions', 'web app', 'artifact', 'page', 'turn off'],
+  }),
+  // The plugins that come with Penmoss (PEN-367, PEN-371, PEN-364, PEN-361), with their settings.
+  at('plugins')('Natural Language Dates', {
+    help: 'Type @ and a day to put that date in a note',
+    aliases: ['dates', 'today', 'tomorrow', 'insert dates as', 'date format', 'iso date'],
+  }),
+  at('plugins')('Icons', {
+    help: 'An icon of their own for notes, folders and tags',
+    aliases: ['icon', 'emoji', 'set icon'],
+  }),
+  at('plugins')('Advanced Tables', {
+    help: 'Sort a table by a column, and fill cells from formulas',
+    aliases: ['tables', 'sort', 'formulas', 'tblfm'],
+  }),
+  at('plugins')('Outliner', {
+    help: 'Move a list item with its children, and zoom into one',
+    aliases: ['outline', 'list', 'move item', 'zoom', 'hoist'],
   }),
   // Same Plugins in Every Notebook (PEN-338): this Mac's, shown with more than one notebook.
   at('plugins')('Same Plugins in Every Notebook', {
@@ -477,6 +517,7 @@ export function searchSettings(
     (page) => page.id,
   ),
   index: readonly SettingEntry[] = SETTINGS_INDEX,
+  featureOn: (feature: PluginFeature) => boolean = () => true,
 ): SettingMatch[] {
   const q = fold(query.trim().replace(/\s+/g, ' '));
   if (!q) return [];
@@ -485,6 +526,7 @@ export function searchSettings(
   const found: Array<{ match: SettingMatch; rank: number; order: number }> = [];
   index.forEach((entry, order) => {
     if (!shown.has(entry.section)) return;
+    if (entry.feature && !featureOn(entry.feature)) return;
     const page = pageLabel(entry.section);
     const label = fold(entry.label);
     const haystack = [label, entry.help, ...(entry.aliases ?? []), page, entry.group]

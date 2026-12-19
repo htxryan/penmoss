@@ -139,6 +139,31 @@ describe('embed view', () => {
     expect(collab.editor.getJSON()).toEqual(before);
   });
 
+  it('shows footnotes as their numbers, as the editor does, not as markdown (PEN-362)', async () => {
+    const notes = doc(
+      para(
+        text('Sun'),
+        { type: 'footnoteReference', attrs: { label: 'a' } },
+        text(' and rain'),
+        { type: 'inlineFootnote', attrs: { markdown: 'from the council' } },
+        text(' and wind'),
+        { type: 'footnoteReference', attrs: { label: '9' } },
+      ),
+      { type: 'footnoteDefinition', attrs: { label: 'a' }, content: [para(text('Full sun.'))] },
+    );
+    const fake = fakeLinks({ g: 'Garden' }, {}, { noteId: 'host', bodies: { g: notes } });
+    const collab = openEditor([embedOf('g', 'Garden')], { links: fake.services });
+    await settle();
+    const body = collab.editor.view.dom.querySelector('.pm-embed-body')!;
+    const refs = [...body.querySelectorAll<HTMLElement>('sup')];
+    expect(refs.map((sup) => sup.textContent)).toEqual(['1', '2', '[^9]']);
+    expect(refs[2]!.dataset['state']).toBe('missing');
+    expect(refs[1]!.title).toBe('from the council');
+    const definition = body.querySelector('.pm-footnote-def')!;
+    expect(definition.querySelector('.pm-footnote-number')!.textContent).toBe('1.');
+    expect(definition.querySelector('.pm-footnote-text')!.textContent).toBe('Full sun.');
+  });
+
   it('updates when the source note changes, and follows renames', async () => {
     const fake = fakeLinks({ g: 'Garden' }, {}, { noteId: 'host', bodies: { g: garden } });
     const collab = openEditor([embedOf('g', 'Garden', 'Harvest')], { links: fake.services });

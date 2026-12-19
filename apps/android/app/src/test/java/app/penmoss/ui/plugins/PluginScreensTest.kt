@@ -43,6 +43,7 @@ import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -112,8 +113,8 @@ class PluginScreensTest {
             return contract.copy(
                 plugins = contract.plugins.filter { it.folder == null || it.folder !in removed }.map { plugin ->
                     when {
-                        // Penmoss's own are on until turned off.
-                        plugin.shipped -> plugin.copy(status = if (on(plugin.id) == false) "off" else "on")
+                        // Every plugin is off until turned on, Penmoss's own too.
+                        plugin.shipped -> plugin.copy(status = if (on(plugin.id) == true) "on" else "off")
                         else -> {
                             val allowed = state[plugin.id]?.jsonObject?.get("network")?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
                             plugin.copy(
@@ -183,6 +184,11 @@ class PluginScreensTest {
     )
     private val graph = NotebookGraph(context, device, PenmossDatabase.inMemory(context), "local-test", "01JBN00000000000000000TEST", "Work", api)
 
+    // A notebook this phone had before plugins began off: Pages and Excalidraw on, the rest off.
+    init {
+        runBlocking { graph.store.settings.keepPluginStates(PluginsBeganOff.keepOnceOn("{}")) }
+    }
+
     @After
     fun close() {
         github.close()
@@ -198,8 +204,20 @@ class PluginScreensTest {
 
     @Test
     fun theEnginePagesAnswerDecodesAndEachKindHasAnIcon() {
-        assertEquals(listOf("app.penmoss.pages", "app.penmoss.excalidraw", "com.example.timeline"), contract.plugins.map { it.id })
-        assertEquals(listOf("on", "on", "paused"), contract.plugins.map { it.status })
+        val shipped = listOf("app.penmoss.pages", "app.penmoss.excalidraw", "app.penmoss.maps", "app.penmoss.dates", "app.penmoss.icons", "app.penmoss.tables", "app.penmoss.outliner", "app.penmoss.templater")
+        // The app's own features that became plugins (PEN-389).
+        val features = listOf("mermaid", "token-count", "line-symbols", "dad-jokes", "hover-previews", "workspaces", "homepage", "footnotes-tab", "note-keys").map { "app.penmoss.$it" }
+        assertEquals(shipped + features + "com.example.timeline", contract.plugins.map { it.id })
+        // Pages, Excalidraw and the features kept on from before plugins began off; the rest off until turned on.
+        assertEquals(listOf("on", "on") + shipped.drop(2).map { "off" } + features.map { "on" } + "paused", contract.plugins.map { it.status })
+        // Hover Previews and Saved Workspaces aren't the phone's; Dad Jokes and Homepage are the Primary Notebook's.
+        assertEquals(listOf("app.penmoss.hover-previews", "app.penmoss.workspaces"), contract.plugins.filter { it.notOnAndroid }.map { it.id })
+        assertEquals(
+            listOf("app.penmoss.dad-jokes", "app.penmoss.hover-previews", "app.penmoss.workspaces", "app.penmoss.homepage"),
+            contract.plugins.filter { it.appWide }.map { it.id },
+        )
+        assertEquals("mermaid", contract.plugins.first { it.id == "app.penmoss.mermaid" }.codeBlocks.single().language)
+        assertEquals("Token Count", contract.plugins.first { it.id == "app.penmoss.token-count" }.noteFields.single().title)
         assertEquals(listOf("odd"), contract.broken.map { it.folder })
         assertEquals("New Page…", contract.plugins[0].kinds.single().newTitle)
         // Every kind's icon is one the phone draws, never the fallback by accident.
@@ -279,6 +297,39 @@ class PluginScreensTest {
     }
 
     @Test
+    fun aPluginsOwnSettingShowsUnderItAndFollowsTheNotebook() {
+        runBlocking {
+            graph.store.settings.keepPluginStates(PluginsBeganOff.keepOnceOn("""{"app.penmoss.dates":{"on":true,"permissions":[],"network":[]}}"""))
+            // The notebook's settings as its last sync gave them: none set yet.
+            graph.store.settings.useDeviceSettings(kotlinx.serialization.json.JsonObject(emptyMap()))
+        }
+        showSettings()
+        // Natural Language Dates' Insert Dates As (API 2), its default first.
+        val row = "pluginSetting-app.penmoss.dates-format"
+        await(row)
+        compose.onNodeWithTag(row).performScrollTo()
+        compose.onNodeWithText("Insert Dates As").assertExists()
+        compose.onNodeWithText("Link to Journal").assertExists()
+        compose.onNodeWithTag(row).performClick()
+        await("$row-iso")
+        compose.onNodeWithTag("$row-iso").performClick()
+        // The menu closes and the row says what was picked.
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("$row-iso", useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("ISO Date").fetchSemanticsNodes().isNotEmpty() }
+        // The notebook's own setting, sent with its next sync: every Mac and phone reads the same.
+        compose.waitUntil(5_000) { graph.settings.value.settings.values["plugin.app.penmoss.dates"] != null }
+        assertEquals(JsonPrimitive("""{"format":"iso"}"""), graph.settings.value.settings.values["plugin.app.penmoss.dates"])
+        // Back to the default keeps nothing.
+        compose.onNodeWithTag(row).performClick()
+        await("$row-link")
+        compose.onNodeWithTag("$row-link").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("$row-link", useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
+        // The row says so once the notebook's settings have it (a write, then the flow).
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Link to Journal").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { graph.settings.value.settings.values["plugin.app.penmoss.dates"].let { it == null || it is kotlinx.serialization.json.JsonNull } }
+    }
+
+    @Test
     fun turningPagesOffIsKeptOnThisPhoneAndTurnOnAsksFirst() {
         showSettings()
         compose.onNodeWithTag("pluginRow-app.penmoss.pages").performClick()
@@ -310,7 +361,8 @@ class PluginScreensTest {
         showSettings()
         await("pluginPaused")
         compose.onNodeWithTag("pluginRow-com.example.timeline").assertIsOff()
-        compose.onNodeWithTag("pluginRow-com.example.timeline").performClick()
+        // Below Penmoss's own plugins, so off the screen until scrolled to.
+        compose.onNodeWithTag("pluginRow-com.example.timeline").performScrollTo().performClick()
         await("pluginTurnOn")
         compose.onNodeWithText("Turn On Timeline?").assertExists()
         compose.onNodeWithTag("pluginTurnOnConfirm").performClick()

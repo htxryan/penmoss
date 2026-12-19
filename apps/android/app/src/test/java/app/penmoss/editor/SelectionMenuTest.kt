@@ -142,7 +142,7 @@ class SelectionMenuTest {
         wrapper.onPrepareActionMode(mode, menu)
         wrapper.onPrepareActionMode(mode, menu)
         assertEquals(
-            listOf("Cut", "Copy", "Copy as Markdown", "Copy as rich text", "Paste", "Paste as plain text", "Share", "Select all"),
+            listOf("Cut", "Copy", "Copy as Markdown", "Copy as rich text", "Paste", "Paste as plain text", "Share", "Select all", "Hidden Comment"),
             titles(menu),
         )
         assertNull(menu.findItem(android.R.id.pasteAsPlainText))
@@ -195,7 +195,35 @@ class SelectionMenuTest {
         // A WebView whose Copy cannot be found, with text selected (it offers Share): at the end.
         val unknown = menu()
         SelectionMenu(WebViewMenu(copyTitle = "Duplicate"), Hooks(), copyLabel = "Copy").onCreateActionMode(FakeMode(), unknown)
-        assertEquals(listOf("Copy as Markdown", "Copy as rich text"), titles(unknown).takeLast(2))
+        assertEquals(listOf("Copy as Markdown", "Copy as rich text"), titles(unknown).takeLast(3).take(2))
+    }
+
+    /** Hidden Comment (PEN-366): last, for a selection in a note that can change; the page hides it. */
+    @Test
+    fun offersHiddenCommentForASelectionThatCanChange() {
+        var hidden = 0
+        val hooks = object : SelectionHooks by Hooks() {
+            override fun hiddenComment() {
+                hidden++
+            }
+        }
+        val menu = menu()
+        val mode = FakeMode()
+        val wrapper = SelectionMenu(WebViewMenu(), hooks)
+        wrapper.onCreateActionMode(mode, menu)
+        wrapper.onPrepareActionMode(mode, menu)
+        assertEquals(1, titles(menu).count { it == "Hidden Comment" })
+        wrapper.onActionItemClicked(mode, menu.findItem(SelectionMenu.HIDDEN_COMMENT))
+        assertEquals(1, hidden)
+        assertTrue(mode.finished)
+
+        // Not on a caret, nor in a note that can't change.
+        val caret = menu()
+        SelectionMenu(WebViewMenu(caret = true), hooks).onCreateActionMode(FakeMode(), caret)
+        assertNull(caret.findItem(SelectionMenu.HIDDEN_COMMENT))
+        val readOnly = menu()
+        SelectionMenu(WebViewMenu(), Hooks(editable = false)).onCreateActionMode(FakeMode(), readOnly)
+        assertNull(readOnly.findItem(SelectionMenu.HIDDEN_COMMENT))
     }
 
     @Test
@@ -228,7 +256,7 @@ class SelectionMenuTest {
         wrapper.onCreateActionMode(mode, menu)
         wrapper.onPrepareActionMode(mode, menu)
         assertEquals(
-            listOf("Cut", "Copy", "Copy as Markdown", "Copy as rich text", "Comment", "Paste", "Paste as plain text", "Share", "Select all"),
+            listOf("Cut", "Copy", "Copy as Markdown", "Copy as rich text", "Comment", "Paste", "Paste as plain text", "Share", "Select all", "Hidden Comment"),
             titles(menu),
         )
         wrapper.onActionItemClicked(mode, menu.findItem(SelectionMenu.COMMENT))

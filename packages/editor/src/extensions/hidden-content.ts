@@ -24,7 +24,7 @@ function conceals(view: EditorView, pos: number, node: PMNode): boolean {
   const dom = view.nodeDOM(pos);
   if (!(dom instanceof HTMLElement)) return false;
   if (node.type.name === 'callout') return dom.dataset['open'] === 'false';
-  // An invalid diagram shows its source, with Mermaid's message.
+  // A plugin's picture that couldn't be drawn shows its source, with the plugin's message.
   return dom.dataset['mode'] === 'preview' && dom.dataset['diagram'] !== 'error';
 }
 

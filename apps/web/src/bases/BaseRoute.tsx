@@ -14,10 +14,16 @@ import {
   findProperty,
   isShownLayout,
   laneKind,
+  layoutState,
+  optionProperties,
+  queryJson,
+  withColumns,
+  withSetting,
+  withView,
   laneValue,
   propertyLabel,
 } from '@penmoss/core/bases';
-import { MAX_QUICK_ACCESS } from '@penmoss/core/quick-access';
+import { MAX_BOOKMARKS } from '@penmoss/core/quick-access';
 import {
   type PropertyType,
   type PropertyValue,
@@ -42,9 +48,11 @@ import { Icon } from '@penmoss/ui/icons';
 import type * as Y from '@y/y';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useCommand, useCommands } from '../commands/hooks';
+import { useCommand, useCommandShown, useCommands } from '../commands/hooks';
 import { EditOptionsDialog } from '../notes/EditOptions';
 import { COPIED_AGENT_REFERENCE, useCopyAgentReference } from '../notes/agent-reference';
+import { useOpenInBrowser } from '../notes/open-in-browser';
+import { OpenInAppButton } from '../relay/OpenInAppButton';
 import { useNoteList, useNotes } from '../notes/hooks';
 import { useQuickAccess } from '../notes/quick-access';
 import { navigate, notePath } from '../router';
@@ -63,8 +71,13 @@ import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
 import { folderTreeOf, useFolderTree } from '../workspace/tree';
 import { BaseColumns } from './BasePanel';
 import { BoardView } from './BoardView';
+import { BulkBar } from './BulkBar';
 import { CardsView } from './CardsView';
-import { type BuilderContext, useOpenBase } from './model';
+import { useBaseSelection } from './selection';
+import { ListView } from './ListView';
+import { PluginLayoutView } from './PluginLayoutView';
+import { usePluginRegistry } from '../plugins/use-plugins';
+import { type BuilderContext, saveView, useOpenBase } from './model';
 import { fillNewNote } from './new-note';
 import { BasePopover, PopRow } from './Popover';
 import { useBaseFiles, useBaseQuery } from './query';
@@ -79,12 +92,10 @@ import {
   SortPanel,
   type Tool,
 } from './Tools';
+import { shownViews } from './shown-views';
 import { ViewTabs } from './ViewTabs';
 import { ViewSettings } from './ViewSettings';
 import './base.css';
-
-/** The view each base showed last in this window, so coming back keeps it. */
-const shownViews = new Map<string, string>();
 
 export function BaseRoute({ id }: { readonly id: string }) {
   const { open, title, base } = useOpenBase(id);
@@ -184,6 +195,40 @@ function BasePage({
   );
   const titles = useMemo(() => new Map(list.map((entry) => [entry.id, entry.title])), [list]);
   const titleOf = (noteId: string) => displayTitle(titles.get(noteId) ?? '');
+  const orderedIds = useMemo(() => {
+    if (!result) return [];
+    if (result.groups) return result.groups.flatMap((group) => group.rows.map((r) => r.file.id));
+    return result.rows.map((r) => r.file.id);
+  }, [result]);
+  const selection = useBaseSelection(orderedIds, `${id}:${view?.name ?? ''}`);
+
+  // A plugin's layout (PEN-376): its rows carry what its Property options name, too.
+  const registry = usePluginRegistry();
+  const plugged =
+    view && !isShownLayout(view.type) ? registry.baseViews().get(view.type) : undefined;
+  const layoutView = useMemo(
+    () =>
+      plugged?.on && view ? withColumns(view, optionProperties(view, plugged.view.options)) : null,
+    [plugged, view],
+  );
+  const layoutBase = useMemo(
+    () => (layoutView ? withView(base, layoutView) : null),
+    [base, layoutView],
+  );
+  const layoutResult = useBaseQuery(layoutBase, layoutView?.id, self, files);
+  const shownLayout = useMemo(
+    () =>
+      layoutResult && view
+        ? layoutState(
+            queryJson(layoutResult),
+            view,
+            (noteId) => displayTitle(titles.get(noteId) ?? ''),
+            { id, title: displayTitle(title) },
+            { embedded: false, readOnly: false },
+          )
+        : null,
+    [layoutResult, view, titles, id, title],
+  );
 
   const saveCell = (noteId: string, name: string, value: PropertyValue, type: PropertyType) => {
     if (isChoiceType(type)) workspace.addPropertyOptions(name, optionValuesOf(value));
@@ -201,6 +246,10 @@ function BasePage({
   };
 
   const tabs = useTabs();
+  const openRow = (noteId: string, where: 'here' | 'tab') => {
+    if (where === 'tab' && tabs) tabs.open(notePath(noteId), false);
+    else navigate(notePath(noteId));
+  };
   const newNote = (
     extra: Readonly<Record<string, PropertyValue>> = {},
     folder?: { readonly id: string | null; readonly name: string },
@@ -260,6 +309,10 @@ function BasePage({
     saveCell(fileId, name, value, schema[name]?.type ?? 'other');
   };
 
+  const moveCards = (fileIds: readonly string[], lane: Lane) => {
+    for (const fileId of fileIds) moveCard(fileId, lane);
+  };
+
   // New Note in a Board's lane: with the lane's value, or in the lane's folder.
   const newNoteIn = (lane: Lane) => {
     const by = view?.groupBy?.property;
@@ -298,7 +351,7 @@ function BasePage({
     () => {
       if (!quickAccess.toggle(id)) {
         showToast({
-          text: `Quick Access is full: it holds ${MAX_QUICK_ACCESS} notes. Unpin one to pin this base.`,
+          text: `Quick Access is full: it holds ${MAX_BOOKMARKS} bookmarks. Remove one to pin this base.`,
           tone: 'error',
         });
       }
@@ -306,14 +359,18 @@ function BasePage({
     () => quickAccess.canChange,
   );
   useCommand('note.openInNewWindow', () => openNoteWindow(id));
+  const canOpenInBrowser = useOpenInBrowser(id);
 
   const commands = useCommands();
   const runCommand = (command: string) => commands.run(command);
+  // Set as Homepage while the Homepage plugin is on (PEN-389).
+  const homepageShown = useCommandShown('note.setHomepage');
   const stripEnd = useStripEnd();
   const phone = useNarrowWindow();
   const pinned = quickAccess.ids.includes(id);
   const actions = (
     <div className="note-actions" data-testid="base-actions">
+      <OpenInAppButton id={id} />
       <Menu
         label="Base Actions"
         icon="more"
@@ -369,6 +426,15 @@ function BasePage({
         >
           {pinned ? 'Unpin from Quick Access' : 'Pin to Quick Access'}
         </MenuItem>
+        {homepageShown ? (
+          <MenuItem
+            icon="home"
+            data-command="note.setHomepage"
+            onClick={() => runCommand('note.setHomepage')}
+          >
+            Set as Homepage
+          </MenuItem>
+        ) : null}
         <MenuItem
           icon="windowNew"
           data-command="note.openInNewWindow"
@@ -376,6 +442,15 @@ function BasePage({
         >
           Open in New Window
         </MenuItem>
+        {canOpenInBrowser ? (
+          <MenuItem
+            icon="globe"
+            data-command="note.openInBrowser"
+            onClick={() => runCommand('note.openInBrowser')}
+          >
+            Open in Browser
+          </MenuItem>
+        ) : null}
         <MenuItem icon="folder" data-command="note.move" onClick={() => runCommand('note.move')}>
           Move to Folder…
         </MenuItem>
@@ -516,6 +591,7 @@ function BasePage({
               doc={doc}
               view={view}
               properties={properties}
+              layout={plugged?.on ? plugged.view : undefined}
               onClose={() => setTool(null)}
             />
           ) : null}
@@ -533,11 +609,28 @@ function BasePage({
             onClose={() => setTool(null)}
           />
         ) : null}
-        {!isShownLayout(view.type) ? (
+        {plugged?.on && shownLayout ? (
+          <div className="bx-body bx-layoutbody" data-testid="base-layout">
+            <PluginLayoutView
+              plugin={plugged.plugin}
+              layout={plugged.view}
+              state={shownLayout}
+              onOpenNote={openRow}
+              onSettings={(settings) => {
+                let next = view;
+                for (const [key, value] of Object.entries(settings)) {
+                  next = withSetting(next, key, value === null ? undefined : value);
+                }
+                saveView(doc, next);
+              }}
+            />
+          </div>
+        ) : !isShownLayout(view.type) ? (
           <div className="bx-body">
             <p className="bx-empty t-help" data-testid="base-not-shown">
-              Penmoss doesn’t show this layout yet. It stays in the base’s file as it was, so
-              Obsidian still shows it.
+              {plugged
+                ? `Turn on ${plugged.plugin.manifest.name} in Settings → Plugins to show this view.`
+                : 'Penmoss doesn’t show this layout yet. It stays in the base’s file as it was, so Obsidian still shows it.'}
             </p>
           </div>
         ) : result && view.type === 'table' ? (
@@ -553,6 +646,7 @@ function BasePage({
             onSave={saveCell}
             onCreateOption={(name, value) => workspace.addPropertyOptions(name, [value])}
             onEditOptions={setEditingOptions}
+            selection={selection}
           />
         ) : result && view.type === 'kanban' ? (
           <BoardView
@@ -563,12 +657,23 @@ function BasePage({
             schema={schema}
             titleOf={titleOf}
             onMove={moveCard}
+            onMoveMany={moveCards}
             onNewNote={newNoteIn}
             onOpenInTab={(fileId) => {
               if (tabs) tabs.open(notePath(fileId), false);
               else navigate(notePath(fileId));
             }}
             onChooseLanes={() => setTool('view')}
+            selection={selection}
+          />
+        ) : result && view.type === 'list' ? (
+          <ListView
+            base={base}
+            view={view}
+            result={result}
+            properties={properties}
+            schema={schema}
+            titleOf={titleOf}
           />
         ) : result && view.type === 'cards' ? (
           <CardsView
@@ -578,8 +683,16 @@ function BasePage({
             properties={properties}
             schema={schema}
             titleOf={titleOf}
+            selection={selection}
           />
         ) : null}
+        <BulkBar
+          selectedIds={selection.ids}
+          properties={properties}
+          schema={schema}
+          titleOf={titleOf}
+          onClear={selection.clear}
+        />
       </section>
       {editingOptions && isChoiceType(schema[editingOptions]?.type) ? (
         <EditOptions

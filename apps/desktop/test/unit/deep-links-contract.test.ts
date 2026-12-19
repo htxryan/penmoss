@@ -10,15 +10,16 @@ import { parseDeepLink } from '../../src/deep-link';
 const contract = JSON.parse(
   readFileSync(new URL('../../../android/contract/deep-links-v1.json', import.meta.url), 'utf8'),
 ) as {
-  notes: { link: string; id: string }[];
+  notes: { link: string; id: string; fragment?: string }[];
   capture: string[];
   ignored: string[];
 };
 
 describe('deep links contract', () => {
   it('opens each note link at its note', () => {
-    for (const { link, id } of contract.notes) {
-      expect(parseDeepLink(link), link).toEqual({ kind: 'path', path: `/notes/${id}` });
+    for (const { link, id, fragment } of contract.notes) {
+      const expected = fragment ? `/notes/${id}#${encodeURIComponent(fragment)}` : `/notes/${id}`;
+      expect(parseDeepLink(link), link).toEqual({ kind: 'path', path: expected });
     }
   });
 

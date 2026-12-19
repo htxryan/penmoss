@@ -16,6 +16,7 @@ import app.penmoss.engine.bridge.FormatCommand
 import app.penmoss.engine.bridge.FromEditor
 import app.penmoss.engine.bridge.ParityFromEditor
 import app.penmoss.engine.bridge.PeriodKind
+import app.penmoss.engine.bridge.PluginActionOffer
 import app.penmoss.engine.bridge.ToEditor
 import app.penmoss.engine.settings.SettingKeys
 import app.penmoss.engine.sync.ExchangeResult
@@ -73,10 +74,15 @@ data class FormatState(
     val symbols: Set<Int> = emptySet(),
     /** A selected line may carry a symbol: the bar's Symbol button works. */
     val canSymbol: Boolean = false,
+    /** The plugins' editor actions that apply at the caret, listed in the Block menu (PEN-367). */
+    val actions: List<PluginActionOffer> = emptyList(),
 )
 
-/** A note to make on this phone as it opens (T38): New note, filed in [folderId] (null: the top level). */
-data class NewNoteRequest(val folderId: String?)
+/**
+ * A note to make on this phone as it opens (T38): New note, filed in [folderId] (null: the top
+ * level); [templateId] the template it is made from (PEN-363), filled in once the note shows.
+ */
+data class NewNoteRequest(val folderId: String?, val templateId: String? = null)
 
 /**
  * A daily or weekly note to make on this phone as it opens (T40 P5): Today, This week, the
@@ -133,6 +139,8 @@ class NoteEditorController(
      * or null for the note's top. Without it, links open by [onOpenNote].
      */
     private val onOpenAt: ((noteId: String, heading: String?) -> Unit)? = null,
+    /** A link to a day no note has yet was followed (PEN-367): the journal's daily note opens. */
+    private val onOpenDay: (day: String) -> Unit = {},
     /** The heading this screen opens the note at (T40 P7, LK3): scrolled to once it shows. */
     private val heading: String? = null,
     /** A `#tag` in the note was tapped while reading, or Ctrl-tapped (T40 P6, TG5): its notes. */
@@ -511,6 +519,7 @@ class NoteEditorController(
                 else -> onOpenAt?.invoke(message.noteId, message.heading) ?: onOpenNote(message.noteId)
             }
             is FromEditor.OpenTag -> if (message.noteId == noteId) onOpenTag(message.tag)
+            is FromEditor.OpenDay -> if (message.noteId == noteId) onOpenDay(message.day)
             is FromEditor.Closed -> if (message.noteId == noteId) closing?.complete(Unit)
             is FromEditor.State -> if (message.noteId == noteId) {
                 _format.value = FormatState(
@@ -529,6 +538,7 @@ class NoteEditorController(
                     message.inTitle,
                     message.symbols.toSet(),
                     message.canSymbol,
+                    message.actions,
                 )
             }
             is FromEditor.Attachment -> if (message.noteId == noteId) {
@@ -568,10 +578,13 @@ class NoteEditorController(
             is ParityFromEditor.FileInfo, is ParityFromEditor.OpenFile -> files.onMessage(message)
             is ParityFromEditor -> tools.onMessage(message)
             is CommentFromEditor -> comments.onMessage(message)
+            // Templates and Note Composer (PEN-363, PEN-373) are the note screen's NoteComposer's.
+            is app.penmoss.engine.bridge.ComposerFromEditor -> Unit
             // The note screen keeps the drawing bar's state itself (PEN-189); a scene is a file's.
             is DrawingFromEditor.Shown -> Unit
             is DrawingFromEditor.SceneWanted -> files.scene(message)
-            is FromEditor.NoteContent, is FromEditor.WatchNote -> Unit
+            is FromEditor.NoteContent, is FromEditor.WatchNote, is FromEditor.BaseEmbed,
+            is FromEditor.BaseLayout, is FromEditor.BaseLayoutGone -> Unit
             is FromEditor.Error -> {
                 app.penmoss.log.PenmossLog.warn(TAG, "Editor page: ${message.message}")
                 onPageError(message.message)
@@ -654,6 +667,11 @@ class NoteEditorController(
     }
 
     /** Rename from a list (T40 P4, NT10): the caret goes in the note's title. */
+    /** The Footnotes tab's row [index] (PEN-362): the page puts the caret on that footnote. */
+    fun showFootnote(index: Int) {
+        if (opened) send(BridgeProtocol.encode(ToEditor.ShowFootnote(noteId, index)))
+    }
+
     fun focusTitle() {
         if (opened) send(BridgeProtocol.encode(ToEditor.FocusTitle(noteId)))
     }

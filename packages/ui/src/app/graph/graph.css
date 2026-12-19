@@ -182,3 +182,142 @@
   margin: 18vh auto 0;
   color: var(--pm-muted);
 }
+
+/* The Filter field and the colour groups' searches (PEN-379), as tall as the scope buttons. */
+.pm-graph-input {
+  width: 14rem;
+  height: 1.8rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--pm-border);
+  border-radius: 0;
+  background: var(--pm-raised);
+  color: var(--pm-fg);
+  font: inherit;
+}
+
+.pm-graph-input:focus-visible {
+  outline: 2px solid var(--pm-focus);
+  outline-offset: -1px;
+}
+
+.pm-graph-panels {
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.pm-graph-button,
+.pm-graph-icon,
+.pm-graph-swatch-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  height: 1.8rem;
+  padding: 0 0.7rem;
+  border: 1px solid var(--pm-border);
+  border-radius: 0;
+  background: var(--pm-raised);
+  color: var(--pm-fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pm-graph-icon,
+.pm-graph-swatch-button {
+  width: 1.8rem;
+  padding: 0;
+}
+
+.pm-graph-button[aria-pressed='true'] {
+  background: var(--pm-accent);
+  color: var(--pm-on-accent);
+}
+
+.pm-graph-button:disabled,
+.pm-graph-icon:disabled {
+  color: var(--pm-muted);
+  cursor: not-allowed;
+}
+
+/* Colour groups (PEN-379): one row each, its colour, its search and its buttons flush. */
+.pm-graph-groups {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--pm-border);
+  font-size: var(--pm-text-item);
+}
+
+.pm-graph-group-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pm-graph-group-list li {
+  display: flex;
+}
+
+.pm-graph-group-list li > * + * {
+  margin-left: -1px;
+}
+
+.pm-graph-group-list .pm-graph-input {
+  width: 20rem;
+}
+
+.pm-graph-swatch-button .pm-graph-swatch {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+
+/* Where the hovered note is drawn, for the hover preview to sit beside (PEN-369). */
+.pm-graph-preview-anchor {
+  position: absolute;
+  pointer-events: none;
+}
+
+/* Display and Forces (PEN-379): two sections of sliders side by side, each a label and its slider. */
+.pm-graph-tuning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.75rem 2rem;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--pm-border);
+  font-size: var(--pm-text-item);
+}
+
+.pm-graph-sliders {
+  display: grid;
+  grid-template-columns: auto 12rem;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pm-graph-sliders legend {
+  margin-bottom: 0.35rem;
+  padding: 0;
+}
+
+.pm-graph-slider {
+  display: contents;
+}
+
+.pm-graph-slider input[type='range'] {
+  width: 100%;
+  accent-color: var(--pm-accent);
+}
+
+.pm-graph-tuning > .pm-graph-button {
+  align-self: flex-end;
+}

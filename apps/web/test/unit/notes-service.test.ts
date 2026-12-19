@@ -115,6 +115,28 @@ describe('Notes', () => {
     await vi.waitFor(() => expect(notes.list()[0]).toMatchObject({ id, title: 'Groceries' }));
   });
 
+  it('keeps a note open twice in this window as one, live, until a copy closes (PEN-368)', async () => {
+    const { notes } = setup();
+    await notes.start();
+    const id = notes.create();
+    const left = notes.openNote(id);
+    await left.ready;
+    setTitle(left.replica.doc, 'Before');
+    // A second pane opens the same note: it has what the first has, and every change after.
+    const right = notes.openNote(id);
+    await right.ready;
+    expect(readTitle(right.replica.doc)).toBe('Before');
+    setTitle(right.replica.doc, 'From the right');
+    expect(readTitle(left.replica.doc)).toBe('From the right');
+    setTitle(left.replica.doc, 'From the left');
+    expect(readTitle(right.replica.doc)).toBe('From the left');
+    // Closed, a copy takes no more: the other goes on alone.
+    right.close();
+    setTitle(left.replica.doc, 'Alone');
+    expect(readTitle(left.replica.doc)).toBe('Alone');
+    left.close();
+  });
+
   it('keeps a closed note’s title when an older read of the list ends after a newer one', async () => {
     const { notes, store } = setup();
     await notes.start();

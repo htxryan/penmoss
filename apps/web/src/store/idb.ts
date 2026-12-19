@@ -112,6 +112,8 @@ export interface NoteText {
   /** One heading per line (T22). */
   readonly headings: string;
   readonly tags: readonly string[];
+  /** Its tasks, for search's task operators (PEN-378); absent: none. */
+  readonly tasks?: NoteRecord['tasks'];
   readonly updatedAt: number;
   readonly deleted: boolean;
   /** Absent for a note; a base (PEN-27) is never searched. */
@@ -550,6 +552,7 @@ export class NoteStore implements ReplicaStore, AttachmentStore {
           text: record.text,
           headings: record.headings ?? '',
           tags: record.tags ?? [],
+          ...(record.tasks?.length ? { tasks: record.tasks } : {}),
           updatedAt: record.updatedAt,
           deleted: record.deleted ?? false,
           ...(record.kind && record.kind !== 'note' ? { kind: record.kind } : {}),

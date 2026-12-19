@@ -49,3 +49,14 @@ export {
 } from './sections';
 export { BM25_B, BM25_K1, FTS_COLUMNS, FTS_WEIGHTS } from './fields';
 export { MAX_NOTE_TEXT_BYTES, capNoteText } from './note-text';
+export {
+  looksLikeOperators,
+  matchesCase,
+  matchesOperators,
+  operatorSnippet,
+  parseSearch,
+  sectionsOfBody,
+  type NoteTask,
+  type OperatorTarget,
+  type ParsedSearch,
+} from './operators';

@@ -129,6 +129,10 @@
   align-items: center;
   gap: 8px;
 }
+/* A plugin's own settings sit under it, in line with its name (past its 16px icon and gap). */
+.settings-row[data-plugin-setting] > .settings-row-text {
+  padding-left: 24px;
+}
 .plugin-problems {
   margin: 4px 0 0;
   padding-left: 18px;
@@ -266,4 +270,17 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+/* Set Icon…'s Colour (Ryan's answer, 18 Dec 2026): under the search field, the colour picker's
+   button beside its label, as a setting row's. */
+.item-icon-colour {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px 8px;
+}
+.item-icon-colour-label {
+  font-size: var(--pm-text-row-label);
+  color: var(--pm-muted);
 }

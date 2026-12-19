@@ -55,6 +55,18 @@ enum class ClipFormat(val wire: String) {
     }
 }
 
+/** What a find query is (PEN-360): nothing yet, not a valid pattern, or one that searches. */
+enum class FindPattern(val wire: String) {
+    EMPTY("empty"),
+    INVALID("invalid"),
+    PATTERN("pattern"),
+    ;
+
+    companion object {
+        fun of(wire: String?): FindPattern? = entries.firstOrNull { it.wire == wire }
+    }
+}
+
 /** The Block menu's actions (ED5): the shared editor commands of the same names. */
 enum class BlockAction(val wire: String) {
     MOVE_UP("moveUp"),
@@ -92,6 +104,9 @@ data class BlockEntry(
 
 /** Counts of some text, as the web's status bar counts them (T41, A505). */
 data class TextCounts(val words: Int, val characters: Int)
+
+/** A note fact a plugin worked out (PEN-389), such as Token Count's: its label and one short line. */
+data class NoteFieldValue(val title: String, val text: String)
 
 /** What a file chip's buttons ask (ED12): open the file in another app, or save a copy. */
 enum class FileAction(val wire: String) {
@@ -162,6 +177,9 @@ sealed interface ParityToEditor : ToEditor {
     /** One of the Block menu's actions on the block holding the caret. */
     data class Block(override val noteId: String, val action: BlockAction) : ParityToEditor
 
+    /** A plugin's editor action from the Block menu (PEN-367): its plugin's id and its own id. */
+    data class PluginAction(override val noteId: String, val plugin: String, val action: String) : ParityToEditor
+
     /** The note's toggles as this phone left them, sent before `open`. */
     data class Folds(override val noteId: String, val folds: Map<String, Boolean>) : ParityToEditor
 
@@ -176,6 +194,27 @@ sealed interface ParityToEditor : ToEditor {
      * it is still the newest edit, and otherwise says so.
      */
     data class UndoDelete(override val noteId: String) : ParityToEditor
+
+    /**
+     * Find in the note (PEN-360, ED18): the query and its options, over the note or its Markdown
+     * source while it shows; an empty query clears the matches. Answered by [ParityFromEditor.Found].
+     */
+    data class Find(
+        override val noteId: String,
+        val query: String,
+        val matchCase: Boolean,
+        val wholeWord: Boolean,
+        val regex: Boolean,
+    ) : ParityToEditor
+
+    /** Find's next match ([forward]) or previous one, wrapping. */
+    data class FindStep(override val noteId: String, val forward: Boolean) : ParityToEditor
+
+    /** Replace the current match, or every one ([all], one undo step), with [replacement]. */
+    data class FindReplace(override val noteId: String, val replacement: String, val all: Boolean) : ParityToEditor
+
+    /** The find bar closed: the matches clear. */
+    data class FindClose(override val noteId: String) : ParityToEditor
 
     /** The answer to [ParityFromEditor.File] and its bytes: stored on the phone, or not (A311). */
     data class FileStored(override val noteId: String, val path: String, val ok: Boolean) : ParityToEditor
@@ -216,10 +255,25 @@ sealed interface ParityFromEditor : FromEditor {
         val characters: Int,
         val minutes: Int,
         val selection: TextCounts?,
+        /** The plugins' note facts (Token Count's, PEN-389), once they answer. */
+        val fields: List<NoteFieldValue> = emptyList(),
     ) : ParityFromEditor
 
     /** What shows now, after each change: the Markdown source ([on]) or the note. */
     data class Source(override val noteId: String, val on: Boolean) : ParityFromEditor
+
+    /**
+     * What find has now (PEN-360), after each change: the query's kind, how many matches (at most
+     * [EditorParity.MAX_FIND_MATCHES]), the current one from 0 or -1, and whether Replace can change
+     * what is searched.
+     */
+    data class Found(
+        override val noteId: String,
+        val pattern: FindPattern,
+        val count: Int,
+        val current: Int,
+        val editable: Boolean,
+    ) : ParityFromEditor
 
     /** Delete block removed a block: what it was ("List", "Table"), for an Undo snackbar. */
     data class BlockDeleted(override val noteId: String, val label: String) : ParityFromEditor
@@ -238,8 +292,15 @@ sealed interface ParityFromEditor : FromEditor {
 /** Reads and writes the T40 P8 messages for [BridgeProtocol]. */
 internal object EditorParity {
     private val BLOCK_ID = Regex("^[A-Za-z0-9-]{1,40}$")
+    /** A plugin's id and an action's, as their manifest allows them (packages/plugins). */
+    private val PLUGIN_ID = Regex("^[a-z0-9][a-z0-9.-]{0,99}$")
+    private val ACTION_ID = Regex("^[a-z0-9]+(?:-[a-z0-9]+)*$")
     const val MAX_BLOCK_QUERY = 100
     const val MAX_PLAIN_CHARS = 1_000_000
+
+    /** Find's longest query and replacement, and most matches, as core's `find` has them (PEN-360). */
+    const val MAX_FIND_QUERY = 1000
+    const val MAX_FIND_MATCHES = 1000
 
     /** Toggles remembered per note, as the web keeps them (`MAX_FOLDS_PER_NOTE`). */
     const val MAX_FOLDS = 200
@@ -269,6 +330,10 @@ internal object EditorParity {
             is ParityToEditor.Insert -> put("item", message.item)
             is ParityToEditor.TurnInto -> put("item", message.item)
             is ParityToEditor.Block -> put("action", message.action.wire)
+            is ParityToEditor.PluginAction -> {
+                put("plugin", message.plugin)
+                put("action", message.action)
+            }
             is ParityToEditor.Folds -> folds(message.folds)
             is ParityToEditor.CaptureSelection, is ParityToEditor.UndoDelete -> Unit
             is ParityToEditor.FileStored -> {
@@ -294,6 +359,18 @@ internal object EditorParity {
                 }
             }
             is ParityToEditor.WebPictures -> put("mode", message.mode.wire)
+            is ParityToEditor.Find -> {
+                put("query", message.query)
+                put("matchCase", message.matchCase)
+                put("wholeWord", message.wholeWord)
+                put("regex", message.regex)
+            }
+            is ParityToEditor.FindStep -> put("forward", message.forward)
+            is ParityToEditor.FindReplace -> {
+                put("replacement", message.replacement)
+                put("all", message.all)
+            }
+            is ParityToEditor.FindClose -> Unit
         }
     }
 
@@ -341,11 +418,29 @@ internal object EditorParity {
                         put("characters", selection.characters)
                     }
                 }
+                if (message.fields.isNotEmpty()) {
+                    putJsonArray("fields") {
+                        message.fields.forEach { field ->
+                            addJsonObject {
+                                put("title", field.title)
+                                put("text", field.text)
+                            }
+                        }
+                    }
+                }
             }
             is ParityFromEditor.Source -> {
                 put("type", "source")
                 put("noteId", message.noteId)
                 put("on", message.on)
+            }
+            is ParityFromEditor.Found -> {
+                put("type", "found")
+                put("noteId", message.noteId)
+                put("pattern", message.pattern.wire)
+                put("count", message.count)
+                put("current", message.current)
+                put("editable", message.editable)
             }
             is ParityFromEditor.BlockDeleted -> {
                 put("type", "blockDeleted")
@@ -394,6 +489,11 @@ internal object EditorParity {
         "insert" -> ParityToEditor.Insert(noteId, value.string("item")?.takeIf(BLOCK_ID::matches) ?: return null)
         "turnInto" -> ParityToEditor.TurnInto(noteId, value.string("item")?.takeIf(BLOCK_ID::matches) ?: return null)
         "block" -> ParityToEditor.Block(noteId, BlockAction.of(value.string("action")) ?: return null)
+        "pluginAction" -> ParityToEditor.PluginAction(
+            noteId,
+            value.string("plugin")?.takeIf(PLUGIN_ID::matches) ?: return null,
+            value.string("action")?.takeIf(ACTION_ID::matches) ?: return null,
+        )
         "folds" -> ParityToEditor.Folds(noteId, foldsOf(value["folds"]) ?: return null)
         "captureSelection" -> ParityToEditor.CaptureSelection(noteId)
         "undoDelete" -> ParityToEditor.UndoDelete(noteId)
@@ -425,6 +525,20 @@ internal object EditorParity {
             },
         )
         "webPictures" -> ParityToEditor.WebPictures(noteId, WebPictureMode.of(value.string("mode")) ?: return null)
+        "find" -> ParityToEditor.Find(
+            noteId,
+            value.string("query")?.takeIf { it.length <= MAX_FIND_QUERY } ?: return null,
+            value.boolean("matchCase") ?: return null,
+            value.boolean("wholeWord") ?: return null,
+            value.boolean("regex") ?: return null,
+        )
+        "findStep" -> ParityToEditor.FindStep(noteId, value.boolean("forward") ?: return null)
+        "findReplace" -> ParityToEditor.FindReplace(
+            noteId,
+            value.string("replacement")?.takeIf { it.length <= MAX_FIND_QUERY } ?: return null,
+            value.boolean("all") ?: return null,
+        )
+        "findClose" -> ParityToEditor.FindClose(noteId)
         else -> null
     }
 
@@ -468,8 +582,28 @@ internal object EditorParity {
                 )
                 else -> return null
             },
+            when (val fields = value["fields"]) {
+                null -> emptyList()
+                is JsonArray -> fields.map { field ->
+                    val item = field as? JsonObject ?: return null
+                    NoteFieldValue(item.string("title") ?: return null, item.string("text") ?: return null)
+                }
+                else -> return null
+            },
         )
         "source" -> ParityFromEditor.Source(noteId, value.boolean("on") ?: return null)
+        "found" -> {
+            val count = value.count("count")?.takeIf { it <= MAX_FIND_MATCHES } ?: return null
+            val current = (value["current"] as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toIntOrNull()
+                ?.takeIf { if (count == 0) it == -1 else it in -1 until count } ?: return null
+            ParityFromEditor.Found(
+                noteId,
+                FindPattern.of(value.string("pattern")) ?: return null,
+                count,
+                current,
+                value.boolean("editable") ?: return null,
+            )
+        }
         "blockDeleted" -> ParityFromEditor.BlockDeleted(
             noteId,
             value.string("label")?.takeIf { it.isNotEmpty() && it.length <= MAX_LABEL } ?: return null,
@@ -498,6 +632,7 @@ internal object EditorParity {
         is ParityToEditor.Insert -> "insert"
         is ParityToEditor.TurnInto -> "turnInto"
         is ParityToEditor.Block -> "block"
+        is ParityToEditor.PluginAction -> "pluginAction"
         is ParityToEditor.Folds -> "folds"
         is ParityToEditor.CaptureSelection -> "captureSelection"
         is ParityToEditor.UndoDelete -> "undoDelete"
@@ -505,6 +640,10 @@ internal object EditorParity {
         is ParityToEditor.InsertFiles -> "insertFiles"
         is ParityToEditor.FileInfo -> "fileInfo"
         is ParityToEditor.WebPictures -> "webPictures"
+        is ParityToEditor.Find -> "find"
+        is ParityToEditor.FindStep -> "findStep"
+        is ParityToEditor.FindReplace -> "findReplace"
+        is ParityToEditor.FindClose -> "findClose"
     }
 
     private fun JsonObjectBuilder.folds(folds: Map<String, Boolean>) {

@@ -396,6 +396,24 @@ export const go = (page: Page, path: string) =>
     window.dispatchEvent(new PopStateEvent('popstate'));
   }, path);
 
+/**
+ * Turns on Penmoss's own plugins in Settings → Plugins, each asking first: a notebook made here
+ * has every one off until it's turned on (A1953). Comes back to Home.
+ */
+export async function turnOnPlugins(page: Page, ids: readonly string[]): Promise<void> {
+  await go(page, '/settings/plugins');
+  for (const id of ids) {
+    const toggle = page.getByTestId(`plugin-row-${id}`).getByTestId('plugin-switch');
+    await expect(toggle).toBeVisible({ timeout: 30_000 });
+    if (!(await toggle.isChecked())) {
+      await toggle.click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Turn On' }).click();
+    }
+    await expect(toggle).toBeChecked();
+  }
+  await go(page, '/');
+}
+
 /** A bare repository on this machine, standing in for a private GitHub repository. */
 export function bareRepository(): string {
   const remote = join(dataDir(), 'notes.git');

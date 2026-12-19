@@ -114,6 +114,9 @@ fun CharacterPicker(
     refusal: (String) -> String?,
     onPick: (String) -> Unit,
     onDismiss: () -> Unit,
+    title: String = "Choose a Symbol",
+    /** A row under the search field (Set Icon…'s Colour). */
+    header: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val recents = remember(context) { RecentCharacters(context) }
@@ -162,7 +165,7 @@ fun CharacterPicker(
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "Choose a Symbol",
+                        title,
                         style = MaterialTheme.roles.dialogTitle,
                         modifier = Modifier.weight(1f).semantics { heading() },
                     )
@@ -176,6 +179,7 @@ fun CharacterPicker(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("character-search").typedLength("symbolPicker", "query", query),
                 )
+                header?.invoke()
                 val said = pastedProblem
                     ?: if (pasted.isNotEmpty() && cells.isEmpty()) "No characters match “$pasted”." else null
                 if (said != null) {

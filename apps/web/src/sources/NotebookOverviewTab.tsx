@@ -12,6 +12,7 @@ import { NameClash } from './NameClash';
 import { useNotebookRename } from './notebook-names';
 import { SettingRow } from '../pages/settings-rows';
 import { NotebookAiRow } from './NotebookAiRow';
+import { NotebookRelayRow } from './NotebookRelayRow';
 import { ConfirmBlock } from '../shell/ConfirmBlock';
 import { counted } from '@penmoss/core/words';
 import { ALL_OTHERS, type Answer } from './notebook-settings-shared';
@@ -130,6 +131,7 @@ export function OverviewTab({
           help={counted(notes, 'note')}
         />
         <NotebookAiRow source={source} />
+        <NotebookRelayRow source={source} />
         {state.all.length > 1 ? (
           <SettingRow
             setting="notebook-copy-settings"

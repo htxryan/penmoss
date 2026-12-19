@@ -27,15 +27,29 @@ data class NoteActions(
     val info: () -> Unit = {},
     /** The panel's Backlinks tab (PEN-311 item 14). */
     val backlinks: () -> Unit = {},
+    /** The panel's Footnotes tab (PEN-362). */
+    val footnotes: () -> Unit = {},
     val localGraph: () -> Unit = {},
     /** The Comments sheet (T48). */
     val comments: () -> Unit = {},
     /** Pin to (or Unpin from) Quick Access (T51, A946); null where it is not offered (a git note). */
     val pinQuickAccess: (() -> Unit)? = null,
+    /** Add Heading to Quick Access… (PEN-370): the note's headings, one to pick. */
+    val bookmarkHeading: () -> Unit = {},
     /** Copy Agent Reference (T52 item 4); null until the note is held (a new note not made yet). */
     val copyAgentReference: (() -> Unit)? = null,
+    /** Open in Browser via Relay (PEN-354); null when the notebook has no Relay URL set. */
+    val openInBrowser: (() -> Unit)? = null,
+    /** Set as Homepage (PEN-372); null where it is not offered. */
+    val setHomepage: (() -> Unit)? = null,
     /** Add Note Comment (T52 item 5): the Comments tab, with a thread on the note as a whole. */
     val addNoteComment: () -> Unit = {},
+    /** Find and Replace (PEN-360): open the bar, with Replace, or go to the next or previous match ([step]). */
+    val find: (replace: Boolean, step: Int) -> Unit = { _, _ -> },
+    /** Insert Template… (PEN-363), Extract to New Note… and Merge into Note… (PEN-373). */
+    val insertTemplate: () -> Unit = {},
+    val extract: () -> Unit = {},
+    val merge: () -> Unit = {},
 )
 
 /**
@@ -107,16 +121,29 @@ internal fun NoteCommandSet(
     RegisterCommand("note.copyMarkdown", enabled = { isReady }) { actions.copyMarkdown() }
     RegisterCommand("note.copyRich", enabled = { isReady }) { actions.copyRich() }
     RegisterCommand("note.toggleSource", enabled = { isReady }) { actions.toggleSource() }
+    RegisterCommand("note.find", enabled = { isReady }) { actions.find(false, 0) }
+    RegisterCommand("note.findReplace", enabled = { isReady && canEdit }) { actions.find(true, 0) }
+    RegisterCommand("note.findNext", enabled = { isReady }) { actions.find(false, 1) }
+    RegisterCommand("note.findPrevious", enabled = { isReady }) { actions.find(false, -1) }
     RegisterCommand("note.backlinks", enabled = { isReady }) { actions.info() }
     RegisterCommand("note.backlinksPanel", enabled = { isReady }) { actions.backlinks() }
+    RegisterCommand("note.footnotesPanel", enabled = { isReady }) { actions.footnotes() }
     RegisterCommand("note.localGraph", enabled = { isReady }) { actions.localGraph() }
     RegisterCommand("note.comments", enabled = { isReady }) { actions.comments() }
     RegisterCommand("note.pinQuickAccess", enabled = { isReady && actions.pinQuickAccess != null }) {
         actions.pinQuickAccess?.invoke()
     }
+    RegisterCommand("note.bookmarkHeading", enabled = { isReady }) { actions.bookmarkHeading() }
+    RegisterCommand("note.insertTemplate", enabled = { canEdit }) { actions.insertTemplate() }
+    RegisterCommand("note.extract", enabled = { canEdit }) { actions.extract() }
+    RegisterCommand("note.merge", enabled = { isReady }) { actions.merge() }
     RegisterCommand("note.addNoteComment", enabled = { canEdit }) { actions.addNoteComment() }
+    RegisterCommand("note.setHomepage", enabled = { actions.setHomepage != null }) { actions.setHomepage?.invoke() }
     RegisterCommand("note.copyAgentReference", enabled = { actions.copyAgentReference != null }) {
         actions.copyAgentReference?.invoke()
+    }
+    RegisterCommand("note.openInBrowser", enabled = { actions.openInBrowser != null }) {
+        actions.openInBrowser?.invoke()
     }
     RegisterCommand("journal.previous", enabled = { period != null }) {
         period?.let { actions.openPeriodic(it.kind, it.prev.date) }

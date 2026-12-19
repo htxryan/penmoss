@@ -19,6 +19,9 @@ internal class ActionTargets(
     val newNote: () -> Unit,
     /** New folder at the top level (NT2). */
     val newFolder: () -> Unit,
+    /** New Note from Template… (PEN-363) and Open Random Note (PEN-373). */
+    val newFromTemplate: () -> Unit = {},
+    val randomNote: () -> Unit = {},
     /** The quick-capture sheet (T34), as the tile and widget open it. */
     val capture: () -> Unit,
     /** Today's or this week's note, made from the template offline too (JR1, JR2). */
@@ -58,6 +61,9 @@ internal fun runSearchAction(id: String, to: ActionTargets): Boolean {
         "app.graph" -> to.open(graphRoute(null))
         // The notebook's tags, as Home's Tags opens them (A1677).
         "app.tags" -> to.open(app.penmoss.ui.keys.CommandRoutes.TAGS)
+        // Every property, as the Mac's Properties page (PEN-377).
+        "app.properties" -> to.open(app.penmoss.ui.keys.CommandRoutes.PROPERTIES)
+        "app.tasks" -> to.open(app.penmoss.ui.keys.CommandRoutes.TASKS)
         "note.new" -> to.newNote()
         "app.capture" -> to.capture()
         "app.trash" -> to.open(TrashRoutes.TRASH)
@@ -66,6 +72,9 @@ internal fun runSearchAction(id: String, to: ActionTargets): Boolean {
         "journal.calendar" -> to.open("journal")
         "journal.settings" -> to.open(SettingsRoutes.DAILY)
         "folder.new" -> to.newFolder()
+        "note.newFromTemplate" -> to.newFromTemplate()
+        "note.random" -> to.randomNote()
+        "app.templates" -> to.open(SettingsRoutes.TEMPLATES)
         "app.appearance", "theme.switch" -> to.open(SettingsRoutes.APPEARANCE)
         // Home's shortcuts, as the web's sidebar's (T42 on Android, ST12, A650).
         "app.display" -> to.open(SettingsRoutes.DISPLAY)

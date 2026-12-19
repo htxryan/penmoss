@@ -282,6 +282,12 @@
     visibility: visible;
   }
 
+  .folder-row:hover .pm-key-chip,
+  .folder-row:focus-visible .pm-key-chip,
+  .folder-row[data-menu-open] .pm-key-chip {
+    visibility: hidden;
+  }
+
   .folder-row:hover .row-actions {
     background: linear-gradient(var(--pm-hover), var(--pm-hover)), var(--pm-sidebar);
   }
@@ -696,4 +702,22 @@
 /* Rows not drawn (A1793, virtual-rows.ts): their height, so the scroll bar and positions hold. */
 .tree-gap {
   flex: none;
+}
+
+/*
+ * An icon set on a note, folder or tag (PEN-371): a Lucide icon in the row's own muted colour,
+ * or a character at the icon's size, wherever the item is named.
+ */
+.item-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+.item-icon > svg {
+  display: block;
+}
+.item-icon-glyph {
+  line-height: var(--pm-leading-none);
+  overflow: hidden;
 }

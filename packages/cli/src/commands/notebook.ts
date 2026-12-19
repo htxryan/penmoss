@@ -2,7 +2,7 @@
  * `penmoss notebook …` and `penmoss mcp --notebook` (T50 G2, #150): git notebooks on this
  * machine. A git notebook syncs only through a git repository (any host, HTTPS or SSH).
  */
-import { validCommitEmail, validCommitName } from '@penmoss/git-notebook/identity';
+import { isNoReplyEmail, validCommitEmail, validCommitName } from '@penmoss/git-notebook/identity';
 import { ToolRecorder } from '../analytics';
 import { UsageError } from '../args';
 import type { Command, Context } from '../command';
@@ -69,7 +69,7 @@ async function tokenFrom(context: Context, value: string | undefined): Promise<s
   return token;
 }
 
-const SUBCOMMANDS = ['add', 'ls', 'sync', 'status', 'set', 'remove', 'token'];
+const SUBCOMMANDS = ['add', 'ls', 'sync', 'status', 'set', 'rm', 'token'];
 
 export const notebook: Command = {
   name: 'notebook',
@@ -80,7 +80,7 @@ export const notebook: Command = {
     'notebook sync [<name>] [--full] [--wait <seconds>]',
     'notebook status <name>',
     'notebook set <name> [--sign | --no-sign] [--author-name <name>] [--author-email <email> | --git-author]',
-    'notebook remove <name> [--force]',
+    'notebook rm <name> [--force]',
     'notebook token <name> (- | --forget)',
   ],
   description: [
@@ -139,12 +139,13 @@ export const notebook: Command = {
       type: 'string',
       value: 'email',
       description:
-        'With add or set: the email this notebook commits as, over git’s user.email (a GitHub no-reply address keeps yours private)',
+        'With add or set: the email this notebook commits as, over its GitHub account’s no-reply address (or git’s user.email off GitHub)',
     },
     {
       name: 'git-author',
       type: 'boolean',
-      description: 'With set: commit as git’s own user.name and user.email again',
+      description:
+        'With set: commit as the GitHub account’s no-reply address again (git’s user.name and user.email off GitHub)',
     },
     {
       name: 'forget',
@@ -166,7 +167,7 @@ export const notebook: Command = {
     {
       name: 'force',
       type: 'boolean',
-      description: 'With remove: remove even with changes that have not synced',
+      description: 'With rm: remove even with changes that have not synced',
     },
   ],
   examples: [
@@ -177,7 +178,9 @@ export const notebook: Command = {
     'penmoss search standup --notebook work',
   ],
   async run(context) {
-    const [sub, ...rest] = context.positionals;
+    const [given, ...rest] = context.positionals;
+    // `remove` is the older name of `rm` (B9).
+    const sub = given === 'remove' ? 'rm' : given;
     if (sub === undefined || !SUBCOMMANDS.includes(sub)) {
       throw new UsageError(
         sub === undefined
@@ -198,7 +201,7 @@ export const notebook: Command = {
         'author-email',
       ],
       sync: ['full', 'wait'],
-      remove: ['force'],
+      rm: ['force'],
       token: ['forget'],
       set: ['sign', 'no-sign', 'author-name', 'author-email', 'git-author'],
     };
@@ -319,7 +322,7 @@ export const notebook: Command = {
           `  on disk     ${formatBytes(status.cloneBytes)} clone, ${formatBytes(status.stateBytes)} notes`,
           `  token       ${status.token === 'saved' ? 'saved' : status.token === 'environment' ? 'from PENMOSS_GIT_TOKEN' : 'none (git’s own credentials)'}`,
           `  signing     ${status.signing}`,
-          `  commits as  ${status.author.name} <${status.author.email}>${status.author.own ? ' (this notebook’s own)' : ' (git’s user.name and user.email)'}`,
+          `  commits as  ${status.author.name} <${status.author.email}>${status.author.own ? ' (this notebook’s own)' : isNoReplyEmail(status.author.email) ? ' (your GitHub account’s no-reply address)' : ' (git’s user.name and user.email)'}`,
           ...Object.entries(status.skipped).map(([path, why]) => `  skipped     ${path}: ${why}`),
           ...(status.filterIgnored
             ? ['  the host ignored the partial-clone filter: a full copy is kept']
@@ -327,7 +330,7 @@ export const notebook: Command = {
         ]);
         return;
       }
-      case 'remove': {
+      case 'rm': {
         const removed = await io.remove(one('name'), context.bool('force'));
         context.emit(
           { removed: removed.name },
@@ -383,7 +386,11 @@ export const notebook: Command = {
         if (sign) said.push(`${name}'s commits are signed as your git config says.`);
         if (noSign) said.push(`${name}'s commits are no longer signed.`);
         if (author) said.push(`${name} commits as ${author.name} <${author.email}> from now on.`);
-        if (author === null) said.push(`${name} commits as git’s user.name and user.email again.`);
+        if (author === null) {
+          said.push(
+            `${name} commits as its GitHub account’s no-reply address again, or git’s user.name and user.email off GitHub.`,
+          );
+        }
         context.emit(
           {
             name,

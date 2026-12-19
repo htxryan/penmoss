@@ -40,6 +40,9 @@ internal fun rootActions(
     newBase: () -> Unit = {},
     /** New Page… (PEN-297) at the top level. */
     newPage: () -> Unit = {},
+    /** New Note from Template… (PEN-363) and Open Random Note (PEN-373). */
+    newFromTemplate: () -> Unit = {},
+    randomNote: () -> Unit = {},
     newFolder: () -> Unit,
 ): RootActions = RootActions(
     feedback = feedback,
@@ -54,6 +57,8 @@ internal fun rootActions(
     newFolder = newFolder,
     newBase = newBase,
     newPage = newPage,
+    newFromTemplate = newFromTemplate,
+    randomNote = randomNote,
     sort = sort,
     capture = { openCapture(context) },
     // The opposite of the variant shown, as the web's `toggleDarkMode` does.

@@ -72,6 +72,7 @@ export default defineConfig({
             { label: 'Bases', slug: 'docs/bases' },
             { label: 'Pages and Plug-Ins', slug: 'docs/plugins' },
             { label: 'Daily and Weekly Notes', slug: 'docs/journal' },
+            { label: 'Templates', slug: 'docs/templates' },
             { label: 'Quick Capture', slug: 'docs/quick-capture' },
             { label: 'Links and the Graph', slug: 'docs/links' },
             { label: 'Search', slug: 'docs/search' },

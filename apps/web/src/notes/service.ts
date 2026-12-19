@@ -20,6 +20,7 @@ import {
   parseTitleKeyPrefix,
 } from '@penmoss/core/keys';
 import type { DocJson, KeyRef, NoteLink } from '@penmoss/core/links';
+import type { ExtractedTask } from '@penmoss/core/tasks';
 import { type NoteText } from '../store/idb';
 import { type NoteMeta, type NoteRecord, valuesField } from '@penmoss/model/record';
 import { createdOf, toMeta } from '@penmoss/model/records';
@@ -51,6 +52,12 @@ import { type TagChange } from '@penmoss/model/tags';
 import { bodyJson, createYjs14Replica } from '@penmoss/model/yjs14';
 import { applyLive, mergeNotes, sameListing, type LiveNote, type NoteListEntry } from './list';
 import { changeOptions } from './option-changes';
+import {
+  deletePropertyEverywhere,
+  renamePropertyEverywhere,
+  type PropertyDeleted,
+  type PropertyRenamed,
+} from './property-changes';
 import { TagChanges } from './tag-changes';
 import {
   type AppSyncState,
@@ -151,6 +158,8 @@ export class Notes {
   private localApplied = 0;
   private focusTitleOf: string | null = null;
   private focusBodyOf: string | null = null;
+  /** Where the body asked for above puts its caret (PEN-363); null: at its start. */
+  private focusBodyAt: number | null = null;
   private stopped: (() => void) | null = null;
   /** The running pass of `fillLinks`, if any. */
   private linksFilling: Promise<void> | null = null;
@@ -160,9 +169,12 @@ export class Notes {
   /** The salt of this source's derived ids (A820). */
   readonly periodicSalt: string;
   private readonly isPurged: (id: string) => boolean;
+  /** Whether bare keys link (the Note Keys plugin, PEN-389). */
+  private readonly bareKeys: () => boolean;
 
   constructor(options: NotesOptions) {
     this.backend = options.backend;
+    this.bareKeys = options.bareKeys ?? (() => true);
     this.periodicSalt = options.periodicSalt;
     this.isPurged = options.isPurged ?? (() => false);
     this.openStore = options.openStore;
@@ -587,6 +599,10 @@ export class Notes {
   /** Opens a note for editing; call `close()` when done. */
   openNote(id: string): OpenNote {
     const note = new OpenNote(id, this, this.localStore(), this.inMemory.get(id));
+    // The same note open already in this window (another pane, an embed): kept as one (PEN-368).
+    for (const other of this.open) {
+      if (other.id === id && !other.isClosed) note.link(other);
+    }
     this.open.add(note);
     this.syncChanged();
     return note;
@@ -822,7 +838,7 @@ export class Notes {
       const explicit = live?.links ?? meta.links ?? [];
       const keyRefs = live?.keyRefs ?? meta.keyRefs ?? [];
       const dynamic: NoteLink[] = [];
-      if (keyOwners.size > 0 && keyRefs.length > 0) {
+      if (keyOwners.size > 0 && keyRefs.length > 0 && this.bareKeys()) {
         for (const ref of keyRefs) {
           const targets = keyOwners.get(ref.key);
           if (!targets) continue;
@@ -846,6 +862,8 @@ export class Notes {
         unsynced: meta.unsynced,
         // An open note's own, read as it changes, before its stored record catches up.
         links: dynamic.length > 0 ? [...explicit, ...dynamic] : explicit,
+        tags: live?.tags ?? meta.tags ?? [],
+        attachments: meta.attachments ?? [],
       });
     }
     return out;
@@ -1012,9 +1030,13 @@ export class Notes {
     note.close();
   }
 
-  /** Asks the note's body to take focus once it opens (the palette and switcher, T20). */
-  requestBodyFocus(id: string): void {
+  /**
+   * Asks the note's body to take focus once it opens (the palette and switcher, T20), at `at`
+   * when given (a template's `{{cursor}}`, PEN-363), else at its start.
+   */
+  requestBodyFocus(id: string, at: number | null = null): void {
     this.focusBodyOf = id;
+    this.focusBodyAt = at;
   }
 
   /** Whether the note's body should take focus when it opens (asked once). */
@@ -1022,6 +1044,13 @@ export class Notes {
     if (this.focusBodyOf !== id) return false;
     this.focusBodyOf = null;
     return true;
+  }
+
+  /** Where the body's caret goes as it takes focus (asked once, after `takeBodyFocus`). */
+  takeBodyCaret(): number | null {
+    const at = this.focusBodyAt;
+    this.focusBodyAt = null;
+    return at;
   }
 
   /** Whether the note was just created here, so its title field should take focus (asked once). */
@@ -1079,15 +1108,22 @@ export class Notes {
     });
   }
 
-  /** @internal Called by OpenNote with its tags, with the note's links and bare key mentions (T51, A936). */
-  noteLinksChanged(id: string, links: readonly NoteLink[], keyRefs?: readonly KeyRef[]): void {
+  /** @internal Called by OpenNote with its tags, with the note's links, bare key mentions and tasks (T51, A936, PEN-214). */
+  noteLinksChanged(
+    id: string,
+    links: readonly NoteLink[],
+    keyRefs?: readonly KeyRef[],
+    tasks?: readonly ExtractedTask[],
+  ): void {
     const previous = this.live.get(id);
     const known = previous?.links ?? this.local.get(id)?.links ?? [];
     const knownKeys = previous?.keyRefs ?? this.local.get(id)?.keyRefs ?? [];
+    const knownTasks = previous?.tasks ?? this.local.get(id)?.tasks ?? [];
     const sameLinks = JSON.stringify(known) === JSON.stringify(links);
     const sameKeyRefs =
       keyRefs === undefined || JSON.stringify(knownKeys) === JSON.stringify(keyRefs);
-    if (sameLinks && sameKeyRefs) return;
+    const sameTasks = tasks === undefined || JSON.stringify(knownTasks) === JSON.stringify(tasks);
+    if (sameLinks && sameKeyRefs && sameTasks) return;
     const entry = this.entries.find((candidate) => candidate.id === id);
     this.setLive(id, {
       ...previous,
@@ -1095,6 +1131,7 @@ export class Notes {
       updatedAt: previous?.updatedAt ?? 0,
       links,
       ...(keyRefs !== undefined ? { keyRefs } : {}),
+      ...(tasks !== undefined ? { tasks } : {}),
     });
   }
 
@@ -1125,6 +1162,10 @@ export class Notes {
         localStore: () => this.localStore(),
         refreshLocal: () => this.refreshLocal(),
         listed: () => this.entries,
+        openNotes: () =>
+          [...this.open]
+            .filter((note) => note.isLoaded)
+            .map((note) => ({ id: note.id, doc: note.replica.doc })),
         openDoc: (id) =>
           [...this.open].find((note) => note.id === id && note.isLoaded)?.replica.doc ?? null,
         isReserved: (id) => isReserved(id),
@@ -1133,6 +1174,30 @@ export class Notes {
       renames,
       deleted,
     );
+  }
+
+  /**
+   * Rename… on the Properties page (PEN-377): `from` renamed `to` in every note of this notebook
+   * that has it and every base that names it. Resolves with what changed.
+   */
+  renameProperty(from: string, to: string): Promise<PropertyRenamed> {
+    return renamePropertyEverywhere(this.propertyHost(), from, to);
+  }
+
+  /** Delete… on the Properties page (PEN-377): `name` gone from every note that has it. */
+  deleteProperty(name: string): Promise<PropertyDeleted> {
+    return deletePropertyEverywhere(this.propertyHost(), name);
+  }
+
+  private propertyHost() {
+    return {
+      localStore: () => this.localStore(),
+      refreshLocal: () => this.refreshLocal(),
+      listed: () => this.entries,
+      openDoc: (id: string) =>
+        [...this.open].find((note) => note.id === id && note.isLoaded)?.replica.doc ?? null,
+      isReserved: (id: string) => isReserved(id),
+    };
   }
 
   /** Resolves once no tag rename is running (tests). */

@@ -4,6 +4,7 @@
  * (`notebook-git.test.ts`, `notebook-mcp.test.ts`), or over an in-memory host
  * (`MemoryHosts`, A1516) for what is the CLI's own logic, not git's (`notebook-commands.test.ts`).
  */
+import type { GitHubAccount } from '@penmoss/git-notebook/identity';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -100,6 +101,8 @@ export interface MachineOptions {
   readonly pushDelayMs?: number;
   /** Over these in-memory hosts instead of system git. */
   readonly hosts?: MemoryHosts;
+  /** The GitHub account a token belongs to (PEN-399); default none, so no test asks GitHub. */
+  readonly githubAccount?: (token: string) => Promise<GitHubAccount | null>;
 }
 
 /** `penmoss mcp`'s own push delay (node-notebooks.ts): longer than any test runs. */
@@ -147,6 +150,7 @@ export function machine(
     lockWaitMs: 300,
     ...(extra.channelCheckMs !== undefined ? { channelCheckMs: extra.channelCheckMs } : {}),
     ...(extra.hosts ? { transport: extra.hosts.transport } : {}),
+    githubAccount: extra.githubAccount ?? (() => Promise.resolve(null)),
   });
   return async (argv, input = {}) => {
     let stop: (signal: string) => void = () => undefined;

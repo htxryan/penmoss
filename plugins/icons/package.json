@@ -1,0 +1,11 @@
+{
+  "name": "@penmoss/plugin-icons",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Icons (PEN-371): icons on notes, folders and tags, a plugin shipped with the app; the app draws them, so it has no code of its own",
+  "exports": {
+    "./manifest": "./penmoss-plugin.json"
+  }
+}

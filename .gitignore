@@ -46,6 +46,15 @@ site/.mac-shots/
 plugins/excalidraw/app/
 # Pages' build (PEN-297 T6): `pnpm --filter @penmoss/plugin-pages build`.
 plugins/pages/app/
+# The service frames of Natural Language Dates, Advanced Tables and Outliner (PEN-367, 364, 361).
+plugins/dates/app/
+plugins/tables/app/
+plugins/outliner/app/
+plugins/maps/app/
+# Templater's service frame (PEN-363).
+plugins/templater/app/
+plugins/mermaid/app/
+plugins/token-count/app/
 
 # QuickJS's engine, copied beside a bundle by its build (PEN-335); never kept in a package.
 /packages/*/emscripten-module.wasm

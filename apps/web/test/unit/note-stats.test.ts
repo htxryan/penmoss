@@ -7,7 +7,6 @@ import {
   textStats,
   wordsLabel,
 } from '@penmoss/model/stats';
-import { loadTokenCounter, tokensLabel } from '../../src/notes/tokens';
 
 // T41 (A505): the status bar's counts and the open note's save status.
 
@@ -62,23 +61,6 @@ describe('word and character counts', () => {
   it('counts a 10,000-word note (how fast is a budget: note-stats.budget.test.ts)', () => {
     const text = 'garden river morning window '.repeat(2500);
     expect(textStats(text).words).toBe(10_000);
-  });
-});
-
-describe('Token Count (feedback of 6 Nov 2026)', () => {
-  it('counts with GPT-4o’s encoding, a special token’s spelling as text', async () => {
-    const count = await loadTokenCounter();
-    expect(count('')).toBe(0);
-    expect(count('hello world')).toBe(2);
-    // Refused by default; here it is only words in a note.
-    expect(count('before <|endoftext|> after')).toBeGreaterThan(3);
-    // Loaded once.
-    expect(await loadTokenCounter()).toBe(count);
-  });
-
-  it('formats counts with separators and plurals', () => {
-    expect(tokensLabel(1)).toBe('1 token');
-    expect(tokensLabel(12_034)).toBe('12,034 tokens');
   });
 });
 

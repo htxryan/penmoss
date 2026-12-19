@@ -249,6 +249,8 @@ class SearchScreensTest {
             home = { did += "home" },
             newNote = { did += "new note" },
             newFolder = { did += "new folder" },
+            newFromTemplate = { did += "from template" },
+            randomNote = { did += "random" },
             capture = { did += "capture" },
             periodic = { did += "periodic ${it.wire}" },
             toggleDark = { did += "dark" },
@@ -258,8 +260,8 @@ class SearchScreensTest {
         assertFalse(runSearchAction("app.toggleSidebar", targets))
         assertEquals(
             listOf(
-                "open settings/shortcuts", "open settings", "open settings/shortcuts", "open settings/git", "open settings/about", "open settings/privacy", "feedback", "home", "open graph", "new note", "capture",
-                "open trash", "open tags", "periodic daily", "periodic weekly", "open journal", "open settings/daily", "new folder",
+                "open settings/shortcuts", "open settings", "open settings/shortcuts", "open settings/git", "open settings/about", "open settings/privacy", "feedback", "home", "random", "open graph", "new note", "from template", "capture",
+                "open trash", "open tags", "open properties", "open tasks", "periodic daily", "periodic weekly", "open journal", "open settings/daily", "open settings/templates", "new folder",
                 "open settings/appearance", "open settings/display", "open settings/symbols", "open settings/appearance", "dark",
             ),
             did,
@@ -386,5 +388,23 @@ class SearchScreensTest {
         compose.waitForIdle()
         compose.onNodeWithTag("searchSpinner", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithText("Garden plan").assertIsDisplayed()
+    }
+
+    /** Ryan's answer (PEN-378): Save Search asks for a name, the query its placeholder, kept when none is typed. */
+    @Test
+    fun saveSearchAsksForANameAndTakesTheQueryWhenNoneIsTyped() {
+        val saved = mutableListOf<String>()
+        var open by mutableStateOf(true)
+        compose.setContent {
+            PenmossTheme { if (open) SaveSearchDialog("tag:garden", onDismiss = { open = false }) { saved += it } }
+        }
+        compose.onNodeWithText("Save Search").assertIsDisplayed()
+        compose.onNodeWithText("tag:garden", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("saveSearchSave").performClick()
+        compose.onNodeWithTag("saveSearchName").performTextInput("Garden Tasks")
+        compose.onNodeWithTag("saveSearchSave").performClick()
+        assertEquals(listOf("", "Garden Tasks"), saved)
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithTag("saveSearchName").assertDoesNotExist()
     }
 }

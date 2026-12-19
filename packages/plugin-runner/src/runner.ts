@@ -62,6 +62,21 @@ type SucraseTransform = (
   },
 ) => { code: string };
 
+/** Resolves once the page the runner wrote has loaded, its scripts run (`pageWritten`). */
+let markLoaded: () => void = () => undefined;
+const pageLoaded = new Promise<void>((resolve) => {
+  markLoaded = resolve;
+});
+
+/** How long after the page loads a request still waits for its handler. */
+const HANDLER_GRACE_MS = 1_000;
+
+/** After the page is written: resolves `pageLoaded` when it loads, or at once if it has. */
+function pageWritten(): void {
+  if (document.readyState === 'complete') markLoaded();
+  else window.addEventListener('load', () => markLoaded(), { once: true });
+}
+
 async function start(data: Start, port: MessagePort): Promise<void> {
   if (data.assets) return startFromAssets(data, data.assets, port);
   await ready;
@@ -146,7 +161,7 @@ async function start(data: Start, port: MessagePort): Promise<void> {
   open(data.entry);
 
   /** Writes `entry` into this document, its references mapped, with the bridge in place. */
-  function open(entry: string): void {
+  function open(entry: string, hash?: string): void {
     const isJsxEntry = Boolean(runtime && JSX_ENTRY.test(entry) && files.has(entry));
     let html: string;
     if (isJsxEntry) {
@@ -283,13 +298,14 @@ async function start(data: Start, port: MessagePort): Promise<void> {
         const href = link.getAttribute('href')!;
         if (href.startsWith('#')) {
           event.preventDefault();
-          scrollToHash(href);
+          scrollToFragment(href);
           return;
         }
         event.preventDefault();
         const found = resolveRef(entry, href);
         if (found && files.has(found.path) && typeOf(found.path) === 'text/html') {
-          open(found.path);
+          const hashAt = found.suffix.indexOf('#');
+          open(found.path, hashAt >= 0 ? found.suffix.slice(hashAt) : undefined);
           return;
         }
         void bridge.call('ui.openLink', { url: new URL(href, document.baseURI).href });
@@ -298,7 +314,14 @@ async function start(data: Start, port: MessagePort): Promise<void> {
     );
     document.write(text);
     document.close();
-    keepScroll(port, entry === data.entry ? data.scroll : undefined);
+    pageWritten();
+    const targetHash = hash ?? (entry === data.entry ? data.fragment : undefined);
+    if (targetHash) {
+      scrollToFragmentWhenReady(targetHash);
+      keepScroll(port, undefined);
+    } else {
+      keepScroll(port, entry === data.entry ? data.scroll : undefined);
+    }
   }
 }
 
@@ -339,7 +362,7 @@ async function startFromAssets(data: Start, assets: string, port: MessagePort): 
   Object.defineProperty(window, 'penmoss', { value: bridge, configurable: false, writable: false });
   await open(data.entry);
 
-  async function open(entry: string): Promise<void> {
+  async function open(entry: string, hash?: string): Promise<void> {
     let html = `<!doctype html><p>${escapeHtml(entry)} isn’t one of this frame’s files.</p>`;
     try {
       const response = await fetch(new URL(entry, assets), { credentials: 'omit' });
@@ -367,13 +390,16 @@ async function startFromAssets(data: Start, assets: string, port: MessagePort): 
         const href = link.getAttribute('href')!;
         if (href.startsWith('#')) {
           event.preventDefault();
-          scrollToHash(href);
+          scrollToFragment(href);
           return;
         }
         event.preventDefault();
         const url = new URL(href, document.baseURI);
         if (url.href.startsWith(assets) && typeOf(url.pathname) === 'text/html') {
-          void open(decodeURIComponent(url.pathname.slice(new URL(assets).pathname.length)));
+          void open(
+            decodeURIComponent(url.pathname.slice(new URL(assets).pathname.length)),
+            url.hash || undefined,
+          );
           return;
         }
         void bridge.call('ui.openLink', { url: url.href });
@@ -382,6 +408,9 @@ async function startFromAssets(data: Start, assets: string, port: MessagePort): 
     );
     document.write(text);
     document.close();
+    pageWritten();
+    const targetHash = hash ?? (entry === data.entry ? data.fragment : undefined);
+    if (targetHash) scrollToFragmentWhenReady(targetHash);
   }
 }
 
@@ -415,6 +444,8 @@ function makeBridge(port: MessagePort, data: Start) {
       const style = document.getElementById('penmoss-tokens');
       if (style) style.textContent = themeCss(theme);
       document.documentElement.dataset['theme'] = theme.dark ? 'dark' : 'light';
+    } else if (message.event === 'fragment' && typeof message.data === 'string') {
+      scrollToFragment(message.data);
     }
     for (const listener of listeners.get(message.event) ?? []) listener(message.data);
   };
@@ -429,6 +460,55 @@ function makeBridge(port: MessagePort, data: Start) {
     if (!set) listeners.set(event, (set = new Set()));
     set.add(listener);
     return () => set.delete(listener);
+  };
+  // What the app asks a plugin's service (API 2, PEN-367): a suggester's options, an action's
+  // answer. The app sends `request` with an id; the handler's result (or error) goes back as
+  // `request.answer`, and a request no handler takes is answered as unknown.
+  const handlers = new Map<string, (data: unknown) => unknown>();
+  on('request', (raw) => {
+    const request = raw as { rid?: unknown; name?: unknown; data?: unknown } | null;
+    if (!request || typeof request.rid !== 'number' || typeof request.name !== 'string') return;
+    const { rid, name } = request;
+    const answer = (reply: Record<string, unknown>) =>
+      void call('request.answer', { rid, ...reply }).catch(() => undefined);
+    // The app may ask as soon as the frame starts, before the page's script has said what it
+    // handles: a request waits for its handler, and is unknown only a moment after the page has
+    // loaded without one.
+    void handlerFor(name).then(() => {
+      const handler = handlers.get(name);
+      if (!handler) {
+        answer({ error: `No handler for ${name}` });
+        return;
+      }
+      Promise.resolve()
+        .then(() => handler(request.data))
+        .then(
+          (result) => answer({ result: result ?? null }),
+          (error: unknown) =>
+            answer({ error: error instanceof Error ? error.message : String(error) }),
+        );
+    });
+  });
+  const registered = new Map<string, Set<() => void>>();
+  const handlerFor = (name: string): Promise<void> => {
+    if (handlers.has(name)) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      let set = registered.get(name);
+      if (!set) registered.set(name, (set = new Set()));
+      const done = () => {
+        set.delete(done);
+        resolve();
+      };
+      set.add(done);
+      void pageLoaded.then(() => setTimeout(done, HANDLER_GRACE_MS));
+    });
+  };
+  const handle = (name: string, handler: (data: unknown) => unknown): (() => void) => {
+    handlers.set(name, handler);
+    for (const done of [...(registered.get(name) ?? [])]) done();
+    return () => {
+      if (handlers.get(name) === handler) handlers.delete(name);
+    };
   };
   return Object.freeze({
     api: API_VERSION,
@@ -553,6 +633,20 @@ function makeBridge(port: MessagePort, data: Start) {
       read: (id: string) => call('notes.read', { id }),
     }),
     tags: Object.freeze({ list: () => call('tags.list') }),
+    /** Answers the app's requests by name (API 2): `suggest:<id>`, `action:<id>`. */
+    handle,
+    /**
+     * A plugin service's editor extension points (API 2): a suggester's options for what was
+     * typed after its trigger, and an action's new table, list or selection.
+     */
+    editor: Object.freeze({
+      onSuggest: (id: string, handler: (data: unknown) => unknown) =>
+        handle(`suggest:${id}`, handler),
+      onAction: (id: string, handler: (data: unknown) => unknown) =>
+        handle(`action:${id}`, handler),
+    }),
+    /** The plugin's settings on this device (API 2), each by id: its value or its default. */
+    settings: Object.freeze({ get: () => call('settings.get') }),
   });
 }
 
@@ -650,18 +744,21 @@ function escapeAttr(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 }
 
-/** Scrolls to an in-page `#anchor` without letting `<base href>` navigate the runner frame (PEN-357). */
-function scrollToHash(href: string): void {
-  const raw = href.slice(1);
-  if (!raw) {
+/**
+ * Scrolls to an in-page `#anchor` without letting `<base href>` navigate the runner frame away
+ * from its signed URL (PEN-357, PEN-351).
+ */
+function scrollToFragment(raw: string): void {
+  const stripped = raw.startsWith('#') ? raw.slice(1) : raw;
+  if (!stripped) {
     window.scrollTo({ top: 0 });
     return;
   }
-  let id = raw;
+  let id = stripped;
   try {
-    id = decodeURIComponent(raw);
+    id = decodeURIComponent(stripped);
   } catch {
-    // Keep raw id if not valid percent-encoding.
+    // Keep raw fragment if percent-encoding is malformed.
   }
   const byId = document.getElementById(id);
   if (byId) {
@@ -671,8 +768,15 @@ function scrollToHash(href: string): void {
   const escaped =
     typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
       ? CSS.escape(id)
-      : id.replace(/"/g, '\\"');
-  document.querySelector(`[name="${escaped}"]`)?.scrollIntoView({ block: 'start' });
+      : id.replace(/["\\]/g, '\\$&');
+  const byName = document.querySelector(`[name="${escaped}"]`);
+  if (byName) byName.scrollIntoView({ block: 'start' });
+}
+
+function scrollToFragmentWhenReady(raw: string): void {
+  const go = () => scrollToFragment(raw);
+  if (document.readyState === 'complete') go();
+  else window.addEventListener('load', go, { once: true });
 }
 
 /**

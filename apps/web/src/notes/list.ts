@@ -2,6 +2,7 @@
  * The note list: a source's local records (IndexedDB), with the live changes of open notes.
  */
 import type { KeyRef, NoteLink } from '@penmoss/core/links';
+import type { ExtractedTask } from '@penmoss/core/tasks';
 import type { NoteKind } from '@penmoss/model/note';
 import type { NoteMeta, PropertyTypes, PropertyValues } from '@penmoss/model/record';
 import { WORKSPACE_RECORD_KEY } from '@penmoss/model/workspace';
@@ -25,6 +26,8 @@ export interface NoteListEntry {
   readonly properties?: PropertyValues;
   /** What it is: a note (when absent), a daily or weekly note (and, from T2, a base). */
   readonly kind?: NoteKind;
+  /** Checklist items and stacked checkbox line symbols in the note (PEN-214). */
+  readonly tasks?: readonly ExtractedTask[];
 }
 
 /** Live changes from an open note, newer than either list. */
@@ -42,6 +45,8 @@ export interface LiveNote {
   readonly links?: readonly NoteLink[];
   /** Bare key mentions in prose, refreshed alongside links. */
   readonly keyRefs?: readonly KeyRef[];
+  /** Extracted tasks refreshed alongside links. */
+  readonly tasks?: readonly ExtractedTask[];
   /** A note made here this session is a base (PEN-27), before its stored record is read. */
   readonly kind?: NoteKind;
 }
@@ -84,6 +89,7 @@ export function mergeNotes(
       ...(meta.propertyTypes ? { propertyTypes: meta.propertyTypes } : {}),
       ...(meta.properties ? { properties: meta.properties } : {}),
       ...(meta.kind ? { kind: meta.kind } : {}),
+      ...(meta.tasks?.length ? { tasks: meta.tasks } : {}),
     });
   }
   for (const [id, change] of live) {
@@ -101,6 +107,13 @@ export function mergeNotes(
       ...(entry?.propertyTypes ? { propertyTypes: entry.propertyTypes } : {}),
       ...(entry?.properties ? { properties: entry.properties } : {}),
       ...((entry?.kind ?? change.kind) ? { kind: entry?.kind ?? change.kind } : {}),
+      ...(change.tasks !== undefined
+        ? change.tasks.length > 0
+          ? { tasks: change.tasks }
+          : {}
+        : entry?.tasks?.length
+          ? { tasks: entry.tasks }
+          : {}),
     });
   }
   return [...byId.values()].sort(newestFirst);
@@ -129,7 +142,17 @@ export function applyLive(
     title: change.title,
     updatedAt: Math.max(change.updatedAt, entry.updatedAt),
     tags: change.tags ?? entry.tags,
+    ...(change.tasks !== undefined
+      ? change.tasks.length > 0
+        ? { tasks: change.tasks }
+        : {}
+      : entry.tasks?.length
+        ? { tasks: entry.tasks }
+        : {}),
   };
+  if (change.tasks !== undefined && change.tasks.length === 0) {
+    delete (updated as { tasks?: readonly ExtractedTask[] }).tasks;
+  }
   if (nextKey) (updated as { key?: string }).key = nextKey;
   else delete (updated as { key?: string }).key;
   const rest = entries.filter((_, i) => i !== index);
@@ -157,6 +180,7 @@ export function sameListing(a: NoteMeta, b: NoteMeta): boolean {
     a.picture === b.picture &&
     JSON.stringify(a.properties ?? null) === JSON.stringify(b.properties ?? null) &&
     JSON.stringify(a.links ?? null) === JSON.stringify(b.links ?? null) &&
-    JSON.stringify(a.keyRefs ?? null) === JSON.stringify(b.keyRefs ?? null)
+    JSON.stringify(a.keyRefs ?? null) === JSON.stringify(b.keyRefs ?? null) &&
+    JSON.stringify(a.tasks ?? null) === JSON.stringify(b.tasks ?? null)
   );
 }

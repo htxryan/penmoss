@@ -301,3 +301,74 @@ describe('the graph page (T40 P7, LK7, LK8)', () => {
     expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(WIDTH / 4);
   });
 });
+
+describe('the graph’s filters and colour groups (PEN-379)', () => {
+  it('shows only the Filter’s notes, with unresolved links and attachments when asked', () => {
+    const h = harness();
+    h.send({
+      v: 1,
+      type: 'graph',
+      notes: NOTES.map((note) =>
+        note.id === 'a'
+          ? {
+              ...note,
+              unresolved: ['Greenhouse'],
+              attachments: [{ path: 'attachments/beds.png', name: 'Beds in May' }],
+            }
+          : note,
+      ),
+      groups: GROUPS,
+    });
+    h.send({ v: 1, type: 'scope', scope: { kind: 'global' } });
+    const view = { ids: ['a', 'b'], unresolved: false, attachments: false, colourGroups: [] };
+    h.send({ v: 1, type: 'view', view });
+    expect(h.host.shownIds.sort()).toEqual(['a', 'b']);
+    expect(shown(h).at(-1)).toMatchObject({ notes: 2, links: 1 });
+
+    h.send({ v: 1, type: 'view', view: { ...view, unresolved: true, attachments: true } });
+    expect(h.host.shownIds.sort()).toEqual([
+      'a',
+      'attachment:attachments/beds.png',
+      'b',
+      'unresolved:greenhouse',
+    ]);
+    // Neither counts as a note or a link.
+    expect(shown(h).at(-1)).toMatchObject({ notes: 2, links: 1 });
+
+    h.send({ v: 1, type: 'view', view: { ...view, ids: null } });
+    expect(h.host.shownIds).toHaveLength(NOTES.length);
+  });
+
+  it('colours each colour group’s notes, the first group that finds a note winning', () => {
+    const h = harness();
+    showAll(h);
+    h.send({
+      v: 1,
+      type: 'view',
+      view: {
+        ids: null,
+        unresolved: false,
+        attachments: false,
+        colourGroups: [
+          { colour: 3, ids: ['a', 'b'] },
+          { colour: 5, ids: ['b', 'c'] },
+        ],
+      },
+    });
+    expect(h.host.colourOf('a')).toBe(3);
+    expect(h.host.colourOf('b')).toBe(3);
+    expect(h.host.colourOf('c')).toBe(5);
+    // Found by no group: the ungrouped colour.
+    expect(h.host.colourOf('d')).toBeNull();
+  });
+
+  it('lays the graph out with the Display and Forces sliders it is sent (Ryan’s answer)', () => {
+    const h = harness();
+    showAll(h);
+    const view = { ids: null, unresolved: false, attachments: false, colourGroups: [] };
+    h.send({ v: 1, type: 'view', view });
+    const own = h.host.radiusOf('a')!;
+    h.send({ v: 1, type: 'view', view: { ...view, tuning: { nodeSize: 2 } } });
+    expect(h.host.radiusOf('a')).toBeCloseTo(own * 2);
+  });
+});

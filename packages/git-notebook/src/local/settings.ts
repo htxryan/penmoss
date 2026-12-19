@@ -5,19 +5,59 @@
  */
 import { isRecord } from '@penmoss/core/guards';
 import { isTimeZone } from '@penmoss/core/periodic';
-import { isNotebookSetting, TEMPLATE_MAX_CHARS, templateSetting } from '@penmoss/core/settings';
+import { ICON_SETTING_PREFIX, iconValueProblem } from '@penmoss/core/item-icons';
+import {
+  GRAPH_VIEW_MAX_CHARS,
+  GRAPH_VIEW_SETTING,
+  isNotebookSetting,
+  PLUGIN_SETTING_PREFIX,
+  PLUGIN_SETTINGS_MAX_CHARS,
+  TEMPLATE_MAX_CHARS,
+  templateSetting,
+} from '@penmoss/core/settings';
+import { TEMPLATE_FOLDER_SETTING } from '@penmoss/core/templates';
 import type { NotebookOps } from '../ops';
 import { LocalError } from './catalog';
 
-/** The templates a git notebook keeps (A827). */
-const TEMPLATE_KEYS: readonly string[] = [templateSetting('daily'), templateSetting('weekly')];
+/** The templates a git notebook keeps (A827), and its Templates folder (PEN-363); folder templates too. */
+const TEMPLATE_KEYS: readonly string[] = [
+  templateSetting('daily'),
+  templateSetting('weekly'),
+  TEMPLATE_FOLDER_SETTING,
+];
+
+/** A folder template's key (PEN-363): core's `FOLDER_TEMPLATE_PREFIX` and a folder's id. */
+const FOLDER_TEMPLATE = /^template\.for\.[A-Za-z0-9_-]{1,80}$/;
+
+/** A folder template's value: the template note's id. */
+const NOTE_ID = /^[A-Za-z0-9_-]{1,80}$/;
 
 /** The longest badge or AI Descriptions value: a colour, one glyph or an icon's name. */
 const SHORT_SETTING_MAX_CHARS = 64;
 
-/** Whether the notebook keeps `key`: its time zone, templates, badge and AI Descriptions value. */
+/** Whether the notebook keeps `key`: its time zone, templates, badge, AI Descriptions value, icons, graph view and plugins' settings. */
 function keeps(key: string): boolean {
-  return isNotebookSetting(key) && (!key.startsWith('template.') || TEMPLATE_KEYS.includes(key));
+  return (
+    isNotebookSetting(key) &&
+    (!key.startsWith('template.') || TEMPLATE_KEYS.includes(key) || FOLDER_TEMPLATE.test(key))
+  );
+}
+
+/** What is wrong with a plugin's settings value, or null: JSON text of an object of plain values. */
+function pluginSettingsProblem(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > PLUGIN_SETTINGS_MAX_CHARS)
+    return `must be JSON text of at most ${PLUGIN_SETTINGS_MAX_CHARS} characters`;
+  let json: unknown;
+  try {
+    json = JSON.parse(value);
+  } catch {
+    return 'must be JSON text';
+  }
+  if (!isRecord(json)) return 'must be a JSON object of the setting ids and their values';
+  const plain = Object.values(json).every(
+    (each) => typeof each === 'string' || typeof each === 'boolean' || typeof each === 'number',
+  );
+  return plain ? null : 'each value must be text, true or false, or a number';
 }
 
 /** The notebook's settings, for `LocalNotebook`. */
@@ -51,7 +91,7 @@ export class LocalSettings {
         throw new LocalError(
           403,
           'setting_not_allowed',
-          `A git notebook keeps only its time zone, templates, badge and AI Descriptions value; ${key} is a setting of the apps`,
+          `A git notebook keeps only its time zone, templates, badge, AI Descriptions value, icons, graph view and plugins' settings; ${key} is a setting of the apps`,
         );
       }
       if (!(key in base))
@@ -69,7 +109,29 @@ export class LocalSettings {
           { key },
         );
       }
-      const most = key.startsWith('template.') ? TEMPLATE_MAX_CHARS : SHORT_SETTING_MAX_CHARS;
+      if (FOLDER_TEMPLATE.test(key)) {
+        if (!(typeof value === 'string' && NOTE_ID.test(value))) {
+          throw new LocalError(400, 'invalid_setting', `${key} must be a template note's id`, {
+            key,
+          });
+        }
+        continue;
+      }
+      if (key.startsWith(ICON_SETTING_PREFIX)) {
+        const problem = iconValueProblem(value);
+        if (problem) throw new LocalError(400, 'invalid_setting', `${key}: ${problem}`, { key });
+        continue;
+      }
+      if (key.startsWith(PLUGIN_SETTING_PREFIX)) {
+        const problem = pluginSettingsProblem(value);
+        if (problem) throw new LocalError(400, 'invalid_setting', `${key}: ${problem}`, { key });
+        continue;
+      }
+      const most = key.startsWith('template.')
+        ? TEMPLATE_MAX_CHARS
+        : key === GRAPH_VIEW_SETTING
+          ? GRAPH_VIEW_MAX_CHARS
+          : SHORT_SETTING_MAX_CHARS;
       if (key !== 'timeZone' && !(typeof value === 'string' && value.length <= most)) {
         throw new LocalError(
           400,

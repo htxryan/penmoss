@@ -3,11 +3,13 @@
 import { type LineSymbol } from '@penmoss/core/line-symbols';
 import { type FontChoice } from '@penmoss/core/fonts';
 import { type CommentToEditor } from './comments-protocol';
+import { type ComposerToEditor } from './composer-protocol';
 import {
   type BlockAction,
   type BlockPurpose,
   type CopyFormat,
   type CopyScope,
+  type BaseDirectoryEntry,
   type DirectoryEntry,
   type FileEntry,
   type FormatCommand,
@@ -139,7 +141,13 @@ export type ToEditor =
    */
   | { readonly v: 1; readonly type: 'drawing'; readonly action: 'done' | 'cancel' }
   /** Every note the phone knows, for wikilinks (A303). Replaces the last one sent. */
-  | { readonly v: 1; readonly type: 'directory'; readonly notes: readonly DirectoryEntry[] }
+  | {
+      readonly v: 1;
+      readonly type: 'directory';
+      readonly notes: readonly DirectoryEntry[];
+      /** The phone's bases, for `![[` (PEN-375 B7); absent from an app that sends none. */
+      readonly bases?: readonly BaseDirectoryEntry[];
+    }
   /**
    * Make a new, empty note with this id, as the web's New note does (T38): the
    * page builds it and answers `created`, so a note made offline needs no server.
@@ -284,6 +292,31 @@ export type ToEditor =
       readonly purpose: BlockPurpose;
       readonly query: string;
     }
+  /**
+   * Find in the note (PEN-360, ED18): the find bar's query and options, over the editor or the
+   * Markdown source while it shows; an empty query clears the matches. Answered by `found`.
+   */
+  | {
+      readonly v: 1;
+      readonly type: 'find';
+      readonly noteId: string;
+      readonly query: string;
+      readonly matchCase: boolean;
+      readonly wholeWord: boolean;
+      readonly regex: boolean;
+    }
+  /** Find's next match (`forward`) or previous one, wrapping. */
+  | { readonly v: 1; readonly type: 'findStep'; readonly noteId: string; readonly forward: boolean }
+  /** Replace the current match, or every one (`all`, one undo step), with `replacement`. */
+  | {
+      readonly v: 1;
+      readonly type: 'findReplace';
+      readonly noteId: string;
+      readonly replacement: string;
+      readonly all: boolean;
+    }
+  /** The find bar closed: the matches clear. */
+  | { readonly v: 1; readonly type: 'findClose'; readonly noteId: string }
   /** Insert a block of the catalogue at the caret, as its slash-menu item does (T40 P8, ED4). */
   | { readonly v: 1; readonly type: 'insert'; readonly noteId: string; readonly item: string }
   /** Turn the selected blocks into a kind of the catalogue (T40 P8, ED5). */
@@ -294,6 +327,14 @@ export type ToEditor =
       readonly type: 'block';
       readonly noteId: string;
       readonly action: BlockAction;
+    }
+  /** A plugin's editor action from the Block menu (PEN-367): its plugin's id and its own id. */
+  | {
+      readonly v: 1;
+      readonly type: 'pluginAction';
+      readonly noteId: string;
+      readonly plugin: string;
+      readonly action: string;
     }
   /**
    * The note's toggles as this phone last left them (T40 P8, ED8), by
@@ -364,6 +405,27 @@ export type ToEditor =
     }
   /** A note the page watches (`watchNote`) changed on the phone: read it again (T40 P7, LK4, A471). */
   | { readonly v: 1; readonly type: 'noteChanged'; readonly noteId: string }
+  /**
+   * The answer to the page's `baseEmbed` (PEN-375): what the embed with that `request` shows,
+   * as core's `BaseEmbed` (opaque to the app, which passes on the engine's answer).
+   */
+  | {
+      readonly v: 1;
+      readonly type: 'baseEmbed';
+      readonly noteId: string;
+      readonly request: number;
+      readonly embed: Readonly<Record<string, unknown>>;
+    }
+  /** The phone's notes or bases changed (PEN-375): the open note's base embeds ask again. */
+  | { readonly v: 1; readonly type: 'basesChanged'; readonly noteId: string }
+  /** The app couldn't show layout `id` over its embed (PEN-375 B6): the embed says why instead. */
+  | {
+      readonly v: 1;
+      readonly type: 'baseLayoutFailed';
+      readonly noteId: string;
+      readonly id: number;
+      readonly why: string;
+    }
   /** Scroll the open note to a heading, as a link to `[[Note#Heading]]` does on the web (T40 P7, LK3). */
   | {
       readonly v: 1;
@@ -372,9 +434,21 @@ export type ToEditor =
       readonly heading: string;
     }
   /**
+   * Go to a footnote from the Footnotes tab (PEN-362): `index` is its place in `noteInfo`'s
+   * footnotes; the caret goes to its definition, or its reference when it has none.
+   */
+  | {
+      readonly v: 1;
+      readonly type: 'showFootnote';
+      readonly noteId: string;
+      readonly index: number;
+    }
+  /**
    * The bar's symbol sheet (T44, A747): toggle symbol `index` (its slot, 0–8) on every line in
    * the selection, as `editor.symbol1`–`9` do on the web (A740), as one undo step.
    */
   | { readonly v: 1; readonly type: 'symbol'; readonly noteId: string; readonly index: number }
   /** Comment threads (T48): `comments-protocol.ts`. */
-  | CommentToEditor;
+  | CommentToEditor
+  /** Templates and Note Composer (PEN-363, PEN-373): `composer-protocol.ts`. */
+  | ComposerToEditor;

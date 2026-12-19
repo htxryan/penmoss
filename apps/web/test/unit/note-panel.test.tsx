@@ -96,14 +96,15 @@ function menuGroups(container: HTMLElement): string[][] {
 }
 
 describe('the note’s panel as vertical tabs (T51, A936; T53 item 9)', () => {
-  it('has five icon tabs down the note’s edge, Metadata first, each named and with a tooltip', () => {
+  it('has six icon tabs down the note’s edge, Metadata first, each named and with a tooltip', () => {
     const { container, $ } = mount();
     const tablist = $('note-rail')!.querySelector('[role="tablist"]')!;
     expect(tablist.getAttribute('aria-orientation')).toBe('vertical');
     const tabs = [...tablist.querySelectorAll<HTMLElement>('[role="tab"]')];
     expect(tabs.map((tab) => tab.getAttribute('aria-label'))).toEqual([
       'Metadata',
-      'Backlinks',
+      'Links',
+      'Footnotes',
       'Comments',
       'History',
       'Local Graph',
@@ -155,6 +156,8 @@ describe('the note’s panel as vertical tabs (T51, A936; T53 item 9)', () => {
     key(document.activeElement as HTMLElement, 'ArrowDown');
     expect($('note-tab-backlinks')!.getAttribute('aria-selected')).toBe('true');
     key(document.activeElement as HTMLElement, 'ArrowDown');
+    expect($('note-tab-footnotes')!.getAttribute('aria-selected')).toBe('true');
+    key(document.activeElement as HTMLElement, 'ArrowDown');
     expect($('note-tab-comments')!.getAttribute('aria-selected')).toBe('true');
     expect(document.activeElement).toBe($('note-tab-comments'));
     key(document.activeElement as HTMLElement, 'End');
@@ -172,6 +175,7 @@ describe('the note’s panel as vertical tabs (T51, A936; T53 item 9)', () => {
     click($('note-menu'));
     for (const command of [
       'note.backlinks',
+      'note.footnotesPanel',
       'note.comments',
       'note.addNoteComment',
       'note.history',
@@ -241,14 +245,26 @@ describe('the note bar (T51, A936; T53 item 9)', () => {
 });
 
 describe('the note’s ⋯ menu (T51, A937)', () => {
-  it('has three groups, without Add a Tag or Send Feedback', () => {
+  it('has four groups, without Add a Tag or Send Feedback', () => {
     const { container, $ } = mount();
     click($('note-menu'));
     // Full Width with Markdown Source: every title bar button is also in ⋯ (A1134).
     expect(menuGroups(container)).toEqual([
       ['Full Width', 'Markdown Source'],
       ['Copy Note as Markdown', 'Copy Note as Rich Text', 'Copy Agent Reference'],
-      ['Pin to Quick Access', 'Open in New Window', 'Move to Folder…', 'Move to Trash'],
+      // Find and Replace, and folding (PEN-360, PEN-361).
+      ['Find in Note', 'Find and Replace', 'Fold All', 'Unfold All'],
+      [
+        'Pin to Quick Access',
+        'Add Heading to Quick Access',
+        'Set as Homepage',
+        'Open in New Window',
+        'Move to Folder…',
+        'Insert Template…',
+        'Extract to New Note…',
+        'Merge into Note…',
+        'Move to Trash',
+      ],
     ]);
     expect($('pin-quick-access')).not.toBeNull();
   });

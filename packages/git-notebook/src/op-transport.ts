@@ -145,6 +145,12 @@ export interface OpHooks {
   ): unknown;
   afterCommit?(commit: string | null, before: unknown): Promise<void> | void;
   afterPush?(commit: string, outcome: PushOutcome): Promise<void> | void;
+  /**
+   * A push the host refused: true when the host fixed what it refused (GH007: the notebook now
+   * commits as the account's no-reply address, PEN-399), so the push answers `rejected` and the
+   * engine builds its commit again, now with that author, and pushes it in the same sync.
+   */
+  pushRefused?(error: unknown): Promise<boolean>;
 }
 
 const sha = (value: unknown): string => {
@@ -217,7 +223,15 @@ export async function runTransportOp(
     }
     case 'push': {
       const commit = sha(args[0]);
-      const pushed = await transport.push(commit);
+      let pushed: PushOutcome;
+      try {
+        pushed = await transport.push(commit);
+      } catch (error) {
+        if (hooks.pushRefused && (await hooks.pushRefused(error).catch(() => false))) {
+          return 'rejected';
+        }
+        throw error;
+      }
       await hooks.afterPush?.(commit, pushed);
       return pushed;
     }

@@ -52,6 +52,11 @@ export const FORMAT_COMMANDS = [
   'previousCell',
   'addRow',
   'addColumn',
+  // PEN-361: the note's ⋮ menu's Fold All and Unfold All.
+  'foldAll',
+  'unfoldAll',
+  // PEN-366: the selection menu's Hidden Comment.
+  'hiddenComment',
 ] as const;
 
 export type FormatCommand = (typeof FORMAT_COMMANDS)[number];
@@ -72,6 +77,16 @@ export interface DirectoryEntry {
   readonly key?: string;
   /** The name of the folder it is filed in, shown beside it in completion. */
   readonly folder?: string;
+  /** Its other names, its `aliases` property, offered by `[[` completion (PEN-365). */
+  readonly aliases?: readonly string[];
+}
+
+/** A base for `![[` (PEN-375 B7): its title and the folders it is filed in, top first. */
+export interface BaseDirectoryEntry {
+  readonly id: string;
+  readonly title: string;
+  /** Its folders' names joined with `/`, as a base's embed target names them; absent at the top. */
+  readonly path?: string;
 }
 
 /** Copy as Markdown or as rich text (T15; T40 P8, ED9). */

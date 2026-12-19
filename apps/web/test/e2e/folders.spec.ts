@@ -515,12 +515,13 @@ test('New Note on a notebook and a folder; New’s Note and Folder beside a note
   await expect(row(page, box)).toBeVisible();
   const boxLevel = Number(await row(page, box).getAttribute('aria-level'));
 
-  // A folder's hover + opens the dynamic New menu (Note, Base, Page…, Folder).
+  // A folder's hover + opens the dynamic New menu (Note, Note from Template…, Base, Page…, Folder).
   await row(page, box).hover();
   await row(page, box).getByTestId('folder-row-new').click();
   const rowNewMenu = page.getByRole('menu', { name: `New in ${box}` });
   await expect(rowNewMenu.getByRole('menuitem')).toHaveText([
     /^Note$/,
+    /^Note from Template…$/,
     /^Base/,
     /^Page…$/,
     /^Folder$/,
@@ -539,6 +540,7 @@ test('New Note on a notebook and a folder; New’s Note and Folder beside a note
   const nbNewMenu = page.getByRole('menu', { name: 'New in This Notebook' });
   await expect(nbNewMenu.getByRole('menuitem')).toHaveText([
     /^Note$/,
+    /^Note from Template…$/,
     /^Base/,
     /^Page…$/,
     /^Folder$/,
@@ -558,9 +560,15 @@ test('New Note on a notebook and a folder; New’s Note and Folder beside a note
   await folderMenu.getByTestId('folder-new').focus();
   await page.keyboard.press('ArrowRight');
   const flyout = page.getByTestId('folder-new-flyout');
-  await expect(flyout.getByRole('menuitem')).toHaveText([/^Note$/, /^Base/, /^Page…$/, /^Folder$/]);
+  await expect(flyout.getByRole('menuitem')).toHaveText([
+    /^Note$/,
+    /^Note from Template…$/,
+    /^Base/,
+    /^Page…$/,
+    /^Folder$/,
+  ]);
   await expect(flyout.getByRole('menuitem').first()).toBeFocused();
-  await expect(flyout.locator('svg.i')).toHaveCount(4);
+  await expect(flyout.locator('svg.i')).toHaveCount(5);
   await page.keyboard.press('ArrowLeft');
   await expect(flyout).toHaveCount(0);
   await expect(folderMenu.getByTestId('folder-new')).toBeFocused();
@@ -683,6 +691,13 @@ test.describe('in Quanta, with two folders and two notes', () => {
     const quanta = notebookTree(page, 'Quanta');
     const names = () =>
       quanta.getByRole('treeitem').evaluateAll((rows) => rows.map((row) => row.ariaLabel));
+    // The seeded rows come with the notebook's first sync, a git fetch: on a busy runner past the
+    // poll's 5 s, when the tree was still empty (main, 19 Dec). Wait for that sync's last row first.
+    await expect(
+      quanta.getByRole('treeitem', { name: 'Penmoss Feedback', exact: true }),
+    ).toBeVisible({
+      timeout: 30_000,
+    });
     await expect.poll(names).toEqual(['Substation', 'Geotech', 'Alpha', 'Penmoss Feedback']);
     // Alt+↑ on the first note steps it past the last folder, then past the first.
     await quanta.getByRole('treeitem', { name: 'Alpha', exact: true }).focus();

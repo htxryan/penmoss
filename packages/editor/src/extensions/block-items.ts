@@ -11,11 +11,15 @@ import { CALLOUT_TYPES } from './callout';
 import { codeBlockInListItem, inListItemLine } from './code-block';
 import { IMAGE_TYPES, insertImageFiles, type ImageServices } from './image';
 import { blockTypesOf, drawingServicesOf, insertDrawing, type BlockType } from './drawing';
-import { canHaveSymbols, openSymbolPicker } from './line-symbols';
+import { canHaveSymbols, lineSymbolsOf, openSymbolPicker } from './line-symbols';
 import { editFormulaAt } from './math';
+import { insertFootnote } from './footnotes';
 import { tableFromHeaders } from './table';
 import type { LinkServices } from './wikilink';
 import { capitalise } from '@penmoss/core/words';
+import { templatePickerOf } from './templates';
+import type { EditorCodeBlock } from './code-preview';
+import type { PluginEditorServices } from './plugin-suggest';
 
 interface BlockContext {
   readonly editor: Editor;
@@ -45,8 +49,15 @@ export interface BlockItem {
   readonly needsImages?: boolean;
   /** Needs the note registry (the slash menu hides it without). */
   readonly needsLinks?: boolean;
+  /**
+   * A code block a plugin draws (PEN-389): offered only while a plugin that draws this language
+   * is on, such as Mermaid's diagrams.
+   */
+  readonly codeBlock?: string;
   /** Needs file storage (T13; the slash menu hides it without). */
   readonly needsFiles?: boolean;
+  /** Needs bases in notes (PEN-375; the slash menu hides it without). */
+  readonly needsBases?: boolean;
   /** Offered by the selection toolbar's "Turn into" menu. */
   readonly turnInto?: boolean;
   /** Whether the selection's block is already this kind (for "Turn into"). */
@@ -106,6 +117,13 @@ const codeBlock = (context: BlockContext, language: string | null): boolean => {
   }
   return start(context).setNode('codeBlock', { language }).run();
 };
+
+/** What a new base block holds: the notes linking to this one, in a table. */
+const BASE_STARTER = `filters: 'file.hasLink(this.file)'
+views:
+  - type: table
+    name: Linked Notes
+    order: [file.name, file.mtime]`;
 
 const heading = (level: 1 | 2 | 3, keywords: string[]): BlockItem => ({
   id: `heading${level}`,
@@ -286,7 +304,7 @@ export const BLOCK_ITEMS: readonly BlockItem[] = [
     hint: '```',
     turnInto: true,
     isActive: (editor) =>
-      editor.isActive('codeBlock') && !editor.isActive('codeBlock', { language: 'mermaid' }),
+      editor.isActive('codeBlock') && !drawnLanguages(editor).has(activeLanguage(editor) ?? ''),
     insert: (context) => codeBlock(context, null),
   },
   {
@@ -328,7 +346,26 @@ export const BLOCK_ITEMS: readonly BlockItem[] = [
     keywords: ['flowchart', 'chart', 'graph', 'sequence'],
     icon: '⧉',
     hint: '```mermaid',
+    codeBlock: 'mermaid',
     insert: (context) => codeBlock(context, 'mermaid'),
+  },
+  {
+    id: 'base',
+    label: 'Base',
+    keywords: ['bases', 'query', 'database', 'view', 'table', 'backlinks'],
+    icon: '▦',
+    hint: '```base',
+    needsBases: true,
+    // A base in the note (PEN-375): a starter listing the notes that link here, shown as a table.
+    insert: (context) =>
+      codeBlock(context, 'base') &&
+      context.editor
+        .chain()
+        .command(({ tr }) => {
+          tr.insertText(BASE_STARTER);
+          return true;
+        })
+        .run(),
   },
   {
     id: 'blockMath',
@@ -365,6 +402,33 @@ export const BLOCK_ITEMS: readonly BlockItem[] = [
       if (ok && at >= 0) editFormulaAt(context.editor.view, at);
       return ok;
     },
+  },
+  {
+    // PEN-362: the next number here, its definition at the end of the note.
+    id: 'footnote',
+    label: 'Footnote',
+    keywords: ['note', 'reference', 'citation', 'source', '[^'],
+    icon: '¹',
+    hint: '[^',
+    inline: true,
+    insert: (context) => insertFootnote(context.editor, context.range),
+  },
+  {
+    // PEN-366: a block comment where the menu was, or an inline one in a table cell.
+    id: 'hiddenComment',
+    label: 'Hidden Comment',
+    keywords: ['comment', 'private', 'draft', 'todo', 'obsidian', '%%'],
+    icon: '%',
+    hint: '%%',
+    insert: (context) =>
+      start(context)
+        .command(({ tr, state }) => {
+          const block = state.schema.nodes['commentBlock'];
+          if (!block) return false;
+          placeBlock(tr, block.create(), 'inside');
+          return true;
+        })
+        .run(),
   },
   {
     id: 'wikilink',
@@ -519,12 +583,88 @@ export function blockItem(type: BlockType): BlockItem {
   };
 }
 
-/** Every item, with the plugin blocks on here after the Mermaid diagram. */
+/**
+ * Insert Template… (PEN-363) as a block item, last, where the app picks templates: the typed
+ * `/query` goes, then the app's picker opens and puts the template in at the caret. Not one of
+ * BLOCK_ITEMS, so it makes no "Insert: …" command of its own (the app's `note.insertTemplate` is).
+ */
+function templateItem(pick: () => void): BlockItem {
+  return {
+    id: 'template',
+    label: 'Template…',
+    keywords: ['templates', 'snippet', 'boilerplate'],
+    icon: '❏',
+    insert: (context) => {
+      const ok = start(context).run();
+      if (ok) pick();
+      return ok;
+    },
+  };
+}
+
+/**
+ * A plugin's code block's item (PEN-389): inserts a block of its language. Mermaid's is
+ * BLOCK_ITEMS' own "Diagram: Mermaid", so its commands and analytics stay as they were.
+ */
+function codeBlockItem(block: EditorCodeBlock & { readonly insert: { readonly title: string } }) {
+  return {
+    id: `code-${block.language}`,
+    label: block.insert.title,
+    keywords: block.insert.keywords ?? [],
+    icon: '⧉',
+    hint: `\`\`\`${block.language}`,
+    codeBlock: block.language,
+    insert: (context: BlockContext) => codeBlock(context, block.language),
+  } satisfies BlockItem;
+}
+
+/** The code blocks the plugins on here draw (PEN-389). */
+function drawnBlocks(editor: Editor): readonly EditorCodeBlock[] {
+  const codeOptions = editor.extensionManager.extensions.find(
+    (extension) => extension.name === 'codeBlock',
+  )?.options as { readonly plugins?: PluginEditorServices } | undefined;
+  return codeOptions?.plugins?.codeBlocks?.() ?? [];
+}
+
+/** Whether a plugin on here draws code blocks of `language` (PEN-389). */
+export function drawsCodeBlock(editor: Editor, language: string): boolean {
+  return drawnLanguages(editor).has(language);
+}
+
+/** The languages the plugins on here draw. */
+function drawnLanguages(editor: Editor): ReadonlySet<string> {
+  return new Set(drawnBlocks(editor).map((block) => block.language));
+}
+
+/** The language of the code block at the caret, lower case. */
+function activeLanguage(editor: Editor): string | null {
+  const { $from } = editor.state.selection;
+  for (let depth = $from.depth; depth >= 0; depth -= 1) {
+    const node = $from.node(depth);
+    if (node.type.name === 'codeBlock')
+      return typeof node.attrs['language'] === 'string'
+        ? node.attrs['language'].trim().toLowerCase()
+        : null;
+  }
+  return null;
+}
+
+/** Every item, with the plugin blocks on here after the Mermaid diagram, and Template… last. */
 function itemsWithBlocks(editor: Editor): readonly BlockItem[] {
-  const blocks = blockTypesOf(editor).map(blockItem);
-  if (blocks.length === 0) return BLOCK_ITEMS;
+  const own = new Set(BLOCK_ITEMS.flatMap((item) => (item.codeBlock ? [item.codeBlock] : [])));
+  const blocks = [
+    ...drawnBlocks(editor).flatMap((block) =>
+      block.insert && !own.has(block.language)
+        ? [codeBlockItem({ ...block, insert: block.insert })]
+        : [],
+    ),
+    ...blockTypesOf(editor).map(blockItem),
+  ];
+  const pick = templatePickerOf(editor);
+  const tail = pick ? [templateItem(pick)] : [];
+  if (blocks.length === 0) return tail.length > 0 ? [...BLOCK_ITEMS, ...tail] : BLOCK_ITEMS;
   const at = BLOCK_ITEMS.findIndex((item) => item.id === 'mermaid') + 1;
-  return [...BLOCK_ITEMS.slice(0, at), ...blocks, ...BLOCK_ITEMS.slice(at)];
+  return [...BLOCK_ITEMS.slice(0, at), ...blocks, ...BLOCK_ITEMS.slice(at), ...tail];
 }
 
 /** The items to offer for the caret's position and the editor's services. */
@@ -536,9 +676,19 @@ export function availableBlockItems(
 ): readonly BlockItem[] {
   const cell = inlineOnly(editor);
   const embeds = links !== undefined && editor.schema.nodes['embed'] !== undefined;
+  const codeOptions = editor.extensionManager.extensions.find(
+    (extension) => extension.name === 'codeBlock',
+  )?.options as { readonly bases?: unknown } | undefined;
+  const bases = codeOptions?.bases !== undefined;
+  const drawn = drawnLanguages(editor);
+  // No Symbol while there are no line symbols (Line Symbols off, PEN-389).
+  const symbols = lineSymbolsOf(editor.state).length > 0;
   return itemsWithBlocks(editor).filter(
     (item) =>
+      (!item.codeBlock || drawn.has(item.codeBlock)) &&
+      (item.id !== 'symbol' || symbols) &&
       (!item.needsImages || images !== undefined) &&
+      (!item.needsBases || bases) &&
       (!item.needsLinks || links !== undefined) &&
       (!item.needsFiles || files !== undefined) &&
       (item.id !== 'embed' || embeds) &&

@@ -12,6 +12,9 @@ import { memoryStorage } from './support/memory-storage';
 import { testNotes, testWorkspace } from './support/local-sources';
 import { InStandIn } from './support/one-source';
 import type { Notes } from '../../src/notes/service';
+import { plugins } from '../../src/plugins/service';
+import { PAGES_ID, SHIPPED } from '@penmoss/plugins';
+import { TEST_NOTEBOOK } from './support/local-sources';
 import type { Workspace } from '../../src/workspace/service';
 
 // T52 items 1, 9 and 10: a folder's New Note Here, no Top Level label, and the notebook's
@@ -28,6 +31,11 @@ let chosen: (string | null)[];
 beforeEach(async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.stubGlobal('localStorage', memoryStorage());
+  // Pages on, as a notebook that had it before plugins began off: New offers Page….
+  plugins.turnOn(
+    TEST_NOTEBOOK,
+    SHIPPED.find((each) => each.id === PAGES_ID)!,
+  );
   const store = memoryNotes();
   notes = testNotes(store);
   workspace = testWorkspace(store);
@@ -188,7 +196,7 @@ describe('the notebook’s actions (T52, T53)', () => {
     expect(plus.getAttribute('aria-expanded')).toBe('true');
     const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
     expect(menu.getAttribute('aria-label')).toBe('New in This Notebook');
-    expect(menuItems()).toEqual(['Note', 'Base…', 'Page…', 'Folder']);
+    expect(menuItems()).toEqual(['Note', 'Note from Template…', 'Base…', 'Page…', 'Folder']);
     act(() => document.querySelector<HTMLElement>('[data-testid="notebook-new-note"]')!.click());
     expect(document.querySelector('[role="menu"]')).toBeNull();
     const id = /^\/notes\/(.+)$/.exec(location.pathname)![1]!;
@@ -218,7 +226,7 @@ describe('a folder’s New → Note (T52, PEN-341)', () => {
     expect(plus.getAttribute('aria-expanded')).toBe('true');
     const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
     expect(menu.getAttribute('aria-label')).toBe('New in Garden');
-    expect(menuItems()).toEqual(['Note', 'Base…', 'Page…', 'Folder']);
+    expect(menuItems()).toEqual(['Note', 'Note from Template…', 'Base…', 'Page…', 'Folder']);
     act(() => document.querySelector<HTMLElement>('[data-testid="folder-new-note"]')!.click());
     expect(document.querySelector('[role="menu"]')).toBeNull();
     const id = /^\/notes\/(.+)$/.exec(location.pathname)![1]!;

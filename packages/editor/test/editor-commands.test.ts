@@ -200,7 +200,8 @@ describe('editor commands (T20)', () => {
     const storage = editor.storage as unknown as {
       selectionToolbar: { toolbar: { element: HTMLElement } };
     };
-    const ids = new Set(EDITOR_COMMANDS.map((command) => command.id));
+    // Extract to New Note is the app's command (PEN-373): the toolbar asks it with EXTRACT_EVENT.
+    const ids = new Set([...EDITOR_COMMANDS.map((command) => command.id), 'note.extract']);
     const controls = [...storage.selectionToolbar.toolbar.element.querySelectorAll('button')];
     expect(controls.length).toBeGreaterThan(5);
     for (const control of controls) {

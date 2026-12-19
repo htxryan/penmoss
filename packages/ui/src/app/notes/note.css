@@ -106,11 +106,13 @@
  * draw nothing outside their own box: the containment clips overflow, and a table's
  * toolbar or an image's tools float outside theirs, as a line's symbols do in the margin (T44).
  * A list or quote holding a symbol line is never contained, nor are its items: an item's
- * containment would clip its own outside bullet or number (T44 review).
+ * containment would clip its own outside bullet or number (T44 review). Nor is a block with a
+ * fold chevron (PEN-361), which sits in the gutter: contained, a click on it fell through to the
+ * page until the text had focus.
  */
 .note-body
   .ProseMirror:not(.ProseMirror-focused)
-  > :is(p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote):not(:has(.pm-symbols)) {
+  > :is(p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote):not(:has(.pm-symbols, .pm-fold-toggle)) {
   content-visibility: auto;
 }
 

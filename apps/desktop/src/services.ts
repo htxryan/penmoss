@@ -87,6 +87,8 @@ export const gitNotebooks = new GitNotebooks({
   platform: process.platform,
   // An SSH alias's real host, for Open on GitHub (A1565).
   resolveSshHost: sshHostResolver(),
+  // Commits default to the account's no-reply address, never git's private email (PEN-399).
+  githubAccount: (_entry, token) => githubBrowse.account(token),
   ...(config.gitEnv ? { gitEnv: config.gitEnv } : {}),
   log,
   onChange: () => {

@@ -3,6 +3,7 @@ import type { JSONContent } from '@tiptap/core';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { describe, expect, it } from 'vitest';
 import { codeBlock, openEditor, paragraph, press, select } from './support/editor';
+import { fakeDiagrams } from './support/diagrams';
 
 type Collab = ReturnType<typeof openEditor>;
 
@@ -44,7 +45,7 @@ const toggle = () => blocksOf('Before\n\n> [!faq]- Folded\n> Hidden answer.\n\nA
 
 describe('a diagram in preview hides its source from edits', () => {
   it('selects the diagram on Backspace at the start of the next paragraph', () => {
-    const collab = openEditor(diagram());
+    const collab = openEditor(diagram(), { plugins: fakeDiagrams() });
     const before = collab.editor.state.doc;
     caretIn(collab, 'last', 'start');
     expect(press(collab.editor.view, 'Backspace')).toBe(true);
@@ -53,7 +54,7 @@ describe('a diagram in preview hides its source from edits', () => {
   });
 
   it('selects the diagram on Delete at the end of the paragraph before', () => {
-    const collab = openEditor(diagram());
+    const collab = openEditor(diagram(), { plugins: fakeDiagrams() });
     const before = collab.editor.state.doc;
     caretIn(collab, 'first', 'end');
     expect(press(collab.editor.view, 'Delete')).toBe(true);
@@ -68,7 +69,7 @@ describe('a diagram in preview hides its source from edits', () => {
       ['first', 'end', 'ArrowDown'],
       ['first', 'end', 'ArrowRight'],
     ] as const) {
-      const collab = openEditor(diagram());
+      const collab = openEditor(diagram(), { plugins: fakeDiagrams() });
       caretIn(collab, which, at);
       expect(press(collab.editor.view, key), key).toBe(true);
       expect(selectedNode(collab), key).toBe('codeBlock');
@@ -77,14 +78,14 @@ describe('a diagram in preview hides its source from edits', () => {
   });
 
   it('switches to the source when the caret lands in it anyway, and on Enter', () => {
-    const collab = openEditor(diagram());
+    const collab = openEditor(diagram(), { plugins: fakeDiagrams() });
     const { view } = collab.editor;
     const block = view.dom.querySelector<HTMLElement>('.pm-code-block')!;
     expect(block.dataset['mode']).toBe('preview');
     select(view, posOf(collab, 'codeBlock') + 2);
     expect(block.dataset['mode']).toBe('edit');
 
-    const again = openEditor(diagram());
+    const again = openEditor(diagram(), { plugins: fakeDiagrams() });
     const other = again.editor.view.dom.querySelector<HTMLElement>('.pm-code-block')!;
     again.editor.view.dispatch(
       again.editor.state.tr.setSelection(
@@ -98,7 +99,7 @@ describe('a diagram in preview hides its source from edits', () => {
   });
 
   it('leaves the source alone in edit mode', () => {
-    const collab = openEditor(diagram());
+    const collab = openEditor(diagram(), { plugins: fakeDiagrams() });
     const { view } = collab.editor;
     view.dom.querySelector<HTMLButtonElement>('button.pm-diagram-toggle')!.click();
     caretIn(collab, 'last', 'start');

@@ -104,6 +104,8 @@ fun KeyChip(
     event: String? = null,
     onClick: (() -> Unit)? = null,
 ) {
+    // Keys show only while the Note Keys plugin is on (PEN-389).
+    if (!LocalNoteKeys.current) return
     val bg = if (conflict) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant
     val fg = if (conflict) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant
     val stroke = if (conflict) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outlineVariant
@@ -132,6 +134,9 @@ fun KindIcon(kind: String, modifier: Modifier = Modifier) {
     val look = PluginKinds.look(kind, looks)
     Icon(KindIcons.of(look.icon), contentDescription = look.name, modifier.testTag("kindIcon"), tint = MaterialTheme.colorScheme.primary)
 }
+
+/** Whether the notebook's Note Keys plugin is on (PEN-389): off hides every key chip and key menu. */
+val LocalNoteKeys = androidx.compose.runtime.compositionLocalOf { true }
 
 /** Conflicting sequential note keys across the open notebook, observed from Room. */
 val LocalKeyConflicts = androidx.compose.runtime.staticCompositionLocalOf<Set<String>> { emptySet() }
@@ -192,7 +197,11 @@ fun NoteRowView(
         if (selecting) {
             Checkbox(checked = chosen, onCheckedChange = null, modifier = Modifier.padding(end = 12.dp).testTag("noteChosen:${item.id}"))
         }
-        if (item.base) {
+        val chosenIcon = LocalItemIcons.current.of("note", item.id)
+        if (chosenIcon != null) {
+            // The note's own icon (PEN-371), in place of its kind's.
+            ItemIconView(chosenIcon, Modifier.padding(end = 12.dp))
+        } else if (item.base) {
             // A base's row (PEN-27): its icon says it opens to a table, not a page; TalkBack says "Base".
             Icon(BaseIcon, contentDescription = "Base", Modifier.padding(end = 12.dp).size(20.dp), tint = MaterialTheme.colorScheme.primary)
         } else if (item.kind != null) {
@@ -276,7 +285,9 @@ fun FolderRowView(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(FolderIcon, contentDescription = null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+        // The folder's own icon (PEN-371), in place of the folder.
+        val chosenIcon = LocalItemIcons.current.of("folder", item.id)
+        if (chosenIcon != null) ItemIconView(chosenIcon) else Icon(FolderIcon, contentDescription = null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
         Text(item.name, Modifier.weight(1f), style = MaterialTheme.roles.rowLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (item.keyPrefix != null) {
             KeyChip(item.keyPrefix, Modifier.testTag("folderKey:${item.id}"))

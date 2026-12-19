@@ -30,6 +30,7 @@ object AndroidCommands {
     private const val PERIODIC = "a daily or weekly note"
     private const val FOLDERS = "Home or a folder"
     private const val GIT_CARD = "The Mac app's git notebook commands (#170 F5): on the phone each is on the notebook's page in Settings (its Overview, Sync and Git tabs), where it keeps its BiometricPrompt."
+    private const val PANES = "The Mac app's and the web's split panes and saved workspaces (PEN-368, PEN-374): a phone shows one note at a time, full screen."
     private const val TABS = "The Mac app's note tabs (PEN-140, A1503): a phone shows one note at a time, full screen, with the system's Back, and Switch to a recent note (Ctrl+E) returns to one left behind."
 
     private val APP: Map<String, Coverage> = mapOf(
@@ -62,19 +63,37 @@ object AndroidCommands {
         "note.new" to Coverage.Native(FOLDERS),
         "base.new" to Coverage.Native(FOLDERS),
         "page.new" to Coverage.Native(FOLDERS),
+        // Templates (PEN-363): New Note from Template… in Home's ⋮ and a folder's New, the note's
+        // ⋮ Insert Template… (and the + sheet's Template…), and Settings → Templates.
+        "note.newFromTemplate" to Coverage.Native(FOLDERS),
+        "note.insertTemplate" to Coverage.Native(NOTE),
+        "app.templates" to Coverage.Native(ANYWHERE),
+        // Note Composer and Open Random Note (PEN-373): the note's ⋮, a folder's sheet and Search.
+        "note.extract" to Coverage.Native(NOTE),
+        "note.merge" to Coverage.Native(NOTE),
+        "note.random" to Coverage.Native(ANYWHERE),
         "app.capture" to Coverage.Native(ANYWHERE),
         "app.importObsidian" to Coverage.NotHere("A vault is a folder on a computer: the Mac app and the CLI import it (A1760), and the phone shows what came in."),
         "note.toggleSource" to Coverage.Native(NOTE),
+        "note.find" to Coverage.Native(NOTE),
+        "note.findReplace" to Coverage.Native(NOTE),
+        "note.findNext" to Coverage.Native(NOTE),
+        "note.findPrevious" to Coverage.Native(NOTE),
         "note.delete" to Coverage.Native(NOTE),
         "note.move" to Coverage.Native(NOTE),
         "note.history" to Coverage.Native(NOTE),
         "note.saveVersion" to Coverage.Native(NOTE),
         "note.backlinks" to Coverage.Native(NOTE),
         "note.backlinksPanel" to Coverage.Native(NOTE),
+        "note.footnotesPanel" to Coverage.Native(NOTE),
         "note.localGraph" to Coverage.Native(NOTE),
         "note.togglePanel" to Coverage.NotHere("The phone's note bar opens the panel on a tab: Info or Comments (T51, A936)"),
         // T51 (A946): the note ⋮ menu's Pin to Quick Access; the pins show on Home.
         "note.pinQuickAccess" to Coverage.Native(NOTE),
+        // Set as Homepage (PEN-372): the note ⋮ menu's, and a base's and a page's.
+        "note.setHomepage" to Coverage.Native(NOTE),
+        // PEN-370: the note ⋮ menu's Add Heading to Quick Access…, a picker of the note's headings.
+        "note.bookmarkHeading" to Coverage.Native(NOTE),
         // T48: the note's ⋮ menu's Comments, the Comments sheet; editor.comment is the page's (Comment).
         "note.comments" to Coverage.Native(NOTE),
         // T52 item 5: the Comments tab's Add Note Comment, a thread on the note as a whole.
@@ -85,8 +104,14 @@ object AndroidCommands {
         // PEN-68: the Mac's Tags page, where tags are described; the phone keeps the descriptions as it syncs.
         // Tags: each tag, its description, Generate AI Description and Generate All (A1677).
         "app.tags" to Coverage.Native(ANYWHERE),
+        // PEN-377: the Mac's Properties page, as a screen.
+        "app.properties" to Coverage.Native(ANYWHERE),
+        // PEN-214: Tasks across notes screen.
+        "app.tasks" to Coverage.Native(ANYWHERE),
         // T45 (D37, A710): note windows are the Mac app's and the web's; a phone has one screen.
         "note.openInNewWindow" to Coverage.NotHere("A phone shows one screen at a time (PL7): Android's split screen and Recents already put Penmoss beside another app, and a note opened from a link opens on its own screen with Back (T45, D37)."),
+        // PEN-354: open the current note, base or page in the notebook's configured Relay browser app.
+        "note.openInBrowser" to Coverage.Native(NOTE),
         "window.back" to Coverage.NotHere("A note window's (T45): the phone's own Back goes back from a note to the one before it."),
         "window.forward" to Coverage.NotHere("A note window's (T45): a phone's screens have no Forward; Switch to a recent note (Ctrl+E) returns to a note left behind."),
         // T46 (D38, A720): pinning a window above other apps is the Mac app's.
@@ -146,6 +171,18 @@ object AndroidCommands {
         "tab.moveToWindow" to Coverage.NotHere(TABS),
         "tab.all" to Coverage.NotHere(TABS),
         "app.newTabPicker" to Coverage.NotHere(TABS),
+        // Split panes and workspaces (PEN-368, PEN-374): the Mac's and the web's main window.
+        "pane.splitRight" to Coverage.NotHere(PANES),
+        "pane.splitDown" to Coverage.NotHere(PANES),
+        "pane.focusNext" to Coverage.NotHere(PANES),
+        "pane.focusPrevious" to Coverage.NotHere(PANES),
+        "pane.moveTab" to Coverage.NotHere(PANES),
+        "pane.stack" to Coverage.NotHere(PANES),
+        "pane.close" to Coverage.NotHere(PANES),
+        "workspace.open" to Coverage.NotHere(PANES),
+        "workspace.save" to Coverage.NotHere(PANES),
+        // Go to Homepage (PEN-372): the note Set as Homepage chose on this phone.
+        "app.homepage" to Coverage.Native(ANYWHERE),
     )
 
     /** Where [id] runs on Android, or null when it has no entry (the coverage test fails). */

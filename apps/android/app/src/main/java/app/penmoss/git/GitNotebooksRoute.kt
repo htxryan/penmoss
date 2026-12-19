@@ -193,6 +193,8 @@ internal fun rememberGitNotebooks(
         onPage = onPage,
         onInStep = hub::setSettingsInStep,
         onBadge = { id, key, value -> runCatching { hub.setBadge(id, key, value) }.onFailure { message = it.message } },
+        relayUrl = { id -> runCatching { hub.relayUrl(id) }.getOrNull() },
+        onRelayUrl = { id, value -> runCatching { hub.setRelayUrl(id, value) }.onFailure { message = it.message } },
         onCopySettings = { from, to ->
             fun name(id: String) = views.firstOrNull { it.localId == id }?.name ?: "the notebook"
             try {

@@ -19,7 +19,8 @@ With a hardware keyboard on Android, or in a [browser](/docs/browser/) on Window
 | Switch to a Recent Note        | ⌘E      | Ctrl+E                  |
 | Today's Note                   | ⌘D      | Ctrl+D                  |
 | This Week's Note               | ⌘⌥W     | Alt+W, Ctrl+Shift+W     |
-| Graph                          | ⌘⇧G     | Ctrl+Shift+G            |
+| Graph                          | ⌘⌥G     | Ctrl+Shift+G            |
+| Preview a Link (point at it)   | Hold ⌘  | Hold Ctrl               |
 | Back / Forward                 | ⌘[ / ⌘] | Alt+← / Alt+→           |
 | Collapse or Expand the Sidebar | ⌘\\     | Ctrl+\\                 |
 | Keyboard Shortcuts             | ⌘/      | Ctrl+/                  |
@@ -40,6 +41,15 @@ With a hardware keyboard on Android, or in a [browser](/docs/browser/) on Window
 | Move the Focused Tab       | ⌥← / ⌥→       |
 | Close Window               | ⌘⇧W           |
 
+### Split Panes
+
+| Action       | Mac                                                  |
+| ------------ | ---------------------------------------------------- |
+| Split a pane | Drag a tab to the pane's edge                        |
+| Resize panes | Focus the divider, then the arrow keys, Home and End |
+
+Saved workspaces (**Window → Workspaces…**) are kept on this device only.
+
 ### Notes
 
 | Action                           | Mac  | Android, Windows, Linux |
@@ -50,6 +60,10 @@ With a hardware keyboard on Android, or in a [browser](/docs/browser/) on Window
 | Quick Capture from any app       | ⌃⌥⌘N | (Mac only)              |
 | Open in New Window               | ⌘⌥O  | Alt+O                   |
 | Toggle Markdown Source           | ⌘⇧M  | Ctrl+Shift+M            |
+| Find in Note                     | ⌘F   | Ctrl+F                  |
+| Find and Replace                 | ⌘⌥F  | Ctrl+H                  |
+| Find Next                        | ⌘G   | F3                      |
+| Find Previous                    | ⌘⇧G  | Shift+F3                |
 | Version History                  | ⌘⌥⇧H | Alt+Shift+H             |
 | Show or Hide the Note's Metadata | ⌘⌥⇧I | Alt+Shift+I             |
 | Show or Hide Comments            | ⌘⌥⇧A | Alt+Shift+C             |
@@ -65,6 +79,7 @@ With a hardware keyboard on Android, or in a [browser](/docs/browser/) on Window
 | Highlight                    | ⌘⇧H                     | Ctrl+Shift+H                 |
 | Link Selected Text           | ⌘K (with text selected) | Ctrl+K (with text selected)  |
 | Comment                      | ⌘⌥⇧M                    | Alt+Shift+M                  |
+| Toggle Hidden Comment        | ⌘⌥/                     | Ctrl+Shift+/                 |
 | Turn into Text               | ⌘⌥0                     | Ctrl+Shift+0                 |
 | Heading 1 to 6               | ⌘⌥1 to ⌘⌥6              | Ctrl+Shift+1 to Ctrl+Shift+6 |
 | Bulleted / Numbered List     | ⌘⇧8 / ⌘⇧7               | Ctrl+Shift+8 / Ctrl+Shift+7  |
@@ -72,6 +87,7 @@ With a hardware keyboard on Android, or in a [browser](/docs/browser/) on Window
 | Quote                        | ⌘⇧B                     | Ctrl+Shift+B                 |
 | Code Block                   | ⌘⌥C                     | Alt+C                        |
 | Move Block Up / Down         | ⌥⇧↑ / ⌥⇧↓               | Alt+Shift+↑ / Alt+Shift+↓    |
+| Fold / Unfold                | ⌘⌥[ / ⌘⌥]               | Ctrl+Shift+[ / Ctrl+Shift+]  |
 | Toggle Symbol 1 to 9         | ⌃1 to ⌃9                | Alt+Shift+1 to Alt+Shift+9   |
 | Symbols…                     | ⌃0                      | Alt+Shift+0                  |
 | Copy as Markdown             | ⌘⇧C                     | Ctrl+Shift+C                 |

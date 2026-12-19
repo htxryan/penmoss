@@ -1,5 +1,5 @@
 {
-  "$comment": "Every message of the Android editor bridge, version 1 (T32, A282; T33 added messages, A300, A309, A311; T38 added create, setTag, created and tags; T43 added the notebook of open, create and copyConflicts (A766), removed again with the rest of T43 on Android since a git notebook has no notebooks inside it (A912); T40 P1 added width, P1b preview; T40 P4 added focusTitle; T40 P5 added createPeriodic, createdPeriodic and periodicNav; T40 P8 added copy, clipboard, insertPlain, source, blocks, insert, turnInto, block, folds and counts, the table and heading 4–6 commands, and the state's table, code and block fields; the P8 reviews added captureSelection, undoDelete, and source and blockDeleted from the page; part two added file, fileStored, insertFiles, fileInfo, openFile and webPictures; T40 P7 added noteContent both ways, noteChanged, showHeading, watchNote, noteInfo, and openNote's heading; T40 P9 added keys and command, a createPeriodic request tag its error echoes, and each period target's period; T44 added symbols, symbol, and the state's symbols and canSymbol; T48 added commentDraft both ways, commentCreate, commentReply, commentEdit, commentDelete, commentDeleteThread, commentStatus, commentTarget and commentActive, and comments and commentOpen from the page; its review added commentAuthor, who the phone writes as, a removed first comment's removed, A784, and the failed delivery state with its reason; T51 added fonts, A944, and lightbox and closeLightbox, A948; T60 put the agent writer in place of the token in a thread's target, added the gone reason, A1062, commentSessions, A1077, and commentSent, A1078; PEN-161 added setDescription, setAiDescription and answerDescription, and noteInfo's description, descriptionBy, ai and descriptionAsks; PEN-175 added scroll, how far down the note is, and click, a tracked control in the note used, for usage data; PEN-177 added usage, one event of session detail: a note's shape, typing, splices, cursor and selection by block position and length, never a word or an id). PEN-208 T3 added setProperty, renameProperty, retypeProperty and removeProperty, and noteInfo’s properties (each with its type, its value as text, a list’s items, and the types a change to would lose it). PEN-297 T8 added place, where a thread on lines or an element of a plugin item's file is, to a thread and to commentDraft from the page. PEN-296 removed commentAuthor, which no app sent after the hosted server went: the phone writes comments as \"You\", as the Mac does (D49), and the page refuses it. Checked by apps/android/editor/test/contract.test.ts and the Kotlin BridgeProtocolTest; invalidFromEditor holds messages the page must never send, which the app refuses. Updates are base64 Yjs bytes that Kotlin never reads. A real `theme` carries the whole theme /sync/tree resolved (A305); the example names a built-in only.",
+  "$comment": "Every message of the Android editor bridge, version 1 (T32, A282; T33 added messages, A300, A309, A311; T38 added create, setTag, created and tags; T43 added the notebook of open, create and copyConflicts (A766), removed again with the rest of T43 on Android since a git notebook has no notebooks inside it (A912); T40 P1 added width, P1b preview; T40 P4 added focusTitle; T40 P5 added createPeriodic, createdPeriodic and periodicNav; T40 P8 added copy, clipboard, insertPlain, source, blocks, insert, turnInto, block, folds and counts, the table and heading 4–6 commands, and the state's table, code and block fields; the P8 reviews added captureSelection, undoDelete, and source and blockDeleted from the page; part two added file, fileStored, insertFiles, fileInfo, openFile and webPictures; T40 P7 added noteContent both ways, noteChanged, showHeading, watchNote, noteInfo, and openNote's heading; T40 P9 added keys and command, a createPeriodic request tag its error echoes, and each period target's period; T44 added symbols, symbol, and the state's symbols and canSymbol; T48 added commentDraft both ways, commentCreate, commentReply, commentEdit, commentDelete, commentDeleteThread, commentStatus, commentTarget and commentActive, and comments and commentOpen from the page; its review added commentAuthor, who the phone writes as, a removed first comment's removed, A784, and the failed delivery state with its reason; T51 added fonts, A944, and lightbox and closeLightbox, A948; T60 put the agent writer in place of the token in a thread's target, added the gone reason, A1062, commentSessions, A1077, and commentSent, A1078; PEN-161 added setDescription, setAiDescription and answerDescription, and noteInfo's description, descriptionBy, ai and descriptionAsks; PEN-175 added scroll, how far down the note is, and click, a tracked control in the note used, for usage data; PEN-177 added usage, one event of session detail: a note's shape, typing, splices, cursor and selection by block position and length, never a word or an id). PEN-208 T3 added setProperty, renameProperty, retypeProperty and removeProperty, and noteInfo’s properties (each with its type, its value as text, a list’s items, and the types a change to would lose it). PEN-297 T8 added place, where a thread on lines or an element of a plugin item's file is, to a thread and to commentDraft from the page. PEN-296 removed commentAuthor, which no app sent after the hosted server went: the phone writes comments as \"You\", as the Mac does (D49), and the page refuses it. PEN-362 added showFootnote and noteInfo's footnotes. PEN-389 added counts’ fields, the note facts plugins work out (Token Count’s). PEN-367 added pluginAction and openDay, a link to a day no note has yet, a plugin's editor action from the Block menu, and the state's actions, the ones that apply at the caret. Checked by apps/android/editor/test/contract.test.ts and the Kotlin BridgeProtocolTest; invalidFromEditor holds messages the page must never send, which the app refuses. Updates are base64 Yjs bytes that Kotlin never reads. A real `theme` carries the whole theme /sync/tree resolved (A305); the example names a built-in only. PEN-363 and PEN-373 added the templates and Note Composer messages (ComposerBridge.kt, composer-protocol.ts): insertTemplate (into a new note when fresh), a plugin's templateQuestions and their templateAnswers, pickTemplate from the + sheet, extract (asked, then answered), extractTo and extracted, the Links tab's outgoing, linkMention and createLinked.",
   "toEditor": [
     {
       "v": 1,
@@ -252,11 +252,33 @@
         {
           "id": "01JD2Z7Q8R4T6Y8W0E2R4T6YB2",
           "title": "Garden plan",
-          "folder": "Home"
+          "folder": "Home",
+          "aliases": ["Allotment", "Veg patch"]
         },
         {
           "id": "01JD2Z7Q8R4T6Y8W0E2R4T6YB3",
           "title": ""
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "type": "directory",
+      "notes": [
+        {
+          "id": "01JD2Z7Q8R4T6Y8W0E2R4T6YB2",
+          "title": "Garden plan"
+        }
+      ],
+      "bases": [
+        {
+          "id": "01JD2Z7Q8R4T6Y8W0E2R4T6YB4",
+          "title": "Books"
+        },
+        {
+          "id": "01JD2Z7Q8R4T6Y8W0E2R4T6YB5",
+          "title": "Reading",
+          "path": "Home/Shelf"
         }
       ]
     },
@@ -395,6 +417,18 @@
     },
     {
       "v": 1,
+      "type": "format",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "command": "foldAll"
+    },
+    {
+      "v": 1,
+      "type": "format",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "command": "unfoldAll"
+    },
+    {
+      "v": 1,
       "type": "copy",
       "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
       "format": "markdown",
@@ -424,6 +458,55 @@
       "type": "source",
       "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
       "on": false
+    },
+    {
+      "v": 1,
+      "type": "find",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "query": "tomato",
+      "matchCase": false,
+      "wholeWord": true,
+      "regex": false
+    },
+    {
+      "v": 1,
+      "type": "find",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "query": "to(m+)ato",
+      "matchCase": true,
+      "wholeWord": false,
+      "regex": true
+    },
+    {
+      "v": 1,
+      "type": "findStep",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "forward": true
+    },
+    {
+      "v": 1,
+      "type": "findStep",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "forward": false
+    },
+    {
+      "v": 1,
+      "type": "findReplace",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "replacement": "pepper",
+      "all": false
+    },
+    {
+      "v": 1,
+      "type": "findReplace",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "replacement": "pa$1er",
+      "all": true
+    },
+    {
+      "v": 1,
+      "type": "findClose",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1"
     },
     {
       "v": 1,
@@ -462,6 +545,13 @@
       "type": "block",
       "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
       "action": "moveUp"
+    },
+    {
+      "v": 1,
+      "type": "pluginAction",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "plugin": "app.penmoss.tables",
+      "action": "sort-asc"
     },
     {
       "v": 1,
@@ -589,9 +679,37 @@
     },
     {
       "v": 1,
+      "type": "baseEmbed",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "request": 3,
+      "embed": {
+        "kind": "missing",
+        "target": "Books.base"
+      }
+    },
+    {
+      "v": 1,
+      "type": "basesChanged",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1"
+    },
+    {
+      "v": 1,
+      "type": "baseLayoutFailed",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "id": 1,
+      "why": "This layout shows in the base. Open Base to see it."
+    },
+    {
+      "v": 1,
       "type": "showHeading",
       "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
       "heading": "Beds"
+    },
+    {
+      "v": 1,
+      "type": "showFootnote",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "index": 2
     },
     {
       "v": 1,
@@ -791,6 +909,67 @@
       "type": "commentSessions",
       "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
       "sessions": []
+    },
+    {
+      "v": 1,
+      "type": "insertTemplate",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "template": {
+        "title": "Meeting {{date}}",
+        "markdown": "## Attendees\n\n- {{cursor}}\n\n## Notes\n",
+        "tags": ["meeting"],
+        "properties": {
+          "status": "draft"
+        }
+      },
+      "fresh": false
+    },
+    {
+      "v": 1,
+      "type": "templateAnswers",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "request": 1,
+      "answers": {
+        "Project": "Penmoss"
+      }
+    },
+    {
+      "v": 1,
+      "type": "templateAnswers",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "request": 2,
+      "answers": null
+    },
+    {
+      "v": 1,
+      "type": "extract",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1"
+    },
+    {
+      "v": 1,
+      "type": "extractTo",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "request": 3,
+      "title": "Holiday ideas",
+      "folderId": null,
+      "leave": "link"
+    },
+    {
+      "v": 1,
+      "type": "outgoing",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1"
+    },
+    {
+      "v": 1,
+      "type": "linkMention",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "target": "01JD2Z7Q8R4T6Y8W0E2R4T6YB2"
+    },
+    {
+      "v": 1,
+      "type": "createLinked",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "title": "Holiday ideas"
     }
   ],
   "fromEditor": [
@@ -915,7 +1094,14 @@
       "canTurnInto": true,
       "inTitle": false,
       "symbols": [0, 2],
-      "canSymbol": true
+      "canSymbol": true,
+      "actions": [
+        {
+          "plugin": "app.penmoss.tables",
+          "id": "sort-asc",
+          "title": "Sort Column Ascending"
+        }
+      ]
     },
     {
       "v": 1,
@@ -935,7 +1121,8 @@
       "canTurnInto": false,
       "inTitle": true,
       "symbols": [],
-      "canSymbol": false
+      "canSymbol": false,
+      "actions": []
     },
     {
       "v": 1,
@@ -1032,6 +1219,12 @@
       "type": "openTag",
       "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
       "tag": "area/cooking"
+    },
+    {
+      "v": 1,
+      "type": "openDay",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "day": "2026-12-18"
     },
     {
       "v": 1,
@@ -1170,6 +1363,16 @@
     },
     {
       "v": 1,
+      "type": "counts",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "words": 3,
+      "characters": 15,
+      "minutes": 1,
+      "selection": null,
+      "fields": [{ "title": "Token Count", "text": "About 4 tokens" }]
+    },
+    {
+      "v": 1,
       "type": "source",
       "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
       "on": true
@@ -1179,6 +1382,42 @@
       "type": "source",
       "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
       "on": false
+    },
+    {
+      "v": 1,
+      "type": "found",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "pattern": "pattern",
+      "count": 12,
+      "current": 2,
+      "editable": true
+    },
+    {
+      "v": 1,
+      "type": "found",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "pattern": "pattern",
+      "count": 0,
+      "current": -1,
+      "editable": false
+    },
+    {
+      "v": 1,
+      "type": "found",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "pattern": "invalid",
+      "count": 0,
+      "current": -1,
+      "editable": true
+    },
+    {
+      "v": 1,
+      "type": "found",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "pattern": "empty",
+      "count": 0,
+      "current": -1,
+      "editable": true
     },
     {
       "v": 1,
@@ -1226,6 +1465,57 @@
       "v": 1,
       "type": "noteContent",
       "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB2"
+    },
+    {
+      "v": 1,
+      "type": "baseEmbed",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "request": 3,
+      "target": "Reading/Books.base",
+      "view": "Shelf"
+    },
+    {
+      "v": 1,
+      "type": "baseLayout",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "id": 1,
+      "viewType": "map",
+      "baseId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB4",
+      "state": {
+        "rows": []
+      },
+      "box": {
+        "x": 16,
+        "y": 420,
+        "width": 360,
+        "height": 400
+      }
+    },
+    {
+      "v": 1,
+      "type": "baseLayout",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "id": 1,
+      "viewType": "map",
+      "box": {
+        "x": 16,
+        "y": 460,
+        "width": 360,
+        "height": 400
+      }
+    },
+    {
+      "v": 1,
+      "type": "baseLayoutGone",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "id": 1
+    },
+    {
+      "v": 1,
+      "type": "baseEmbed",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "request": 4,
+      "yaml": "views:\n  - type: table\n    name: Table\n"
     },
     {
       "v": 1,
@@ -1295,6 +1585,12 @@
           "items": [],
           "lossy": ["text", "number", "checkbox", "date", "datetime", "list"]
         }
+      ],
+      "footnotes": [
+        { "number": 1, "label": "1", "text": "Sown in March." },
+        { "number": 2, "label": null, "text": "An inline one" },
+        { "number": 3, "label": "seed", "text": null },
+        { "number": null, "label": "spare", "text": "Nothing cites this." }
       ]
     },
     {
@@ -1315,7 +1611,8 @@
       "descriptionBy": null,
       "ai": "on",
       "descriptionAsks": false,
-      "properties": []
+      "properties": [],
+      "footnotes": []
     },
     {
       "v": 1,
@@ -1768,10 +2065,77 @@
           ]
         }
       ]
+    },
+    {
+      "v": 1,
+      "type": "pickTemplate",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1"
+    },
+    {
+      "v": 1,
+      "type": "templateQuestions",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "request": 1,
+      "plugin": "Templater",
+      "questions": [
+        {
+          "name": "Project",
+          "label": "Project",
+          "value": "Penmoss"
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "type": "extract",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "request": 3,
+      "title": "Holiday ideas"
+    },
+    {
+      "v": 1,
+      "type": "extract",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "request": null,
+      "title": null
+    },
+    {
+      "v": 1,
+      "type": "extracted",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "note": {
+        "id": "01JD2Z7Q8R4T6Y8W0E2R4T6YB2",
+        "title": "Holiday ideas",
+        "update": "AAA="
+      },
+      "folderId": null
+    },
+    {
+      "v": 1,
+      "type": "outgoing",
+      "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "links": [
+        {
+          "noteId": "01JD2Z7Q8R4T6Y8W0E2R4T6YB2",
+          "title": "Holiday ideas"
+        },
+        {
+          "noteId": null,
+          "title": "Packing list"
+        }
+      ],
+      "mentions": [
+        {
+          "id": "01JD2Z7Q8R4T6Y8W0E2R4T6YB3",
+          "title": "Meeting",
+          "count": 2
+        }
+      ]
     }
   ],
   "invalidToEditor": [
     "not json",
+    "{\"v\":1,\"type\":\"baseEmbed\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"request\":3,\"embed\":{\"kind\":\"nope\"}}",
     "{\"v\":2,\"type\":\"close\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\"}",
     "{\"v\":1,\"type\":\"open\",\"noteId\":\"../x\",\"synced\":[],\"pending\":[],\"editable\":true}",
     "{\"v\":1,\"type\":\"remote\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"update\":\"%%%\"}",
@@ -1787,6 +2151,8 @@
     "{\"v\":1,\"type\":\"theme\",\"theme\":{\"id\":\"nord\"},\"variant\":\"sepia\"}",
     "{\"v\":1,\"type\":\"theme\",\"theme\":\"nord\",\"variant\":\"dark\"}",
     "{\"v\":1,\"type\":\"directory\",\"notes\":[{\"id\":\"../x\",\"title\":\"x\"}]}",
+    "{\"v\":1,\"type\":\"directory\",\"notes\":[{\"id\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB2\",\"title\":\"x\",\"aliases\":\"Allotment\"}]}",
+    "{\"v\":1,\"type\":\"directory\",\"notes\":[],\"bases\":[{\"id\":\"../x\",\"title\":\"x\"}]}",
     "{\"v\":1,\"type\":\"copyConflicts\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"base\":[],\"edits\":[{\"id\":\"1\",\"update\":\"AAA=\"}],\"into\":{\"noteId\":\"../x\",\"updates\":[]}}",
     "{\"v\":1,\"type\":\"copyConflicts\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"base\":[],\"edits\":[{\"id\":\"1\",\"update\":\"AAA=\"}],\"into\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB3\"}",
     "{\"v\":1,\"type\":\"attachmentStored\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"path\":\"https://evil.test/a.png\",\"ok\":true}",
@@ -1833,6 +2199,8 @@
     "{\"v\":1,\"type\":\"noteContent\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB2\",\"state\":\"missing\",\"updates\":[{\"id\":\"21\",\"update\":\"AAA=\"}]}",
     "{\"v\":1,\"type\":\"noteContent\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB2\",\"state\":\"ok\"}",
     "{\"v\":1,\"type\":\"showHeading\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"heading\":\" \"}",
+    "{\"v\":1,\"type\":\"showFootnote\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"index\":-1}",
+    "{\"v\":1,\"type\":\"showFootnote\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"index\":1.5}",
     "{\"v\":1,\"type\":\"showHeading\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"heading\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}",
     "{\"v\":1,\"type\":\"noteChanged\",\"noteId\":\"../etc\"}",
     "{\"v\":1,\"type\":\"keys\",\"bindings\":{\"app.search\":\"Mod+J\"},\"app\":[]}",
@@ -1883,7 +2251,16 @@
     "{\"v\":1,\"type\":\"drawing\",\"action\":\"save\"}",
     "{\"v\":1,\"type\":\"drawing\"}",
     "{\"v\":1,\"type\":\"drawingScene\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"path\":\"notes/abababababababababababababababababababababababababababababababab.excalidraw\",\"data\":null}",
-    "{\"v\":1,\"type\":\"drawingScene\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"path\":\"attachments/abababababababababababababababababababababababababababababababab.excalidraw\",\"data\":3}"
+    "{\"v\":1,\"type\":\"drawingScene\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"path\":\"attachments/abababababababababababababababababababababababababababababababab.excalidraw\",\"data\":3}",
+    "{\"v\":1,\"type\":\"find\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"query\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"matchCase\":false,\"wholeWord\":false,\"regex\":false}",
+    "{\"v\":1,\"type\":\"find\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"query\":\"tomato\",\"matchCase\":\"no\",\"wholeWord\":false,\"regex\":false}",
+    "{\"v\":1,\"type\":\"find\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"query\":\"tomato\"}",
+    "{\"v\":1,\"type\":\"findStep\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\"}",
+    "{\"v\":1,\"type\":\"findReplace\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"replacement\":\"pepper\"}",
+    "{\"v\":1,\"type\":\"findReplace\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"replacement\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"all\":false}",
+    "{\"v\":1,\"type\":\"pluginAction\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"plugin\":\"App Tables\",\"action\":\"sort-asc\"}",
+    "{\"v\":1,\"type\":\"pluginAction\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"plugin\":\"app.penmoss.tables\",\"action\":\"Sort\"}",
+    "{\"v\":1,\"type\":\"baseLayoutFailed\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"id\":-1,\"why\":\"x\"}"
   ],
   "invalidFromEditor": [
     "{\"v\":1,\"type\":\"drawing\",\"title\":\"New Excalidraw Diagram\"}",
@@ -1928,6 +2305,7 @@
     "{\"v\":1,\"type\":\"folds\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"folds\":{\"x\":1}}",
     "{\"v\":1,\"type\":\"counts\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"words\":-1,\"characters\":0,\"minutes\":0,\"selection\":null}",
     "{\"v\":1,\"type\":\"counts\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"words\":1,\"characters\":1,\"minutes\":1}",
+    "{\"v\":1,\"type\":\"counts\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"words\":1,\"characters\":1,\"minutes\":1,\"selection\":null,\"fields\":[{\"title\":\"Token Count\"}]}",
     "{\"v\":1,\"type\":\"source\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"on\":\"yes\"}",
     "{\"v\":1,\"type\":\"blockDeleted\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"label\":\"\"}",
     "{\"v\":1,\"type\":\"file\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"path\":\"attachments/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.PDF\",\"name\":\"a\",\"size\":1}",
@@ -1961,6 +2339,14 @@
     "{\"v\":1,\"type\":\"drawing\",\"title\":\"\"}",
     "{\"v\":1,\"type\":\"drawing\",\"title\":true}",
     "{\"v\":1,\"type\":\"drawingScene\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"path\":\"attachments/abababababababababababababababababababababababababababababababab.Excalidraw\"}",
-    "{\"v\":1,\"type\":\"commentDraft\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"quote\":\"\",\"kind\":\"range\",\"place\":7}"
+    "{\"v\":1,\"type\":\"commentDraft\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"quote\":\"\",\"kind\":\"range\",\"place\":7}",
+    "{\"v\":1,\"type\":\"found\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"pattern\":\"glob\",\"count\":0,\"current\":-1,\"editable\":true}",
+    "{\"v\":1,\"type\":\"found\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"pattern\":\"pattern\",\"count\":-1,\"current\":-1,\"editable\":true}",
+    "{\"v\":1,\"type\":\"found\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"pattern\":\"pattern\",\"count\":3,\"current\":3,\"editable\":true}",
+    "{\"v\":1,\"type\":\"found\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"pattern\":\"pattern\",\"count\":3,\"current\":-2,\"editable\":true}",
+    "{\"v\":1,\"type\":\"found\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"pattern\":\"pattern\",\"count\":1001,\"current\":0,\"editable\":true}",
+    "{\"v\":1,\"type\":\"found\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"pattern\":\"pattern\",\"count\":3,\"current\":0}",
+    "{\"v\":1,\"type\":\"state\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"active\":[],\"canUndo\":false,\"canRedo\":false,\"canIndent\":false,\"canOutdent\":false,\"href\":null,\"menu\":false,\"inTable\":false,\"inCode\":false,\"canMoveUp\":false,\"canMoveDown\":false,\"canTurnInto\":false,\"inTitle\":false,\"symbols\":[],\"canSymbol\":false,\"actions\":[{\"plugin\":\"app.penmoss.tables\"}]}",
+    "{\"v\":1,\"type\":\"baseLayout\",\"noteId\":\"01JD2Z7Q8R4T6Y8W0E2R4T6YB1\",\"id\":1,\"viewType\":\"map\",\"box\":{\"x\":0,\"y\":0,\"width\":-5,\"height\":10}}"
   ]
 }

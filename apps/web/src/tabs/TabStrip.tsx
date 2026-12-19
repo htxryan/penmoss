@@ -14,6 +14,7 @@ import {
 import { useKeys } from '../commands/hooks';
 import { NOTE_DRAG_TYPE } from '../notes/note-drag';
 import { notePath } from '../router';
+import { ItemIcon } from '../plugins/ItemIcons';
 import { NotebookBadge } from '../sources/NotebookBadge';
 import { AllTabs } from './AllTabs';
 import { badgeLook, TAB_DRAG_TYPE } from './look';
@@ -39,10 +40,19 @@ export function TabMark({ face }: { readonly face: TabFace }) {
         ? 'trash'
         : face.kind === 'tags'
           ? 'hash'
-          : face.kind === 'settings'
-            ? 'gear'
-            : 'warning';
+          : face.kind === 'properties'
+            ? 'properties'
+            : face.kind === 'settings'
+              ? 'gear'
+              : 'warning';
   return <Icon name={icon} size={16} />;
+}
+
+/** The icon set on a tab's note (PEN-371), before its title; nothing when it has none. */
+function TabNoteIcon({ face }: { readonly face: TabFace }) {
+  return face.noteId ? (
+    <ItemIcon target="note" id={face.noteId} source={face.source} size={14} className="tab-icon" />
+  ) : null;
 }
 
 /**
@@ -66,6 +76,7 @@ export function TabFaceView({
       <span className="tab-mark" aria-hidden="true">
         <TabMark face={face} />
       </span>
+      {face.kind === 'note' && face.source ? <TabNoteIcon face={face} /> : null}
       {/* The title shortens first, so a look-alike's notebook name stays readable (AC8). */}
       <span className="tab-title">
         <bdi>{face.title}</bdi>
@@ -123,11 +134,14 @@ export function TabFaceView({
 export function TabStrip({
   lead,
   onEnd,
+  panelId = 'tab-panel',
 }: {
   /** Back, Forward and the pin, when the sidebar is a rail (A1505). */
   readonly lead?: ReactNode;
   /** The element at the strip's right end, for the open note's buttons. */
   readonly onEnd: (element: HTMLElement | null) => void;
+  /** The panel the tabs control (each pane has its own, PEN-368). */
+  readonly panelId?: string;
 }) {
   const tabs = useTabs();
   const state = useTabsState();
@@ -225,11 +239,8 @@ export function TabStrip({
 
   /** The index a drop at the pointer lands before, within the dragged tab's group. */
   const dropIndex = (event: DragEvent<HTMLElement>): number => {
-    const items = [
-      ...(event.currentTarget.ownerDocument.querySelectorAll<HTMLElement>(
-        '.tab-strip [data-tab-id]',
-      ) ?? []),
-    ];
+    // This strip's tabs only: each pane has a strip of its own (PEN-368).
+    const items = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-tab-id]')];
     for (const [index, item] of items.entries()) {
       const rect = item.getBoundingClientRect();
       if (event.clientX < rect.left + rect.width / 2) return index;
@@ -258,6 +269,11 @@ export function TabStrip({
       tabs.move(tab, at > from ? at - 1 : at);
       return;
     }
+    // Another pane's tab (PEN-368): it moves here, where it drops.
+    if (tab) {
+      tabs.adopt(tab, at);
+      return;
+    }
     // A note from the sidebar (Notebooks, Recent Notes, Quick Access): a tab where it drops.
     const note = event.dataTransfer.getData(NOTE_DRAG_TYPE);
     if (note) tabs.openAt(notePath(note), at);
@@ -275,7 +291,7 @@ export function TabStrip({
         data-event="tabs.tab"
         id={`tab-${face.id}`}
         aria-selected={selected}
-        aria-controls="tab-panel"
+        aria-controls={panelId}
         tabIndex={face.id === roving ? 0 : -1}
         data-tab-id={face.id}
         data-kind={face.kind}

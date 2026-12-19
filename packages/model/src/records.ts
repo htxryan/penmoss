@@ -4,7 +4,14 @@
  * (multi-window safety), by the git engine (A860) and for conflict copies (A1735).
  */
 import { ulid } from '@penmoss/core/ids';
-import { extractKeyRefs, extractLinks, firstPicture, type DocJson } from '@penmoss/core/links';
+import {
+  extractAttachments,
+  extractKeyRefs,
+  extractLinks,
+  firstPicture,
+  type DocJson,
+} from '@penmoss/core/links';
+import { extractTasks } from '@penmoss/core/tasks';
 import { parseAttachmentPath } from '@penmoss/core/attachments';
 import { noteHeadings } from '@penmoss/core/search';
 import * as Y from '@y/y';
@@ -21,6 +28,7 @@ import {
 } from './note';
 import {
   linksField,
+  type BodyExtras,
   needsLinks,
   needsValues,
   valuesField,
@@ -54,7 +62,7 @@ export function withLinks(record: NoteRecord): NoteRecord {
     replica.applyUpdate(record.update);
     return {
       ...withoutLinks(record),
-      ...linksField(replica.links(), replica.picture()),
+      ...linksField(replica.links(), replica.picture(), replica.keyRefs(), replica.extras()),
       rev: newRev(),
     };
   } finally {
@@ -83,7 +91,7 @@ export function fillRecord(record: NoteRecord): NoteRecord {
   try {
     const body = needsLinks(record) ? bodyJson(doc) : null;
     const links = body
-      ? linksField(extractLinks(body), firstPicture(body), extractKeyRefs(body))
+      ? linksField(extractLinks(body), firstPicture(body), extractKeyRefs(body), bodyExtras(body))
       : {};
     const values = needsValues(record)
       ? valuesField(propertyValuesOf(doc), kindOf(doc), createdOf(doc), readKey(doc))
@@ -95,6 +103,11 @@ export function fillRecord(record: NoteRecord): NoteRecord {
   } finally {
     doc.destroy();
   }
+}
+
+/** A body's tasks and attachments, read with its links (LINKS_VERSION 4). */
+function bodyExtras(body: DocJson): BodyExtras {
+  return { tasks: extractTasks(body), attachments: extractAttachments(body) };
 }
 
 /** A new `rev` for a record write. */
@@ -129,7 +142,7 @@ export function recordFromDoc(noteId: string, doc: Y.Doc, fields: RecordFields):
     stateVector: replica.encodeStateVector(),
     text: isItem(doc) ? itemSearchText(doc) : replica.plainText(),
     title: readTitle(doc),
-    ...linksField(extractLinks(body), firstPicture(body), extractKeyRefs(body)),
+    ...linksField(extractLinks(body), firstPicture(body), extractKeyRefs(body), bodyExtras(body)),
     tags: noteTags(doc),
     headings: noteHeadings(body),
     ...propertyTypesField(propertyTypesOf(doc)),
@@ -372,6 +385,8 @@ export function toMeta(record: NoteRecord): NoteMeta {
     bytes: record.update.byteLength,
     ...(record.links?.length ? { links: record.links } : {}),
     ...(record.keyRefs?.length ? { keyRefs: record.keyRefs } : {}),
+    ...(record.tasks?.length ? { tasks: record.tasks } : {}),
     ...(record.linksVersion !== undefined ? { linksVersion: record.linksVersion } : {}),
+    ...(record.attachments?.length ? { attachments: record.attachments } : {}),
   };
 }

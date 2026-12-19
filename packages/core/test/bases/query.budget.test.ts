@@ -2,6 +2,7 @@
 // out is query.test.ts's; this holds B15's budget: a base over 5,000 notes shows its first view
 // within 300 ms on the Mac at the median, filters and formulas included.
 import { describe, expect, it } from 'vitest';
+import { budget } from '../../../../scripts/budget.mjs';
 import type { BaseDefinition } from '../../src/bases/definition';
 import { type BaseNote, baseFilesOf, queryBase } from '../../src/bases';
 
@@ -91,6 +92,6 @@ describe('a base over 5,000 notes (B15)', () => {
       samples.push(performance.now() - started);
       expect(result.total).toBeGreaterThan(500);
     }
-    expect(median(samples), `median ${median(samples).toFixed(0)} ms`).toBeLessThan(300);
+    budget('core: a base’s first view, median', median(samples), 300);
   });
 });

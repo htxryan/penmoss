@@ -219,6 +219,41 @@
   box-shadow: inset 0 -2px var(--pm-accent);
 }
 
+/* Dropped on a group's name, a bookmark goes into the group (PEN-370). */
+.sb-quick-list > li[data-drop='inside'] > .sb-quick-group {
+  background: var(--pm-drop);
+  box-shadow: inset 0 0 0 1px var(--pm-accent);
+}
+
+/* A group (PEN-370): its name in the text's colour, its bookmarks one step in. */
+.sb-quick-list .sb-quick-group {
+  font-weight: var(--pm-weight-medium);
+}
+
+.sb-quick-group-items .sb-item {
+  padding-left: calc(var(--sb-icon-inset) + 1.1rem);
+}
+
+.sb-quick-count {
+  margin-left: auto;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+  font-weight: var(--pm-weight-regular);
+}
+
+/* A group's or a saved search's name being edited in its row (PEN-370). */
+.sb-quick-rename {
+  flex: 1;
+  min-width: 0;
+  height: calc(var(--pm-control-sm) - 6px);
+  padding: 0 0.3rem;
+  border: 1px solid var(--pm-focus);
+  border-radius: 0;
+  background: var(--pm-raised);
+  color: var(--pm-fg);
+  font: inherit;
+}
+
 /* A note from Notebooks or Recent Notes over Quick Access, not over a pin: it goes last. */
 .sb-quick[data-receiving]:not(:has(li[data-drop])) {
   background: var(--pm-drop);

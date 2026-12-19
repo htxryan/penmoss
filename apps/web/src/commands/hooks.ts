@@ -25,6 +25,16 @@ export function useCommandsAvailability(): number {
   );
 }
 
+/**
+ * Whether a command is there now: not while the feature it belongs to is off (PEN-389), such as
+ * Set as Homepage while the Homepage plugin is off. Re-renders when that changes.
+ */
+export function useCommandShown(id: string): boolean {
+  const commands = useCommands();
+  useCommandsVersion();
+  return commands.definitions.has(id);
+}
+
 /** The combinations bound to a command now (re-renders when they change). */
 export function useKeys(id: string): readonly string[] {
   const commands = useCommands();

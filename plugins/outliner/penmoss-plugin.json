@@ -1,0 +1,40 @@
+{
+  "id": "app.penmoss.outliner",
+  "name": "Outliner",
+  "version": "1.0.0",
+  "api": 2,
+  "description": "Move a list item with the items under it, and zoom into one item to work on it alone.",
+  "author": "Penmoss",
+  "homepage": "https://penmoss.app/docs/plugins/outliner/",
+  "service": "service.html",
+  "actions": [
+    {
+      "id": "move-up",
+      "title": "Move Item Up",
+      "scope": "list",
+      "keywords": ["outline", "list", "move"],
+      "key": "Mod-Shift-ArrowUp"
+    },
+    {
+      "id": "move-down",
+      "title": "Move Item Down",
+      "scope": "list",
+      "keywords": ["outline", "list", "move"],
+      "key": "Mod-Shift-ArrowDown"
+    },
+    {
+      "id": "zoom-in",
+      "title": "Zoom In to Item",
+      "scope": "list",
+      "keywords": ["outline", "focus", "hoist"],
+      "key": "Mod-."
+    },
+    {
+      "id": "zoom-out",
+      "title": "Zoom Out to Whole Note",
+      "scope": "list",
+      "keywords": ["outline", "whole note"],
+      "key": "Mod-Shift-."
+    }
+  ]
+}

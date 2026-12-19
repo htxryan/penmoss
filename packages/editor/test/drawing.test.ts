@@ -25,6 +25,7 @@ import {
 import type { ImageServices } from '../src/extensions/image';
 import { noteBody } from '@penmoss/model/markdown';
 import { openEditor, press, type } from './support/editor';
+import { fakeDiagrams } from './support/diagrams';
 
 /** Excalidraw's block, as its plugin declares it (PEN-296 T11). */
 const EXCALIDRAW: BlockType = {
@@ -142,7 +143,11 @@ describe('a new drawing from the slash menu', () => {
 
   it('is "Diagram: Excalidraw", right after "Diagram: Mermaid", and the old words still find it', () => {
     const { services } = drawings();
-    const collab = openEditor(undefined, { images: images(), drawings: services });
+    const collab = openEditor(undefined, {
+      images: images(),
+      drawings: services,
+      plugins: fakeDiagrams(),
+    });
     const items = availableBlockItems(collab.editor);
     const item = items.find((block) => block.id === 'drawing')!;
     expect(item.label).toBe('Diagram: Excalidraw');

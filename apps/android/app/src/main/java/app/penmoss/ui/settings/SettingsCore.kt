@@ -29,6 +29,7 @@ internal object SettingsCore {
         SettingsPage("note", "Note", "look", "file"),
         SettingsPage("symbols", "Symbols", "look", "star"),
         SettingsPage("daily", "Daily Notes", "writing", "journal"),
+        SettingsPage("templates", "Templates", "writing", "copy"),
         SettingsPage("capture", "Quick Capture", "writing", "inbox"),
         SettingsPage("shortcuts", "Keyboard Shortcuts", "writing", "keyboard"),
         SettingsPage("ai-descriptions", "AI Descriptions", "writing", "sparkle"),

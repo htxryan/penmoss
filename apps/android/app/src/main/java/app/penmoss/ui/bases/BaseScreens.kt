@@ -18,7 +18,10 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.VerticalDivider
@@ -79,6 +82,11 @@ internal sealed interface BaseSheet {
     data class Card(val noteId: String) : BaseSheet
     data class Cell(val noteId: String, val property: String) : BaseSheet
     data class Summary(val property: String) : BaseSheet
+    data object BulkProperty : BaseSheet
+    data class BulkTag(val add: Boolean) : BaseSheet
+    data object BulkMove : BaseSheet
+    data object BulkMoveLane : BaseSheet
+    data object BulkTrash : BaseSheet
 }
 
 /**
@@ -95,26 +103,50 @@ fun BaseRoute(
     onBack: () -> Unit,
     onOpenNote: (String) -> Unit = {},
     onTrash: () -> Unit = {},
+    onTrashNotes: (List<String>) -> Unit = {},
     onCopyAgentReference: () -> Unit = {},
     say: (Said) -> Unit = {},
+    sayUndoable: (Said, suspend () -> Said) -> Unit = { said, _ -> say(said) },
 ) {
     TrackedScreen("base")
     val note by remember(id) { graph.store.editor.observeNote(id) }.collectAsStateWithLifecycle(initialValue = null)
-    val state = rememberBaseScreenState(graph, id, say)
+    val state = rememberBaseScreenState(graph, id, say, sayUndoable)
     var sheet by remember { mutableStateOf<BaseSheet?>(null) }
+    var selected by remember(id) { mutableStateOf<Set<String>>(emptySet()) }
     val reply = state.reply
     val title = Items.noteTitle(reply?.base?.title ?: note?.title.orEmpty())
-    BackHandler(enabled = sheet != null) { sheet = null }
+    LaunchedEffect(state.shown) {
+        if (selected.isNotEmpty()) selected = emptySet()
+    }
+    LaunchedEffect(reply?.rows) {
+        val visible = reply?.rows?.mapTo(HashSet()) { it.id }.orEmpty()
+        if (selected.any { it !in visible }) selected = selected.filterTo(LinkedHashSet()) { it in visible }
+    }
+    val toggleSelect = { noteId: String ->
+        selected = if (noteId in selected) selected - noteId else selected + noteId
+    }
+    BackHandler(enabled = sheet != null || selected.isNotEmpty()) {
+        if (sheet != null) sheet = null else selected = emptySet()
+    }
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("baseTitle")) },
-                navigationIcon = { BackButton(onBack) },
-                actions = {
-                    if (reply != null) NewNoteButton { state.newNote(open = onOpenNote) }
-                    TipIconButton(Icons.Default.MoreVert, "Base Actions", onClick = trackedClick("base.actions.open") { sheet = BaseSheet.Actions }, modifier = Modifier.testTag("baseActions"))
-                },
-            )
+            if (selected.isNotEmpty() && reply != null) {
+                BaseBulkTopBar(
+                    count = selected.size,
+                    canMoveLane = reply.shownView?.type == "kanban" && reply.laneKind != "fixed" && reply.lanes.orEmpty().size > 1,
+                    onClear = { selected = emptySet() },
+                    onSheet = { sheet = it },
+                )
+            } else {
+                TopAppBar(
+                    title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("baseTitle")) },
+                    navigationIcon = { BackButton(onBack) },
+                    actions = {
+                        if (reply != null) NewNoteButton { state.newNote(open = onOpenNote) }
+                        TipIconButton(Icons.Default.MoreVert, "Base Actions", onClick = trackedClick("base.actions.open") { sheet = BaseSheet.Actions }, modifier = Modifier.testTag("baseActions"))
+                    },
+                )
+            }
         },
         modifier = Modifier.testTag("baseScreen"),
     ) { padding ->
@@ -126,7 +158,7 @@ fun BaseRoute(
                     StatsRow(reply, onOptions = { sheet = BaseSheet.Options })
                     ViewTabs(reply, onPick = state::pick, onAdd = { sheet = BaseSheet.NewView })
                     HorizontalDivider()
-                    BaseBody(graph, state, reply, onOpenNote, onSheet = { sheet = it })
+                    BaseBody(graph, state, reply, selected, toggleSelect, onOpenNote, onSheet = { sheet = it }, say = say)
                 }
             }
         }
@@ -137,24 +169,136 @@ fun BaseRoute(
             state = state,
             reply = reply,
             sheet = sheet,
+            selected = selected,
+            onToggleSelect = toggleSelect,
+            onClearSelection = { selected = emptySet() },
             onSheet = { sheet = it },
             onOpenNote = onOpenNote,
             onTrash = onTrash,
+            onTrashNotes = onTrashNotes,
             onCopyAgentReference = onCopyAgentReference,
             say = say,
         )
     }
 }
 
-/** The view's layout: a Table, a Board or Cards; a layout Penmoss doesn't show says so. */
+/** Contextual top bar while base rows or cards are selected (PEN-352). */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BaseBody(graph: NotebookGraph, state: BaseScreenState, reply: BaseScreenReply, onOpenNote: (String) -> Unit, onSheet: (BaseSheet) -> Unit) {
+private fun BaseBulkTopBar(
+    count: Int,
+    canMoveLane: Boolean,
+    onClear: () -> Unit,
+    onSheet: (BaseSheet) -> Unit,
+) {
+    var more by remember { mutableStateOf(false) }
+    TopAppBar(
+        modifier = Modifier.testTag("baseBulkBar"),
+        navigationIcon = {
+            TipIconButton(
+                Icons.Default.Close,
+                "Clear Selection",
+                onClick = trackedClick("base.bulk.clear", onClear),
+                modifier = Modifier.testTag("baseBulkClear"),
+            )
+        },
+        title = {
+            Text("$count Selected", maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("baseBulkCount"))
+        },
+        actions = {
+            TipIconButton(
+                SlidersIcon,
+                "Set Property…",
+                onClick = trackedClick("base.bulk.property") { onSheet(BaseSheet.BulkProperty) },
+                modifier = Modifier.testTag("baseBulkProperty"),
+            )
+            Box {
+                TipIconButton(
+                    Icons.Default.MoreVert,
+                    "Bulk Actions",
+                    onClick = trackedClick("base.bulk.tags") { more = true },
+                    modifier = Modifier.testTag("baseBulkMore"),
+                )
+                DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Add Tag…") },
+                        onClick = trackedClick("base.bulk.tag-add") {
+                            more = false
+                            onSheet(BaseSheet.BulkTag(add = true))
+                        },
+                        modifier = Modifier.testTag("baseBulkAddTag"),
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Remove Tag…") },
+                        onClick = trackedClick("base.bulk.tag-remove") {
+                            more = false
+                            onSheet(BaseSheet.BulkTag(add = false))
+                        },
+                        modifier = Modifier.testTag("baseBulkRemoveTag"),
+                    )
+                    if (canMoveLane) {
+                        DropdownMenuItem(
+                            text = { Text("Move to Lane…") },
+                            onClick = trackedClick("base.bulk.move-lane") {
+                                more = false
+                                onSheet(BaseSheet.BulkMoveLane)
+                            },
+                            modifier = Modifier.testTag("baseBulkMoveLane"),
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text("Move to Folder…") },
+                        onClick = trackedClick("base.bulk.move") {
+                            more = false
+                            onSheet(BaseSheet.BulkMove)
+                        },
+                        modifier = Modifier.testTag("baseBulkMove"),
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Move to Trash") },
+                        onClick = trackedClick("base.bulk.trash") {
+                            more = false
+                            onSheet(BaseSheet.BulkTrash)
+                        },
+                        modifier = Modifier.testTag("baseBulkTrash"),
+                    )
+                }
+            }
+        },
+    )
+}
+
+/**
+ * The view's layout: a Table, a Board, Cards or a List; a plugin's (a Map) in its frame, or what
+ * turns it on; a layout nothing here draws says so.
+ */
+@Composable
+private fun BaseBody(
+    graph: NotebookGraph,
+    state: BaseScreenState,
+    reply: BaseScreenReply,
+    selected: Set<String>,
+    onToggleSelect: (String) -> Unit,
+    onOpenNote: (String) -> Unit,
+    onSheet: (BaseSheet) -> Unit,
+    say: (Said) -> Unit,
+) {
     val view = reply.shownView ?: return
     when (view.type) {
-        "table" -> BaseTable(state, reply, view, onOpenNote, onSheet)
-        "kanban" -> BaseBoard(state, reply, view, onOpenNote, onSheet)
-        "cards" -> BaseCards(graph, state, reply, view, onOpenNote)
-        else -> EmptyMessage("Penmoss doesn’t show this layout. Obsidian keeps it in the base’s file.")
+        "table" -> BaseTable(state, reply, view, selected, onToggleSelect, onOpenNote, onSheet)
+        "kanban" -> BaseBoard(state, reply, view, selected, onToggleSelect, onOpenNote, onSheet)
+        "cards" -> BaseCards(graph, state, reply, view, selected, onToggleSelect, onOpenNote)
+        "list" -> BaseList(state, reply, view, onOpenNote)
+        else -> {
+            val choice = state.layouts[view.type]
+            val layoutState = state.layoutState
+            when {
+                choice == null -> EmptyMessage("Penmoss doesn’t show this layout. Obsidian keeps it in the base’s file.")
+                !choice.on -> EmptyMessage("Turn on ${choice.plugin.name} in Settings → Plugins to show this view.", Modifier.testTag("baseLayoutOff"))
+                layoutState == null -> Box(Modifier.fillMaxSize())
+                else -> BasePluginLayout(graph, state, view.id, choice, layoutState, onOpenNote, say)
+            }
+        }
     }
 }
 

@@ -316,6 +316,9 @@ private fun ActionsSheet(
     onChat: (() -> Unit)? = null,
 ) {
     val settings by graph.device.settings.collectAsStateWithLifecycle()
+    val notebookSettings by graph.settings.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val relayUrl = notebookSettings.settings.relayUrl
     val pinned = id in settings.settings.quickAccess
     val tracked = rememberTrackedDialog("pluginItemActions")
     val then = { next: ItemSheet? -> tracked.done { onSheet(next) }() }
@@ -362,10 +365,27 @@ private fun ActionsSheet(
                     say(Said(toggleQuickAccess(graph, id), SnackbarTone.Done))
                 },
             )
+            // While the Homepage plugin is on in the Primary Notebook (PEN-389).
+            if (app.penmoss.ui.plugins.rememberFeatureOn(graph, app.penmoss.engine.settings.PluginFeatures.HOMEPAGE)) {
+                SheetAction("Set as Homepage", "pluginItemSetHomepage", "note.menu.set-homepage", {
+                    then(null)
+                    say(Said(app.penmoss.git.setAsHomepage(context, graph.localId, id), SnackbarTone.Done))
+                })
+            }
             SheetAction("Copy Agent Reference", "pluginItemCopyReference", "note.menu.copy-agent-reference", {
                 then(null)
                 onCopyAgentReference()
             })
+            if (relayUrl != null) {
+                SheetAction("Open in Browser", "pluginItemOpenInBrowser", "note.menu.open-in-browser", {
+                    then(null)
+                    app.penmoss.editor.EditorWebView.openExternally(
+                        context,
+                        android.net.Uri.parse(app.penmoss.engine.notes.DeepLinks.relayNoteUrl(relayUrl, id)),
+                        forceBrowser = true,
+                    )
+                })
+            }
             if (onPermissions != null) {
                 SheetAction("Page Permissions…", "pluginItemPagePermissions", "page.permissions.open", {
                     then(null)

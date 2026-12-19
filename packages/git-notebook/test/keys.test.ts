@@ -13,7 +13,7 @@ import { testNotebook } from './support/notebooks';
 
 describe('auto-incrementing note keys in a git notebook', () => {
   it('assigns sequential keys in a keyed folder and subfolders, renders PEN-N Title.md with id on line 1', async () => {
-    expect(RENDER_VERSION).toBe(7);
+    expect(RENDER_VERSION).toBe(8);
     const nb = testNotebook();
     const a = await nb.open('A', { create: true });
     const issues = a.ops.createFolder({ name: 'Issues', parentId: null });

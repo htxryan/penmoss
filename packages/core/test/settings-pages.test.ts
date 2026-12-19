@@ -105,6 +105,7 @@ describe('settings pages', () => {
       'note',
       'symbols',
       'daily',
+      'templates',
       'capture',
       'shortcuts',
       'ai-descriptions',
