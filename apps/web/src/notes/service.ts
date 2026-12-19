@@ -1164,6 +1164,7 @@ export class Notes {
         listed: () => this.entries,
         openDoc: (id) =>
           [...this.open].find((note) => note.id === id && note.isLoaded)?.replica.doc ?? null,
+        openIds: () => [...this.open].filter((note) => note.isLoaded).map((note) => note.id),
         isReserved: (id) => isReserved(id),
       },
       name,

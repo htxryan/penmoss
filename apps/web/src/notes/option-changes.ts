@@ -15,6 +15,8 @@ export interface OptionChangesHost extends Omit<TagChangesHost, 'listed'> {
     readonly id: string;
     readonly properties?: Readonly<Record<string, PropertyValue>>;
   }>;
+  /** The notes open in an editor: a value picked a moment ago is in their replica, not stored yet. */
+  readonly openIds: () => Iterable<string>;
 }
 
 /** The ids of the notes (stored or open) whose `name` holds any of `values`. */
@@ -33,6 +35,9 @@ async function holding(
     if (!host.isReserved(meta.noteId) && has(meta.properties)) out.add(meta.noteId);
   }
   for (const entry of host.listed()) if (has(entry.properties)) out.add(entry.id);
+  // An open note is asked too: its replica may hold an option the list and the store don't have
+  // yet, and remapPropertyOptions leaves a note that holds none of them as it is.
+  for (const id of host.openIds()) out.add(id);
   return out;
 }
 
