@@ -255,7 +255,7 @@ export function SearchOverlay({
   };
 
   // Notes changed: the index catches up before its next search.
-  useEffect(() => service.invalidate(), [service, list]);
+  useEffect(() => service.invalidate(), [service, changes]);
   // Warm the index while the user types.
   useEffect(() => {
     service.refresh().catch((error: unknown) => {

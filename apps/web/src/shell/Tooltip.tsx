@@ -33,14 +33,23 @@ export function TooltipLayer() {
     let timer: ReturnType<typeof setTimeout> | null = null;
     let current: HTMLElement | null = null;
     let source: 'hover' | 'focus' | null = null;
-    // Focus restored synchronously by closing a dialog with Escape or a scrim press must not flash
-    // a tooltip on the opener (such as + on the empty home screen).
+    // Focus restored synchronously or in a React unmount effect after closing a dialog with Escape
+    // or a scrim press must not flash a tooltip on the opener (such as + on the empty home screen);
+    // any non-Escape key clears the window immediately so Tab still shows the focus tooltip.
     let suppressFocus = false;
+    let suppressTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearSuppressFocus = () => {
+      if (suppressTimer !== null) clearTimeout(suppressTimer);
+      suppressTimer = null;
+      suppressFocus = false;
+    };
     const suppressFocusTick = () => {
+      if (suppressTimer !== null) clearTimeout(suppressTimer);
       suppressFocus = true;
-      queueMicrotask(() => {
+      suppressTimer = setTimeout(() => {
+        suppressTimer = null;
         suppressFocus = false;
-      });
+      }, 150);
     };
     const hide = () => {
       if (timer !== null) clearTimeout(timer);
@@ -113,6 +122,8 @@ export function TooltipLayer() {
       if (event.key === 'Escape') {
         suppressFocusTick();
         hide();
+      } else {
+        clearSuppressFocus();
       }
     };
     document.addEventListener('pointerover', onPointerOver);
@@ -125,6 +136,7 @@ export function TooltipLayer() {
     window.addEventListener('scroll', hide, true);
     window.addEventListener('blur', hide);
     return () => {
+      clearSuppressFocus();
       hide();
       document.removeEventListener('pointerover', onPointerOver);
       document.removeEventListener('pointerout', onPointerOut);
