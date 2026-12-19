@@ -47,9 +47,13 @@ async function openApp(
     await page.getByTestId('first-run-repo-pick').click();
     await page.getByRole('button', { name: 'Open Personal' }).click();
   }
-  // The usage question, the first time, over the app: the handler above answers it. A click of
-  // its own here raced the handler for the same button and, when the handler won, waited out the
+  // The usage question: the first run's Last Step, answered here, or the dialog over the app,
+  // answered by the handler above. Only the Last Step's own button: an unscoped Don't Share also
+  // found the modal dialog's, raced the handler for it, and when the handler won waited out the
   // test's timeout for a button already gone (CI, PR 423).
+  const share = page.getByTestId('first-run-consent').getByRole('button', { name: 'Don’t Share' });
+  await expect(share.or(app).first()).toBeVisible({ timeout: 60_000 });
+  if (await share.isVisible()) await share.click();
   await expect(app).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
