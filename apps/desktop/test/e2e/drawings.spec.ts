@@ -94,17 +94,16 @@ async function catchDownloads(app: ElectronApplication, dir: string) {
 }
 
 /**
- * Closes Excalidraw's open dialog (Save To…, Export Image…), if one is open, with Escape from a
- * button in it (its close button shows only at a phone's width). The dialog moves focus as it
- * mounts, so an Escape sent then can land before its key handler: press again until it closes,
- * as a person would (PEN-402: it stayed open in 3 of 79 CI runs).
+ * Closes Excalidraw's open dialog (Save To…, Export Image…), if one is open, with Escape from its
+ * content, which takes focus (tabIndex 0) and sits inside the Modal's key handler. Not from its
+ * first button: at a desktop width that is the hidden close button, which takes no focus, so the
+ * key went wherever focus was and the dialog stayed open (PEN-402: 4 of 80 CI runs).
  */
 async function closeExcalidrawDialog(page: Page) {
   const modal = canvasFrame(page).locator('.excalidraw-modal-container .Modal');
-  await expect(async () => {
-    if (await modal.count()) await modal.getByRole('button').first().press('Escape');
-    await expect(modal).toHaveCount(0, { timeout: 1_000 });
-  }).toPass({ timeout: 10_000 });
+  if (!(await modal.count())) return;
+  await modal.locator('.Modal__content').press('Escape');
+  await expect(modal).toHaveCount(0);
 }
 
 /** Draws a rectangle (Excalidraw's R) from `from` to `to`, in the canvas's own coordinates. */
