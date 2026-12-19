@@ -104,13 +104,19 @@ above its tests, never in a file name (A1527). The helpers most specs need are i
 agent's clone). A spec that waits for git presses Sync Now rather than waiting out the push delay
 (A1526), and a pause held only for the proof's video is `holdForProof` (A1528).
 
+How far the tests reach (A1968):
+
+- **Critical scenarios.** `scripts/critical.mjs` lists what must never break (S1–S14) and the tests that guard each. `task critical:check` fails when one is gone, renamed or skipped. A change that drops one names the test that now guards the scenario there.
+- **Coverage.** `task coverage -- <package>` gives line and branch coverage (`task android:coverage` for the engines). `node scripts/coverage.mjs compare` shows what fell. A change may not lower a touched package's coverage by more than a point.
+- **Mutation.** `task mutation -- <package>` runs Stryker on the package's critical files, by hand. A change may not lower a touched critical file's score.
+
 ## Boundaries
 
 **Always:**
 
 - Run `task check:changed` before each commit and `task check` before pushing (A1176). CI runs `task check` on every push, too.
 - Run heavy commands (`task check`, `task check:changed`, `task e2e`) through the Taskfile, which waits for a free heavy-job slot on this Mac when the work is heavy (W12, A1175, A1224). Don't call Playwright or the whole Vitest run directly to skip the wait.
-- Put a wall-clock budget (a unit test that times itself with `performance.now()`) in a `*.budget.test.ts` file beside the unit test, which keeps the correctness checks. `task check` leaves budget files out; `task budgets` runs them alone, one file at a time, and so does CI's `Performance budgets` job. A bound that only shows a call didn't hang stays a unit test and uses `Date.now()`. `task budgets:test` enforces this (A1244).
+- Put a wall-clock budget (a unit test that times itself with `performance.now()`) in a `*.budget.test.ts` file beside the unit test, which keeps the correctness checks. `task check` leaves budget files out; `task budgets` runs them alone, one file at a time, and so does CI's `Performance budgets` job. A bound that only shows a call didn't hang stays a unit test and uses `Date.now()`. A budget asserts with `budget(name, value, limit)` from `scripts/budget.mjs` (Android: `Budget.kt`), which prints its `[budget]` line and records the number for CI's `perf.json`. `task budgets:test` enforces this (A1244, A1967).
 - Start a package's `vitest.config.ts` from `sharedTest()` in [`scripts/vitest-shared.mjs`](../scripts/vitest-shared.mjs): the timeouts, the budgets switch, the worker count (4 on CI, a quarter of the cores here, `PENMOSS_VITEST_WORKERS` over both) and, on a Mac, the real git ahead of Apple's `/usr/bin/git` shim on PATH (A1513). A test that runs git uses `packages/git-notebook/test/support/git.ts` for its isolated environment and bare repositories.
 - Run the Mac app's Electron tests with `task desktop:test`. On a Mac they run in the test VM, never on Ryan's screen, one run at a time (W10, [`AGENTS.md`](../AGENTS.md)).
 - Add codec fixtures for any new block.

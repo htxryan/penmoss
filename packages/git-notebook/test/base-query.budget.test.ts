@@ -6,6 +6,7 @@ import { emptyBase } from '@penmoss/core/bases';
 import { setView, readBase } from '@penmoss/model/base';
 import { setProperty } from '@penmoss/model/properties';
 import { describe, expect, it } from 'vitest';
+import { budget } from '../../../scripts/budget.mjs';
 import { LocalNotebook } from '../src/local';
 import { testNotebook } from './support/notebooks';
 
@@ -69,6 +70,6 @@ describe('a base over 5,000 notes on the engine page (B15)', () => {
       samples.push(performance.now() - started);
       expect(result.total).toBeGreaterThan(500);
     }
-    expect(median(samples), `median ${median(samples).toFixed(0)} ms`).toBeLessThan(250);
+    budget('git-notebook: queryBase over 5,000 notes, median', median(samples), 250);
   }, 300_000);
 });

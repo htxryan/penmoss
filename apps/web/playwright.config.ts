@@ -74,6 +74,9 @@ export default defineConfig({
   outputDir: proof ? `test-results/proof-${port}` : `test-results/e2e-${port}`,
   forbidOnly: isCI,
   retries: isCI ? 1 : 0,
+  // A test that passes only on its retry fails the run (PEN-402): the retry keeps its trace, and
+  // the flake gets fixed, not hidden.
+  failOnFlakyTests: isCI,
   workers: proof ? 1 : workers,
   // Tests, not only files, spread over the workers: a long file no longer sets the run's length.
   fullyParallel: true,

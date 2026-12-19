@@ -156,6 +156,12 @@ android {
                     // A budget is a measurement: never a cached or up-to-date pass.
                     test.outputs.cacheIf { false }
                     test.outputs.upToDateWhen { false }
+                    // Each budget prints a `[budget]` line (Budget.kt): show it in the job's log,
+                    // and pass PENMOSS_PERF_OUT through so CI collects them into perf.json.
+                    test.testLogging.showStandardStreams = true
+                    providers.environmentVariable("PENMOSS_PERF_OUT").orNull?.let {
+                        test.environment("PENMOSS_PERF_OUT", it)
+                    }
                 } else {
                     test.exclude("**/*BudgetTest.class")
                     test.maxParallelForks = testForks
