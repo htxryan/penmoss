@@ -376,11 +376,16 @@ export const NEW_NOTE = process.platform === 'darwin' ? 'Meta+Alt+KeyN' : 'Alt+K
  * when given, and waits until the body shows its last line. Gives the note's id.
  */
 export async function newNote(page: Page, title: string, text?: string): Promise<string> {
+  const before = ULID.exec(new URL(page.url()).pathname)?.[1];
   await expect(page.locator('button[data-command="note.new"]').first()).toBeVisible();
   await page.keyboard.press(NEW_NOTE);
+  if (before) await expect(page).not.toHaveURL(new RegExp(before));
   await expect(page).toHaveURL(ULID);
-  await expect(page.getByTestId('note-title')).toBeFocused();
+  const titleField = page.getByTestId('note-title');
+  await expect(titleField).toBeFocused();
+  await expect(titleField).toHaveValue('');
   await page.keyboard.type(title);
+  await expect(titleField).toHaveValue(title);
   if (text !== undefined) {
     await page.keyboard.press('Enter');
     await page.keyboard.type(text);
