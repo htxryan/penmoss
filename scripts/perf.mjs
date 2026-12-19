@@ -109,7 +109,7 @@ const commit = () => {
  * @param {Budget[]} budgets
  * @returns {Perf}
  */
-export function perfFile(budgets) {
+function perfFile(budgets) {
   return {
     commit: process.env['GITHUB_SHA'] ?? commit(),
     at: new Date().toISOString(),
