@@ -25,7 +25,9 @@
  * page's caret at the note's start when it focuses it, and a character typed before the timer
  * ran (a Sync Now from the palette, then typing on, with the pull keeping the page busy) went in
  * there, at the top of the note (PEN-402, S3). A click still places its own caret: its focus
- * follows a pointerdown on the note, and waits for the timer as before.
+ * follows a pointerdown on the note, and waits for the timer as before. Only the first focus after
+ * that pointerdown counts as the click's, and none after a key (on CI the palette closed within a
+ * second of the click that started the line, and its focus was taken for the click's).
  */
 import { Extension } from '@tiptap/core';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
@@ -86,7 +88,11 @@ interface ViewInternals {
 function focusSelectionPlugin(): Plugin {
   /** Set from the focus until the timer runs: whether a key came meanwhile. */
   let pending: { keyed: boolean } | null = null;
-  /** When a pointer last went down on the note: a focus soon after is a click's. */
+  /**
+   * When a pointer last went down on the note: a focus soon after is a click's. The click's own
+   * focus ends it, and so does a key, so a later focus (the palette's, a second after the click
+   * that started the line) is taken as one through code.
+   */
   let pointerAt = -Infinity;
   return new Plugin({
     key: focusSelectionKey,
@@ -104,7 +110,9 @@ function focusSelectionPlugin(): Plugin {
           observer.start();
           internals.focused = true;
           // Through code or the keyboard: the editor's selection on the page before any key.
-          if (performance.now() - pointerAt > POINTER_FOCUS_MS) view.focus();
+          const clicked = performance.now() - pointerAt <= POINTER_FOCUS_MS;
+          pointerAt = -Infinity;
+          if (!clicked) view.focus();
           const watch = { keyed: false };
           pending = watch;
           setTimeout(() => {
@@ -124,6 +132,8 @@ function focusSelectionPlugin(): Plugin {
           return false;
         },
         keydown: (view, event) => {
+          // A key after the click: a focus from here on is not that click's.
+          pointerAt = -Infinity;
           if (pending) pending.keyed = true;
           const input = (view as unknown as ViewInternals).input;
           // As ProseMirror does once its check has run: no reset on focus is waiting any more.
