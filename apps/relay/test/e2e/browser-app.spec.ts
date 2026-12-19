@@ -243,7 +243,7 @@ test("a phone's formatting bar has Android's buttons, and + opens the blocks", a
     .getByText('A task', { exact: true })
     .click();
   const bar = page.getByRole('toolbar', { name: 'Formatting' });
-  // Android's bar, in its order (A301, A482, A483, A747); the table's only in a table.
+  // Android's bar, in its order (A301, A482, A483, A747, A1950); the table's only in a table.
   const names = await bar
     .locator(':scope > button, :scope > .menu-anchor > button')
     .evaluateAll((buttons) => buttons.map((each) => each.getAttribute('aria-label')));
@@ -253,6 +253,7 @@ test("a phone's formatting bar has Android's buttons, and + opens the blocks", a
     'Italic',
     'Inline Code',
     'Link',
+    'Hidden Comment',
     'Text Style',
     'Block Actions',
     'Bulleted List',
