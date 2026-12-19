@@ -4,10 +4,12 @@
 # compare) and pipes them here, one per line; each test job runs only for its part.
 #
 #   changed-parts.sh [--all] < files     prints check=, web=, android=, desktop=, site=, browser=,
-#                                        ships=
+#                                        extension=, dashboard=, ships=
 #
 # `browser` is the browser app end to end, the relay serving the web app at /app (A1718): the
-# web app's part, the relay, and the UI audit it runs. `--all` (a list GitHub couldn't give or
+# web app's part, the relay, and the UI audit it runs. `dashboard` is the usage dashboard's suite
+# (PEN-137), which the same job runs (PEN-402): the dashboard, the analytics it reads, and the web
+# app's part, whose components it renders. `--all` (a list GitHub couldn't give or
 # truncated) turns every part on. `ships` says whether the Mac app or the APK is built from something that changed: app and
 # package source, their build configuration, or the lockfile. CI, Taskfile and lint changes,
 # tests and docs never ship, so a merge of only those builds and tests but publishes no new
@@ -18,9 +20,11 @@ set -euo pipefail
 all=false
 [ "${1:-}" = --all ] && all=true
 
-check=false web=false android=false desktop=false site=false browser=false extension=false ships=false
+check=false web=false android=false desktop=false site=false browser=false extension=false
+dashboard=false ships=false
 if [ "$all" = true ]; then
-  check=true web=true android=true desktop=true site=true browser=true extension=true ships=true
+  check=true web=true android=true desktop=true site=true browser=true extension=true
+  dashboard=true ships=true
 else
   while IFS= read -r f; do
     [ -n "$f" ] || continue
@@ -50,8 +54,10 @@ else
       taskfiles/site.yml) check=true site=true ;;
       taskfiles/relay.yml) check=true browser=true ;;
       taskfiles/extension.yml) check=true extension=true ;;
+      taskfiles/telemetry.yml) check=true dashboard=true ;;
       # The Playwright setup the web, site, browser app and extension jobs share.
-      .github/actions/browser-suite/*) check=true web=true site=true browser=true extension=true ;;
+      .github/actions/browser-suite/*)
+        check=true web=true site=true browser=true extension=true dashboard=true ;;
       # The Android SDK and toolchain, and the emulator's script: the Android jobs.
       .github/actions/android-* | .github/scripts/android-emulator.*) check=true android=true ;;
       # The test ports every Playwright suite takes (scripts/ports.mjs, A1129).
@@ -80,6 +86,8 @@ else
       apps/relay/*) check=true browser=true ;;
       # The browser extension (PEN-254): Check, and the extension build + headless Chromium suite.
       apps/extension/*) check=true extension=true ;;
+      # Usage analytics and its dashboard (PEN-137): Check, and the dashboard's suite.
+      apps/telemetry/* | apps/telemetry-dashboard/*) check=true dashboard=true ;;
       # The other workflows, CI's scripts and the release actions, the root Taskfile, lint and
       # format configuration, the repository's scripts and anything else: Check alone.
       *) check=true ;;
@@ -102,8 +110,9 @@ echo "web=$web"
 echo "android=$android"
 echo "desktop=$desktop"
 echo "site=$site"
-# Whatever the web app's part runs, the browser app's suite runs too.
-if [ "$web" = true ]; then browser=true; fi
+# Whatever the web app's part runs, the browser app's suite and the dashboard's run too.
+if [ "$web" = true ]; then browser=true dashboard=true; fi
 echo "browser=$browser"
 echo "extension=$extension"
+echo "dashboard=$dashboard"
 echo "ships=$ships"

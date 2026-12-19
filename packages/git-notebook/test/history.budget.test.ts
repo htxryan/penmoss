@@ -7,6 +7,7 @@
  * history-reads.test.ts covers what it reads.
  */
 import { afterAll, describe, expect, it } from 'vitest';
+import { budget } from '../../../scripts/budget.mjs';
 import { Layout, NotebookHistory } from '../src';
 import { longHistory, type LongHistory } from './support/long-history';
 
@@ -34,11 +35,8 @@ describe('History of a note with 120 versions in a notebook of 2,000 notes', () 
     await history.history(fixture.noteId, { limit: 100 });
     const again = performance.now() - started;
 
-    console.log(
-      `History: list ${Math.round(list)} ms, summaries ${Math.round(summarise)} ms, again ${Math.round(again)} ms`,
-    );
-    expect(list).toBeLessThan(300);
-    expect(summarise).toBeLessThan(2000);
-    expect(again).toBeLessThan(300);
+    budget('git-notebook: history of 120 versions, list', list, 300);
+    budget('git-notebook: history of 120 versions, summaries', summarise, 2000);
+    budget('git-notebook: history of 120 versions, again', again, 300);
   }, 600_000);
 });

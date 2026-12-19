@@ -17,6 +17,9 @@ export default defineConfig({
   outputDir: `test-results/site-${port}`,
   forbidOnly: isCI,
   retries: isCI ? 1 : 0,
+  // A test that passes only on its retry fails the run (PEN-402): the retry keeps its trace, and
+  // the flake gets fixed, not hidden.
+  failOnFlakyTests: isCI,
   reporter: isCI ? [['github'], ['list']] : 'list',
   use: { baseURL: `http://localhost:${port}`, trace: 'on-first-retry' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],

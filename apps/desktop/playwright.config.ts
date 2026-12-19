@@ -26,6 +26,9 @@ export default defineConfig({
   testIgnore: '**/site-shots.spec.ts',
   forbidOnly: isCI,
   retries: isCI ? 1 : 0,
+  // A test that passes only on its retry fails the run (PEN-402): the retry keeps its trace, and
+  // the flake gets fixed, not hidden.
+  failOnFlakyTests: isCI,
   workers: 1,
   timeout: 90_000,
   ...(proof ? { outputDir: 'test-results/proof' } : {}),

@@ -2,7 +2,8 @@
 // is unit tested in usage.test.ts; here only what it costs a keystroke (PEN-177): under 1 ms at
 // the 95th percentile in a 2,000-block note, typing in its first, middle and last blocks and in
 // a long list, with 2× slack on CI's slower runners. Percentiles of many samples, never one.
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'vitest';
+import { budget, median, p95 } from '../../../scripts/budget.mjs';
 import type { JSONContent } from '@tiptap/core';
 import { attachNoteUsage } from '../src/usage';
 import { select, type } from './support/editor';
@@ -47,19 +48,28 @@ describe('NoteUsage’s cost per keystroke (PEN-177)', () => {
       if (node.isText && node.text === 'Item 250') listItem = pos + 8;
       return listItem === -1;
     });
-    for (const start of [at(1) + 2, at(850) + 2, at(1699) + 2, listItem]) {
+    const places = [
+      [at(1) + 2, 'first block'],
+      [at(850) + 2, 'middle block'],
+      [at(1699) + 2, 'last block'],
+      [listItem, 'list item'],
+    ] as const;
+    for (const [start, place] of places) {
       select(view, start);
       // A warm-up, then the timed keystrokes.
       type(view, 'warm');
       samples.length = 0;
       for (let i = 0; i < 400; i++) type(view, 'x');
-      const sorted = [...samples].sort((a, b) => a - b);
-      const p95 = sorted[Math.ceil(sorted.length * 0.95) - 1]!;
-      const median = sorted[Math.floor(sorted.length / 2)]!;
-      process.stderr.write(
-        `usage keystroke at ${start}: median ${median.toFixed(3)} ms, p95 ${p95.toFixed(3)} ms\n`,
+      budget(
+        `editor: usage per keystroke in a 2,000-block note, ${place}, median`,
+        median(samples),
+        null,
       );
-      expect(p95, `p95 of ${sorted.length} keystrokes at ${start}`).toBeLessThan(1 * SLACK);
+      budget(
+        `editor: usage per keystroke in a 2,000-block note, ${place}, p95`,
+        p95(samples),
+        1 * SLACK,
+      );
     }
     usage.destroy();
   });

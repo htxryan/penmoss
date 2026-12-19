@@ -9,6 +9,7 @@
 import { readNoteState } from '@penmoss/model/markdown';
 import { readWorkspace } from '@penmoss/model/workspace';
 import { describe, expect, it } from 'vitest';
+import { budget } from '../../../scripts/budget.mjs';
 import { AgentActivity } from '../src';
 import { testNotebook } from './support/notebooks';
 
@@ -78,10 +79,12 @@ describe('Agent activity on 2,000 notes (#174 merge check)', () => {
     expect(readWorkspace(live).notes.every((note) => note.folderId === from)).toBe(true);
     const after = await activity.list(live, nb.clock());
     expect(after.entries.every((entry) => entry.undoneBy === 'Ryan')).toBe(true);
-    const timings = `first list ${first.toFixed(0)} ms; list ${listed.toFixed(0)} ms; undo ${undoes.map((ms) => ms.toFixed(0)).join(', ')} ms`;
-    process.stdout.write(`agent activity on ${NOTES} notes: ${timings}\n`);
-    expect(first, timings).toBeLessThan(300);
-    expect(listed, timings).toBeLessThan(300);
-    expect(Math.max(...undoes), timings).toBeLessThan(500);
+    budget(`git-notebook: agent activity on ${NOTES} notes, first list`, first, 300);
+    budget(`git-notebook: agent activity on ${NOTES} notes, list`, listed, 300);
+    budget(
+      `git-notebook: agent activity on ${NOTES} notes, slowest undo`,
+      Math.max(...undoes),
+      500,
+    );
   }, 300_000);
 });

@@ -1,50 +1,61 @@
-/**
- * Edit Options… in the notes (PEN-267): an open note whose option was picked a moment ago, so its
- * replica holds it but the list and the store don't yet, still loses a deleted option and takes a
- * renamed one.
- */
+// Edit Options… in the notes (PEN-267): an option deleted or renamed leaves every note that holds
+// it, the open ones included before their change reaches the store or the list (PEN-402: the
+// properties e2e test caught the open note keeping a just-picked option).
+import { initNote } from '@penmoss/model/note';
 import { readProperty, setProperty } from '@penmoss/model/properties';
-import * as Y from '@y/y';
+import { createYjs14Replica } from '@penmoss/model/yjs14';
 import { describe, expect, it } from 'vitest';
-import { changeOptions } from '../../src/notes/option-changes';
-import { memoryNotes } from './support/memory-notes';
+import { changeOptions, type OptionChangesHost } from '../../src/notes/option-changes';
+import type { LocalNotes } from '../../src/notes/service-types';
 
-function host(open: Map<string, Y.Doc>) {
-  const store = memoryNotes();
-  return {
+/** An open note holding `status`, and a host whose store and list have not seen it yet. */
+function openNote(status: string) {
+  const replica = createYjs14Replica();
+  initNote(
+    replica.doc,
+    { id: '01OPEN', created: '2026-12-18T09:00:00Z', kind: 'note' },
+    'Earthsea',
+  );
+  setProperty(replica.doc, 'status', status, null, 'select');
+  const store = {
+    listMeta: () => Promise.resolve([]),
+    update: () => Promise.resolve(null),
+  } as unknown as LocalNotes;
+  let refreshed = 0;
+  const host: OptionChangesHost = {
     localStore: () => Promise.resolve(store),
-    refreshLocal: () => Promise.resolve(),
+    refreshLocal: () => {
+      refreshed++;
+      return Promise.resolve();
+    },
     listed: () => [],
-    openDoc: (id: string) => open.get(id) ?? null,
-    openIds: () => open.keys(),
+    openNotes: () => [{ id: '01OPEN', doc: replica.doc }],
+    openDoc: (id) => (id === '01OPEN' ? replica.doc : null),
     isReserved: () => false,
   };
+  return { doc: replica.doc, host, refreshes: () => refreshed };
 }
 
 describe('changeOptions', () => {
-  it('changes an open note whose value is not stored or listed yet', async () => {
-    const picked = new Y.Doc();
-    setProperty(picked, 'status', 'To Read');
-    const renamed = new Y.Doc();
-    setProperty(renamed, 'status', 'Reading');
-    const other = new Y.Doc();
-    setProperty(other, 'shelf', 'Fiction');
-    const open = new Map([
-      ['picked', picked],
-      ['renamed', renamed],
-      ['other', other],
+  it('deletes the option from an open note the store and the list have not seen yet', async () => {
+    const { doc, host, refreshes } = openNote('To Read');
+    expect(await changeOptions(host, 'status', {}, new Set(['To Read']))).toEqual(['01OPEN']);
+    // The property stays, empty, as the picker shows it ("status: Empty").
+    expect(readProperty(doc, 'status')).toBeNull();
+    expect(refreshes()).toBe(1);
+  });
+
+  it('renames the option in that open note', async () => {
+    const { doc, host } = openNote('Reading');
+    expect(await changeOptions(host, 'status', { Reading: 'In Progress' }, new Set())).toEqual([
+      '01OPEN',
     ]);
+    expect(readProperty(doc, 'status')).toBe('In Progress');
+  });
 
-    const changed = await changeOptions(
-      host(open),
-      'status',
-      { Reading: 'In Progress' },
-      new Set(['To Read']),
-    );
-
-    expect(changed.sort()).toEqual(['picked', 'renamed']);
-    expect(readProperty(picked, 'status')).toBeNull();
-    expect(readProperty(renamed, 'status')).toBe('In Progress');
-    expect(readProperty(other, 'shelf')).toBe('Fiction');
+  it('leaves an open note holding another option alone', async () => {
+    const { doc, host } = openNote('Finished');
+    expect(await changeOptions(host, 'status', {}, new Set(['To Read']))).toEqual([]);
+    expect(readProperty(doc, 'status')).toBe('Finished');
   });
 });

@@ -66,3 +66,26 @@ test('a ref still checks everything since its merge base', () => {
   const dir = repo([['Taskfile.yml'], ['packages/a/one.ts']]);
   assert.equal(plan(dir, 'HEAD~2'), '[check:changed] plan: full');
 });
+
+test('selects the package a changed file sits in, wherever it is (PEN-402)', () => {
+  const dir = repo([
+    [
+      'packages/a/package.json',
+      'plugins/dates/package.json',
+      'site/package.json',
+      'apps/android/editor/package.json',
+    ],
+  ]);
+  for (const file of [
+    'plugins/dates/src/dates.ts',
+    'site/src/pages/index.astro',
+    'apps/android/editor/src/main.ts',
+    'apps/android/app/build.gradle.kts',
+    'packages/a/src/deep/one.ts',
+  ])
+    write(dir, file);
+  assert.equal(
+    plan(dir),
+    '[check:changed] plan: files 5 in apps/android/editor packages/a plugins/dates site',
+  );
+});

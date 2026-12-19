@@ -17,6 +17,9 @@ export default defineConfig({
   globalSetup: './global-setup.ts',
   forbidOnly: isCI,
   retries: isCI ? 1 : 0,
+  // A test that passes only on its retry fails the run (PEN-402): the retry keeps its trace, and
+  // the flake gets fixed, not hidden.
+  failOnFlakyTests: isCI,
   // One relay, one notebook: the tests share them, one at a time.
   workers: 1,
   fullyParallel: false,
