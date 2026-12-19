@@ -158,16 +158,24 @@ const sources = new Sources({
   sync: windows,
   storage: deviceStorage(),
 });
-await sources.load().catch((error: unknown) => console.warn('[git] could not list', error));
+// Another window's stored records (`<notebook>/<id>`) go to their notebook; listen before
+// loading so a capture saved while `sources.load()` runs is never missed.
+let sourcesLoaded: Promise<unknown> = Promise.resolve();
+const puller = new StorePuller(async (ids) => {
+  await sourcesLoaded;
+  await sources.storedElsewhere(ids);
+});
+windows.onChanged((ids) => puller.changed(ids));
+sourcesLoaded = sources
+  .load()
+  .catch((error: unknown) => console.warn('[git] could not list', error));
+await sourcesLoaded;
 // A shared computer keeps nothing past the tab: closing it with an edit on its way asks (A1712).
 guardLeaving(() =>
   sources
     .getState()
     .all.some((source) => source.kind === 'git' && source.feed.status.pending.length > 0),
 );
-// Another window's stored records (`<notebook>/<id>`) go to their notebook.
-const puller = new StorePuller((ids) => sources.storedElsewhere(ids));
-windows.onChanged((ids) => puller.changed(ids));
 // A closing window announces what it stored in its last moments.
 window.addEventListener('pagehide', () => windows.flush());
 // The Mac app closes a window only once its notes and folders are stored (T29), and each git
