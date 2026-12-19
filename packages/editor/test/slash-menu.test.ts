@@ -65,6 +65,8 @@ describe('filterBlockItems', () => {
       'base',
       'blockMath',
       'inlineMath',
+      'footnote',
+      'hiddenComment',
       'wikilink',
       'embed',
       'image',
@@ -118,6 +120,7 @@ describe('availableBlockItems', () => {
     type(collab.editor.view, '| a | b |\n');
     expect(ids(availableBlockItems(collab.editor, images()))).toEqual([
       'inlineMath',
+      'footnote',
       'image',
       'symbol',
     ]);

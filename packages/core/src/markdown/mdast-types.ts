@@ -23,6 +23,25 @@ export interface Highlight extends Parent {
   children: PhrasingContent[];
 }
 
+/** `%%hidden comment%%` in running text (PEN-366): its text as written. */
+export interface HiddenComment extends Node {
+  type: 'hiddenComment';
+  value: string;
+}
+
+/** A `%%` … `%%` comment block (PEN-366). `closed` is false when no closing line was found. */
+export interface CommentBlock extends Node {
+  type: 'commentBlock';
+  value: string;
+  closed: boolean;
+}
+
+/** `^[inline footnote]` (PEN-362): its markdown as written. */
+export interface InlineFootnote extends Node {
+  type: 'inlineFootnote';
+  value: string;
+}
+
 /** An Obsidian callout (`> [!type]± Title`), produced only when serialising. */
 export interface Callout extends Parent {
   type: 'callout';
@@ -38,15 +57,23 @@ declare module 'mdast' {
     wikiLink: WikiLink;
     wikiEmbed: WikiEmbed;
     highlight: Highlight;
+    hiddenComment: HiddenComment;
+    inlineFootnote: InlineFootnote;
   }
   interface BlockContentMap {
     callout: Callout;
+    commentBlock: CommentBlock;
+    // A footnote's definition sits among blocks wherever it is written (PEN-362).
+    footnoteDefinition: FootnoteDefinition;
   }
   interface RootContentMap {
     wikiLink: WikiLink;
     wikiEmbed: WikiEmbed;
     highlight: Highlight;
     callout: Callout;
+    hiddenComment: HiddenComment;
+    inlineFootnote: InlineFootnote;
+    commentBlock: CommentBlock;
   }
 }
 
@@ -60,6 +87,19 @@ declare module 'micromark-util-types' {
     highlightSequence: 'highlightSequence';
     highlightSequenceTemporary: 'highlightSequenceTemporary';
     highlightText: 'highlightText';
+    hiddenComment: 'hiddenComment';
+    hiddenCommentMarker: 'hiddenCommentMarker';
+    hiddenCommentData: 'hiddenCommentData';
+    hiddenCommentLineEnding: 'hiddenCommentLineEnding';
+    commentBlock: 'commentBlock';
+    commentBlockFence: 'commentBlockFence';
+    commentBlockFenceSequence: 'commentBlockFenceSequence';
+    commentBlockLineEnding: 'commentBlockLineEnding';
+    commentBlockValue: 'commentBlockValue';
+    inlineFootnote: 'inlineFootnote';
+    inlineFootnoteMarker: 'inlineFootnoteMarker';
+    inlineFootnoteData: 'inlineFootnoteData';
+    inlineFootnoteLineEnding: 'inlineFootnoteLineEnding';
   }
 }
 

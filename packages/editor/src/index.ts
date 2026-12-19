@@ -7,6 +7,8 @@ export { type DrawingFiles, type DrawingServices } from './extensions/drawing';
 // T51 (A948): the image lightbox, opened from an image's tools or a double click.
 export { openLightbox, openLightboxNow, setLightboxHooks } from './lightbox';
 export { type FoldState } from './extensions/callout';
+// PEN-362: the note's footnotes, for the Footnotes panel.
+export { footnoteIndexOf, goToFootnoteAt } from './extensions/footnotes';
 // PEN-361: a link into a folded heading opens the fold.
 export { revealPosition } from './extensions/fold';
 // PEN-364: column widths on this device.
@@ -26,6 +28,8 @@ export {
 } from './extensions/block-items';
 export { pastePlainText, setNativeClipboard, type NativeClipboardPayload } from './clipboard';
 export {
+  // PEN-369: the app's hover preview opens links as the note's own do.
+  openWhere,
   type KeyMatch,
   type OpenWhere,
   type LinkServices,

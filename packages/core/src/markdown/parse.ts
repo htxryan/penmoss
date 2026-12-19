@@ -177,6 +177,17 @@ class MdastToDoc {
         return [this.table(node)];
       case 'html':
         return [rawMarkdown(node.value)];
+      case 'footnoteDefinition': {
+        const blocks = this.blocks(node.children);
+        if (blocks[0]?.type.name !== 'paragraph') blocks.unshift(paragraph([]));
+        return [
+          schema.node('footnoteDefinition', { label: node.label ?? node.identifier }, blocks),
+        ];
+      }
+      case 'commentBlock':
+        // A comment with no closing line runs to the end of its container: kept as written.
+        if (!node.closed) return [this.rawBlock(node, topLevel)];
+        return [schema.node('commentBlock', null, node.value ? [schema.text(node.value)] : [])];
       default:
         return [this.rawBlock(node, topLevel)];
     }
@@ -351,6 +362,19 @@ class MdastToDoc {
       }
       case 'wikiLink':
         return [schema.node('wikilink', this.reference(node), undefined, marks)];
+      case 'footnoteReference':
+        return [
+          schema.node(
+            'footnoteReference',
+            { label: node.label ?? node.identifier },
+            undefined,
+            marks,
+          ),
+        ];
+      case 'inlineFootnote':
+        return [schema.node('inlineFootnote', { markdown: node.value }, undefined, marks)];
+      case 'hiddenComment':
+        return [schema.node('hiddenComment', { text: node.value }, undefined, marks)];
       case 'html':
         if (where !== 'heading' && HTML_LINE_BREAK.test(node.value)) {
           // A line break as the editor makes one (in running text since A157);
@@ -361,7 +385,7 @@ class MdastToDoc {
         }
         return [schema.node('rawInline', { markdown: node.value }, undefined, marks)];
       default:
-        // Inline embeds, footnote and reference links: kept verbatim.
+        // Inline embeds and reference links: kept verbatim.
         return [this.rawInline(node)];
     }
   }

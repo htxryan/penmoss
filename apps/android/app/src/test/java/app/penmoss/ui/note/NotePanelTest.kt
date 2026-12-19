@@ -12,6 +12,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.penmoss.engine.bridge.InfoFootnote
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -56,6 +57,18 @@ class NotePanelTest {
     /** The tabs' names are the Mac's (`apps/web/src/notes/panel-tabs.ts`, PEN-10): History, not Version History. */
     @Test
     fun theTabsAreNamedAsTheMacNamesThem() {
-        assertEquals(listOf("Metadata", "Backlinks", "Comments", "History", "Local Graph"), PanelTab.entries.map { it.label })
+        assertEquals(listOf("Metadata", "Backlinks", "Footnotes", "Comments", "History", "Local Graph"), PanelTab.entries.map { it.label })
+    }
+
+    /** PEN-362: the Footnotes tab's rows say what the Mac's say. */
+    @Test
+    fun aFootnotesRowSaysItsNumberTextAndWhatItLacks() {
+        assertEquals(FootnoteLines("1", "Sown in March.", ""), footnoteLines(InfoFootnote(1, "1", "Sown in March.")))
+        assertEquals(FootnoteLines("2", "Water daily", "Inline"), footnoteLines(InfoFootnote(2, null, "Water daily")))
+        assertEquals(FootnoteLines("3", "No Definition", "[^seed]"), footnoteLines(InfoFootnote(3, "seed", null)))
+        assertEquals(
+            FootnoteLines("–", "Empty", "[^spare]  ·  Not Referenced"),
+            footnoteLines(InfoFootnote(null, "spare", "")),
+        )
     }
 }

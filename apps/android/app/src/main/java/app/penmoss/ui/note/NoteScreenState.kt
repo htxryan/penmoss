@@ -637,6 +637,7 @@ internal fun rememberNoteScreenState(
 
             override fun menuShown() = tools.capture()
             override fun comment() = controller.comments.startDraft(app.penmoss.engine.bridge.DraftSource.SELECTION)
+            override fun hiddenComment() = controller.format(app.penmoss.engine.bridge.FormatCommand.HIDDEN_COMMENT)
             override val canComment: Boolean get() = canPaste
             override fun find() {
                 finding.value = true

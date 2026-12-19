@@ -26,6 +26,13 @@ export interface CodecContext {
    * mirror makes `attachments/…` relative to each note's folder, T27).
    */
   assetUrl?: (url: string) => string;
+  /**
+   * Which footnote references are written as references (PEN-362). By default only those whose
+   * label the document defines: markdown reads any other as text, so it is written as text.
+   * `all` writes every one, for a part of a note (a block, a copied selection) whose definitions
+   * are elsewhere.
+   */
+  footnotes?: 'defined' | 'all';
 }
 
 /** Resolves nothing: every wikilink keeps its written text. */

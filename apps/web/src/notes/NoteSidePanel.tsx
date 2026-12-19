@@ -5,7 +5,9 @@
  * which tab shows and whether the panel is open, since its commands and menus change them.
  */
 import { BacklinksPanel } from './BacklinksPanel';
+import { FootnotesPanel } from './FootnotesPanel';
 import { ariaKeyShortcuts, withKeys } from '@penmoss/editor/keys';
+import type { CollabEditor } from '@penmoss/editor';
 import type { PlacedThread } from '@penmoss/model/comments';
 import type { Yjs14Replica } from '@penmoss/model/yjs14';
 import { Icon, type IconName } from '@penmoss/ui/icons';
@@ -58,6 +60,7 @@ export function NoteSidePanel<T extends SidePanelTab = NotePanelTab>({
   onToggleTab,
   onClose,
   replica,
+  editor = null,
   folder,
   stats,
   addingTag,
@@ -99,6 +102,8 @@ export function NoteSidePanel<T extends SidePanelTab = NotePanelTab>({
   onToggleTab: (tab: T) => void;
   onClose: () => void;
   replica: Yjs14Replica | null;
+  /** The note's editor while it shows: the Footnotes tab reads it (PEN-362). */
+  editor?: CollabEditor | null;
   /** The folders the note is in, outermost first. */
   folder: readonly string[];
   stats: NoteStats;
@@ -122,12 +127,14 @@ export function NoteSidePanel<T extends SidePanelTab = NotePanelTab>({
   const shown = only ? PANEL_TABS.filter((entry) => only.includes(entry.tab)) : PANEL_TABS;
   const infoKeys = useKeys('note.backlinks');
   const backlinkKeys = useKeys('note.backlinksPanel');
+  const footnoteKeys = useKeys('note.footnotesPanel');
   const commentKeys = useKeys('note.comments');
   const historyKeys = useKeys('note.history');
   const graphKeys = useKeys('note.localGraph');
   const tabKeys: Record<NotePanelTab, readonly string[]> = {
     info: infoKeys,
     backlinks: backlinkKeys,
+    footnotes: footnoteKeys,
     comments: commentKeys,
     history: historyKeys,
     graph: graphKeys,
@@ -252,6 +259,8 @@ export function NoteSidePanel<T extends SidePanelTab = NotePanelTab>({
               />
             ) : tab === 'backlinks' ? (
               <BacklinksPanel noteId={id} />
+            ) : tab === 'footnotes' ? (
+              <FootnotesPanel editor={editor} />
             ) : tab === 'comments' ? (
               <CommentsPanel
                 noteId={id}

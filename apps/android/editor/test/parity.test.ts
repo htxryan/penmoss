@@ -220,6 +220,19 @@ describe('paste and match style (ED11)', () => {
 describe('the selection menu acts on what was selected, where (review B2)', () => {
   const capture = message({ type: 'captureSelection' });
 
+  it('hides what was selected as a %%hidden comment%% (PEN-366)', () => {
+    const { host, editor } = opened([paragraph('keep this draft line')]);
+    caretIn(host, 'line', 0, 4);
+    host.handle(capture);
+    // The WebView clears the selection as the menu closes, before Hidden Comment arrives.
+    caretIn(host, 'keep');
+    host.handle(message({ type: 'format', command: 'hiddenComment' }));
+    expect(editor.getJSON().content?.[0]).toEqual({
+      type: 'paragraph',
+      content: [text('keep this draft '), { type: 'hiddenComment', attrs: { text: 'line' } }],
+    });
+  });
+
   it('pastes as plain text into the title, over its selection, not into the body', () => {
     const { host, sent, editor, root } = opened([paragraph('body text')]);
     const title = root.querySelector('textarea')!;

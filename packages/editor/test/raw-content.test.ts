@@ -92,7 +92,8 @@ describe('raw markdown in the editor (A157)', () => {
     );
     expect(element.querySelector('pre[data-raw-markdown] div')).toBeNull();
     const inline = [...element.querySelectorAll('[data-raw-inline]')];
-    expect(inline.map((node) => node.textContent)).toEqual(['<kbd>', '</kbd>', '[^1]']);
+    // A footnote is a footnote now (PEN-362), no longer kept as written.
+    expect(inline.map((node) => node.textContent)).toEqual(['<kbd>', '</kbd>']);
     expect(element.querySelector('kbd')).toBeNull();
   });
 

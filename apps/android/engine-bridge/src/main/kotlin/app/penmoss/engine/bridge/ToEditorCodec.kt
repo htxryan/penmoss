@@ -197,6 +197,10 @@ internal fun BridgeProtocol.encodeToEditor(message: ToEditor): String = buildJso
             type("showHeading", message.noteId)
             put("heading", message.heading)
         }
+        is ToEditor.ShowFootnote -> {
+            type("showFootnote", message.noteId)
+            put("index", message.index)
+        }
         is ToEditor.Symbols -> {
             put("type", "symbols")
             put("symbols", LineSymbols.toJson(message.symbols))
@@ -402,6 +406,11 @@ internal fun BridgeProtocol.decodeToEditorMessage(raw: String): ToEditor? {
         "showHeading" -> ToEditor.ShowHeading(
             noteId,
             value.string("heading")?.takeIf { it.isNotBlank() && it.length <= MAX_HEADING_CHARS } ?: return null,
+        )
+        "showFootnote" -> ToEditor.ShowFootnote(
+            noteId,
+            (value["index"] as? JsonPrimitive)?.takeIf { !it.isString }?.contentOrNull
+                ?.toIntOrNull()?.takeIf { it in 0 until MAX_REPORTED_FOOTNOTES } ?: return null,
         )
         "symbol" -> ToEditor.Symbol(
             noteId,

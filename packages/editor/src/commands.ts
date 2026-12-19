@@ -10,6 +10,8 @@
 import type { Editor } from '@tiptap/core';
 import { redoCommand, undoCommand } from '@y/prosemirror';
 import { asOwnChange } from './collab/binding';
+import { insertFootnote } from './extensions/footnotes';
+import { toggleHiddenComment } from './extensions/hidden-comment';
 import { blockTypeKey, codeBlockKey } from './block-keys';
 import { indentCode } from './extensions/code-block';
 import { openBlockMenu } from './extensions/slash-menu';
@@ -205,6 +207,28 @@ const FORMATTING: readonly EditorCommand[] = [
             )
             .run()
         : chain(editor).toggleCodeBlock().run(),
+  },
+  {
+    // PEN-366: `%%…%%`. Obsidian's ⌘/ is Keyboard Shortcuts here, so ⌘⌥/ (⌘⇧/ is the Mac's
+    // Help); elsewhere Ctrl+Alt is AltGr (A90), so Ctrl+Shift+/. With a selection ⌘K is Link and
+    // the palette can't be reached, so the key is a browser's way to it.
+    id: 'editor.hiddenComment',
+    title: 'Toggle Hidden Comment',
+    keys: [isApplePlatform() ? 'Mod+Alt+/' : 'Mod+Shift+/'],
+    area: 'Editor',
+    run: ({ editor, source }) => {
+      // A key is read before the browser says where the caret went (T44): read it now.
+      if (source === 'key') readDOMSelection(editor.view);
+      return toggleHiddenComment(editor);
+    },
+  },
+  {
+    // PEN-362: the next number at the caret, its definition at the end of the note.
+    id: 'editor.footnote',
+    title: 'Insert Footnote',
+    keys: [],
+    area: 'Insert',
+    run: ({ editor }) => insertFootnote(editor),
   },
   {
     id: 'editor.undo',

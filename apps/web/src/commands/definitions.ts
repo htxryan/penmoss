@@ -146,6 +146,8 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   ]),
   // PEN-311 item 14: Backlinks, a tab of their own beside Metadata. No default keys.
   global('note.backlinksPanel', 'Show or Hide the Note’s Backlinks', 'Navigation'),
+  // PEN-362: the note's footnotes, a tab after Backlinks. No default keys.
+  global('note.footnotesPanel', 'Show or Hide the Note’s Footnotes', 'Navigation'),
   // T48 (A770): the note's comment threads, beside the note where the Info panel goes. ⌘⌥⇧A,
   // as Google Docs' discussion threads (A951: ⌘⌥⇧C is Copy as Rich Text's in the note's body);
   // Alt+Shift+C elsewhere (A90). A new thread on the selection is the editor's Comment.

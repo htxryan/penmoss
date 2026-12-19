@@ -174,6 +174,7 @@ fun NoteRoute(
             toggleSource = { tools.setSource(!source) },
             info = { note.togglePanel(PanelTab.METADATA) },
             backlinks = { note.togglePanel(PanelTab.BACKLINKS) },
+            footnotes = { note.togglePanel(PanelTab.FOOTNOTES) },
             localGraph = { note.togglePanel(PanelTab.GRAPH) },
             comments = { note.togglePanel(PanelTab.COMMENTS) },
             pinQuickAccess = note::pin,
