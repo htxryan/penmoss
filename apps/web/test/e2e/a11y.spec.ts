@@ -158,7 +158,10 @@ async function openNote(page: Page, id: string) {
 
 async function settings(page: Page, path: string) {
   await page.goto(path);
-  await expect(page.getByTestId('settings')).toBeVisible();
+  // A whole load of the app, the last of a dozen on this page: on a loaded two-worker runner it
+  // took more than the default 5 s in 3 of 79 CI runs (PEN-402). This suite checks contrast and
+  // roles, not load time, which the budgets measure.
+  await expect(page.getByTestId('settings')).toBeVisible({ timeout: 15_000 });
   if (path.endsWith('/git-notebooks')) {
     // Checked once loaded: the notebook's row, with its sync state (A1098).
     await expect(page.getByTestId('git-notebook-row')).toBeVisible();
