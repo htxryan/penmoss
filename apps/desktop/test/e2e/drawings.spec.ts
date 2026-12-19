@@ -95,12 +95,16 @@ async function catchDownloads(app: ElectronApplication, dir: string) {
 
 /**
  * Closes Excalidraw's open dialog (Save To…, Export Image…), if one is open, with Escape from a
- * button in it (its close button shows only at a phone's width).
+ * button in it (its close button shows only at a phone's width). The dialog moves focus as it
+ * mounts, so an Escape sent then can land before its key handler: press again until it closes,
+ * as a person would (PEN-402: it stayed open in 3 of 79 CI runs).
  */
 async function closeExcalidrawDialog(page: Page) {
   const modal = canvasFrame(page).locator('.excalidraw-modal-container .Modal');
-  if (await modal.count()) await modal.getByRole('button').first().press('Escape');
-  await expect(modal).toHaveCount(0);
+  await expect(async () => {
+    if (await modal.count()) await modal.getByRole('button').first().press('Escape');
+    await expect(modal).toHaveCount(0, { timeout: 1_000 });
+  }).toPass({ timeout: 10_000 });
 }
 
 /** Draws a rectangle (Excalidraw's R) from `from` to `to`, in the canvas's own coordinates. */
@@ -113,8 +117,12 @@ async function drawRectangle(
   await expect(canvas).toBeVisible();
   const box = (await canvas.boundingBox())!;
   const before = Number(await drawn(page).getAttribute('data-shapes'));
-  await page.keyboard.press('r');
-  await expect(canvasFrame(page).getByRole('radio', { name: /^Rectangle/ })).toBeChecked();
+  // The toolbar's Rectangle, not its R: just after the editor opens, a key can reach the page
+  // before the drawing's frame has focus, and the tool never changes (PEN-402: 2 of 79 CI runs).
+  const rectangle = canvasFrame(page).getByRole('radio', { name: /^Rectangle/ });
+  // Its input is see-through and takes no pointer; the label around it is the button.
+  await canvasFrame(page).locator('label', { has: rectangle }).click();
+  await expect(rectangle).toBeChecked();
   await page.mouse.move(box.x + from.x, box.y + from.y);
   await page.mouse.down();
   await page.mouse.move(box.x + to.x, box.y + to.y, { steps: 8 });
