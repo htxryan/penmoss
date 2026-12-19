@@ -102,11 +102,19 @@ test('the status bar: save status, counts, and the selection’s counts', async 
   await newNote(page, `Status ${RUN}`, 'one two three four five');
   const bar = page.getByTestId('status-bar');
   await expect(bar).toBeVisible();
-  await expect(bar.getByTestId('save-status')).toHaveAttribute('data-state', 'synced', {
-    timeout: 40_000,
-  });
-  // A git notebook's words (A860): saved here, and pushed to git.
-  await expect(bar.getByTestId('save-status')).toContainText('Saved Remotely');
+  // A git notebook's words (A860): saved here, and pushed to git. State and words read together:
+  // a save that follows the first push turns it back to Saved Locally for a moment, and a check
+  // of the words after a check of the state could fall in between (PEN-402).
+  const saveStatus = bar.getByTestId('save-status');
+  await expect
+    .poll(
+      async () =>
+        `${await saveStatus.getAttribute('data-state')}: ${await saveStatus.textContent()}`,
+      {
+        timeout: 40_000,
+      },
+    )
+    .toMatch(/^synced: .*Saved Remotely/);
   // Routine saving and syncing is not read out; only states that need attention are.
   await expect(bar.getByTestId('save-status')).not.toHaveAttribute('role', /.+/);
   await expect(bar.getByTestId('save-alert')).toHaveText('');
