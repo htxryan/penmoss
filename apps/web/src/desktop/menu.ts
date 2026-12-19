@@ -77,6 +77,16 @@ const PLACED: Readonly<Record<string, MenuLabel>> = {
   'tab.duplicate': 'Window',
   'tab.moveToWindow': 'Window',
   'tab.all': 'Window',
+  // PEN-368: the panes are how the window looks, so View; PEN-374's workspaces are the window's.
+  'pane.splitRight': 'View',
+  'pane.splitDown': 'View',
+  'pane.focusNext': 'View',
+  'pane.focusPrevious': 'View',
+  'pane.moveTab': 'View',
+  'pane.stack': 'View',
+  'pane.close': 'View',
+  'workspace.open': 'Window',
+  'workspace.save': 'Window',
 };
 
 /**
@@ -93,7 +103,10 @@ export const NO_MENU_COMMANDS: ReadonlySet<string> = new Set([
  * In a window with no tabs (a note window, D37), only New Tab of the tab commands, which opens a
  * tab in the main window; ⌘W there still closes the window (A1503).
  */
-const isTabCommand = (id: string) => id.startsWith('tab.') && id !== 'tab.new';
+const isTabCommand = (id: string) =>
+  (id.startsWith('tab.') && id !== 'tab.new') ||
+  id.startsWith('pane.') ||
+  id.startsWith('workspace.');
 
 /**
  * Items that sit right after another item of their menu rather than in their area's group

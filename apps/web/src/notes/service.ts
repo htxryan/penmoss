@@ -593,6 +593,10 @@ export class Notes {
   /** Opens a note for editing; call `close()` when done. */
   openNote(id: string): OpenNote {
     const note = new OpenNote(id, this, this.localStore(), this.inMemory.get(id));
+    // The same note open already in this window (another pane, an embed): kept as one (PEN-368).
+    for (const other of this.open) {
+      if (other.id === id && !other.isClosed) note.link(other);
+    }
     this.open.add(note);
     this.syncChanged();
     return note;

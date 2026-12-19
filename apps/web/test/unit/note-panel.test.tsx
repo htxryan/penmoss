@@ -251,6 +251,7 @@ describe('the note’s ⋯ menu (T51, A937)', () => {
       [
         'Pin to Quick Access',
         'Add Heading to Quick Access',
+        'Set as Homepage',
         'Open in New Window',
         'Move to Folder…',
         'Move to Trash',

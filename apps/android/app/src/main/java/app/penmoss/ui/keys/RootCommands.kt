@@ -43,6 +43,7 @@ object CommandRoutes {
     const val APPEARANCE = "settings/appearance"
     const val DAILY = "settings/daily"
     const val DISPLAY = "settings/display"
+    const val NOTE = "settings/note"
     const val SYMBOLS = "settings/symbols"
 
     /** Settings → Git notebooks (T50 G7, A856). */
@@ -88,6 +89,13 @@ fun RootCommands(actions: RootActions, inbox: DeepLinkInbox) {
     RegisterCommand("journal.calendar") { actions.open(CommandRoutes.JOURNAL) }
     RegisterCommand("app.trash") { actions.open(CommandRoutes.TRASH) }
     RegisterCommand("app.home") { actions.home() }
+    // Go to Homepage (PEN-372): the note Set as Homepage chose on this phone, in its notebook.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // With none chosen yet, Settings → Note, where Launch says how to choose one.
+    RegisterCommand("app.homepage") {
+        val home = app.penmoss.git.LaunchPrefs.homepage(context)
+        if (home == null) actions.open(CommandRoutes.NOTE) else app.penmoss.ui.MainActivity.openNotebook(context, home.localId, note = home.noteId)
+    }
     RegisterCommand("journal.today") { actions.today() }
     RegisterCommand("journal.thisWeek") { actions.thisWeek() }
     RegisterCommand("note.new") { actions.newNote() }

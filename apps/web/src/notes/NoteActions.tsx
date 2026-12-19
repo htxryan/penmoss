@@ -169,6 +169,12 @@ export function NoteActions({
         testId={bar ? 'bookmark-heading' : undefined}
       />
       <Item
+        command="note.setHomepage"
+        icon="home"
+        label="Set as Homepage"
+        testId={bar ? 'set-homepage' : undefined}
+      />
+      <Item
         command="note.openInNewWindow"
         icon="windowNew"
         label="Open in New Window"

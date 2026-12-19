@@ -565,18 +565,21 @@ test('New Tab asks which note, and makes no tab when cancelled', async ({ page, 
   const next = await context.newPage();
   await next.addInitScript(() => {
     const key = 'penmoss.tabs.main';
-    const saved = JSON.parse(localStorage.getItem(key) ?? '{}') as {
-      tabs?: { id: string }[];
-      active?: string;
+    type Pane = { tabs?: { id: string }[]; active?: string };
+    const saved = JSON.parse(localStorage.getItem(key) ?? '{}') as Pane & {
+      focused?: string;
+      groups?: Record<string, Pane>;
     };
-    if (!saved.tabs || saved.tabs.some((item) => item.id === 'home')) return;
-    saved.tabs.splice(1, 0, {
+    // Version 2 (PEN-368) keeps each pane's tabs under groups; the focused pane takes the Home tab.
+    const pane = saved.groups ? saved.groups[saved.focused ?? ''] : saved;
+    if (!pane?.tabs || pane.tabs.some((item) => item.id === 'home')) return;
+    pane.tabs.splice(1, 0, {
       id: 'home',
       pinned: false,
       index: 0,
       entries: [{ path: '/', scrollTop: 0 }],
     } as never);
-    saved.active = 'home';
+    pane.active = 'home';
     localStorage.setItem(key, JSON.stringify(saved));
     (window as { homeSeeded?: boolean }).homeSeeded = true;
   });
@@ -677,7 +680,8 @@ test('each tab keeps its own Back, scroll and panel, and a reload brings the tab
   await page.waitForTimeout(500);
   await page.reload();
   await expect(tabs(page)).toHaveCount(3, { timeout: 40_000 });
-  expect(await titles(page)).toEqual([BETA, GAMMA, `*${LONG}`]);
+  // The titles come in as the notebooks load after the reload.
+  await expect.poll(() => titles(page)).toEqual([BETA, GAMMA, `*${LONG}`]);
   await expect(tab(page, BETA)).toHaveAttribute('data-pinned', '');
   await shows(page, LONG);
   await expect

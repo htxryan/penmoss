@@ -30,7 +30,7 @@ import app.penmoss.ui.open
 /**
  * The note's ⋮ menu (T51, A937), in the web's groups with the phone's own tools: the panel's
  * tabs and Markdown source; the copies (with Copy Agent Reference, T52 item 4); Find in Note and Word Count; then Pin to Quick Access,
- * Move to Folder… and Move to Trash, last as on the web (T39 pass 3, A890). Tags are in the
+ * Set as Homepage (PEN-372), Move to Folder… and Move to Trash, last as on the web (T39 pass 3, A890). Tags are in the
  * Metadata tab and Send Feedback in Home's ⋮ and Settings → About.
  */
 @Composable
@@ -58,6 +58,8 @@ internal fun NoteMenu(
     openComments: Int? = null,
     /** Copy Agent Reference (T52 item 4), in the copies; none offered when null (no note yet). */
     onCopyAgentReference: (() -> Unit)? = null,
+    /** Set as Homepage (PEN-372); none offered when null. */
+    onSetHomepage: (() -> Unit)? = null,
 ) {
     Box {
         TipIconButton(Icons.Default.MoreVert, "Note Actions", onClick = trackedClick("note.actions.open") { onOpen(true) }, modifier = Modifier.testTag("noteMore"))
@@ -111,6 +113,9 @@ internal fun NoteMenu(
             }
             if (onBookmarkHeading != null) {
                 NoteMenuItem("Add Heading to Quick Access…", "noteBookmarkHeading", ready, close, event = "note.menu.quick-access.heading", action = onBookmarkHeading)
+            }
+            if (onSetHomepage != null) {
+                NoteMenuItem("Set as Homepage", "noteSetHomepage", true, close, event = "note.menu.set-homepage", action = onSetHomepage)
             }
             NoteMenuItem("Move to Folder…", "noteMove", canMove, close, event = "note.menu.move", action = onMove)
             NoteMenuItem("Move to Trash", "noteTrash", ready, close, event = "note.menu.trash", action = onTrash)

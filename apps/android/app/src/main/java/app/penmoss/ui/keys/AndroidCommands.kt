@@ -30,6 +30,7 @@ object AndroidCommands {
     private const val PERIODIC = "a daily or weekly note"
     private const val FOLDERS = "Home or a folder"
     private const val GIT_CARD = "The Mac app's git notebook commands (#170 F5): on the phone each is on the notebook's page in Settings (its Overview, Sync and Git tabs), where it keeps its BiometricPrompt."
+    private const val PANES = "The Mac app's and the web's split panes and saved workspaces (PEN-368, PEN-374): a phone shows one note at a time, full screen."
     private const val TABS = "The Mac app's note tabs (PEN-140, A1503): a phone shows one note at a time, full screen, with the system's Back, and Switch to a recent note (Ctrl+E) returns to one left behind."
 
     private val APP: Map<String, Coverage> = mapOf(
@@ -75,6 +76,8 @@ object AndroidCommands {
         "note.togglePanel" to Coverage.NotHere("The phone's note bar opens the panel on a tab: Info or Comments (T51, A936)"),
         // T51 (A946): the note ⋮ menu's Pin to Quick Access; the pins show on Home.
         "note.pinQuickAccess" to Coverage.Native(NOTE),
+        // Set as Homepage (PEN-372): the note ⋮ menu's, and a base's and a page's.
+        "note.setHomepage" to Coverage.Native(NOTE),
         // PEN-370: the note ⋮ menu's Add Heading to Quick Access…, a picker of the note's headings.
         "note.bookmarkHeading" to Coverage.Native(NOTE),
         // T48: the note's ⋮ menu's Comments, the Comments sheet; editor.comment is the page's (Comment).
@@ -150,6 +153,18 @@ object AndroidCommands {
         "tab.moveToWindow" to Coverage.NotHere(TABS),
         "tab.all" to Coverage.NotHere(TABS),
         "app.newTabPicker" to Coverage.NotHere(TABS),
+        // Split panes and workspaces (PEN-368, PEN-374): the Mac's and the web's main window.
+        "pane.splitRight" to Coverage.NotHere(PANES),
+        "pane.splitDown" to Coverage.NotHere(PANES),
+        "pane.focusNext" to Coverage.NotHere(PANES),
+        "pane.focusPrevious" to Coverage.NotHere(PANES),
+        "pane.moveTab" to Coverage.NotHere(PANES),
+        "pane.stack" to Coverage.NotHere(PANES),
+        "pane.close" to Coverage.NotHere(PANES),
+        "workspace.open" to Coverage.NotHere(PANES),
+        "workspace.save" to Coverage.NotHere(PANES),
+        // Go to Homepage (PEN-372): the note Set as Homepage chose on this phone.
+        "app.homepage" to Coverage.Native(ANYWHERE),
     )
 
     /** Where [id] runs on Android, or null when it has no entry (the coverage test fails). */

@@ -220,6 +220,7 @@ private fun ActionsSheet(
     val settings by graph.device.settings.collectAsStateWithLifecycle()
     val pinned = state.baseId in settings.settings.quickAccess
     val tracked = rememberTrackedDialog("baseActions")
+    val context = LocalContext.current
     val then = { next: BaseSheet? -> tracked.done { onSheet(next) }() }
     ModalBottomSheet(onDismissRequest = { onSheet(null) }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         SheetBody("baseActionsSheet") {
@@ -235,6 +236,10 @@ private fun ActionsSheet(
                     say(Said(toggleQuickAccess(graph, state.baseId), SnackbarTone.Done))
                 },
             )
+            SheetAction("Set as Homepage", "baseActionSetHomepage", "note.menu.set-homepage", {
+                then(null)
+                say(Said(app.penmoss.git.setAsHomepage(context, graph.localId, state.baseId), SnackbarTone.Done))
+            })
             SheetAction("Copy Agent Reference", "baseActionCopyReference", "note.menu.copy-agent-reference", {
                 then(null)
                 onCopyAgentReference()

@@ -179,6 +179,7 @@ fun NoteRoute(
             pinQuickAccess = note::pin,
             bookmarkHeading = note::startHeadingBookmark,
             copyAgentReference = note.copyAgentReference,
+            setHomepage = note::setHomepage,
             addNoteComment = {
                 note.openPanel(PanelTab.COMMENTS)
                 note.comments.startDraft(app.penmoss.engine.bridge.DraftSource.NOTE)
@@ -275,6 +276,7 @@ fun NoteRoute(
                             onTrash = { note.trash(onTrash) },
                             openComments = commentsState.open.takeIf { commentsState.known },
                             onCopyAgentReference = note.copyAgentReference,
+                            onSetHomepage = note::setHomepage,
                         )
                     }
                 },
