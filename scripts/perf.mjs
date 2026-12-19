@@ -60,7 +60,32 @@ function filesUnder(dir, base = dir) {
 }
 
 /**
- * A built app's bundle sizes in kB: its JavaScript and CSS, raw and gzipped, and its largest script.
+ * The files a built app's index.html loads before it starts: its scripts, module preloads and
+ * stylesheets, as paths under `dist`. None when it has no index.html.
+ *
+ * @param {string} dist
+ * @returns {string[]}
+ */
+export function eagerFiles(dist) {
+  let html;
+  try {
+    html = readFileSync(join(dist, 'index.html'), 'utf8');
+  } catch {
+    return [];
+  }
+  const tags = html.match(/<(?:script|link)\b[^>]*>/g) ?? [];
+  return tags.flatMap((tag) => {
+    const isScript = tag.startsWith('<script');
+    if (!isScript && !/rel="(?:modulepreload|stylesheet)"/.test(tag)) return [];
+    const url = /(?:src|href)="([^"]+)"/.exec(tag)?.[1];
+    if (!url || /^[a-z]+:/i.test(url)) return [];
+    return [url.replace(/^\//, '')];
+  });
+}
+
+/**
+ * A built app's bundle sizes in kB: its JavaScript and CSS, raw and gzipped, its largest script,
+ * and, for an app with an index.html, what loads before it starts (eager), gzipped.
  *
  * @param {string} dist
  * @param {string} [label]
@@ -71,7 +96,8 @@ export function sizes(dist, label = relative(process.cwd(), dist) || dist) {
   const totals = { js: 0, jsGzip: 0, css: 0, cssGzip: 0 };
   let largest = { path: '', bytes: 0 };
   for (const path of filesUnder(dist)) {
-    const type = extname(path);
+    const ext = extname(path);
+    const type = ext === '.mjs' ? '.js' : ext;
     if (type !== '.js' && type !== '.css') continue;
     const bytes = readFileSync(join(dist, path));
     const key = type === '.js' ? 'js' : 'css';
@@ -79,6 +105,10 @@ export function sizes(dist, label = relative(process.cwd(), dist) || dist) {
     totals[`${key}Gzip`] += gzipSync(bytes).length;
     if (type === '.js' && bytes.length > largest.bytes) largest = { path, bytes: bytes.length };
   }
+  const eager = eagerFiles(dist).reduce(
+    (sum, path) => sum + gzipSync(readFileSync(join(dist, path))).length,
+    0,
+  );
   /** @type {(what: string, bytes: number) => Budget} */
   const entry = (what, bytes) => ({
     name: `size: ${label} ${what}`,
@@ -92,6 +122,7 @@ export function sizes(dist, label = relative(process.cwd(), dist) || dist) {
     entry('CSS', totals.css),
     entry('CSS, gzipped', totals.cssGzip),
     entry('largest script', largest.bytes),
+    ...(eager > 0 ? [entry('eager JavaScript and CSS, gzipped', eager)] : []),
   ];
 }
 

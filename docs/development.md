@@ -104,6 +104,12 @@ above its tests, never in a file name (A1527). The helpers most specs need are i
 agent's clone). A spec that waits for git presses Sync Now rather than waiting out the push delay
 (A1526), and a pause held only for the proof's video is `holdForProof` (A1528).
 
+How far the tests reach (A1968):
+
+- **Critical scenarios.** `scripts/critical.mjs` lists what must never break (S1–S14) and the tests that guard each. `task critical:check` fails when one is gone, renamed or skipped. A change that drops one names the test that now guards the scenario there.
+- **Coverage.** `task coverage -- <package>` gives line and branch coverage (`task android:coverage` for the engines). `node scripts/coverage.mjs compare` shows what fell. A change may not lower a touched package's coverage by more than a point.
+- **Mutation.** `task mutation -- <package>` runs Stryker on the package's critical files, by hand. A change may not lower a touched critical file's score.
+
 ## Boundaries
 
 **Always:**

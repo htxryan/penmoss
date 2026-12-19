@@ -5,6 +5,8 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
+    // Coverage of its tests, `task android:coverage` (PEN-402).
+    alias(libs.plugins.kover)
 }
 
 kotlin {

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { budget, median, p95 } from './budget.mjs';
-import { collect, compare, sizes, summary } from './perf.mjs';
+import { collect, compare, eagerFiles, sizes, summary } from './perf.mjs';
 
 const PERF = fileURLToPath(new URL('./perf.mjs', import.meta.url));
 const scratch = () => mkdtempSync(join(process.env['TMPDIR'] ?? tmpdir(), 'penmoss-perf-'));
@@ -92,6 +92,27 @@ describe('perf', () => {
     assert.equal(found['size: web CSS'], 1);
     assert.equal(found['size: web largest script'], 2);
     assert.ok(found['size: web JavaScript, gzipped'] < 1);
+    assert.equal(found['size: web eager JavaScript and CSS, gzipped'], undefined);
+  });
+
+  it('sizes what index.html loads before the app starts, and counts .mjs as JavaScript', () => {
+    const dist = scratch();
+    mkdirSync(join(dist, 'assets'));
+    writeFileSync(join(dist, 'assets', 'main.js'), 'm'.repeat(4096));
+    writeFileSync(join(dist, 'assets', 'pre.js'), 'p'.repeat(1024));
+    writeFileSync(join(dist, 'assets', 'late.js'), 'l'.repeat(8192));
+    writeFileSync(join(dist, 'assets', 'app.css'), 'c'.repeat(512));
+    writeFileSync(join(dist, 'runner.mjs'), 'r'.repeat(1024));
+    writeFileSync(
+      join(dist, 'index.html'),
+      '<link rel="icon" href="/favicon.svg" /><script type="module" crossorigin src="/assets/main.js"></script>' +
+        '<link rel="modulepreload" crossorigin href="/assets/pre.js"><link rel="stylesheet" href="/assets/app.css">' +
+        '<script src="https://example.com/x.js"></script>',
+    );
+    assert.deepEqual(eagerFiles(dist), ['assets/main.js', 'assets/pre.js', 'assets/app.css']);
+    const found = Object.fromEntries(sizes(dist, 'web').map((s) => [s.name, s.value]));
+    assert.equal(found['size: web JavaScript'], 14);
+    assert.ok(found['size: web eager JavaScript and CSS, gzipped'] > 0);
   });
 
   const perf = (budgets) => ({ commit: 'abcdef1234', at: '', runner: 'Linux, 4 CPUs', budgets });
