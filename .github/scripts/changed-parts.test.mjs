@@ -369,6 +369,25 @@ describe('ci.yml', () => {
     assert.match(app, /penmoss-extension-firefox\.zip/);
   });
 
+  it('passes on every part the script reports, and every job reads a part pick has (PEN-402)', () => {
+    const pick = job('pick');
+    const written = pick.slice(pick.indexOf('{\n'), pick.indexOf('>> "$GITHUB_OUTPUT"'));
+    const outputs = new Map(
+      [...pick.matchAll(/\n {6}([\w-]+): \$\{\{ steps\.changes\.outputs\.(\w+) \}\}/g)].map((m) => [
+        m[2],
+        m[1],
+      ]),
+    );
+    for (const part of Object.keys(parts([]))) {
+      // #420 added the dashboard part and its output but never wrote it, so the job never ran it.
+      assert.match(written, new RegExp(`echo "${part}=\\$${part}"`), `pick writes ${part}`);
+      assert.ok(outputs.has(part), `pick outputs ${part}`);
+    }
+    const declared = new Set(outputs.values());
+    for (const [, name] of ci.matchAll(/needs\.pick\.outputs\.([\w-]+)/g))
+      assert.ok(declared.has(name), `pick has no output ${name}`);
+  });
+
   it('main publishes a build only when it ships', () => {
     for (const name of ['android-release', 'mac-release']) {
       const j = job(name);

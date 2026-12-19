@@ -126,10 +126,11 @@ jobs:
             echo "site=$site"
             echo "browser=$browser"
             echo "extension=$extension"
+            echo "dashboard=$dashboard"
             echo "ships=$ships"
           } >> "$GITHUB_OUTPUT"
           {
-            echo "Changed parts (A1095): check=$check web=$web android=$android desktop=$desktop site=$site browser=$browser extension=$extension ships=$ships (all=$all)"
+            echo "Changed parts (A1095): check=$check web=$web android=$android desktop=$desktop site=$site browser=$browser extension=$extension dashboard=$dashboard ships=$ships (all=$all)"
             [ -s "$files" ] && { echo; echo '```'; head -50 "$files"; echo '```'; }
           } >> "$GITHUB_STEP_SUMMARY" || true
 

@@ -10,6 +10,7 @@
  * second walk that ends playing a Mac session at 2×, the card pinned over the timeline.
  */
 import { expect, test as base, type Locator, type Page } from '@playwright/test';
+import { settingsPagesOn } from '@penmoss/core/settings-pages';
 import { startDashboard, type Dashboard } from './server';
 
 const test = base.extend<{ signedIn: Page }, { dashboard: Dashboard }>({
@@ -1323,7 +1324,9 @@ test.describe('Playback, drawn at twice the pixels', () => {
     const nav = pb.frame.locator('.settings-nav');
     await expect(nav.locator('a[aria-current="page"]')).toHaveText('Appearance');
     await expect(nav.locator('a[aria-current="page"] svg')).toHaveAttribute('data-icon', 'palette');
-    await expect(nav.locator('svg[data-icon]')).toHaveCount(16);
+    // One icon per Mac page, and Analytics Data's under Privacy: from the registry the nav draws,
+    // so a new page never breaks it (it said 16 until PEN-402 ran it in CI, by then 19).
+    await expect(nav.locator('svg[data-icon]')).toHaveCount(settingsPagesOn('mac').length + 1);
     await expect
       .poll(() => pb.frame.locator('.settings-content').evaluate((node) => node.scrollTop))
       .toBeGreaterThan(0);
