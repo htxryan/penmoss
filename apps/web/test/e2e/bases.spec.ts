@@ -1073,15 +1073,25 @@ test.describe('tall Board column', () => {
     const narrowLaneBox = (await doing.boundingBox())!;
     expect(narrowLaneBox.height).toBeGreaterThan(200);
     expect(narrowLaneBox.height).toBeLessThanOrEqual(844);
-    const narrowHeadBefore = (await head.boundingBox())!;
     await scroller.evaluate((el) => {
       el.scrollTop = 0;
     });
+    // Measured once the resize has laid out: read straight after it, the head could still be
+    // where the wider layout put it (18 px off on a busy machine).
+    const headY = async () => Math.round((await head.boundingBox())!.y);
+    let settled = await headY();
+    await expect
+      .poll(async () => {
+        const now = await headY();
+        const same = now === settled;
+        settled = now;
+        return same;
+      })
+      .toBe(true);
     await scroller.evaluate((el) => {
       el.scrollTop = el.scrollHeight;
     });
-    const narrowHeadAfter = (await head.boundingBox())!;
-    expect(Math.round(narrowHeadAfter.y)).toBe(Math.round(narrowHeadBefore.y));
+    await expect.poll(headY).toBe(settled);
     expect(errors).toEqual([]);
   });
 });
