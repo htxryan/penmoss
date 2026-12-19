@@ -195,6 +195,22 @@ jobs:
         if: matrix.part == 'types and tooling'
         run: task relay:template -- "$RUNNER_TEMP/relay-template"
 
+      # The relay Worker's size, from the template just built: index.js, the whole Worker
+      # (PEN-402). Kept as perf-relay.json beside the budgets' perf.json.
+      - name: The relay Worker's size
+        if: matrix.part == 'types and tooling'
+        run: |
+          node scripts/perf.mjs collect /dev/null --sizes "relay=$RUNNER_TEMP/relay-template" > perf-relay.json
+          node scripts/perf.mjs summary perf-relay.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep perf-relay.json
+        if: matrix.part == 'types and tooling'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: perf-relay
+          path: perf-relay.json
+          retention-days: 90
+
   check:
     name: Check
     # The check by the name ruleset "main: CI checks" requires (A1181): it passes only when every
@@ -568,16 +584,19 @@ jobs:
         run: task android:budgets
 
       # Every number, passed or not, as perf-android.json (kept 90 days) and a table on the run's
-      # page, beside the budgets job's perf.json (PEN-402).
+      # page, beside the budgets job's perf.json (PEN-402), with the sizes of the editor page the
+      # APK holds and of the git runner the cross-engine tests start, both built for the budgets.
       - name: The Android budgets' numbers
         if: always() && matrix.part == 'budgets'
         env:
           OUT: ${{ runner.temp }}/perf.jsonl
         run: |
-          if [ -s "$OUT" ]; then
-            node scripts/perf.mjs collect "$OUT" > perf-android.json
-            node scripts/perf.mjs summary perf-android.json >> "$GITHUB_STEP_SUMMARY"
-          fi
+          touch "$OUT"
+          sizes=()
+          if [ -d apps/android/app/src/main/assets/editor ]; then sizes+=(--sizes android-editor=apps/android/app/src/main/assets/editor); fi
+          if [ -d apps/android/build/git-runner ]; then sizes+=(--sizes git-runner=apps/android/build/git-runner); fi
+          node scripts/perf.mjs collect "$OUT" "${sizes[@]}" > perf-android.json
+          node scripts/perf.mjs summary perf-android.json >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep perf-android.json
         if: always() && matrix.part == 'budgets'
