@@ -3,6 +3,7 @@ import { NEW_NOTE } from './keys';
 import { storedRecord } from './stored';
 import { readRemote, remoteMarkdown } from './support/remote';
 import { ULID, body, collectErrors } from './support/app';
+import { pushed } from './support/sync';
 
 // T6 on a git notebook (T59): create a note, edit it, reload it from IndexedDB before git
 // answers, open it on a second Mac from the remote, and read its rendered markdown there.
@@ -131,7 +132,8 @@ test('a second Mac lists a note from the remote, and opens it', async ({
   const errors = collectErrors(page);
   await page.goto('/');
   const id = await createNote(page, SHOPPING, ['Eggs', 'Coffee']);
-  await expectSynced(page);
+  await expect.poll(async () => (await storedRecord(page, id))?.text).toBe('Eggs\nCoffee');
+  await pushed(page);
 
   // A second Mac with an empty IndexedDB adds the same remote.
   const other = await anotherMac(browser, { remote: seeded(notebook).remote });

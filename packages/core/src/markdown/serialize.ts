@@ -200,6 +200,21 @@ class DocToMdast {
    * active are kept open across nodes, so `**a *b***` stays one strong span.
    */
   private inlines(parent: PMNode, where: 'heading' | 'cell' | null = null): PhrasingContent[] {
+    if (parent.childCount === 1) {
+      const only = parent.firstChild!;
+      if (only.isText && only.marks.length === 0) {
+        const raw = only.text ?? '';
+        const len = raw.length;
+        if (len > 0) {
+          const first = raw.charCodeAt(0);
+          const last = raw.charCodeAt(len - 1);
+          if (first > 32 && first < 127 && last > 32 && last < 127) {
+            const value = where !== null && raw.includes('\n') ? raw.replace(/\n/g, ' ') : raw;
+            return [{ type: 'text', value }];
+          }
+        }
+      }
+    }
     const root: PhrasingContent[] = [];
     const stack: { mark: Mark; node: Parent & { children: PhrasingContent[] } }[] = [];
     const current = () => stack[stack.length - 1]?.node.children ?? root;
@@ -348,7 +363,7 @@ function splitEdgeWhitespace(parent: PMNode): Piece[] {
   while (children[0]?.type.name === 'hardBreak') children.shift();
   while (children[children.length - 1]?.type.name === 'hardBreak') children.pop();
 
-  // Split text into leading whitespace, content and trailing whitespace.
+  // Split text into leading whitespace, content and trailing whitespace without regex backtracking.
   const pieces: (Piece & { space: boolean })[] = [];
   for (const node of children) {
     const text = node.text ?? '';
@@ -356,14 +371,36 @@ function splitEdgeWhitespace(parent: PMNode): Piece[] {
       pieces.push({ node, marks: node.marks, space: false });
       continue;
     }
-    const [, lead = '', middle = '', trail = ''] = /^(\s*)([\s\S]*?)(\s*)$/.exec(text) ?? [];
-    for (const [part, space] of [
-      [lead, true],
-      [middle, false],
-      [trail, true],
-    ] as const) {
-      if (part)
-        pieces.push({ node: node.type.schema.text(part, node.marks), marks: node.marks, space });
+    let start = 0;
+    while (start < text.length && /\s/.test(text[start]!)) start++;
+    if (start === text.length) {
+      pieces.push({ node, marks: node.marks, space: true });
+      continue;
+    }
+    let end = text.length;
+    while (end > start && /\s/.test(text[end - 1]!)) end--;
+    if (start === 0 && end === text.length) {
+      pieces.push({ node, marks: node.marks, space: false });
+      continue;
+    }
+    if (start > 0) {
+      pieces.push({
+        node: node.type.schema.text(text.slice(0, start), node.marks),
+        marks: node.marks,
+        space: true,
+      });
+    }
+    pieces.push({
+      node: node.type.schema.text(text.slice(start, end), node.marks),
+      marks: node.marks,
+      space: false,
+    });
+    if (end < text.length) {
+      pieces.push({
+        node: node.type.schema.text(text.slice(end), node.marks),
+        marks: node.marks,
+        space: true,
+      });
     }
   }
 
@@ -531,14 +568,17 @@ function guardSpanEdges(children: PhrasingContent[]): PhrasingContent[] {
 }
 
 function holdsComment(children: readonly PhrasingContent[]): boolean {
-  return children.some(
-    (child) =>
-      child.type === 'hiddenComment' || ('children' in child && holdsComment(child.children)),
-  );
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i]!;
+    if (child.type === 'hiddenComment') return true;
+    if ('children' in child && holdsComment(child.children)) return true;
+  }
+  return false;
 }
 
-function flagPercent(children: readonly PhrasingContent[]): void {
-  for (const child of children) {
+function flagPercent(children: PhrasingContent[]): void {
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i]!;
     if (child.type === 'text' && child.value.includes('%')) {
       child.data = { ...child.data, [ESCAPE_PERCENT]: true };
     } else if ('children' in child) {
@@ -548,13 +588,19 @@ function flagPercent(children: readonly PhrasingContent[]): void {
 }
 
 function escapeCaretBeforeLinks(children: PhrasingContent[]): void {
-  children.forEach((child, index) => {
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i]!;
     if ('children' in child) escapeCaretBeforeLinks(child.children);
-    const next = children[index + 1];
-    if (child.type === 'text' && next && OPENS_WITH_BRACKET.has(next.type)) {
-      if (child.value.endsWith('^')) child.data = { ...child.data, [ESCAPE_CARET]: true };
+    const next = children[i + 1];
+    if (
+      child.type === 'text' &&
+      next !== undefined &&
+      OPENS_WITH_BRACKET.has(next.type) &&
+      child.value.endsWith('^')
+    ) {
+      child.data = { ...child.data, [ESCAPE_CARET]: true };
     }
-  });
+  }
 }
 
 /**
@@ -563,20 +609,34 @@ function escapeCaretBeforeLinks(children: PhrasingContent[]): void {
  * written escaped, which reads back as the same text.
  */
 function guardFootnoteLabel(children: PhrasingContent[]): PhrasingContent[] {
-  const out: PhrasingContent[] = [];
-  children.forEach((child, index) => {
-    const previous = children[index - 1];
+  let needsGuard = false;
+  for (let i = 1; i < children.length; i++) {
+    const child = children[i]!;
     if (
       child.type === 'text' &&
-      previous?.type === 'footnoteReference' &&
+      children[i - 1]?.type === 'footnoteReference' &&
+      child.value.startsWith(':')
+    ) {
+      needsGuard = true;
+      break;
+    }
+  }
+  if (!needsGuard) return children;
+  const out: PhrasingContent[] = [];
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i]!;
+    if (
+      i > 0 &&
+      child.type === 'text' &&
+      children[i - 1]?.type === 'footnoteReference' &&
       child.value.startsWith(':')
     ) {
       out.push({ type: 'html', value: '\\:' });
       if (child.value.length > 1) out.push({ ...child, value: child.value.slice(1) });
-      return;
+      continue;
     }
     out.push(child);
-  });
+  }
   return out;
 }
 
