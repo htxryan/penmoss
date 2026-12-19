@@ -126,7 +126,7 @@ test('split panes: split, focus, one note in two panes, move, resize, stack, clo
   await row(page, BETA).click();
   await shows(pane(page, 1), BETA);
   await shows(pane(page, 0), ALPHA);
-  expect(await titles(pane(page, 1))).toEqual([`*${BETA}`]);
+  await expect.poll(() => titles(pane(page, 1))).toEqual([`*${BETA}`]);
   const betaPath = address(page);
   expect(betaPath).not.toBe(alphaPath);
 
@@ -181,11 +181,11 @@ test('split panes: split, focus, one note in two panes, move, resize, stack, clo
   // Move to Next Pane: Gamma opened in the left pane moves right, beside Beta.
   await pane(page, 0).getByTestId('note-title').click();
   await row(page, GAMMA).click({ modifiers: ['ControlOrMeta', 'Shift'] });
-  expect(await titles(pane(page, 0))).toEqual([ALPHA, `*${GAMMA}`]);
+  await expect.poll(() => titles(pane(page, 0))).toEqual([ALPHA, `*${GAMMA}`]);
   await tabsOf(pane(page, 0)).nth(1).click({ button: 'right' });
   await page.getByTestId('tab-menu-move-pane').click();
-  expect(await titles(pane(page, 0))).toEqual([`*${ALPHA}`]);
-  expect(await titles(pane(page, 1))).toEqual([BETA, `*${GAMMA}`]);
+  await expect.poll(() => titles(pane(page, 0))).toEqual([`*${ALPHA}`]);
+  await expect.poll(() => titles(pane(page, 1))).toEqual([BETA, `*${GAMMA}`]);
   await expect(pane(page, 1)).toHaveAttribute('data-focused', '');
 
   // Stack Tabs: the right pane's tabs side by side; a spine shows its tab.
@@ -193,14 +193,14 @@ test('split panes: split, focus, one note in two panes, move, resize, stack, clo
   const stack = pane(page, 1).getByTestId('tab-stack');
   await expect(stack.getByTestId('tab-stack-column')).toHaveCount(2);
   await stack.getByTestId('tab-stack-spine').first().click();
-  expect(await titles(pane(page, 1))).toEqual([`*${BETA}`, GAMMA]);
+  await expect.poll(() => titles(pane(page, 1))).toEqual([`*${BETA}`, GAMMA]);
 
   // A reload brings the panes back: their tabs, the stack and the divider.
   await page.waitForTimeout(600);
   await page.reload();
   await expect(panes(page)).toHaveCount(2, { timeout: 40_000 });
-  expect(await titles(pane(page, 0))).toEqual([`*${ALPHA}`]);
-  expect(await titles(pane(page, 1))).toEqual([`*${BETA}`, GAMMA]);
+  await expect.poll(() => titles(pane(page, 0))).toEqual([`*${ALPHA}`]);
+  await expect.poll(() => titles(pane(page, 1))).toEqual([`*${BETA}`, GAMMA]);
   await expect(pane(page, 1).getByTestId('tab-stack-column')).toHaveCount(2);
   await expect(page.getByTestId('pane-divider')).toHaveAttribute('aria-valuenow', '70');
 

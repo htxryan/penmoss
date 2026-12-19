@@ -346,6 +346,7 @@ test('a plugin’s block opens its editor in the runner’s frame, and Done and 
   // opens is a new line, and no editor opens (PEN-402: its frame was "never found" in 2 of 79
   // CI runs).
   const insert = async (query: string) => {
+    await expect(body(page)).toBeFocused();
     await page.keyboard.type(`/${query}`);
     await expect(
       page.getByTestId('slash-menu').getByRole('option', { selected: true }),
