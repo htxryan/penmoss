@@ -239,11 +239,19 @@ run_tests() {
   # cache doesn't hold; with six shards at once Maven Central sometimes answers 429. A run that
   # failed resolving them, before any test ran, goes again once a minute later.
   local log="${RUNNER_TEMP:-/tmp}/connected-test-$$.log" tries=0 again=0 failed
+  # The budget tests' `[budget]` lines are in the device's log, which the results don't keep:
+  # room for a whole run, then read after each one into budgets.txt beside the results (PEN-402).
+  local budgets="$ROOT/apps/android/app/build/outputs/androidTest-results/connected/budgets.txt"
+  "$ADB" -s "$SERIAL" logcat -G 16M > /dev/null 2>&1 || true
   while :; do
     tries=$((tries + 1))
     # This run's results only: an earlier run's would count as tests this one ran.
     rm -rf "$ROOT/apps/android/app/build/outputs/androidTest-results/connected/debug"
-    if (cd "$ROOT/apps/android" && ./gradlew --console=plain :app:connectedDebugAndroidTest "${args[@]}") 2>&1 | tee "$log"; then
+    local passed=0
+    (cd "$ROOT/apps/android" && ./gradlew --console=plain :app:connectedDebugAndroidTest "${args[@]}") 2>&1 | tee "$log" && passed=1
+    mkdir -p "$(dirname "$budgets")"
+    "$ADB" -s "$SERIAL" logcat -d 2> /dev/null | grep -oE '\[budget\] .*' >> "$budgets" || true
+    if [ "$passed" = 1 ]; then
       # Gradle says it passed even when its test runner lost the device before any test ran
       # ("device 'emulator-5580' not found"): no test ran is a failure, never a pass. Once, it
       # goes again.

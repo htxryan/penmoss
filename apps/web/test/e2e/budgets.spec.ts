@@ -1,4 +1,5 @@
 import { budget } from '../../../../scripts/budget.mjs';
+import { KEEP } from '../../src/notes/kept-editors';
 import { expect, GitHost, macContext, PREVIEW, test, type Page } from './fixtures';
 import { LINE_END } from './keys';
 import { noteAction } from './note-menu';
@@ -23,8 +24,12 @@ const SHORT_TITLE = `Budget short ${RUN}`;
 const SHORT_TEXT = `A short note to switch to, ${RUN}.`;
 /** The last paragraph of the long note: once it shows, the whole note has rendered. */
 const LONG_END = `The end of the long note, ${RUN}.`;
-/** Two more notes opened between two opens of the long one, so its editor is no longer kept. */
-const OTHERS = [1, 2].map((n) => ({
+/**
+ * More notes opened between two opens of the long one, so its editor is no longer kept: with the
+ * short note, one more than the shelf keeps (kept-editors.ts). Two, when it kept two, measured a
+ * kept editor shown again once it kept eight (PEN-402); each open now checks it is a new one.
+ */
+const OTHERS = Array.from({ length: KEEP }, (_, i) => i + 1).map((n) => ({
   title: `Budget other ${n} ${RUN}`,
   text: `Another note to switch to, ${n}, ${RUN}.`,
 }));
@@ -527,12 +532,19 @@ test.describe('performance budgets with a 10,000-word note', () => {
   test('T31: opening the long note from the local replica takes < 150 ms @budget', async () => {
     test.setTimeout(180_000);
     const longText = LONG_END;
-    // Between two opens of the long note, three others: its kept editor is closed by then
-    // (kept-editors.ts keeps two), so each open reads, decodes and binds the note again.
+    // Between two opens of the long note, more others than the shelf keeps: its kept editor is
+    // closed by then, so each open reads, decodes and binds the note again.
     const others = [{ title: SHORT_TITLE, text: SHORT_TEXT }, ...OTHERS];
+    const editor = page.getByTestId('note-body').locator('.note-editor');
     const cycle = async () => {
       for (const other of others) await switchTo(page, other.title, other.text);
-      return switchTo(page, LONG_TITLE, longText);
+      const ms = await switchTo(page, LONG_TITLE, longText);
+      // A new editor, not the kept one shown again: the last open's mark is not on it.
+      expect(
+        await editor.evaluate((element) => element.dataset['budgetOpened'] ?? null),
+      ).toBeNull();
+      await editor.evaluate((element) => (element.dataset['budgetOpened'] = 'yes'));
+      return ms;
     };
     await expectSynced(page);
 
