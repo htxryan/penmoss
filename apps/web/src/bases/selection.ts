@@ -59,6 +59,10 @@ export function computeBulkPropertyValue(
   return existing.filter((item) => !drop.has(item));
 }
 
+/** Fields where Escape belongs to the typing, not to the selection. */
+const TEXT_ENTRY =
+  'input:not([type="checkbox"]):not([type="radio"]):not([type="button"]), textarea, select, [contenteditable="true"]';
+
 export interface BaseSelection {
   readonly selected: ReadonlySet<string>;
   readonly ids: readonly string[];
@@ -121,8 +125,10 @@ export function useBaseSelection(orderedIds: readonly string[], viewKey: string)
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
       if (document.querySelector('dialog[open], [role="dialog"]')) return;
+      // Escape still clears from a row's checkbox (it has focus after a click); only a field
+      // that takes typing keeps Escape for itself.
       const target = event.target as HTMLElement | null;
-      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (target?.closest(TEXT_ENTRY)) return;
       event.preventDefault();
       clear();
     };

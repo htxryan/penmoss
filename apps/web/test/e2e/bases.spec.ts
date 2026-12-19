@@ -932,7 +932,13 @@ test('multi-select and bulk actions work across Table, Board and Cards (PEN-352)
   await expect(cell(page, 'Dune', 'status')).toContainText('Reading');
   await expect(cell(page, 'Piranesi', 'status')).toContainText('Finished');
 
-  // Escape clears the selection.
+  // The Tags menu opens upward, inside the window, from the bar at its foot.
+  await bar.getByTestId('base-bulk-tags').click();
+  await expect(page.getByRole('menuitem', { name: 'Remove Tag…' })).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Escape');
+
+  // Escape clears the selection, also from a row's checkbox, which keeps focus after a click.
+  await rowOf('Dune').getByTestId('base-row-select').focus();
   await page.keyboard.press('Escape');
   await expect(bar).toBeHidden();
 
@@ -950,6 +956,12 @@ test('multi-select and bulk actions work across Table, Board and Cards (PEN-352)
   await duneCard.getByTestId('base-card-select').check();
   await piranesiCard.getByTestId('base-card-select').check();
   await expect(bar.getByTestId('base-bulk-count')).toHaveText('2 Selected');
+  // Move To in a selected card's menu moves every selected card.
+  await duneCard.getByTestId('base-card-menu').click();
+  await page.getByRole('menuitem', { name: 'Abandoned', exact: true }).click();
+  await expect(laneCards(page, 'Abandoned')).toHaveCount(3);
+  await expect(laneCards(page, 'Abandoned').filter({ hasText: 'Dune' })).toHaveCount(1);
+  await expect(laneCards(page, 'Abandoned').filter({ hasText: 'Piranesi' })).toHaveCount(1);
 
   // Add a Cards view: switching views clears selection, and Cards checkboxes select cleanly.
   await addView(page, 'Covers', 'Cards');

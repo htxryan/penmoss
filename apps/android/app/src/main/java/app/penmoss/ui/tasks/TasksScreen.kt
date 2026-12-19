@@ -53,7 +53,9 @@ import app.penmoss.ui.common.Said
 import app.penmoss.ui.common.SnackbarTone
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.leave
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 
@@ -93,18 +95,21 @@ internal fun TasksRoute(
     var loaded by remember { mutableStateOf(false) }
 
     suspend fun reload() {
-        runCatching { graph.api.listTasks(status = status, query = query.trim().ifEmpty { null }) }
-            .onSuccess { reply ->
-                tasks = reply.tasks
-                loaded = true
-            }
-            .onFailure { error ->
-                loaded = true
-                say(Said(error.message ?: "Couldn’t load tasks.", SnackbarTone.Error))
-            }
+        try {
+            tasks = graph.api.listTasks(status = status, query = query.trim().ifEmpty { null }).tasks
+            loaded = true
+        } catch (cancelled: CancellationException) {
+            // A newer filter replaced this one (a letter typed): not a failure to say.
+            throw cancelled
+        } catch (error: Exception) {
+            loaded = true
+            say(Said(error.message ?: "Couldn’t load tasks.", SnackbarTone.Error))
+        }
     }
 
     LaunchedEffect(status, query) {
+        // Typing asks once it pauses, not for every letter.
+        if (query.isNotEmpty()) delay(TYPING_PAUSE_MS)
         reload()
     }
 
@@ -248,3 +253,6 @@ internal fun TasksRoute(
         }
     }
 }
+
+/** How long typing in the filter pauses before the tasks are asked for again. */
+private const val TYPING_PAUSE_MS = 150L

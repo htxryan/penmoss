@@ -209,6 +209,32 @@ describe('a wikilink', () => {
     expect(anchor!.textContent).toBe('Grocery list (2026)');
   });
 
+  it('shows a link written by title alone as its note, when one has that title (PEN-369)', () => {
+    const { services } = fakeLinks(notes);
+    const collab = openEditor(
+      [
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'wikilink', attrs: { noteId: null, target: 'garden plan' } },
+            { type: 'text', text: ' ' },
+            { type: 'wikilink', attrs: { noteId: null, target: 'Later' } },
+          ],
+        },
+      ],
+      { links: services },
+    );
+    const [named, missing] = anchors(collab);
+    // Resolved for its tooltip and hover preview, its label as written, the note unchanged.
+    expect(named!.dataset['state']).toBe('resolved');
+    expect(named!.dataset['noteId']).toBe('n1');
+    expect(named!.textContent).toBe('garden plan');
+    expect(named!.title).toBe('');
+    expect(missing!.dataset['state']).toBe('unresolved');
+    expect(missing!.title).toContain('No note called “Later” yet');
+    expect(collab.editor.state.doc.firstChild!.firstChild!.attrs['noteId']).toBeNull();
+  });
+
   it('opens its note on click and on Enter; an unresolved one creates the note first', () => {
     const { services } = fakeLinks(notes);
     const collab = openEditor(

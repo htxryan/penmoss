@@ -148,17 +148,6 @@ export function indexFootnotes(doc: PMNode): FootnoteIndex {
   return { entries, numbers, defined: new Set(definitions.keys()) };
 }
 
-/** The labels a document defines (keys), for the serialiser: a reference to none is text. */
-export function definedFootnoteKeys(doc: PMNode): Set<string> {
-  const keys = new Set<string>();
-  doc.descendants((node) => {
-    if (node.type.name === 'footnoteDefinition')
-      keys.add(footnoteKey(node.attrs['label'] as string));
-    return !node.isTextblock;
-  });
-  return keys;
-}
-
 /** The smallest whole number not yet a label in the document, for a new footnote. */
 export function nextFootnoteLabel(doc: PMNode): string {
   const used = new Set<string>();

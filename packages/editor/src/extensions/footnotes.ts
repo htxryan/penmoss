@@ -65,8 +65,12 @@ interface NumberSpec {
   readonly defined: boolean;
 }
 
-function decorate(doc: PMNode, index: FootnoteIndex): DecorationSet {
-  const decorations: Decoration[] = [];
+/** Each footnote node of `doc` with its number, in document order. */
+function footnoteSpecs(
+  doc: PMNode,
+  index: FootnoteIndex,
+): Array<{ readonly pos: number; readonly node: PMNode; readonly spec: NumberSpec }> {
+  const out: Array<{ pos: number; node: PMNode; spec: NumberSpec }> = [];
   const definitionNumber = new Map<number, number | null>();
   for (const entry of index.entries) {
     if (entry.label !== null && entry.definition !== null) {
@@ -75,30 +79,90 @@ function decorate(doc: PMNode, index: FootnoteIndex): DecorationSet {
   }
   doc.descendants((node, pos) => {
     if (!FOOTNOTE_TYPES.has(node.type.name)) return !node.isTextblock || node.childCount > 0;
-    let spec: NumberSpec;
     if (node.type.name === 'footnoteDefinition') {
-      spec = { footnoteNumber: definitionNumber.get(pos) ?? null, defined: true };
+      out.push({
+        pos,
+        node,
+        spec: { footnoteNumber: definitionNumber.get(pos) ?? null, defined: true },
+      });
     } else {
       const key =
         node.type.name === 'footnoteReference' ? footnoteKey(node.attrs['label'] as string) : null;
-      spec = {
-        footnoteNumber: index.numbers.get(pos) ?? null,
-        defined: key === null || index.defined.has(key),
-      };
-    }
-    decorations.push(
-      Decoration.node(
+      out.push({
         pos,
-        pos + node.nodeSize,
-        {
-          'data-footnote-number': spec.footnoteNumber === null ? '' : String(spec.footnoteNumber),
+        node,
+        spec: {
+          footnoteNumber: index.numbers.get(pos) ?? null,
+          defined: key === null || index.defined.has(key),
         },
-        spec,
-      ),
-    );
+      });
+    }
     return node.type.name === 'footnoteDefinition';
   });
+  return out;
+}
+
+function decorate(doc: PMNode, index: FootnoteIndex): DecorationSet {
+  const decorations = footnoteSpecs(doc, index).map(({ pos, node, spec }) =>
+    Decoration.node(
+      pos,
+      pos + node.nodeSize,
+      {
+        'data-footnote-number': spec.footnoteNumber === null ? '' : String(spec.footnoteNumber),
+      },
+      spec,
+    ),
+  );
   return DecorationSet.create(doc, decorations);
+}
+
+/**
+ * Draws the footnotes of `doc`, rendered read-only into `container` by the schema (an embed, a
+ * link preview), as the editor does: a reference and an inline footnote as their number, one
+ * with no definition as written, and a definition with its number before its text. The schema's
+ * own rendering writes them as markdown (`[^1]`, `^[…]`), which copied HTML and the clipboard
+ * need; on screen it read as source.
+ */
+export function drawFootnotes(container: HTMLElement, doc: PMNode): void {
+  const specs = footnoteSpecs(doc, indexFootnotes(doc));
+  const references = specs.filter(({ node }) => node.type.name !== 'footnoteDefinition');
+  const definitions = specs.filter(({ node }) => node.type.name === 'footnoteDefinition');
+  const owner = container.ownerDocument;
+  const refs = container.querySelectorAll<HTMLElement>(
+    'sup[data-footnote-ref], sup[data-inline-footnote]',
+  );
+  refs.forEach((sup, at) => {
+    const one = references[at];
+    if (!one) return;
+    const { node, spec } = one;
+    const inline = node.type.name === 'inlineFootnote';
+    const label = node.attrs[inline ? 'markdown' : 'label'] as string;
+    sup.dataset['state'] = spec.defined ? 'defined' : 'missing';
+    sup.textContent =
+      spec.defined && spec.footnoteNumber !== null
+        ? String(spec.footnoteNumber)
+        : inline
+          ? '*'
+          : `[^${label}]`;
+    if (inline) sup.title = label;
+  });
+  container.querySelectorAll<HTMLElement>('div[data-footnote-def]').forEach((def, at) => {
+    const one = definitions[at];
+    if (!one) return;
+    const label = one.node.attrs['label'] as string;
+    const used = one.spec.footnoteNumber !== null;
+    def.dataset['state'] = used ? 'used' : 'unused';
+    const gutter = owner.createElement('span');
+    gutter.className = 'pm-footnote-gutter';
+    const number = owner.createElement('span');
+    number.className = 'pm-footnote-number';
+    number.textContent = used ? `${one.spec.footnoteNumber}.` : `[^${label}]:`;
+    gutter.append(number);
+    const text = owner.createElement('div');
+    text.className = 'pm-footnote-text';
+    text.append(...def.childNodes);
+    def.append(gutter, text);
+  });
 }
 
 /** The index after a change that touched no footnote: the same footnotes, moved. */

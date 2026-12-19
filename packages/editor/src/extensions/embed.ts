@@ -23,6 +23,7 @@ import { NodeSelection } from '@tiptap/pm/state';
 import type { EditorView, NodeView } from '@tiptap/pm/view';
 import { openFile, type FileServices } from './attachment';
 import { BaseEmbedPanel, isBaseEmbedTarget, type BaseEmbedServices } from './base-embed';
+import { drawFootnotes } from './footnotes';
 import type { ImageServices } from './image';
 import { notePath, openWhere, referenceText, type LinkServices, type OpenWhere } from './wikilink';
 
@@ -598,6 +599,7 @@ export function renderBlocks(
   container.append(
     DOMSerializer.fromSchema(schema).serializeFragment(doc.content, { document: inert }),
   );
+  drawFootnotes(container, doc);
   for (const img of container.querySelectorAll('img')) {
     img.setAttribute('data-src', img.getAttribute('src') ?? '');
     img.removeAttribute('src');

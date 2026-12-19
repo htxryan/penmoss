@@ -60,6 +60,31 @@ test('PEN-361: fold a heading and a list item, and they stay folded after a relo
   expect(errors).toEqual([]);
 });
 
+test('PEN-361: a chevron folds on a note just opened, before its text has focus', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await newNote(page, `Fold Unfocused ${TAG}`, '## Chapter 1');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('First pages');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('## Chapter 2');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Later pages');
+
+  // Opened afresh, the text has no focus: the chevron still takes the click (it fell through
+  // to the page while the blocks were contained).
+  await page.reload();
+  await expect(page.getByTestId('note-view')).toHaveAttribute('data-ready', 'true');
+  const heading = body(page).locator('h2', { hasText: 'Chapter 2' });
+  await heading.hover();
+  await heading.locator('.pm-fold-toggle').click();
+  await expect(body(page).getByText('Later pages')).toBeHidden();
+  await expect(body(page).getByText('First pages')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('PEN-361: Fold, Unfold, Fold All and Unfold All from the keys and the note menu', async ({
   page,
 }) => {

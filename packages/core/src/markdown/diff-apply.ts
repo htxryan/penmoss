@@ -99,8 +99,7 @@ export function findSection(doc: PMNode, ref: string): SectionLookup {
 export function blockMarkdown(block: PMNode, links?: LinkResolver): string {
   return serializeMarkdown(
     { frontmatter: null, doc: schema.node('doc', null, [block]) },
-    // A block's footnote references keep their form, though their definitions are elsewhere.
-    links ? { links, footnotes: 'all' } : { footnotes: 'all' },
+    links ? { links } : {},
   );
 }
 
