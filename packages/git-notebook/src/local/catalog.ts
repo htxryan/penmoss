@@ -9,14 +9,13 @@ import {
   type KeyRef,
   type NoteAttachment,
   type NoteLink,
-  type NoteTaskItem,
   extractAttachments,
   extractKeyRefs,
   extractLinks,
-  extractTasks,
   firstPicture,
 } from '@penmoss/core/links';
 import { type NoteSection } from '@penmoss/core/search';
+import { extractTasks, type ExtractedTask } from '@penmoss/core/tasks';
 import { type FolderRecord } from '@penmoss/core/workspace';
 import { type EditFailure } from '@penmoss/model/edit-engine';
 import { noteSearchParts, readNoteState } from '@penmoss/model/markdown';
@@ -88,8 +87,8 @@ export interface NoteInfo {
   readonly links: NoteLink[];
   /** Bare key mentions in prose, resolved live against the notebook's keys. */
   readonly keyRefs: KeyRef[];
-  /** Its tasks, for search's task operators (PEN-378). */
-  readonly tasks: NoteTaskItem[];
+  /** Its checklist items and checkbox symbols: the Tasks view (PEN-214) and search's task operators. */
+  readonly tasks: readonly ExtractedTask[];
   /** The notebook's pictures and files it shows, for the graph (PEN-379). */
   readonly attachments: NoteAttachment[];
   /** Its properties' names and types (PEN-208), for the names other notes use. */

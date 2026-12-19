@@ -74,7 +74,10 @@ export function useAnchoredPlace(
   useLayoutEffect(() => {
     const element = panel.current;
     const box = anchor();
-    if (!element || !box) return;
+    if (!element || !box) {
+      setPlace(null);
+      return;
+    }
     setPlace(
       placeAnchored(
         box,

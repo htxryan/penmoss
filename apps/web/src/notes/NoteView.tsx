@@ -4,6 +4,7 @@ import {
   COMMENT_ADD_EVENT,
   COMMENT_OPEN_EVENT,
   copyText,
+  highlightTargetNode,
   editorFindTarget,
   revealPosition,
   revealThread,
@@ -14,6 +15,7 @@ import {
   type FindTarget,
 } from '@penmoss/editor';
 import { findHeading } from '@penmoss/core/line-symbols';
+import { findCheckboxSymbol } from '@penmoss/core/tasks';
 import {
   useCallback,
   useContext,
@@ -30,7 +32,9 @@ import {
 } from 'react';
 import { useCommand, useKeys } from '../commands/hooks';
 import { Kbd } from '../commands/Kbd';
-import { navigate, notePath } from '../router';
+import { navigate, notePath, openIntent, openPath } from '../router';
+import { resolveInAppLink } from './in-app-link';
+import { useOpenInBrowser } from './open-in-browser';
 import { PinnedMetadata, StatusBar } from './NoteInfo';
 import { useNoteMetadataSettings } from './metadata-state';
 import { CommentPopover, type FloatingComment } from './CommentPopover';
@@ -110,6 +114,7 @@ const ignorePanelMode = () => undefined;
 export function NoteView({
   id,
   heading = null,
+  task = null,
   nav,
   actions,
   onDeleted,
@@ -117,6 +122,8 @@ export function NoteView({
 }: {
   id: string;
   heading?: string | null;
+  /** 0-based task index from `/notes/<id>?task=<index>` (PEN-214): scroll to and highlight it. */
+  task?: number | null;
   /** In place of the breadcrumbs: a note window's Back and Forward (T45, A710). */
   nav?: ReactNode;
   /** Before the top bar's and the app bar's own actions: a note window's pin in the Mac app (T46, A720). */
@@ -346,8 +353,8 @@ export function NoteView({
     return stats.attach(collab.editor, noteFieldAsker(noteSource));
   }, [ready, stats, editorRef, noteSource]);
 
-  // The tab's place in the note, unless a heading was asked for (PEN-140, A1500).
-  useTabScroll(tabPage, scrollRef, ready, heading !== null);
+  // The tab's place in the note, unless a heading or task was asked for (PEN-140, A1500, PEN-214).
+  useTabScroll(tabPage, scrollRef, ready, heading !== null || task !== null);
   // How far down the note is (PEN-175), as `scroll note`; a preview's is not the person's.
   useScrollArea(preview ? null : 'note', scrollRef, id);
   // The note's shape and typing, by block position and length (PEN-177); not a preview's.
@@ -371,12 +378,56 @@ export function NoteView({
     // A heading in a folded section shows first (PEN-361): its folds open.
     revealPosition(collab.editor.view, found + 1);
     const dom = collab.editor.view.nodeDOM(found);
-    if (!(dom instanceof HTMLElement)) return;
-    dom.scrollIntoView({ block: 'start' });
-    dom.classList.add('pm-heading-target');
-    const timer = setTimeout(() => dom.classList.remove('pm-heading-target'), 2000);
-    return () => clearTimeout(timer);
+    if (dom instanceof HTMLElement) dom.scrollIntoView({ block: 'start' });
+    highlightTargetNode(collab.editor, found);
+    const timer = setTimeout(() => highlightTargetNode(collab.editor, null), 2000);
+    return () => {
+      clearTimeout(timer);
+      highlightTargetNode(collab.editor, null);
+    };
   }, [ready, heading, editorRef]);
+
+  // A jump from the Tasks page (`/notes/<id>?task=<index>`, PEN-214) scrolls to and flashes the task.
+  useEffect(() => {
+    const collab = editorRef.current;
+    if (!ready || task === null || !collab) return;
+    const offsets: number[] = [];
+    const textBlocks = new Set(['paragraph', 'heading']);
+    const visit = (node: typeof collab.editor.state.doc, pos: number, skipOwnSymbol: boolean) => {
+      const name = node.type.name;
+      if (name === 'codeBlock') return;
+      if (name === 'taskItem') {
+        offsets.push(pos);
+        let firstSkipped = false;
+        node.forEach((child, offset) => {
+          const isFirstBlock = !firstSkipped && textBlocks.has(child.type.name);
+          if (isFirstBlock) firstSkipped = true;
+          visit(child, pos + 1 + offset, isFirstBlock);
+        });
+        return;
+      }
+      if (textBlocks.has(name)) {
+        if (!skipOwnSymbol && findCheckboxSymbol(node.textContent)) {
+          offsets.push(pos);
+        }
+        return;
+      }
+      node.forEach((child, offset) => {
+        visit(child, pos + (name === 'doc' ? 0 : 1) + offset, false);
+      });
+    };
+    visit(collab.editor.state.doc, 0, false);
+    const targetPos = offsets[task];
+    if (targetPos === undefined) return;
+    const dom = collab.editor.view.nodeDOM(targetPos);
+    if (dom instanceof HTMLElement) dom.scrollIntoView({ block: 'center' });
+    highlightTargetNode(collab.editor, targetPos);
+    const timer = setTimeout(() => highlightTargetNode(collab.editor, null), 2000);
+    return () => {
+      clearTimeout(timer);
+      highlightTargetNode(collab.editor, null);
+    };
+  }, [ready, task, editorRef]);
 
   useEffect(() => {
     if (!notice) return;
@@ -719,6 +770,7 @@ export function NoteView({
   );
   // T45 (A710): always a new window, so several can show this note.
   useCommand('note.openInNewWindow', () => openNoteWindow(id));
+  const canOpenInBrowser = useOpenInBrowser(id);
 
   const onTitleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.nativeEvent.isComposing) return;
@@ -765,9 +817,15 @@ export function NoteView({
       >
         {/* Below 700 px the top bar hides: the app bar carries its actions (a note window's pin). */}
         {actions}
-        <NoteActions source={showSource} tab={shownTab} pinned={pinned} />
+        <NoteActions
+          source={showSource}
+          tab={shownTab}
+          pinned={pinned}
+          canOpenInBrowser={canOpenInBrowser}
+        />
       </AppBar>
       <NoteTopBar
+        id={id}
         lead={lead}
         nav={nav}
         sourceCrumb={sourceCrumb}
@@ -778,6 +836,7 @@ export function NoteView({
         shownTab={shownTab}
         pinned={pinned}
         fullWidth={fullWidth}
+        canOpenInBrowser={canOpenInBrowser}
       />
       {findRequest && findTarget && !preview ? (
         <FindBar target={findTarget} request={findRequest} onClose={() => setFindRequest(null)} />
@@ -965,6 +1024,18 @@ export function NoteView({
               className="note-body"
               data-testid="note-body"
               onClick={(event) => {
+                const anchor = (event.target as Element | null)?.closest?.('a[href]');
+                const href = anchor?.getAttribute('href');
+                if (href) {
+                  const target = resolveInAppLink(href, openSources.all);
+                  if (target) {
+                    const intent = openIntent(event) ?? 'current';
+                    event.preventDefault();
+                    event.stopPropagation();
+                    openPath(target, intent);
+                    return;
+                  }
+                }
                 // ⌘-click (Ctrl-click) on an inline #tag shows the notes with it in Search (T18;
                 // finding 9 of Ryan's review of #192).
                 if (!(event.metaKey || event.ctrlKey)) return;

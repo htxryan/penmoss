@@ -24,6 +24,20 @@
     {
       "link": "penmoss://note/K7QD-01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
       "id": "K7QD-01JD2Z7Q8R4T6Y8W0E2R4T6YB1"
+    },
+    {
+      "link": "penmoss://note/01JD2Z7Q8R4T6Y8W0E2R4T6YB1#t3",
+      "id": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "fragment": "t3"
+    },
+    {
+      "link": "https://app.penmoss.app/app/notes/01JD2Z7Q8R4T6Y8W0E2R4T6YB1#t3",
+      "id": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "fragment": "t3"
+    },
+    {
+      "link": "https://mcp.penmoss.app/app/notes/01JD2Z7Q8R4T6Y8W0E2R4T6YB1",
+      "id": "01JD2Z7Q8R4T6Y8W0E2R4T6YB1"
     }
   ],
   "capture": ["penmoss://capture", "penmoss://capture/"],

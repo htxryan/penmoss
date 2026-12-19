@@ -64,10 +64,10 @@ export interface ParsedSearch {
   readonly problems: readonly string[];
 }
 
-/** A task line: its text and whether it is ticked. */
+/** A task line (core's `extractTasks`): its text and whether it is ticked. */
 export interface NoteTask {
   readonly text: string;
-  readonly done: boolean;
+  readonly checked: boolean;
 }
 
 /** What the operators read of a note. */
@@ -339,9 +339,9 @@ function unitsOf(
     case 'task':
       return (target.tasks ?? []).map((task) => task.text);
     case 'task-todo':
-      return (target.tasks ?? []).filter((task) => !task.done).map((task) => task.text);
+      return (target.tasks ?? []).filter((task) => !task.checked).map((task) => task.text);
     case 'task-done':
-      return (target.tasks ?? []).filter((task) => task.done).map((task) => task.text);
+      return (target.tasks ?? []).filter((task) => task.checked).map((task) => task.text);
   }
 }
 
@@ -494,7 +494,7 @@ export function operatorSnippet(
       line = unitsOf(kind, target).find((unit) => holdsAll(unit, terms, matchCase));
       if (line !== undefined && op.kind.startsWith('task')) {
         const task = (target.tasks ?? []).find((each) => each.text === line);
-        line = `${task?.done ? '☑' : '☐'} ${line}`;
+        line = `${task?.checked ? '☑' : '☐'} ${line}`;
       }
     } else if (op.kind === 'section') {
       terms = op.terms;

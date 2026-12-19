@@ -3,12 +3,12 @@ import {
   extractAttachments,
   extractKeyRefs,
   extractLinks,
-  extractTasks,
   firstPicture,
   type DocJson,
   type KeyRef,
   type NoteLink,
 } from '@penmoss/core/links';
+import { extractTasks } from '@penmoss/core/tasks';
 import * as Y from '@y/y';
 import { touchesOnlyComments } from './comments';
 import { NOTE_ROOT, type Replica, type UpdateListener } from './replica';

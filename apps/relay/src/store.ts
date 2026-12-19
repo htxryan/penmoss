@@ -36,6 +36,10 @@ export interface LoginEnv extends RelaySettings {
   readonly BROWSER?: BrowserRun;
   /** The browser app's end-to-end suite only: clips may reach this computer (A1765). */
   readonly PENMOSS_TEST_CLIP_LOCAL?: string;
+  /** Optional Apple Team ID for Universal Links AASA (PEN-353). */
+  readonly APPLE_TEAM_ID?: string;
+  /** Optional comma-separated SHA-256 cert fingerprints for Android App Links (PEN-353). */
+  readonly ANDROID_CERT_SHA256?: string;
 }
 
 /** The one Durable Object: the notebooks, and the relay's settings. */

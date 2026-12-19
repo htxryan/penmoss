@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -65,6 +66,9 @@ import app.penmoss.ui.common.SheetAction
 import app.penmoss.ui.common.SheetTitle
 import app.penmoss.ui.common.SnackbarTone
 import app.penmoss.ui.common.TextButton
+import app.penmoss.ui.common.counted
+import app.penmoss.ui.common.moveNotesAndSay
+import app.penmoss.ui.common.noteCount
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.folders.FolderPickerFor
 import app.penmoss.ui.folders.moveNoteAndSay
@@ -73,6 +77,10 @@ import app.penmoss.ui.note.EditOptionsSheet
 import app.penmoss.ui.note.OptionChip
 import app.penmoss.ui.note.OptionPickerSheet
 import app.penmoss.ui.note.toggleQuickAccess
+import app.penmoss.ui.tags.TagNotesDialog
+import app.penmoss.ui.tags.TagNotesTarget
+import app.penmoss.ui.tags.TagNotesWords
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -89,14 +97,21 @@ internal fun BaseSheets(
     state: BaseScreenState,
     reply: BaseScreenReply,
     sheet: BaseSheet?,
+    selected: Set<String> = emptySet(),
+    onToggleSelect: (String) -> Unit = {},
+    onClearSelection: () -> Unit = {},
     onSheet: (BaseSheet?) -> Unit,
     onOpenNote: (String) -> Unit,
     onTrash: () -> Unit,
+    onTrashNotes: (List<String>) -> Unit = {},
     onCopyAgentReference: () -> Unit,
     say: (Said) -> Unit,
 ) {
     val view = reply.shownView ?: return
     val close = { onSheet(null) }
+    val selectedList = remember(selected, reply.rows) {
+        reply.rows.map { it.id }.filter { it in selected }
+    }
     when (sheet) {
         null -> Unit
         BaseSheet.Actions -> ActionsSheet(graph, state, reply, onSheet, onTrash, onCopyAgentReference, say)
@@ -142,9 +157,71 @@ internal fun BaseSheets(
             confirmTag = "baseDeleteViewConfirm",
             dialog = "baseDeleteView",
         )
-        is BaseSheet.Card -> CardSheet(state, reply, sheet.noteId, onOpenNote, close)
+        is BaseSheet.Card -> CardSheet(state, reply, sheet.noteId, sheet.noteId in selected, { onToggleSelect(sheet.noteId) }, onOpenNote, close)
         is BaseSheet.Cell -> CellSheet(graph, state, reply, sheet.noteId, sheet.property, close)
         is BaseSheet.Summary -> SummarySheet(state, reply, view, sheet.property, close)
+        BaseSheet.BulkProperty -> BulkPropertySheet(state, reply, selectedList, close)
+        is BaseSheet.BulkTag -> {
+            val target = remember(selectedList, sheet.add) {
+                val singleTitle = selectedList.singleOrNull()?.let { id -> reply.rows.firstOrNull { it.id == id }?.let { rowTitle(reply, it) } }
+                TagNotesTarget(sheet.add, selectedList, singleTitle, folder = false)
+            }
+            val carried by produceState(emptyMap<String, Int>(), target) { value = graph.store.index.tagCounts(target.ids) }
+            val inUse by produceState(emptyMap<String, Int>(), target) {
+                value = graph.store.index.observeNoteTags().first().flatMap { it.toSet() }.groupingBy { it }.eachCount()
+            }
+            TagNotesDialog(
+                target = target,
+                carried = carried,
+                inUse = inUse,
+                onApply = { tag ->
+                    try {
+                        val changed = graph.api.tagNotes(target.ids, tag, target.add)
+                        close()
+                        state.refresh()
+                        graph.sync.requestSync()
+                        say(Said(TagNotesWords.said(target.add, tag, changed.size), SnackbarTone.Done))
+                        null
+                    } catch (error: kotlinx.coroutines.CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        error.message ?: "Couldn’t change the tags. Try again."
+                    }
+                },
+                onDismiss = close,
+            )
+        }
+        BaseSheet.BulkMove -> FolderPickerFor(
+            graph,
+            title = "Move ${counted(selectedList.size, "Note")} To…",
+            current = null,
+            onPick = { folder ->
+                close()
+                state.launch {
+                    val folderName = folder?.let { id -> reply.folders.firstOrNull { it.id == id }?.path } ?: "Top Level"
+                    say(moveNotesAndSay(graph.store, selectedList, folder, folderName) { graph.sync.requestSync() })
+                    state.load()
+                }
+            },
+            onDismiss = close,
+        )
+        BaseSheet.BulkMoveLane -> BulkMoveLaneSheet(state, reply, selectedList, onClearSelection, close)
+        BaseSheet.BulkTrash -> ConfirmDialog(
+            title = "Move ${counted(selectedList.size, "Note")} to Trash?",
+            body = "${noteCount(selectedList.size).replaceFirstChar { it.uppercase() }} will move to Trash and can be restored from Undo or Trash.",
+            confirmLabel = "Move to Trash",
+            confirmEvent = "base.bulk.trash-confirm",
+            cancelEvent = "base.bulk.trash-cancel",
+            onConfirm = {
+                close()
+                onClearSelection()
+                onTrashNotes(selectedList)
+            },
+            onDismiss = close,
+            destructive = true,
+            confirmTag = "baseBulkTrashConfirm",
+            dialog = "baseBulkTrash",
+        )
     }
 }
 
@@ -218,9 +295,11 @@ private fun ActionsSheet(
     say: (Said) -> Unit,
 ) {
     val settings by graph.device.settings.collectAsStateWithLifecycle()
+    val notebookSettings by graph.settings.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val relayUrl = notebookSettings.settings.relayUrl
     val pinned = state.baseId in settings.settings.quickAccess
     val tracked = rememberTrackedDialog("baseActions")
-    val context = LocalContext.current
     val then = { next: BaseSheet? -> tracked.done { onSheet(next) }() }
     ModalBottomSheet(onDismissRequest = { onSheet(null) }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         SheetBody("baseActionsSheet") {
@@ -247,6 +326,16 @@ private fun ActionsSheet(
                 then(null)
                 onCopyAgentReference()
             })
+            if (relayUrl != null) {
+                SheetAction("Open in Browser", "baseActionOpenInBrowser", "note.menu.open-in-browser", {
+                    then(null)
+                    app.penmoss.editor.EditorWebView.openExternally(
+                        context,
+                        android.net.Uri.parse(app.penmoss.engine.notes.DeepLinks.relayNoteUrl(relayUrl, state.baseId)),
+                        forceBrowser = true,
+                    )
+                })
+            }
             SheetAction("Move to Folder…", "baseActionMove", "note.menu.move", { then(BaseSheet.MoveBase) })
             SheetAction("View Metadata", "baseActionInfo", "note.menu.metadata", { then(BaseSheet.Info) })
             SheetAction("Comments", "baseActionComments", "note.menu.comments", { then(BaseSheet.Comments) })
@@ -562,7 +651,15 @@ private fun SummarySheet(state: BaseScreenState, reply: BaseScreenReply, view: B
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CardSheet(state: BaseScreenState, reply: BaseScreenReply, noteId: String, onOpenNote: (String) -> Unit, onDismiss: () -> Unit) {
+private fun CardSheet(
+    state: BaseScreenState,
+    reply: BaseScreenReply,
+    noteId: String,
+    selected: Boolean,
+    onToggleSelect: () -> Unit,
+    onOpenNote: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
     val tracked = rememberTrackedDialog("baseCard")
     val lanes = reply.lanes.orEmpty()
     val here = lanes.indexOfFirst { noteId in it.rows }
@@ -596,10 +693,211 @@ private fun CardSheet(state: BaseScreenState, reply: BaseScreenReply, noteId: St
                 }
                 HorizontalDivider()
             }
+            SheetAction(if (selected) "Deselect" else "Select", "baseCardSelect", "base.card.select", {
+                tracked.done(onDismiss)()
+                onToggleSelect()
+            })
             SheetAction("Open Note", "baseCardOpen", "base.board.open", {
                 tracked.done(onDismiss)()
                 onOpenNote(noteId)
             })
+        }
+    }
+}
+
+/** Move all selected Board cards to a chosen lane (PEN-352). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BulkMoveLaneSheet(
+    state: BaseScreenState,
+    reply: BaseScreenReply,
+    selectedIds: List<String>,
+    onClearSelection: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val tracked = rememberTrackedDialog("baseBulkMoveLane")
+    val lanes = reply.lanes.orEmpty()
+    val options = reply.shownView?.groupBy?.property?.let { choiceOptions(reply, it) }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        SheetBody("baseBulkMoveLaneSheet") {
+            SheetTitle("Move ${counted(selectedIds.size, "Note")} to Lane")
+            for (lane in lanes) {
+                val name = laneName(reply, lane)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 12.dp)
+                        .semantics { contentDescription = name },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(
+                        onClick = trackedClick("base.bulk.move-lane-pick") {
+                            tracked.done(onDismiss)()
+                            onClearSelection()
+                            state.moveCards(selectedIds, lane.key, done = "Moved ${noteCount(selectedIds.size)} to $name.")
+                        },
+                        modifier = Modifier.testTag("baseBulkMoveTo-${lane.label}"),
+                    ) {
+                        if (lane.key !is JsonNull && options != null) OptionChip(lane.label, options) else Text(name)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Set, clear, add or remove a property across all selected rows (PEN-352). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BulkPropertySheet(
+    state: BaseScreenState,
+    reply: BaseScreenReply,
+    selectedIds: List<String>,
+    onDismiss: () -> Unit,
+) {
+    val editable = remember(reply.properties, reply.schema) {
+        reply.properties.filter { noteProperty(it.id) != null }
+    }
+    var chosenId by remember(editable) { mutableStateOf(editable.firstOrNull()?.id.orEmpty()) }
+    var op by remember { mutableStateOf("set") }
+    var text by remember { mutableStateOf("") }
+    var checked by remember { mutableStateOf(true) }
+    var chosenOptions by remember { mutableStateOf<List<String>>(emptyList()) }
+
+    val propName = noteProperty(chosenId) ?: chosenId
+    val entry = reply.schema[propName]
+    val type = entry?.type ?: reply.property(chosenId)?.type ?: "text"
+    val options = if (type == "select" || type == "multiselect") entry?.options.orEmpty() else emptyList()
+    val listLike = type == "multiselect" || type == "list"
+    val ops = if (listLike) {
+        listOf("set" to "Replace", "add" to "Add", "remove" to "Remove", "clear" to "Clear")
+    } else {
+        listOf("set" to "Set Value", "clear" to "Clear")
+    }
+    val effectiveOp = if (!listLike && (op == "add" || op == "remove")) "set" else op
+    val rowsById = remember(reply.rows) { reply.rows.associateBy { it.id } }
+
+    val canApply = when {
+        propName.isBlank() || selectedIds.isEmpty() -> false
+        effectiveOp == "clear" -> true
+        type == "checkbox" -> true
+        type == "select" -> chosenOptions.isNotEmpty() || text.isNotBlank()
+        type == "multiselect" -> chosenOptions.isNotEmpty() || text.isNotBlank()
+        else -> cellValue(type, text) != null
+    }
+
+    val apply = {
+        val values = LinkedHashMap<String, JsonElement>()
+        for (noteId in selectedIds) {
+            val row = rowsById[noteId]
+            val current = row?.values?.get(chosenId) ?: row?.values?.get("note.$propName") ?: row?.values?.get(propName)
+            val next: JsonElement = when {
+                effectiveOp == "clear" -> JsonNull
+                type == "checkbox" -> JsonPrimitive(checked)
+                type == "select" -> JsonPrimitive(chosenOptions.firstOrNull() ?: text.trim())
+                listLike -> {
+                    val existing = valueTexts(current)
+                    val incoming = if (type == "multiselect") {
+                        (chosenOptions + text.split(",").map { it.trim() }.filter { it.isNotEmpty() }).distinct()
+                    } else {
+                        text.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                    }
+                    val merged = when (effectiveOp) {
+                        "add" -> (existing + incoming).distinct()
+                        "remove" -> existing.filterNot { it in incoming }
+                        else -> incoming
+                    }
+                    if (merged.isEmpty()) JsonNull else JsonArray(merged.map(::JsonPrimitive))
+                }
+                else -> cellValue(type, text) ?: JsonNull
+            }
+            values[noteId] = next
+        }
+        val label = if (effectiveOp == "clear") {
+            "Cleared $propName on ${noteCount(selectedIds.size)}."
+        } else {
+            "Updated $propName on ${noteCount(selectedIds.size)}."
+        }
+        onDismiss()
+        state.setCells(selectedIds, propName, values, done = label)
+    }
+
+    val tracked = rememberTrackedDialog("baseBulkProperty")
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        SheetBody("baseBulkPropertySheet") {
+            SheetTitle("Set Property on ${counted(selectedIds.size, "Note")}")
+            if (editable.isEmpty()) {
+                SheetHelp("No note properties are in this view yet.")
+            } else {
+                SheetLabel("Property")
+                PropertyMenu(editable, chosenId, "base.bulk.property-pick", "baseBulkPropertyName") { id ->
+                    chosenId = id
+                    chosenOptions = emptyList()
+                    text = ""
+                }
+                SheetLabel("Action")
+                Segments(ops, effectiveOp, "base.bulk.property-op", "baseBulkPropertyOp") { op = it }
+                if (effectiveOp != "clear") {
+                    SheetLabel("Value")
+                    when {
+                        type == "checkbox" -> {
+                            SheetAction(
+                                if (checked) "Checked" else "Unchecked",
+                                "baseBulkPropertyCheck",
+                                "base.bulk.property-value",
+                                { checked = !checked },
+                                checked = checked,
+                            )
+                        }
+                        options.isNotEmpty() -> {
+                            for (option in options) {
+                                val picked = option.value in chosenOptions
+                                SheetAction(
+                                    option.value,
+                                    "baseBulkOption-${option.value}",
+                                    "base.bulk.property-choice",
+                                    {
+                                        chosenOptions = if (type == "select") {
+                                            listOf(option.value)
+                                        } else if (picked) {
+                                            chosenOptions - option.value
+                                        } else {
+                                            chosenOptions + option.value
+                                        }
+                                    },
+                                    checked = picked,
+                                )
+                            }
+                        }
+                        else -> {
+                            OutlinedTextField(
+                                value = text,
+                                onValueChange = { text = it },
+                                singleLine = type != "text",
+                                placeholder = { Text(cellHint(type).ifEmpty { "Value" }) },
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = if (type == "number") KeyboardType.Decimal else KeyboardType.Text,
+                                    imeAction = ImeAction.Done,
+                                ),
+                                keyboardActions = KeyboardActions(onDone = { if (canApply) apply() }),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 24.dp)
+                                    .testTag("baseBulkPropertyValue")
+                                    .typedLength("baseBulkProperty", "other", text),
+                            )
+                        }
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = trackedClick("base.bulk.property-cancel", onDismiss)) { Text("Cancel") }
+                TextButton(
+                    onClick = tracked.done(trackedClick("base.bulk.property-apply", apply)),
+                    enabled = canApply,
+                    modifier = Modifier.testTag("baseBulkPropertyApply"),
+                ) { Text("Apply") }
+            }
         }
     }
 }

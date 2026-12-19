@@ -274,8 +274,10 @@ object EditorWebView {
             }
             if (isEditorAsset(url)) return true
             val web = url.host != ASSET_HOST && (url.scheme == "https" || url.scheme == "http")
-            // Mail and phone links (A301) go to the apps that handle them.
-            if (web || url.scheme == "mailto" || url.scheme == "tel") openExternally(url)
+            // Penmoss deep links and verified relay note links open in-app (PEN-351, PEN-353).
+            if (url.scheme == "penmoss" || web || url.scheme == "mailto" || url.scheme == "tel") {
+                openExternally(url)
+            }
             return false
         }
 
@@ -408,7 +410,17 @@ object EditorWebView {
         }
     }
 
-    fun openExternally(context: Context, url: Uri) {
+    fun openExternally(context: Context, url: Uri, forceBrowser: Boolean = false) {
+        if (!forceBrowser && app.penmoss.engine.notes.DeepLinks.parse(url.toString()) != null) {
+            runCatching {
+                context.startActivity(
+                    Intent(Intent.ACTION_VIEW, url)
+                        .setPackage(context.packageName)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+            return
+        }
         when (url.scheme) {
             "https", "http" -> runCatching { CustomTabsIntent.Builder().build().launchUrl(context, url) }
             // No app for it (a phone with no mail app): nothing happens, as on a desktop.

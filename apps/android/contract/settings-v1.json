@@ -3250,6 +3250,7 @@
     "keys": [
       "sidebar.tags",
       "sidebar.properties",
+      "sidebar.tasks",
       "sidebar.today",
       "sidebar.thisWeek",
       "sidebar.graph",
@@ -3258,6 +3259,7 @@
     "defaults": {
       "sidebar.tags": true,
       "sidebar.properties": true,
+      "sidebar.tasks": true,
       "sidebar.today": true,
       "sidebar.thisWeek": true,
       "sidebar.graph": true,

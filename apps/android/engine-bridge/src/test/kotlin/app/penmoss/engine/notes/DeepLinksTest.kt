@@ -21,7 +21,8 @@ class DeepLinksTest {
         for (case in contract.getValue("notes").jsonArray) {
             val link = case.jsonObject.getValue("link").jsonPrimitive.content
             val id = case.jsonObject.getValue("id").jsonPrimitive.content
-            assertEquals(link, DeepLink.Note(id), DeepLinks.parse(link))
+            val fragment = case.jsonObject["fragment"]?.jsonPrimitive?.content
+            assertEquals(link, DeepLink.Note(id, fragment), DeepLinks.parse(link))
         }
     }
 

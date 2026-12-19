@@ -62,6 +62,8 @@ internal fun NoteMenu(
     openComments: Int? = null,
     /** Copy Agent Reference (T52 item 4), in the copies; none offered when null (no note yet). */
     onCopyAgentReference: (() -> Unit)? = null,
+    /** Open in Browser via Relay (PEN-354); hidden when null (no Relay URL configured). */
+    onOpenInBrowser: (() -> Unit)? = null,
     /** Set as Homepage (PEN-372); none offered when null. */
     onSetHomepage: (() -> Unit)? = null,
     /** Insert Template… (PEN-363); none offered when null. */
@@ -139,6 +141,9 @@ internal fun NoteMenu(
             }
             if (onSetHomepage != null) {
                 NoteMenuItem("Set as Homepage", "noteSetHomepage", true, close, event = "note.menu.set-homepage", action = onSetHomepage)
+            }
+            if (onOpenInBrowser != null) {
+                NoteMenuItem("Open in Browser", "noteOpenInBrowser", true, close, event = "note.menu.open-in-browser", action = onOpenInBrowser)
             }
             NoteMenuItem("Move to Folder…", "noteMove", canMove, close, event = "note.menu.move", action = onMove)
             NoteMenuItem("Move to Trash", "noteTrash", ready, close, event = "note.menu.trash", action = onTrash)

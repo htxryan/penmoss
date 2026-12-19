@@ -316,9 +316,11 @@ private fun ActionsSheet(
     onChat: (() -> Unit)? = null,
 ) {
     val settings by graph.device.settings.collectAsStateWithLifecycle()
+    val notebookSettings by graph.settings.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val relayUrl = notebookSettings.settings.relayUrl
     val pinned = id in settings.settings.quickAccess
     val tracked = rememberTrackedDialog("pluginItemActions")
-    val context = androidx.compose.ui.platform.LocalContext.current
     val then = { next: ItemSheet? -> tracked.done { onSheet(next) }() }
     ModalBottomSheet(onDismissRequest = { onSheet(null) }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         SheetBody("pluginItemActionsSheet") {
@@ -374,6 +376,16 @@ private fun ActionsSheet(
                 then(null)
                 onCopyAgentReference()
             })
+            if (relayUrl != null) {
+                SheetAction("Open in Browser", "pluginItemOpenInBrowser", "note.menu.open-in-browser", {
+                    then(null)
+                    app.penmoss.editor.EditorWebView.openExternally(
+                        context,
+                        android.net.Uri.parse(app.penmoss.engine.notes.DeepLinks.relayNoteUrl(relayUrl, id)),
+                        forceBrowser = true,
+                    )
+                })
+            }
             if (onPermissions != null) {
                 SheetAction("Page Permissions…", "pluginItemPagePermissions", "page.permissions.open", {
                     then(null)

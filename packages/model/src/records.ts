@@ -8,10 +8,10 @@ import {
   extractAttachments,
   extractKeyRefs,
   extractLinks,
-  extractTasks,
   firstPicture,
   type DocJson,
 } from '@penmoss/core/links';
+import { extractTasks } from '@penmoss/core/tasks';
 import { parseAttachmentPath } from '@penmoss/core/attachments';
 import { noteHeadings } from '@penmoss/core/search';
 import * as Y from '@y/y';
@@ -385,6 +385,7 @@ export function toMeta(record: NoteRecord): NoteMeta {
     bytes: record.update.byteLength,
     ...(record.links?.length ? { links: record.links } : {}),
     ...(record.keyRefs?.length ? { keyRefs: record.keyRefs } : {}),
+    ...(record.tasks?.length ? { tasks: record.tasks } : {}),
     ...(record.linksVersion !== undefined ? { linksVersion: record.linksVersion } : {}),
     ...(record.attachments?.length ? { attachments: record.attachments } : {}),
   };

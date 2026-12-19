@@ -62,9 +62,10 @@
 }
 
 /* Fixed at its place beside the button (anchored.ts), so no scroller clips it (PEN-311). */
-.opt-menu {
+.menu.opt-menu {
   position: fixed;
   right: auto;
+  z-index: 60;
   min-width: 15rem;
   max-height: calc(100vh - 1rem);
   overflow-y: auto;

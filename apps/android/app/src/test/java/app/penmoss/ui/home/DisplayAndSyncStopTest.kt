@@ -78,6 +78,7 @@ class DisplayAndSyncStopTest {
                         onGraph = { ran += "graph" },
                         onCommands = { ran += "commands" },
                         onTags = { ran += "tags" },
+                        onTasks = { ran += "tasks" },
                         onJournal = { ran += "journal" },
                         onCapture = { ran += "capture" },
                     ),
@@ -88,6 +89,7 @@ class DisplayAndSyncStopTest {
         // phone's Journal and All Notes, Graph, Commands and the phone's Capture (A1613). More than
         // fit scroll sideways.
         compose.onNodeWithTag("homeTagsShortcut").performScrollTo().assertContentDescriptionEquals("Tags").performClick()
+        compose.onNodeWithTag("homeTasksShortcut").performScrollTo().assertContentDescriptionEquals("Tasks").performClick()
         compose.onNodeWithTag("homeToday").performScrollTo().assertContentDescriptionEquals("Today").performClick()
         compose.onNodeWithTag("homeThisWeek").performScrollTo().assertContentDescriptionEquals("This Week").performClick()
         compose.onNodeWithTag("homeJournal").performScrollTo().assertContentDescriptionEquals("Journal").performClick()
@@ -96,7 +98,7 @@ class DisplayAndSyncStopTest {
         compose.onNodeWithTag("homeCommands").performScrollTo().assertContentDescriptionEquals("Commands").performClick()
         compose.onNodeWithTag("homeCapture").performScrollTo().assertContentDescriptionEquals("Capture").performClick()
         compose.onNodeWithTag("homeSearch").performScrollTo().performClick()
-        assertEquals(listOf("tags", "today", "week", "journal", "graph", "commands", "capture", "search"), ran)
+        assertEquals(listOf("tags", "tasks", "today", "week", "journal", "graph", "commands", "capture", "search"), ran)
         // No All Notes (item 18, A1615).
         compose.onNodeWithTag("homeAllNotes").assertDoesNotExist()
         // The row is where they are: the drawer has none of them (A1613).
@@ -106,8 +108,9 @@ class DisplayAndSyncStopTest {
         compose.onAllNodesWithTag("homeJournal").assertCountEquals(1)
         compose.onAllNodesWithTag("homeCapture").assertCountEquals(1)
 
-        shortcuts = HomeShortcuts.of(settings(DisplayKeys.TODAY to false, DisplayKeys.GRAPH to false, DisplayKeys.COMMANDS to false, DisplayKeys.TAGS to false))
+        shortcuts = HomeShortcuts.of(settings(DisplayKeys.TODAY to false, DisplayKeys.GRAPH to false, DisplayKeys.COMMANDS to false, DisplayKeys.TAGS to false, DisplayKeys.TASKS to false))
         compose.onNodeWithTag("homeTagsShortcut").assertDoesNotExist()
+        compose.onNodeWithTag("homeTasksShortcut").assertDoesNotExist()
         compose.onNodeWithTag("homeToday").assertDoesNotExist()
         compose.onNodeWithTag("homeThisWeek").assertIsDisplayed()
         compose.onNodeWithTag("homeGraph").assertDoesNotExist()
@@ -148,7 +151,7 @@ class DisplayAndSyncStopTest {
         // Under the large top app bar (A1560), below the screen's fold.
         compose.onNodeWithTag("display-${DisplayKeys.COMMANDS}").performScrollTo().performClick()
         assertEquals(listOf(DisplayKeys.TODAY to false, DisplayKeys.TODAY to true, DisplayKeys.COMMANDS to false), changes)
-        assertEquals(listOf("Tags", "Properties", "Today", "This Week", "Journal", "Graph", "Commands", "Capture"), displayChoices(Settings()).map { it.label })
+        assertEquals(listOf("Tags", "Properties", "Tasks", "Today", "This Week", "Journal", "Graph", "Commands", "Capture"), displayChoices(Settings()).map { it.label })
         // The phone's own stay on this phone (A1613, A1626), as the rest of Home's layout does.
         assertTrue(DisplayKeys.PHONE.all(app.penmoss.engine.settings.LocalSettings::isLocal))
         // Android's Home has only what Home has (PEN-146): no "on the web and the Mac" words or rows.

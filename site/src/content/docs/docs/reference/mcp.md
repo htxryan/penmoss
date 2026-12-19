@@ -5,7 +5,7 @@ description: The tools Penmoss's local MCP server gives an agent, with their arg
 
 `penmoss mcp` is a stdio MCP server for every notebook on your Mac with an agent copy; `penmoss mcp --notebook <name>` serves one. To connect an agent, see [Connect an agent](/docs/agents/connect/). Your [relay](/docs/agents/claude-ai/) offers the same tools to Claude on the web.
 
-- **52 tools**, and more for each [plugin](#plugins) that's on. No prompts. Required arguments are marked \*.
+- **54 tools**, and more for each [plugin](#plugins) that's on. No prompts. Required arguments are marked \*.
 - **MCP versions** 2024-11-05 to 2025-11-25.
 
 ## More than one notebook
@@ -13,7 +13,7 @@ description: The tools Penmoss's local MCP server gives an agent, with their arg
 Without `--notebook`, the server reaches every notebook at once, and each tool also takes `notebook`: the notebook's name as Penmoss shows it, or the 4 characters its short ids start with.
 
 - **A note or folder id finds its notebook.** Tools that take an `id` or a folder id need no `notebook`. A `notebook` that doesn't match the id is refused.
-- **Searches and lists cover every notebook.** `search_notes`, `list_recent`, `list_folder`, `list_tags`, `describe_tags`, `list_bases`, `list_key_conflicts`, `list_comment_threads` and `get_settings` give results from every notebook, and each result names its `notebook`. Pass `notebook` to look in one. A notebook that stays busy syncing for 5 seconds is left out and listed under `skipped`.
+- **Searches and lists cover every notebook.** `search_notes`, `list_recent`, `list_folder`, `list_tags`, `describe_tags`, `list_tasks`, `list_bases`, `list_key_conflicts`, `list_comment_threads` and `get_settings` give results from every notebook, and each result names its `notebook`. Pass `notebook` to look in one. A notebook that stays busy syncing for 5 seconds is left out and listed under `skipped`.
 - **A new note, folder or daily note needs `notebook`** when there's more than one: `create_note`, `create_folder` and `create_base` without a `folderId`, `get_daily_note`, `set_settings`, `rename_tag`, `delete_tag`, and `set_folder_sort` for the top level. Without it, the server says which notebooks there are.
 - **Moving or copying into another notebook.** `move_note`, `copy_note`, `move_folder` and `copy_folder` also take `toNotebook`, or a folder id of the other notebook. There it's a new note or folder with new ids, its pictures and files copied, and a move puts the original in Trash.
 - **Semantic search covers every notebook** when it's on in Settings → Semantic Search; `coverage` says how far each notebook's index has got.
@@ -52,6 +52,7 @@ Meaning needs the model on this Mac, and **Settings → Semantic Search** on whe
 | `list_key_conflicts` | Duplicate note keys across live notes, with each colliding note's id and title                                                                                         |                                                                                              |
 | `list_templates`     | The notebook's [templates](/docs/templates/) and the questions each asks                                                                                               |                                                                                              |
 | `random_note`        | A note picked at random                                                                                                                                                | `folderId`, `tag`                                                                            |
+| `list_tasks`         | Checklist items and checkbox symbols across live notes, grouped by note recency                                                                                        | `status` (`open`, `completed` or `all`), `folderId`, `query`, `limit`                        |
 | `get_daily_note`     | Today's note (or a date's, or the week's), made from the template if needed                                                                                            | `date`, `period` (`daily` or `weekly`)                                                       |
 
 ### Note descriptions
@@ -76,6 +77,7 @@ Meaning needs the model on this Mac, and **Settings → Semantic Search** on whe
 | `append_to_note` | Adds markdown at the end, or at the end of a section                                                                                            | `id`\*, `markdown`\*, `heading`, `baseVersion`                                                |
 | `update_section` | Replaces, or adds to, the section under a heading                                                                                               | `id`\*, `heading`\*, `markdown`\*, `baseVersion`\*, `mode` (`replace`, `prepend` or `append`) |
 | `replace_text`   | Finds and replaces text; with no `scope`, markdown such as `[[links]]` in `find` matches too                                                    | `id`\*, `find`\*, `replace`\*, `baseVersion`, `all`, `scope` (`text` or `markdown`)           |
+| `toggle_task`    | Toggles a checklist item or checkbox symbol in place without rewriting surrounding text                                                         | `id`\*, `index`\*, `checked`, `expectedText`                                                  |
 | `set_properties` | Changes the title, the tags, the description or the note's properties (`null` removes one); a Select value that isn't an option yet becomes one | `id`\*, `title`, `tags`, `description`, `properties`, `baseVersion`                           |
 | `set_note_key`   | Sets, clears (`null`), or reassigns (`reassign: true`) a note's key                                                                             | `id`\*, `key`, `reassign`                                                                     |
 | `tag_note`       | Adds and removes tags                                                                                                                           | `id`\*, `add`, `remove`, `baseVersion`                                                        |

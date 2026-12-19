@@ -417,12 +417,30 @@
       }
     },
     {
+      "id": "app.tasks",
+      "title": "Tasks",
+      "area": "Navigation",
+      "scope": "global",
+      "android": {
+        "search": true
+      }
+    },
+    {
       "id": "note.openInNewWindow",
       "title": "Open in New Window",
       "area": "Note",
       "scope": "global",
       "android": {
         "na": "A phone shows one screen at a time (PL7): Android's split screen and Recents already put Penmoss beside another app, and a note opened from a link opens on its own screen with Back (T45, D37)."
+      }
+    },
+    {
+      "id": "note.openInBrowser",
+      "title": "Open in Browser",
+      "area": "Note",
+      "scope": "global",
+      "android": {
+        "elsewhere": "A note's, base's or page's ⋮ menu: Open in Browser when the notebook has a Relay URL configured (PEN-354)"
       }
     },
     {

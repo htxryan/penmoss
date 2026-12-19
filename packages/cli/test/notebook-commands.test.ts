@@ -681,7 +681,7 @@ describe('penmoss mcp, every notebook (PEN-151)', () => {
     expect(instructions).toContain('served together: Personal');
     expect(instructions).toContain('Work');
     expect(instructions).not.toContain('Diary');
-    expect(list!.result.tools).toHaveLength(71);
+    expect(list!.result.tools).toHaveLength(73);
     // Penmoss's own plugins' tools (PEN-296 T5, PEN-342 T6): Pages' kind and Excalidraw's block.
     expect((list!.result.tools as { name: string }[]).map((tool) => tool.name)).toEqual(
       expect.arrayContaining([
@@ -874,7 +874,7 @@ describe('penmoss mcp --notebook', () => {
       .split('\n')
       .map((line) => JSON.parse(line) as McpReply);
     expect(replies.map((reply) => reply.id)).toEqual([1, 2, 3, 4, 5]);
-    expect(replies[1]!.result.tools).toHaveLength(71);
+    expect(replies[1]!.result.tools).toHaveLength(73);
     expect(replies[2]!.result.structuredContent).toMatchObject({ created: true, changed: true });
     expect(replies[3]!.result.structuredContent?.results?.[0]?.title).toBe('From the agent');
     expect(replies[4]!.result.isError).toBe(true);
@@ -1098,7 +1098,7 @@ describe('penmoss mcp --notebook', () => {
       },
     ]);
     const tools = messages.find((m) => m['id'] === 2) as unknown as McpReply;
-    expect(tools.result.tools).toHaveLength(71);
+    expect(tools.result.tools).toHaveLength(73);
 
     // Read by Claude in a new run: seen, pushed at once (no detach, nothing left).
     const read = await cli(['mcp', '--notebook', 'nb', '--channel', '--name', 'laptop:/garden'], {

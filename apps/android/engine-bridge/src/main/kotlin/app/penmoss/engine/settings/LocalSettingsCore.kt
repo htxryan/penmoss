@@ -20,6 +20,7 @@ internal object LocalSettingsCore {
         "home.dadJokes",
         "sidebar.tags",
         "sidebar.properties",
+        "sidebar.tasks",
         "sidebar.today",
         "sidebar.thisWeek",
         "sidebar.graph",

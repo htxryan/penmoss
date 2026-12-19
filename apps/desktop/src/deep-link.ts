@@ -1,37 +1,21 @@
 /**
- * Deep links (T29): `penmoss://note/<id>` opens a note (its id, or since PEN-69 its short id,
- * `penmoss://note/K7QD-9HTF2CXA`, which the app finds among its notebooks), `penmoss://capture`
- * the capture window (T30; for Shortcuts, Raycast or Alfred). Anything else
- * is ignored: a link is data from whatever app sent it.
+ * Deep links & Universal Links (T29, PEN-351, PEN-353):
+ * - `penmoss://note/<id>[#<fragment>]` opens a note (ULID or PEN-69 short id)
+ * - `https://app.penmoss.app/app/notes/<id>[#<fragment>]` and
+ *   `https://mcp.penmoss.app/app/notes/<id>[#<fragment>]` open a note via Universal Links
+ * - `penmoss://capture` opens the capture window (T30)
+ * Anything else is ignored: a link is data from whatever app sent it.
  */
-import { isShortNoteRef } from '@penmoss/core/note-ref';
+import { noteRoutePath, parseDeepLinkUrl } from '@penmoss/core/penmoss-links';
 import { DEEP_LINK_SCHEME } from './config';
-
-const NOTE_ID = /^[0-9A-HJKMNP-TV-Z]{26}$/i;
 
 type DeepLink = { readonly kind: 'path'; readonly path: string } | { readonly kind: 'capture' };
 
 export function parseDeepLink(link: string): DeepLink | null {
-  let url: URL;
-  try {
-    url = new URL(link);
-  } catch {
-    return null;
-  }
-  if (url.protocol !== `${DEEP_LINK_SCHEME}:`) return null;
-  const parts = url.pathname.split('/').filter((part) => part !== '');
-  if (url.hostname === 'capture' && parts.length === 0) return { kind: 'capture' };
-  if (url.hostname === 'note' && parts.length === 1) {
-    let id: string;
-    try {
-      id = decodeURIComponent(parts[0]!);
-    } catch {
-      return null;
-    }
-    if (!NOTE_ID.test(id) && !isShortNoteRef(id)) return null;
-    return { kind: 'path', path: `/notes/${id.toUpperCase()}` };
-  }
-  return null;
+  const parsed = parseDeepLinkUrl(link);
+  if (!parsed) return null;
+  if (parsed.kind === 'capture') return { kind: 'capture' };
+  return { kind: 'path', path: noteRoutePath(parsed.id, parsed.fragment) };
 }
 
 /** The deep link among a process's arguments (Linux and Windows pass it on the command line). */

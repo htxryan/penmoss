@@ -34,9 +34,15 @@
     min-height: var(--pm-hit);
   }
 
-  /* On touch the shortcuts keep their full size and wrap, rather than narrowing (T53). */
+  /* On touch the shortcuts keep their 44 px tap target on one horizontally scrollable row (matching Android HomeShortcutRow). */
   .sb-shortcuts {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .sb-shortcuts::-webkit-scrollbar {
+    display: none;
   }
 
   .sb-shortcuts .sb-shortcut:not(.new-note) {

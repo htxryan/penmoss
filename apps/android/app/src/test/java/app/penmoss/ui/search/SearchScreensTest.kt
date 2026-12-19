@@ -261,7 +261,7 @@ class SearchScreensTest {
         assertEquals(
             listOf(
                 "open settings/shortcuts", "open settings", "open settings/shortcuts", "open settings/git", "open settings/about", "open settings/privacy", "feedback", "home", "random", "open graph", "new note", "from template", "capture",
-                "open trash", "open tags", "open properties", "periodic daily", "periodic weekly", "open journal", "open settings/daily", "open settings/templates", "new folder",
+                "open trash", "open tags", "open properties", "open tasks", "periodic daily", "periodic weekly", "open journal", "open settings/daily", "open settings/templates", "new folder",
                 "open settings/appearance", "open settings/display", "open settings/symbols", "open settings/appearance", "dark",
             ),
             did,

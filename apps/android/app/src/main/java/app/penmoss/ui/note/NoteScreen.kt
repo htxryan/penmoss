@@ -158,6 +158,17 @@ fun NoteRoute(
     // Counted as the Mac's drawing dialog is: done when Done kept a drawing, cancel otherwise.
     val drawingDialog = rememberTrackedDialog("drawing", open = note.drawing != null)
     val appCommands = app.penmoss.ui.keys.LocalAppCommands.current
+    val screenContext = LocalContext.current
+    val notebookSettings by graph.settings.collectAsStateWithLifecycle()
+    val openInBrowser: (() -> Unit)? = notebookSettings.settings.relayUrl?.let { origin ->
+        {
+            EditorWebView.openExternally(
+                screenContext,
+                android.net.Uri.parse(app.penmoss.engine.notes.DeepLinks.relayNoteUrl(origin, noteId)),
+                forceBrowser = true,
+            )
+        }
+    }
     // A hardware keyboard's commands for this note, and the page's dispatcher (T40 P9, A493, A494).
     NoteCommands(
         controller,
@@ -184,6 +195,7 @@ fun NoteRoute(
             pinQuickAccess = note::pin,
             bookmarkHeading = note::startHeadingBookmark,
             copyAgentReference = note.copyAgentReference,
+            openInBrowser = openInBrowser,
             setHomepage = (note::setHomepage).takeIf { homepageOn },
             addNoteComment = {
                 note.openPanel(PanelTab.COMMENTS)
@@ -288,6 +300,7 @@ fun NoteRoute(
                             onTrash = { note.trash(onTrash) },
                             openComments = commentsState.open.takeIf { commentsState.known },
                             onCopyAgentReference = note.copyAgentReference,
+                            onOpenInBrowser = openInBrowser,
                             onSetHomepage = (note::setHomepage).takeIf { homepageOn },
                             // Templates and Note Composer (PEN-363, PEN-373); a new note can merge once made.
                             onInsertTemplate = { note.pickingTemplate = true }.takeIf { note.editable },

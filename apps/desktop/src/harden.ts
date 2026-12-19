@@ -3,8 +3,9 @@ import { BrowserWindow, shell, type WebContents } from 'electron';
 import { windows } from './app-state';
 import { isClipContents } from './clip';
 import { isFrameUrl } from './frames';
-import { isAppUrl, isExternalUrl, openedLink } from './security';
+import { isAppUrl, openedLink } from './security';
 import { noteWindowPath, NoteWindowGate } from './window-registry';
+import { showCapture } from './windows/capture-window';
 import { openInMain } from './windows/main-window';
 import { createNoteWindow } from './windows/note-window';
 
@@ -16,13 +17,16 @@ export function harden(contents: WebContents): void {
     hardenClip(contents);
     return;
   }
-  const outward = (url: string) => {
-    if (isExternalUrl(url)) void shell.openExternal(url);
+  const routeOutward = (url: string) => {
+    const opened = openedLink(url);
+    if (opened?.kind === 'app') openInMain(opened.path);
+    else if (opened?.kind === 'capture') showCapture();
+    else if (opened?.kind === 'browser') void shell.openExternal(url);
   };
   contents.on('will-navigate', (event) => {
     if (isAppUrl(event.url)) return;
     event.preventDefault();
-    outward(event.url);
+    routeOutward(event.url);
   });
   contents.on('will-redirect', (event) => {
     if (!isAppUrl(event.url)) event.preventDefault();
@@ -49,11 +53,9 @@ export function harden(contents: WebContents): void {
       }
       return { action: 'deny' };
     }
-    // A note opened "in a new tab", or a page a note window does not show: the main window.
-    // A web link (Open on GitHub): the default browser.
-    const opened = openedLink(url);
-    if (opened?.kind === 'app') openInMain(opened.path);
-    else if (opened?.kind === 'browser') void shell.openExternal(url);
+    // A note opened "in a new tab", a Penmoss deep/relay link, or a page a note window does not
+    // show: the main window. A web link (Open on GitHub): the default browser.
+    routeOutward(url);
     return { action: 'deny' };
   });
 }

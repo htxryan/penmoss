@@ -366,6 +366,14 @@ interface PenmossApi {
      */
     suspend fun tagNotes(ids: List<String>, tag: String, add: Boolean): List<String> = throw UnsupportedOperationException("tagNotes")
 
+    /** Lists tasks (checklist items and checkbox line symbols) across notes in this notebook (PEN-214). */
+    suspend fun listTasks(status: String = "open", query: String? = null, limit: Int? = null): TaskListReply =
+        throw UnsupportedOperationException("listTasks")
+
+    /** Toggles one task in place in [noteId] without rewriting the rest of the note (PEN-214). */
+    suspend fun toggleTask(noteId: String, index: Int, checked: Boolean? = null, expectedText: String? = null): ToggleTaskReply =
+        throw UnsupportedOperationException("toggleTask")
+
     /** The Undo of a [changeTags] (`POST /api/tags/undo`): the notes and descriptions put back. */
     suspend fun undoTagChange(undo: String): TagChangeReply = throw UnsupportedOperationException("undoTagChange")
 

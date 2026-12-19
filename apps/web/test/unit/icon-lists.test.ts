@@ -54,6 +54,7 @@ describe('the app icon lists', () => {
       ['app.search', 'Search', 'search'],
       ['app.tags', 'Tags', 'hash'],
       ['app.properties', 'Properties', 'properties'],
+      ['app.tasks', 'Tasks', 'checklist'],
       ['journal.today', 'Today', 'today'],
       ['journal.thisWeek', 'This Week', 'week'],
       ['app.graph', 'Graph', 'graph'],

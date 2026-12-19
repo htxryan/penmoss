@@ -60,6 +60,7 @@ import { ConditionRow } from './FilterBuilder';
 import { PropertyCell, TextCell } from './cells';
 import { type BuilderContext, kindOf, saveView, useWindowMenu } from './model';
 import { BasePopover } from './Popover';
+import type { BaseSelection } from './selection';
 import { KeyChip } from '../notes/KeyChip';
 
 const GROUP_HEIGHT = 32;
@@ -81,6 +82,7 @@ export function TableView({
   onSave,
   onCreateOption,
   onEditOptions,
+  selection,
 }: {
   readonly doc: Y.Doc;
   readonly base: BaseDefinition;
@@ -93,6 +95,7 @@ export function TableView({
   readonly onSave: (noteId: string, name: string, value: PropertyValue, type: PropertyType) => void;
   readonly onCreateOption: (name: string, value: string) => void;
   readonly onEditOptions: (name: string) => void;
+  readonly selection?: BaseSelection;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const [scroll, setScroll] = useState({ top: 0, height: 800 });
@@ -116,7 +119,7 @@ export function TableView({
       numeric: property?.type === 'number',
     };
   });
-  const template = columns.map((column) => `${column.width}px`).join(' ');
+  const template = `${selection ? '36px ' : ''}${columns.map((column) => `${column.width}px`).join(' ')}`;
 
   // Every row and group heading in order, each at a fixed height, for rendering a window.
   const items = useMemo(() => {
@@ -404,6 +407,22 @@ export function TableView({
         onKeyDown={onGridKeyDown}
       >
         <div className="bx-row bx-headrow" role="row" style={{ gridTemplateColumns: template }}>
+          {selection ? (
+            <div className="bx-th bx-sel-th" role="columnheader">
+              <input
+                type="checkbox"
+                className="bx-selcheck"
+                aria-label="Select All Rows"
+                data-event="base.bulk.select-all"
+                data-testid="base-select-all"
+                checked={selection.allSelected}
+                ref={(el) => {
+                  if (el) el.indeterminate = selection.someSelected;
+                }}
+                onChange={() => selection.toggleAll()}
+              />
+            </div>
+          ) : null}
           {columns.map((column, index) => {
             const at = sorts.findIndex((sort) => sort.property === column.id);
             const sort = at >= 0 ? sorts[at]! : null;
@@ -583,16 +602,43 @@ export function TableView({
             );
           }
           const { row, at } = item;
+          const isSelected = selection?.selected.has(row.file.id) ?? false;
           return (
             <div
               key={row.id}
               className="bx-row"
               role="row"
               aria-rowindex={at + 2}
+              aria-selected={selection ? isSelected : undefined}
               data-testid="base-row"
               data-note={row.file.id}
+              data-selected={isSelected ? 'true' : undefined}
               style={rowStyle}
+              onClick={(event) => {
+                if (!selection) return;
+                if (!(event.metaKey || event.ctrlKey || event.shiftKey)) return;
+                if ((event.target as HTMLElement).closest('a, button, input, select')) return;
+                event.preventDefault();
+                selection.toggle(row.file.id, event.shiftKey);
+              }}
             >
+              {selection ? (
+                <div className="bx-td bx-sel-td" role="gridcell">
+                  <input
+                    type="checkbox"
+                    className="bx-selcheck"
+                    aria-label={`Select ${titleOf(row.file.id)}`}
+                    data-event="base.bulk.select"
+                    data-testid="base-row-select"
+                    checked={isSelected}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      selection.toggle(row.file.id, event.shiftKey);
+                    }}
+                    onChange={() => undefined}
+                  />
+                </div>
+              ) : null}
               {columns.map((column, index) => (
                 <div
                   key={column.id}
@@ -626,6 +672,7 @@ export function TableView({
             data-testid="base-summaries"
             style={{ gridTemplateColumns: template }}
           >
+            {selection ? <div className="bx-td bx-sel-td" aria-hidden="true" /> : null}
             {summaryCells(result.summaries, true)}
           </div>
         ) : null}

@@ -69,6 +69,7 @@ export function NoteActions({
   tab,
   pinned = false,
   fullWidth,
+  canOpenInBrowser = false,
   variant = 'sheet',
 }: {
   readonly source: boolean;
@@ -78,6 +79,8 @@ export function NoteActions({
   readonly pinned?: boolean;
   /** Whether notes show full width; the bar's ⋯ has Full Width, as the bar may (A1134). */
   readonly fullWidth?: boolean;
+  /** Whether the notebook has a Relay URL configured for Open in Browser (PEN-354). */
+  readonly canOpenInBrowser?: boolean;
   /** `sheet`: the phone's app bar; `bar`: the note's top bar. */
   readonly variant?: 'sheet' | 'bar';
 }) {
@@ -195,6 +198,14 @@ export function NoteActions({
         label="Open in New Window"
         testId={bar ? 'open-in-window' : undefined}
       />
+      {canOpenInBrowser ? (
+        <Item
+          command="note.openInBrowser"
+          icon="globe"
+          label="Open in Browser"
+          testId={bar ? 'open-in-browser' : undefined}
+        />
+      ) : null}
       <Item command="note.move" icon="folder" label="Move to Folder…" />
       {/* PEN-363, PEN-373: a template at the caret, and Note Composer. */}
       <Item command="note.insertTemplate" icon="file" label="Insert Template…" />
