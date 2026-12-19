@@ -77,9 +77,11 @@ class AndroidCommandsTest {
         info = { ran += "info" },
         localGraph = { ran += "local graph" },
         comments = { ran += "comments" },
+        setHomepage = { ran += "set homepage" },
         pinQuickAccess = { ran += "pin" },
         copyAgentReference = { ran += "agent reference" },
         addNoteComment = { ran += "note comment" },
+        openInBrowser = { ran += "open in browser" },
     )
 
     private val nav = FromEditor.PeriodicNavData(
@@ -170,6 +172,7 @@ class AndroidCommandsTest {
             "app.graph" to "graph",
             // Home's Tags, from anywhere (A1677).
             "app.tags" to "open:tags",
+            "app.tasks" to "open:tasks",
             "note.copyMarkdown" to "copy markdown",
             "note.copyRich" to "copy rich",
             "note.toggleSource" to "source",
@@ -178,6 +181,7 @@ class AndroidCommandsTest {
             "note.comments" to "comments",
             "note.copyAgentReference" to "agent reference",
             "note.addNoteComment" to "note comment",
+            "note.openInBrowser" to "open in browser",
             "note.delete" to "trash",
             "note.move" to "move",
             "note.history" to "history",

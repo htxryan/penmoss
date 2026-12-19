@@ -254,6 +254,9 @@ export const NAME_PROP_SPECS: Readonly<Record<string, Readonly<Record<string, Pr
     fullWidth: BOOL,
     themeMode: enumOf(THEME_MODES),
     tabs: COUNT,
+    // PEN-368: how many panes the main window shows, and how many of them stack their tabs.
+    panes: COUNT,
+    stacked: COUNT,
   },
   // PEN-177: session detail. `note` and `folder` are refs (a keyed hash of the real id), added
   // where the key is (the Mac's main process, Android's Kotlin); `folder` is absent at the top level.

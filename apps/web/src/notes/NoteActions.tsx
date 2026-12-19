@@ -23,6 +23,8 @@ function Item({
 }) {
   const commands = useCommands();
   const keys = useKeys(command);
+  // A feature whose plugin is off has no item (Set as Homepage, PEN-389).
+  if (!commands.definitions.has(command)) return null;
   return (
     <button
       type="button"
@@ -47,7 +49,7 @@ function Item({
 }
 
 /** What the note's side panel shows (T51, A936), or null while it is closed. */
-export type NotePanelTab = 'info' | 'backlinks' | 'comments' | 'history' | 'graph';
+export type NotePanelTab = 'info' | 'backlinks' | 'footnotes' | 'comments' | 'history' | 'graph';
 
 /** A side panel's tab: a note's, or a plugin's panel on a plugin item (PEN-296 T3). */
 export type SidePanelTab = NotePanelTab | `panel:${string}`;
@@ -67,6 +69,7 @@ export function NoteActions({
   tab,
   pinned = false,
   fullWidth,
+  canOpenInBrowser = false,
   variant = 'sheet',
 }: {
   readonly source: boolean;
@@ -76,6 +79,8 @@ export function NoteActions({
   readonly pinned?: boolean;
   /** Whether notes show full width; the bar's ⋯ has Full Width, as the bar may (A1134). */
   readonly fullWidth?: boolean;
+  /** Whether the notebook has a Relay URL configured for Open in Browser (PEN-354). */
+  readonly canOpenInBrowser?: boolean;
   /** `sheet`: the phone's app bar; `bar`: the note's top bar. */
   readonly variant?: 'sheet' | 'bar';
 }) {
@@ -105,6 +110,13 @@ export function NoteActions({
             icon="link"
             label="Backlinks"
             checked={tab === 'backlinks'}
+          />
+          {/* PEN-362: the note's footnotes, in number order. */}
+          <Item
+            command="note.footnotesPanel"
+            icon="footnote"
+            label="Footnotes"
+            checked={tab === 'footnotes'}
           />
           {/* T48: the note's comment threads, a tab of the side panel (T51). */}
           <Item
@@ -156,6 +168,12 @@ export function NoteActions({
         testId={bar ? 'copy-agent-reference-menu' : undefined}
       />
       <div className="menu-sep" role="separator" />
+      {/* PEN-360, PEN-361: finding in the note and how much of it shows, as Android's ⋮. */}
+      <Item command="note.find" icon="search" label="Find in Note" />
+      <Item command="note.findReplace" icon="refresh" label="Find and Replace" />
+      <Item command="editor.foldAll" icon="chevsTogether" label="Fold All" />
+      <Item command="editor.unfoldAll" icon="chevsApart" label="Unfold All" />
+      <div className="menu-sep" role="separator" />
       <Item
         command="note.pinQuickAccess"
         icon="pin"
@@ -163,12 +181,36 @@ export function NoteActions({
         testId={bar ? 'pin-quick-access' : undefined}
       />
       <Item
+        command="note.bookmarkHeading"
+        icon="heading"
+        label="Add Heading to Quick Access"
+        testId={bar ? 'bookmark-heading' : undefined}
+      />
+      <Item
+        command="note.setHomepage"
+        icon="home"
+        label="Set as Homepage"
+        testId={bar ? 'set-homepage' : undefined}
+      />
+      <Item
         command="note.openInNewWindow"
         icon="windowNew"
         label="Open in New Window"
         testId={bar ? 'open-in-window' : undefined}
       />
+      {canOpenInBrowser ? (
+        <Item
+          command="note.openInBrowser"
+          icon="globe"
+          label="Open in Browser"
+          testId={bar ? 'open-in-browser' : undefined}
+        />
+      ) : null}
       <Item command="note.move" icon="folder" label="Move to Folder…" />
+      {/* PEN-363, PEN-373: a template at the caret, and Note Composer. */}
+      <Item command="note.insertTemplate" icon="file" label="Insert Template…" />
+      <Item command="note.extract" icon="page" label="Extract to New Note…" />
+      <Item command="note.merge" icon="branch" label="Merge into Note…" />
       <Item
         command="note.delete"
         icon="trash"

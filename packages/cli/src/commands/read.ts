@@ -30,10 +30,11 @@ export const search: Command = {
   onNotebook: 'read',
   summary: 'Search notes by their words and their meaning',
   usage: [
-    'search <query…> [--mode hybrid|full-text|semantic] [--tag <tag>] [--folder <folder>] [--after <date>] [--before <date>] [--limit <n>]',
+    'search <query…> [--mode hybrid|full-text|semantic] [--tag <tag>] [--folder <folder>] [--after <date>] [--before <date>] [--match-case] [--limit <n>]',
   ],
   description: [
     'Searches the notes on this machine. hybrid (the default) finds notes by their words and by their meaning: notes about what you mean, in other words. full-text matches words only ("a phrase", prefix*, -excluded and title:word), and semantic by meaning alone.',
+    'Operators narrow the search: path:Projects, file:plan, tag:garden, line:(a b), block:(…), section:(…), task:(…), task-todo:, task-done:, [status] or [status:done], /regex/, and -operator to leave out. Operators alone (no words) list every note they pass.',
     'Semantic search needs its model on this Mac (penmoss models fetch, or the app’s Settings → Semantic Search). Without it hybrid is words only and says so, and semantic is refused (exit 7). While notes are still being indexed, results say how many notes meaning covers so far.',
     'Each result shows the note id, title, when it was last updated, its tags, its description when it has one, and a snippet with the matches.',
   ],
@@ -69,6 +70,11 @@ export const search: Command = {
       description: 'Only notes edited before this date or time',
     },
     {
+      name: 'match-case',
+      type: 'boolean',
+      description: 'Match words and operator terms as cased',
+    },
+    {
       name: 'limit',
       type: 'integer',
       value: 'n',
@@ -79,6 +85,7 @@ export const search: Command = {
     'penmoss search proxmox upgrade',
     'penmoss search "garden plan" --mode full-text --json',
     'penmoss search how do I keep the servers running in a blackout --mode semantic',
+    'penmoss search path:Projects task-todo:review',
   ],
   async run(context) {
     const query = context.positionals.join(' ').trim();
@@ -101,6 +108,7 @@ export const search: Command = {
         folderId: folder ?? null,
         after: after ?? null,
         before: before ?? null,
+        ...(context.bool('match-case') ? { matchCase: true } : {}),
       }),
     );
     if (found.notice && !context.json) context.note(found.notice);
@@ -195,7 +203,7 @@ export const cat: Command = {
 
 // --- ls ---
 
-const NOTE_ROW = (
+export const NOTE_ROW = (
   id: string,
   title: string | null,
   updatedAt: number | null,
@@ -209,11 +217,11 @@ const NOTE_ROW = (
 export const ls: Command = {
   name: 'ls',
   onNotebook: 'read',
-  summary: 'List a folder, recent notes or tags',
-  usage: ['ls [<folder>]', 'ls --recent [--limit <n>]', 'ls --tags', 'ls --tag <tag>'],
+  summary: 'List a folder or recent notes',
+  usage: ['ls [<folder>]', 'ls --recent [--limit <n>]'],
   description: [
     'Lists a folder’s subfolders and notes in app order: the top level, or a folder by its path from the top (Projects/Garden, ignoring case) or its id.',
-    '--recent lists the most recently edited notes; --tags every tag with its note count; --tag the notes with a tag (nested tags included). A note with a description shows it under its title.',
+    '--recent lists the most recently edited notes. A note with a description shows it under its title. Tags are listed with penmoss tag ls.',
   ],
   flags: [
     { name: 'recent', type: 'boolean', description: 'The most recently edited notes' },
@@ -223,18 +231,9 @@ export const ls: Command = {
       value: 'n',
       description: `With --recent: at most this many (default 20, up to ${MAX_RECENT})`,
     },
-    { name: 'tags', type: 'boolean', description: 'Every tag with its note count' },
-    { name: 'tag', type: 'string', value: 'tag', description: 'The notes with this tag' },
   ],
-  examples: [
-    'penmoss ls',
-    'penmoss ls Journal/2026',
-    'penmoss ls --recent --limit 5',
-    'penmoss ls --tag homelab',
-  ],
+  examples: ['penmoss ls', 'penmoss ls Journal/2026', 'penmoss ls --recent --limit 5'],
   async run(context) {
-    const modes = ['recent', 'tags', 'tag'].filter((flag) => context.flags[flag] !== undefined);
-    if (modes.length > 1) throw new UsageError('use one of --recent, --tags and --tag');
     if (context.number('limit') !== undefined && !context.bool('recent')) {
       throw new UsageError('--limit goes with --recent');
     }
@@ -263,36 +262,6 @@ export const ls: Command = {
           notes.map((note) =>
             NOTE_ROW(note.id, note.title, note.updatedAt, color, note.description, note.key),
           ),
-      );
-      return;
-    }
-    if (context.bool('tags')) {
-      context.args([]);
-      const { tags } = await context.read((notebook) => notebook.tags());
-      context.emit({ tags }, () =>
-        tags.length > 0
-          ? tags.map((tag) => `#${tag.name}  ${dim(String(tag.notes), color)}`)
-          : 'No tags yet.',
-      );
-      return;
-    }
-    const tag = context.string('tag');
-    if (tag !== undefined) {
-      context.args([]);
-      const listed = await context.read((notebook) => notebook.tagged(tag.replace(/^#/, '')));
-      context.emit(
-        {
-          tag: listed.tag,
-          notes: listed.notes.map((note) => ({
-            id: note.id,
-            title: note.title,
-            updatedAt: iso(note.updatedAt),
-          })),
-        },
-        () =>
-          listed.notes.length > 0
-            ? listed.notes.map((note) => NOTE_ROW(note.id, note.title, note.updatedAt, color))
-            : `No notes tagged #${listed.tag}.`,
       );
       return;
     }

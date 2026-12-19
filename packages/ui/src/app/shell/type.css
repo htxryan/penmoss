@@ -141,6 +141,11 @@
   --pm-note-symbol-gutter-gap: 0.15em;
   /* An agent's name on its edit. */
   --pm-note-agent-label-size: 0.7em;
+  /* Footnotes (PEN-362): a reference's raised number, and a definition under the text. */
+  --pm-note-footnote-ref-size: 0.75em;
+  --pm-note-footnote-size: 0.9em;
+  /* The faint %% around a hidden comment (PEN-366). */
+  --pm-note-comment-marker-size: 0.8em;
   /* Appearance's preview of a note, a little under the note's own sizes. */
   --pm-note-preview-title-size: calc(var(--pm-note-size, 16px) * 1.15);
   --pm-note-preview-text-size: calc(var(--pm-note-size, 16px) * 0.875);

@@ -64,15 +64,21 @@ interface Known {
   readonly files: ReadonlyMap<string, ReadonlyMap<string, Uint8Array>>;
 }
 
-/** The block types of the plugins the app says are on, through the web's own rules. */
-function known(entries: readonly BlockPluginEntry[]): Known {
+/** The plugins the app says are on here, through the web's own rules, and notebook ones' files. */
+export function registryOf(entries: readonly BlockPluginEntry[]): {
+  readonly registry: PluginRegistry;
+  readonly files: ReadonlyMap<string, ReadonlyMap<string, Uint8Array>>;
+} {
   const ids = new Set(entries.map((entry) => entry.pluginId));
   const shipped = SHIPPED.filter((manifest) => ids.has(manifest.id));
   const files = new Map<string, ReadonlyMap<string, Uint8Array>>();
   const sources: { folder: string; manifest: string | null }[] = [];
   const states: Record<string, PluginStates[string]> = {};
+  // Each of Penmoss's own that the app says is on, as it allowed (every plugin starts off, A1953).
   for (const manifest of SHIPPED) {
-    if (!ids.has(manifest.id)) states[manifest.id] = { on: false, permissions: [], network: [] };
+    states[manifest.id] = ids.has(manifest.id)
+      ? { on: true, permissions: manifest.permissions, network: manifest.network }
+      : { on: false, permissions: [], network: [] };
   }
   for (const entry of entries) {
     if (entry.files === null) continue;
@@ -95,7 +101,13 @@ function known(entries: readonly BlockPluginEntry[]): Known {
       network: parsed.manifest.network,
     };
   }
-  return { types: blockTypes(new PluginRegistry(shipped, sources, states)), files };
+  return { registry: new PluginRegistry(shipped, sources, states), files };
+}
+
+/** The block types of the plugins the app says are on, through the web's own rules. */
+function known(entries: readonly BlockPluginEntry[]): Known {
+  const { registry, files } = registryOf(entries);
+  return { types: blockTypes(registry), files };
 }
 
 export function androidBlocks(hooks: BlockHooks): AndroidBlocks {

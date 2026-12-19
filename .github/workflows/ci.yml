@@ -66,6 +66,7 @@ jobs:
       site: ${{ steps.changes.outputs.site }}
       browser: ${{ steps.changes.outputs.browser }}
       extension: ${{ steps.changes.outputs.extension }}
+      dashboard: ${{ steps.changes.outputs.dashboard }}
       ships: ${{ steps.changes.outputs.ships }}
     steps:
       # Only the classifier, .github/scripts/changed-parts.sh (A1349): the file list itself
@@ -125,10 +126,11 @@ jobs:
             echo "site=$site"
             echo "browser=$browser"
             echo "extension=$extension"
+            echo "dashboard=$dashboard"
             echo "ships=$ships"
           } >> "$GITHUB_OUTPUT"
           {
-            echo "Changed parts (A1095): check=$check web=$web android=$android desktop=$desktop site=$site browser=$browser extension=$extension ships=$ships (all=$all)"
+            echo "Changed parts (A1095): check=$check web=$web android=$android desktop=$desktop site=$site browser=$browser extension=$extension dashboard=$dashboard ships=$ships (all=$all)"
             [ -s "$files" ] && { echo; echo '```'; head -50 "$files"; echo '```'; }
           } >> "$GITHUB_STEP_SUMMARY" || true
 
@@ -193,6 +195,22 @@ jobs:
         if: matrix.part == 'types and tooling'
         run: task relay:template -- "$RUNNER_TEMP/relay-template"
 
+      # The relay Worker's size, from the template just built: index.js, the whole Worker
+      # (PEN-402). Kept as perf-relay.json beside the budgets' perf.json.
+      - name: The relay Worker's size
+        if: matrix.part == 'types and tooling'
+        run: |
+          node scripts/perf.mjs collect /dev/null --sizes "relay=$RUNNER_TEMP/relay-template" > perf-relay.json
+          node scripts/perf.mjs summary perf-relay.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep perf-relay.json
+        if: matrix.part == 'types and tooling'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: perf-relay
+          path: perf-relay.json
+          retention-days: 90
+
   check:
     name: Check
     # The check by the name ruleset "main: CI checks" requires (A1181): it passes only when every
@@ -236,11 +254,12 @@ jobs:
 
   browser-app:
     name: Browser app (the relay's /app, headless Chromium)
-    if: needs.pick.outputs.browser == 'true' || needs.pick.outputs.extension == 'true'
+    if: needs.pick.outputs.browser == 'true' || needs.pick.outputs.extension == 'true' || needs.pick.outputs.dashboard == 'true'
     # A1718: the browser app end to end. The relay under `wrangler dev`, set up and signed in
     # through a fake GitHub holding one notebook, serves the web app at /app; every screen passes
     # the UI audit at a phone's size and a laptop's. Also builds and tests the browser extension
-    # (PEN-254, A1900) under the same required check. Required on main (A1723).
+    # (PEN-254, A1900) and runs the usage dashboard's suite (PEN-137), which no job ran until
+    # PEN-402, under the same required check. Required on main (A1723).
     needs: pick
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -251,19 +270,21 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: The browser app and extension, end to end
+      - name: The browser app, the extension and the dashboard, end to end
         uses: ./.github/actions/browser-suite
         with:
           package: '@penmoss/relay'
           run: |
             if [ "${{ needs.pick.outputs.browser }}" = "true" ]; then task relay:e2e:run; fi
             if [ "${{ needs.pick.outputs.extension }}" = "true" ]; then task extension:e2e:run; fi
+            if [ "${{ needs.pick.outputs.dashboard }}" = "true" ]; then task dashboard:e2e; fi
           install-minutes: '10'
           run-minutes: '20'
           report-name: browser-app-test-results
           report-path: |
             apps/relay/test-results/
             apps/extension/test-results/
+            apps/telemetry-dashboard/test-results/
 
       - name: Upload extension packages
         if: success() && needs.pick.outputs.extension == 'true'
@@ -363,11 +384,35 @@ jobs:
       # chromium project leaves the budgets out.
       - name: The performance budgets
         uses: ./.github/actions/browser-suite
+        env:
+          # Each budget's number, one JSON object a line (scripts/budget.mjs, PEN-402).
+          PENMOSS_PERF_OUT: ${{ runner.temp }}/perf.jsonl
         with:
           run: task budgets:run && pnpm --filter @penmoss/web exec playwright test --project=timed --grep @budget
           run-minutes: '25'
           report-name: budgets-playwright-report
           report-path: apps/web/playwright-report/
+
+      # Every number, passed or not, as perf.json (kept 90 days) and a table on the run's page:
+      # what `scripts/perf.mjs compare` holds a branch against (PEN-402). The web app's bundle
+      # sizes come from the production build the timed project served.
+      - name: The budgets' numbers, and the web app's bundle sizes
+        if: always()
+        env:
+          OUT: ${{ runner.temp }}/perf.jsonl
+        run: |
+          touch "$OUT"
+          dist="$(find apps/web/dist -maxdepth 1 -name 'e2e-*' -type d 2>/dev/null | head -1)"
+          node scripts/perf.mjs collect "$OUT" ${dist:+--sizes "web=$dist"} > perf.json
+          node scripts/perf.mjs summary perf.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep perf.json
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: perf
+          path: perf.json
+          retention-days: 90
 
   desktop-shard:
     name: Mac app (Electron under xvfb, shard ${{ matrix.shard }} of 3)
@@ -434,9 +479,32 @@ jobs:
       - name: Mac app tests, this shard
         env:
           SHARD: ${{ matrix.shard }}
+          # The cold start's budget, among them (scripts/budget.mjs, PEN-402).
+          PENMOSS_PERF_OUT: ${{ runner.temp }}/perf.jsonl
         run: |
           export PENMOSS_TEST_MODELS="$HOME/.cache/penmoss-ci/models"
           task desktop:test -- --shard="$SHARD/3"
+
+      # The budgets this shard measured (the cold start's), beside the budgets job's perf.json.
+      - name: This shard's budgets
+        if: always()
+        env:
+          OUT: ${{ runner.temp }}/perf.jsonl
+          SHARD: ${{ matrix.shard }}
+        run: |
+          if [ -s "$OUT" ]; then
+            node scripts/perf.mjs collect "$OUT" > "perf-desktop-$SHARD.json"
+            node scripts/perf.mjs summary "perf-desktop-$SHARD.json" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Keep this shard's budgets
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: perf-desktop-${{ matrix.shard }}
+          path: perf-desktop-${{ matrix.shard }}.json
+          if-no-files-found: ignore
+          retention-days: 90
 
       - name: Upload this shard's Electron Playwright report
         if: failure()
@@ -510,7 +578,34 @@ jobs:
       # Alone in one fork, so other forks never skew them (A1539).
       - name: Android budgets
         if: matrix.part == 'budgets'
+        env:
+          # Each budget's number, one JSON object a line (Budget.kt, PEN-402).
+          PENMOSS_PERF_OUT: ${{ runner.temp }}/perf.jsonl
         run: task android:budgets
+
+      # Every number, passed or not, as perf-android.json (kept 90 days) and a table on the run's
+      # page, beside the budgets job's perf.json (PEN-402), with the sizes of the editor page the
+      # APK holds and of the git runner the cross-engine tests start, both built for the budgets.
+      - name: The Android budgets' numbers
+        if: always() && matrix.part == 'budgets'
+        env:
+          OUT: ${{ runner.temp }}/perf.jsonl
+        run: |
+          touch "$OUT"
+          sizes=()
+          if [ -d apps/android/app/src/main/assets/editor ]; then sizes+=(--sizes android-editor=apps/android/app/src/main/assets/editor); fi
+          if [ -d apps/android/build/git-runner ]; then sizes+=(--sizes git-runner=apps/android/build/git-runner); fi
+          node scripts/perf.mjs collect "$OUT" "${sizes[@]}" > perf-android.json
+          node scripts/perf.mjs summary perf-android.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep perf-android.json
+        if: always() && matrix.part == 'budgets'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: perf-android
+          path: perf-android.json
+          if-no-files-found: ignore
+          retention-days: 90
 
       - name: Upload the debug APK
         if: matrix.part != 'budgets'
@@ -631,6 +726,16 @@ jobs:
           PENMOSS_EMULATOR_SHARD: ${{ matrix.shard }}/6
           PENMOSS_EMULATOR_BUILD: '1'
         run: bash .github/scripts/android-emulator.sh test
+
+      # The launch budget's `[budget]` line from the device's log (LaunchBudgetInstrumentedTest),
+      # on the run's page with the other budgets (PEN-402). Only the shard that ran it has one.
+      - name: This shard's budgets
+        if: always()
+        run: |
+          lines="$(grep -rhoE '\[budget\] .*' apps/android/app/build/outputs/androidTest-results/connected/ 2>/dev/null | sort -u || true)"
+          if [ -n "$lines" ]; then
+            { echo '### Android launch budget'; echo; echo '```'; echo "$lines"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Upload the instrumented test reports and the emulator's log
         if: failure()

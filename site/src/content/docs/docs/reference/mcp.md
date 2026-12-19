@@ -5,7 +5,7 @@ description: The tools Penmoss's local MCP server gives an agent, with their arg
 
 `penmoss mcp` is a stdio MCP server for every notebook on your Mac with an agent copy; `penmoss mcp --notebook <name>` serves one. To connect an agent, see [Connect an agent](/docs/agents/connect/). Your [relay](/docs/agents/claude-ai/) offers the same tools to Claude on the web.
 
-- **52 tools**, and more for each [plugin](#plugins) that's on. No prompts. Required arguments are marked \*.
+- **54 tools**, and more for each [plugin](#plugins) that's on. No prompts. Required arguments are marked \*.
 - **MCP versions** 2024-11-05 to 2025-11-25.
 
 ## More than one notebook
@@ -13,7 +13,7 @@ description: The tools Penmoss's local MCP server gives an agent, with their arg
 Without `--notebook`, the server reaches every notebook at once, and each tool also takes `notebook`: the notebook's name as Penmoss shows it, or the 4 characters its short ids start with.
 
 - **A note or folder id finds its notebook.** Tools that take an `id` or a folder id need no `notebook`. A `notebook` that doesn't match the id is refused.
-- **Searches and lists cover every notebook.** `search_notes`, `list_recent`, `list_folder`, `list_tags`, `describe_tags`, `list_bases`, `list_key_conflicts`, `list_comment_threads` and `get_settings` give results from every notebook, and each result names its `notebook`. Pass `notebook` to look in one. A notebook that stays busy syncing for 5 seconds is left out and listed under `skipped`.
+- **Searches and lists cover every notebook.** `search_notes`, `list_recent`, `list_folder`, `list_tags`, `describe_tags`, `list_tasks`, `list_bases`, `list_key_conflicts`, `list_comment_threads` and `get_settings` give results from every notebook, and each result names its `notebook`. Pass `notebook` to look in one. A notebook that stays busy syncing for 5 seconds is left out and listed under `skipped`.
 - **A new note, folder or daily note needs `notebook`** when there's more than one: `create_note`, `create_folder` and `create_base` without a `folderId`, `get_daily_note`, `set_settings`, `rename_tag`, `delete_tag`, and `set_folder_sort` for the top level. Without it, the server says which notebooks there are.
 - **Moving or copying into another notebook.** `move_note`, `copy_note`, `move_folder` and `copy_folder` also take `toNotebook`, or a folder id of the other notebook. There it's a new note or folder with new ids, its pictures and files copied, and a move puts the original in Trash.
 - **Semantic search covers every notebook** when it's on in Settings → Semantic Search; `coverage` says how far each notebook's index has got.
@@ -50,6 +50,9 @@ Meaning needs the model on this Mac, and **Settings → Semantic Search** on whe
 | `get_backlinks`      | The notes that link to this one, and those that mention it                                                                                                             | `id`\*                                                                                       |
 | `list_recent`        | Notes, newest first, with daily and weekly notes marked                                                                                                                | `limit` (1 to 100, 20 by default)                                                            |
 | `list_key_conflicts` | Duplicate note keys across live notes, with each colliding note's id and title                                                                                         |                                                                                              |
+| `list_templates`     | The notebook's [templates](/docs/templates/) and the questions each asks                                                                                               |                                                                                              |
+| `random_note`        | A note picked at random                                                                                                                                                | `folderId`, `tag`                                                                            |
+| `list_tasks`         | Checklist items and checkbox symbols across live notes, grouped by note recency                                                                                        | `status` (`open`, `completed` or `all`), `folderId`, `query`, `limit`                        |
 | `get_daily_note`     | Today's note (or a date's, or the week's), made from the template if needed                                                                                            | `date`, `period` (`daily` or `weekly`)                                                       |
 
 ### Note descriptions
@@ -70,10 +73,11 @@ Meaning needs the model on this Mac, and **Settings → Semantic Search** on whe
 
 | Tool             | What it does                                                                                                                                    | Arguments                                                                                     |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `create_note`    | Makes a note. The same call within 10 minutes returns the same note                                                                             | `title`, `markdown`, `tags`, `properties`, `folderId`, `key`, `idempotencyKey`                |
+| `create_note`    | Makes a note, from a template with `template` (`answers` fills its questions). The same call within 10 minutes returns the same note            | `title`, `markdown`, `tags`, `properties`, `folderId`, `template`, `key`, `idempotencyKey`    |
 | `append_to_note` | Adds markdown at the end, or at the end of a section                                                                                            | `id`\*, `markdown`\*, `heading`, `baseVersion`                                                |
 | `update_section` | Replaces, or adds to, the section under a heading                                                                                               | `id`\*, `heading`\*, `markdown`\*, `baseVersion`\*, `mode` (`replace`, `prepend` or `append`) |
 | `replace_text`   | Finds and replaces text; with no `scope`, markdown such as `[[links]]` in `find` matches too                                                    | `id`\*, `find`\*, `replace`\*, `baseVersion`, `all`, `scope` (`text` or `markdown`)           |
+| `toggle_task`    | Toggles a checklist item or checkbox symbol in place without rewriting surrounding text                                                         | `id`\*, `index`\*, `checked`, `expectedText`                                                  |
 | `set_properties` | Changes the title, the tags, the description or the note's properties (`null` removes one); a Select value that isn't an option yet becomes one | `id`\*, `title`, `tags`, `description`, `properties`, `baseVersion`                           |
 | `set_note_key`   | Sets, clears (`null`), or reassigns (`reassign: true`) a note's key                                                                             | `id`\*, `key`, `reassign`                                                                     |
 | `tag_note`       | Adds and removes tags                                                                                                                           | `id`\*, `add`, `remove`, `baseVersion`                                                        |
@@ -82,6 +86,7 @@ Meaning needs the model on this Mac, and **Settings → Semantic Search** on whe
 | `move_note`      | Moves a note to a folder, or the top level (`null`)                                                                                             | `id`\*, `folderId`\*                                                                          |
 | `copy_note`      | Copies a note to a folder, or the top level, under a new id                                                                                     | `id`\*, `folderId`, `tags` (`false` leaves its tags behind)                                   |
 | `duplicate_note` | Copies a note just after itself, titled "(copy)"                                                                                                | `id`\*                                                                                        |
+| `merge_notes`    | Merges a note into another, relinks it and puts it in Trash                                                                                     | `id`\*, `into`\*, `place` (`end` or `start`)                                                  |
 | `trash_note`     | Moves a note to Trash                                                                                                                           | `id`\*                                                                                        |
 | `restore_note`   | Takes a note out of Trash                                                                                                                       | `id`\*                                                                                        |
 | `attach_file`    | Adds a file of at most 50 MB, sent as base64                                                                                                    | `id`\*, `name`\*, `data`\*, `alt`, `heading`                                                  |
@@ -118,12 +123,15 @@ Meaning needs the model on this Mac, and **Settings → Semantic Search** on whe
 
 ## Settings
 
-| Tool                  | What it does                                                                                                                                                                              | Arguments                                |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| `get_settings`        | The notebook's `timeZone`, `template.daily` and `template.weekly`                                                                                                                         |                                          |
-| `set_settings`        | Changes them                                                                                                                                                                              | `set`\*, `base`                          |
-| `get_property_schema` | Each property's type for the whole notebook, and each Select's and Multi-select's options with how many notes have each                                                                   |                                          |
-| `set_property_schema` | Sets a property's type (`null` for none). `options` replaces a Select's or Multi-select's options; one left out is cleared from its notes, and `renames` (old to new) renames one in them | `name`\*, `type`\*, `options`, `renames` |
+| Tool                  | What it does                                                                                                                                                                               | Arguments                                |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
+| `get_settings`        | The notebook's `timeZone`, `template.daily` and `template.weekly`                                                                                                                          |                                          |
+| `set_settings`        | Changes them                                                                                                                                                                               | `set`\*, `base`                          |
+| `get_property_schema` | Each property's type for the whole notebook, and each Select's and Multi-select's options with how many notes have each                                                                    |                                          |
+| `list_properties`     | Every property, with its type, how many notes have it and a Select's options                                                                                                               |                                          |
+| `rename_property`     | Renames a property in every note, Trash too, and in every base that uses it; where a note has both names, equal values and lists merge and a different value keeps the new name's (`kept`) | `from`\*, `to`\*                         |
+| `delete_property`     | Removes a property and its value from every note, Trash too                                                                                                                                | `name`\*                                 |
+| `set_property_schema` | Sets a property's type (`null` for none). `options` replaces a Select's or Multi-select's options; one left out is cleared from its notes, and `renames` (old to new) renames one in them  | `name`\*, `type`\*, `options`, `renames` |
 
 ## Bases
 

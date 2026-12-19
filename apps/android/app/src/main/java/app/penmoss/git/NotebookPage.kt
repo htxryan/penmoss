@@ -208,6 +208,55 @@ private fun NotebookAiRow(id: String, name: String, actions: GitNotebooksActions
 }
 
 @Composable
+private fun NotebookRelayRow(id: String, actions: GitNotebooksActions) {
+    val saved = remember(id) { actions.relayUrl(id).orEmpty() }
+    var draft by rememberSaveable(id) { mutableStateOf(saved) }
+    var error by remember(id) { mutableStateOf<String?>(null) }
+    ListItem(
+        headlineContent = { Text("Relay URL") },
+        supportingContent = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = {
+                        draft = it
+                        error = null
+                    },
+                    placeholder = { Text("https://app.penmoss.app") },
+                    singleLine = true,
+                    isError = error != null,
+                    supportingText = error?.let { msg -> { Text(msg) } },
+                    modifier = Modifier.fillMaxWidth().testTag("gitRelayUrl-$id"),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilledTonalButton(
+                        onClick = trackedClick("settings.git-notebooks.relay-url") {
+                            val trimmed = draft.trim()
+                            if (trimmed.isEmpty()) {
+                                actions.onRelayUrl(id, null)
+                                draft = ""
+                                error = null
+                            } else {
+                                val normalized = app.penmoss.engine.notes.DeepLinks.normalizeRelayUrl(trimmed)
+                                if (normalized == null) {
+                                    error = "Enter an https:// relay address, such as https://app.penmoss.app."
+                                } else {
+                                    actions.onRelayUrl(id, normalized)
+                                    draft = normalized
+                                    error = null
+                                }
+                            }
+                        },
+                        modifier = Modifier.testTag("gitRelayUrlSave-$id"),
+                    ) { Text("Save") }
+                }
+            }
+        },
+        modifier = Modifier.testTag("gitRelay-$id"),
+    )
+}
+
+@Composable
 private fun OverviewTab(row: GitRow, ui: GitNotebooksUi, actions: GitNotebooksActions, notes: Int?, onRemove: () -> Unit) {
     val view = row.view
     val id = view.localId
@@ -229,6 +278,7 @@ private fun OverviewTab(row: GitRow, ui: GitNotebooksUi, actions: GitNotebooksAc
         supportingContent = { Text(noteCountWords(notes), Modifier.testTag("gitNoteCount-$id")) },
     )
     NotebookAiRow(id, view.name, actions)
+    NotebookRelayRow(id, actions)
     if (ui.rows.size > 1) {
         ListItem(
             headlineContent = { Text("Settings") },
@@ -391,6 +441,15 @@ private fun GitTab(row: GitRow, ui: GitNotebooksUi, actions: GitNotebooksActions
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
         )
+        // Without its own, a notebook on GitHub commits as the account's no-reply address (PEN-399).
+        val github = view.github
+        if (view.author == null && github != null) {
+            Text(
+                "Commits as ${github.name} <${github.email}>, your GitHub account’s no-reply address.",
+                Modifier.testTag("gitAuthorNow-$id"),
+                style = MaterialTheme.roles.body,
+            )
+        }
         if (authorName != view.author?.name.orEmpty() || authorEmail != view.author?.email.orEmpty()) {
             TextButton(onClick = trackedClick("settings.git-notebooks.author.save") { actions.onAuthor(id, authorName, authorEmail) }, Modifier.testTag("gitAuthorSave-$id")) {
                 Text("Save the Commit Name and Email")

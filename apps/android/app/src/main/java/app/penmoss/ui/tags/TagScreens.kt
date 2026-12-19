@@ -153,7 +153,12 @@ fun TagsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
-                                Text("#${node.name}", style = MaterialTheme.roles.rowLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                // The tag's own icon in place of its # (PEN-371), as the Mac's Tags page.
+                                val tagIcon = app.penmoss.ui.common.LocalItemIcons.current.of("tag", node.tag)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (tagIcon != null) app.penmoss.ui.common.ItemIconView(tagIcon, Modifier.padding(end = 6.dp), size = 18.dp)
+                                    Text(if (tagIcon != null) node.name else "#${node.name}", style = MaterialTheme.roles.rowLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                                 if (busy) {
                                     Text("Generating…", Modifier.testTag("tagGenerating-${node.tag}"), style = MaterialTheme.roles.help, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 } else if (description != null) {

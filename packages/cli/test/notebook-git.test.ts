@@ -379,6 +379,56 @@ describe('penmoss notebook over system git', () => {
     expect(sync.stderr).toContain('penmoss notebook set nb --author-email <that address>');
   });
 
+  it('commits as the GitHub account’s no-reply address, and moves a private email to it on GH007 (PEN-399)', async () => {
+    const remote = bare('pen399');
+    writeFileSync(
+      join(remote, 'hooks', 'pre-receive'),
+      '#!/bin/sh\nwhile read old new ref; do\n  if git log --format=%ae "$new" | grep -q "^ryan@private.invalid$"; then echo "error: GH007: Your push would publish a private email address." >&2; exit 1; fi\ndone\n',
+      { mode: 0o755 },
+    );
+    const global = join(root.path, 'gitconfig-399');
+    writeFileSync(
+      global,
+      `[user]\n\tname = Ryan\n\temail = ryan@private.invalid\n[url "file://${remote}"]\n\tinsteadOf = https://github.com/ryan/notes.git\n`,
+    );
+    const asked: string[] = [];
+    const cli = machine('m', {
+      env: { PENMOSS_GIT_TOKEN: 'ghp_pen399token' },
+      gitEnv: { GIT_CONFIG_GLOBAL: global },
+      githubAccount: (token) => {
+        asked.push(token);
+        return Promise.resolve({ id: 1234, login: 'ryan', name: 'Ryan H' });
+      },
+    });
+    const lastEmail = () => git(remote, ['log', '-1', '--format=%an <%ae>', 'main']);
+    const added = await cli([
+      'notebook',
+      'add',
+      'https://github.com/ryan/notes.git',
+      '--name',
+      'nb',
+    ]);
+    expect(added.code, added.stderr).toBe(0);
+    expect(lastEmail()).toBe('Ryan H <1234+ryan@users.noreply.github.com>');
+    expect((await cli(['notebook', 'status', 'nb'])).stdout).toMatch(
+      /commits as +Ryan H <1234\+ryan@users\.noreply\.github\.com> \(your GitHub account’s no-reply address\)/,
+    );
+    // Learned once with the notebook's token, and kept.
+    expect((await cli(['new', 'One', '--notebook', 'nb'])).code).toBe(0);
+    expect(asked).toEqual(['ghp_pen399token']);
+    // Its own email is the private one: GitHub refuses it, and the same sync goes as no-reply.
+    expect(
+      (await cli(['notebook', 'set', 'nb', '--author-email', 'ryan@private.invalid'])).code,
+    ).toBe(0);
+    const made = await cli(['new', 'Two', '--notebook', 'nb']);
+    expect(made.code, made.stderr).toBe(0);
+    expect(made.stderr).not.toContain('GH007');
+    expect(lastEmail()).toBe('Ryan H <1234+ryan@users.noreply.github.com>');
+    expect((await cli(['notebook', 'status', 'nb'])).stdout).toMatch(
+      /commits as +Ryan H <1234\+ryan@users\.noreply\.github\.com> \(this notebook’s own\)/,
+    );
+  });
+
   it('says to add again with --author-email when GitHub refuses add’s first push, and add takes it (#198)', async () => {
     const remote = bare('gh007-add');
     const global = join(root.path, 'gitconfig-198');

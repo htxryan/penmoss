@@ -36,6 +36,7 @@ export const PHONE_FORMAT_BUTTONS: readonly PhoneFormatButton[] = [
   command('editor.italic', 'italic'),
   command('editor.code', 'code'),
   command('editor.link', 'link', { label: 'Link' }),
+  command('editor.hiddenComment', 'eyeOff', { label: 'Hidden Comment' }),
   {
     kind: 'menu',
     menu: 'style',

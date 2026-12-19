@@ -2,7 +2,7 @@
  * What a tab says about its page (PEN-140, A1502): its title, the notebook and folders of a
  * note, and its ⌘ number, for the strip, the All Tabs list and the narrow tab sheet.
  */
-import { useMemo } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { folderTrail } from '../notes/crumbs';
 import { parseRoute } from '../router';
 import { useSourcesRegistry } from '../sources/hooks';
@@ -10,12 +10,17 @@ import { useEveryOpenNoteList } from '../sources/lists';
 import type { Source } from '../sources/registry';
 import { currentEntry, isBareHome, noteIdOfPath, type TabsState } from './state';
 import { displayTitle } from '@penmoss/core/titles';
+import { featureOnIn } from '../plugins/features';
+import { plugins } from '../plugins/service';
 
-type PageKind = 'note' | 'home' | 'graph' | 'trash' | 'tags' | 'settings' | 'other';
+type PageKind =
+  'note' | 'home' | 'graph' | 'trash' | 'tags' | 'properties' | 'tasks' | 'settings' | 'other';
 
 export interface TabFace {
   readonly id: string;
   readonly kind: PageKind;
+  /** The note it shows (null for other pages). */
+  readonly noteId: string | null;
   /** "Untitled" for a note with no title. */
   readonly title: string;
   /** The note's notebook (null for other pages, or while it is being read). */
@@ -35,6 +40,8 @@ const PAGE_TITLES: Readonly<Record<Exclude<PageKind, 'note'>, string>> = {
   graph: 'Graph',
   trash: 'Trash',
   tags: 'Tags',
+  properties: 'Properties',
+  tasks: 'Tasks',
   settings: 'Settings',
   other: 'Not Found',
 };
@@ -53,6 +60,10 @@ function kindOf(path: string): PageKind {
       return 'trash';
     case 'tags':
       return 'tags';
+    case 'properties':
+      return 'properties';
+    case 'tasks':
+      return 'tasks';
     case 'settings':
       return 'settings';
     default:
@@ -107,6 +118,7 @@ export function describeTabs(
     return {
       id: tab.id,
       kind,
+      noteId: note,
       title,
       source,
       folders,
@@ -150,12 +162,21 @@ export const facePath = (face: TabFace): string =>
 export function useTabFaces(state: TabsState | null, look: BadgeLook): TabFace[] {
   const registry = useSourcesRegistry();
   const list = useEveryOpenNoteList();
+  // The notebooks whose Note Keys plugin is on (PEN-389): only their notes' tabs show the key.
+  const keyed = useSyncExternalStore(
+    plugins.subscribe,
+    () => keyedNotebooks(registry.getState().all),
+    () => '',
+  );
   return useMemo(() => {
     if (!state || isBareHome(state)) return [];
+    const withKeys = new Set(keyed.split(' '));
     const titles = new Map(
       list.map((entry) => [
         entry.id,
-        entry.key ? `${entry.key} ${displayTitle(entry.title)}` : entry.title,
+        entry.key && withKeys.has(registry.sourceOfNote(entry.id)?.id ?? '')
+          ? `${entry.key} ${displayTitle(entry.title)}`
+          : entry.title,
       ]),
     );
     return describeTabs(state, {
@@ -163,5 +184,12 @@ export function useTabFaces(state: TabsState | null, look: BadgeLook): TabFace[]
       titleOf: (id) => titles.get(id),
       look,
     });
-  }, [state, list, registry, look]);
+  }, [state, list, registry, look, keyed]);
 }
+
+/** The ids of the notebooks whose Note Keys plugin is on, as one string. */
+const keyedNotebooks = (all: readonly Source[]): string =>
+  all
+    .filter((source) => featureOnIn('noteKeys', source.id))
+    .map((source) => source.id)
+    .join(' ');

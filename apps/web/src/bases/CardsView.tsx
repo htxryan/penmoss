@@ -22,6 +22,8 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { useNotes } from '../notes/hooks';
 import { linkHandler, notePath } from '../router';
 import { CardFields } from './BoardView';
+import type { BaseSelection } from './selection';
+import { KeyChip } from '../notes/KeyChip';
 
 type QueryRow = QueryResult['rows'][number];
 
@@ -32,6 +34,7 @@ export function CardsView({
   properties,
   schema,
   titleOf,
+  selection,
 }: {
   readonly base: BaseDefinition;
   readonly view: BaseView;
@@ -39,6 +42,7 @@ export function CardsView({
   readonly properties: readonly BaseProperty[];
   readonly schema: PropertySchema;
   readonly titleOf: (id: string) => string;
+  readonly selection?: BaseSelection;
 }) {
   const source = pictureSourceOf(view);
   const fields = (view.order ?? ['file.name']).filter((id) => id !== 'file.name');
@@ -47,33 +51,65 @@ export function CardsView({
     '--bx-shape': `${1 / PICTURE_SHAPES[pictureShapeOf(view)]}`,
     '--bx-fit': pictureFitOf(view),
   } as CSSProperties;
-  const card = (row: QueryRow) => (
-    <article
-      key={row.file.id}
-      className="bx-gcard"
-      data-testid="base-gcard"
-      data-note={row.file.id}
-    >
-      {source.kind === 'none' ? null : (
-        <CardPicture picture={pictureOf(row, source)} title={titleOf(row.file.id)} />
-      )}
-      <div className="bx-gbody">
-        <a
-          data-ui="item"
-          className="bx-cardtitle"
-          href={notePath(row.file.id)}
-          data-event="base.cards.open"
-          onClick={linkHandler(notePath(row.file.id))}
-        >
-          {row.file.key && !fields.includes('file.key') ? (
-            <span className="pm-key-chip">{row.file.key}</span>
-          ) : null}
-          <span data-user-text="">{titleOf(row.file.id)}</span>
-        </a>
-        <CardFields row={row} fields={fields} properties={properties} schema={schema} base={base} />
-      </div>
-    </article>
-  );
+  const card = (row: QueryRow) => {
+    const selected = selection?.selected.has(row.file.id) ?? false;
+    const selecting = (selection?.ids.length ?? 0) > 0;
+    return (
+      <article
+        key={row.file.id}
+        className="bx-gcard"
+        data-testid="base-gcard"
+        data-note={row.file.id}
+        data-selected={selected ? 'true' : undefined}
+        data-selecting={selecting ? 'true' : undefined}
+        onClick={(event) => {
+          if (!selection) return;
+          if (!(event.metaKey || event.ctrlKey || event.shiftKey)) return;
+          if ((event.target as HTMLElement).closest('a, button, input')) return;
+          event.preventDefault();
+          selection.toggle(row.file.id, event.shiftKey);
+        }}
+      >
+        {selection ? (
+          <input
+            type="checkbox"
+            className="bx-card-sel"
+            aria-label={`Select ${titleOf(row.file.id)}`}
+            data-event="base.bulk.select"
+            data-testid="base-card-select"
+            checked={selected}
+            onClick={(event) => {
+              event.stopPropagation();
+              selection.toggle(row.file.id, event.shiftKey);
+            }}
+            onChange={() => undefined}
+          />
+        ) : null}
+        {source.kind === 'none' ? null : (
+          <CardPicture picture={pictureOf(row, source)} title={titleOf(row.file.id)} />
+        )}
+        <div className="bx-gbody">
+          <a
+            data-ui="item"
+            className="bx-cardtitle"
+            href={notePath(row.file.id)}
+            data-event="base.cards.open"
+            onClick={linkHandler(notePath(row.file.id))}
+          >
+            {row.file.key && !fields.includes('file.key') ? <KeyChip text={row.file.key} /> : null}
+            <span data-user-text="">{titleOf(row.file.id)}</span>
+          </a>
+          <CardFields
+            row={row}
+            fields={fields}
+            properties={properties}
+            schema={schema}
+            base={base}
+          />
+        </div>
+      </article>
+    );
+  };
   const groups = result.groups;
   return (
     <div className="bx-body" data-testid="base-cards" style={style}>

@@ -10,11 +10,13 @@
 import type { Editor } from '@tiptap/core';
 import { redoCommand, undoCommand } from '@y/prosemirror';
 import { asOwnChange } from './collab/binding';
+import { insertFootnote } from './extensions/footnotes';
+import { toggleHiddenComment } from './extensions/hidden-comment';
 import { blockTypeKey, codeBlockKey } from './block-keys';
 import { indentCode } from './extensions/code-block';
 import { openBlockMenu } from './extensions/slash-menu';
 import { CLIPBOARD_COMMANDS, defaultKeys } from './clipboard/commands';
-import { BLOCK_ITEMS, blockItem, type BlockItem } from './extensions/block-items';
+import { BLOCK_ITEMS, blockItem, drawsCodeBlock, type BlockItem } from './extensions/block-items';
 import { blockTypesOf, type BlockType } from './extensions/drawing';
 import {
   deleteSelectedBlock,
@@ -31,6 +33,7 @@ import { comboFromKeymapName, formatCombo } from './keys';
 import type { LineSymbol } from '@penmoss/core/line-symbols';
 import { isApplePlatform } from './keys';
 import { codeBlockInListItem, inListItemLine } from './extensions/code-block';
+import { foldAtSelection, setAllFolded, unfoldAtSelection } from './extensions/fold';
 
 export interface EditorCommandContext {
   readonly editor: Editor;
@@ -206,6 +209,28 @@ const FORMATTING: readonly EditorCommand[] = [
         : chain(editor).toggleCodeBlock().run(),
   },
   {
+    // PEN-366: `%%…%%`. Obsidian's ⌘/ is Keyboard Shortcuts here, so ⌘⌥/ (⌘⇧/ is the Mac's
+    // Help); elsewhere Ctrl+Alt is AltGr (A90), so Ctrl+Shift+/. With a selection ⌘K is Link and
+    // the palette can't be reached, so the key is a browser's way to it.
+    id: 'editor.hiddenComment',
+    title: 'Toggle Hidden Comment',
+    keys: [isApplePlatform() ? 'Mod+Alt+/' : 'Mod+Shift+/'],
+    area: 'Editor',
+    run: ({ editor, source }) => {
+      // A key is read before the browser says where the caret went (T44): read it now.
+      if (source === 'key') readDOMSelection(editor.view);
+      return toggleHiddenComment(editor);
+    },
+  },
+  {
+    // PEN-362: the next number at the caret, its definition at the end of the note.
+    id: 'editor.footnote',
+    title: 'Insert Footnote',
+    keys: [],
+    area: 'Insert',
+    run: ({ editor }) => insertFootnote(editor),
+  },
+  {
     id: 'editor.undo',
     title: 'Undo',
     keys: ['Mod+Z'],
@@ -303,6 +328,41 @@ const FORMATTING: readonly EditorCommand[] = [
 ];
 
 /**
+ * Folding (PEN-361, A1924): the heading or list item around the caret, or every one in the note.
+ * ⌘⌥[ and ⌘⌥], as VS Code's; elsewhere Ctrl+Alt is AltGr (A90), so Ctrl+Shift+[ and ].
+ */
+const FOLDING: readonly EditorCommand[] = [
+  {
+    id: 'editor.fold',
+    title: 'Fold',
+    keys: [isApplePlatform() ? 'Mod+Alt+[' : 'Mod+Shift+['],
+    area: 'Editor',
+    run: ({ editor }) => foldAtSelection(editor),
+  },
+  {
+    id: 'editor.unfold',
+    title: 'Unfold',
+    keys: [isApplePlatform() ? 'Mod+Alt+]' : 'Mod+Shift+]'],
+    area: 'Editor',
+    run: ({ editor }) => unfoldAtSelection(editor),
+  },
+  {
+    id: 'editor.foldAll',
+    title: 'Fold All',
+    keys: [],
+    area: 'Editor',
+    run: ({ editor }) => setAllFolded(editor, true),
+  },
+  {
+    id: 'editor.unfoldAll',
+    title: 'Unfold All',
+    keys: [],
+    area: 'Editor',
+    run: ({ editor }) => setAllFolded(editor, false),
+  },
+];
+
+/**
  * Indent or outdent (A301, A483): in code, Tab's and Shift+Tab's two spaces; in a list, the item
  * sinks into the one above or lifts out of its list.
  */
@@ -385,6 +445,8 @@ const INSERTS: readonly EditorCommand[] = BLOCK_ITEMS.map((item) => ({
   area: 'Insert',
   run: ({ editor, images, files }) => {
     if ((item.needsImages && !images) || (item.needsFiles && !files)) return false;
+    // Mermaid's diagram: only while its plugin is on here (PEN-389).
+    if (item.codeBlock && !drawsCodeBlock(editor, item.codeBlock)) return false;
     const { from } = editor.state.selection;
     return item.insert({ editor, range: { from, to: from }, images, files });
   },
@@ -452,6 +514,7 @@ const CLIPBOARD: readonly EditorCommand[] = CLIPBOARD_COMMANDS.map((command) => 
 
 export const EDITOR_COMMANDS: readonly EditorCommand[] = [
   ...FORMATTING,
+  ...FOLDING,
   ...SYMBOL_COMMANDS,
   ...CLIPBOARD,
   INSERT_BLOCK,
@@ -464,7 +527,7 @@ export const EDITOR_COMMANDS: readonly EditorCommand[] = [
 /**
  * Keys the extensions bind that are text editing, like typing, not commands:
  * Enter and Tab variants, Backspace and Delete variants, select all, and the
- * arrows code blocks and tables handle. They are never rebound.
+ * arrows code blocks and tables handle, and Escape. They are never rebound.
  */
 export const EDITING_KEYS: ReadonlySet<string> = new Set([
   'Enter',
@@ -481,4 +544,6 @@ export const EDITING_KEYS: ReadonlySet<string> = new Set([
   'Up',
   'Down',
   'Right',
+  // Leaves a zoomed-in list item for the whole note (PEN-361), as Escape leaves any mode.
+  'Escape',
 ]);

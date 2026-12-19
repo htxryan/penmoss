@@ -440,3 +440,10 @@
   margin: 0.5rem 0 0;
   font-size: var(--pm-text-help);
 }
+
+/* The icon set on a tag (PEN-371), before its name on the Tags page. */
+.tags-name-icon {
+  vertical-align: -2px;
+  margin-inline-end: 6px;
+  color: var(--pm-muted);
+}

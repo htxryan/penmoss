@@ -8,7 +8,7 @@ import type { Command, Context } from '../command';
 import { CliError, EXIT } from '../errors';
 import type { MeaningIo, MeaningStatus } from '../io';
 
-const ACTIONS = ['fetch', 'status', 'remove'] as const;
+const ACTIONS = ['fetch', 'status', 'rm'] as const;
 
 function meaningOf(context: Context): MeaningIo {
   const meaning = context.io.meaning;
@@ -41,18 +41,20 @@ function describe(status: MeaningStatus): string[] {
 export const models: Command = {
   name: 'models',
   summary: 'Download, check or remove the model for semantic search',
-  usage: ['models status', 'models fetch', 'models remove'],
+  usage: ['models status', 'models fetch', 'models rm'],
   description: [
     'Semantic search runs on this Mac with EmbeddingGemma, a model of about 219 MB downloaded once from Hugging Face (the Gemma Terms of Use apply) into ~/.penmoss/models. Your notes never leave the Mac: their vectors are kept in ~/.penmoss/vectors.',
-    'status says whether the model is here and semantic search is on. fetch downloads it (resuming a download that stopped, checking every file’s checksum); the app’s Settings → Semantic Search does the same. remove deletes the model and its vectors; search goes back to words only.',
+    'status says whether the model is here and semantic search is on. fetch downloads it (resuming a download that stopped, checking every file’s checksum); the app’s Settings → Semantic Search does the same. rm deletes the model and its vectors; search goes back to words only.',
     'With the model, penmoss search --mode hybrid (the default) finds notes by their words and their meaning, --mode semantic by meaning alone, and penmoss mcp gives agents the same.',
   ],
   flags: [],
   examples: ['penmoss models status', 'penmoss models fetch'],
   async run(context) {
-    const [action, ...rest] = context.positionals;
+    const [given, ...rest] = context.positionals;
+    // `remove` is the older name of `rm` (B9).
+    const action = given === 'remove' ? 'rm' : given;
     if (!action || !(ACTIONS as readonly string[]).includes(action)) {
-      throw new UsageError('say what to do: penmoss models status, fetch or remove');
+      throw new UsageError('say what to do: penmoss models status, fetch or rm');
     }
     if (rest.length > 0) throw new UsageError(`unexpected argument: ${rest[0]}`);
     const meaning = meaningOf(context);
@@ -61,7 +63,7 @@ export const models: Command = {
       context.emit(status, () => describe(status));
       return;
     }
-    if (action === 'remove') {
+    if (action === 'rm') {
       const before = await meaning.status();
       await meaning.remove();
       const after = await meaning.status();

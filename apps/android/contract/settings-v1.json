@@ -20,7 +20,8 @@
     "quickAccess.inDrawer",
     "capture.pageText",
     "capture.screenshot",
-    "bases.guided"
+    "bases.guided",
+    "quickAccess.bookmarks"
   ],
   "defaults": {
     "theme.id": "penmoss",
@@ -74,7 +75,8 @@
     "quickAccess.inDrawer": false,
     "capture.pageText": true,
     "capture.screenshot": false,
-    "bases.guided": true
+    "bases.guided": true,
+    "quickAccess.bookmarks": []
   },
   "templateMaxChars": 10000,
   "settingsPerRequest": 20,
@@ -521,27 +523,107 @@
         [3],
         ["bad id!"],
         [
-          "n00",
-          "n01",
-          "n02",
-          "n03",
-          "n04",
-          "n05",
-          "n06",
-          "n07",
-          "n08",
-          "n09",
-          "n10",
-          "n11",
-          "n12",
-          "n13",
-          "n14",
-          "n15",
-          "n16",
-          "n17",
-          "n18",
-          "n19",
-          "n20"
+          "n000",
+          "n001",
+          "n002",
+          "n003",
+          "n004",
+          "n005",
+          "n006",
+          "n007",
+          "n008",
+          "n009",
+          "n010",
+          "n011",
+          "n012",
+          "n013",
+          "n014",
+          "n015",
+          "n016",
+          "n017",
+          "n018",
+          "n019",
+          "n020",
+          "n021",
+          "n022",
+          "n023",
+          "n024",
+          "n025",
+          "n026",
+          "n027",
+          "n028",
+          "n029",
+          "n030",
+          "n031",
+          "n032",
+          "n033",
+          "n034",
+          "n035",
+          "n036",
+          "n037",
+          "n038",
+          "n039",
+          "n040",
+          "n041",
+          "n042",
+          "n043",
+          "n044",
+          "n045",
+          "n046",
+          "n047",
+          "n048",
+          "n049",
+          "n050",
+          "n051",
+          "n052",
+          "n053",
+          "n054",
+          "n055",
+          "n056",
+          "n057",
+          "n058",
+          "n059",
+          "n060",
+          "n061",
+          "n062",
+          "n063",
+          "n064",
+          "n065",
+          "n066",
+          "n067",
+          "n068",
+          "n069",
+          "n070",
+          "n071",
+          "n072",
+          "n073",
+          "n074",
+          "n075",
+          "n076",
+          "n077",
+          "n078",
+          "n079",
+          "n080",
+          "n081",
+          "n082",
+          "n083",
+          "n084",
+          "n085",
+          "n086",
+          "n087",
+          "n088",
+          "n089",
+          "n090",
+          "n091",
+          "n092",
+          "n093",
+          "n094",
+          "n095",
+          "n096",
+          "n097",
+          "n098",
+          "n099",
+          "n100"
         ]
       ]
     },
@@ -590,6 +672,517 @@
     "bases.guided": {
       "valid": [true, false, null],
       "invalid": ["false", 0, 1]
+    },
+    "quickAccess.bookmarks": {
+      "valid": [
+        [],
+        [
+          {
+            "kind": "note",
+            "id": "01M690Q2ZKMV1J1MA8KAK97GJZ"
+          }
+        ],
+        [
+          {
+            "kind": "folder",
+            "id": "folder-1",
+            "folderId": "01M5JHTD7NG0CYJKFKZJ2PV848"
+          },
+          {
+            "kind": "heading",
+            "id": "heading-1",
+            "noteId": "01M690Q2ZKMV1J1MA8KAK97GJZ",
+            "heading": "Plan"
+          },
+          {
+            "kind": "search",
+            "id": "search-1",
+            "name": "Open Tasks",
+            "query": "task-todo:",
+            "filters": {
+              "tag": "work",
+              "matchCase": true
+            }
+          },
+          {
+            "kind": "group",
+            "id": "group-1",
+            "name": "Work",
+            "items": [
+              {
+                "kind": "note",
+                "id": "01M5JHTD7NG0CYJKFKZJ2PV848"
+              }
+            ]
+          }
+        ],
+        null
+      ],
+      "invalid": [
+        "x",
+        [
+          {
+            "kind": "shelf",
+            "id": "a"
+          }
+        ],
+        [
+          {
+            "kind": "note",
+            "id": "bad id!"
+          }
+        ],
+        [
+          {
+            "kind": "search",
+            "id": "s",
+            "name": "S",
+            "query": ""
+          }
+        ],
+        [
+          {
+            "kind": "search",
+            "id": "s",
+            "name": "S",
+            "query": "q",
+            "filters": {
+              "tag": 3
+            }
+          }
+        ],
+        [
+          {
+            "kind": "group",
+            "id": "g",
+            "name": "G",
+            "items": [
+              {
+                "kind": "group",
+                "id": "h",
+                "name": "H",
+                "items": []
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "kind": "note",
+            "id": "n1"
+          },
+          {
+            "kind": "note",
+            "id": "n1"
+          }
+        ],
+        [
+          {
+            "kind": "note",
+            "id": "n000"
+          },
+          {
+            "kind": "note",
+            "id": "n001"
+          },
+          {
+            "kind": "note",
+            "id": "n002"
+          },
+          {
+            "kind": "note",
+            "id": "n003"
+          },
+          {
+            "kind": "note",
+            "id": "n004"
+          },
+          {
+            "kind": "note",
+            "id": "n005"
+          },
+          {
+            "kind": "note",
+            "id": "n006"
+          },
+          {
+            "kind": "note",
+            "id": "n007"
+          },
+          {
+            "kind": "note",
+            "id": "n008"
+          },
+          {
+            "kind": "note",
+            "id": "n009"
+          },
+          {
+            "kind": "note",
+            "id": "n010"
+          },
+          {
+            "kind": "note",
+            "id": "n011"
+          },
+          {
+            "kind": "note",
+            "id": "n012"
+          },
+          {
+            "kind": "note",
+            "id": "n013"
+          },
+          {
+            "kind": "note",
+            "id": "n014"
+          },
+          {
+            "kind": "note",
+            "id": "n015"
+          },
+          {
+            "kind": "note",
+            "id": "n016"
+          },
+          {
+            "kind": "note",
+            "id": "n017"
+          },
+          {
+            "kind": "note",
+            "id": "n018"
+          },
+          {
+            "kind": "note",
+            "id": "n019"
+          },
+          {
+            "kind": "note",
+            "id": "n020"
+          },
+          {
+            "kind": "note",
+            "id": "n021"
+          },
+          {
+            "kind": "note",
+            "id": "n022"
+          },
+          {
+            "kind": "note",
+            "id": "n023"
+          },
+          {
+            "kind": "note",
+            "id": "n024"
+          },
+          {
+            "kind": "note",
+            "id": "n025"
+          },
+          {
+            "kind": "note",
+            "id": "n026"
+          },
+          {
+            "kind": "note",
+            "id": "n027"
+          },
+          {
+            "kind": "note",
+            "id": "n028"
+          },
+          {
+            "kind": "note",
+            "id": "n029"
+          },
+          {
+            "kind": "note",
+            "id": "n030"
+          },
+          {
+            "kind": "note",
+            "id": "n031"
+          },
+          {
+            "kind": "note",
+            "id": "n032"
+          },
+          {
+            "kind": "note",
+            "id": "n033"
+          },
+          {
+            "kind": "note",
+            "id": "n034"
+          },
+          {
+            "kind": "note",
+            "id": "n035"
+          },
+          {
+            "kind": "note",
+            "id": "n036"
+          },
+          {
+            "kind": "note",
+            "id": "n037"
+          },
+          {
+            "kind": "note",
+            "id": "n038"
+          },
+          {
+            "kind": "note",
+            "id": "n039"
+          },
+          {
+            "kind": "note",
+            "id": "n040"
+          },
+          {
+            "kind": "note",
+            "id": "n041"
+          },
+          {
+            "kind": "note",
+            "id": "n042"
+          },
+          {
+            "kind": "note",
+            "id": "n043"
+          },
+          {
+            "kind": "note",
+            "id": "n044"
+          },
+          {
+            "kind": "note",
+            "id": "n045"
+          },
+          {
+            "kind": "note",
+            "id": "n046"
+          },
+          {
+            "kind": "note",
+            "id": "n047"
+          },
+          {
+            "kind": "note",
+            "id": "n048"
+          },
+          {
+            "kind": "note",
+            "id": "n049"
+          },
+          {
+            "kind": "note",
+            "id": "n050"
+          },
+          {
+            "kind": "note",
+            "id": "n051"
+          },
+          {
+            "kind": "note",
+            "id": "n052"
+          },
+          {
+            "kind": "note",
+            "id": "n053"
+          },
+          {
+            "kind": "note",
+            "id": "n054"
+          },
+          {
+            "kind": "note",
+            "id": "n055"
+          },
+          {
+            "kind": "note",
+            "id": "n056"
+          },
+          {
+            "kind": "note",
+            "id": "n057"
+          },
+          {
+            "kind": "note",
+            "id": "n058"
+          },
+          {
+            "kind": "note",
+            "id": "n059"
+          },
+          {
+            "kind": "note",
+            "id": "n060"
+          },
+          {
+            "kind": "note",
+            "id": "n061"
+          },
+          {
+            "kind": "note",
+            "id": "n062"
+          },
+          {
+            "kind": "note",
+            "id": "n063"
+          },
+          {
+            "kind": "note",
+            "id": "n064"
+          },
+          {
+            "kind": "note",
+            "id": "n065"
+          },
+          {
+            "kind": "note",
+            "id": "n066"
+          },
+          {
+            "kind": "note",
+            "id": "n067"
+          },
+          {
+            "kind": "note",
+            "id": "n068"
+          },
+          {
+            "kind": "note",
+            "id": "n069"
+          },
+          {
+            "kind": "note",
+            "id": "n070"
+          },
+          {
+            "kind": "note",
+            "id": "n071"
+          },
+          {
+            "kind": "note",
+            "id": "n072"
+          },
+          {
+            "kind": "note",
+            "id": "n073"
+          },
+          {
+            "kind": "note",
+            "id": "n074"
+          },
+          {
+            "kind": "note",
+            "id": "n075"
+          },
+          {
+            "kind": "note",
+            "id": "n076"
+          },
+          {
+            "kind": "note",
+            "id": "n077"
+          },
+          {
+            "kind": "note",
+            "id": "n078"
+          },
+          {
+            "kind": "note",
+            "id": "n079"
+          },
+          {
+            "kind": "note",
+            "id": "n080"
+          },
+          {
+            "kind": "note",
+            "id": "n081"
+          },
+          {
+            "kind": "note",
+            "id": "n082"
+          },
+          {
+            "kind": "note",
+            "id": "n083"
+          },
+          {
+            "kind": "note",
+            "id": "n084"
+          },
+          {
+            "kind": "note",
+            "id": "n085"
+          },
+          {
+            "kind": "note",
+            "id": "n086"
+          },
+          {
+            "kind": "note",
+            "id": "n087"
+          },
+          {
+            "kind": "note",
+            "id": "n088"
+          },
+          {
+            "kind": "note",
+            "id": "n089"
+          },
+          {
+            "kind": "note",
+            "id": "n090"
+          },
+          {
+            "kind": "note",
+            "id": "n091"
+          },
+          {
+            "kind": "note",
+            "id": "n092"
+          },
+          {
+            "kind": "note",
+            "id": "n093"
+          },
+          {
+            "kind": "note",
+            "id": "n094"
+          },
+          {
+            "kind": "note",
+            "id": "n095"
+          },
+          {
+            "kind": "note",
+            "id": "n096"
+          },
+          {
+            "kind": "note",
+            "id": "n097"
+          },
+          {
+            "kind": "note",
+            "id": "n098"
+          },
+          {
+            "kind": "note",
+            "id": "n099"
+          },
+          {
+            "kind": "note",
+            "id": "n100"
+          }
+        ]
+      ]
     }
   },
   "customTheme": {
@@ -2656,6 +3249,8 @@
     "about": "Settings → Display (T42, A576): sidebar shortcuts the user hides. Sent in /sync/tree and taken by PUT /api/settings; the Android app reads this block for Settings → Display (T40 matrix ST12, A650), kept apart from `keys` for its own rule and `refused` list. Only false hides one: the web stores true when it is shown again, and a PUT with null removes the key; both show it. Agents cannot write these keys (A564).",
     "keys": [
       "sidebar.tags",
+      "sidebar.properties",
+      "sidebar.tasks",
       "sidebar.today",
       "sidebar.thisWeek",
       "sidebar.graph",
@@ -2663,6 +3258,8 @@
     ],
     "defaults": {
       "sidebar.tags": true,
+      "sidebar.properties": true,
+      "sidebar.tasks": true,
       "sidebar.today": true,
       "sidebar.thisWeek": true,
       "sidebar.graph": true,

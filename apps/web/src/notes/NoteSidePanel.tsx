@@ -5,7 +5,9 @@
  * which tab shows and whether the panel is open, since its commands and menus change them.
  */
 import { BacklinksPanel } from './BacklinksPanel';
+import { FootnotesPanel } from './FootnotesPanel';
 import { ariaKeyShortcuts, withKeys } from '@penmoss/editor/keys';
+import type { CollabEditor } from '@penmoss/editor';
 import type { PlacedThread } from '@penmoss/model/comments';
 import type { Yjs14Replica } from '@penmoss/model/yjs14';
 import { Icon, type IconName } from '@penmoss/ui/icons';
@@ -27,6 +29,7 @@ import { CommentsPanel, type CommentsDraft } from './CommentsPanel';
 import type { NotePanelTab, SidePanelTab } from './NoteActions';
 import { InfoPanel } from './NoteInfo';
 import type { NoteStats } from './note-stats';
+import { useFeatureOn } from '../plugins/features';
 import { PANEL_TABS } from './panel-tabs';
 import { DialogClose } from '../shell/DialogClose';
 
@@ -47,7 +50,7 @@ export interface ExtraPanelTab {
 
 export function NoteSidePanel<T extends SidePanelTab = NotePanelTab>({
   id,
-  tab,
+  tab: asked,
   open,
   over,
   width,
@@ -58,6 +61,7 @@ export function NoteSidePanel<T extends SidePanelTab = NotePanelTab>({
   onToggleTab,
   onClose,
   replica,
+  editor = null,
   folder,
   stats,
   addingTag,
@@ -99,6 +103,11 @@ export function NoteSidePanel<T extends SidePanelTab = NotePanelTab>({
   onToggleTab: (tab: T) => void;
   onClose: () => void;
   replica: Yjs14Replica | null;
+  /**
+   * The note's editor while it shows: the Footnotes tab reads it (PEN-362), and the Links tab's
+   * Outgoing Links (PEN-373).
+   */
+  editor?: CollabEditor | null;
   /** The folders the note is in, outermost first. */
   folder: readonly string[];
   stats: NoteStats;
@@ -119,15 +128,23 @@ export function NoteSidePanel<T extends SidePanelTab = NotePanelTab>({
   /** A plugin item's panels, after the note's tabs (PEN-296 T3). */
   extraTabs?: readonly ExtraPanelTab[];
 }) {
-  const shown = only ? PANEL_TABS.filter((entry) => only.includes(entry.tab)) : PANEL_TABS;
+  // Footnotes while its plugin is on in the note's notebook (PEN-389); a remembered Footnotes tab
+  // shows Metadata meanwhile.
+  const footnotesOn = useFeatureOn('footnotesTab');
+  const tab = (asked === 'footnotes' && !footnotesOn ? 'info' : asked) as T;
+  const shown = PANEL_TABS.filter(
+    (entry) => (!only || only.includes(entry.tab)) && (entry.tab !== 'footnotes' || footnotesOn),
+  );
   const infoKeys = useKeys('note.backlinks');
   const backlinkKeys = useKeys('note.backlinksPanel');
+  const footnoteKeys = useKeys('note.footnotesPanel');
   const commentKeys = useKeys('note.comments');
   const historyKeys = useKeys('note.history');
   const graphKeys = useKeys('note.localGraph');
   const tabKeys: Record<NotePanelTab, readonly string[]> = {
     info: infoKeys,
     backlinks: backlinkKeys,
+    footnotes: footnoteKeys,
     comments: commentKeys,
     history: historyKeys,
     graph: graphKeys,
@@ -251,7 +268,9 @@ export function NoteSidePanel<T extends SidePanelTab = NotePanelTab>({
                 onAddingTag={onAddingTag}
               />
             ) : tab === 'backlinks' ? (
-              <BacklinksPanel noteId={id} />
+              <BacklinksPanel noteId={id} editor={editor?.editor ?? null} />
+            ) : tab === 'footnotes' ? (
+              <FootnotesPanel editor={editor} />
             ) : tab === 'comments' ? (
               <CommentsPanel
                 noteId={id}

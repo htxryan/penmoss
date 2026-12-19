@@ -14,6 +14,7 @@
  * attachments) and now has every core node (A157: raw markdown too).
  * `schema.test.ts` checks every node and mark against core.
  */
+import { Templates } from './extensions/templates';
 import { markSpecs, nodeSpecs, type MarkName, type NodeName } from '@penmoss/core/schema';
 import type { AnyExtension, Attributes, Mark, Node } from '@tiptap/core';
 import { Bold } from '@tiptap/extension-bold';
@@ -38,13 +39,17 @@ import type { AttributeSpec, MarkSpec, NodeSpec } from '@tiptap/pm/model';
 import { BlockMove } from './extensions/drag-handle';
 import { Callout, memoryFoldState, type FoldState } from './extensions/callout';
 import { ChecklistShortcut } from './extensions/checklist';
+import { Folding } from './extensions/fold';
+import { Find } from './extensions/find';
 import { ListJoin } from './extensions/list-join';
 import { TitleArrowUp, TitleHandoff } from './extensions/title-handoff';
 import { blockTypeKey } from './block-keys';
 import { CodeHighlight, PenmossCodeBlock } from './extensions/code-block';
 import { HiddenContent } from './extensions/hidden-content';
+import { HighlightTarget } from './extensions/highlight-target';
 import { BlockMath, InlineMath } from './extensions/math';
 import { PenmossTable, PenmossTableRow, TableShortcuts } from './extensions/table';
+import { memoryTableWidths, type TableWidths } from './extensions/table-widths';
 import { imageExtension, type ImageServices } from './extensions/image';
 import { DrawingExtension, type DrawingServices } from './extensions/drawing';
 import { LinkShortcut } from './extensions/link-shortcut';
@@ -54,13 +59,18 @@ import { Clipboard, type ClipboardOptions } from './clipboard';
 import { wikilinkExtension, type LinkServices } from './extensions/wikilink';
 import { attachmentExtension, type FileServices } from './extensions/attachment';
 import { embedExtension } from './extensions/embed';
+import type { BaseEmbedServices } from './extensions/base-embed';
 import { TagHighlight } from './extensions/tag-highlight';
 import { keyLinkExtension } from './extensions/key-link';
 import { AgentHighlight } from './extensions/agent-highlight';
 import { Comments } from './extensions/comments';
 import { RawInline, RawMarkdown } from './extensions/raw-markdown';
+import { FootnoteDefinition, FootnoteReference, InlineFootnote } from './extensions/footnotes';
+import { CommentBlock, HiddenComment } from './extensions/hidden-comment';
 import { FocusSelection } from './extensions/focus-selection';
 import { fixedSymbols, LineSymbols, type SymbolSource } from './extensions/line-symbols';
+import { PluginSuggest, type PluginEditorServices } from './extensions/plugin-suggest';
+import { ListZoom } from './extensions/list-zoom';
 import type { LineSymbol } from '@penmoss/core/line-symbols';
 
 /** TipTap's task item, its checkbox carrying the click id Android's editor page records too. */
@@ -109,6 +119,11 @@ export const NOTE_NODES = [
   'attachment',
   'rawMarkdown',
   'rawInline',
+  'footnoteReference',
+  'footnoteDefinition',
+  'inlineFootnote',
+  'hiddenComment',
+  'commentBlock',
 ] as const satisfies readonly NodeName[];
 
 export const NOTE_MARKS = [
@@ -193,8 +208,13 @@ export function alignMark<O, S>(extension: Mark<O, S>, name: MarkName): Mark<O, 
 export interface NoteExtensionsOptions {
   /** Storage and display for pasted and dropped images (T10). */
   readonly images?: ImageServices;
-  /** Where toggles remember being open or closed on this device (T11); in memory by default. */
+  /**
+   * Where toggles, folded headings and folded list items remember being open or closed on this
+   * device (T11, PEN-361); in memory by default.
+   */
   readonly foldState?: FoldState;
+  /** Where this device keeps the note's table column widths (PEN-364); in memory by default. */
+  readonly tableWidths?: TableWidths;
   /** The note's frontmatter for whole-note copies, and a hook for "Copied" notices (T15). */
   readonly clipboard?: Pick<ClipboardOptions, 'note' | 'onCopy'>;
   /** The note registry for wikilinks (T16): titles, completion, creating and opening notes. */
@@ -220,6 +240,17 @@ export interface NoteExtensionsOptions {
    * where a long-press selects.
    */
   readonly blockContextMenu?: boolean;
+  /** Plugins' suggesters (Plugin API 2, PEN-367): typed triggers such as `@`. None without. */
+  readonly plugins?: PluginEditorServices;
+  /**
+   * Bases in notes (PEN-375): `![[Name.base]]` and ```` ```base ```` blocks show the base's view.
+   * Without it, a base embed shows as its reference and a base block as code.
+   */
+  readonly bases?: BaseEmbedServices;
+  /** Opens the app's template picker (PEN-363): the slash menu's Template…. None without. */
+  readonly pickTemplate?: () => void;
+  /** The selection toolbar's Extract to New Note (PEN-373), sent as `EXTRACT_EVENT`. Off without. */
+  readonly extract?: boolean;
 }
 
 /**
@@ -276,6 +307,8 @@ const codeMetaAttribute = {
  * Paragraph stays the first block (TipTap gives it a high priority).
  */
 export function noteExtensions(options: NoteExtensionsOptions = {}): AnyExtension[] {
+  // One device fold state for toggles, headings and list items (T11, PEN-361).
+  const foldState = options.foldState ?? memoryFoldState();
   return [
     alignMark(
       Link.configure({
@@ -339,14 +372,25 @@ export function noteExtensions(options: NoteExtensionsOptions = {}): AnyExtensio
     alignNode(ListItem, 'listItem'),
     alignNode(withAttributes(TaskList, tightAttribute), 'taskList'),
     alignNode(TrackedTaskItem.configure({ nested: true }), 'taskItem'),
-    alignNode(withAttributes(PenmossCodeBlock, codeMetaAttribute), 'codeBlock'),
+    alignNode(
+      withAttributes(
+        PenmossCodeBlock.configure({ bases: options.bases, plugins: options.plugins }),
+        codeMetaAttribute,
+      ),
+      'codeBlock',
+    ),
     CodeHighlight,
     // Ahead of images: a paste or drop with any non-image file is handled here, all of it.
     alignNode(attachmentExtension(options.files), 'attachment'),
     imageExtension(options.images, options.drawings),
     DrawingExtension.configure({ services: options.drawings }),
-    alignNode(Callout.configure({ foldState: options.foldState ?? memoryFoldState() }), 'callout'),
-    alignNode(PenmossTable, 'table'),
+    alignNode(Callout.configure({ foldState }), 'callout'),
+    Folding.configure({ foldState }),
+    // PEN-360: Find and Replace's matches.
+    Find,
+    alignNode(PenmossTable, 'table').configure({
+      widths: options.tableWidths ?? memoryTableWidths(),
+    }),
     alignNode(PenmossTableRow, 'tableRow'),
     alignNode(withAttributes(TableHeader, alignAttribute), 'tableHeader'),
     alignNode(withAttributes(TableCell, alignAttribute), 'tableCell'),
@@ -359,12 +403,18 @@ export function noteExtensions(options: NoteExtensionsOptions = {}): AnyExtensio
     alignNode(BlockMath, 'blockMath'),
     alignNode(wikilinkExtension(options.links), 'wikilink'),
     alignNode(
-      embedExtension(options.links, options.images ?? options.files, options.files),
+      embedExtension(options.links, options.images ?? options.files, options.files, options.bases),
       'embed',
     ),
     // Markdown kept as written (A157): agents, imports and old versions can hold it.
     alignNode(RawMarkdown, 'rawMarkdown'),
     alignNode(RawInline, 'rawInline'),
+    // PEN-362: footnotes, numbered as they are drawn. PEN-366: hidden comments.
+    alignNode(FootnoteReference, 'footnoteReference'),
+    alignNode(InlineFootnote, 'inlineFootnote'),
+    alignNode(FootnoteDefinition, 'footnoteDefinition'),
+    alignNode(HiddenComment, 'hiddenComment'),
+    alignNode(CommentBlock, 'commentBlock'),
     LinkShortcut,
     BlockMove,
     SlashMenuExtension.configure({
@@ -378,6 +428,7 @@ export function noteExtensions(options: NoteExtensionsOptions = {}): AnyExtensio
     FocusSelection,
     ListKeymap,
     HiddenContent,
+    HighlightTarget,
     Clipboard.configure({ images: options.images, ...options.clipboard }),
     TagHighlight,
     keyLinkExtension(options.links),
@@ -390,5 +441,8 @@ export function noteExtensions(options: NoteExtensionsOptions = {}): AnyExtensio
       onEditSymbols: options.onEditSymbols,
       shortcutOf: options.symbolShortcut,
     }),
+    PluginSuggest.configure({ services: options.plugins, links: options.links }),
+    ListZoom,
+    Templates.configure({ pick: options.pickTemplate, extract: options.extract === true }),
   ];
 }

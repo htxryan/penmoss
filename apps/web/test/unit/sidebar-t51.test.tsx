@@ -1,4 +1,9 @@
-import { QUICK_ACCESS_SETTING } from '@penmoss/core/quick-access';
+import {
+  BOOKMARKS_SETTING,
+  MAX_BOOKMARKS,
+  QUICK_ACCESS_SETTING,
+  type Bookmark,
+} from '@penmoss/core/quick-access';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/App';
@@ -54,8 +59,11 @@ describe('the sidebar (T51)', () => {
     expect(items.map((tag) => /aria-label="([^"]*)"/.exec(tag)?.[1])).toEqual([
       'New Note',
       'Search',
-      // The Tags page, after Search (R2-9); it has no keys by default (PEN-68).
+      // The Tags and Tasks pages, after Search (R2-9, PEN-214); neither has keys by default.
       'Tags',
+      // All Properties, beside Tags; no keys by default either (A1929).
+      'Properties',
+      'Tasks',
       'Today',
       'This Week',
       'Graph',
@@ -63,8 +71,11 @@ describe('the sidebar (T51)', () => {
     ]);
     for (const tag of items) {
       expect(tag).toContain('icon-btn');
-      // The keys are always in the tooltip now, not only on the rail; Tags has none by default.
+      // The keys are always in the tooltip now, not only on the rail; Tags and Tasks have none by default.
       if (tag.includes('data-command="app.tags"')) expect(tag).toContain('data-tip="Tags"');
+      else if (tag.includes('data-command="app.properties"'))
+        expect(tag).toContain('data-tip="Properties"');
+      else if (tag.includes('data-command="app.tasks"')) expect(tag).toContain('data-tip="Tasks"');
       else expect(tag).toMatch(/data-tip="[^"]+\([^)]+\)"/);
     }
     // Icons alone: no visible label or keys beside them.
@@ -209,14 +220,14 @@ describe('Quick Access (T51, A946)', () => {
     expect(html).not.toContain('data-note-id=');
   });
 
-  it('pins and unpins through the synced setting, refusing a 21st pin', () => {
+  it('pins and unpins through the synced setting, refusing a 101st bookmark', () => {
     const { workspace, settings } = fakeWorkspace({});
     let quick: QuickAccess | null = null;
     const Probe = () => {
       quick = useQuickAccess();
       return null;
     };
-    // The twenty pins below are notes this device knows (in its list or its Trash).
+    // The hundred pins below are notes this device knows (in its list or its Trash).
     const known = (id: string) => /^(n|p)\d+$/.test(id);
     const renderProbe = () =>
       renderToString(
@@ -233,36 +244,43 @@ describe('Quick Access (T51, A946)', () => {
     expect(quick!.pinned('n2')).toBe(true);
     expect(quick!.toggle('n1')).toBe(true);
     expect(settings[QUICK_ACCESS_SETTING]).toEqual(['n2']);
+    // The bookmarks are written beside the notes (PEN-370).
+    expect(settings[BOOKMARKS_SETTING]).toEqual([{ kind: 'note', id: 'n2' }]);
     // Full: nothing changes.
-    settings[QUICK_ACCESS_SETTING] = Array.from({ length: 20 }, (_, i) => `p${i}`);
+    delete settings[BOOKMARKS_SETTING];
+    settings[QUICK_ACCESS_SETTING] = Array.from({ length: MAX_BOOKMARKS }, (_, i) => `p${i}`);
     expect(quick!.toggle('n3')).toBe(false);
-    expect(settings[QUICK_ACCESS_SETTING]).toHaveLength(20);
+    expect(settings[QUICK_ACCESS_SETTING]).toHaveLength(MAX_BOOKMARKS);
     // Unpinning the last one stores an empty list.
     settings[QUICK_ACCESS_SETTING] = ['n2'];
     expect(quick!.toggle('n2')).toBe(true);
     expect(settings[QUICK_ACCESS_SETTING]).toEqual([]);
+    expect(settings[BOOKMARKS_SETTING]).toEqual([]);
   });
 
   it('makes room in a full list from pins no source knows, only when pinning (T51 review)', () => {
-    const full = Array.from({ length: 20 }, (_, i) => `p${i}`);
+    const notes = (ids: readonly string[]): Bookmark[] => ids.map((id) => ({ kind: 'note', id }));
+    const full = Array.from({ length: MAX_BOOKMARKS }, (_, i) => `p${i}`);
     // p3 and p7 are known nowhere (deleted for good); p5 cannot be told yet.
     const knows = (id: string) => (id === 'p5' ? null : id !== 'p3' && id !== 'p7');
-    expect(pinToggled(full, 'n1', knows)).toEqual([
-      ...full.filter((id) => id !== 'p3' && id !== 'p7'),
-      'n1',
-    ]);
+    expect(pinToggled(notes(full), 'n1', knows)).toEqual(
+      notes([...full.filter((id) => id !== 'p3' && id !== 'p7'), 'n1']),
+    );
     // Every pin known, or not known yet: still full.
-    expect(pinToggled(full, 'n1', () => true)).toBeNull();
-    expect(pinToggled(full, 'n1', () => null)).toBeNull();
+    expect(pinToggled(notes(full), 'n1', () => true)).toBeNull();
+    expect(pinToggled(notes(full), 'n1', () => null)).toBeNull();
     // Unpinning drops that pin only, known or not.
-    expect(pinToggled(['p3', 'n1', 'p7'], 'n1', knows)).toEqual(['p3', 'p7']);
+    expect(pinToggled(notes(['p3', 'n1', 'p7']), 'n1', knows)).toEqual(notes(['p3', 'p7']));
     // With room, nothing is dropped.
-    expect(pinToggled(['p3'], 'n1', knows)).toEqual(['p3', 'n1']);
+    expect(pinToggled(notes(['p3']), 'n1', knows)).toEqual(notes(['p3', 'n1']));
   });
 
   it('prunes through the hook, asking every source', () => {
     const { workspace, settings } = fakeWorkspace({
-      [QUICK_ACCESS_SETTING]: [...Array.from({ length: 19 }, (_, i) => `n${i}`), 'gone'],
+      [QUICK_ACCESS_SETTING]: [
+        ...Array.from({ length: MAX_BOOKMARKS - 1 }, (_, i) => `n${i}`),
+        'gone',
+      ],
     });
     let quick: QuickAccess | null = null;
     const Probe = () => {
@@ -275,7 +293,7 @@ describe('Quick Access (T51, A946)', () => {
       </InStandIn>,
     );
     expect(quick!.toggle('fresh')).toBe(true);
-    expect(settings[QUICK_ACCESS_SETTING]).toHaveLength(20);
+    expect(settings[QUICK_ACCESS_SETTING]).toHaveLength(MAX_BOOKMARKS);
     expect(settings[QUICK_ACCESS_SETTING]).not.toContain('gone');
     expect((settings[QUICK_ACCESS_SETTING] as string[]).at(-1)).toBe('fresh');
   });
@@ -308,7 +326,7 @@ function fakeNotes(
 
 function fakeWorkspace(initial: Record<string, unknown>) {
   const settings: Record<string, unknown> = { ...initial };
-  const state = { loaded: true };
+  const state = { loaded: true, snapshot: { folders: [], notes: [] } };
   const workspace = {
     subscribe: () => () => undefined,
     getState: () => state,

@@ -2,7 +2,9 @@ import { useEffect } from 'react';
 import { useCommand, useCommands } from '../commands/hooks';
 import { useSourcesRegistry } from '../sources/hooks';
 import { openInMain, openNoteWindow } from '../window/open';
-import { useTabs, useTabsState } from './hooks';
+import { useLayoutState, useTabsState, useWindowTabs } from './hooks';
+import { useNarrowWindow } from '../shell/media';
+import { isStacked } from './layout';
 import { activeTab, currentEntry, isBareHome, noteIdOfPath, NEW_TAB_PATH } from './state';
 
 /**
@@ -11,7 +13,7 @@ import { activeTab, currentEntry, isBareHome, noteIdOfPath, NEW_TAB_PATH } from 
  * for one, and the rest are not there.
  */
 export function TabsCommands() {
-  const tabs = useTabs();
+  const tabs = useWindowTabs();
   const state = useTabsState();
   const registry = useSourcesRegistry();
   const has = () => tabs !== null;
@@ -135,16 +137,66 @@ export function TabsCommands() {
     },
     () => has() && note !== null,
   );
+  // The panes (PEN-368): a narrow window shows one pane, so none of them is there.
+  const narrow = useNarrowWindow();
+  const layout = useLayoutState();
+  const panes = layout ? Object.keys(layout.groups).length : 0;
+  const wide = () => has() && !narrow;
+  useCommand(
+    'pane.splitRight',
+    () => tabs?.split('row'),
+    () => wide() && tabs!.canSplit(),
+  );
+  useCommand(
+    'pane.splitDown',
+    () => tabs?.split('column'),
+    () => wide() && tabs!.canSplit(),
+  );
+  useCommand(
+    'pane.focusNext',
+    () => tabs?.cycleFocus(1),
+    () => wide() && panes > 1,
+  );
+  useCommand(
+    'pane.focusPrevious',
+    () => tabs?.cycleFocus(-1),
+    () => wide() && panes > 1,
+  );
+  useCommand(
+    'pane.moveTab',
+    () => tabs?.moveToNextPane(),
+    () => wide() && panes > 1 && active !== null,
+  );
+  useCommand(
+    'pane.stack',
+    () => {
+      if (tabs && layout) tabs.setStacked(!isStacked(layout, layout.focused));
+    },
+    () => wide() && active !== null,
+  );
+  useCommand(
+    'pane.close',
+    () => tabs?.closePane(),
+    () => wide() && panes > 1,
+  );
   useCommand(
     'tab.all',
     () => {
       // The strip's All Tabs button (always there while a tab is, A1592); else the first tab takes focus.
-      const all = document.querySelector<HTMLButtonElement>('[data-testid="tab-all"]');
+      // The focused pane's (PEN-368).
+      const all =
+        document.querySelector<HTMLButtonElement>(
+          '.note-pane[data-focused] [data-testid="tab-all"]',
+        ) ?? document.querySelector<HTMLButtonElement>('[data-testid="tab-all"]');
       if (all) {
         all.click();
         return;
       }
-      document.querySelector<HTMLElement>('.tab-strip [role="tab"][tabindex="0"]')?.focus();
+      const first = '.tab-strip [role="tab"][tabindex="0"]';
+      (
+        document.querySelector<HTMLElement>(`.note-pane[data-focused] ${first}`) ??
+        document.querySelector<HTMLElement>(first)
+      )?.focus();
     },
     has,
   );

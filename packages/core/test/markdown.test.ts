@@ -469,6 +469,16 @@ describe('serializeMarkdown', () => {
     expect(serializeMarkdown({ frontmatter: null, doc })).toBe('$\\alpha b$\n');
   });
 
+  it('keeps an Advanced Tables formula line directly under its table (PEN-364)', () => {
+    const under = '| Item | Qty |\n| - | - |\n| Pears | 4 |\n<!-- TBLFM: @>$2=sum(@I..@-1) -->\n';
+    expect(roundTrip(under)).toBe(under);
+    expect(roundTrip(under.replace('\n<!--', '\n\n<!--'))).toBe(under);
+    // Any other comment after a table keeps its blank line.
+    expect(roundTrip('| a |\n| - |\n| 1 |\n\n<!-- note -->\n')).toBe(
+      '| a |\n| - |\n| 1 |\n\n<!-- note -->\n',
+    );
+  });
+
   it('writes a hard break in a table cell as <br>', () => {
     const doc = schema.node('doc', null, [
       schema.node('table', null, [

@@ -78,9 +78,13 @@ fun FolderScreen(
     onNewFolder: () -> Unit = {},
     /** Makes a base filtered to this folder (PEN-27). */
     onNewBase: () -> Unit = {},
+    /** New's Note from Template… here (PEN-363); none offered when null. */
+    onNewFromTemplate: (() -> Unit)? = null,
     /** New’s <Kind>… for each kind a plugin on here makes (PEN-296, PEN-341). */
     newItems: List<app.penmoss.engine.api.PluginKindSummary> = emptyList(),
     onNewItem: (app.penmoss.engine.api.PluginKindSummary) -> Unit = {},
+    /** Open Random Note in this folder and its subfolders (PEN-373); none offered when null. */
+    onRandomNote: (() -> Unit)? = null,
     /** Renames, moves or deletes this folder (T40 P4, NT3–NT5). */
     onRenameFolder: () -> Unit = {},
     onMoveFolderTo: () -> Unit = {},
@@ -153,6 +157,12 @@ fun FolderScreen(
                                             new()
                                         }
                                     }
+                                    onNewFromTemplate?.let { new ->
+                                        app.penmoss.ui.common.DropdownIconItem(app.penmoss.ui.settings.SettingsIcons.Note, "Note from Template…", "folderNewFromTemplate", event = "tree.folder-menu.new-from-template") {
+                                            menu = false
+                                            new()
+                                        }
+                                    }
                                     app.penmoss.ui.common.DropdownIconItem(app.penmoss.ui.settings.SettingsIcons.Base, app.penmoss.ui.bases.newBaseWords(here = true), "folderNewBase", event = "tree.folder-menu.new-base") {
                                         menu = false
                                         onNewBase()
@@ -172,6 +182,16 @@ fun FolderScreen(
                                         menu = false
                                         onNewFolder()
                                     }
+                                }
+                                onRandomNote?.let { random ->
+                                    DropdownMenuItem(
+                                        text = { Text("Open Random Note") },
+                                        onClick = trackedClick("tree.folder-menu.random-note") {
+                                            menu = false
+                                            random()
+                                        },
+                                        modifier = Modifier.testTag("folderRandom"),
+                                    )
                                 }
                                 DropdownMenuItem(
                                     text = { Text("Rename Folder") },

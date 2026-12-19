@@ -488,6 +488,26 @@ button.pm-key-chip:focus-visible {
   margin-top: 0;
 }
 
+/* The Links panel's two halves (PEN-373): Backlinks, then Outgoing Links. */
+.bl-section {
+  margin-top: 1.25rem;
+}
+
+.bl-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.bl-row > .bl-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.bl-missing {
+  color: var(--pm-muted);
+}
+
 .bl-note {
   margin: 0 0 0.5rem;
   color: var(--pm-muted);
@@ -549,6 +569,68 @@ button.pm-key-chip:focus-visible {
 }
 
 .bl-kind {
+  font-style: italic;
+}
+
+/* The Footnotes tab (PEN-362): Backlinks' rows, each a button with its number before its text. */
+.footnotes {
+  font-size: var(--pm-text-item);
+}
+
+.fn-row {
+  display: flex;
+  gap: 0.6rem;
+  width: 100%;
+  font: inherit;
+  color: var(--pm-fg);
+  text-align: left;
+  cursor: pointer;
+}
+
+.fn-row:hover:not(:disabled) {
+  border-color: var(--pm-link-line);
+}
+
+.fn-row:disabled {
+  cursor: default;
+}
+
+.fn-number {
+  flex: none;
+  min-width: 1.2rem;
+  color: var(--pm-link);
+  font-weight: var(--pm-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.fn-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.fn-text {
+  line-height: var(--pm-leading-snug);
+  overflow-wrap: anywhere;
+}
+
+.fn-missing,
+.fn-meta {
+  color: var(--pm-muted);
+}
+
+.fn-missing {
+  font-style: italic;
+}
+
+.fn-meta {
+  display: flex;
+  gap: 0.5rem;
+  font-size: var(--pm-text-meta);
+}
+
+.fn-flag {
   font-style: italic;
 }
 
@@ -619,6 +701,209 @@ button.pm-key-chip:focus-visible {
 .note-body .pm-embed-nested[data-state='cycle'],
 .note-body .pm-embed[data-state='missing'],
 .note-body .pm-embed[data-state='unresolved'] {
+  border-left-color: var(--pm-border);
+  border-style: dashed;
+}
+
+/* Bases in notes (PEN-375): the view, read-only, as a note embed is set off. */
+.note-body .pm-bembed {
+  margin: 0.75rem 0;
+  padding: 0.5rem 0.9rem 0.6rem;
+  border: 1px solid var(--pm-border);
+  border-left: 3px solid var(--pm-link-line);
+  background: color-mix(in oklab, var(--pm-raised) 60%, var(--pm-bg));
+  font-size: var(--pm-text-item);
+}
+
+.note-body .pm-code-block .pm-bembed {
+  margin: 0;
+  border: none;
+  border-top: 1px dashed var(--pm-border);
+}
+
+.note-body .pm-bembed-stats {
+  margin-left: auto;
+  color: var(--pm-muted);
+}
+
+.note-body .pm-bembed-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0.15rem 0 0.4rem;
+}
+
+.note-body .pm-bembed-tabs:empty {
+  display: none;
+}
+
+.note-body .pm-bembed-tab {
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--pm-border);
+  border-radius: 0;
+  background: var(--pm-bg);
+  color: var(--pm-muted);
+  font: inherit;
+  font-size: var(--pm-text-meta);
+  cursor: pointer;
+}
+
+.note-body .pm-bembed-tab[aria-selected='true'] {
+  border-color: var(--pm-accent);
+  color: var(--pm-fg);
+  font-weight: var(--pm-weight-medium);
+}
+
+.note-body .pm-bembed-scroll {
+  overflow-x: auto;
+}
+
+.note-body .pm-bembed-table {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+}
+
+.note-body .pm-bembed-table th,
+.note-body .pm-bembed-table td {
+  padding: 0.25rem 0.5rem;
+  border: none;
+  border-bottom: 1px solid var(--pm-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.note-body .pm-bembed-table th {
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+  font-weight: var(--pm-weight-medium);
+  white-space: nowrap;
+}
+
+.note-body .pm-bembed-note {
+  color: var(--pm-link);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.note-body .pm-bembed-note:hover {
+  text-decoration: underline;
+}
+
+.note-body .pm-bembed-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.note-body .pm-bembed-chip {
+  padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, var(--opt) 45%, transparent);
+  background: color-mix(in srgb, var(--opt) 16%, var(--pm-raised));
+  color: var(--pm-fg);
+  font-size: var(--pm-text-badge);
+  font-weight: var(--pm-weight-medium);
+  line-height: var(--pm-leading-badge);
+  white-space: nowrap;
+}
+
+.note-body .pm-bembed-group {
+  margin: 0.5rem 0 0.25rem;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+  font-weight: var(--pm-weight-semibold);
+}
+
+.note-body .pm-bembed-board {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+}
+
+.note-body .pm-bembed-lane {
+  display: flex;
+  flex: 0 0 13rem;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.note-body .pm-bembed-lane > .pm-bembed-group {
+  margin: 0;
+}
+
+.note-body .pm-bembed-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 0.5rem;
+}
+
+.note-body .pm-bembed-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--pm-border);
+  background: var(--pm-bg);
+}
+
+.note-body .pm-bembed-picture {
+  aspect-ratio: 16 / 9;
+  margin: -0.4rem -0.5rem 0.2rem;
+  overflow: hidden;
+  background: var(--pm-raised);
+}
+
+.note-body .pm-bembed-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.note-body .pm-bembed-meta {
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+}
+
+.note-body .pm-bembed-list {
+  margin: 0.25rem 0;
+}
+
+.note-body .pm-bembed-list-none {
+  padding-left: 0;
+  list-style: none;
+}
+
+.note-body .pm-bembed-props {
+  margin: 0.1rem 0;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+}
+
+.note-body .pm-bembed-layout {
+  position: relative;
+  min-height: 120px;
+}
+
+.note-body .pm-bembed-layout > iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+
+.note-body .pm-bembed-foot {
+  margin-top: 0.35rem;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+}
+
+.note-body .pm-bembed-foot:empty {
+  display: none;
+}
+
+.note-body .pm-bembed[data-state='missing'],
+.note-body .pm-bembed[data-state='invalid'],
+.note-body .pm-bembed[data-state='no-view'] {
   border-left-color: var(--pm-border);
   border-style: dashed;
 }
@@ -708,4 +993,128 @@ button.pm-key-chip:focus-visible {
   border: 1px solid var(--pm-border);
   border-radius: 0;
   background: var(--pm-raised);
+}
+
+/* A plugin's suggester query, `@next fri` (Plugin API 2, PEN-367). */
+.note-body .pm-plugin-query {
+  border-radius: 0;
+  background: var(--pm-link-soft);
+}
+
+/* Zoomed into a list item (the Outliner plugin, PEN-361): the rest of the note is hidden. */
+.note-body .pm-zoom-hidden {
+  display: none;
+}
+
+.note-body [data-zoomed] .pm-zoom-path,
+.note-body .ProseMirror[data-zoomed] ul.pm-zoom-path,
+.note-body .ProseMirror[data-zoomed] ol.pm-zoom-path {
+  margin-inline-start: 0;
+  padding-inline-start: 0;
+}
+
+.note-body .ProseMirror[data-zoomed] li.pm-zoom-path {
+  list-style: none;
+}
+
+.note-body .pm-zoom-crumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+  user-select: none;
+}
+
+.note-body .pm-zoom-all {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--pm-link);
+  font: inherit;
+  cursor: pointer;
+}
+
+.note-body .pm-zoom-all:focus-visible {
+  outline: 2px solid var(--pm-focus);
+  outline-offset: 2px;
+}
+
+/* The hover preview (PEN-369): a note's text read-only beside its link, as an embed shows it. */
+.pm-link-preview {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(28rem, calc(100vw - 16px));
+  overflow: hidden;
+  border: 1px solid var(--pm-border);
+  border-radius: 0;
+  background: var(--pm-raised);
+  box-shadow: var(--pm-popover-shadow);
+  color: var(--pm-fg);
+}
+
+.pm-link-preview-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid var(--pm-border);
+}
+
+.pm-link-preview-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--pm-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pm-link-preview-text,
+.pm-link-preview-note {
+  margin: 0;
+  padding: 0.6rem 0.75rem 0;
+}
+
+.pm-link-preview-note {
+  color: var(--pm-muted);
+}
+
+.pm-link-preview-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 0.6rem 0.75rem 0.75rem;
+}
+
+.pm-link-preview-body:empty {
+  display: none;
+}
+
+.pm-link-preview-body .ProseMirror {
+  min-height: 0;
+}
+
+/* A page (PEN-369): wider, its frame tall. */
+.pm-link-preview:has(.pm-link-preview-page) {
+  width: min(40rem, calc(100vw - 16px));
+}
+
+.pm-link-preview-page {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: min(22rem, 60vh);
+}
+
+/* Hidden comments stay hidden, in a note's blocks and in a footnote's copied text. */
+.pm-link-preview .pm-hidden-comment,
+.pm-link-preview [data-hidden-comment],
+.pm-link-preview [data-comment-block] {
+  display: none;
 }

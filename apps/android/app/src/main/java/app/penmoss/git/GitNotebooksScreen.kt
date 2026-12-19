@@ -213,6 +213,9 @@ class GitNotebooksActions(
     val onInStep: (Boolean) -> Unit = {},
     /** Changes a notebook's badge (A1579): `badge.color` or `badge.glyph`, null back to its default. */
     val onBadge: (String, String, kotlinx.serialization.json.JsonElement?) -> Unit = { _, _, _ -> },
+    /** The notebook's Relay URL (PEN-354): read and set (null clears). */
+    val relayUrl: (String) -> String? = { null },
+    val onRelayUrl: (String, String?) -> Unit = { _, _ -> },
     /**
      * Copy Settings… (A1137; PEN-148): one notebook's settings into another's, or every other's
      * when the second is null, once. Answers what to say of it.

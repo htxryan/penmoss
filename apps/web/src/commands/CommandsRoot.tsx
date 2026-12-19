@@ -21,6 +21,11 @@ import { NewBaseDialog } from '../bases/NewBaseDialog';
 import { type NewBaseAsk, newBaseRequest } from '../bases/new-base-request';
 import { type NewItemAsk, newItemRequest } from '../plugins/new-item-request';
 import { NewItemDialog } from '../plugins/NewItemDialog';
+import { EXTRACT_EVENT, extractTarget } from '@penmoss/editor';
+import { ExtractDialog } from '../composer/ExtractDialog';
+import { MergeOverlay } from '../composer/MergeOverlay';
+import { templateRequest, type TemplateAsk } from '../templates/template-request';
+import { TemplateOverlay } from '../templates/TemplateOverlay';
 import { FeedbackToasts } from '../feedback/FeedbackToasts';
 import { captureWindow, openedFromLabel, openingFacts } from '../feedback/open';
 import { useFeedback } from '../feedback/service';
@@ -40,6 +45,9 @@ import {
   type SettingsSection,
 } from '../router';
 import { SettingsCommands } from '../pages/SettingsCommands';
+import { ItemIconPicker } from '../plugins/ItemIcons';
+import { FeatureCommands } from '../plugins/FeatureCommands';
+import { PluginActionCommands } from '../plugins/PluginActionCommands';
 import { SearchOverlay } from '../search/SearchOverlay';
 import { tagSearch, type TagSearch } from '../search/show-tag';
 import { NoteSourceScopeOr } from '../sources/NoteSourceScope';
@@ -171,6 +179,11 @@ type Overlay =
   /** Guided New Base's steps (PEN-274), in the notebook and folder New Base was chosen in. */
   | { readonly kind: 'newBase'; readonly ask: NewBaseAsk }
   | { readonly kind: 'newItem'; readonly ask: NewItemAsk }
+  /** New Note from Template… and Insert Template… (PEN-363). */
+  | { readonly kind: 'template'; readonly ask: TemplateAsk }
+  /** Note Composer (PEN-373): Extract to New Note… and Merge into Note…. */
+  | { readonly kind: 'extract'; readonly noteId: string }
+  | { readonly kind: 'merge'; readonly noteId: string }
   | null;
 
 /** How long "Moved to …" shows. */
@@ -337,6 +350,14 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
     if (overlay) close(false);
     navigate('/tags');
   });
+  useCommand('app.properties', () => {
+    if (overlay) close(false);
+    navigate('/properties');
+  });
+  useCommand('app.tasks', () => {
+    if (overlay) close(false);
+    navigate('/tasks');
+  });
   useGitNotebookCommands(currentNoteId, (text, ok) => setMoved({ text, ok }));
   useCommand('theme.switch', () => {
     if (overlay?.kind === 'themes') close();
@@ -425,6 +446,56 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
       }),
     [],
   );
+  // New Note from Template… and Insert Template… (PEN-363), chosen anywhere: the picker.
+  useEffect(
+    () =>
+      templateRequest.subscribe(() => {
+        const ask = templateRequest.get();
+        if (!ask) return;
+        templateRequest.set(null);
+        latestOpen.current({ kind: 'template', ask });
+      }),
+    [],
+  );
+  // Insert Template… at the open note's caret; Extract and Merge on the open note (PEN-363,
+  // PEN-373). Only while a note's editor is open (not a base or a page).
+  const editing = () => currentNoteId !== null && commands.editor !== null;
+  useCommand(
+    'note.insertTemplate',
+    () => {
+      if (currentNoteId) templateRequest.set({ mode: 'insert', noteId: currentNoteId });
+    },
+    editing,
+  );
+  useCommand(
+    'note.extract',
+    () => {
+      if (!currentNoteId || !commands.editor) return;
+      if (!extractTarget(commands.editor.editor.state)) {
+        showToast({
+          text: 'Select some text, or put the caret under a heading, to extract it.',
+          tone: 'error',
+          testId: 'extract-nothing',
+        });
+        return;
+      }
+      open({ kind: 'extract', noteId: currentNoteId });
+    },
+    editing,
+  );
+  // The selection toolbar's Extract to New Note… asks from the editor (PEN-373).
+  useEffect(() => {
+    const extract = () => commands.run('note.extract', { source: 'button' });
+    document.addEventListener(EXTRACT_EVENT, extract);
+    return () => document.removeEventListener(EXTRACT_EVENT, extract);
+  }, [commands]);
+  useCommand(
+    'note.merge',
+    () => {
+      if (currentNoteId) open({ kind: 'merge', noteId: currentNoteId });
+    },
+    editing,
+  );
   // New Page… (PEN-297 T6), chosen anywhere: its name and start.
   useEffect(
     () =>
@@ -452,6 +523,9 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
   return (
     <>
       <SettingsCommands open={openSection} />
+      <PluginActionCommands />
+      <FeatureCommands />
+      <ItemIconPicker />
       <TrashedToast />
       <FeedbackToasts />
       {renderOverlay()}
@@ -569,6 +643,28 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
               onClose={(restore) => close(restore)}
             />
           </SourceScopeOr>
+        );
+      case 'template':
+        return overlay.ask.mode === 'new' ? (
+          <SourceScopeOr source={overlay.ask.source}>
+            <TemplateOverlay ask={overlay.ask} onClose={(restore) => close(restore)} />
+          </SourceScopeOr>
+        ) : (
+          <NoteSourceScopeOr noteId={overlay.ask.noteId}>
+            <TemplateOverlay ask={overlay.ask} onClose={(restore) => close(restore)} />
+          </NoteSourceScopeOr>
+        );
+      case 'extract':
+        return (
+          <NoteSourceScopeOr noteId={overlay.noteId}>
+            <ExtractDialog noteId={overlay.noteId} onClose={(restore) => close(restore)} />
+          </NoteSourceScopeOr>
+        );
+      case 'merge':
+        return (
+          <NoteSourceScopeOr noteId={overlay.noteId}>
+            <MergeOverlay noteId={overlay.noteId} onClose={(restore) => close(restore)} />
+          </NoteSourceScopeOr>
         );
       case 'move':
         // In the notes' own source (A826): a tree's selection may be another section's.

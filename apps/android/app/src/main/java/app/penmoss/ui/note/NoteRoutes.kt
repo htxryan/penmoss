@@ -48,8 +48,10 @@ internal fun NavGraphBuilder.noteRoutes(root: RootUi) {
                         nav.leave(entry)
                         root.trashNote(id)
                     },
+                    onTrashNotes = root::trashNotes,
                     onCopyAgentReference = { root.copyAgentReference(id) },
                     say = root::say,
+                    sayUndoable = root::sayUndoable,
                 )
                 return@composable
             }

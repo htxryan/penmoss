@@ -3,6 +3,7 @@
  * Collaboration extension wraps the old binding, so the sync and undo
  * plugins are added directly, as in y-prosemirror's own TipTap demo.
  */
+import { upgradeLegacySyntax } from '../extensions/legacy-syntax';
 import { NOTE_ROOT } from '@penmoss/model/replica';
 import { createYjs14Replica, type Yjs14Replica } from '@penmoss/model/yjs14';
 import { Editor, Extension, type AnyExtension } from '@tiptap/core';
@@ -112,6 +113,8 @@ export function createCollabEditor(options: CollabEditorOptions): CollabEditor {
     destroy();
     throw error;
   }
+  // Footnotes and comments from before they were modelled (PEN-362, PEN-366): once, on open.
+  void upgradeLegacySyntax(editor);
 
   return {
     editor,

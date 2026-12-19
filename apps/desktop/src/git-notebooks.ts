@@ -28,10 +28,15 @@ import {
   remoteParts,
 } from '@penmoss/git-notebook/system-git';
 import {
+  isNoReplyEmail,
+  isPrivateEmailRefusal,
   isTokenText,
   isTokenUser,
+  noReplyEmail,
+  noReplyIdentity,
   validCommitEmail,
   validCommitName,
+  type GitHubAccount,
 } from '@penmoss/git-notebook/identity';
 import { cleanNotebookName, NOTEBOOK_NAME_MAX } from '@penmoss/git-notebook/layout';
 import { commitPurges } from '@penmoss/git-notebook/purge-check';
@@ -79,6 +84,11 @@ export interface GitNotebookView {
   readonly sign: boolean;
   /** This notebook's own commit identity (#170 F6), or null for git's. */
   readonly author: { readonly name: string; readonly email: string } | null;
+  /**
+   * Who it commits as without its own identity (PEN-399): its GitHub account's no-reply address
+   * once Penmoss knows the account; null for git's own.
+   */
+  readonly github: { readonly name: string; readonly email: string } | null;
   readonly hasToken: boolean;
   /** The GitHub account whose token it keeps: the one it was added with (PEN-311 item 6). */
   readonly account?: string | null;
@@ -104,7 +114,18 @@ export interface GitNotebooksOptions {
    * in `~/.ssh/config`, is `github.com` (A1565). Absent: the host as the remote says it.
    */
   readonly resolveSshHost?: (host: string) => Promise<string>;
+  /**
+   * The GitHub account a notebook on github.com pushes as (PEN-399): `GET /user` with its own
+   * token, else its account's sign-in, else git's credential. Null when none says.
+   */
+  readonly githubAccount?: (
+    entry: GitNotebookEntry,
+    token: string | null,
+  ) => Promise<GitHubAccount | null>;
 }
+
+/** How long a GitHub account that could not be learned waits before it is asked again. */
+const ACCOUNT_RETRY_MS = 10 * 60_000;
 
 /** How long a notebook may be named (the sidebar shows it). */
 const MAX_NAME = NOTEBOOK_NAME_MAX;
@@ -165,7 +186,7 @@ export class GitNotebooks {
   } | null> {
     const entry = await this.store.entry(localId);
     if (!entry) return null;
-    return { entry, token: await this.store.token(entry) };
+    return { entry: withDefaultAuthor(entry), token: await this.store.token(entry) };
   }
 
   /** Every notebook with its token, for main only: the agents' clones made for each (D52). */
@@ -174,7 +195,10 @@ export class GitNotebooks {
   > {
     const registry = await this.store.registry();
     return Promise.all(
-      registry.notebooks.map(async (entry) => ({ entry, token: await this.store.token(entry) })),
+      registry.notebooks.map(async (entry) => ({
+        entry: withDefaultAuthor(entry),
+        token: await this.store.token(entry),
+      })),
     );
   }
 
@@ -227,6 +251,7 @@ export class GitNotebooks {
       pullEveryMin: entry.pullEveryMin,
       sign: entry.sign !== false,
       author: entry.author ?? null,
+      github: entry.github ? noReplyIdentity(entry.github) : null,
       hasToken,
       filterIgnored: entry.filterIgnored === true,
     };
@@ -675,7 +700,84 @@ export class GitNotebooks {
    */
   private async authorOf(localId: string): Promise<{ name: string; email: string }> {
     const entry = await this.store.entry(localId);
-    return entry?.author ?? this.identity();
+    if (entry?.author) return entry.author;
+    const account = entry ? await this.githubOf(entry) : null;
+    return account ? noReplyIdentity(account) : this.identity();
+  }
+
+  /** When each notebook's GitHub account was last asked for and not learned. */
+  private readonly accountMisses = new Map<string, number>();
+
+  /**
+   * The GitHub account a notebook on github.com pushes as (PEN-399), learned once and kept in its
+   * entry; null for another host, or while none says (asked again after `ACCOUNT_RETRY_MS`, or
+   * at once when `now`).
+   */
+  private async githubOf(entry: GitNotebookEntry, now = false): Promise<GitHubAccount | null> {
+    if (entry.github) return entry.github;
+    const learn = this.options.githubAccount;
+    if (!learn || !(await this.onGitHub(entry))) return null;
+    const missed = this.accountMisses.get(entry.localId);
+    if (!now && missed !== undefined && this.now() - missed < ACCOUNT_RETRY_MS) return null;
+    const account = await learn(entry, await this.store.token(entry)).catch(() => null);
+    if (!account) {
+      this.accountMisses.set(entry.localId, this.now());
+      return null;
+    }
+    this.accountMisses.delete(entry.localId);
+    const github = { id: account.id, login: account.login, name: account.name ?? null };
+    await this.store.change((registry) => ({
+      version: 1,
+      notebooks: registry.notebooks.map((each) =>
+        each.localId === entry.localId ? { ...each, github } : each,
+      ),
+    }));
+    this.options.log?.(
+      `git notebook ${entry.localId} commits as ${account.login}'s no-reply address`,
+    );
+    this.options.onChange?.();
+    return github;
+  }
+
+  /** Whether a notebook's remote is on github.com, an SSH alias for it included (A1565). */
+  private async onGitHub(entry: GitNotebookEntry): Promise<boolean> {
+    const parts = remoteParts(entry.remote);
+    if (!parts?.host) return false;
+    if (parts.protocol === 'ssh') await this.learnHosts([entry]);
+    const host =
+      parts.protocol === 'ssh' ? (this.webHosts.get(parts.host) ?? parts.host) : parts.host;
+    return host.toLowerCase() === 'github.com';
+  }
+
+  /**
+   * GitHub refused a push as GH007 (PEN-399): its commits carry an email the account keeps
+   * private. With the account known, the notebook commits as its no-reply address from now on
+   * (its own identity keeps its name), and true makes the engine build the commit again and push
+   * it in the same sync. False when it already did, or the account is not known.
+   */
+  private async privateEmailRefused(localId: string, error: unknown): Promise<boolean> {
+    if (!(error instanceof GitTransportError)) return false;
+    if (!isPrivateEmailRefusal(error.hostMessage ?? error.message)) return false;
+    const entry = await this.store.entry(localId);
+    if (!entry) return false;
+    const account = await this.githubOf(entry, true);
+    if (!account) return false;
+    const email = noReplyEmail(account);
+    if (entry.author && !isNoReplyEmail(entry.author.email)) {
+      const author = { name: entry.author.name, email };
+      await this.store.change((registry) => ({
+        version: 1,
+        notebooks: registry.notebooks.map((each) =>
+          each.localId === localId ? { ...each, author } : each,
+        ),
+      }));
+      this.options.log?.(`git notebook ${localId}: GH007, now commits as the no-reply address`);
+      this.options.onChange?.();
+      return true;
+    }
+    // No identity of its own: `githubOf` has just learned the account, so the next commit is
+    // already the no-reply address; true only when this push's was not.
+    return !entry.author && !entry.github;
   }
 
   private transportFor(entry: GitNotebookEntry): NodeGitTransport {
@@ -745,6 +847,7 @@ export class GitNotebooks {
   ): Promise<unknown> {
     // The arguments are checked in `runTransportOp`, the same checks the relay makes (PEN-198).
     return runTransportOp(transport, op, args, {
+      pushRefused: (error) => this.privateEmailRefused(entry.localId, error),
       afterFetch: async () => {
         if (transport.notes.filterIgnored && entry.filterIgnored !== true) {
           await this.store.change((registry) => ({
@@ -797,6 +900,15 @@ export class GitNotebooks {
   cancel(localId: string): void {
     this.transports.get(localId)?.cancel();
   }
+}
+
+/**
+ * The entry as an agent's clone takes it (PEN-399): its own identity, else its GitHub account's
+ * no-reply address, so the clone's commits never go as git's private `user.email` either.
+ */
+function withDefaultAuthor(entry: GitNotebookEntry): GitNotebookEntry {
+  if (entry.author || !entry.github) return entry;
+  return { ...entry, author: noReplyIdentity(entry.github) };
 }
 
 /**

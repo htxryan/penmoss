@@ -136,7 +136,11 @@ fun NoteRoute(
      */
     onLocalGraph: () -> Unit = {},
 ) {
-    val note = rememberNoteScreenState(graph, noteId, onOpenNote, onOpenTag, create, onMade, focusTitle, periodic, onPeriodicMade, heading, onOpenNoteAt)
+    val note = rememberNoteScreenState(graph, noteId, onOpenNote, onOpenTag, create, onMade, focusTitle, periodic, onPeriodicMade, heading, onOpenNoteAt, onOpenDay = { day -> onOpenPeriodic(PeriodKind.DAILY, day) })
+    // Set as Homepage while the Homepage plugin is on in the Primary Notebook (PEN-389).
+    val homepageOn = app.penmoss.ui.plugins.rememberFeatureOn(graph, app.penmoss.engine.settings.PluginFeatures.HOMEPAGE)
+    // Show or Hide the Note's Footnotes while the Footnotes Tab plugin is on here (PEN-389).
+    val footnotesOn = app.penmoss.ui.plugins.rememberFeatureOn(graph, app.penmoss.engine.settings.PluginFeatures.FOOTNOTES_TAB)
     // Its panel open or closed, in the layout usage analytics records (PEN-174).
     app.penmoss.analytics.TrackNotePanel(note.panel != null)
     val controller = note.controller
@@ -154,6 +158,17 @@ fun NoteRoute(
     // Counted as the Mac's drawing dialog is: done when Done kept a drawing, cancel otherwise.
     val drawingDialog = rememberTrackedDialog("drawing", open = note.drawing != null)
     val appCommands = app.penmoss.ui.keys.LocalAppCommands.current
+    val screenContext = LocalContext.current
+    val notebookSettings by graph.settings.collectAsStateWithLifecycle()
+    val openInBrowser: (() -> Unit)? = notebookSettings.settings.relayUrl?.let { origin ->
+        {
+            EditorWebView.openExternally(
+                screenContext,
+                android.net.Uri.parse(app.penmoss.engine.notes.DeepLinks.relayNoteUrl(origin, noteId)),
+                forceBrowser = true,
+            )
+        }
+    }
     // A hardware keyboard's commands for this note, and the page's dispatcher (T40 P9, A493, A494).
     NoteCommands(
         controller,
@@ -174,14 +189,22 @@ fun NoteRoute(
             toggleSource = { tools.setSource(!source) },
             info = { note.togglePanel(PanelTab.METADATA) },
             backlinks = { note.togglePanel(PanelTab.BACKLINKS) },
+            footnotes = { if (footnotesOn) note.togglePanel(PanelTab.FOOTNOTES) },
             localGraph = { note.togglePanel(PanelTab.GRAPH) },
             comments = { note.togglePanel(PanelTab.COMMENTS) },
             pinQuickAccess = note::pin,
+            bookmarkHeading = note::startHeadingBookmark,
             copyAgentReference = note.copyAgentReference,
+            openInBrowser = openInBrowser,
+            setHomepage = (note::setHomepage).takeIf { homepageOn },
             addNoteComment = {
                 note.openPanel(PanelTab.COMMENTS)
                 note.comments.startDraft(app.penmoss.engine.bridge.DraftSource.NOTE)
             },
+            find = note::openFind,
+            insertTemplate = { note.pickingTemplate = true },
+            extract = note::startExtract,
+            merge = { note.mergePicking = true },
         ),
     )
     val background = MaterialTheme.colorScheme.background.toArgb()
@@ -194,6 +217,19 @@ fun NoteRoute(
         val pending = inserting ?: return@LaunchedEffect
         if (pending.noteId != noteId || !note.ready) return@LaunchedEffect
         NoteInserts.taken(pending, note.tools.insert(pending.item))
+    }
+    // A layout over a base's embed (PEN-375 B6) goes while the page draws over the note's text.
+    LaunchedEffect(note.baseLayouts, note.drawing, note.lightbox) { note.baseLayouts.hide(note.drawing != null || note.lightbox) }
+    note.baseLayouts.link?.let { (plugin, url) ->
+        val context = LocalContext.current
+        app.penmoss.ui.plugins.OpenLinkDialog(
+            plugin,
+            url,
+            onOpen = {
+                note.baseLayouts.link = null
+                EditorWebView.openExternally(context, android.net.Uri.parse(url))
+            },
+        ) { note.baseLayouts.link = null }
     }
     note.blockLink?.let { link ->
         val context = LocalContext.current
@@ -250,16 +286,26 @@ fun NoteRoute(
                             source = source,
                             onSource = tools::setSource,
                             onCopy = { tools.copy(it, CopyScope.NOTE) },
-                            onFind = { note.finding = true },
+                            onFind = { note.openFind() },
+                            onFindReplace = { note.openFind(replace = true) },
+                            onFoldAll = { controller.format(FormatCommand.FOLD_ALL) },
+                            onUnfoldAll = { controller.format(FormatCommand.UNFOLD_ALL) },
                             onCount = { note.counting = true },
                             pinned = note.pinned,
                             onPin = note::pin,
+                            onBookmarkHeading = note::startHeadingBookmark,
                             // A new note can be moved once it is made (until then it is nowhere).
                             canMove = state.phase != EditorUiState.Phase.GONE && (create == null || ready),
                             onMove = note::startMove,
                             onTrash = { note.trash(onTrash) },
                             openComments = commentsState.open.takeIf { commentsState.known },
                             onCopyAgentReference = note.copyAgentReference,
+                            onOpenInBrowser = openInBrowser,
+                            onSetHomepage = (note::setHomepage).takeIf { homepageOn },
+                            // Templates and Note Composer (PEN-363, PEN-373); a new note can merge once made.
+                            onInsertTemplate = { note.pickingTemplate = true }.takeIf { note.editable },
+                            onExtract = { note.startExtract() }.takeIf { note.editable },
+                            onMerge = { note.mergePicking = true }.takeIf { create == null || ready },
                         )
                     }
                 },
@@ -271,7 +317,8 @@ fun NoteRoute(
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         val noteRow by remember(noteId) { graph.database.notes().observe(noteId) }.collectAsStateWithLifecycle(null)
-        val noteKey = noteRow?.noteKey
+        // No key, chip or duplicate banner while the Note Keys plugin is off (PEN-389).
+        val noteKey = noteRow?.noteKey?.takeIf { app.penmoss.ui.common.LocalNoteKeys.current }
         val colliding by remember(noteKey, noteId) {
             if (noteKey != null) graph.database.notes().observeNotesWithKey(noteKey).map { rows -> rows.filter { it.id != noteId } }
             else flowOf(emptyList())
@@ -390,7 +437,13 @@ fun NoteRoute(
                 PeriodNavRow(nav, onOpenPeriodic = onOpenPeriodic, marks = marks)
             }
             if (note.finding && note.drawing == null) {
-                FindBar(remember(noteId) { WebViewFind { note.webView() } }, onClose = { note.finding = false }, refresh = note.counts)
+                FindBar(
+                    remember(noteId) { EditorFind(tools) },
+                    state = note.found,
+                    onClose = { note.finding = false },
+                    request = note.findRequest,
+                    refresh = source,
+                )
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 NoteBody(state, editorAlive = !note.rendererGone, onRetry = controller::retry, previewOpen = note.previewOpen) { visible ->
@@ -425,6 +478,9 @@ fun NoteRoute(
                                         if (!heldKey) controller.onPageMessage(raw)
                                         note.services.onPageMessage(raw)
                                         note.linked.onPageMessage(raw)
+                                        note.linkedBases.onPageMessage(raw)
+                                        note.composer.onPageMessage(raw)
+                                        note.baseLayouts.onPageMessage(raw)
                                     },
                                     onRendererGone = {
                                         note.rendererGone = true
@@ -433,6 +489,8 @@ fun NoteRoute(
                                         note.drawingSaving = false
                                         note.services.stop()
                                         note.linked.stop()
+                                        note.linkedBases.stop()
+                                        note.baseLayouts.stop()
                                         controller.pageGone()
                                     },
                                     onBytes = controller::onPageBytes,
@@ -466,6 +524,7 @@ fun NoteRoute(
                     onAttach = note.pickFiles,
                     onInsert = { note.sheet = BlockPurpose.INSERT },
                     onBlock = tools::block,
+                    onPluginAction = tools::pluginAction,
                     onTurnInto = { note.sheet = BlockPurpose.TURN_INTO },
                     symbols = note.symbols,
                     onSymbol = controller::toggleSymbol,
@@ -477,6 +536,7 @@ fun NoteRoute(
     }
 
     NoteDialogs(note, onSyncStorage)
+    NoteComposerDialogs(note, onLeave = onBack, onOpenNote = onOpenNote, onTemplatesFolder = { appCommands.run("app.templates", source = "button") })
     note.panel?.let { tab ->
         NotePanelHost(note, tab, openComments = if (commentsState.known) commentsState.open else 0, onOpenNote = onOpenNote, onLocalGraph = onLocalGraph)
     }
@@ -490,6 +550,9 @@ private fun NoteDialogs(note: NoteScreenState, onSyncStorage: () -> Unit) {
     val controller = note.controller
     val tools = note.tools
     if (note.counting) WordCountDialog(note.counts, onDismiss = { note.counting = false })
+    note.headingChoices?.let { headings ->
+        HeadingBookmarkSheet(headings, onPick = note::addHeadingBookmark, onDismiss = { note.headingChoices = null })
+    }
     note.sheet?.let { purpose ->
         BlockSheet(
             purpose,
@@ -554,6 +617,72 @@ private fun NoteDialogs(note: NoteScreenState, onSyncStorage: () -> Unit) {
                 note.focusPage()
                 controller.refocus()
             },
+        )
+    }
+}
+
+/**
+ * Templates and Note Composer over the note (PEN-363, PEN-373): Insert Template…'s picker (from
+ * the ⋮ menu or the + sheet's Template…), a plugin's questions, Extract to New Note… and Merge
+ * Into Note….
+ */
+@Composable
+private fun NoteComposerDialogs(note: NoteScreenState, onLeave: () -> Unit, onOpenNote: (String) -> Unit, onTemplatesFolder: () -> Unit) {
+    val graph = note.graph
+    val composer = note.composer
+    LaunchedEffect(composer) { composer.picking.collect { note.pickingTemplate = true } }
+    if (note.pickingTemplate) {
+        TemplatePickerSheet(
+            graph,
+            TemplatePickerMode.INSERT,
+            onPick = { note.insertTemplate(it.id) },
+            onChooseFolder = {
+                note.pickingTemplate = false
+                onTemplatesFolder()
+            },
+            onDismiss = {
+                note.pickingTemplate = false
+                note.focusPage()
+            },
+        )
+    }
+    val questions by composer.questions.collectAsStateWithLifecycle()
+    questions?.let { ask -> TemplateQuestionsDialog(ask, onAnswer = composer::answer) }
+    val extract by composer.extract.collectAsStateWithLifecycle()
+    extract?.let { ask ->
+        ExtractDialog(
+            graph,
+            ask,
+            startFolder = note.placed?.folderId,
+            onExtract = { title, folder, leave ->
+                note.focusPage()
+                composer.extractTo(title, folder, leave)
+            },
+            onDismiss = {
+                composer.cancelExtract()
+                note.focusPage()
+            },
+        )
+    }
+    if (note.mergePicking) {
+        MergePickerSheet(
+            graph,
+            note.noteId,
+            note.editor.title,
+            onPick = { id, title ->
+                note.mergePicking = false
+                note.mergeInto = id to title
+            },
+            onDismiss = { note.mergePicking = false },
+        )
+    }
+    note.mergeInto?.let { (_, into) ->
+        MergeDialog(
+            note.editor.title,
+            into,
+            busy = note.merging,
+            onMerge = { start -> note.merge(start, leave = onLeave, open = onOpenNote) },
+            onDismiss = { note.mergeInto = null },
         )
     }
 }

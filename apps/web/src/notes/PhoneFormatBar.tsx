@@ -170,6 +170,8 @@ export function PhoneFormatBar() {
     }
     if (each.table && !state?.inTable) return null;
     const { command } = each;
+    // A feature whose plugin is off has no button (★ while Line Symbols is off, PEN-389).
+    if (!commands.definitions.has(command)) return null;
     const label = each.label ?? title(command);
     const pressed = TOGGLES.has(command) ? (state?.active.includes(command) ?? false) : undefined;
     return (

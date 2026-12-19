@@ -7,7 +7,17 @@ import kotlinx.serialization.json.JsonObject
 
 // The messages the app sends the editor page (the bridge, BridgeProtocol.kt).
 /** One note of the phone's list, for wikilink titles, bare-key auto-links, and `[[` completion (A303). */
-data class DirectoryEntry(val id: String, val title: String, val folder: String? = null, val key: String? = null)
+data class DirectoryEntry(
+    val id: String,
+    val title: String,
+    val folder: String? = null,
+    val key: String? = null,
+    /** Its other names, offered by `[[` completion (PEN-365). */
+    val aliases: List<String> = emptyList(),
+)
+
+/** One base of the phone's list, for `![[` (PEN-375 B7): its folders' names from the top, by `/`; null at the top. */
+data class BaseDirectoryEntry(val id: String, val title: String, val path: String? = null)
 
 /** A whole note the page made: a wikilink's new note, or a conflict copy (A303, A306). */
 data class PageNote(val id: String, val title: String, val update: String)
@@ -99,7 +109,7 @@ sealed interface ToEditor {
     data object CloseLightbox : ToEditor
 
     /** The phone's notes, newest first, for wikilinks (A303). */
-    data class Directory(val notes: List<DirectoryEntry>) : ToEditor
+    data class Directory(val notes: List<DirectoryEntry>, val bases: List<BaseDirectoryEntry> = emptyList()) : ToEditor
 
     /**
      * Make a new, empty note with this id, as the web's New note does (T38): the page builds it
@@ -183,8 +193,20 @@ sealed interface ToEditor {
     /** A note the page watches changed on the phone: the page reads it again (T40 P7, A471). */
     data class NoteChanged(val noteId: String) : ToEditor
 
+    /** The answer to [FromEditor.BaseEmbed] (PEN-375): the engine's `baseEmbed` answer, passed on. */
+    data class BaseEmbed(val noteId: String, val request: Long, val embed: JsonObject) : ToEditor
+
+    /** The app couldn't show layout [id] over its embed (PEN-375 B6): the embed says [why] instead. */
+    data class BaseLayoutFailed(val noteId: String, val id: Long, val why: String) : ToEditor
+
+    /** The phone's notes or bases changed (PEN-375): the page's base embeds ask again. */
+    data class BasesChanged(val noteId: String) : ToEditor
+
     /** Scroll the open note to [heading], as a `[[Note#Heading]]` link does (T40 P7, LK3). */
     data class ShowHeading(val noteId: String, val heading: String) : ToEditor
+
+    /** Go to footnote [index] of the note's `noteInfo` list (PEN-362): its definition, else its reference. */
+    data class ShowFootnote(val noteId: String, val index: Int) : ToEditor
 
     /**
      * The person's line symbols (T44, A747): the synced `symbols.list`, or the defaults. Every
@@ -198,6 +220,13 @@ sealed interface ToEditor {
 
 /** One frontmatter field as the web's Info panel shows it (T40 P7, NT23). */
 data class InfoField(val key: String, val value: String)
+
+/**
+ * One of the note's footnotes as the Footnotes tab lists it (PEN-362): its [number] (null for a
+ * definition nothing references), its [label] (null for an inline footnote) and its [text] (null
+ * with no definition). [ToEditor.ShowFootnote] names one by its place in the list.
+ */
+data class InfoFootnote(val number: Int?, val label: String?, val text: String?)
 
 /**
  * One of the note's properties as the Metadata sheet shows it (PEN-208 T3): its name, its type

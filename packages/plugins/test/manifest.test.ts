@@ -142,8 +142,130 @@ describe('penmoss-plugin.json', () => {
 
   it('refuses a plugin that adds nothing', () => {
     expect(problems({ ...minimal, kinds: [] })).toEqual([
-      '(manifest): adds nothing: give it kinds, commands, panels, tools or blocks',
+      '(manifest): adds nothing: give it kinds, commands, panels, tools, blocks, suggesters, actions, decorations, templates, code blocks, note fields or base layouts',
     ]);
+  });
+
+  // PEN-363: a plugin that fills templates.
+  describe('templates', () => {
+    const templater = {
+      ...minimal,
+      api: 2,
+      kinds: [],
+      service: 'service.html',
+      templates: { fill: true },
+    };
+
+    it('reads what it does with templates', () => {
+      const result = parseManifest(templater);
+      expect(result.ok && result.manifest.templates).toEqual({ fill: true });
+      // Folder templates are core's now (Settings → Templates): `folders` is no key of a manifest.
+      expect(problems({ ...templater, templates: { fill: true, folders: true } })).toEqual([
+        'templates: has no folders',
+      ]);
+    });
+
+    it('refuses nothing turned on, unknown keys, non-booleans and no service', () => {
+      expect(problems({ ...templater, templates: {} })).toEqual(['templates: must turn on fill']);
+      expect(problems({ ...templater, templates: { fill: true, cursor: true } })).toEqual([
+        'templates: has no cursor',
+      ]);
+      expect(problems({ ...templater, templates: { fill: 'yes' } })).toContain(
+        'templates.fill: must be true or false',
+      );
+      const noService: Record<string, unknown> = { ...templater };
+      delete noService['service'];
+      expect(problems(noService)).toEqual([
+        'service: is needed for suggesters, actions, templates, code blocks and note fields: the file that answers them',
+      ]);
+    });
+  });
+
+  // PEN-376: layouts for bases, with their options drawn by the app.
+  describe('baseViews', () => {
+    const layout = {
+      type: 'timeline',
+      name: 'Timeline',
+      icon: 'calendar',
+      entry: 'timeline.html',
+      options: [
+        { key: 'start', label: 'Start Date', type: 'property' },
+        { key: 'zoom', label: 'Zoom', type: 'number', min: 1, max: 10, default: 3 },
+        {
+          key: 'scale',
+          label: 'Scale',
+          type: 'choice',
+          choices: [
+            { value: 'day', label: 'Days' },
+            { value: 'week', label: 'Weeks' },
+          ],
+        },
+        { key: 'today', label: 'Show Today', type: 'toggle', default: true },
+        { key: 'title', label: 'Caption', type: 'text', placeholder: 'Such as 2026' },
+      ],
+    };
+    const withLayout = (over: Record<string, unknown> = {}, permissions = ['bases']) => ({
+      ...minimal,
+      kinds: [],
+      permissions,
+      baseViews: [{ ...layout, ...over }],
+    });
+
+    it('reads Maps’ own manifest', async () => {
+      const maps = (await import('@penmoss/plugin-maps/manifest')).default;
+      const result = parseManifest(maps);
+      expect(result.ok).toBe(true);
+      const manifest = (result as { manifest: Manifest }).manifest;
+      expect(manifest.baseViews[0]).toMatchObject({ type: 'map', name: 'Map', entry: 'map.html' });
+      expect(manifest.baseViews[0]!.options.map((each) => each.key)).toEqual([
+        'coordinates',
+        'markerColor',
+        'center',
+        'defaultZoom',
+        'mapHeight',
+      ]);
+      expect(manifest.network).toEqual(['tiles.openfreemap.org']);
+    });
+
+    it('reads a layout and each kind of option', () => {
+      const result = parseManifest(withLayout());
+      expect(result.ok).toBe(true);
+      const manifest = (result as { manifest: Manifest }).manifest;
+      expect(manifest.baseViews).toEqual([layout]);
+      expect(manifest.kinds).toEqual([]);
+    });
+
+    it('needs the bases permission', () => {
+      expect(problems(withLayout({}, []))).toEqual([
+        'permissions: must include bases: a base layout is given the view’s rows',
+      ]);
+    });
+
+    it('refuses Penmoss’s own layouts, a view’s own keys and bad options', () => {
+      expect(problems(withLayout({ type: 'table' }))).toEqual([
+        'baseViews[0].type: is one of Penmoss’s own layouts (table)',
+      ]);
+      expect(problems(withLayout({ type: 'Map View' }))).toEqual([
+        'baseViews[0].type: must be lower case, such as map',
+      ]);
+      expect(
+        problems(withLayout({ options: [{ key: 'order', label: 'Order', type: 'text' }] })),
+      ).toEqual(['baseViews[0].options[0].key: is a view’s own key (order)']);
+      expect(
+        problems(
+          withLayout({ options: [{ key: 'zoom', label: 'Zoom', type: 'number', min: 5, max: 1 }] }),
+        ),
+      ).toEqual(['baseViews[0].options[0].max: must be more than min']);
+      expect(
+        problems(withLayout({ options: [{ key: 'x', label: 'X', type: 'colour' }] }))[0],
+      ).toMatch(/^baseViews\[0\]\.options\[0\]\.type: must be one of/);
+      expect(
+        problems({
+          ...withLayout(),
+          baseViews: [layout, { ...layout, name: 'Timeline Two' }],
+        }),
+      ).toEqual(['baseViews[1].type: repeats “timeline”']);
+    });
   });
 
   // PEN-296 T5: what a tool works on, its arguments, and whether it writes.

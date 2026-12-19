@@ -20,13 +20,15 @@ import { SettingsHeader } from '../pages/SettingsHeader';
 import { settingId } from '../pages/settings-index';
 import { Segmented } from '../shell/Segmented';
 import { GuidedNewBaseSetting } from '../bases/GuidedNewBaseSetting';
+import { OnLaunchSettings } from '../shell/OnLaunchSetting';
 
 /**
  * Settings → Note (PEN-146, the other half of Display, with Note Width and Note Panel from
  * Appearance): how a note is laid out, the buttons its title bar shows (A1134), and the details
  * under its title and in its status bar (T62 item 4), on the Settings tab; the note itself
  * (`AppPreview`, A1564), which redraws with them, on the Preview tab (`PreviewTabs`, A1633); and
- * whether New Base opens Guided New Base's steps (PEN-274, synced).
+ * whether New Base opens Guided New Base's steps (PEN-274, synced); and what a launch opens, and
+ * the Homepage (PEN-372, this device's).
  */
 export function NoteSettings() {
   const id = useId();
@@ -49,6 +51,8 @@ export function NoteSettings() {
               <NoteWidthSetting name={`${id}-width`} />
               <NotePanelSetting name={`${id}-panel`} />
             </div>
+
+            <OnLaunchSettings id={id} />
 
             <GroupHead id={`${id}-bar`} scope>
               Title Bar Buttons
@@ -98,10 +102,16 @@ export function NoteSettings() {
               data-setting="under-the-title"
               data-testid="metadata-under-title"
             >
-              {METADATA_FIELDS.map((field) => (
+              {[
+                ...METADATA_FIELDS.map((field) => ({
+                  id: field,
+                  title: METADATA_FIELD_NAMES[field],
+                })),
+                ...metadata.pluginFields,
+              ].map(({ id: field, title }) => (
                 <Chip
                   key={field}
-                  label={METADATA_FIELD_NAMES[field]}
+                  label={title}
                   checked={metadata.underTitle.includes(field)}
                   disabled={!metadata.canChange}
                   testId={`metadata-title-${field}`}
@@ -121,10 +131,16 @@ export function NoteSettings() {
               data-setting="in-the-status-bar"
               data-testid="metadata-status-bar"
             >
-              {STATUS_BAR_FIELDS.map((field) => (
+              {[
+                ...STATUS_BAR_FIELDS.map((field) => ({
+                  id: field,
+                  title: METADATA_FIELD_NAMES[field],
+                })),
+                ...metadata.pluginFields,
+              ].map(({ id: field, title }) => (
                 <Chip
                   key={field}
-                  label={METADATA_FIELD_NAMES[field]}
+                  label={title}
                   checked={metadata.statusBar.includes(field)}
                   disabled={!metadata.canChange}
                   testId={`metadata-status-${field}`}

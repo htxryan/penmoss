@@ -19,6 +19,8 @@ internal object LocalSettingsCore {
         "tooltip.delay",
         "home.dadJokes",
         "sidebar.tags",
+        "sidebar.properties",
+        "sidebar.tasks",
         "sidebar.today",
         "sidebar.thisWeek",
         "sidebar.graph",

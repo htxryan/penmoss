@@ -20,14 +20,20 @@ import { gfmTaskListItem } from 'micromark-extension-gfm-task-list-item';
 import { math } from 'micromark-extension-math';
 import type { Extension as MicromarkExtension } from 'micromark-util-types';
 import { calloutToMarkdown } from './callout-syntax';
+import { commentFromMarkdown, commentSyntax, commentToMarkdown } from './comment-syntax';
 import { highlightFromMarkdown, highlightSyntax, highlightToMarkdown } from './highlight-syntax';
+import {
+  inlineFootnoteFromMarkdown,
+  inlineFootnoteSyntax,
+  inlineFootnoteToMarkdown,
+} from './inline-footnote-syntax';
 import { textEscapingToMarkdown } from './text-escaping';
 import { wikiLinkFromMarkdown, wikiLinkSyntax, wikiLinkToMarkdown } from './wikilink-syntax';
 
 /**
  * The markdown dialect: CommonMark + GFM (tables, task lists, `~~strike~~`,
  * footnotes) + YAML frontmatter + `$math$` + Obsidian wikilinks, embeds,
- * `==highlight==` and callouts. GFM autolink literals are deliberately off, so
+ * `==highlight==`, callouts, `%%comments%%` and `^[inline footnotes]`. GFM autolink literals are deliberately off, so
  * bare URLs stay text and round-trip byte for byte (ADR 0002).
  */
 export const micromarkExtensions: MicromarkExtension[] = [
@@ -39,6 +45,8 @@ export const micromarkExtensions: MicromarkExtension[] = [
   math(),
   wikiLinkSyntax(),
   highlightSyntax(),
+  commentSyntax(),
+  inlineFootnoteSyntax(),
 ];
 
 export const fromMarkdownExtensions: FromMarkdownExtension[] = [
@@ -50,6 +58,8 @@ export const fromMarkdownExtensions: FromMarkdownExtension[] = [
   mathFromMarkdown(),
   wikiLinkFromMarkdown(),
   highlightFromMarkdown(),
+  commentFromMarkdown(),
+  inlineFootnoteFromMarkdown(),
 ];
 
 /** Serialisation choices; docs/markdown-normalisation.md describes each. */
@@ -70,6 +80,14 @@ export const toMarkdownOptions: ToMarkdownOptions = {
   setext: false,
   resourceLink: false,
   quote: '"',
+  // Advanced Tables' formulas (PEN-364): its `<!-- TBLFM: … -->` line stays directly under its
+  // table, where Obsidian's Advanced Tables looks for it.
+  join: [
+    (left, right) =>
+      left.type === 'table' && right.type === 'html' && /^<!--\s*TBLFM:/.test(right.value)
+        ? 0
+        : undefined,
+  ],
   extensions: [
     gfmTableToMarkdown({ tablePipeAlign: false, tableCellPadding: true }),
     gfmStrikethroughToMarkdown(),
@@ -79,6 +97,8 @@ export const toMarkdownOptions: ToMarkdownOptions = {
     wikiLinkToMarkdown(),
     highlightToMarkdown(),
     calloutToMarkdown(),
+    commentToMarkdown(),
+    inlineFootnoteToMarkdown(),
     textEscapingToMarkdown(),
   ],
 };

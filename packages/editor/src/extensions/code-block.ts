@@ -5,7 +5,7 @@
  * aligns it with core (A9).
  */
 import { Extension, InputRule, textblockTypeInputRule } from '@tiptap/core';
-import { CodeBlock } from '@tiptap/extension-code-block';
+import { CodeBlock, type CodeBlockOptions } from '@tiptap/extension-code-block';
 import type { Node as PMNode, NodeType } from '@tiptap/pm/model';
 import { TextSelection, type Command, type EditorState, type Transaction } from '@tiptap/pm/state';
 import type { EditorView, NodeView, ViewMutationRecord } from '@tiptap/pm/view';
@@ -14,7 +14,9 @@ import { copyText } from '../clipboard/copy';
 import { codeHighlightPlugin } from './code-highlight';
 import { CODE_LANGUAGES, resolveLanguage } from './highlight';
 import { REVEAL_EVENT } from './hidden-content';
-import { MermaidPreview, isMermaid } from './mermaid';
+import { BaseEmbedPanel, type BaseEmbedServices } from './base-embed';
+import { codeBlockFor, CodePreview, type CodeBlockRenderers } from './code-preview';
+import { codeBlockRenderers, type PluginEditorServices } from './plugin-suggest';
 
 /** One indent step inside code. */
 const CODE_INDENT = '  ';
@@ -161,9 +163,13 @@ export function indentCode(direction: 'in' | 'out'): Command {
   };
 }
 
-const MERMAID = 'mermaid';
+const BASE = 'base';
 
-function languageOptions(select: HTMLSelectElement) {
+/** Whether a code block is a base (PEN-375): ```` ```base ```` holds a base's YAML. */
+const isBaseBlock = (language: unknown): boolean =>
+  typeof language === 'string' && language.trim().toLowerCase() === BASE;
+
+function languageOptions(select: HTMLSelectElement, renderers: CodeBlockRenderers | undefined) {
   const add = (value: string, label: string) => {
     const option = document.createElement('option');
     option.value = value;
@@ -172,19 +178,25 @@ function languageOptions(select: HTMLSelectElement) {
   };
   add('', 'Plain Text');
   for (const lang of CODE_LANGUAGES) add(lang.fence, lang.label);
-  add(MERMAID, 'Mermaid Diagram');
+  // The plugins' code blocks (PEN-389), such as Mermaid's diagrams, while they're on.
+  for (const block of renderers?.codeBlocks() ?? []) add(block.language, block.title);
+  add(BASE, 'Base');
 }
 
-/** The picker value for a node's language: a listed language, Mermaid, or the name as written. */
-function pickerValue(language: string | null): string {
+/**
+ * The picker value for a node's language: a listed language, a plugin's, or the name as written.
+ */
+function pickerValue(language: string | null, renderers: CodeBlockRenderers | undefined): string {
   if (!language) return '';
-  if (language.toLowerCase() === MERMAID) return MERMAID;
+  const drawn = codeBlockFor(renderers, language);
+  if (drawn) return drawn.language;
+  if (isBaseBlock(language)) return BASE;
   return resolveLanguage(language)?.fence ?? language;
 }
 
 /**
  * The code block's DOM: a toolbar (language picker, copy button) above
- * `<pre><code>`, plus the diagram for Mermaid blocks (T12). Rendering never
+ * `<pre><code>`, plus the picture of a block a plugin draws (PEN-389). Rendering never
  * writes to the document; only the picker does, when the user changes it.
  */
 class CodeBlockView implements NodeView {
@@ -193,12 +205,19 @@ class CodeBlockView implements NodeView {
   private readonly select: HTMLSelectElement;
   private readonly copy: HTMLButtonElement;
   private copyTimer: ReturnType<typeof setTimeout> | null = null;
-  private readonly diagram: MermaidPreview | null;
+  private diagram: CodePreview | null = null;
+  private readonly actions: HTMLElement;
+  /** Stops following the plugins that draw code blocks (PEN-389). */
+  private readonly offPlugins: (() => void) | null;
+  /** A base block's view (PEN-375), and its Edit/Preview toggle. */
+  private readonly base: { panel: BaseEmbedPanel; toggle: HTMLButtonElement } | null = null;
 
   constructor(
     private node: PMNode,
     private readonly view: EditorView,
     private readonly getPos: () => number | undefined,
+    private readonly bases?: BaseEmbedServices,
+    private readonly renderers?: CodeBlockRenderers,
   ) {
     this.dom = document.createElement('div');
     this.dom.className = 'pm-code-block';
@@ -212,7 +231,7 @@ class CodeBlockView implements NodeView {
     this.select.className = 'pm-code-language pm-select pm-select-sm pm-select-quiet';
     this.select.setAttribute('aria-label', 'Code block language');
     this.select.dataset['event'] = 'editor.code.language';
-    languageOptions(this.select);
+    languageOptions(this.select, renderers);
     this.select.addEventListener('change', () => this.setLanguage(this.select.value || null));
 
     this.copy = document.createElement('button');
@@ -226,22 +245,88 @@ class CodeBlockView implements NodeView {
     const actions = document.createElement('div');
     actions.className = 'pm-code-actions';
     actions.append(this.copy);
+    this.actions = actions;
     toolbar.append(this.select, actions);
 
     const pre = document.createElement('pre');
     this.contentDOM = document.createElement('code');
     pre.append(this.contentDOM);
     this.dom.append(toolbar, pre);
-    // Mermaid loads only when a note has a diagram; a language change rebuilds the view (update()).
-    this.diagram = isMermaid(node.attrs['language'])
-      ? new MermaidPreview(this.dom, node.textContent, () => this.focusCode())
-      : null;
-    if (this.diagram) {
-      actions.prepend(this.diagram.toggle);
-      this.dom.append(this.diagram.element);
-      this.dom.addEventListener(REVEAL_EVENT, () => this.diagram?.showSource());
+    // A plugin's picture (PEN-389): a language change rebuilds the view (update()); the plugin
+    // turned on or off adds or takes away the picture here, with nothing written to the note.
+    this.dom.addEventListener(REVEAL_EVENT, () => this.diagram?.showSource());
+    this.syncPicture();
+    this.offPlugins = renderers?.subscribe(() => this.followPlugins()) ?? null;
+    if (this.bases && isBaseBlock(node.attrs['language'])) {
+      const panel = new BaseEmbedPanel(this.dom.ownerDocument, this.bases, {
+        yaml: node.textContent,
+        view: null,
+      });
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'pm-diagram-toggle';
+      toggle.dataset['event'] = 'editor.base-block.toggle';
+      toggle.addEventListener('mousedown', (event) => event.preventDefault());
+      toggle.addEventListener('click', () => {
+        const editing = this.dom.dataset['mode'] === 'edit';
+        this.setBaseMode(editing ? 'preview' : 'edit');
+        if (!editing) this.focusCode();
+      });
+      this.base = { panel, toggle };
+      actions.prepend(toggle);
+      this.dom.append(panel.element);
+      this.dom.addEventListener(REVEAL_EVENT, () => this.setBaseMode('edit'));
+      this.setBaseMode(node.textContent.trim() ? 'preview' : 'edit');
     }
     this.render();
+  }
+
+  /** Shows the picture of a plugin that draws this block's language, or none. */
+  private syncPicture() {
+    const drawn = codeBlockFor(this.renderers, this.node.attrs['language']);
+    if ((drawn?.language ?? null) === (this.diagram?.language ?? null)) return;
+    if (this.diagram) {
+      this.diagram.destroy();
+      this.diagram.toggle.remove();
+      this.diagram.element.remove();
+      this.diagram = null;
+      delete this.dom.dataset['mode'];
+      delete this.dom.dataset['diagram'];
+    }
+    if (drawn && this.renderers) {
+      this.diagram = new CodePreview(
+        this.dom,
+        drawn,
+        this.renderers,
+        this.node.textContent,
+        () => this.focusCode(),
+        this.caretInside(),
+      );
+      this.actions.prepend(this.diagram.toggle);
+      this.dom.append(this.diagram.element);
+    }
+  }
+
+  /** Whether the caret is in this block: a picture that arrives then leaves its source showing. */
+  private caretInside(): boolean {
+    // By the node itself, not getPos: a view built mid-update has no position yet.
+    const { $from, $to } = this.view.state.selection;
+    return $from.parent === this.node && $to.parent === this.node;
+  }
+
+  /** A plugin was turned on or off: the language list and the picture follow. */
+  private followPlugins() {
+    this.select.replaceChildren();
+    languageOptions(this.select, this.renderers);
+    this.render();
+    this.syncPicture();
+  }
+
+  private setBaseMode(mode: 'preview' | 'edit') {
+    if (!this.base) return;
+    this.dom.dataset['mode'] = mode;
+    this.base.toggle.textContent = mode === 'edit' ? 'Preview' : 'Edit';
+    this.base.toggle.setAttribute('aria-label', mode === 'edit' ? 'Preview Base' : 'Edit Base');
   }
 
   /** Puts the caret at the end of the code (after switching a diagram to its source). */
@@ -257,7 +342,7 @@ class CodeBlockView implements NodeView {
 
   private render() {
     const language = this.node.attrs['language'] as string | null;
-    const value = pickerValue(language);
+    const value = pickerValue(language, this.renderers);
     if (value && ![...this.select.options].some((option) => option.value === value)) {
       // A fence name the picker does not list stays selectable (and plain).
       const option = document.createElement('option');
@@ -292,10 +377,13 @@ class CodeBlockView implements NodeView {
 
   update(node: PMNode): boolean {
     if (node.type !== this.node.type) return false;
-    if (isMermaid(node.attrs['language']) !== (this.diagram !== null)) return false;
+    const drawn = codeBlockFor(this.renderers, node.attrs['language']);
+    if ((drawn?.language ?? null) !== (this.diagram?.language ?? null)) return false;
+    if (isBaseBlock(node.attrs['language']) !== (this.base !== null) && this.bases) return false;
     this.node = node;
     this.render();
     this.diagram?.setSource(node.textContent);
+    this.base?.panel.setAsk({ yaml: node.textContent, view: null });
     return true;
   }
 
@@ -316,6 +404,8 @@ class CodeBlockView implements NodeView {
   destroy(): void {
     if (this.copyTimer !== null) clearTimeout(this.copyTimer);
     this.diagram?.destroy();
+    this.offPlugins?.();
+    this.base?.panel.destroy();
   }
 }
 
@@ -331,7 +421,12 @@ export const CodeHighlight = Extension.create({
 });
 
 /** TipTap's code block with Penmoss's fences, indenting and view. */
-export const PenmossCodeBlock = CodeBlock.extend({
+export const PenmossCodeBlock = CodeBlock.extend<
+  CodeBlockOptions & {
+    bases: BaseEmbedServices | undefined;
+    plugins: PluginEditorServices | undefined;
+  }
+>({
   addKeyboardShortcuts() {
     // TipTap's Mod-Alt-c is AltGr+C off Apple platforms: the toggle takes the platform's key.
     const { 'Mod-Alt-c': toggle, ...inherited } = this.parent?.() ?? {};
@@ -368,7 +463,13 @@ export const PenmossCodeBlock = CodeBlock.extend({
     ];
   },
 
+  addOptions() {
+    return { ...this.parent!(), bases: undefined, plugins: undefined };
+  },
+
   addNodeView() {
-    return ({ node, view, getPos }) => new CodeBlockView(node, view, getPos);
+    const bases = this.options.bases;
+    const renderers = codeBlockRenderers(this.options.plugins);
+    return ({ node, view, getPos }) => new CodeBlockView(node, view, getPos, bases, renderers);
   },
 });

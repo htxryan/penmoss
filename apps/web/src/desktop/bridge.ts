@@ -184,6 +184,11 @@ export interface GitNotebookInfo {
   readonly sign: boolean;
   /** This notebook's own commit name and email (#170 F6), or null for git's. */
   readonly author: { readonly name: string; readonly email: string } | null;
+  /**
+   * Who it commits as without its own (PEN-399): its GitHub account's no-reply address once the
+   * Mac knows the account; null (or absent, from an older main) for git's own.
+   */
+  readonly github?: { readonly name: string; readonly email: string } | null;
   readonly hasToken: boolean;
   /** The GitHub account whose token it keeps: the one it was added with (PEN-311 item 6). */
   readonly account?: string | null;

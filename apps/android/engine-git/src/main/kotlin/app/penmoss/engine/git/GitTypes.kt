@@ -55,6 +55,34 @@ data class GitIdentity(val name: String, val email: String) {
     }
 }
 
+/**
+ * A GitHub account as `GET /user` names it (PEN-399): what its no-reply address is made from, as
+ * `@penmoss/git-notebook/identity` makes it on the Mac and in the CLI.
+ */
+data class GitHubAccount(val id: Long, val login: String, val name: String? = null) {
+    /** `<id>+<login>@users.noreply.github.com`: GitHub links it to the account and never refuses it (GH007). */
+    val noReplyEmail: String get() = "$id+$login@users.noreply.github.com"
+
+    /** Who commits for it by default: its display name, else its login, and its no-reply address. */
+    val identity: GitIdentity get() = GitIdentity(name?.takeIf { it.isNotBlank() } ?: login, noReplyEmail)
+
+    companion object {
+        private val LOGIN = Regex("^[A-Za-z0-9][A-Za-z0-9-]{0,38}$")
+        private val NO_REPLY = Regex("@users\\.noreply\\.github\\.com$", RegexOption.IGNORE_CASE)
+        private val GH007 = Regex("GH007|would publish a private email|email privacy restrictions", RegexOption.IGNORE_CASE)
+
+        /** An account from `GET /user`'s fields, or null when they are not one. */
+        fun of(id: Long?, login: String?, name: String?): GitHubAccount? =
+            if (id == null || id <= 0 || login == null || !LOGIN.matches(login)) null
+            else GitHubAccount(id, login, name?.trim()?.takeIf { it.isNotEmpty() && it.length <= 200 && it.none { c -> c == '<' || c == '>' || Character.isISOControl(c) } })
+
+        fun isNoReply(email: String): Boolean = NO_REPLY.containsMatchIn(email.trim())
+
+        /** GitHub's GH007: the account keeps its email private, and the commits carry it. */
+        fun isPrivateEmailRefusal(said: String?): Boolean = said != null && GH007.containsMatchIn(said)
+    }
+}
+
 /** A personal access token (A824: the Keystore holds it) and the user name sent with it. */
 data class GitCredentials(val token: String, val user: String = DEFAULT_TOKEN_USER) {
     override fun toString(): String = "GitCredentials(user=$user, token=***)"

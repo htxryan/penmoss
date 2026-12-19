@@ -33,8 +33,10 @@ class DeepLinkTest {
     @Test
     fun theManifestSendsNoteLinksToTheAppAndCaptureLinksToTheSheet() {
         assertEquals(listOf(MainActivity::class.java.name), handlers("penmoss://note/$id"))
+        assertEquals(listOf(MainActivity::class.java.name), handlers("https://app.penmoss.app/app/notes/$id"))
+        assertEquals(listOf(MainActivity::class.java.name), handlers("https://mcp.penmoss.app/app/notes/$id"))
         assertEquals(listOf(CaptureActivity::class.java.name), handlers("penmoss://capture"))
-        // No sign-in callback and no App Link since T59 (A1042): nothing else is claimed.
+        // Only /app/notes/ is claimed as an App Link (PEN-353); callbacks and other paths stay unclaimed.
         assertTrue(handlers("penmoss://auth/callback").isEmpty())
         assertTrue(handlers("penmoss://settings/devices").isEmpty())
         assertTrue(handlers("https://app.penmoss.app/notes/$id").isEmpty())
@@ -43,9 +45,9 @@ class DeepLinkTest {
         assertTrue(handlers("https://app.penmoss.app/").isEmpty())
     }
 
-    /** No filter verifies a host: the app claims no web address at all (A1042). */
+    /** Only /app/notes/ on app.penmoss.app and mcp.penmoss.app is claimed over HTTPS (PEN-353). */
     @Test
-    fun theManifestClaimsNoWebAddress() {
+    fun theManifestClaimsNoOtherWebAddress() {
         val main = context.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(context.packageName), 0)
         assertEquals(listOf(MainActivity::class.java.name), main.map { it.activityInfo.name })
         for (link in listOf("https://app.penmoss.app/android/debug/callback", "https://api.penmoss.app/", "http://app.penmoss.app/")) {

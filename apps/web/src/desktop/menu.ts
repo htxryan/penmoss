@@ -38,6 +38,8 @@ const AREA_MENU: Readonly<Record<CommandArea, MenuLabel>> = {
   'Daily notes': 'Go',
   // PEN-140 (A1503): New Tab, Reopen Closed Tab, Close Tab and Close Other Tabs.
   Tabs: 'File',
+  // Plugin API 2: plugins' editor actions (sort a table, move a list item) act on the note.
+  Plugins: 'Format',
 };
 
 /** Commands whose menu is not their area's. */
@@ -53,6 +55,11 @@ const PLACED: Readonly<Record<string, MenuLabel>> = {
   'note.copyRich': 'Edit',
   'note.copyAgentReference': 'Edit',
   'app.search': 'Edit',
+  // PEN-360: with Search Notes, in Edit's find group.
+  'note.find': 'Edit',
+  'note.findReplace': 'Edit',
+  'note.findNext': 'Edit',
+  'note.findPrevious': 'Edit',
   'app.cheatsheet': 'Help',
   'app.shortcuts': 'Help',
   // T49 (A798): Help → Send feedback, as Mac apps put it.
@@ -61,6 +68,7 @@ const PLACED: Readonly<Record<string, MenuLabel>> = {
   'note.togglePanel': 'View',
   'note.backlinks': 'View',
   'note.backlinksPanel': 'View',
+  'note.footnotesPanel': 'View',
   // T48: the Comments panel, beside Info.
   'note.comments': 'View',
   'note.addNoteComment': 'View',
@@ -68,6 +76,11 @@ const PLACED: Readonly<Record<string, MenuLabel>> = {
   'app.toggleSidebar': 'View',
   // T46 (A720): a checkbox for the window in front.
   'window.keepOnTop': 'View',
+  // PEN-361: how much of the note shows, as Mac editors put folding.
+  'editor.fold': 'View',
+  'editor.unfold': 'View',
+  'editor.foldAll': 'View',
+  'editor.unfoldAll': 'View',
   // PEN-140 (A1503): moving between tabs, and the tab's own commands.
   'tab.next': 'Window',
   'tab.previous': 'Window',
@@ -75,6 +88,16 @@ const PLACED: Readonly<Record<string, MenuLabel>> = {
   'tab.duplicate': 'Window',
   'tab.moveToWindow': 'Window',
   'tab.all': 'Window',
+  // PEN-368: the panes are how the window looks, so View; PEN-374's workspaces are the window's.
+  'pane.splitRight': 'View',
+  'pane.splitDown': 'View',
+  'pane.focusNext': 'View',
+  'pane.focusPrevious': 'View',
+  'pane.moveTab': 'View',
+  'pane.stack': 'View',
+  'pane.close': 'View',
+  'workspace.open': 'Window',
+  'workspace.save': 'Window',
 };
 
 /**
@@ -91,7 +114,10 @@ export const NO_MENU_COMMANDS: ReadonlySet<string> = new Set([
  * In a window with no tabs (a note window, D37), only New Tab of the tab commands, which opens a
  * tab in the main window; ⌘W there still closes the window (A1503).
  */
-const isTabCommand = (id: string) => id.startsWith('tab.') && id !== 'tab.new';
+const isTabCommand = (id: string) =>
+  (id.startsWith('tab.') && id !== 'tab.new') ||
+  id.startsWith('pane.') ||
+  id.startsWith('workspace.');
 
 /**
  * Items that sit right after another item of their menu rather than in their area's group
@@ -124,6 +150,15 @@ function placeFollowers(groups: DesktopMenuItem[][]): DesktopMenuItem[][] {
   }
   return out;
 }
+
+/** Edit's find group: finding in the note (PEN-360), then Search Notes. */
+const FIND_COMMANDS = new Set([
+  'note.find',
+  'note.findReplace',
+  'note.findNext',
+  'note.findPrevious',
+  'app.search',
+]);
 
 /** Edit: undo and redo, then the copy commands, then find (the system's Cut, Copy and Paste sit between). */
 const EDIT_GROUPS = ['history', 'copy', 'find'] as const;
@@ -183,7 +218,7 @@ export function menuModel(
       label === 'Edit'
         ? definition.id.startsWith('editor.')
           ? 'history'
-          : definition.id === 'app.search'
+          : FIND_COMMANDS.has(definition.id)
             ? 'find'
             : 'copy'
         : definition.area;

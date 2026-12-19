@@ -12,6 +12,7 @@ import {
 import type { ImageServices } from '../src/extensions/image';
 import type { SlashMenu } from '../src/extensions/slash-menu';
 import { codeBlock, openEditor, paragraph, press, select, startOf, type } from './support/editor';
+import { fakeDiagrams } from './support/diagrams';
 
 type Collab = ReturnType<typeof openEditor>;
 
@@ -32,7 +33,8 @@ const images = (): ImageServices => ({
 
 /** Types `/query` and Enter in a fresh note, then `after`, and returns the markdown. */
 function viaMenu(query: string, after = ''): string {
-  const collab = openEditor();
+  // With the Mermaid plugin on (PEN-389), so /mermaid is offered.
+  const collab = openEditor(undefined, { plugins: fakeDiagrams() });
   const { view } = collab.editor;
   type(view, `/${query}`);
   expect(isOpen(collab)).toBe(true);
@@ -62,8 +64,11 @@ describe('filterBlockItems', () => {
       'toggle',
       'mermaid',
       // A plugin's blocks (Excalidraw's drawing) come in with the editor's services (T10).
+      'base',
       'blockMath',
       'inlineMath',
+      'footnote',
+      'hiddenComment',
       'wikilink',
       'embed',
       'image',
@@ -117,6 +122,7 @@ describe('availableBlockItems', () => {
     type(collab.editor.view, '| a | b |\n');
     expect(ids(availableBlockItems(collab.editor, images()))).toEqual([
       'inlineMath',
+      'footnote',
       'image',
       'symbol',
     ]);

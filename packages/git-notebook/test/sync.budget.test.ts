@@ -7,6 +7,7 @@
  * it, never `task check`.
  */
 import { afterAll, describe, expect, it } from 'vitest';
+import { budget } from '../../../scripts/budget.mjs';
 import { join } from 'node:path';
 import { NOTE_ROOT } from '@penmoss/model/replica';
 import * as Y from '@y/y';
@@ -119,12 +120,11 @@ describe(`a notebook of ${NOTES} notes`, () => {
       );
       expect(decoded).toBe(0);
     }
-    console.log(
-      `${NOTES} notes: made in ${quarters.map(Math.round).join(', ')} ms a quarter; nothing new ${Math.round(median(idle.slice(1)))} ms; an edit ${Math.round(median(edits.slice(1)))} ms; a restart ${Math.round(median(restarts))} ms`,
-    );
-    expect(quarters[3]!).toBeLessThan(quarters[0]! * 2);
-    expect(median(idle.slice(1))).toBeLessThan(150);
-    expect(median(edits.slice(1))).toBeLessThan(400);
-    expect(median(restarts)).toBeLessThan(600);
+    // Linear: the last quarter of the notes takes under twice the first's.
+    const first = budget(`git-notebook: make ${NOTES} notes, first quarter`, quarters[0]!, null);
+    budget(`git-notebook: make ${NOTES} notes, last quarter`, quarters[3]!, first * 2);
+    budget(`git-notebook: sync ${NOTES} notes, nothing new, median`, median(idle.slice(1)), 150);
+    budget(`git-notebook: sync ${NOTES} notes, an edit, median`, median(edits.slice(1)), 400);
+    budget(`git-notebook: sync ${NOTES} notes, a restart, median`, median(restarts), 600);
   }, 600_000);
 });

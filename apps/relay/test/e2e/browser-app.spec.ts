@@ -47,8 +47,11 @@ async function openApp(
     await page.getByTestId('first-run-repo-pick').click();
     await page.getByRole('button', { name: 'Open Personal' }).click();
   }
-  // The usage question, the first time, over the app.
-  const share = page.getByRole('button', { name: 'Don’t Share' });
+  // The usage question: the first run's Last Step, answered here, or the dialog over the app,
+  // answered by the handler above. Only the Last Step's own button: an unscoped Don't Share also
+  // found the modal dialog's, raced the handler for it, and when the handler won waited out the
+  // test's timeout for a button already gone (CI, PR 423).
+  const share = page.getByTestId('first-run-consent').getByRole('button', { name: 'Don’t Share' });
   await expect(share.or(app).first()).toBeVisible({ timeout: 60_000 });
   if (await share.isVisible()) await share.click();
   await expect(app).toBeVisible({ timeout: 60_000 });
@@ -240,7 +243,7 @@ test("a phone's formatting bar has Android's buttons, and + opens the blocks", a
     .getByText('A task', { exact: true })
     .click();
   const bar = page.getByRole('toolbar', { name: 'Formatting' });
-  // Android's bar, in its order (A301, A482, A483, A747); the table's only in a table.
+  // Android's bar, in its order (A301, A482, A483, A747, A1950); the table's only in a table.
   const names = await bar
     .locator(':scope > button, :scope > .menu-anchor > button')
     .evaluateAll((buttons) => buttons.map((each) => each.getAttribute('aria-label')));
@@ -250,6 +253,7 @@ test("a phone's formatting bar has Android's buttons, and + opens the blocks", a
     'Italic',
     'Inline Code',
     'Link',
+    'Hidden Comment',
     'Text Style',
     'Block Actions',
     'Bulleted List',

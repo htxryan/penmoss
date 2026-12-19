@@ -8,12 +8,13 @@ import {
   gitNotebook,
   holdForProof,
   launch,
+  type Launched,
   mainBounds,
   removeDataDirs,
   repositoryFile,
   repositoryFiles,
+  turnOnPlugins,
   ULID,
-  type Launched,
 } from './support';
 
 // PEN-28 in the Mac app: the slash menu's Diagram: Excalidraw opens Excalidraw over the window, in
@@ -94,12 +95,15 @@ async function catchDownloads(app: ElectronApplication, dir: string) {
 }
 
 /**
- * Closes Excalidraw's open dialog (Save To…, Export Image…), if one is open, with Escape from a
- * button in it (its close button shows only at a phone's width).
+ * Closes Excalidraw's open dialog (Save To…, Export Image…), if one is open, with Escape from its
+ * content, which takes focus (tabIndex 0) and sits inside the Modal's key handler. Not from its
+ * first button: at a desktop width that is the hidden close button, which takes no focus, so the
+ * key went wherever focus was and the dialog stayed open (PEN-402: 4 of 80 CI runs).
  */
 async function closeExcalidrawDialog(page: Page) {
   const modal = canvasFrame(page).locator('.excalidraw-modal-container .Modal');
-  if (await modal.count()) await modal.getByRole('button').first().press('Escape');
+  if (!(await modal.count())) return;
+  await modal.locator('.Modal__content').press('Escape');
   await expect(modal).toHaveCount(0);
 }
 
@@ -113,8 +117,12 @@ async function drawRectangle(
   await expect(canvas).toBeVisible();
   const box = (await canvas.boundingBox())!;
   const before = Number(await drawn(page).getAttribute('data-shapes'));
-  await page.keyboard.press('r');
-  await expect(canvasFrame(page).getByRole('radio', { name: /^Rectangle/ })).toBeChecked();
+  // The toolbar's Rectangle, not its R: just after the editor opens, a key can reach the page
+  // before the drawing's frame has focus, and the tool never changes (PEN-402: 2 of 79 CI runs).
+  const rectangle = canvasFrame(page).getByRole('radio', { name: /^Rectangle/ });
+  // Its input is see-through and takes no pointer; the label around it is the button.
+  await canvasFrame(page).locator('label', { has: rectangle }).click();
+  await expect(rectangle).toBeChecked();
   await page.mouse.move(box.x + from.x, box.y + from.y);
   await page.mouse.down();
   await page.mouse.move(box.x + to.x, box.y + to.y, { steps: 8 });
@@ -129,6 +137,7 @@ test('a drawing made from the slash menu shows in the note and is kept as files 
   const errors = collectErrors(page, false);
   await mainBounds(app, { x: 0, y: 0, width: 1280, height: 720 });
   const { remote } = await gitNotebook(launched);
+  await turnOnPlugins(page, ['app.penmoss.excalidraw']);
   await expect(page.locator('button[data-command="note.new"]')).toBeVisible();
   // A page before the note, for the editor's Back to go to: Home is in no tab's history (A1594).
   await page.getByTestId('open-graph').click();

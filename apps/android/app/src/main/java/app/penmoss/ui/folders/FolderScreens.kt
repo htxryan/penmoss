@@ -131,6 +131,15 @@ fun FolderSheet(
     /** Configure key counter or migrate legacy title keys on this folder. */
     onKeyCounter: (() -> Unit)? = null,
     onMigrateKeys: (() -> Unit)? = null,
+    /** Whether the folder is in Quick Access (PEN-370), and adding or removing it; none offered when null. */
+    bookmarked: Boolean? = null,
+    onBookmark: () -> Unit = {},
+    /** The folder's id, for Set Icon… and Remove Icon while the Icons plugin is on (PEN-371). */
+    folderId: String? = null,
+    /** New's Note from Template… (PEN-363); none offered when null. */
+    onNewFromTemplateHere: (() -> Unit)? = null,
+    /** Open Random Note in the folder and its subfolders (PEN-373); none offered when null. */
+    onRandomNote: (() -> Unit)? = null,
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val tracked = rememberTrackedDialog("folderMenu")
@@ -142,6 +151,7 @@ fun FolderSheet(
                 // One New, its items every kind of thing the folder can hold, as the Mac's (PEN-341).
                 SheetSubmenu("New", "folderAction-new", event = "tree.folder-menu.new") {
                     onNewNoteHere?.let { SheetIconAction(app.penmoss.ui.settings.SettingsIcons.Note, "Note", "folderAction-newNote", event = "tree.folder-menu.new-note", tracked.done(it)) }
+                    onNewFromTemplateHere?.let { SheetIconAction(app.penmoss.ui.settings.SettingsIcons.Note, "Note from Template…", "folderAction-newFromTemplate", event = "tree.folder-menu.new-from-template", tracked.done(it)) }
                     onNewBaseHere?.let { SheetIconAction(app.penmoss.ui.settings.SettingsIcons.Base, app.penmoss.ui.bases.newBaseWords(here = true), "folderAction-newBase", event = "tree.folder-menu.new-base", tracked.done(it)) }
                     for (kind in newItems) {
                         val icon = app.penmoss.ui.common.KindIcons.of(kind.icon)
@@ -154,6 +164,18 @@ fun FolderSheet(
                     SheetIconAction(app.penmoss.ui.settings.SettingsIcons.FolderPlus, "Folder", "folderAction-subfolder", event = "tree.folder-menu.new-folder", tracked.done(onNewSubfolder))
                 }
                 SheetAction("Rename", "folderAction-rename", event = "tree.folder-menu.rename", tracked.done(onRename))
+                if (bookmarked != null) {
+                    SheetAction(
+                        if (bookmarked) "Remove from Quick Access" else "Add to Quick Access",
+                        "folderAction-quickAccess",
+                        event = if (bookmarked) "tree.folder-menu.quick-access.unpin" else "tree.folder-menu.quick-access.pin",
+                        tracked.done(onBookmark),
+                    )
+                }
+                onRandomNote?.let { SheetAction("Open Random Note", "folderAction-random", event = "tree.folder-menu.random-note", tracked.done(it)) }
+                folderId?.let { id ->
+                    app.penmoss.ui.common.ItemIconSheetActions("folder", id, name, "folderAction", done = { tracked.done(it) })
+                }
                 SheetAction("Move To…", "folderAction-move", event = "tree.folder-menu.move", tracked.done(onMove))
                 onTransfer?.let { transfer ->
                     SheetAction(TransferWords.menu(move = true), "folderAction-moveToNotebook", event = "tree.transfer.move", tracked.done { transfer(true) })
@@ -597,6 +619,7 @@ internal fun NavGraphBuilder.folderRoutes(root: RootUi) {
             sort = { if (folderId != null) root.sortFolder(folderId, it) },
             newBase = { root.newBase(folderId) },
             newPage = { root.newPage(folderId) },
+            newFromTemplate = { root.templatePick = app.penmoss.ui.TemplatePick(folderId) },
         )
         val contents by remember(folderId) {
             combine(graph.store.editor.observeList(), graph.store.folders.observeFolders(), graph.store.folders.observeRootSortMode()) { notes, folders, mode ->
@@ -650,13 +673,15 @@ internal fun NavGraphBuilder.folderRoutes(root: RootUi) {
             onSort = { if (folderId != null) root.sortFolder(folderId, it) },
             onNewFolder = { root.folderNaming = FolderNaming.Create(folderId) },
             onNewBase = { root.newBase(folderId) },
+            onNewFromTemplate = { root.templatePick = app.penmoss.ui.TemplatePick(folderId) },
+            onRandomNote = folderId?.let { id -> { root.openRandomNote(id) } },
             newItems = root.creatable,
             onNewItem = { root.newItem(folderId, it) },
             onRenameFolder = { if (folderId != null) root.folderNaming = FolderNaming.Rename(folderId, contents.name) },
             onMoveFolderTo = { if (folderId != null) root.choosing = Choosing.MoveFolder(folderId, contents.name) },
             onDeleteFolder = { if (folderId != null) root.askDeleteFolder(folderId) },
-            onKeyCounter = folderId?.let { { showKeyCounter = true } },
-            onMigrateKeys = folderId?.let { { showMigrateKeys = true } },
+            onKeyCounter = folderId?.takeIf { app.penmoss.ui.common.LocalNoteKeys.current }?.let { { showKeyCounter = true } },
+            onMigrateKeys = folderId?.takeIf { app.penmoss.ui.common.LocalNoteKeys.current }?.let { { showMigrateKeys = true } },
             onFolderLongPress = { root.folderActing = it },
             reordering = root.folderReordering == folderId,
             onReorder = { root.folderReordering = if (it) folderId else null },

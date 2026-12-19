@@ -2,6 +2,7 @@
 // `task check`. That the store opens and lists 5,000 notes is a unit test (idb.test.ts).
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
+import { budget } from '../../../../../scripts/budget.mjs';
 import { NoteStore, type NoteRecord } from '../../../src/store/idb';
 import { seedRecords } from './support/seed';
 
@@ -36,9 +37,6 @@ describe('NoteStore', () => {
 
     expect(meta).toHaveLength(5000);
     // fake-indexeddb is in-memory, so this is indicative; the real check runs in Chromium (Playwright).
-    console.info(
-      `[t4] fake-indexeddb: open + listMeta of 5,000 notes took ${elapsed.toFixed(0)} ms`,
-    );
-    expect(elapsed).toBeLessThan(1000);
+    budget('web: open and list 5,000 notes (fake IndexedDB)', elapsed, 1000);
   });
 });

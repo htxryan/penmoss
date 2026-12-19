@@ -49,6 +49,9 @@ enum class FormatCommand(val wire: String) {
     PREVIOUS_CELL("previousCell"),
     ADD_ROW("addRow"),
     ADD_COLUMN("addColumn"),
+    FOLD_ALL("foldAll"),
+    UNFOLD_ALL("unfoldAll"),
+    HIDDEN_COMMENT("hiddenComment"),
     ;
 
     companion object {

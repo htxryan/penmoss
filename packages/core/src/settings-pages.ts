@@ -12,7 +12,7 @@
 import { sidebarSetting } from './display';
 import { INTERFACE_FONT_SETTING, NOTE_FONT_SETTING, NOTE_FONT_SIZE_SETTING } from './fonts';
 import { SYMBOLS_SETTING } from './line-symbols';
-import { QUICK_ACCESS_SETTING } from './quick-access';
+import { BOOKMARKS_SETTING, QUICK_ACCESS_SETTING } from './quick-access';
 import {
   CAPTURE_DESTINATION_SETTING,
   CAPTURE_PAGE_TEXT_SETTING,
@@ -20,6 +20,7 @@ import {
   CAPTURE_SCREENSHOT_SETTING,
   FULL_WIDTH_SETTING,
   MODE_SETTING,
+  RELAY_URL_SETTING,
   THEME_SETTING,
   TIME_ZONE_SETTING,
   templateSetting,
@@ -112,6 +113,15 @@ export const SETTINGS_PAGE_SPECS: readonly SettingsPageSpec[] = [
     command: 'journal.settings',
     on: BOTH,
     phone: { id: 'daily' },
+  },
+  // PEN-363: each notebook's Templates folder.
+  {
+    id: 'templates',
+    label: 'Templates',
+    group: 'writing',
+    icon: 'copy',
+    command: 'app.templates',
+    on: BOTH,
   },
   {
     id: 'quick-capture',
@@ -208,18 +218,22 @@ export const SETTING_LABELS: Readonly<Record<string, string>> = {
   [CAPTURE_PAGE_TEXT_SETTING]: 'Save Page Text',
   [CAPTURE_SCREENSHOT_SETTING]: 'Save Screenshot',
   [GUIDED_NEW_BASE_SETTING]: 'Guided New Base',
+  [RELAY_URL_SETTING]: 'Relay URL',
   [FULL_WIDTH_SETTING]: 'Note Width',
   [SYMBOLS_SETTING]: 'Symbols',
   [INTERFACE_FONT_SETTING]: 'Interface Font',
   [NOTE_FONT_SETTING]: 'Note Font',
   [NOTE_FONT_SIZE_SETTING]: 'Note Font Size',
   [QUICK_ACCESS_SETTING]: 'Quick Access',
+  [BOOKMARKS_SETTING]: 'Quick Access',
   [SECTION_ORDER_SETTING]: 'Section Order',
   [HIDDEN_SECTIONS_SETTING]: 'Hidden Sections',
   [RECENT_COUNT_SETTING]: 'Recent Notes',
   [QUICK_ACCESS_NOTEBOOK_SETTING]: 'Show Notebook Names in Quick Access',
   [QUICK_ACCESS_IN_DRAWER_SETTING]: 'Quick Access Notes in the Sidebar',
   [sidebarSetting('tags')]: 'Tags',
+  [sidebarSetting('properties')]: 'Properties',
+  [sidebarSetting('tasks')]: 'Tasks',
   [sidebarSetting('today')]: 'Today',
   [sidebarSetting('thisWeek')]: 'This Week',
   [sidebarSetting('graph')]: 'Graph',

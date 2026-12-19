@@ -60,6 +60,9 @@ test('Folder lists every notebook’s folders by notebook; a pick switches Noteb
   page,
   host,
 }) => {
+  // A second notebook is added and synced (up to 40 s on a busy machine), as add-notebook's are:
+  // the default 30 s ran out while it synced, with three workers sharing the machine.
+  test.setTimeout(60_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');

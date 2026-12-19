@@ -125,6 +125,9 @@ test('a second Mac lists a note from the remote, and opens it', async ({
   browser,
   notebook,
 }) => {
+  // Two Macs' syncs and a 40 s wait for the list: more than the default 30 s test, which timed
+  // out first on a loaded runner and hid the step behind closing the context (PEN-402).
+  test.setTimeout(90_000);
   const errors = collectErrors(page);
   await page.goto('/');
   const id = await createNote(page, SHOPPING, ['Eggs', 'Coffee']);

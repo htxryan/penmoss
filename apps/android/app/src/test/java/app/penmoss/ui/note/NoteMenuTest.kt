@@ -49,7 +49,7 @@ class NoteMenuTest {
             listOf(
                 "View Metadata", "Comments3", "Version History", "Local Graph", "Markdown Source",
                 "Copy Note as Markdown", "Copy Note as Rich Text",
-                "Find in Note", "Word Count",
+                "Find in Note", "Find and Replace", "Fold All", "Unfold All", "Word Count",
                 "Pin to Quick Access", "Move to Folder…", "Move to Trash",
             ),
             items(),
@@ -75,6 +75,20 @@ class NoteMenuTest {
         compose.onNodeWithTag("noteCopyAgentReference").performScrollTo().performClick()
         assertEquals(1, copied)
         assertEquals(true, closed)
+    }
+
+    /** Set as Homepage (PEN-372) is after Quick Access, before Move to Folder…, and does its action. */
+    @Test
+    fun setAsHomepageIsWithWhatHappensToTheNote() {
+        var set = 0
+        compose.setContent {
+            PenmossTheme { NoteMenu(open = true, onOpen = {}, ready = true, onPanel = {}, pinned = false, onSetHomepage = { set++ }) }
+        }
+        val shown = items()
+        assertEquals(shown.indexOf("Pin to Quick Access") + 1, shown.indexOf("Set as Homepage"))
+        assertEquals(shown.indexOf("Move to Folder…") - 1, shown.indexOf("Set as Homepage"))
+        compose.onNodeWithTag("noteSetHomepage").performScrollTo().performClick()
+        assertEquals(1, set)
     }
 
     /** A git notebook's note is not offered Quick Access (its pins are the personal notes'). */
@@ -103,6 +117,9 @@ class NoteMenuTest {
                     onSource = { events += "source:$it" },
                     onCopy = { copies += it },
                     onFind = { events += "find" },
+                    onFindReplace = { events += "replace" },
+                    onFoldAll = { events += "foldAll" },
+                    onUnfoldAll = { events += "unfoldAll" },
                     onCount = { events += "count" },
                     pinned = pinned,
                     onPin = { events += "pin" },
@@ -120,6 +137,9 @@ class NoteMenuTest {
         compose.onNodeWithText("Copy Note as Markdown").performScrollTo().performClick()
         compose.onNodeWithText("Copy Note as Rich Text").performScrollTo().performClick()
         compose.onNodeWithText("Find in Note").performScrollTo().performClick()
+        compose.onNodeWithText("Find and Replace").performScrollTo().performClick()
+        compose.onNodeWithText("Fold All").performScrollTo().performClick()
+        compose.onNodeWithText("Unfold All").performScrollTo().performClick()
         compose.onNodeWithText("Word Count").performScrollTo().performClick()
         compose.onNodeWithText("Pin to Quick Access").performScrollTo().performClick()
         pinned = true
@@ -127,8 +147,11 @@ class NoteMenuTest {
         compose.onNodeWithTag("noteMove").performScrollTo().performClick()
         compose.onNodeWithTag("noteTrash").performScrollTo().performClick()
         assertEquals(listOf(CopyFormat.MARKDOWN, CopyFormat.RICH), copies)
-        assertEquals(listOf("source:true", "source:false", "find", "count", "pin", "pin", "move", "trash"), events)
-        assertEquals(14, closes)
+        assertEquals(
+            listOf("source:true", "source:false", "find", "replace", "foldAll", "unfoldAll", "count", "pin", "pin", "move", "trash"),
+            events,
+        )
+        assertEquals(17, closes)
     }
 
     /** The editor's tools, Version History and Move to Trash wait for the note to open. */
@@ -138,5 +161,38 @@ class NoteMenuTest {
         for (tag in listOf("noteCopyMarkdown", "noteFind", "noteHistory", "noteSource", "noteTrash")) {
             compose.onNode(hasTestTag(tag)).assertIsNotEnabled()
         }
+    }
+
+    /** Insert Template…, Extract to New Note… and Merge into Note… (PEN-363, PEN-373), after the tools. */
+    @Test
+    fun templatesAndNoteComposerFollowTheTools() {
+        val events = mutableListOf<String>()
+        compose.setContent {
+            PenmossTheme {
+                NoteMenu(
+                    open = true, onOpen = {}, ready = true, onPanel = {}, pinned = false,
+                    onInsertTemplate = { events += "template" }, onExtract = { events += "extract" }, onMerge = { events += "merge" },
+                )
+            }
+        }
+        val shown = items()
+        assertEquals(shown.indexOf("Word Count") + 1, shown.indexOf("Insert Template…"))
+        assertEquals(shown.indexOf("Insert Template…") + 1, shown.indexOf("Extract to New Note…"))
+        assertEquals(shown.indexOf("Extract to New Note…") + 1, shown.indexOf("Merge into Note…"))
+        assertEquals(shown.indexOf("Merge into Note…") + 1, shown.indexOf("Pin to Quick Access"))
+        compose.onNodeWithTag("noteInsertTemplate").performScrollTo().performClick()
+        compose.onNodeWithTag("noteExtract").performScrollTo().performClick()
+        compose.onNodeWithTag("noteMerge").performScrollTo().performClick()
+        assertEquals(listOf("template", "extract", "merge"), events)
+    }
+
+    /** In the Markdown source, Insert Template… and Extract wait: they act on the note's text. */
+    @Test
+    fun insertTemplateAndExtractWaitInTheSource() {
+        compose.setContent {
+            PenmossTheme { NoteMenu(open = true, onOpen = {}, ready = true, onPanel = {}, source = true, onInsertTemplate = {}, onExtract = {}, onMerge = {}) }
+        }
+        compose.onNode(hasTestTag("noteInsertTemplate")).assertIsNotEnabled()
+        compose.onNode(hasTestTag("noteExtract")).assertIsNotEnabled()
     }
 }

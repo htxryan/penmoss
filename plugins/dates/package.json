@@ -1,0 +1,24 @@
+{
+  "name": "@penmoss/plugin-dates",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Natural Language Dates (PEN-367), a plugin shipped with the app",
+  "exports": {
+    "./manifest": "./penmoss-plugin.json"
+  },
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@penmoss/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "vite": "8.3.5",
+    "vitest": "5.0.5"
+  }
+}

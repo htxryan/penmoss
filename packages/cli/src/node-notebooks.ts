@@ -12,7 +12,7 @@
 import { ulid } from '@penmoss/core/ids';
 import { MeaningIndex } from '@penmoss/core/search';
 import { NotebookOps, pendingCount } from '@penmoss/git-notebook';
-import { isTokenText, isTokenUser } from '@penmoss/git-notebook/identity';
+import { isTokenText, isTokenUser, noReplyIdentity } from '@penmoss/git-notebook/identity';
 import { LocalNotebook, type ItemPreviewer } from '@penmoss/git-notebook/local';
 import {
   FileStorage,
@@ -26,6 +26,7 @@ import { hostname } from 'node:os';
 import { join } from 'node:path';
 import { CliError, EXIT } from './errors';
 import type { MeaningIo, NotebookIo, NotebookStatus, OpenedMeaning, TokenStore } from './io';
+import { githubAccountOf } from './github-api';
 import { Clones, type ClonesOptions } from './notebooks/clone';
 import { cliError } from './notebooks/errors';
 import { McpNotebooks } from './notebooks/mcp-notebooks';
@@ -82,6 +83,8 @@ export interface NodeNotebooksOptions {
   readonly shippedPlugins?: string;
   /** The Mac app's binary runs a page out of sight for `preview_page` (PEN-335). */
   readonly previewPage?: ItemPreviewer;
+  /** The GitHub account a token belongs to (PEN-399); default `GET /user` on GitHub's API. */
+  readonly githubAccount?: ClonesOptions['githubAccount'];
 }
 
 /** How long a command waits for its stopped sync to end once its time is up (A852). */
@@ -106,7 +109,11 @@ export function nodeNotebooks(options: NodeNotebooksOptions): NotebookIo {
       accepts: isTokenText,
     });
   const registry = new NotebookRegistry(home, options.lockWaitMs);
-  const clones = new Clones(options, secrets, registry);
+  const clones = new Clones(
+    { ...options, githubAccount: options.githubAccount ?? githubAccountOf(options.env) },
+    secrets,
+    registry,
+  );
 
   return {
     async list() {
@@ -267,7 +274,7 @@ export function nodeNotebooks(options: NodeNotebooksOptions): NotebookIo {
 
     async remove(name, force) {
       const entry = await registry.find(name);
-      await clones.withLock(entry, 'penmoss notebook remove', async () => {
+      await clones.withLock(entry, 'penmoss notebook rm', async () => {
         const meta = (await new FileStorage(clones.dir(entry)).load())?.meta;
         const unsynced = meta ? pendingCount(meta) : 0;
         if (unsynced > 0 && !force) {
@@ -336,7 +343,9 @@ export function nodeNotebooks(options: NodeNotebooksOptions): NotebookIo {
         signing: entry.sign === false ? 'off' : 'as git config says',
         author: entry.identity
           ? { ...entry.identity, own: true }
-          : { ...(await clones.gitIdentity(entry.writer.label)), own: false },
+          : entry.github
+            ? { ...noReplyIdentity(entry.github), own: false }
+            : { ...(await clones.gitIdentity(entry.writer.label)), own: false },
         writerId: meta?.writer?.id ?? null,
         lastHead: meta?.lastHead ?? null,
         unsynced: meta ? pendingCount(meta) : 0,

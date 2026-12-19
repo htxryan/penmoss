@@ -126,7 +126,11 @@ describe('blockTypes (PEN-296 T10)', () => {
     const { blockTypes } = await import('../src/blocks');
     const { PluginRegistry } = await import('../src/registry');
     const { SHIPPED, EXCALIDRAW_ID } = await import('../src/shipped');
-    const types = blockTypes(new PluginRegistry(SHIPPED, [], {}));
+    const { turnOn } = await import('../src/state');
+    // Off until turned on, as every plugin.
+    expect(blockTypes(new PluginRegistry(SHIPPED, [], {}))).toEqual([]);
+    const excalidraw = SHIPPED.find((each) => each.id === EXCALIDRAW_ID)!;
+    const types = blockTypes(new PluginRegistry(SHIPPED, [], turnOn({}, excalidraw)));
     expect(types.map((type) => [type.id, type.item, type.source, type.picture])).toEqual([
       [`${EXCALIDRAW_ID}/excalidraw`, 'drawing', 'excalidraw', 'svg'],
     ]);

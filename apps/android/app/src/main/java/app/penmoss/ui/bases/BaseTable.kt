@@ -92,7 +92,15 @@ internal fun hideColumnOrder(reply: BaseScreenReply, view: BaseViewSpec, id: Str
  * column's sheet, group sections, the summary row, and a cell's sheet on a tap.
  */
 @Composable
-internal fun BaseTable(state: BaseScreenState, reply: BaseScreenReply, view: BaseViewSpec, onOpenNote: (String) -> Unit, onSheet: (BaseSheet) -> Unit) {
+internal fun BaseTable(
+    state: BaseScreenState,
+    reply: BaseScreenReply,
+    view: BaseViewSpec,
+    selected: Set<String> = emptySet(),
+    onToggleSelect: (String) -> Unit = {},
+    onOpenNote: (String) -> Unit,
+    onSheet: (BaseSheet) -> Unit,
+) {
     val columns = reply.columns
     if (columns.isEmpty()) {
         EmptyMessage("This view shows no properties. Choose some in More › Properties.")
@@ -114,7 +122,7 @@ internal fun BaseTable(state: BaseScreenState, reply: BaseScreenReply, view: Bas
             LazyColumn(Modifier.weight(1f), state = list) {
                 val groups = reply.groups
                 if (groups == null) {
-                    items(reply.rows, key = { it.id }) { row -> DataRow(state, reply, view, row, across, onOpenNote, onSheet) }
+                    items(reply.rows, key = { it.id }) { row -> DataRow(state, reply, view, row, across, selected, onToggleSelect, onOpenNote, onSheet) }
                 } else {
                     groups.forEachIndexed { index, group ->
                         item(key = "group-$index") {
@@ -124,7 +132,7 @@ internal fun BaseTable(state: BaseScreenState, reply: BaseScreenReply, view: Bas
                             }
                         }
                         items(group.rows.mapNotNull { rowsById[it] }, key = { "${index}-${it.id}" }) { row ->
-                            DataRow(state, reply, view, row, across, onOpenNote, onSheet)
+                            DataRow(state, reply, view, row, across, selected, onToggleSelect, onOpenNote, onSheet)
                         }
                     }
                 }
@@ -139,9 +147,14 @@ internal fun BaseTable(state: BaseScreenState, reply: BaseScreenReply, view: Bas
 
 /** One line of the table: the first column fixed, the rest in the shared across-scroll. */
 @Composable
-private fun TableRow(reply: BaseScreenReply, across: ScrollState, header: Boolean, height: Dp = 44.dp, cell: @Composable (String) -> Unit) {
+private fun TableRow(reply: BaseScreenReply, across: ScrollState, header: Boolean, height: Dp = 44.dp, selected: Boolean = false, cell: @Composable (String) -> Unit) {
     val first = reply.columns.first().id
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = height).then(if (header) Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow) else Modifier)) {
+    val bg = when {
+        selected -> Modifier.background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f))
+        header -> Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)
+        else -> Modifier
+    }
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = height).then(bg)) {
         Box(Modifier.width(columnDp(reply, first)).fillMaxHeight()) { cell(first) }
         VerticalDivider()
         Row(Modifier.fillMaxHeight().horizontalScroll(across)) {
@@ -216,16 +229,31 @@ private fun HeaderCell(state: BaseScreenState, reply: BaseScreenReply, view: Bas
     }
 }
 
-/** A row: its name opens the note; a note property's cell edits it (a checkbox toggles). */
+/** A row: its name opens the note; a note property's cell edits it (a checkbox toggles); long-press selects (PEN-352). */
 @Composable
-private fun DataRow(state: BaseScreenState, reply: BaseScreenReply, view: BaseViewSpec, row: BaseQueryRow, across: ScrollState, onOpenNote: (String) -> Unit, onSheet: (BaseSheet) -> Unit) {
+private fun DataRow(
+    state: BaseScreenState,
+    reply: BaseScreenReply,
+    view: BaseViewSpec,
+    row: BaseQueryRow,
+    across: ScrollState,
+    selected: Set<String>,
+    onToggleSelect: (String) -> Unit,
+    onOpenNote: (String) -> Unit,
+    onSheet: (BaseSheet) -> Unit,
+) {
     val height = rowHeightDp(view)
     val lines = if (height > 44.dp) 2 else 1
+    val haptics = LocalHapticFeedback.current
+    val isSelected = row.id in selected
+    val selecting = selected.isNotEmpty()
+    val selectClick = trackedClick("base.bulk.select") { onToggleSelect(row.id) }
     Column {
-        TableRow(reply, across, header = false, height = height) { id ->
+        TableRow(reply, across, header = false, height = height, selected = isSelected) { id ->
             val name = noteProperty(id)
             val type = name?.let { reply.schema[it]?.type ?: reply.property(id)?.type }
             val tap: (() -> Unit)? = when {
+                selecting -> selectClick
                 isNameColumn(id) -> trackedClick("base.cell.open") { onOpenNote(row.id) }
                 name == null -> null
                 type == "checkbox" -> trackedClick("base.cell.check") {
@@ -239,8 +267,16 @@ private fun DataRow(state: BaseScreenState, reply: BaseScreenReply, view: BaseVi
                 Modifier
                     .fillMaxSize()
                     .heightIn(min = height)
-                    // untracked: tap is one of the trackedClick handlers chosen above
-                    .then(if (tap != null) Modifier.clickable(role = Role.Button, onClick = tap) else Modifier)
+                    // untracked: tap and selectClick are trackedClick handlers chosen above
+                    .combinedClickable(
+                        role = Role.Button,
+                        onLongClickLabel = if (isSelected) "Deselect" else "Select",
+                        onClick = tap ?: {},
+                        onLongClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            selectClick()
+                        },
+                    )
                     .padding(horizontal = 12.dp, vertical = 6.dp)
                     .testTag("baseCell-${row.id}-$id"),
                 contentAlignment = Alignment.CenterStart,

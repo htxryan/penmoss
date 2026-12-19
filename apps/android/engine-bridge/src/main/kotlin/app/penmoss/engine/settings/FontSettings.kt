@@ -105,10 +105,11 @@ object FontSettings {
 
 /**
  * Quick Access (T51, A946), by the web's rules (core `quick-access.ts`): note ids in pin order,
- * at most twenty, none twice. Checked against the `quickAccess.notes` values of the contract.
+ * at most a hundred (PEN-370), none twice. Checked against the `quickAccess.notes` values of the
+ * contract.
  */
 object QuickAccess {
-    const val MAX = 20
+    const val MAX = app.penmoss.engine.search.SearchNavCore.MAX_BOOKMARKS
 
     private val NOTE_ID = Regex("^[0-9A-Za-z_-]{1,80}$")
 

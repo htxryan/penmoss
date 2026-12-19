@@ -1,6 +1,8 @@
 /** Reads the app's messages, refusing any that is malformed (protocol.ts). */
 
+import { MAX_FIND_QUERY } from '@penmoss/core/find';
 import { MAX_SYMBOLS, readSymbolList } from '@penmoss/core/line-symbols';
+import { MAX_ALIASES } from '@penmoss/core/aliases';
 import {
   type FontChoice,
   fontSettingProblem,
@@ -11,6 +13,7 @@ import {
 import { COMMAND_ID_PATTERN } from '@penmoss/editor/keys';
 import { isRecord, isString } from './guards';
 import { COMMENT_TO_EDITOR_TYPES, parseCommentMessage } from './comments-protocol';
+import { COMPOSER_TO_EDITOR_TYPES, parseComposerMessage } from './composer-protocol';
 import {
   BLOCK_ACTIONS,
   BLOCK_ID,
@@ -23,6 +26,7 @@ import {
   type CopyFormat,
   type CopyScope,
   DAY_PATTERN,
+  type BaseDirectoryEntry,
   type DirectoryEntry,
   FILE_PATH,
   type FileEntry,
@@ -43,7 +47,12 @@ import {
 } from './protocol-basics';
 import { type PropertySetType, type ToEditor } from './to-editor';
 import { PROPERTY_LIMITS, PROPERTY_TYPES } from '@penmoss/core/properties';
-import { CONTENT_STATES, type ContentState, MAX_HEADING_CHARS } from './from-editor';
+import {
+  CONTENT_STATES,
+  type ContentState,
+  MAX_HEADING_CHARS,
+  MAX_REPORTED_FOOTNOTES,
+} from './from-editor';
 
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 export const NOTE_ID = /^[A-Za-z0-9_-]{1,80}$/;
@@ -55,6 +64,9 @@ const ATTACHMENT_PATH = /^attachments\/[0-9a-f]{64}\.(png|jpg|gif|webp|avif)$/;
  * with the shared rules. Checked against apps/android/contract/tags-v1.json.
  */
 export const MAX_TAG_CHARS = 1000;
+
+/** What a base embed can be (core's `BaseEmbed`). */
+const BASE_EMBED_KINDS: ReadonlySet<string> = new Set(['missing', 'invalid', 'no-view', 'ok']);
 /** The longest description the app may send (core's `DESCRIPTION_MAX_CHARS`). */
 const MAX_DESCRIPTION_CHARS = 600;
 
@@ -95,6 +107,9 @@ function fileEntries(value: unknown): FileEntry[] | null {
 }
 
 /** A request's tag (T40 P9): the app's own short id. */
+/** A plugin's id and an action's, as their manifest allows them (packages/plugins). */
+const PLUGIN_ID = /^[a-z0-9][a-z0-9.-]{0,99}$/;
+const ACTION_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const REQUEST_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** More commands than the registry will ever have: a `keys` message past it is refused. */
@@ -133,16 +148,35 @@ function directory(value: unknown): DirectoryEntry[] | null {
   const out: DirectoryEntry[] = [];
   for (const entry of value as unknown[]) {
     if (!isRecord(entry)) return null;
-    const { id, title, key, folder } = entry;
+    const { id, title, key, folder, aliases } = entry;
     if (!isString(id) || !NOTE_ID.test(id) || !isString(title)) return null;
     if (key !== undefined && (!isString(key) || key.length > 32)) return null;
     if (folder !== undefined && !isString(folder)) return null;
+    if (
+      aliases !== undefined &&
+      (!Array.isArray(aliases) || aliases.length > MAX_ALIASES || !aliases.every(isString))
+    )
+      return null;
     out.push({
       id,
       title,
       ...(key ? { key } : {}),
       ...(folder !== undefined ? { folder } : {}),
+      ...(Array.isArray(aliases) && aliases.length > 0 ? { aliases } : {}),
     });
+  }
+  return out;
+}
+
+function baseDirectory(value: unknown): BaseDirectoryEntry[] | null {
+  if (!Array.isArray(value)) return null;
+  const out: BaseDirectoryEntry[] = [];
+  for (const entry of value as unknown[]) {
+    if (!isRecord(entry)) return null;
+    const { id, title, path } = entry;
+    if (!isString(id) || !NOTE_ID.test(id) || !isString(title)) return null;
+    if (path !== undefined && !isString(path)) return null;
+    out.push({ id, title, ...(path ? { path } : {}) });
   }
   return out;
 }
@@ -209,7 +243,10 @@ export function parseToEditor(raw: string): ToEditor | null {
     }
     case 'directory': {
       const notes = directory(value['notes']);
-      return notes ? { v: 1, type: 'directory', notes } : null;
+      if (!notes) return null;
+      if (value['bases'] === undefined) return { v: 1, type: 'directory', notes };
+      const bases = baseDirectory(value['bases']);
+      return bases ? { v: 1, type: 'directory', notes, bases } : null;
     }
     case 'createPeriodic': {
       const { kind, day, at, timeZone, template } = value;
@@ -391,6 +428,26 @@ export function parseToEditor(raw: string): ToEditor | null {
       return { v: 1, type: 'captureSelection', noteId };
     case 'undoDelete':
       return { v: 1, type: 'undoDelete', noteId };
+    case 'find': {
+      const { query, matchCase, wholeWord, regex } = value;
+      if (!isString(query) || query.length > MAX_FIND_QUERY) return null;
+      if (typeof matchCase !== 'boolean' || typeof wholeWord !== 'boolean') return null;
+      if (typeof regex !== 'boolean') return null;
+      return { v: 1, type: 'find', noteId, query, matchCase, wholeWord, regex };
+    }
+    case 'findStep': {
+      const { forward } = value;
+      return typeof forward === 'boolean' ? { v: 1, type: 'findStep', noteId, forward } : null;
+    }
+    case 'findReplace': {
+      const { replacement, all } = value;
+      // A replacement has the query's limit.
+      if (!isString(replacement) || replacement.length > MAX_FIND_QUERY) return null;
+      if (typeof all !== 'boolean') return null;
+      return { v: 1, type: 'findReplace', noteId, replacement, all };
+    }
+    case 'findClose':
+      return { v: 1, type: 'findClose', noteId };
     case 'blocks': {
       const { purpose, query } = value;
       if (!BLOCK_PURPOSES.includes(purpose as BlockPurpose)) return null;
@@ -409,6 +466,12 @@ export function parseToEditor(raw: string): ToEditor | null {
       const { action } = value;
       if (!BLOCK_ACTIONS.includes(action as BlockAction)) return null;
       return { v: 1, type: 'block', noteId, action: action as BlockAction };
+    }
+    case 'pluginAction': {
+      const { plugin, action } = value;
+      if (!isString(plugin) || !PLUGIN_ID.test(plugin)) return null;
+      if (!isString(action) || !ACTION_ID.test(action)) return null;
+      return { v: 1, type: 'pluginAction', noteId, plugin, action };
     }
     case 'folds': {
       const folds = foldsOf(value['folds']);
@@ -453,10 +516,30 @@ export function parseToEditor(raw: string): ToEditor | null {
     }
     case 'noteChanged':
       return { v: 1, type: 'noteChanged', noteId };
+    case 'baseEmbed': {
+      const { request, embed } = value;
+      if (typeof request !== 'number' || !Number.isSafeInteger(request) || request < 0) return null;
+      if (!isRecord(embed) || !BASE_EMBED_KINDS.has(String(embed['kind']))) return null;
+      return { v: 1, type: 'baseEmbed', noteId, request, embed };
+    }
+    case 'basesChanged':
+      return { v: 1, type: 'basesChanged', noteId };
+    case 'baseLayoutFailed': {
+      const { id, why } = value;
+      if (typeof id !== 'number' || !Number.isSafeInteger(id) || id < 0) return null;
+      if (!isString(why) || why.length > MAX_HEADING_CHARS) return null;
+      return { v: 1, type: 'baseLayoutFailed', noteId, id, why };
+    }
     case 'showHeading': {
       const heading = value['heading'];
       if (!isString(heading) || !heading.trim() || heading.length > MAX_HEADING_CHARS) return null;
       return { v: 1, type: 'showHeading', noteId, heading };
+    }
+    case 'showFootnote': {
+      const index = value['index'];
+      if (typeof index !== 'number' || !Number.isInteger(index)) return null;
+      if (index < 0 || index >= MAX_REPORTED_FOOTNOTES) return null;
+      return { v: 1, type: 'showFootnote', noteId, index };
     }
     case 'symbol': {
       const index = value['index'];
@@ -466,8 +549,12 @@ export function parseToEditor(raw: string): ToEditor | null {
     }
     default:
       // Comment threads (T48): read by their own module.
-      return COMMENT_TO_EDITOR_TYPES.has(String(value['type']))
-        ? parseCommentMessage(value, noteId)
+      if (COMMENT_TO_EDITOR_TYPES.has(String(value['type']))) {
+        return parseCommentMessage(value, noteId);
+      }
+      // Templates and Note Composer (PEN-363, PEN-373).
+      return COMPOSER_TO_EDITOR_TYPES.has(String(value['type']))
+        ? parseComposerMessage(value, noteId)
         : null;
   }
 }

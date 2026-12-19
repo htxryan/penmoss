@@ -15,7 +15,9 @@ import {
   sniffImageType,
 } from '@penmoss/core/attachments';
 import { ulid } from '@penmoss/core/ids';
+import { aliasHit } from '@penmoss/core/aliases';
 import { parseNoteKey } from '@penmoss/core/keys';
+import { baseCandidates } from '@penmoss/core/links';
 import {
   createCollabEditor,
   noteExtensions,
@@ -51,6 +53,7 @@ import {
   type FromEditor,
   type NewNote,
   type StoredUpdate,
+  type NoteFieldValue,
   type TextCounts,
 } from './protocol';
 import {
@@ -73,6 +76,7 @@ import {
 } from './host-support';
 import { HostBase } from './host-base';
 import { androidBlocks, type AndroidBlocks } from './blocks';
+import { androidEditorPlugins, type AndroidEditorPlugins } from './editor-plugins';
 import { AndroidFrames } from './frame-signer';
 import type { ToPlugin } from './plugin-protocol';
 import { FrameHost } from '@penmoss/plugin-runner/host';
@@ -155,7 +159,30 @@ export abstract class HostServices extends HostBase {
     },
   });
 
+  /**
+   * Plugin API 2 (PEN-367, PEN-364, PEN-361): the plugins' service frames, unseen in this page,
+   * for the editor's suggesters and the Block menu's plugin actions.
+   */
+  protected readonly editorPlugins: AndroidEditorPlugins = androidEditorPlugins({
+    platform: {
+      host: () => this.framesHost(),
+      sign: this.frames.sign,
+      theme: () => frameTheme(document.documentElement, COLOURS),
+      attachment: () => Promise.resolve(null),
+    },
+    get document() {
+      return document;
+    },
+    notice: (message) => this.notice(this.current?.noteId ?? null, message),
+  });
+
   protected override handlePlugin(message: ToPlugin): void {
+    if (message.type === 'blockPlugins') {
+      this.editorPlugins.setPlugins(message.plugins, message.timeZone);
+      // Key links follow the Note Keys plugin (PEN-389): the notes draw them again.
+      for (const listener of this.linkListeners) listener();
+      this.scheduleState();
+    }
     if (message.type === 'frameReady') this.frames.ready(message.id);
     else if (message.type === 'blockPlugins' && this.pluginBlocks.setPlugins(message.plugins)) {
       // The open note's pictures are drawn again: a block's picture is its plugin's block
@@ -183,10 +210,21 @@ export abstract class HostServices extends HostBase {
    */
   protected countWords(open: OpenNote, editor: Editor): () => void {
     let timer: ReturnType<typeof setTimeout> | null = null;
+    // The plugins' note facts (Token Count's, PEN-389), as they last answered for this text.
+    let fields: readonly NoteFieldValue[] = [];
+    let fieldsOf: unknown = null;
+    let latest: Extract<FromEditor, { type: 'counts' }> | null = null;
+    const post = (message: FromEditor) => {
+      const text = JSON.stringify(message);
+      if (text === this.lastCounts) return;
+      this.lastCounts = text;
+      this.post(message);
+    };
     const count = () => {
       timer = null;
       if (this.current !== open || editor.isDestroyed) return;
-      const doc = textStats(docText(editor.state.doc));
+      const whole = docText(editor.state.doc);
+      const doc = textStats(whole);
       const { from, to } = editor.state.selection;
       const picked = from === to ? null : textStats(docText(editor.state.doc, from, to));
       const selection: TextCounts | null =
@@ -202,10 +240,24 @@ export abstract class HostServices extends HostBase {
         minutes: doc.minutes,
         selection,
       };
-      const text = JSON.stringify(message);
-      if (text === this.lastCounts) return;
-      this.lastCounts = text;
-      this.post(message);
+      latest = message;
+      const wanted = this.editorPlugins.noteFields();
+      if (wanted.length === 0) fields = [];
+      post(fields.length > 0 ? { ...message, fields } : message);
+      // Ask again only when the note's text changed, not for a new selection.
+      const asked = editor.state.doc;
+      if (wanted.length === 0 || fieldsOf === asked) return;
+      fieldsOf = asked;
+      void Promise.all(
+        wanted.map(async ({ key, title }) => {
+          const answer = await this.editorPlugins.askNoteField(key, whole);
+          return answer === null ? null : { title, text: answer };
+        }),
+      ).then((answers) => {
+        if (this.current !== open || editor.isDestroyed || editor.state.doc !== asked) return;
+        fields = answers.filter((each): each is NoteFieldValue => each !== null);
+        if (latest) post(fields.length > 0 ? { ...latest, fields } : latest);
+      });
     };
     const later = (ms: number) => () => {
       if (timer !== null) clearTimeout(timer);
@@ -216,7 +268,13 @@ export abstract class HostServices extends HostBase {
     timer = setTimeout(count, 0);
     editor.on('update', onUpdate);
     editor.on('selectionUpdate', onSelection);
+    // A plugin turned on or off asks again: its fact comes or goes.
+    const offPlugins = this.editorPlugins.services.subscribe(() => {
+      fieldsOf = null;
+      later(0)();
+    });
     return () => {
+      offPlugins();
       editor.off('update', onUpdate);
       editor.off('selectionUpdate', onSelection);
       if (timer !== null) clearTimeout(timer);
@@ -437,28 +495,64 @@ export abstract class HostServices extends HostBase {
       search: (query, limit): readonly NoteCandidate[] => {
         const others = this.notes.filter((entry) => entry.id !== noteId);
         const qUpper = query.trim().toUpperCase();
-        const keyMatches = qUpper
-          ? others.filter((entry) => entry.key && entry.key.startsWith(qUpper)).slice(0, limit)
-          : [];
+        // Keys find and label notes only while the Note Keys plugin is on (PEN-389).
+        const keys = this.editorPlugins.features().has('noteKeys');
+        const keyMatches =
+          qUpper && keys
+            ? others.filter((entry) => entry.key && entry.key.startsWith(qUpper)).slice(0, limit)
+            : [];
         const seen = new Set(keyMatches.map((entry) => entry.id));
+        // A note's other names (PEN-365), as the web's `[[` offers them.
+        const aliasMatches: { entry: DirectoryEntry; alias: string }[] = [];
+        if (query.trim()) {
+          for (const entry of others) {
+            if (seen.has(entry.id) || aliasMatches.length + keyMatches.length >= limit) continue;
+            const alias = entry.aliases ? aliasHit(entry.aliases, query) : null;
+            if (alias) aliasMatches.push({ entry, alias });
+          }
+        }
+        for (const { entry } of aliasMatches) seen.add(entry.id);
         const titleMatches = this.matcher.filter(
           others.filter((entry) => !seen.has(entry.id)),
           query,
           (entry) =>
-            entry.key ? `${entry.key} ${displayTitle(entry.title)}` : displayTitle(entry.title),
-          Math.max(0, limit - keyMatches.length),
+            keys && entry.key
+              ? `${entry.key} ${displayTitle(entry.title)}`
+              : displayTitle(entry.title),
+          Math.max(0, limit - keyMatches.length - aliasMatches.length),
         );
-        return [...keyMatches, ...titleMatches].map((entry) => ({
+        const candidate = (entry: DirectoryEntry, alias?: string): NoteCandidate => ({
           id: entry.id,
           title: displayTitle(entry.title),
-          ...(entry.key ? { key: entry.key } : {}),
+          ...(keys && entry.key ? { key: entry.key } : {}),
           ...(entry.folder ? { detail: entry.folder } : {}),
-        }));
+          ...(alias ? { alias } : {}),
+        });
+        return [
+          ...keyMatches.map((entry) => candidate(entry)),
+          ...aliasMatches.map(({ entry, alias }) => candidate(entry, alias)),
+          ...titleMatches.map((entry) => candidate(entry)),
+        ];
       },
-      hasKeys: () => this.notes.some((entry) => !!entry.key),
+      // `![[` offers bases too, named as an embed finds them (PEN-375 B7), as the web does.
+      searchBases: (query, limit) => {
+        const bases = this.baseDirectory.map((base) => ({
+          title: displayTitle(base.title),
+          folder: base.path ? base.path.slice(base.path.lastIndexOf('/') + 1) : null,
+          path: base.path ? `${base.path}/${displayTitle(base.title)}` : null,
+        }));
+        return baseCandidates(
+          bases,
+          this.matcher.filter(bases, query, (base) => base.title, limit),
+        );
+      },
+      // Bare keys link while the Note Keys plugin is on here (PEN-389).
+      hasKeys: () =>
+        this.editorPlugins.features().has('noteKeys') && this.notes.some((entry) => !!entry.key),
       resolveKey: (rawKey) => {
         const parsed = parseNoteKey(rawKey);
         if (!parsed) return null;
+        if (!this.editorPlugins.features().has('noteKeys')) return null;
         const matches = this.notes.filter((entry) => entry.key === parsed.key);
         if (matches.length === 0) return null;
         const first = matches[0]!;
@@ -479,6 +573,11 @@ export abstract class HostServices extends HostBase {
         return this.notes.find((entry) => entry.title.trim().toLowerCase() === wanted)?.id ?? null;
       },
       create: (title) => this.createNote(noteId, title),
+      // A link to a day with no note yet opens the journal's daily note (PEN-367).
+      openDay: (day) => {
+        this.post({ v: BRIDGE_VERSION, type: 'openDay', noteId, day });
+        return true;
+      },
       // At a heading when the link names one (T40 P7, LK3): the app opens the note there.
       open: (target, heading) =>
         this.post({

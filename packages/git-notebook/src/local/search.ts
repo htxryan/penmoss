@@ -3,20 +3,26 @@
  * meaning when the caller gives an embedder, a cache and an index. Backlinks read the same index
  * for the notes that name a title without linking it.
  */
+import { aliasesOf, aliasHit, aliasSnippet } from '@penmoss/core/aliases';
 import {
   HYBRID_DEPTH,
   coverageNotice,
   fuseHybrid,
+  matchesCase,
+  matchesOperators,
+  operatorSnippet,
   parseQuery,
+  parseSearch,
+  type OperatorTarget,
   type MeaningCoverage,
   type MeaningHit,
   type MeaningIndex,
   type MeaningNote,
 } from '@penmoss/core/search';
 import { tagMatches } from '@penmoss/core/tags';
-import { folderSubtree } from '@penmoss/core/workspace';
+import { folderPath, folderSubtree } from '@penmoss/core/workspace';
 import { LocalSearchIndex, type LocalSearchDocument } from '@penmoss/model/local-index';
-import { LocalError, type NoteCatalog } from './catalog';
+import { LocalError, type NoteCatalog, type NoteInfo } from './catalog';
 
 /** Search by meaning for this notebook (A1156): its own index, over a shared cache. */
 export interface LocalMeaning {
@@ -65,7 +71,14 @@ export interface LocalSearchInput {
   readonly folderId?: string | null;
   readonly after?: number | null;
   readonly before?: number | null;
+  /** Words and operator terms match as cased (PEN-378). */
+  readonly matchCase?: boolean;
+  /** Every match, not a page of them: the graph's Filter and colour groups (PEN-379). */
+  readonly every?: boolean;
 }
+
+/** The most matches `every` gives: more notes than any notebook Penmoss is built for. */
+const EVERY_LIMIT = 20_000;
 
 /** One note linking to another, by heading and embed, as `backlinks` lists it. */
 interface LocalBacklink {
@@ -112,6 +125,7 @@ export class LocalSearch {
         body: note.key ? `${note.key}\n${note.text}` : note.text,
         tags: note.tags,
         headings: note.headings,
+        ...(note.tasks.length ? { tasks: note.tasks } : {}),
         updatedAt: note.updatedAt,
       };
       this.index.add(doc);
@@ -145,8 +159,14 @@ export class LocalSearch {
     if (mode !== 'hybrid' && mode !== 'full-text' && mode !== 'semantic') {
       throw new LocalError(400, 'invalid_request', 'mode must be hybrid, full-text or semantic');
     }
-    const query = input.q.trim();
-    if (!query) throw new LocalError(400, 'invalid_request', 'q must not be empty');
+    const parsed = parseSearch(input.q);
+    const matchCase = input.matchCase === true;
+    const query = parsed.words.trim();
+    const operated = parsed.operators.length > 0 || matchCase;
+    if (!query && !operated) {
+      throw new LocalError(400, 'invalid_request', parsed.problems[0] ?? 'q must not be empty');
+    }
+    const problem = parsed.problems.length > 0 ? { notice: parsed.problems.join(' ') } : {};
     this.refresh();
     let inFolder: Set<string> | null = null;
     if (input.folderId) {
@@ -161,12 +181,85 @@ export class LocalSearch {
       );
     }
     const tag = input.tag ?? null;
+    const paths = new Map<string, string>();
+    const folders = this.notes.folders();
+    const target = (note: NoteInfo): OperatorTarget => {
+      let path = '';
+      if (note.folderId !== null) {
+        path = paths.get(note.folderId) ?? folderPath(folders, note.folderId) ?? '';
+        paths.set(note.folderId, path);
+      }
+      return {
+        title: note.title,
+        folderPath: path,
+        tags: note.tags,
+        properties: note.properties,
+        body: note.text,
+        headings: note.headings,
+        tasks: note.tasks,
+      };
+    };
+    const operatorsPass = (id: string) => {
+      if (!operated) return true;
+      const note = this.notes.cached(id);
+      if (!note) return false;
+      const read = target(note);
+      return (
+        matchesOperators(parsed.operators, read, { matchCase }) &&
+        (!matchCase || matchesCase(query, read))
+      );
+    };
     const accepts = (id: string, tags: readonly string[], updatedAt: number) =>
       (!inFolder || inFolder.has(id)) &&
       (!tag || tags.some((each) => tagMatches(each, tag))) &&
       (input.after == null || updatedAt > input.after) &&
-      (input.before == null || updatedAt < input.before);
-    const limit = Math.min(Math.max(input.limit ?? 10, 1), 50);
+      (input.before == null || updatedAt < input.before) &&
+      operatorsPass(id);
+    const limit = input.every ? EVERY_LIMIT : Math.min(Math.max(input.limit ?? 10, 1), 50);
+    const shownLine = (id: string): { snippet: string } | Record<string, never> => {
+      if (parsed.operators.length === 0) return {};
+      const note = this.notes.cached(id);
+      const line = note ? operatorSnippet(parsed.operators, target(note), { matchCase }) : null;
+      return line ? { snippet: line } : {};
+    };
+    const brief = (note: NoteInfo, snippet: string): LocalSearchResult => ({
+      id: note.id,
+      ...(note.key ? { key: note.key } : {}),
+      title: note.title,
+      titleHighlighted: note.title,
+      snippet,
+      heading: null,
+      tags: [...note.tags],
+      ...described(note.agentDescription),
+      kind: note.kind,
+      updatedAt: note.updatedAt,
+      sources: ['full-text'],
+    });
+    // Operators and no words (PEN-378): every note passing, newest first.
+    if (!query) {
+      const results = this.notes
+        .live()
+        .filter((note) => accepts(note.id, note.tags, note.updatedAt))
+        .sort((a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : 1))
+        .slice(0, limit)
+        .map((note) => {
+          const line = operatorSnippet(parsed.operators, target(note), { matchCase });
+          return brief(note, line ?? note.text.replace(/\s+/g, ' ').trim().slice(0, 200));
+        });
+      return { mode: 'full-text', results, ...problem };
+    }
+    // A note found by one of its other names comes first (PEN-365).
+    const byAlias: LocalSearchResult[] = [];
+    if (mode !== 'semantic') {
+      for (const note of this.notes.live()) {
+        const alias = aliasHit(aliasesOf(note.properties), query);
+        if (!alias || !accepts(note.id, note.tags, note.updatedAt)) continue;
+        byAlias.push(brief(note, aliasSnippet(alias)));
+      }
+    }
+    const aliased = new Set(byAlias.map((result) => result.id));
+    const withAliases = (results: LocalSearchResult[]) =>
+      [...byAlias, ...results.filter((result) => !aliased.has(result.id))].slice(0, limit);
     const words = (depth: number) =>
       mode === 'semantic'
         ? []
@@ -182,6 +275,7 @@ export class LocalSearch {
         title: hit.title,
         titleHighlighted: hit.titleHighlighted,
         snippet: hit.snippet,
+        ...shownLine(hit.id),
         heading: null,
         tags: [...hit.tags],
         ...described(cached?.agentDescription),
@@ -193,8 +287,9 @@ export class LocalSearch {
     if (mode === 'full-text' || !meaning) {
       return {
         mode: 'full-text',
-        results: words(limit).map(wordResult),
+        results: withAliases(words(limit).map(wordResult)),
         ...(mode === 'hybrid' ? { notice: WORDS_ONLY_NOTICE } : {}),
+        ...problem,
       };
     }
 
@@ -229,7 +324,7 @@ export class LocalSearch {
         sources: ['semantic'],
       };
     };
-    const results: LocalSearchResult[] = [];
+    let results: LocalSearchResult[] = [];
     if (mode === 'semantic') {
       for (const hit of found) {
         const result = meaningResult(hit);
@@ -251,12 +346,45 @@ export class LocalSearch {
         if (results.length === limit) break;
       }
     }
+    if (mode === 'hybrid') results = withAliases(results);
     return {
       mode,
       results,
       coverage,
       ...(coverage.indexed < coverage.total ? { notice: coverageNotice(coverage) } : {}),
+      ...problem,
     };
+  }
+
+  /**
+   * What the graph draws beside its notes and links (PEN-379): each live note's links to notes
+   * that do not exist, by the name written, and the notebook's pictures and files it shows.
+   * Notes with neither are left out.
+   */
+  graphExtras(): {
+    notes: { id: string; unresolved: string[]; attachments: { path: string; name: string }[] }[];
+  } {
+    const notes = [];
+    const live = this.notes.live();
+    // A link written without an id resolves by its title, as the editor shows it (A303).
+    const titles = new Set(live.map((note) => note.title.trim().toLowerCase()));
+    for (const note of live) {
+      const unresolved = [
+        ...new Set(
+          note.links
+            .filter((link) => link.noteId === null)
+            .map((link) => link.target.trim())
+            .filter((target) => !titles.has(target.toLowerCase())),
+        ),
+      ].filter(Boolean);
+      if (unresolved.length === 0 && note.attachments.length === 0) continue;
+      notes.push({
+        id: note.id,
+        unresolved,
+        attachments: note.attachments.map(({ path, name }) => ({ path, name })),
+      });
+    }
+    return { notes };
   }
 
   backlinks(id: string) {
@@ -302,21 +430,28 @@ export class LocalSearch {
       }
     }
     const linkers = new Set([...linked.values()].map((row) => row.id));
-    let unlinked: Array<{ id: string; title: string; updatedAt: number; snippet: string }> = [];
-    const words = target.title.replace(/["*]/g, ' ').trim();
-    if (words) {
-      this.refresh();
-      unlinked = this.index
-        .search(parseQuery(`"${words}"`), {
-          limit: 20,
-          filter: (doc) => doc.id !== id && !linkers.has(doc.id),
-        })
-        .map((hit) => ({
+    const unlinked: Array<{ id: string; title: string; updatedAt: number; snippet: string }> = [];
+    // The title and each alias (PEN-365), as phrases: the first that names a note shows.
+    const names = [target.title, ...aliasesOf(target.properties)]
+      .map((name) => name.replace(/["*]/g, ' ').trim())
+      .filter(Boolean);
+    if (names.length > 0) this.refresh();
+    const found = new Set<string>();
+    for (const words of names) {
+      if (unlinked.length >= 20) break;
+      for (const hit of this.index.search(parseQuery(`"${words}"`), {
+        limit: 20,
+        filter: (doc) => doc.id !== id && !linkers.has(doc.id) && !found.has(doc.id),
+      })) {
+        if (unlinked.length >= 20) break;
+        found.add(hit.id);
+        unlinked.push({
           id: hit.id,
           title: hit.title,
           updatedAt: hit.updatedAt,
           snippet: hit.snippet,
-        }));
+        });
+      }
     }
     return {
       title: target.title,

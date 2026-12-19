@@ -2,6 +2,7 @@
 
 import { type Props } from '@penmoss/core/analytics';
 import { type CommentFromEditor } from './comments-protocol';
+import { type ComposerFromEditor } from './composer-protocol';
 import {
   type BlockEntry,
   type BlockPurpose,
@@ -14,6 +15,14 @@ import {
   type TextCounts,
 } from './protocol-basics';
 
+/** Where an embed's layout sits in the page (PEN-375 B6), in CSS pixels from its top left. */
+export interface LayoutBox {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
 /** What the app has of another note the page asked for (T40 P7, A470). */
 export const CONTENT_STATES = ['ok', 'missing', 'tooLarge'] as const;
 
@@ -22,8 +31,31 @@ export type ContentState = (typeof CONTENT_STATES)[number];
 /** Longer than any heading a link names (the server keeps titles to 300 characters too). */
 export const MAX_HEADING_CHARS = 300;
 
+/** A note fact a plugin worked out (PEN-389): its label and one short line. */
+export interface NoteFieldValue {
+  readonly title: string;
+  readonly text: string;
+}
+
 /** A note's outgoing links the page reports (`noteInfo`), at most this many (T40 P7, A473). */
 export const MAX_REPORTED_LINKS = 1000;
+
+/** The footnotes a page reports in `noteInfo` (PEN-362), at most this many. */
+export const MAX_REPORTED_FOOTNOTES = 1000;
+
+/** The most of a footnote's text `noteInfo` carries: the tab shows a line or two of it. */
+export const MAX_FOOTNOTE_TEXT = 500;
+
+/**
+ * One of the note's footnotes as the Footnotes tab lists it (PEN-362): its number (null for a
+ * definition nothing references), its label (null for an inline footnote) and its text (null
+ * with no definition). `showFootnote` names one by its place in the list.
+ */
+interface InfoFootnote {
+  readonly number: number | null;
+  readonly label: string | null;
+  readonly text: string | null;
+}
 
 /** One frontmatter field as the web's Info panel shows it (T40 P7, NT23): its key and value. */
 export interface InfoField {
@@ -122,6 +154,15 @@ export interface EditorState {
   readonly symbols: readonly number[];
   /** A line in the selection may carry a symbol (not code, a table or a callout). */
   readonly canSymbol: boolean;
+  /** The plugins' editor actions that apply at the caret, which the Block menu lists (PEN-367). */
+  readonly actions: readonly PluginActionOffer[];
+}
+
+/** A plugin's editor action the Block menu offers: its plugin's id, its own id and its title. */
+export interface PluginActionOffer {
+  readonly plugin: string;
+  readonly id: string;
+  readonly title: string;
 }
 
 /** Messages from the editor to the app. */
@@ -288,6 +329,20 @@ export type FromEditor =
       readonly query: string;
       readonly items: readonly BlockEntry[];
     }
+  /**
+   * What find has now (PEN-360, ED18), after each change: whether the query is empty, not a valid
+   * pattern or a pattern; how many matches (at most 1,000); the current one, from 0, or -1; and
+   * whether Replace can change what is searched (not the read-only source, nor a locked note).
+   */
+  | {
+      readonly v: 1;
+      readonly type: 'found';
+      readonly noteId: string;
+      readonly pattern: 'empty' | 'invalid' | 'pattern';
+      readonly count: number;
+      readonly current: number;
+      readonly editable: boolean;
+    }
   /** A toggle was opened or closed: every toggle the note remembers, to keep (T40 P8, ED8). */
   | {
       readonly v: 1;
@@ -317,6 +372,11 @@ export type FromEditor =
       /** Whole minutes to read; 0 for no words. */
       readonly minutes: number;
       readonly selection: TextCounts | null;
+      /**
+       * The note facts the plugins on work out (Token Count's, PEN-389), each with its label,
+       * once they answer; left out while none is on.
+       */
+      readonly fields?: readonly NoteFieldValue[];
     }
   /**
    * A file dropped or pasted into the note (T40 P8, ED12): the path the note
@@ -360,6 +420,37 @@ export type FromEditor =
    */
   | { readonly v: 1; readonly type: 'watchNote'; readonly noteId: string; readonly on: boolean }
   /**
+   * A base in the open note (PEN-375): `![[Name.base#View]]` (`target`, `view`) or a ```base
+   * block (`yaml`). The app asks the engine, which works it out as the Mac's page does with `this`
+   * the open note, and answers `baseEmbed` with the same `request`.
+   */
+  | {
+      readonly v: 1;
+      readonly type: 'baseEmbed';
+      readonly noteId: string;
+      readonly request: number;
+      readonly target?: string;
+      readonly yaml?: string;
+      readonly view?: string;
+    }
+  /**
+   * A plugin's layout of a base the open note shows, such as a Map (PEN-375 B6): the app lays the
+   * plugin's own page over `box`, the embed's place in CSS pixels from the page's top left, and
+   * gives it `state` (core's `LayoutState`). Sent again with whichever of the two changed.
+   */
+  | {
+      readonly v: 1;
+      readonly type: 'baseLayout';
+      readonly noteId: string;
+      readonly id: number;
+      readonly viewType: string;
+      readonly baseId?: string;
+      readonly state?: Readonly<Record<string, unknown>>;
+      readonly box?: LayoutBox;
+    }
+  /** That layout's embed went (PEN-375 B6): the app takes its page away. */
+  | { readonly v: 1; readonly type: 'baseLayoutGone'; readonly noteId: string; readonly id: number }
+  /**
    * The open note's details for the Info sheet (T40 P7, NT23, A475), read from its own
    * document when it opens and at most every 300 ms while it changes, never per keystroke:
    * when it was made, its kind and period, its frontmatter as the web's Info panel shows it,
@@ -382,6 +473,8 @@ export type FromEditor =
       readonly descriptionAsks: boolean;
       /** Its properties (PEN-208 T3), in order. */
       readonly properties: readonly InfoProperty[];
+      /** Its footnotes (PEN-362), in number order, then definitions nothing references. */
+      readonly footnotes: readonly InfoFootnote[];
     }
   /**
    * The open note's plain text, capped as the server caps it (`capNoteText`), for the
@@ -403,6 +496,8 @@ export type FromEditor =
    * its notes. `tag` is canonical, the decoration's `data-tag`.
    */
   | { readonly v: 1; readonly type: 'openTag'; readonly noteId: string; readonly tag: string }
+  /** A link to a day no note has yet was followed (PEN-367): the app opens that day's note. */
+  | { readonly v: 1; readonly type: 'openDay'; readonly noteId: string; readonly day: string }
   /**
    * A key the page's dispatcher took for one of the app's commands (T40 P9, PL9, A493): one of
    * `keys.app`, the note open or null.
@@ -441,4 +536,6 @@ export type FromEditor =
       readonly request?: string;
     }
   /** Comment threads (T48): `comments-protocol.ts`. */
-  | CommentFromEditor;
+  | CommentFromEditor
+  /** Templates and Note Composer (PEN-363, PEN-373): `composer-protocol.ts`. */
+  | ComposerFromEditor;

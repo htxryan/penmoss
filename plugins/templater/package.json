@@ -1,0 +1,25 @@
+{
+  "name": "@penmoss/plugin-templater",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Templater (PEN-363), a plugin shipped with the app",
+  "exports": {
+    "./manifest": "./penmoss-plugin.json",
+    "./agent": "./src/agent.ts"
+  },
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@penmoss/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "vite": "8.3.5",
+    "vitest": "5.0.5"
+  }
+}

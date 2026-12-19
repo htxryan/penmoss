@@ -10,6 +10,7 @@ import app.penmoss.data.UpdateEntity
 import app.penmoss.engine.bridge.BlockAction
 import app.penmoss.engine.bridge.BlockEntry
 import app.penmoss.engine.bridge.BlockPurpose
+import app.penmoss.engine.bridge.FindPattern
 import app.penmoss.engine.bridge.BridgeProtocol
 import app.penmoss.engine.bridge.ClipFormat
 import app.penmoss.engine.bridge.CopyFormat
@@ -202,6 +203,30 @@ class NoteToolsTest {
         val items = listOf(BlockEntry("table", "Table", "▦", "| a | b |"))
         page(controller, ParityFromEditor.Blocks("n", BlockPurpose.INSERT, "tab", items))
         assertEquals(BlockChoices(BlockPurpose.INSERT, "tab", items), controller.tools.choices.value)
+    }
+
+    @Test
+    fun findsReplacesAndClosesThroughThePage() {
+        // PEN-360: the find bar asks the page, which searches as the Mac and the web do.
+        val controller = opened()
+        controller.tools.find("x".repeat(1200), FindOptions(matchCase = true))
+        controller.tools.findStep(forward = false)
+        controller.tools.findReplace("plot", all = true)
+        controller.tools.findClose()
+        assertEquals(
+            listOf(
+                ParityToEditor.Find("n", "x".repeat(1000), matchCase = true, wholeWord = false, regex = false),
+                ParityToEditor.FindStep("n", false),
+                ParityToEditor.FindReplace("n", "plot", true),
+                ParityToEditor.FindClose("n"),
+            ),
+            sent.filterIsInstance<ParityToEditor>().filter { it !is ParityToEditor.Folds },
+        )
+        page(controller, ParityFromEditor.Found("n", FindPattern.PATTERN, 12, 2, true))
+        assertEquals(FindState(FindPattern.PATTERN, 12, 2, true), controller.tools.found.value)
+        // A reloaded page has no matches.
+        page(controller, FromEditor.Ready)
+        assertEquals(FindState.NONE, controller.tools.found.value)
     }
 
     /** A folds table whose first write is slow, as a busy disk's can be (review S1). */

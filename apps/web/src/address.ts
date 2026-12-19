@@ -26,8 +26,8 @@ export const addressUnder = (base: string, path: string): string =>
 export const appPath = (pathname: string = window.location.pathname): string =>
   pathUnder(BASE, pathname);
 
-/** The app's path and query now. */
-export const appLocation = (): string => appPath() + window.location.search;
+/** The app's path, query and `#fragment` now. */
+export const appLocation = (): string => appPath() + window.location.search + window.location.hash;
 
 /** The address of one of the app's paths (with its query): the base put on. */
 export const addressOf = (path: string): string => addressUnder(BASE, path);

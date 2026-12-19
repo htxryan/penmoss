@@ -1,0 +1,30 @@
+{
+  "id": "app.penmoss.tables",
+  "name": "Advanced Tables",
+  "version": "1.0.0",
+  "api": 2,
+  "description": "Sort a table by a column, and fill its cells from formulas written as Advanced Tables writes them.",
+  "author": "Penmoss",
+  "homepage": "https://penmoss.app/docs/plugins/tables/",
+  "service": "service.html",
+  "actions": [
+    {
+      "id": "sort-asc",
+      "title": "Sort Column Ascending",
+      "scope": "table",
+      "keywords": ["sort", "table", "ascending"]
+    },
+    {
+      "id": "sort-desc",
+      "title": "Sort Column Descending",
+      "scope": "table",
+      "keywords": ["sort", "table", "descending"]
+    },
+    {
+      "id": "formulas",
+      "title": "Evaluate Formulas",
+      "scope": "table",
+      "keywords": ["formula", "table", "sum", "TBLFM"]
+    }
+  ]
+}

@@ -65,6 +65,11 @@ data class HomeUi(
     val title: String = "Penmoss",
     /** The notes pinned to Quick Access (T51, A946); the section shows with none too, saying No Notes. */
     val quickAccess: List<NoteItem> = emptyList(),
+    /**
+     * Quick Access's bookmarks (PEN-370): notes, folders, headings, saved searches and groups, as
+     * Home lists them (a group, then its bookmarks); empty while there are only [quickAccess]'s notes.
+     */
+    val bookmarks: List<HomeBookmark> = emptyList(),
     /** Home's sections, their order and which show (T53 item 8, A983): the synced settings. */
     val layout: HomeLayout = HomeLayout(),
     /** Each Quick Access note's notebook, by note id, when Settings shows it (T53 item 10). */
@@ -84,6 +89,10 @@ data class HomeUi(
 
 /** What Home's taps, presses and pulls do (A6). */
 class HomeActions(
+    /** A bookmark that is not a note chosen in Quick Access (PEN-370): its folder, heading or search. */
+    val onBookmark: (app.penmoss.engine.settings.Bookmark) -> Unit = {},
+    /** Quick Access's bookmarks changed from a row's long press (PEN-370): the new list from the one shown. */
+    val onBookmarks: ((List<app.penmoss.engine.settings.Bookmark>) -> List<app.penmoss.engine.settings.Bookmark>?) -> Unit = {},
     val onSearch: () -> Unit = {},
     val onSettings: () -> Unit = {},
     val onFolder: (String) -> Unit = {},
@@ -109,10 +118,15 @@ class HomeActions(
     val onGraph: () -> Unit = {},
     /** Opens Tags (T40 P6, TG1), from the top bar's overflow menu. */
     val onTags: () -> Unit = {},
+    /** Opens Properties (PEN-377), from Home's row of shortcuts. */
+    val onProperties: () -> Unit = {},
+    val onTasks: () -> Unit = {},
     /** Makes a folder at the top level (T40 P4, NT2), from the overflow menu. */
     val onNewFolder: () -> Unit = {},
     /** Makes a base at the top level, over every note (PEN-27), from the overflow menu. */
     val onNewBase: () -> Unit = {},
+    /** New Note from Template… (PEN-363) at the top level, from the overflow menu. */
+    val onNewFromTemplate: () -> Unit = {},
     /** New <Kind>… for each kind a plugin on here makes (PEN-296): New Page…. */
     val newItems: List<app.penmoss.engine.api.PluginKindSummary> = emptyList(),
     val onNewItem: (app.penmoss.engine.api.PluginKindSummary) -> Unit = {},
@@ -142,3 +156,37 @@ class HomeActions(
     /** Shows one of the notebook screen's pages, from the drawer, or the notes list on Back (A1608). */
     val onPage: (HomePage) -> Unit = {},
 )
+
+/**
+ * One row of Quick Access on Home (PEN-370): a bookmark, what it shows ([label], and [detail]
+ * under it), the note it opens when it is one ([note]), and the group it sits in ([group]).
+ */
+@androidx.compose.runtime.Immutable
+data class HomeBookmark(
+    val bookmark: app.penmoss.engine.settings.Bookmark,
+    val label: String,
+    val detail: String? = null,
+    val note: NoteItem? = null,
+    val group: String? = null,
+)
+
+/**
+ * Quick Access's rows (PEN-370): each bookmark whose note this notebook lists ([notes], the pinned
+ * ones Home shows; a trashed note's bookmark stays, unshown, as A946's pins do), each folder it
+ * knows ([folders], by id), every heading and search, and every group with its rows.
+ */
+fun homeBookmarks(list: List<app.penmoss.engine.settings.Bookmark>, notes: List<NoteItem>, folders: Map<String, String>, notebook: String?): List<HomeBookmark> {
+    val byId = notes.associateBy { it.id }
+    val titles = notes.associate { it.id to it.title }
+    fun row(item: app.penmoss.engine.settings.Bookmark, group: String?): HomeBookmark? = when (item) {
+        is app.penmoss.engine.settings.Bookmark.Note -> byId[item.id]?.let { HomeBookmark(item, it.title, notebook, it, group) }
+        is app.penmoss.engine.settings.Bookmark.Folder -> folders[item.folderId]?.let { HomeBookmark(item, it, notebook, group = group) }
+        is app.penmoss.engine.settings.Bookmark.Heading -> titles[item.noteId]?.let { HomeBookmark(item, item.heading, it, group = group) }
+        is app.penmoss.engine.settings.Bookmark.Search -> HomeBookmark(item, item.name, item.query.takeIf { it != item.name }, group = group)
+        is app.penmoss.engine.settings.Bookmark.Group -> HomeBookmark(item, item.name, group = null)
+    }
+    return list.flatMap { item ->
+        if (item is app.penmoss.engine.settings.Bookmark.Group) listOfNotNull(row(item, null)) + item.items.mapNotNull { row(it, item.id) }
+        else listOfNotNull(row(item, null))
+    }
+}

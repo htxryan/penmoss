@@ -1,0 +1,10 @@
+{
+  "id": "app.penmoss.workspaces",
+  "name": "Saved Workspaces",
+  "version": "1.0.0",
+  "api": 2,
+  "description": "Save a layout of panes and tabs, and open it again later.",
+  "author": "Penmoss",
+  "homepage": "https://penmoss.app/docs/plugins/#plugins-that-come-with-penmoss",
+  "features": ["workspaces"]
+}

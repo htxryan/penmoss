@@ -8,7 +8,7 @@ import {
 } from '../src/quick-access';
 
 describe('Quick Access (T51, A946)', () => {
-  it('takes up to twenty distinct note ids', () => {
+  it('takes up to a hundred distinct note ids', () => {
     expect(quickAccessProblem([])).toBeNull();
     expect(quickAccessProblem(['01M690Q2ZKMV1J1MA8KAK97GJZ'])).toBeNull();
     expect(quickAccessProblem(['a', 'a'])).not.toBeNull();

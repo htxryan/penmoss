@@ -13,7 +13,9 @@ import kotlinx.serialization.json.Json
  */
 object GlyphSearch {
     private val PUNCTUATION = Regex("[-_:,]+")
-    private val SPACES = Regex("(?U)\\s+")
+    // Every space JavaScript's \s matches, as core's does. Not with `(?U)`: Android's regex (ICU)
+    // refuses that flag, and the picker's Search Icons closed the app (b17); the JVM takes it.
+    private val SPACES = Regex("[\\s\\p{Z}\\uFEFF]+")
     private val VARIATION_SELECTORS = Regex("[︎️]")
 
     /** Lower case, with hyphens, underscores, colons and runs of spaces as one space. */

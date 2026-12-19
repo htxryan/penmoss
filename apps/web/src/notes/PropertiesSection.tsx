@@ -31,6 +31,7 @@ import {
   renameProperty,
   setProperty,
 } from '@penmoss/model/properties';
+import { ALIASES_PROPERTY } from '@penmoss/core/aliases';
 import type { Yjs14Replica } from '@penmoss/model/yjs14';
 import { Select } from '@penmoss/ui/controls/Select';
 import { Icon } from '@penmoss/ui/icons';
@@ -556,6 +557,8 @@ export function PropertiesSection({
         if (!names.has(name)) names.set(name, type);
       }
     }
+    // A note's other names (PEN-365) are always on offer, as a list.
+    if (!names.has(ALIASES_PROPERTY)) names.set(ALIASES_PROPERTY, 'list');
     return names;
   }, [list, schema]);
   // Each option's notes, for Edit Options….

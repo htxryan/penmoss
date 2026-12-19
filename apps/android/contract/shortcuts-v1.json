@@ -103,6 +103,20 @@
       "keys": []
     },
     {
+      "id": "app.homepage",
+      "title": "Go to Homepage",
+      "area": "Navigation",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "note.random",
+      "title": "Open Random Note",
+      "area": "Navigation",
+      "scope": "global",
+      "keys": []
+    },
+    {
       "id": "app.toggleSidebar",
       "title": "Collapse or Expand the Sidebar",
       "area": "Navigation",
@@ -138,6 +152,34 @@
       "keys": []
     },
     {
+      "id": "note.newFromTemplate",
+      "title": "New Note from Template…",
+      "area": "Note",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "note.insertTemplate",
+      "title": "Insert Template…",
+      "area": "Note",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "note.extract",
+      "title": "Extract to New Note…",
+      "area": "Note",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "note.merge",
+      "title": "Merge into Note…",
+      "area": "Note",
+      "scope": "global",
+      "keys": []
+    },
+    {
       "id": "app.capture",
       "title": "Quick Capture…",
       "area": "Note",
@@ -157,6 +199,34 @@
       "area": "Note",
       "scope": "global",
       "keys": ["Mod+Shift+M"]
+    },
+    {
+      "id": "note.find",
+      "title": "Find in Note",
+      "area": "Note",
+      "scope": "global",
+      "keys": ["Mod+F"]
+    },
+    {
+      "id": "note.findReplace",
+      "title": "Find and Replace",
+      "area": "Note",
+      "scope": "global",
+      "keys": ["Mod+H"]
+    },
+    {
+      "id": "note.findNext",
+      "title": "Find Next",
+      "area": "Note",
+      "scope": "global",
+      "keys": ["F3"]
+    },
+    {
+      "id": "note.findPrevious",
+      "title": "Find Previous",
+      "area": "Note",
+      "scope": "global",
+      "keys": ["Shift+F3"]
     },
     {
       "id": "note.delete",
@@ -202,7 +272,14 @@
     },
     {
       "id": "note.backlinksPanel",
-      "title": "Show or Hide the Note’s Backlinks",
+      "title": "Show or Hide the Note’s Links",
+      "area": "Navigation",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "note.footnotesPanel",
+      "title": "Show or Hide the Note’s Footnotes",
       "area": "Navigation",
       "scope": "global",
       "keys": []
@@ -243,6 +320,20 @@
       "keys": []
     },
     {
+      "id": "app.properties",
+      "title": "Properties",
+      "area": "Navigation",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "app.tasks",
+      "title": "Tasks",
+      "area": "Navigation",
+      "scope": "global",
+      "keys": []
+    },
+    {
       "id": "note.openInNewWindow",
       "title": "Open in New Window",
       "area": "Note",
@@ -250,8 +341,29 @@
       "keys": ["Alt+O"]
     },
     {
+      "id": "note.openInBrowser",
+      "title": "Open in Browser",
+      "area": "Note",
+      "scope": "global",
+      "keys": []
+    },
+    {
       "id": "note.pinQuickAccess",
       "title": "Pin or Unpin from Quick Access",
+      "area": "Note",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "note.bookmarkHeading",
+      "title": "Add Heading to Quick Access",
+      "area": "Note",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "note.setHomepage",
+      "title": "Set as Homepage",
       "area": "Note",
       "scope": "global",
       "keys": []
@@ -351,6 +463,13 @@
       "id": "journal.settings",
       "title": "Time Zone and Templates",
       "area": "Daily notes",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "app.templates",
+      "title": "Templates Settings",
+      "area": "General",
       "scope": "global",
       "keys": []
     },
@@ -667,6 +786,69 @@
       "keys": []
     },
     {
+      "id": "pane.splitRight",
+      "title": "Split Right",
+      "area": "Tabs",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "pane.splitDown",
+      "title": "Split Down",
+      "area": "Tabs",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "pane.focusNext",
+      "title": "Focus Next Pane",
+      "area": "Tabs",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "pane.focusPrevious",
+      "title": "Focus Previous Pane",
+      "area": "Tabs",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "pane.moveTab",
+      "title": "Move Tab to Next Pane",
+      "area": "Tabs",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "pane.stack",
+      "title": "Stack or Unstack Tabs",
+      "area": "Tabs",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "pane.close",
+      "title": "Close Pane",
+      "area": "Tabs",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "workspace.open",
+      "title": "Workspaces…",
+      "area": "Tabs",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "workspace.save",
+      "title": "Save Workspace…",
+      "area": "Tabs",
+      "scope": "global",
+      "keys": []
+    },
+    {
       "id": "note.fullWidth",
       "title": "Toggle Full-Width Notes",
       "area": "Note",
@@ -816,6 +998,20 @@
       "keys": ["Alt+C"]
     },
     {
+      "id": "editor.hiddenComment",
+      "title": "Toggle Hidden Comment",
+      "area": "Editor",
+      "scope": "editor",
+      "keys": ["Mod+Shift+/"]
+    },
+    {
+      "id": "editor.footnote",
+      "title": "Insert Footnote",
+      "area": "Insert",
+      "scope": "editor",
+      "keys": []
+    },
+    {
       "id": "editor.undo",
       "title": "Undo",
       "area": "Editor",
@@ -897,6 +1093,34 @@
     {
       "id": "editor.addColumn",
       "title": "Add Column",
+      "area": "Editor",
+      "scope": "editor",
+      "keys": []
+    },
+    {
+      "id": "editor.fold",
+      "title": "Fold",
+      "area": "Editor",
+      "scope": "editor",
+      "keys": ["Mod+Shift+["]
+    },
+    {
+      "id": "editor.unfold",
+      "title": "Unfold",
+      "area": "Editor",
+      "scope": "editor",
+      "keys": ["Mod+Shift+]"]
+    },
+    {
+      "id": "editor.foldAll",
+      "title": "Fold All",
+      "area": "Editor",
+      "scope": "editor",
+      "keys": []
+    },
+    {
+      "id": "editor.unfoldAll",
+      "title": "Unfold All",
       "area": "Editor",
       "scope": "editor",
       "keys": []
@@ -1189,6 +1413,13 @@
       "keys": []
     },
     {
+      "id": "editor.insert.base",
+      "title": "Insert: Base",
+      "area": "Insert",
+      "scope": "editor",
+      "keys": []
+    },
+    {
       "id": "editor.insert.blockMath",
       "title": "Insert: Math Block",
       "area": "Insert",
@@ -1198,6 +1429,20 @@
     {
       "id": "editor.insert.inlineMath",
       "title": "Insert: Inline Math",
+      "area": "Insert",
+      "scope": "editor",
+      "keys": []
+    },
+    {
+      "id": "editor.insert.footnote",
+      "title": "Insert: Footnote",
+      "area": "Insert",
+      "scope": "editor",
+      "keys": []
+    },
+    {
+      "id": "editor.insert.hiddenComment",
+      "title": "Insert: Hidden Comment",
       "area": "Insert",
       "scope": "editor",
       "keys": []

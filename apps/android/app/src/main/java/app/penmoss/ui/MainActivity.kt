@@ -29,6 +29,9 @@ import app.penmoss.engine.notes.DeepLink
 import app.penmoss.engine.notes.DeepLinks
 import app.penmoss.git.GitNotebookActivity
 import app.penmoss.git.LastPlace
+import app.penmoss.git.LaunchPrefs
+import app.penmoss.git.LaunchStep
+import app.penmoss.git.launchStep
 import app.penmoss.git.NotebooksHome
 import app.penmoss.graph
 import app.penmoss.ui.common.PenmossTheme
@@ -263,10 +266,16 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Brings [localId]'s screens to the front here, then [action] or [note] in them. */
-    internal fun show(localId: String, action: LauncherAction? = null, note: String? = null, restore: LastPlace? = null) {
+    internal fun show(
+        localId: String,
+        action: LauncherAction? = null,
+        note: String? = null,
+        restore: LastPlace? = null,
+        fragment: String? = null,
+    ) {
         val inbox = stack.inbox(localId)
         action?.let(inbox::offer)
-        note?.let(inbox::offer)
+        note?.let { inbox.offer(it, fragment) }
         restore?.takeIf { it.localId == localId }?.let(inbox::offer)
         stack.open(localId)
     }
@@ -293,9 +302,42 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Where the app was left (A1624), when that notebook is still here ([present]); else the primary's notes list (A1608). */
+    /**
+     * What On Launch chose (PEN-372): where the app was left (A1624), when that notebook is still
+     * here ([present]), else the primary's notes list (A1608); or today's note, the Homepage or a
+     * new note.
+     */
     private suspend fun land(present: List<String>) {
         if (present.isEmpty()) return
+        val step = withContext(Dispatchers.IO) {
+            val context = this@MainActivity
+            // Without the Homepage plugin in the Primary Notebook, the last session (PEN-389); the
+            // choice is kept for when it's on again.
+            val journal = graph.git.journal()
+            val homepageOn = journal != null && runCatching {
+                app.penmoss.engine.settings.PluginFeatures.on(
+                    graph.git.graph(journal).store.settings.pluginStatesNow(),
+                    app.penmoss.engine.settings.PluginFeatures.HOMEPAGE,
+                )
+            }.getOrDefault(false)
+            launchStep(
+                if (homepageOn) LaunchPrefs.choice(context) else app.penmoss.git.OnLaunch.RESTORE,
+                present,
+                graph.git.journal(),
+                LaunchPrefs.homepage(context),
+                LastPlace.read(context),
+            ) { localId, noteId -> runCatching { graph.git.source(localId).graph.database.notes().note(noteId) }.getOrNull() }
+        }
+        when (step) {
+            is LaunchStep.Today -> show(step.localId, LauncherAction.Today)
+            is LaunchStep.New -> show(step.localId, LauncherAction.NewNote)
+            is LaunchStep.Note -> show(step.localId, note = step.noteId)
+            LaunchStep.Restore -> restore(present)
+        }
+    }
+
+    /** Where the app was left (A1624), when that notebook is still here ([present]); else the primary's notes list (A1608). */
+    private suspend fun restore(present: List<String>) {
         val last = withContext(Dispatchers.IO) { LastPlace.read(this@MainActivity) }?.takeIf { it.localId in present }
         if (last != null) {
             show(last.localId, restore = last)
@@ -308,7 +350,12 @@ class MainActivity : ComponentActivity() {
     /** Where an intent asks the app to open ([openingOf]). */
     internal sealed interface Opening {
         /** A notebook's screens, with a launcher shortcut's [action] or a [note] for them. */
-        data class Notebook(val localId: String, val action: LauncherAction? = null, val note: String? = null) : Opening
+        data class Notebook(
+            val localId: String,
+            val action: LauncherAction? = null,
+            val note: String? = null,
+            val fragment: String? = null,
+        ) : Opening
 
         /** All Notebooks, over the notebook open. */
         data object AllNotebooks : Opening
@@ -318,7 +365,7 @@ class MainActivity : ComponentActivity() {
     private suspend fun act(intent: Intent?): Boolean {
         when (val opening = openingOf(intent) ?: return false) {
             Opening.AllNotebooks -> stack.openHome()
-            is Opening.Notebook -> show(opening.localId, opening.action, opening.note)
+            is Opening.Notebook -> show(opening.localId, opening.action, opening.note, fragment = opening.fragment)
         }
         return true
     }
@@ -349,20 +396,20 @@ class MainActivity : ComponentActivity() {
         // `penmoss://capture` goes to the capture sheet's own activity (the manifest's filter there).
         // Anything else is ignored: a link is data from another app.
         val note = deepLinkOf(intent) as? DeepLink.Note ?: return null
-        return noteOpening(note.id)
+        return noteOpening(note.id, note.fragment)
     }
 
     /**
      * [noteId] in the git notebook that holds it, else in the Journal notebook. A short reference
      * (PEN-69) opens the note it names, in the notebook it names, when this phone has it.
      */
-    private suspend fun noteOpening(noteId: String): Opening? {
+    private suspend fun noteOpening(noteId: String, fragment: String? = null): Opening? {
         if (noteId.contains('-')) {
             val (notebook, id) = runCatching { graph.git.noteOfRef(noteId) }.getOrNull() ?: return null
-            return Opening.Notebook(notebook, note = id)
+            return Opening.Notebook(notebook, note = id, fragment = fragment)
         }
         val notebook = runCatching { graph.git.notebookOfNote(noteId) }.getOrNull() ?: return null
-        return Opening.Notebook(notebook, note = noteId)
+        return Opening.Notebook(notebook, note = noteId, fragment = fragment)
     }
 
     /**

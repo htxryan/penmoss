@@ -58,6 +58,37 @@ class OfflineSearch(
     ): List<Hit> = withContext(work) { searchHere(input, filters, limit, prefixLast) }
 
     private suspend fun searchHere(input: String, filters: SearchFilters, limit: Int, prefixLast: Boolean): List<Hit> {
+        // A note named by one of its aliases comes first, saying so (PEN-365).
+        val aliased = aliasHits(input, filters, limit)
+        if (aliased.size >= limit) return aliased
+        val found = wordHits(input, filters, limit, prefixLast)
+        val seen = aliased.map { it.noteId }.toSet()
+        return (aliased + found.filter { it.noteId !in seen }).take(limit)
+    }
+
+    /** The notes whose aliases the query names, the newest first (PEN-365). */
+    private suspend fun aliasHits(input: String, filters: SearchFilters, limit: Int): List<Hit> {
+        if (input.isBlank()) return emptyList()
+        val folderIds = filters.folderId?.let { folderSubtree(it) }
+        val where = StringBuilder()
+        val args = mutableListOf<Any>()
+        filterSql(filters, folderIds, where, args)
+        val rows = dao.aliasRows(
+            SimpleSQLiteQuery(
+                "SELECT p.noteId AS noteId, p.value AS value, n.title AS title, n.updatedAt AS updatedAt FROM note_properties p " +
+                    "JOIN notes n ON n.id = p.noteId WHERE p.name = '${app.penmoss.engine.search.SearchNavCore.ALIASES_PROPERTY}' " +
+                    "AND n.deleted = 0 AND n.gone = 0 AND n.kind != 'base'$where ORDER BY n.updatedAt DESC",
+                args.toTypedArray(),
+            ),
+        )
+        return rows.mapNotNull { row ->
+            val alias = app.penmoss.engine.search.NoteAliases.hit(app.penmoss.engine.search.NoteAliases.of(row.value), input)
+                ?: return@mapNotNull null
+            Hit(row.noteId, row.title, "", app.penmoss.engine.search.NoteAliases.snippet(alias), "", row.updatedAt)
+        }.take(limit)
+    }
+
+    private suspend fun wordHits(input: String, filters: SearchFilters, limit: Int, prefixLast: Boolean): List<Hit> {
         val query = complete(Query.parse(input, prefixLast))
         val wanted = query.clauses.filter { !it.negated }
         if (wanted.isEmpty()) return emptyList()

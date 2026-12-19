@@ -1,8 +1,11 @@
 package app.penmoss.ui.note
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,10 +25,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.penmoss.analytics.trackedClick
 import app.penmoss.editor.EditorUiState
 import app.penmoss.editor.FormatState
+import app.penmoss.engine.bridge.InfoFootnote
 import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.graph.GRAPH_BATCH_MS
@@ -44,15 +51,20 @@ import kotlinx.coroutines.launch
 internal fun NotePanelHost(note: NoteScreenState, tab: PanelTab, openComments: Int, onOpenNote: (String) -> Unit, onLocalGraph: () -> Unit) {
     val graph = note.graph
     val noteId = note.noteId
+    // Footnotes while its plugin is on in this notebook (PEN-389); a remembered Footnotes tab
+    // shows Metadata meanwhile.
+    val footnotesOn = app.penmoss.ui.plugins.rememberFeatureOn(graph, app.penmoss.engine.settings.PluginFeatures.FOOTNOTES_TAB)
     NotePanel(
-        tab = tab,
+        tab = if (tab == PanelTab.FOOTNOTES && !footnotesOn) PanelTab.METADATA else tab,
         onTab = note::openPanel,
         onClose = note::closePanel,
         openComments = openComments,
+        hidden = if (footnotesOn) emptySet() else setOf(PanelTab.FOOTNOTES),
     ) { shown ->
         when (shown) {
             PanelTab.METADATA -> NoteInfoTab(note, onOpenNote)
             PanelTab.BACKLINKS -> NoteBacklinksTab(note, onOpenNote)
+            PanelTab.FOOTNOTES -> NoteFootnotesTab(note)
             PanelTab.COMMENTS -> {
                 val comments = note.comments
                 // Leaving the tab ends a draft and the highlight, as closing the sheet did.
@@ -96,7 +108,7 @@ internal fun NotePanelHost(note: NoteScreenState, tab: PanelTab, openComments: I
     }
 }
 
-/** The panel's Backlinks tab (PEN-311 item 14; LK5, LK6): linked, then unlinked, mentions. */
+/** The panel's Links tab (PEN-311 item 14, PEN-373; LK5, LK6): its backlinks, then its Outgoing Links. */
 @Composable
 internal fun NoteBacklinksTab(note: NoteScreenState, onOpenNote: (String) -> Unit) {
     val backlinksUi by note.backlinks.ui.collectAsStateWithLifecycle()
@@ -104,6 +116,9 @@ internal fun NoteBacklinksTab(note: NoteScreenState, onOpenNote: (String) -> Uni
     val titles = remember(directory) { directory.associate { it.id to it.title.ifBlank { Items.UNTITLED } } }
     // Read again each time the tab shows, with the title as the phone has it (LK6).
     LaunchedEffect(Unit) { note.backlinks.load(note.editor.title) }
+    // The page sends Outgoing Links once the note shows, and again as it changes (PEN-373).
+    val outgoing by note.composer.outgoing.collectAsStateWithLifecycle()
+    LaunchedEffect(note.ready) { if (note.ready) note.composer.askOutgoing() }
     androidx.compose.foundation.lazy.LazyColumn(
         Modifier.fillMaxWidth().navigationBarsPadding().testTag("backlinksList"),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -112,6 +127,100 @@ internal fun NoteBacklinksTab(note: NoteScreenState, onOpenNote: (String) -> Uni
             note.closePanel()
             onOpenNote(id)
         }, System.currentTimeMillis())
+        // Outgoing Links (PEN-373): what this note links to, and the notes it names unlinked.
+        outgoingItems(
+            outgoing,
+            editable = note.editable,
+            onOpen = { id ->
+                note.closePanel()
+                onOpenNote(id)
+            },
+            onCreate = { title ->
+                note.closePanel()
+                note.composer.createLinked(title)
+            },
+            onLink = note.composer::linkMention,
+        )
+    }
+}
+
+/**
+ * The panel's Footnotes tab (PEN-362), as the Mac's: the note's footnotes in number order with
+ * their text, then definitions nothing references; a tap closes the panel and puts the caret on
+ * the footnote's definition (or its reference, with none). The page reads the list from its editor.
+ */
+@Composable
+internal fun NoteFootnotesTab(note: NoteScreenState) {
+    val footnotes = note.info?.footnotes.orEmpty()
+    if (footnotes.isEmpty()) {
+        Text(
+            "No footnotes yet. Type [^ in the note to add one.",
+            Modifier.padding(horizontal = 24.dp, vertical = 12.dp).testTag("noFootnotes"),
+            style = MaterialTheme.roles.help,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        return
+    }
+    androidx.compose.foundation.lazy.LazyColumn(
+        Modifier.fillMaxWidth().navigationBarsPadding().testTag("footnotesList"),
+    ) {
+        footnotes.forEachIndexed { index, footnote ->
+            item(key = "footnote-$index") {
+                FootnoteRow(footnote, "footnote-$index") {
+                    note.closePanel()
+                    note.controller.showFootnote(index)
+                }
+            }
+        }
+    }
+}
+
+/** What a footnote's row says, as the Mac's: its number, its text, and its label or what it lacks. */
+internal data class FootnoteLines(val number: String, val text: String, val meta: String)
+
+internal fun footnoteLines(footnote: InfoFootnote): FootnoteLines {
+    val label = when {
+        footnote.label == null -> "Inline"
+        footnote.number != null && footnote.label == footnote.number.toString() -> null
+        else -> "[^${footnote.label}]"
+    }
+    return FootnoteLines(
+        number = footnote.number?.toString() ?: "–",
+        text = footnote.text?.ifEmpty { "Empty" } ?: "No Definition",
+        meta = listOfNotNull(label, if (footnote.number == null) "Not Referenced" else null).joinToString("  ·  "),
+    )
+}
+
+/** One footnote: its number, then its text and, under it, its label or what it lacks. */
+@Composable
+private fun FootnoteRow(footnote: InfoFootnote, tag: String, onOpen: () -> Unit) {
+    val colours = MaterialTheme.colorScheme
+    val lines = footnoteLines(footnote)
+    Row(
+        Modifier.fillMaxWidth()
+            .clickable(onClick = trackedClick("note.footnotes.open", onOpen))
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 24.dp, vertical = 8.dp)
+            .testTag(tag),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            lines.number,
+            style = MaterialTheme.roles.rowLabel,
+            color = colours.primary,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                lines.text,
+                style = MaterialTheme.roles.rowLabel,
+                color = if (footnote.text == null) colours.onSurfaceVariant else colours.onSurface,
+                fontStyle = if (footnote.text == null) FontStyle.Italic else null,
+            )
+            if (lines.meta.isNotEmpty()) {
+                Text(lines.meta, style = MaterialTheme.roles.help, color = colours.onSurfaceVariant)
+            }
+        }
     }
 }
 
@@ -168,7 +277,9 @@ internal fun NoteInfoTab(note: NoteScreenState, onOpenNote: (String) -> Unit) {
         aiEffective = runCatching { graph.api.aiNote(noteId) }.getOrNull()
     }
     val noteRow by remember(noteId) { graph.database.notes().observe(noteId) }.collectAsStateWithLifecycle(null)
-    val noteKey = noteRow?.noteKey
+    // Info's Key row only while the Note Keys plugin is on (PEN-389).
+    val keysOn = app.penmoss.ui.common.LocalNoteKeys.current
+    val noteKey = noteRow?.noteKey?.takeIf { keysOn }
     val conflictingKeys by remember { graph.database.notes().observeConflictingKeys() }.collectAsStateWithLifecycle(emptyList())
     var editingKey by remember(noteId) { mutableStateOf(false) }
     var keyBusy by remember(noteId) { mutableStateOf(false) }
@@ -198,7 +309,7 @@ internal fun NoteInfoTab(note: NoteScreenState, onOpenNote: (String) -> Unit) {
         kind = infoKind(info),
         noteKey = noteKey,
         keyConflict = noteKey != null && noteKey in conflictingKeys,
-        onEditKey = if (note.ready && !note.editor.readOnly) ({ editingKey = true }) else null,
+        onEditKey = if (keysOn && note.ready && !note.editor.readOnly) ({ editingKey = true }) else null,
         tags = tags,
         inline = remember(allTags, tags) { inlineTags(allTags, tags) },
         canTag = note.ready,

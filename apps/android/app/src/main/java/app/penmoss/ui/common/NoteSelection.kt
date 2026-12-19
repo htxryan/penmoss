@@ -202,6 +202,30 @@ fun SelectionBar(
                             modifier = Modifier.testTag("selectionDuplicate"),
                         )
                     }
+                    // Set Icon… and Remove Icon while the Icons plugin is on (PEN-371), after Duplicate as on the Mac.
+                    val icons = LocalItemIcons.current
+                    if (one && "note" in icons.targets) {
+                        val note = picked.first()
+                        val has = icons.of("note", note.id) != null
+                        DropdownMenuItem(
+                            text = { Text(if (has) "Change Icon…" else "Set Icon…") },
+                            onClick = trackedClick("item-icon.set") {
+                                more = false
+                                ItemIconRequests.ask("note", note.id, note.title)
+                            },
+                            modifier = Modifier.testTag("selectionSetIcon"),
+                        )
+                        if (has) {
+                            DropdownMenuItem(
+                                text = { Text("Remove Icon") },
+                                onClick = trackedClick("item-icon.remove") {
+                                    more = false
+                                    icons.set("note", note.id, null)
+                                },
+                                modifier = Modifier.testTag("selectionRemoveIcon"),
+                            )
+                        }
+                    }
                     // Move to Notebook… and Copy to Notebook…, after Move to Folder… as on the Mac (PEN-217).
                     if (onTransfer != null) {
                         val noun = if (one) null else "${picked.size} Notes"

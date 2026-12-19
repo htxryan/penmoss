@@ -72,6 +72,15 @@ internal fun BridgeProtocol.encodeFromEditor(message: FromEditor): String = buil
             put("inTitle", message.inTitle)
             putJsonArray("symbols") { message.symbols.forEach { add(it) } }
             put("canSymbol", message.canSymbol)
+            putJsonArray("actions") {
+                message.actions.forEach { action ->
+                    addJsonObject {
+                        put("plugin", action.plugin)
+                        put("id", action.id)
+                        put("title", action.title)
+                    }
+                }
+            }
         }
         is FromEditor.Attachment -> {
             type("attachment", message.noteId)
@@ -133,6 +142,35 @@ internal fun BridgeProtocol.encodeFromEditor(message: FromEditor): String = buil
             putJsonArray("tags") { message.tags.forEach { add(it) } }
         }
         is FromEditor.NoteContent -> type("noteContent", message.noteId)
+        is FromEditor.BaseEmbed -> {
+            type("baseEmbed", message.noteId)
+            put("request", message.request)
+            message.target?.let { put("target", it) }
+            message.yaml?.let { put("yaml", it) }
+            message.view?.let { put("view", it) }
+        }
+        is FromEditor.BaseLayout -> {
+            type("baseLayout", message.noteId)
+            put("id", message.id)
+            put("viewType", message.viewType)
+            message.baseId?.let { put("baseId", it) }
+            message.state?.let { put("state", it) }
+            message.box?.let { box ->
+                put(
+                    "box",
+                    buildJsonObject {
+                        put("x", box.x)
+                        put("y", box.y)
+                        put("width", box.width)
+                        put("height", box.height)
+                    },
+                )
+            }
+        }
+        is FromEditor.BaseLayoutGone -> {
+            type("baseLayoutGone", message.noteId)
+            put("id", message.id)
+        }
         is FromEditor.WatchNote -> {
             type("watchNote", message.noteId)
             put("on", message.on)
@@ -166,6 +204,15 @@ internal fun BridgeProtocol.encodeFromEditor(message: FromEditor): String = buil
                     }
                 }
             }
+            putJsonArray("footnotes") {
+                message.footnotes.forEach { footnote ->
+                    addJsonObject {
+                        put("number", footnote.number?.let(::JsonPrimitive) ?: JsonNull)
+                        put("label", footnote.label?.let(::JsonPrimitive) ?: JsonNull)
+                        put("text", footnote.text?.let(::JsonPrimitive) ?: JsonNull)
+                    }
+                }
+            }
         }
         is FromEditor.Text -> {
             type("text", message.noteId)
@@ -176,6 +223,10 @@ internal fun BridgeProtocol.encodeFromEditor(message: FromEditor): String = buil
         is FromEditor.OpenTag -> {
             type("openTag", message.noteId)
             put("tag", message.tag)
+        }
+        is FromEditor.OpenDay -> {
+            type("openDay", message.noteId)
+            put("day", message.day)
         }
         is FromEditor.Scroll -> {
             type("scroll", message.noteId)
@@ -189,6 +240,7 @@ internal fun BridgeProtocol.encodeFromEditor(message: FromEditor): String = buil
         is ParityFromEditor -> EditorParity.encode(this, message)
         is CommentFromEditor -> CommentsBridge.encode(this, message)
         is DrawingFromEditor -> DrawingBridge.encode(this, message)
+        is ComposerFromEditor -> ComposerBridge.encode(this, message)
         is FromEditor.Error -> {
             put("type", "error")
             put("noteId", message.noteId?.let(::JsonPrimitive) ?: JsonNull)
@@ -309,6 +361,11 @@ internal fun BridgeProtocol.decodeFromEditorMessage(raw: String): FromEditor? {
                 } ?: return null
             },
             canSymbol = value.boolean("canSymbol") ?: false,
+            // Absent from a page before PEN-367: no plugin actions.
+            actions = when (val actions = value["actions"]) {
+                null -> emptyList()
+                else -> (actions as? JsonArray)?.map { pluginActionOffer(it) ?: return null } ?: return null
+            },
         )
         "attachment" -> FromEditor.Attachment(
             noteId,
@@ -339,6 +396,33 @@ internal fun BridgeProtocol.decodeFromEditorMessage(raw: String): FromEditor? {
         }
         "tags" -> FromEditor.Tags(noteId, value.strings("tags") ?: return null)
         "noteContent" -> FromEditor.NoteContent(noteId)
+        "baseEmbed" -> {
+            val request = (value["request"] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull?.takeIf { it >= 0 } ?: return null
+            val target = value.string("target")
+            val yaml = value.string("yaml")
+            // One of the two: a file embed names its base, a block holds its YAML.
+            if ((target == null) == (yaml == null)) return null
+            if ((target?.length ?: 0) > MAX_BASE_TARGET_CHARS || (yaml?.length ?: 0) > MAX_BASE_YAML_CHARS) return null
+            FromEditor.BaseEmbed(noteId, request, target, yaml, value.string("view")?.takeIf { it.length <= MAX_BASE_TARGET_CHARS })
+        }
+        "baseLayout" -> {
+            val id = layoutId(value) ?: return null
+            val viewType = value.string("viewType")?.takeIf { it.isNotEmpty() && it.length <= MAX_BASE_TARGET_CHARS } ?: return null
+            val baseId = when (value["baseId"]) {
+                null -> null
+                else -> value.string("baseId")?.takeIf(NOTE_ID::matches) ?: return null
+            }
+            val state = when (val raw = value["state"]) {
+                null -> null
+                else -> raw as? JsonObject ?: return null
+            }
+            val box = when (val raw = value["box"]) {
+                null -> null
+                else -> layoutBoxOf(raw) ?: return null
+            }
+            FromEditor.BaseLayout(noteId, id, viewType, baseId, state, box)
+        }
+        "baseLayoutGone" -> FromEditor.BaseLayoutGone(noteId, layoutId(value) ?: return null)
         "watchNote" -> FromEditor.WatchNote(noteId, value.boolean("on") ?: return null)
         "noteInfo" -> FromEditor.NoteInfo(
             noteId,
@@ -357,6 +441,13 @@ internal fun BridgeProtocol.decodeFromEditorMessage(raw: String): FromEditor? {
             ai = value.string("ai")?.takeIf { it in AI_SETTINGS } ?: "inherit",
             descriptionAsks = value.boolean("descriptionAsks") == true,
             properties = (value["properties"] as? JsonArray)?.mapNotNull(::infoProperty).orEmpty(),
+            // A list the app can't read whole shows none: an index into it would go astray.
+            footnotes = (value["footnotes"] as? JsonArray)
+                ?.takeIf { it.size <= MAX_REPORTED_FOOTNOTES }
+                ?.map(::infoFootnote)
+                ?.takeIf { list -> null !in list }
+                ?.filterNotNull()
+                .orEmpty(),
         )
         "text" -> FromEditor.Text(
             noteId,
@@ -369,6 +460,11 @@ internal fun BridgeProtocol.decodeFromEditorMessage(raw: String): FromEditor? {
         "openTag" -> FromEditor.OpenTag(
             noteId,
             value.string("tag")?.takeIf { it.length <= MAX_TAG_CHARS && app.penmoss.engine.notes.Tags.normalise(it) == it } ?: return null,
+        )
+        // A real calendar day, `2026-12-18` (PEN-367).
+        "openDay" -> FromEditor.OpenDay(
+            noteId,
+            value.string("day")?.takeIf { DAY.matches(it) && runCatching { java.time.LocalDate.parse(it) }.isSuccess } ?: return null,
         )
         // One of NoteUsage's names, with an object of props that names no note or folder.
         "usage" -> FromEditor.Usage(
@@ -386,6 +482,7 @@ internal fun BridgeProtocol.decodeFromEditorMessage(raw: String): FromEditor? {
         else -> EditorParity.decodeFromEditor(type, noteId, value)
             ?: CommentsBridge.decodeFromEditor(type, noteId, value)
             ?: DrawingBridge.decodeFromEditor(type, noteId, value)
+            ?: ComposerBridge.decodeFromEditor(type, noteId, value)
     }
 }
 
@@ -396,6 +493,21 @@ private fun nullableString(value: JsonObject, key: String): Field<String?>? =
         is JsonNull -> Field(null)
         else -> (raw as? JsonPrimitive)?.takeIf { it.isString }?.let { Field(it.content) }
     }
+
+/** A plugin action the page offers: ids as a manifest allows them, a title the menu can show. */
+private fun pluginActionOffer(element: JsonElement): PluginActionOffer? {
+    val value = element as? JsonObject ?: return null
+    return PluginActionOffer(
+        value.string("plugin")?.takeIf(PLUGIN_ID::matches) ?: return null,
+        value.string("id")?.takeIf(ACTION_ID::matches) ?: return null,
+        value.string("title")?.takeIf { it.isNotBlank() && it.length <= MAX_ACTION_TITLE } ?: return null,
+    )
+}
+
+private val DAY = Regex("^\\d{4}-\\d{2}-\\d{2}$")
+private val PLUGIN_ID = Regex("^[a-z0-9][a-z0-9.-]{0,99}$")
+private val ACTION_ID = Regex("^[a-z0-9]+(?:-[a-z0-9]+)*$")
+private const val MAX_ACTION_TITLE = 200
 
 private fun navTargetOf(element: JsonElement?): FromEditor.NavTarget? {
     val item = element as? JsonObject ?: return null
@@ -424,6 +536,21 @@ private fun navDataOf(element: JsonElement?): FromEditor.PeriodicNavData? {
     )
 }
 
+/** A footnote of `noteInfo` (PEN-362), or null when it isn't one the page writes. */
+private fun infoFootnote(entry: JsonElement): InfoFootnote? {
+    val item = entry as? JsonObject ?: return null
+    val number = (item["number"] ?: return null).let { value ->
+        if (value is JsonNull) null else (value as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull?.takeIf { it >= 1 } ?: return null
+    }
+    val label = (nullableString(item, "label") ?: return null).value
+        ?.takeIf { it.isNotEmpty() && it.length <= BridgeProtocol.MAX_FOOTNOTE_LABEL }
+    if (label == null && item["label"] !is JsonNull) return null
+    val text = (nullableString(item, "text") ?: return null).value
+        ?.takeIf { it.length <= BridgeProtocol.MAX_FOOTNOTE_TEXT }
+    if (text == null && item["text"] !is JsonNull) return null
+    return InfoFootnote(number, label, text)
+}
+
 /** A property of `noteInfo` (PEN-208 T3); one the app can't read is left out, never guessed. */
 private fun infoProperty(entry: JsonElement): InfoProperty? {
     val item = entry as? JsonObject ?: return null
@@ -435,4 +562,24 @@ private fun infoProperty(entry: JsonElement): InfoProperty? {
         items = item.strings("items") ?: return null,
         lossy = item.strings("lossy")?.filter { it in PropertiesCore.TYPES } ?: return null,
     )
+}
+
+/** The longest base name or view an embed names (PEN-375). */
+internal const val MAX_BASE_TARGET_CHARS = 1000
+
+/** The longest ```base block the page asks about (PEN-375). */
+internal const val MAX_BASE_YAML_CHARS = 100_000
+
+/** A layout's id (PEN-375 B6): a whole number the page counts up from 1. */
+private fun layoutId(value: JsonObject): Long? =
+    (value["id"] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull?.takeIf { it >= 0 }
+
+/** A layout's box (PEN-375 B6): four whole numbers of CSS pixels, none of the sizes below 0. */
+private fun layoutBoxOf(raw: kotlinx.serialization.json.JsonElement): LayoutBox? {
+    val box = raw as? JsonObject ?: return null
+    fun int(name: String): Int? =
+        (box[name] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull?.takeIf { it in -1_000_000L..1_000_000L }?.toInt()
+    val width = int("width")?.takeIf { it >= 0 } ?: return null
+    val height = int("height")?.takeIf { it >= 0 } ?: return null
+    return LayoutBox(int("x") ?: return null, int("y") ?: return null, width, height)
 }

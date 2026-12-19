@@ -63,6 +63,8 @@ export async function loadBacklinks(
   noteId: string,
   title: string,
   listKey = '',
+  /** The note's aliases (PEN-365): mentions of any of them count too. */
+  aliases: readonly string[] = [],
 ): Promise<Backlinks> {
   const linked = localLinked(notes.localLinks(), noteId);
   if (!texts || texts.key !== listKey || !listKey) {
@@ -72,7 +74,10 @@ export async function loadBacklinks(
       if (texts?.read === read) texts = null;
     });
   }
-  const found = { linked, unlinked: localUnlinked(await texts.read, noteId, title, linked) };
+  const found = {
+    linked,
+    unlinked: localUnlinked(await texts.read, noteId, [title, ...aliases], linked),
+  };
   shown.delete(noteId);
   shown.set(noteId, found);
   if (shown.size > MAX_SHOWN) shown.delete(shown.keys().next().value!);
@@ -113,19 +118,24 @@ export function distinct(mentions: readonly Mention[]): Mention[] {
   });
 }
 
-/** Notes whose text holds `title` as whole words (ignoring case), apart from those linking. */
+/**
+ * Notes whose text holds the note's title, or one of its aliases (PEN-365), as whole words
+ * (ignoring case), apart from those linking.
+ */
 export function localUnlinked(
   texts: readonly { noteId: string; title: string; text: string }[],
   noteId: string,
-  title: string,
+  names: string | readonly string[],
   linked: readonly LinkedNote[],
 ): UnlinkedNote[] {
-  const wanted = title.trim();
-  if (!/[\p{L}\p{N}]/u.test(wanted)) return [];
-  const pattern = new RegExp(
-    `(?<![\\p{L}\\p{N}])${wanted.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`,
-    'iu',
-  );
+  const wanted = (typeof names === 'string' ? [names] : names)
+    .map((name) => name.trim())
+    .filter((name) => /[\p{L}\p{N}]/u.test(name))
+    // The longest first, so "Penmoss Plan" wins over "Penmoss" where both are there.
+    .sort((a, b) => b.length - a.length);
+  if (wanted.length === 0) return [];
+  const escaped = wanted.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const pattern = new RegExp(`(?<![\\p{L}\\p{N}])(?:${escaped.join('|')})(?![\\p{L}\\p{N}])`, 'iu');
   const skip = new Set([noteId, ...linked.map((note) => note.id)]);
   const out: UnlinkedNote[] = [];
   for (const note of texts) {

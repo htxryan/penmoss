@@ -48,6 +48,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -115,7 +116,7 @@ class SettingsScreensTest {
         val groups = settingsGroups(Settings(), "Penmoss")
         assertEquals(listOf("Look and Feel", "Writing", "Notebooks", "Agents", "This Phone"), groups.map { it.title })
         assertEquals(listOf("appearance", "home", "note", "symbols"), groups[0].sections.map { it.id })
-        assertEquals(listOf("daily", "capture", "shortcuts", "ai-descriptions"), groups[1].sections.map { it.id })
+        assertEquals(listOf("daily", "templates", "capture", "shortcuts", "ai-descriptions"), groups[1].sections.map { it.id })
         assertEquals(listOf("git", "plugins"), groups[2].sections.map { it.id })
         assertEquals(listOf("agent-activity"), groups[3].sections.map { it.id })
         assertEquals(listOf("storage", "github", "whatsnew"), groups[4].sections.map { it.id })
@@ -134,6 +135,18 @@ class SettingsScreensTest {
         compose.onNodeWithTag("settingsSearchNone").assertIsDisplayed()
         compose.onNodeWithTag("settingsSearch").performTextReplacement("")
         compose.onNodeWithTag("section-appearance").assertIsDisplayed()
+    }
+
+    @Test
+    fun searchFindsABuiltInPluginsSettingsOnlyWhileItIsOn() {
+        // PEN-389: Symbols and On Launch belong to Line Symbols and Homepage, as on the Mac.
+        val off = settingsIndexFor({ false })
+        assertTrue(searchSettings(off, "symbols").none { it.route == SettingsRoutes.SYMBOLS })
+        assertTrue(searchSettings(off, "on launch").none { it.id == "on-launch" })
+        assertTrue(searchSettings(off, "zone").any { it.id == "time-zone" })
+        val on = settingsIndexFor({ true })
+        assertTrue(searchSettings(on, "symbols").any { it.route == SettingsRoutes.SYMBOLS })
+        assertTrue(searchSettings(on, "on launch").any { it.id == "on-launch" })
     }
 
     @Test
@@ -275,8 +288,8 @@ class SettingsScreensTest {
         }
         compose.onNodeWithTag("noteSettingsTab").assertIsSelected()
         compose.onNodeWithText("Layout").assertIsDisplayed()
-        // Layout and Under the Title (PEN-161), both kept on this phone.
-        compose.onAllNodesWithTag("deviceOnly", useUnmergedTree = true).assertCountEquals(2)
+        // Layout, Launch (PEN-372) and Under the Title (PEN-161), all kept on this phone.
+        compose.onAllNodesWithTag("deviceOnly", useUnmergedTree = true).assertCountEquals(3)
         compose.onNodeWithText("The theme’s is 52 rem.", substring = true).assertDoesNotExist()
         compose.onNodeWithTag("width-theme").assertIsSelected()
         compose.onNodeWithTag("width-full").performClick()
@@ -284,6 +297,38 @@ class SettingsScreensTest {
         compose.onNodeWithTag("width-full").assertIsSelected()
         compose.onNodeWithTag("width-theme").performClick()
         assertFalse(full)
+    }
+
+    /** PEN-372: Settings → Note → Launch, On Launch's four choices and the Homepage with Clear. */
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w411dp-h900dp")
+    fun noteChoosesWhatALaunchOpensAndClearsTheHomepage() {
+        var choice by mutableStateOf(app.penmoss.git.OnLaunch.RESTORE)
+        var homepage by mutableStateOf<HomepageTitle?>(HomepageTitle("Plan", true))
+        compose.setContent {
+            PenmossTheme {
+                NoteSettingsScreen(
+                    fullWidth = false, editorWidth = 52, enabled = true, onFullWidth = {}, onBack = {},
+                    onLaunch = choice, onOnLaunch = { choice = it },
+                    homepage = homepage, onClearHomepage = { homepage = null },
+                )
+            }
+        }
+        compose.onNodeWithText("Launch").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("onLaunch-restore").performScrollTo().assertIsSelected()
+        compose.onNodeWithTag("onLaunch-homepage").performScrollTo().performClick()
+        assertEquals(app.penmoss.git.OnLaunch.HOMEPAGE, choice)
+        compose.onNodeWithTag("onLaunch-homepage").assertIsSelected()
+        compose.onNodeWithTag("onLaunch-restore").assertIsNotSelected()
+        compose.onNodeWithTag("homepageTitle").performScrollTo().assertTextEquals("Plan")
+        compose.onNodeWithTag("homepageClear").assertIsEnabled().performClick()
+        assertNull(homepage)
+        compose.onNodeWithTag("homepageTitle").assertTextEquals("None. Set as Homepage in a note’s ⋮ menu chooses one.")
+        compose.onNodeWithTag("homepageClear").assertIsNotEnabled()
+        homepage = HomepageTitle("Plan", false)
+        compose.onNodeWithTag("homepageTitle").assertTextEquals(homepageLine(HomepageTitle("Plan", false)))
+        assertTrue(homepageLine(HomepageTitle("", false)).endsWith("Last Session opens instead."))
+        assertEquals("Untitled", homepageLine(HomepageTitle("", true)))
     }
 
     /** A1633, A1634: Note's Preview tab is the note itself, inert, with a line naming its font and size. */

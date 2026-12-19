@@ -1,0 +1,21 @@
+{
+  "name": "@penmoss/plugin-tables",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Advanced Tables (PEN-364): sort a table's column and fill its formulas, a plugin shipped with the app",
+  "exports": {
+    "./manifest": "./penmoss-plugin.json"
+  },
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "vite": "8.3.5",
+    "vitest": "5.0.5"
+  }
+}

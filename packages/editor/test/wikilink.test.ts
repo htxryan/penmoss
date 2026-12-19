@@ -109,6 +109,38 @@ describe('[[ completion', () => {
     ]);
   });
 
+  it('links a note picked by its alias to its title, showing the alias (PEN-365)', () => {
+    const { services } = fakeLinks(notes);
+    const search = services.search;
+    const collab = openEditor([paragraph()], {
+      links: {
+        ...services,
+        search: (query: string, limit: number) =>
+          query.toLowerCase().startsWith('veg')
+            ? [{ id: 'n1', title: 'Garden plan', alias: 'Veg patch' }]
+            : search(query, limit),
+      },
+    });
+    const { view } = collab.editor;
+
+    type(view, '[[veg');
+    const menu = linkMenuOf(collab.editor)!;
+    expect(menu.shown).toEqual([
+      { kind: 'note', id: 'n1', title: 'Garden plan', alias: 'Veg patch' },
+      { kind: 'create', title: 'veg' },
+    ]);
+    // The whole alias typed: no Create option for it.
+    type(view, ' patch');
+    expect(menu.shown).toEqual([
+      { kind: 'note', id: 'n1', title: 'Garden plan', alias: 'Veg patch' },
+    ]);
+    press(view, 'Enter');
+    expect(linksIn(collab)).toEqual([
+      { noteId: 'n1', target: 'Garden plan', heading: null, alias: 'Veg patch' },
+    ]);
+    expect(markdownOf(collab)).toBe('[[Garden plan|Veg patch]]\n');
+  });
+
   it('stays closed in code and for a [[ the user did not type', () => {
     const { services } = fakeLinks(notes);
     const collab = openEditor([paragraph()], { links: services });
@@ -175,6 +207,32 @@ describe('a wikilink', () => {
     registry.rename('n2', 'Grocery list (2026)');
     expect(anchor!.dataset['state']).toBe('resolved');
     expect(anchor!.textContent).toBe('Grocery list (2026)');
+  });
+
+  it('shows a link written by title alone as its note, when one has that title (PEN-369)', () => {
+    const { services } = fakeLinks(notes);
+    const collab = openEditor(
+      [
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'wikilink', attrs: { noteId: null, target: 'garden plan' } },
+            { type: 'text', text: ' ' },
+            { type: 'wikilink', attrs: { noteId: null, target: 'Later' } },
+          ],
+        },
+      ],
+      { links: services },
+    );
+    const [named, missing] = anchors(collab);
+    // Resolved for its tooltip and hover preview, its label as written, the note unchanged.
+    expect(named!.dataset['state']).toBe('resolved');
+    expect(named!.dataset['noteId']).toBe('n1');
+    expect(named!.textContent).toBe('garden plan');
+    expect(named!.title).toBe('');
+    expect(missing!.dataset['state']).toBe('unresolved');
+    expect(missing!.title).toContain('No note called “Later” yet');
+    expect(collab.editor.state.doc.firstChild!.firstChild!.attrs['noteId']).toBeNull();
   });
 
   it('opens its note on click and on Enter; an unresolved one creates the note first', () => {

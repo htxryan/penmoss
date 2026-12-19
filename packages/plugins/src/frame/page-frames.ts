@@ -217,6 +217,14 @@ export function pageFrames(options: {
       current?.emit('page.outline', { selector });
       return null;
     },
+    /** Scrolls the active page frame to an in-page `#anchor` (PEN-351, PEN-353). */
+    'frames.fragment': (params) => {
+      const fragment = (params as { fragment?: unknown } | null)?.fragment;
+      if (typeof fragment === 'string' && fragment.length <= 500) {
+        current?.emit('fragment', fragment);
+      }
+      return null;
+    },
     'frames.page': async (params) => {
       if (!options.allowed) {
         throw new FrameError('not_allowed', 'It needs Show Content of Its Own.');
@@ -273,6 +281,9 @@ export function pageFrames(options: {
           context: { item: options.item },
           ...(runtime ? { runtime, tailwind: rt.tailwind } : {}),
           ...scrollOf(params),
+          ...(typeof (params as { fragment?: unknown } | null)?.fragment === 'string'
+            ? { fragment: (params as { fragment: string }).fragment }
+            : {}),
         },
         onStarted: (frame) => {
           page = frame;

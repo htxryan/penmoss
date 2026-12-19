@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 class DeepLinkInbox {
     private val pending = MutableStateFlow<String?>(null)
+    private val fragments = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val launched = MutableStateFlow<LauncherAction?>(null)
 
     val note: StateFlow<String?> = pending.asStateFlow()
@@ -43,12 +44,17 @@ class DeepLinkInbox {
         returning.compareAndSet(place, null)
     }
 
-    fun offer(noteId: String) {
+    fun offer(noteId: String, fragment: String? = null) {
+        if (fragment != null) fragments[noteId] = fragment else fragments.remove(noteId)
         pending.value = noteId
     }
 
+    /** Optional `#fragment` carried by the pending link for [noteId] (PEN-353). */
+    fun fragmentOf(noteId: String): String? = fragments[noteId]
+
     /** The screens opened [noteId]; a newer link offered meanwhile stays. */
     fun opened(noteId: String) {
+        fragments.remove(noteId)
         pending.compareAndSet(noteId, null)
     }
 }
