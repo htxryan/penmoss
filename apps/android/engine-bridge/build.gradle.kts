@@ -6,8 +6,6 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     // InMemorySyncStore, the sync store engine-git's cross-engine tests also run on (A10).
     `java-test-fixtures`
-    // Coverage of its tests, `task android:coverage` (PEN-402).
-    alias(libs.plugins.kover)
 }
 
 kotlin {

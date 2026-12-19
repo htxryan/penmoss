@@ -48,7 +48,7 @@ tasks:
     dir: apps/android
     env: *android-env
     cmds:
-      - ./gradlew --console=plain :engine-bridge:koverXmlReport :engine-git:koverXmlReport :engine-bridge:koverLog :engine-git:koverLog {{.CLI_ARGS}}
+      - ./gradlew --console=plain --init-script gradle/kover.init.gradle.kts :engine-bridge:koverXmlReport :engine-git:koverXmlReport :engine-bridge:koverLog :engine-git:koverLog {{.CLI_ARGS}}
 
   android:budgets:
     desc: 'Android: the wall-clock budgets (*BudgetTest, A1244, A1539) alone, in one fork, never in `android:test`'
