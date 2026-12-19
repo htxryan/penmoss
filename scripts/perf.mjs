@@ -17,8 +17,17 @@ import { extname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
-/** The entries of JSON-lines files, the last of each name kept, in first-seen order. */
+/** @typedef {{ name: string, value: number, limit: number | null, unit: string }} Budget */
+/** @typedef {{ commit: string | null, at: string, runner: string, budgets: Budget[] }} Perf */
+
+/**
+ * The entries of JSON-lines files, the last of each name kept, in first-seen order.
+ *
+ * @param {Iterable<string>} lines
+ * @returns {Budget[]}
+ */
 export function collect(lines) {
+  /** @type {Map<string, Budget>} */
   const byName = new Map();
   for (const line of lines) {
     if (!line.trim()) continue;
@@ -36,7 +45,13 @@ export function collect(lines) {
   return [...byName.values()];
 }
 
-/** Every file under `dir`, as paths relative to it. */
+/**
+ * Every file under `dir`, as paths relative to it.
+ *
+ * @param {string} dir
+ * @param {string} [base]
+ * @returns {string[]}
+ */
 function filesUnder(dir, base = dir) {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
@@ -44,9 +59,15 @@ function filesUnder(dir, base = dir) {
   });
 }
 
-/** A built app's bundle sizes in kB: its JavaScript and CSS, raw and gzipped, and its largest script. */
+/**
+ * A built app's bundle sizes in kB: its JavaScript and CSS, raw and gzipped, and its largest script.
+ *
+ * @param {string} dist
+ * @param {string} [label]
+ * @returns {Budget[]}
+ */
 export function sizes(dist, label = relative(process.cwd(), dist) || dist) {
-  const kb = (bytes) => Math.round(bytes / 102.4) / 10;
+  const kb = (/** @type {number} */ bytes) => Math.round(bytes / 102.4) / 10;
   const totals = { js: 0, jsGzip: 0, css: 0, cssGzip: 0 };
   let largest = { path: '', bytes: 0 };
   for (const path of filesUnder(dist)) {
@@ -58,6 +79,7 @@ export function sizes(dist, label = relative(process.cwd(), dist) || dist) {
     totals[`${key}Gzip`] += gzipSync(bytes).length;
     if (type === '.js' && bytes.length > largest.bytes) largest = { path, bytes: bytes.length };
   }
+  /** @type {(what: string, bytes: number) => Budget} */
   const entry = (what, bytes) => ({
     name: `size: ${label} ${what}`,
     value: kb(bytes),
@@ -81,7 +103,12 @@ const commit = () => {
   }
 };
 
-/** perf.json: where and when, and the budgets. */
+/**
+ * perf.json: where and when, and the budgets.
+ *
+ * @param {Budget[]} budgets
+ * @returns {Perf}
+ */
 export function perfFile(budgets) {
   return {
     commit: process.env['GITHUB_SHA'] ?? commit(),
@@ -91,10 +118,15 @@ export function perfFile(budgets) {
   };
 }
 
+/** @type {(value: number, unit: string) => string} */
 const show = (value, unit) =>
   `${Math.abs(value) >= 100 ? Math.round(value) : Number(value.toFixed(2))} ${unit}`;
 
-/** A Markdown table of one perf.json. */
+/**
+ * A Markdown table of one perf.json.
+ *
+ * @param {Perf} perf
+ */
 export function summary(perf) {
   const rows = perf.budgets.map(
     (b) =>
@@ -112,11 +144,19 @@ export function summary(perf) {
   ].join('\n');
 }
 
-/** Each budget of `head` beside `base`'s, and the ones over `base` by more than `margin`. */
+/**
+ * Each budget of `head` beside `base`'s, and the ones over `base` by more than `margin`.
+ *
+ * @param {Perf} base
+ * @param {Perf} head
+ * @param {number} [margin]
+ */
 export function compare(base, head, margin = 0.15) {
   const before = new Map(base.budgets.map((b) => [b.name, b]));
   const after = new Map(head.budgets.map((b) => [b.name, b]));
+  /** @type {string[]} */
   const rows = [];
+  /** @type {string[]} */
   const regressions = [];
   for (const b of head.budgets) {
     const was = before.get(b.name);
@@ -148,15 +188,18 @@ export function compare(base, head, margin = 0.15) {
   return { table, regressions };
 }
 
+/** @param {string[]} argv */
 function main(argv) {
   const [command, ...rest] = argv;
+  /** @type {(name: string) => string | null} */
   const flag = (name) => {
     const at = rest.indexOf(name);
     if (at < 0) return null;
     const [, value] = rest.splice(at, 2);
-    return value;
+    return value ?? null;
   };
   if (command === 'collect') {
+    /** @type {string[]} */
     const dists = [];
     for (let dist = flag('--sizes'); dist !== null; dist = flag('--sizes')) dists.push(dist);
     const budgets = collect(rest.flatMap((file) => readFileSync(file, 'utf8').split('\n')));
@@ -167,19 +210,20 @@ function main(argv) {
     process.stdout.write(`${JSON.stringify(perfFile(budgets), null, 2)}\n`);
     return 0;
   }
+  /** @type {(file: string | undefined) => Perf} */
+  const read = (file) => {
+    if (file === undefined) throw new Error('perf.mjs: a perf.json is missing');
+    return JSON.parse(readFileSync(file, 'utf8'));
+  };
   if (command === 'summary') {
-    process.stdout.write(summary(JSON.parse(readFileSync(rest[0], 'utf8'))));
+    process.stdout.write(summary(read(rest[0])));
     return 0;
   }
   if (command === 'compare') {
     const margin = Number(flag('--margin') ?? '0.15');
     const fail = rest.includes('--fail');
     const [base, head] = rest.filter((arg) => arg !== '--fail');
-    const result = compare(
-      JSON.parse(readFileSync(base, 'utf8')),
-      JSON.parse(readFileSync(head, 'utf8')),
-      margin,
-    );
+    const result = compare(read(base), read(head), margin);
     process.stdout.write(result.table);
     return fail && result.regressions.length > 0 ? 1 : 0;
   }

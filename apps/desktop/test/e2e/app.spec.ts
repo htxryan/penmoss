@@ -135,12 +135,10 @@ test('edits a note in a git notebook, opens it again with the network blocked, a
     await expect.poll(() => isEditable(offline), { timeout: 20_000, intervals: [25] }).toBe(true);
     starts.push(Date.now() - launchedAt);
   }
-  test
-    .info()
-    .annotations.push({
-      type: 'cold starts to an editable note (ms)',
-      description: starts.join(', '),
-    });
+  test.info().annotations.push({
+    type: 'cold starts to an editable note (ms)',
+    description: starts.join(', '),
+  });
   budget(
     'desktop: cold start to an editable note, offline, median of 3',
     median(starts),

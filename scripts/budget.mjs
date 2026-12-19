@@ -11,6 +11,12 @@ import { appendFileSync } from 'node:fs';
  * Reports `value` (in `unit`) as the budget `name` and asserts it is under `limit`. A null limit
  * records a number that has no bound of its own (a bundle's size, the cold side of a ratio).
  * Returns `value`.
+ *
+ * @param {string} name
+ * @param {number} value
+ * @param {number | null} limit
+ * @param {{ unit?: string }} [options]
+ * @returns {number}
  */
 export function budget(name, value, limit, { unit = 'ms' } = {}) {
   assert.ok(Number.isFinite(value), `${name}: ${value} is not a number`);
@@ -25,17 +31,26 @@ export function budget(name, value, limit, { unit = 'ms' } = {}) {
   return value;
 }
 
-/** The middle sample (the upper middle of an even count). */
+/**
+ * The middle sample (the upper middle of an even count).
+ *
+ * @param {readonly number[]} samples
+ */
 export function median(samples) {
   assert.ok(samples.length > 0, 'a median of no samples');
   return [...samples].sort((a, b) => a - b)[Math.floor(samples.length / 2)];
 }
 
-/** The sample 95% of the others are at or under. */
+/**
+ * The sample 95% of the others are at or under.
+ *
+ * @param {readonly number[]} samples
+ */
 export function p95(samples) {
   assert.ok(samples.length > 0, 'a p95 of no samples');
   const sorted = [...samples].sort((a, b) => a - b);
   return sorted[Math.ceil(sorted.length * 0.95) - 1];
 }
 
-const round = (value) => (Math.abs(value) >= 100 ? Math.round(value) : Number(value.toFixed(2)));
+const round = (/** @type {number} */ value) =>
+  Math.abs(value) >= 100 ? Math.round(value) : Number(value.toFixed(2));
