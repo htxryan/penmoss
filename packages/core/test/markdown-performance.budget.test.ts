@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { budget } from '../../../scripts/budget.mjs';
 import { parseMarkdown } from '../src/markdown/parse';
 import { serializeMarkdown } from '../src/markdown/serialize';
 import { fixtureLinks, fixtures } from './support/fixtures';
@@ -35,6 +36,6 @@ describe('codec performance', () => {
     const elapsed = performance.now() - start;
 
     expect(serializeMarkdown(parseMarkdown(output, context), context)).toBe(output);
-    expect(elapsed).toBeLessThan(1000);
+    budget('core: round-trip a 10,000-word note', elapsed, 1000);
   });
 });

@@ -79,7 +79,8 @@ class LaunchBudgetInstrumentedTest {
             app.unregisterActivityLifecycleCallbacks(watch)
         }
         val median = times.sorted()[times.size / 2]
-        Log.i(TAG, "median ${median}ms of $times")
+        // The same line every budget prints (scripts/budget.mjs), so CI's step summary lists it.
+        Log.i(TAG, "[budget] android: launch to the notes list, median of $RUNS: $median ms (limit $BUDGET_MS ms) of $times")
         assertTrue("the notes list took ${median}ms at the median of $times, over $BUDGET_MS ms", median < BUDGET_MS)
     }
 

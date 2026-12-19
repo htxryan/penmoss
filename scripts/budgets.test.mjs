@@ -89,3 +89,36 @@ test('the shared vitest config runs budgets alone and leaves them out of the uni
   assert.deepEqual(unit.include, ['test/**/*.test.ts']);
   assert.deepEqual(unit.exclude, ['x', 'test/**/*.budget.test.ts']);
 });
+
+test('every budget reports through scripts/budget.mjs', () => {
+  // One `[budget]` line and one perf.json entry per budget, so CI keeps every number (PEN-402).
+  const silent = tests.filter(
+    (file) =>
+      BUDGET.test(file) &&
+      !/from '(?:\.\.\/)+scripts\/budget\.mjs'/.test(readFileSync(file, 'utf8')),
+  );
+  assert.deepEqual(
+    silent.map((file) => relative(root, file)),
+    [],
+    'a budget asserts with budget(name, value, limit) from scripts/budget.mjs',
+  );
+});
+
+test("every Android budget reports through Budget.kt's budget()", () => {
+  const dir = join(root, 'apps/android/app/src/test/java');
+  const found = [];
+  (function kt(d) {
+    for (const entry of readdirSync(d, { withFileTypes: true })) {
+      const path = join(d, entry.name);
+      if (entry.isDirectory()) kt(path);
+      else if (entry.name.endsWith('BudgetTest.kt')) found.push(path);
+    }
+  })(dir);
+  assert.ok(found.length > 0, 'the Android budgets were found');
+  const silent = found.filter((file) => !/\bbudget\(/.test(readFileSync(file, 'utf8')));
+  assert.deepEqual(
+    silent.map((file) => relative(root, file)),
+    [],
+    'an Android budget asserts with budget(name, value, limit) from app.penmoss.budget',
+  );
+});
