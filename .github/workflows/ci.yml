@@ -66,6 +66,7 @@ jobs:
       site: ${{ steps.changes.outputs.site }}
       browser: ${{ steps.changes.outputs.browser }}
       extension: ${{ steps.changes.outputs.extension }}
+      dashboard: ${{ steps.changes.outputs.dashboard }}
       ships: ${{ steps.changes.outputs.ships }}
     steps:
       # Only the classifier, .github/scripts/changed-parts.sh (A1349): the file list itself
@@ -236,11 +237,12 @@ jobs:
 
   browser-app:
     name: Browser app (the relay's /app, headless Chromium)
-    if: needs.pick.outputs.browser == 'true' || needs.pick.outputs.extension == 'true'
+    if: needs.pick.outputs.browser == 'true' || needs.pick.outputs.extension == 'true' || needs.pick.outputs.dashboard == 'true'
     # A1718: the browser app end to end. The relay under `wrangler dev`, set up and signed in
     # through a fake GitHub holding one notebook, serves the web app at /app; every screen passes
     # the UI audit at a phone's size and a laptop's. Also builds and tests the browser extension
-    # (PEN-254, A1900) under the same required check. Required on main (A1723).
+    # (PEN-254, A1900) and runs the usage dashboard's suite (PEN-137), which no job ran until
+    # PEN-402, under the same required check. Required on main (A1723).
     needs: pick
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -251,19 +253,21 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: The browser app and extension, end to end
+      - name: The browser app, the extension and the dashboard, end to end
         uses: ./.github/actions/browser-suite
         with:
           package: '@penmoss/relay'
           run: |
             if [ "${{ needs.pick.outputs.browser }}" = "true" ]; then task relay:e2e:run; fi
             if [ "${{ needs.pick.outputs.extension }}" = "true" ]; then task extension:e2e:run; fi
+            if [ "${{ needs.pick.outputs.dashboard }}" = "true" ]; then task dashboard:e2e; fi
           install-minutes: '10'
           run-minutes: '20'
           report-name: browser-app-test-results
           report-path: |
             apps/relay/test-results/
             apps/extension/test-results/
+            apps/telemetry-dashboard/test-results/
 
       - name: Upload extension packages
         if: success() && needs.pick.outputs.extension == 'true'

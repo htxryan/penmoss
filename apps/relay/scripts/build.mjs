@@ -38,7 +38,7 @@ const here = dirname(dirname(fileURLToPath(import.meta.url)));
 const root = resolve(here, '../..');
 const wrangler = join(here, 'node_modules/.bin/wrangler');
 /** What the relay bundles from the monorepo: a change here changes the template. */
-const SOURCES = ['apps/relay', 'apps/web', 'packages'];
+const SOURCES = ['apps/relay', 'apps/web', 'packages', 'plugins'];
 /** The app the relay serves at /app (PEN-200, A1710), built into its static assets. */
 const APP_DIST = join(here, 'app-dist');
 

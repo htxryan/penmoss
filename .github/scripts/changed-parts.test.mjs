@@ -146,6 +146,7 @@ describe('what ships', () => {
       site: true,
       browser: true,
       extension: true,
+      dashboard: true,
       ships: true,
     });
   });
@@ -164,6 +165,7 @@ describe('what ships', () => {
       site: false,
       browser: false,
       extension: false,
+      dashboard: false,
       ships: true,
     });
     assert.deepEqual(parts(['site/src/pages/index.astro']), {
@@ -174,6 +176,7 @@ describe('what ships', () => {
       site: true,
       browser: false,
       extension: false,
+      dashboard: false,
       ships: false,
     });
     // The model (A1537), like core, is in the web app, Android's page, the Mac app and the extension.
@@ -185,6 +188,7 @@ describe('what ships', () => {
       site: false,
       browser: true,
       extension: true,
+      dashboard: true,
       ships: true,
     });
     assert.deepEqual(parts(['packages/cli/src/cli.ts']), {
@@ -195,6 +199,7 @@ describe('what ships', () => {
       site: false,
       browser: false,
       extension: false,
+      dashboard: false,
       ships: true,
     });
     // The browser app end to end (A1718): the web app's part, the relay, and the UI audit.
@@ -214,6 +219,24 @@ describe('what ships', () => {
     ])
       assert.equal(parts([file]).browser, false, file);
     assert.equal(parts(['apps/relay/src/index.ts']).web, false);
+    // The usage dashboard's suite (PEN-137), which no job ran until PEN-402: the dashboard, the
+    // analytics it reads, its Taskfile, and the web app's part, whose components it renders.
+    for (const file of [
+      'apps/telemetry-dashboard/src/worker.ts',
+      'apps/telemetry-dashboard/test/e2e/dashboard.spec.ts',
+      'apps/telemetry/src/index.ts',
+      'taskfiles/telemetry.yml',
+      'packages/ui/src/toast.css',
+      'apps/web/src/App.tsx',
+    ])
+      assert.equal(parts([file]).dashboard, true, file);
+    for (const file of [
+      'apps/relay/src/index.ts',
+      'apps/extension/src/popup.ts',
+      'packages/cli/src/cli.ts',
+    ])
+      assert.equal(parts([file]).dashboard, false, file);
+    assert.equal(parts(['apps/telemetry-dashboard/src/worker.ts']).ships, false);
   });
 });
 
@@ -224,19 +247,19 @@ describe('path filters (A1727)', () => {
       .map(([k]) => k)
       .sort()
       .join(' ');
-  const ALL = 'android browser check desktop extension site web';
+  const ALL = 'android browser check dashboard desktop extension site web';
 
   it('runs only the jobs a shared file is used by', () => {
     for (const [file, jobs] of [
       // #298 changed the root Taskfile's lint task and ran the Android emulator for it.
       ['Taskfile.yml', 'check'],
-      ['taskfiles/web.yml', 'browser check web'],
+      ['taskfiles/web.yml', 'browser check dashboard web'],
       ['taskfiles/desktop.yml', 'check desktop'],
       ['taskfiles/android.yml', 'android check'],
       ['taskfiles/site.yml', 'check site'],
       ['taskfiles/relay.yml', 'browser check'],
       ['taskfiles/extension.yml', 'check extension'],
-      ['taskfiles/telemetry.yml', 'check'],
+      ['taskfiles/telemetry.yml', 'check dashboard'],
       ['taskfiles/brand.yml', 'check'],
       ['.github/workflows/ci.yml', ALL],
       ['.github/actions/setup/action.yml', ALL],
@@ -247,14 +270,14 @@ describe('path filters (A1727)', () => {
       ['.github/scripts/runner-policy.mjs', 'check'],
       ['.github/scripts/required-checks.mjs', 'check'],
       ['.github/actions/release-setup/action.yml', 'check'],
-      ['.github/actions/browser-suite/action.yml', 'browser check extension site web'],
+      ['.github/actions/browser-suite/action.yml', 'browser check dashboard extension site web'],
       ['.github/actions/android-toolchain/action.yml', 'android check'],
       ['.github/scripts/android-emulator.sh', 'android check'],
       ['eslint.config.js', 'check'],
       ['stylelint.config.js', 'check'],
       ['.prettierrc.json', 'check'],
       ['scripts/docs-style.mjs', 'check'],
-      ['scripts/ports.mjs', 'browser check desktop site web'],
+      ['scripts/ports.mjs', 'browser check dashboard desktop site web'],
       ['scripts/lucide-android.mjs', 'android check'],
     ])
       assert.equal(on(file), jobs, file);
@@ -327,14 +350,18 @@ describe('ci.yml', () => {
     assert.match(pick, /sparse-checkout: \.github\/scripts/);
   });
 
-  it('runs the browser app and extension end to end, headless on a hosted runner, when changed (A1718, A1900)', () => {
-    assert.match(job('pick'), /browser: \$\{\{ steps\.changes\.outputs\.browser \}\}/);
-    assert.match(job('pick'), /extension: \$\{\{ steps\.changes\.outputs\.extension \}\}/);
+  it('runs the browser app, the extension and the dashboard end to end, headless on a hosted runner, when changed (A1718, A1900, PEN-402)', () => {
+    for (const part of ['browser', 'extension', 'dashboard'])
+      assert.match(
+        job('pick'),
+        new RegExp(`${part}: \\$\\{\\{ steps\\.changes\\.outputs\\.${part} \\}\\}`),
+      );
     const app = job('browser-app');
     assert.match(
       app,
-      /\n {4}if: needs\.pick\.outputs\.browser == 'true' \|\| needs\.pick\.outputs\.extension == 'true'\n/,
+      /\n {4}if: needs\.pick\.outputs\.browser == 'true' \|\| needs\.pick\.outputs\.extension == 'true' \|\| needs\.pick\.outputs\.dashboard == 'true'\n/,
     );
+    assert.match(app, /task dashboard:e2e/);
     assert.match(app, /\n {4}runs-on: ubuntu-latest\n/);
     assert.match(app, /task relay:e2e:run/);
     assert.match(app, /task extension:e2e:run/);
@@ -349,4 +376,115 @@ describe('ci.yml', () => {
       assert.match(j, /needs: \[pick, /, name);
     }
   });
+});
+
+describe('every Playwright suite runs in CI (PEN-402)', () => {
+  const root = path.join(here, '..', '..');
+  /** What a YAML file runs: without its comments and tasks' descriptions, which name tasks too. */
+  const commands = (text) =>
+    text
+      .split('\n')
+      .filter((line) => !/^\s*(#|desc:)/.test(line))
+      .join('\n');
+  const ci = commands(readFileSync(CI, 'utf8'));
+
+  /** Each task's directory and command lines, by name, from every Taskfile. */
+  const tasks = new Map();
+  for (const file of [
+    'Taskfile.yml',
+    ...readdirSync(path.join(root, 'taskfiles')).map((f) => `taskfiles/${f}`),
+  ]) {
+    const text = commands(readFileSync(path.join(root, file), 'utf8'));
+    const heads = [...text.matchAll(/^ {2}([a-z][\w:-]*):$/gm)];
+    heads.forEach((m, i) => {
+      const body = text.slice(m.index, heads[i + 1]?.index);
+      tasks.set(m[1], { dir: /^ {4}dir: (\S+)$/m.exec(body)?.[1] ?? '.', body });
+    });
+  }
+
+  /** Where each workspace package is, by name. */
+  const packages = new Map();
+  for (const dir of ['apps', 'packages']) {
+    for (const name of readdirSync(path.join(root, dir))) {
+      try {
+        const pkg = JSON.parse(readFileSync(path.join(root, dir, name, 'package.json'), 'utf8'));
+        packages.set(pkg.name, `${dir}/${name}`);
+      } catch {
+        // Not a package.
+      }
+    }
+  }
+  packages.set('@penmoss/site', 'site');
+
+  /** The config and projects of each Playwright run in these command lines, run from dir. */
+  function playwrightRuns(text, dir) {
+    const runs = [];
+    for (const line of text.split('\n').filter((l) => /playwright test\b/.test(l))) {
+      const filter = /pnpm --filter (\S+) exec playwright test/.exec(line)?.[1];
+      const from = filter ? packages.get(filter) : dir;
+      assert.ok(from, line);
+      const config = /--config (\S+)/.exec(line)?.[1] ?? 'playwright.config.ts';
+      runs.push({
+        config: path.posix.normalize(`${from}/${config}`),
+        projects: [...line.matchAll(/--project=([\w-]+)/g)].map((m) => m[1]),
+      });
+    }
+    return runs;
+  }
+
+  /** Every Playwright run CI makes: its own command lines, and the tasks it calls, all the way down. */
+  const runs = playwrightRuns(ci, '.');
+  const seen = new Set();
+  const queue = [...ci.matchAll(/\btask ([a-z][\w:-]*)/g)].map((m) => m[1]);
+  while (queue.length > 0) {
+    const name = queue.shift();
+    if (seen.has(name) || !tasks.has(name)) continue;
+    seen.add(name);
+    const { dir, body } = tasks.get(name);
+    runs.push(...playwrightRuns(body, dir));
+    for (const m of body.matchAll(/(?:\btask|\{\{\.TASK_EXE\}\}|- task:) ([a-z][\w:-]*)/g))
+      queue.push(m[1]);
+  }
+
+  /** apps/web's projects no job runs, and why that is fine. */
+  const elsewhere = {
+    'apps/web/playwright.config.ts': {
+      // The same spec as apps/telemetry-dashboard's own config, which the Browser app job runs.
+      dashboard: 'apps/telemetry-dashboard/test/e2e/playwright.config.ts',
+      // Proof videos of the site; its suite is site/playwright.config.ts, the Site job's.
+      site: 'site/playwright.config.ts',
+    },
+  };
+
+  const configs = spawnSync('git', ['ls-files', '*playwright.config.*'], {
+    cwd: root,
+    encoding: 'utf8',
+  })
+    .stdout.trim()
+    .split('\n');
+
+  it('finds the suites and what CI runs', () => {
+    assert.ok(configs.length >= 6, configs.join(' '));
+    assert.ok(runs.length >= 6, JSON.stringify(runs));
+  });
+
+  for (const config of configs) {
+    it(`runs every project of ${config}`, () => {
+      const text = readFileSync(path.join(root, config), 'utf8');
+      // A config without projects runs its tests as one.
+      const named = [...text.matchAll(/\bname: '([\w-]+)'/g)].map((m) => m[1]);
+      const projects = named.length > 0 ? named : ['(the config)'];
+      const mine = runs.filter((r) => r.config === config);
+      assert.ok(mine.length > 0, `no CI job runs ${config}`);
+      for (const project of projects) {
+        if (mine.some((r) => r.projects.length === 0 || r.projects.includes(project))) continue;
+        const other = elsewhere[config]?.[project];
+        assert.ok(other, `no CI job runs ${config}'s ${project} project`);
+        assert.ok(
+          runs.some((r) => r.config === other),
+          `${config}'s ${project} project runs as ${other}, which no CI job runs`,
+        );
+      }
+    });
+  }
 });

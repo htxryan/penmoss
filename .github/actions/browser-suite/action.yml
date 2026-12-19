@@ -44,7 +44,10 @@ runs:
       env:
         RUN: ${{ inputs.run }}
         MINUTES: ${{ inputs.run-minutes }}
-      run: timeout "${MINUTES}m" bash -c "$RUN"
+      # errexit: `run` may hold several commands (the browser app job runs the relay's suite, then
+      # the extension's), and without it the job took the last one's status, so a failed relay
+      # suite showed green from #395 until PEN-402.
+      run: timeout "${MINUTES}m" bash -euo pipefail -c "$RUN"
 
     - name: Keep the report of what failed
       if: failure() && inputs.report-name != ''
