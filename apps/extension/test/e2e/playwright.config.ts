@@ -40,6 +40,9 @@ export default defineConfig({
   outputDir: '../../test-results/e2e',
   forbidOnly: isCI,
   retries: isCI ? 1 : 0,
+  // A test that passes only on its retry fails the run (PEN-402): the retry keeps its trace, and
+  // the flake gets fixed, not hidden.
+  failOnFlakyTests: isCI,
   workers: 1,
   timeout: 60_000,
   reporter: isCI ? [['github'], ['html', { open: 'never' }]] : 'list',

@@ -8,6 +8,7 @@
 import type { JSONContent } from '@tiptap/core';
 import type { EditorState } from '@tiptap/pm/state';
 import { describe, expect, it } from 'vitest';
+import { budget } from '../../../scripts/budget.mjs';
 import { lineSymbolsKey } from '../src/extensions/line-symbols';
 import { openEditor, paragraph } from './support/editor';
 
@@ -54,8 +55,7 @@ describe('the cost of symbols per keystroke (T44 review)', () => {
     const state = editor.state;
     expect(editor.view.dom.querySelectorAll('.pm-symbols')).toHaveLength(300);
     const cost = applyCost(state, lineStart(state, 1500) + 4);
-    console.info(`[symbols] apply per keystroke, 3,000-item list: ${cost.toFixed(3)} ms`);
-    expect(cost).toBeLessThan(1);
+    budget('editor: line symbols per keystroke, 3,000-item list', cost, 1);
   });
 
   it('stays small in 3,000 paragraphs, 300 of them with symbols', () => {
@@ -66,7 +66,6 @@ describe('the cost of symbols per keystroke (T44 review)', () => {
     );
     const state = editor.state;
     const cost = applyCost(state, lineStart(state, 1500) + 4);
-    console.info(`[symbols] apply per keystroke, 3,000 paragraphs: ${cost.toFixed(3)} ms`);
-    expect(cost).toBeLessThan(1);
+    budget('editor: line symbols per keystroke, 3,000 paragraphs', cost, 1);
   });
 });
