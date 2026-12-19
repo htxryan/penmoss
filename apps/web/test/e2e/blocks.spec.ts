@@ -248,7 +248,12 @@ async function writeDiagramsAndMath(page: Page) {
   // Mermaid draws in its plugin's frame (PEN-389); the note shows the picture it sends.
   const picture = diagram.locator('.pm-diagram-output img.pm-diagram-picture');
   await expect(picture).toBeVisible({ timeout: 15_000 });
-  expect(decodeURIComponent((await picture.getAttribute('src')) ?? '')).toContain('Diagram');
+  // The first picture can be of the diagram half typed (`graph TD` alone): wait for the whole one.
+  await expect
+    .poll(async () => decodeURIComponent((await picture.getAttribute('src')) ?? ''), {
+      timeout: 15_000,
+    })
+    .toContain('Diagram');
   await diagram.getByRole('button', { name: 'Preview Diagram' }).click();
   await expect(diagram).toHaveAttribute('data-mode', 'preview');
   await expect(diagram.locator('pre')).toBeHidden();
