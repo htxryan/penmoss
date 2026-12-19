@@ -192,7 +192,11 @@ fun NoteRowView(
         if (selecting) {
             Checkbox(checked = chosen, onCheckedChange = null, modifier = Modifier.padding(end = 12.dp).testTag("noteChosen:${item.id}"))
         }
-        if (item.base) {
+        val chosenIcon = LocalItemIcons.current.of("note", item.id)
+        if (chosenIcon != null) {
+            // The note's own icon (PEN-371), in place of its kind's.
+            ItemIconView(chosenIcon, Modifier.padding(end = 12.dp))
+        } else if (item.base) {
             // A base's row (PEN-27): its icon says it opens to a table, not a page; TalkBack says "Base".
             Icon(BaseIcon, contentDescription = "Base", Modifier.padding(end = 12.dp).size(20.dp), tint = MaterialTheme.colorScheme.primary)
         } else if (item.kind != null) {
@@ -276,7 +280,9 @@ fun FolderRowView(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(FolderIcon, contentDescription = null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+        // The folder's own icon (PEN-371), in place of the folder.
+        val chosenIcon = LocalItemIcons.current.of("folder", item.id)
+        if (chosenIcon != null) ItemIconView(chosenIcon) else Icon(FolderIcon, contentDescription = null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
         Text(item.name, Modifier.weight(1f), style = MaterialTheme.roles.rowLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (item.keyPrefix != null) {
             KeyChip(item.keyPrefix, Modifier.testTag("folderKey:${item.id}"))

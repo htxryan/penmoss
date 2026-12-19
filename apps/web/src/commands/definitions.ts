@@ -23,7 +23,9 @@ export type CommandArea =
   | 'Appearance'
   | 'Sync'
   // PEN-140: the main window's note tabs.
-  | 'Tabs';
+  | 'Tabs'
+  // Plugin API 2 (PEN-364, PEN-361): plugins' editor actions.
+  | 'Plugins';
 
 /**
  * Where a command's keys act. `editor`: only while the note body has focus.

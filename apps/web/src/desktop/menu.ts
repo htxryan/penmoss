@@ -38,6 +38,8 @@ const AREA_MENU: Readonly<Record<CommandArea, MenuLabel>> = {
   'Daily notes': 'Go',
   // PEN-140 (A1503): New Tab, Reopen Closed Tab, Close Tab and Close Other Tabs.
   Tabs: 'File',
+  // Plugin API 2: plugins' editor actions (sort a table, move a list item) act on the note.
+  Plugins: 'Format',
 };
 
 /** Commands whose menu is not their area's. */

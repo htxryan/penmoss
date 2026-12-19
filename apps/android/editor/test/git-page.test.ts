@@ -38,6 +38,7 @@ import { serveEngine, serveGuard } from '../src/git/page';
 import { commitPurges } from '@penmoss/git-notebook/purge-check';
 import { setBody } from '@penmoss/model/history';
 import { NOTE_ROOT } from '@penmoss/model/replica';
+import { keepOnceOn, SHIPPED } from '@penmoss/plugins';
 import { zipOf } from '../../../../packages/git-notebook/test/support/archives';
 import { parseMarkdown } from '@penmoss/core';
 import { docToDelta } from '@y/prosemirror';
@@ -1224,19 +1225,26 @@ describe('plugins and their items (PEN-296)', () => {
     await mac.push(commit!);
     await settle(phone.app);
 
-    // Off until turned on; turned on with less than it asks now, it is paused.
+    // Every plugin is off until turned on, shipped ones too; turned on with less than it asks
+    // now, a notebook's is paused.
     const off = (await phone.call('plugins', { states: '{}' })).json as {
       plugins: Array<{ id: string; status: string }>;
       broken: Array<{ folder: string }>;
     };
     expect(off.plugins.map((p) => [p.id, p.status])).toEqual([
-      ['app.penmoss.pages', 'on'],
-      ['app.penmoss.excalidraw', 'on'],
-      ['app.penmoss.maps', 'on'],
+      ['app.penmoss.pages', 'off'],
+      ['app.penmoss.excalidraw', 'off'],
+      ['app.penmoss.maps', 'off'],
+      ['app.penmoss.dates', 'off'],
+      ['app.penmoss.icons', 'off'],
+      ['app.penmoss.tables', 'off'],
+      ['app.penmoss.outliner', 'off'],
       ['com.example.timeline', 'off'],
     ]);
     expect(off.broken.map((b) => b.folder)).toEqual(['odd']);
+    // A phone that had Pages and Excalidraw before plugins began off keeps them on.
     const states = JSON.stringify({
+      ...keepOnceOn({}, SHIPPED),
       'com.example.timeline': { on: true, permissions: ['bases'], network: [] },
     });
     const summary = (await phone.call('plugins', { states })).json!;
@@ -1328,6 +1336,10 @@ describe('plugins and their items (PEN-296)', () => {
       'app.penmoss.pages',
       'app.penmoss.excalidraw',
       'app.penmoss.maps',
+      'app.penmoss.dates',
+      'app.penmoss.icons',
+      'app.penmoss.tables',
+      'app.penmoss.outliner',
     ]);
     const message = remote.commits.get(remote.branches.get('main')!)!.message;
     expect(message).toMatch(/^Penmoss: remove plugin timeline \[skip ci\]/);

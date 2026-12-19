@@ -122,7 +122,8 @@ private fun NotebookPlugins(graph: NotebookGraph, device: app.penmoss.DeviceGrap
             preview = { archive -> graph.api.pluginPreview(archive.bytes, archive.kind, archive.origin.json, graph.store.settings.pluginStatesNow()) },
             install = { archive, preview ->
                 graph.api.installPlugin(archive.bytes, archive.kind, archive.origin.json, graph.store.settings.pluginStatesNow(), preview.staged)
-                graph.sync.syncNow()
+                // Sent by the next pass; the list shows it at once, never waiting on the network.
+                graph.sync.requestSync()
             },
         )
     }
@@ -155,6 +156,7 @@ private fun NotebookPlugins(graph: NotebookGraph, device: app.penmoss.DeviceGrap
                         }
                     },
                 )
+                if (plugin.status == "on") PluginSettingRows(graph, plugin)
             }
             for (broken in summary.broken) {
                 BrokenRow(broken) {

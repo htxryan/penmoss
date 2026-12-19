@@ -5,9 +5,10 @@ description: Pages, small web apps kept in your notebook, and plugins that add n
 
 ## Pages
 
-1. In a folder's menu, choose **New → Page…**.
-2. In **Describe It**, say what the page should be, for example "a five-day weather forecast for Austin".
-3. In **Send To…**, pick an [agent session](/docs/agents/), then **Create Page**.
+1. Turn on **Pages** in **Settings → Plugins**.
+2. In a folder's menu, choose **New → Page…**.
+3. In **Describe It**, say what the page should be, for example "a five-day weather forecast for Austin".
+4. In **Send To…**, pick an [agent session](/docs/agents/), then **Create Page**.
 
 To ask the agent for changes, write in the page's **Chat**, or comment on the page or on an element.
 
@@ -41,6 +42,17 @@ A page saves its own data across devices and reads what it was allowed with:
 | `penmoss.tags.list()`                                       | Every tag with its note count.                                                                                                           |
 
 Choose **Page Data…** in the page's menu to inspect, export (JSON or CSV) or clear saved data. A call for something not allowed fails with a `NotAllowed` error.
+
+## Plugins that come with Penmoss
+
+Each is off until you turn it on in **Settings → Plugins**, on each device. Its settings are there too, and the notebook keeps them for every device. On the Mac their actions are in the command palette; on Android, in the format bar's **Block Actions** menu.
+
+| Plugin                     | What it adds                                                                                                                                                                                                                 |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Natural Language Dates** | Type `@` and a day, like `@tomorrow` or `@next fri`, and pick the date. Also **Convert Selection to Date**, **Insert Today’s Date** and **Insert Current Time**. **Insert Dates As** picks a journal link, ISO or long date. |
+| **Icons**                  | **Set Icon…** in a note's, folder's or tag's menu, with a **Colour**. The notebook keeps the icon, so your other devices show it too.                                                                                        |
+| **Advanced Tables**        | With the cursor in a table: **Sort Column Ascending**, **Sort Column Descending** and **Evaluate Formulas**, which fills cells from a `<!-- TBLFM: … -->` line under the table, as Obsidian's Advanced Tables writes.        |
+| **Outliner**               | In a list: **Move Item Up** and **Move Item Down** (⌘⇧↑ and ⌘⇧↓) take the items under it along. **Zoom In to Item** (⌘.) shows one item alone; **Zoom Out to Whole Note** (⌘⇧.) shows the rest again.                        |
 
 ## Add a plugin to a notebook
 

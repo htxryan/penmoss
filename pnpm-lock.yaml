@@ -854,18 +854,30 @@ importers:
       '@penmoss/model':
         specifier: workspace:*
         version: link:../model
+      '@penmoss/plugin-dates':
+        specifier: workspace:*
+        version: link:../../plugins/dates
       '@penmoss/plugin-excalidraw':
         specifier: workspace:*
         version: link:../../plugins/excalidraw
+      '@penmoss/plugin-icons':
+        specifier: workspace:*
+        version: link:../../plugins/icons
       '@penmoss/plugin-maps':
         specifier: workspace:*
         version: link:../../plugins/maps
+      '@penmoss/plugin-outliner':
+        specifier: workspace:*
+        version: link:../../plugins/outliner
       '@penmoss/plugin-pages':
         specifier: workspace:*
         version: link:../../plugins/pages
       '@penmoss/plugin-runner':
         specifier: workspace:*
         version: link:../plugin-runner
+      '@penmoss/plugin-tables':
+        specifier: workspace:*
+        version: link:../../plugins/tables
       '@y/y':
         specifier: 14.0.0-rc.29
         version: 14.0.0-rc.29
@@ -923,6 +935,22 @@ importers:
         specifier: 5.0.5
         version: 5.0.5(@types/node@24.19.2)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
+  plugins/dates:
+    dependencies:
+      '@penmoss/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.2
+        version: 24.19.2
+      vite:
+        specifier: 8.3.5
+        version: 8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+      vitest:
+        specifier: 5.0.5
+        version: 5.0.5(@types/node@24.19.2)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
   plugins/excalidraw:
     dependencies:
       '@excalidraw/excalidraw':
@@ -960,6 +988,8 @@ importers:
         specifier: 5.0.5
         version: 5.0.5(@types/node@24.19.2)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
+  plugins/icons: {}
+
   plugins/maps:
     dependencies:
       maplibre-gl:
@@ -972,6 +1002,18 @@ importers:
       happy-dom:
         specifier: 21.0.4
         version: 21.0.4
+      vite:
+        specifier: 8.3.5
+        version: 8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+      vitest:
+        specifier: 5.0.5
+        version: 5.0.5(@types/node@24.19.2)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  plugins/outliner:
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.2
+        version: 24.19.2
       vite:
         specifier: 8.3.5
         version: 8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
@@ -1008,6 +1050,18 @@ importers:
       vite:
         specifier: 8.3.5
         version: 8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+
+  plugins/tables:
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.2
+        version: 24.19.2
+      vite:
+        specifier: 8.3.5
+        version: 8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+      vitest:
+        specifier: 5.0.5
+        version: 5.0.5(@types/node@24.19.2)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
   site:
     devDependencies:

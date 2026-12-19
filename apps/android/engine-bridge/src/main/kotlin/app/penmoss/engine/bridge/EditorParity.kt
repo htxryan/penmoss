@@ -162,6 +162,9 @@ sealed interface ParityToEditor : ToEditor {
     /** One of the Block menu's actions on the block holding the caret. */
     data class Block(override val noteId: String, val action: BlockAction) : ParityToEditor
 
+    /** A plugin's editor action from the Block menu (PEN-367): its plugin's id and its own id. */
+    data class PluginAction(override val noteId: String, val plugin: String, val action: String) : ParityToEditor
+
     /** The note's toggles as this phone left them, sent before `open`. */
     data class Folds(override val noteId: String, val folds: Map<String, Boolean>) : ParityToEditor
 
@@ -238,6 +241,9 @@ sealed interface ParityFromEditor : FromEditor {
 /** Reads and writes the T40 P8 messages for [BridgeProtocol]. */
 internal object EditorParity {
     private val BLOCK_ID = Regex("^[A-Za-z0-9-]{1,40}$")
+    /** A plugin's id and an action's, as their manifest allows them (packages/plugins). */
+    private val PLUGIN_ID = Regex("^[a-z0-9][a-z0-9.-]{0,99}$")
+    private val ACTION_ID = Regex("^[a-z0-9]+(?:-[a-z0-9]+)*$")
     const val MAX_BLOCK_QUERY = 100
     const val MAX_PLAIN_CHARS = 1_000_000
 
@@ -269,6 +275,10 @@ internal object EditorParity {
             is ParityToEditor.Insert -> put("item", message.item)
             is ParityToEditor.TurnInto -> put("item", message.item)
             is ParityToEditor.Block -> put("action", message.action.wire)
+            is ParityToEditor.PluginAction -> {
+                put("plugin", message.plugin)
+                put("action", message.action)
+            }
             is ParityToEditor.Folds -> folds(message.folds)
             is ParityToEditor.CaptureSelection, is ParityToEditor.UndoDelete -> Unit
             is ParityToEditor.FileStored -> {
@@ -394,6 +404,11 @@ internal object EditorParity {
         "insert" -> ParityToEditor.Insert(noteId, value.string("item")?.takeIf(BLOCK_ID::matches) ?: return null)
         "turnInto" -> ParityToEditor.TurnInto(noteId, value.string("item")?.takeIf(BLOCK_ID::matches) ?: return null)
         "block" -> ParityToEditor.Block(noteId, BlockAction.of(value.string("action")) ?: return null)
+        "pluginAction" -> ParityToEditor.PluginAction(
+            noteId,
+            value.string("plugin")?.takeIf(PLUGIN_ID::matches) ?: return null,
+            value.string("action")?.takeIf(ACTION_ID::matches) ?: return null,
+        )
         "folds" -> ParityToEditor.Folds(noteId, foldsOf(value["folds"]) ?: return null)
         "captureSelection" -> ParityToEditor.CaptureSelection(noteId)
         "undoDelete" -> ParityToEditor.UndoDelete(noteId)
@@ -498,6 +513,7 @@ internal object EditorParity {
         is ParityToEditor.Insert -> "insert"
         is ParityToEditor.TurnInto -> "turnInto"
         is ParityToEditor.Block -> "block"
+        is ParityToEditor.PluginAction -> "pluginAction"
         is ParityToEditor.Folds -> "folds"
         is ParityToEditor.CaptureSelection -> "captureSelection"
         is ParityToEditor.UndoDelete -> "undoDelete"

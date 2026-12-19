@@ -174,6 +174,7 @@ export abstract class HostEditing extends HostServices {
       inTitle: this.elements.root.ownerDocument.activeElement === this.elements.title,
       symbols: [...bar.symbols],
       canSymbol: bar.canSymbol,
+      actions: this.editorPlugins.offered(editor),
     };
     const text = JSON.stringify(current);
     if (text === this.lastState) return;
@@ -468,6 +469,22 @@ export abstract class HostEditing extends HostServices {
     if (!turnInto(editor, item)) this.notice(noteId, 'That block cannot be turned into this');
     editor.commands.scrollIntoView();
     this.scheduleState();
+  }
+
+  /** A plugin's editor action from the Block menu (PEN-367), as one undo step. */
+  protected pluginAction(noteId: string, pluginId: string, actionId: string): void {
+    const open = this.current;
+    const editor = open && !open.sourceOff ? this.editableEditor(noteId) : null;
+    if (!editor) return;
+    if (!editor.view.hasFocus()) editor.view.focus();
+    if (hasPendingUpdates(editor.state)) {
+      this.notice(noteId, WAIT_FOR_SYNC);
+      return;
+    }
+    void this.editorPlugins.run(editor, pluginId, actionId).then(() => {
+      if (!editor.isDestroyed) editor.commands.scrollIntoView();
+      this.scheduleState();
+    });
   }
 
   /** One of the Block menu's actions, by the shared editor command of its name (ED5). */

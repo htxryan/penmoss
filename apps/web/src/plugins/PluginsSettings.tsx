@@ -1,7 +1,7 @@
 /**
- * Settings → Plugins (PEN-296 T2, A1810): each notebook's plugins on this device. Pages ships
- * with the app and is on until turned off; a plugin in the notebook's `.penmoss/plugins/` is off
- * until turned on, which names what it adds and may reach first. Remove… takes a notebook plugin's
+ * Settings → Plugins (PEN-296 T2, A1810): each notebook's plugins on this device. Every plugin,
+ * shipped with the app or in the notebook's `.penmoss/plugins/`, is off until turned on, which
+ * names what it adds and may reach first; a plugin's own settings are the notebook's. Remove… takes a notebook plugin's
  * folder out of the notebook, on every device. `/settings/plugins/<notebook id>` shows that
  * notebook alone.
  */
@@ -14,8 +14,10 @@ import {
   type PluginOrigin,
   type RegisteredPlugin,
 } from '@penmoss/plugins';
+import { pluginSettingKey } from '@penmoss/core/settings';
 import { Icon } from '@penmoss/ui/icons';
-import { useId, useState } from 'react';
+import { Select } from '@penmoss/ui/controls/Select';
+import { Fragment, useId, useState, useSyncExternalStore } from 'react';
 import { SettingsHeader } from '../pages/SettingsHeader';
 import { GroupHead, SettingRow, Switch } from '../pages/settings-rows';
 import { settingId } from '../pages/settings-index';
@@ -25,6 +27,7 @@ import { useAllSources, useGitInfo } from '../sources/hooks';
 import type { GitSource } from '../sources/git-source';
 import { desktop } from '../desktop/bridge';
 import { InstallFromGitHub, type InstallStart } from './InstallFromGitHub';
+import { pluginValues, setPluginValue } from './plugin-services';
 import { plugins } from './service';
 import { setSamePlugins, useSamePluginsChoice } from './same-plugins';
 import { TurnOnDialog } from './TurnOnDialog';
@@ -157,30 +160,32 @@ function NotebookPlugins({
       </GroupHead>
       <div className="settings-group" role="group" aria-labelledby={headId}>
         {registry.plugins.map((plugin) => (
-          <PluginRow
-            key={plugin.id}
-            plugin={plugin}
-            update={readyUpdate(plugin, updates)}
-            onUpdate={() =>
-              setInstalling({
-                at: 'repo',
-                repo: plugin.origin!.repo,
-                plugin: { id: plugin.id, name: plugin.manifest.name },
-              })
-            }
-            onTurnOn={() => setAsking(plugin)}
-            onTurnOff={() => plugins.turnOff(source.id, plugin.id)}
-            onRemove={
-              plugin.folder
-                ? () =>
-                    setRemoving({
-                      folder: plugin.folder!,
-                      name: plugin.manifest.name,
-                      id: plugin.id,
-                    })
-                : null
-            }
-          />
+          <Fragment key={plugin.id}>
+            <PluginRow
+              plugin={plugin}
+              update={readyUpdate(plugin, updates)}
+              onUpdate={() =>
+                setInstalling({
+                  at: 'repo',
+                  repo: plugin.origin!.repo,
+                  plugin: { id: plugin.id, name: plugin.manifest.name },
+                })
+              }
+              onTurnOn={() => setAsking(plugin)}
+              onTurnOff={() => plugins.turnOff(source.id, plugin.id)}
+              onRemove={
+                plugin.folder
+                  ? () =>
+                      setRemoving({
+                        folder: plugin.folder!,
+                        name: plugin.manifest.name,
+                        id: plugin.id,
+                      })
+                  : null
+              }
+            />
+            {plugin.status === 'on' ? <PluginSettingRows source={source} plugin={plugin} /> : null}
+          </Fragment>
         ))}
         {registry.broken.map((broken) => (
           <BrokenRow
@@ -391,6 +396,62 @@ function PluginRow({
       />
     </SettingRow>
   );
+}
+
+/**
+ * A plugin's own settings (API 2), under it while it's on: the notebook's choices, the same on
+ * every device of it, which the plugin reads when it next answers.
+ */
+function PluginSettingRows({
+  source,
+  plugin,
+}: {
+  readonly source: GitSource;
+  readonly plugin: RegisteredPlugin;
+}) {
+  const id = useId();
+  useSyncExternalStore(
+    source.workspace.subscribe,
+    () => source.workspace.settings()[pluginSettingKey(plugin.id)],
+  );
+  const values = pluginValues(source, plugin);
+  return plugin.manifest.settings.map((setting) => {
+    const control = `${id}-${setting.id}`;
+    const value = values[setting.id];
+    return (
+      <SettingRow
+        key={setting.id}
+        setting={settingId(`${plugin.manifest.name} ${setting.title}`)}
+        testId={`plugin-setting-${plugin.id}-${setting.id}`}
+        data-plugin-setting=""
+        label={<span data-user-text="">{setting.title}</span>}
+        labelFor={control}
+        help={setting.help ? <span data-user-text="">{setting.help}</span> : undefined}
+      >
+        {setting.type === 'toggle' ? (
+          <Switch
+            id={control}
+            checked={value === true}
+            data-event="settings.plugins.setting"
+            onChange={(event) => setPluginValue(source, plugin, setting.id, event.target.checked)}
+          />
+        ) : (
+          <Select
+            id={control}
+            data-event="settings.plugins.setting"
+            value={String(value)}
+            onChange={(event) => setPluginValue(source, plugin, setting.id, event.target.value)}
+          >
+            {setting.options.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.title}
+              </option>
+            ))}
+          </Select>
+        )}
+      </SettingRow>
+    );
+  });
 }
 
 function BrokenRow({

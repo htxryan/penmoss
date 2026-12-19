@@ -131,6 +131,8 @@ fun FolderSheet(
     /** Configure key counter or migrate legacy title keys on this folder. */
     onKeyCounter: (() -> Unit)? = null,
     onMigrateKeys: (() -> Unit)? = null,
+    /** The folder's id, for Set Icon… and Remove Icon while the Icons plugin is on (PEN-371). */
+    folderId: String? = null,
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val tracked = rememberTrackedDialog("folderMenu")
@@ -154,6 +156,9 @@ fun FolderSheet(
                     SheetIconAction(app.penmoss.ui.settings.SettingsIcons.FolderPlus, "Folder", "folderAction-subfolder", event = "tree.folder-menu.new-folder", tracked.done(onNewSubfolder))
                 }
                 SheetAction("Rename", "folderAction-rename", event = "tree.folder-menu.rename", tracked.done(onRename))
+                folderId?.let { id ->
+                    app.penmoss.ui.common.ItemIconSheetActions("folder", id, name, "folderAction", done = { tracked.done(it) })
+                }
                 SheetAction("Move To…", "folderAction-move", event = "tree.folder-menu.move", tracked.done(onMove))
                 onTransfer?.let { transfer ->
                     SheetAction(TransferWords.menu(move = true), "folderAction-moveToNotebook", event = "tree.transfer.move", tracked.done { transfer(true) })

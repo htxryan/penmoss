@@ -74,6 +74,7 @@ import {
 } from './host-support';
 import { HostBase } from './host-base';
 import { androidBlocks, type AndroidBlocks } from './blocks';
+import { androidEditorPlugins, type AndroidEditorPlugins } from './editor-plugins';
 import { AndroidFrames } from './frame-signer';
 import type { ToPlugin } from './plugin-protocol';
 import { FrameHost } from '@penmoss/plugin-runner/host';
@@ -156,7 +157,28 @@ export abstract class HostServices extends HostBase {
     },
   });
 
+  /**
+   * Plugin API 2 (PEN-367, PEN-364, PEN-361): the plugins' service frames, unseen in this page,
+   * for the editor's suggesters and the Block menu's plugin actions.
+   */
+  protected readonly editorPlugins: AndroidEditorPlugins = androidEditorPlugins({
+    platform: {
+      host: () => this.framesHost(),
+      sign: this.frames.sign,
+      theme: () => frameTheme(document.documentElement, COLOURS),
+      attachment: () => Promise.resolve(null),
+    },
+    get document() {
+      return document;
+    },
+    notice: (message) => this.notice(this.current?.noteId ?? null, message),
+  });
+
   protected override handlePlugin(message: ToPlugin): void {
+    if (message.type === 'blockPlugins') {
+      this.editorPlugins.setPlugins(message.plugins, message.timeZone);
+      this.scheduleState();
+    }
     if (message.type === 'frameReady') this.frames.ready(message.id);
     else if (message.type === 'blockPlugins' && this.pluginBlocks.setPlugins(message.plugins)) {
       // The open note's pictures are drawn again: a block's picture is its plugin's block
@@ -492,6 +514,11 @@ export abstract class HostServices extends HostBase {
         return this.notes.find((entry) => entry.title.trim().toLowerCase() === wanted)?.id ?? null;
       },
       create: (title) => this.createNote(noteId, title),
+      // A link to a day with no note yet opens the journal's daily note (PEN-367).
+      openDay: (day) => {
+        this.post({ v: BRIDGE_VERSION, type: 'openDay', noteId, day });
+        return true;
+      },
       // At a heading when the link names one (T40 P7, LK3): the app opens the note there.
       open: (target, heading) =>
         this.post({

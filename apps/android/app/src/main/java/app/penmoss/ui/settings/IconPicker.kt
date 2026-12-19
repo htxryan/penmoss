@@ -102,7 +102,18 @@ private sealed interface IconCell {
  * marked; a pick is stored as `lucide:<name>`.
  */
 @Composable
-fun IconPicker(current: String?, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+fun IconPicker(
+    current: String?,
+    onPick: (String) -> Unit,
+    onDismiss: () -> Unit,
+    title: String = "Choose an Icon",
+    /** Offers a character in place of an icon (PEN-371's Set Icon…, as the web's Characters tab). */
+    onCharacters: (() -> Unit)? = null,
+    /** A row under the search field (Set Icon…'s Colour). */
+    header: (@Composable () -> Unit)? = null,
+    /** The icons' colour in the grid (the colour Set Icon… will give them). */
+    tint: Color? = null,
+) {
     val context = LocalContext.current
     val recents = remember(context) { RecentIcons(context) }
     val icons = rememberLucideIcons()
@@ -147,7 +158,7 @@ fun IconPicker(current: String?, onPick: (String) -> Unit, onDismiss: () -> Unit
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "Choose an Icon",
+                        title,
                         style = MaterialTheme.roles.dialogTitle,
                         modifier = Modifier.weight(1f).semantics { heading() },
                     )
@@ -161,6 +172,13 @@ fun IconPicker(current: String?, onPick: (String) -> Unit, onDismiss: () -> Unit
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("icon-search").typedLength("iconPicker", "query", query),
                 )
+                header?.invoke()
+                onCharacters?.let { characters ->
+                    androidx.compose.material3.TextButton(
+                        onClick = trackedClick("icon-picker.tab", characters),
+                        modifier = Modifier.testTag("icon-picker-characters"),
+                    ) { Text("Use a Character Instead…") }
+                }
                 val said = when {
                     icons == null -> "Loading icons…"
                     query.isNotBlank() && cells.isEmpty() -> "No icons match “${query.trim()}”."
@@ -206,7 +224,7 @@ fun IconPicker(current: String?, onPick: (String) -> Unit, onDismiss: () -> Unit
                                     Icon(
                                         LucideAssets.vector(cell.icon),
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        tint = tint ?: MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.size(24.dp),
                                     )
                                 }

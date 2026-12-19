@@ -8,12 +8,13 @@ import {
   gitNotebook,
   holdForProof,
   launch,
+  type Launched,
   mainBounds,
   removeDataDirs,
   repositoryFile,
   repositoryFiles,
+  turnOnPlugins,
   ULID,
-  type Launched,
 } from './support';
 
 // PEN-28 in the Mac app: the slash menu's Diagram: Excalidraw opens Excalidraw over the window, in
@@ -136,6 +137,7 @@ test('a drawing made from the slash menu shows in the note and is kept as files 
   const errors = collectErrors(page, false);
   await mainBounds(app, { x: 0, y: 0, width: 1280, height: 720 });
   const { remote } = await gitNotebook(launched);
+  await turnOnPlugins(page, ['app.penmoss.excalidraw']);
   await expect(page.locator('button[data-command="note.new"]')).toBeVisible();
   // A page before the note, for the editor's Back to go to: Home is in no tab's history (A1594).
   await page.getByTestId('open-graph').click();

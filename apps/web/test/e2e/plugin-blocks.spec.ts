@@ -6,7 +6,7 @@
  * drawings too.
  */
 import { expect, test, type Page } from './fixtures';
-import { ULID, body, collectErrors } from './support/app';
+import { body, collectErrors, setPlugin, ULID } from './support/app';
 
 /** The block's editor: a text field for its source, drawn into a PNG on Done. */
 const EDITOR = `<!doctype html><html><body><textarea id="text"></textarea><p id="title"></p>
@@ -65,17 +65,6 @@ test.use({
 
 const editor = (page: Page) => page.getByTestId('drawing-editor');
 const inner = (page: Page) => page.frameLocator('[data-testid="drawing-editor-frame"]');
-
-async function setPlugin(page: Page, id: string, on: boolean) {
-  await page.goto('/settings/plugins');
-  const toggle = page.getByTestId(`plugin-row-${id}`).getByTestId('plugin-switch');
-  if ((await toggle.isChecked()) !== on) {
-    await toggle.click();
-    if (on) await page.getByRole('dialog').getByRole('button', { name: 'Turn On' }).click();
-  }
-  if (on) await expect(toggle).toBeChecked();
-  else await expect(toggle).not.toBeChecked();
-}
 
 async function newNote(page: Page, title: string) {
   await page.goto('/');

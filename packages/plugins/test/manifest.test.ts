@@ -142,7 +142,7 @@ describe('penmoss-plugin.json', () => {
 
   it('refuses a plugin that adds nothing', () => {
     expect(problems({ ...minimal, kinds: [] })).toEqual([
-      '(manifest): adds nothing: give it kinds, commands, panels, tools, blocks or base layouts',
+      '(manifest): adds nothing: give it kinds, commands, panels, tools, blocks, suggesters, actions, decorations or base layouts',
     ]);
   });
 

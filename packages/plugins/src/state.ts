@@ -33,8 +33,9 @@ export function missingGrants(
 }
 
 /**
- * A plugin's status: one shipped with the app is on until turned off, with what it asks; one
- * from the notebook is off until turned on, and paused when it asks for more than it was given.
+ * A plugin's status: every plugin is off until turned on (Ryan's answer, 18 Dec 2026: "all built
+ * in plugins should be off by default"); one shipped with the app, once on, has what it asks; one
+ * from the notebook is paused when it asks for more than it was given.
  */
 export function pluginStatus(
   manifest: Pick<Manifest, 'id' | 'permissions' | 'network'>,
@@ -42,7 +43,7 @@ export function pluginStatus(
   states: PluginStates,
 ): PluginStatus {
   const grant = states[manifest.id];
-  if (!grant) return shipped ? 'on' : 'off';
+  if (!grant) return 'off';
   if (!grant.on) return 'off';
   if (shipped) return 'on';
   const missing = missingGrants(manifest, grant);
@@ -51,7 +52,7 @@ export function pluginStatus(
 
 /**
  * What a plugin's frames may reach here (PEN-296 T3): what it was given, or, for one shipped
- * with the app and never turned off, what it asks. Null unless it is on.
+ * with the app, what it asks. Null unless it is on.
  */
 export function frameGrant(
   manifest: Pick<Manifest, 'id' | 'permissions' | 'network'>,
@@ -82,6 +83,29 @@ export function turnOn(
       network: [...manifest.network],
     },
   };
+}
+
+/**
+ * The shipped plugins that were on by default before every plugin started off (Pages since
+ * PEN-297, Excalidraw since PEN-296): on the first start after that change each device turns them
+ * on in the notebooks it already has, so no one's pages or drawings disappear.
+ */
+const ONCE_ON_BY_DEFAULT: readonly string[] = ['app.penmoss.pages', 'app.penmoss.excalidraw'];
+
+/**
+ * A notebook's states as the first start after plugins began off leaves them: each of
+ * [ONCE_ON_BY_DEFAULT] it has no choice for turned on, as it was; one turned off stays off.
+ */
+export function keepOnceOn(
+  states: PluginStates,
+  shipped: readonly Pick<Manifest, 'id' | 'permissions' | 'network'>[],
+): PluginStates {
+  let next = states;
+  for (const manifest of shipped) {
+    if (ONCE_ON_BY_DEFAULT.includes(manifest.id) && !next[manifest.id])
+      next = turnOn(next, manifest);
+  }
+  return next;
 }
 
 /** The states with a plugin turned off (what it was given is forgotten). */

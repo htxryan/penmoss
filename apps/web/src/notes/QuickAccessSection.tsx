@@ -1,8 +1,8 @@
 import { MAX_QUICK_ACCESS } from '@penmoss/core/quick-access';
-import { Icon } from '@penmoss/ui/icons';
 import { useId, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { REVEAL, hasTabs, linkAuxHandler, linkHandler, notePath, openPath } from '../router';
 import { useStoredCollapse } from '../shell/collapsed';
+import { NoteIcon, NoteIconMenuItems } from '../plugins/ItemIcons';
 import { ContextMenu } from '../shell/ContextMenu';
 import { OpenNoteItems } from '../shell/OpenNoteItems';
 import { MenuItem } from '../shell/Menu';
@@ -254,7 +254,7 @@ export function QuickAccessSection({
                 }}
                 onDragEnd={endDrop}
               >
-                <Icon name="file" size={16} />
+                <NoteIcon noteId={note.id} size={16} fallback="file" />
                 <span className="label">
                   <span className="sb-item-title">{displayTitle(note.title)}</span>
                   {note.notebook !== null ? (
@@ -311,6 +311,7 @@ export function QuickAccessSection({
           >
             Remove from Quick Access
           </MenuItem>
+          <NoteIconMenuItems noteId={menu.id} testIdPrefix="quick-access" onDone={closeMenu} />
         </ContextMenu>
       ) : null}
     </section>
