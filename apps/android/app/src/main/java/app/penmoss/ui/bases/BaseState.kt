@@ -21,6 +21,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -42,6 +44,8 @@ internal class BaseScreenState(
     val baseId: String,
     private val scope: CoroutineScope,
     private val say: (Said) -> Unit,
+    /** Says what a change did with Undo, which runs the block given (Set Property…). */
+    private val sayUndoable: (Said, suspend () -> Said) -> Unit = { said, _ -> say(said) },
 ) {
     /** The engine's answer for the view shown; null until the first one. */
     var reply by mutableStateOf<BaseScreenReply?>(null)
@@ -65,6 +69,19 @@ internal class BaseScreenState(
 
     private var layoutsRead = false
 
+    /** The engine's own answer, before notes this phone has put in Trash are taken out of it. */
+    private var answer: BaseScreenReply? = null
+
+    /** Notes in Trash on this phone: the engine hears of a move only once Undo has passed. */
+    private var inTrash: Set<String> = emptySet()
+
+    /** Trash changed here: a note moved to Trash leaves the view at once, and Undo brings it back. */
+    fun trashChanged(ids: Set<String>) {
+        if (ids == inTrash) return
+        inTrash = ids
+        answer?.let { reply = withoutTrashed(it, ids) }
+    }
+
     /** How many rows are asked for (a Table and Cards load more as they scroll). */
     private var limit = BASE_PAGE
     private val asking = Mutex()
@@ -81,7 +98,8 @@ internal class BaseScreenState(
         try {
             val board = (views.firstOrNull { it.id == shown } ?: views.firstOrNull())?.type == "kanban"
             val next = graph.api.baseScreen(baseId, shown, 0, if (board) null else limit)
-            reply = next
+            answer = next
+            reply = withoutTrashed(next, inTrash)
             problem = null
             if (shown == null || next.view.id != shown) shown = next.view.id
             loadLayout(next.shownView)
@@ -173,22 +191,49 @@ internal class BaseScreenState(
         }
     }
 
-    /** Several rows' property values updated at once (PEN-352). */
-    fun setCells(noteIds: List<String>, name: String, values: Map<String, JsonElement>, done: String) {
+    /**
+     * Several rows' property values updated at once (PEN-352), with Undo, as the Mac's: it writes
+     * back each note's [prior] value (JsonNull: it had none).
+     */
+    fun setCells(
+        noteIds: List<String>,
+        name: String,
+        values: Map<String, JsonElement>,
+        done: String,
+        prior: Map<String, JsonElement> = emptyMap(),
+    ) {
         scope.launch {
             try {
-                for (noteId in noteIds) {
-                    val value = values[noteId] ?: continue
-                    graph.api.setBaseCell(noteId, name, value)
-                }
+                val changed = writeCells(noteIds, name, values)
                 load()
                 graph.sync.requestSync()
-                say(Said(done, SnackbarTone.Done))
+                if (prior.isEmpty()) {
+                    say(Said(done, SnackbarTone.Done))
+                    return@launch
+                }
+                sayUndoable(Said(done, SnackbarTone.Done)) {
+                    try {
+                        writeCells(changed, name, prior)
+                        load()
+                        graph.sync.requestSync()
+                        Said("Restored $name.", SnackbarTone.Done)
+                    } catch (error: Exception) {
+                        Said("Couldn’t restore $name: ${failed(error).removeSuffix(".")}.", SnackbarTone.Error)
+                    }
+                }
             } catch (error: Exception) {
                 say(Said("Couldn’t change $name: ${failed(error).removeSuffix(".")}.", SnackbarTone.Error))
             }
         }
     }
+
+    /** Writes each of [noteIds]' value in [values]; the ids written, in order. */
+    private suspend fun writeCells(noteIds: List<String>, name: String, values: Map<String, JsonElement>): List<String> =
+        noteIds.filter { noteId ->
+            val value = values[noteId] ?: return@filter false
+            graph.api.setBaseCell(noteId, name, value)
+            true
+        }
 
     /** A Board's card moved to the lane whose key is [lane]. */
     fun moveCard(noteId: String, lane: JsonElement) {
@@ -267,13 +312,46 @@ internal fun pluginLayouts(plugins: List<PluginSummary>): Map<String, PluginLayo
 /** The screen's state, asked again whenever a note, the tree or the base itself changes. */
 @OptIn(FlowPreview::class)
 @Composable
-internal fun rememberBaseScreenState(graph: NotebookGraph, baseId: String, say: (Said) -> Unit): BaseScreenState {
+internal fun rememberBaseScreenState(
+    graph: NotebookGraph,
+    baseId: String,
+    say: (Said) -> Unit,
+    sayUndoable: (Said, suspend () -> Said) -> Unit = { said, _ -> say(said) },
+): BaseScreenState {
     val scope = rememberCoroutineScope()
-    val state = remember(baseId) { BaseScreenState(graph, baseId, scope, say) }
+    val state = remember(baseId) { BaseScreenState(graph, baseId, scope, say, sayUndoable) }
     LaunchedEffect(baseId) {
         combine(graph.store.editor.observeList(), graph.store.editor.observeNote(baseId)) { list, base -> list to base?.updatedAt }
             .debounce(150)
             .collect { state.load() }
     }
+    LaunchedEffect(baseId) {
+        graph.store.trash.observeTrash()
+            .map { rows -> rows.mapTo(HashSet()) { it.id } }
+            .distinctUntilChanged()
+            .collect { state.trashChanged(it) }
+    }
     return state
+}
+
+/**
+ * [reply] without the notes in [trashed]: its rows, each lane's and group's rows and counts, and
+ * its totals. The rest (stats, summaries) catches up when the engine next answers.
+ */
+internal fun withoutTrashed(reply: BaseScreenReply, trashed: Set<String>): BaseScreenReply {
+    val gone = reply.rows.count { it.id in trashed }
+    if (gone == 0) return reply
+    return reply.copy(
+        rows = reply.rows.filterNot { it.id in trashed },
+        lanes = reply.lanes?.map { lane ->
+            val kept = lane.rows.filterNot { it in trashed }
+            lane.copy(rows = kept, count = (lane.count - (lane.rows.size - kept.size)).coerceAtLeast(0))
+        },
+        groups = reply.groups?.map { group ->
+            val kept = group.rows.filterNot { it in trashed }
+            group.copy(rows = kept, count = (group.count - (group.rows.size - kept.size)).coerceAtLeast(0))
+        },
+        total = (reply.total - gone).coerceAtLeast(0),
+        shown = (reply.shown - gone).coerceAtLeast(0),
+    )
 }

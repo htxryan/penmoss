@@ -106,10 +106,11 @@ fun BaseRoute(
     onTrashNotes: (List<String>) -> Unit = {},
     onCopyAgentReference: () -> Unit = {},
     say: (Said) -> Unit = {},
+    sayUndoable: (Said, suspend () -> Said) -> Unit = { said, _ -> say(said) },
 ) {
     TrackedScreen("base")
     val note by remember(id) { graph.store.editor.observeNote(id) }.collectAsStateWithLifecycle(initialValue = null)
-    val state = rememberBaseScreenState(graph, id, say)
+    val state = rememberBaseScreenState(graph, id, say, sayUndoable)
     var sheet by remember { mutableStateOf<BaseSheet?>(null) }
     var selected by remember(id) { mutableStateOf<Set<String>>(emptySet()) }
     val reply = state.reply

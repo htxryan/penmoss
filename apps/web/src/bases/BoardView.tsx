@@ -125,11 +125,20 @@ export function BoardView({
     }
     setDragging([]);
     setOver(null);
+    moveAll(ids, lane);
+  };
+
+  /** Moves cards to a lane, skipping those already in it: one batch when there are several. */
+  const moveAll = (ids: readonly string[], lane: Lane) => {
     const moving = ids.filter((id) => !lane.rows.some((row) => row.file.id === id));
     if (moving.length === 0) return;
     if (moving.length > 1 && onMoveMany) onMoveMany(moving, lane);
     else for (const id of moving) onMove(id, lane);
   };
+
+  /** A selected card carries the rest of the selection with it, by drag or by Move To. */
+  const batchOf = (id: string): readonly string[] =>
+    selection && selection.selected.has(id) && selection.ids.length > 1 ? selection.ids : [id];
 
   return (
     <div className="bx-body bx-boardbody" data-testid="base-board">
@@ -188,10 +197,7 @@ export function BoardView({
                   }
                   onDragStart={(event) => {
                     if (kind === 'fixed') return;
-                    const batch =
-                      selection && selection.selected.has(row.file.id) && selection.ids.length > 1
-                        ? [...selection.ids]
-                        : [row.file.id];
+                    const batch = [...batchOf(row.file.id)];
                     event.dataTransfer.setData(CARD, row.file.id);
                     if (batch.length > 1) {
                       event.dataTransfer.setData(CARD_MULTI, JSON.stringify(batch));
@@ -203,7 +209,7 @@ export function BoardView({
                     setDragging([]);
                     setOver(null);
                   }}
-                  onMove={(target) => onMove(row.file.id, target)}
+                  onMove={(target) => moveAll(batchOf(row.file.id), target)}
                   onOpenInTab={() => onOpenInTab(row.file.id)}
                 />
               ))}

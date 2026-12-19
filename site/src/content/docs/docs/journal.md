@@ -17,11 +17,11 @@ The sidebar's calendar (**Journal** on Android) opens a day's or a week's note.
 
 **Settings → Daily Notes** has the markdown each new daily and weekly note starts with. These placeholders are filled in:
 
-| Placeholder    | Becomes                     |
-| -------------- | --------------------------- |
-| `{{date}}`     | The date, `2026-11-07`      |
-| `{{longDate}}` | The date in words           |
-| `{{weekday}}`  | The day of the week         |
-| `{{week}}`     | The ISO week, such as `W45` |
-| `{{year}}`     | The year                    |
-| `{{month}}`    | The month                   |
+| Placeholder    | Becomes                          |
+| -------------- | -------------------------------- |
+| `{{date}}`     | The date, `2026-11-07`           |
+| `{{longDate}}` | The date in words                |
+| `{{weekday}}`  | The day of the week              |
+| `{{week}}`     | The ISO week, such as `2026-W45` |
+| `{{year}}`     | The year                         |
+| `{{month}}`    | The month                        |

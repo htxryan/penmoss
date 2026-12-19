@@ -24,7 +24,8 @@ import { CommandsContext, useCommands } from '../commands/hooks';
 import { paneScope } from '../commands/pane-scope';
 import { record } from '../analytics/record';
 import { parseRoute } from '../router';
-import { ShellPage, type ShellRoute } from '../shell/ShellPage';
+import { routeOf } from './route-of';
+import { ShellPage } from '../shell/ShellPage';
 import type { GroupTabs } from './controller';
 import { pageTitle } from './describe';
 import { TabStripEnd, TabsContext, useLayoutState, useWindowTabs } from './hooks';
@@ -75,18 +76,6 @@ const isSettingsPath = (path: string): boolean => {
   const route = parseRoute(path.split('?')[0] ?? '');
   return route.name === 'settings';
 };
-
-/** A path as the shell's route and its query. */
-function routeOf(path: string): { readonly route: ShellRoute; readonly params: URLSearchParams } {
-  const at = path.indexOf('?');
-  const pathname = at < 0 ? path : path.slice(0, at);
-  const route = parseRoute(pathname);
-  const params = new URLSearchParams(at < 0 ? '' : path.slice(at + 1));
-  if (route.name === 'settings' || route.name === 'window') {
-    return { route: { name: 'home' }, params };
-  }
-  return { route, params };
-}
 
 const percent = (share: number) => `${(share * 100).toFixed(4)}%`;
 
@@ -153,7 +142,7 @@ function Pane({
   const panel = useRef<HTMLDivElement>(null);
   const list = useEveryOpenNoteList();
   const tab = activeTab(state);
-  const { route, params } = routeOf(pagePath(tab));
+  const { route, params, fragment } = routeOf(pagePath(tab));
   const panelId = `tab-panel-${view.id}`;
   const many = count > 1;
 
@@ -273,6 +262,7 @@ function Pane({
                 <ShellPage
                   route={route}
                   params={params}
+                  fragment={fragment}
                   phone={phone}
                   pageKey={`${tab.id}:${tab.index}`}
                   titleNav={false}
@@ -345,7 +335,7 @@ function StackedColumn({
   const center = useCommands();
   const scope = useMemo(() => paneScope(center, focused), [center]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => scope.setFocused(focused), [scope, focused]);
-  const { route, params } = routeOf(pagePath(tab));
+  const { route, params, fragment } = routeOf(pagePath(tab));
   const show = () => {
     if (!active) tabs.activate(tab.id);
   };
@@ -378,6 +368,7 @@ function StackedColumn({
               <ShellPage
                 route={route}
                 params={params}
+                fragment={fragment}
                 phone={false}
                 pageKey={`${tab.id}:${tab.index}`}
                 titleNav={false}

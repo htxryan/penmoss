@@ -180,17 +180,18 @@ private fun FolderTemplateRows(graph: NotebookGraph, named: Boolean, watched: Bo
             Items.folderChoices(mode, folders).filter { it.id != null }
         }
     }.collectAsStateWithLifecycle(emptyList())
-    val folders by remember(graph) { graph.store.folders.observeFolders() }.collectAsStateWithLifecycle(emptyList())
+    // Null until the folders are read, so a row never says its folder is missing while they load.
+    val folders by remember(graph) { graph.store.folders.observeFolders() }.collectAsStateWithLifecycle(null)
     // The templates' titles, read again as the rows change (a template added or renamed elsewhere).
     var templates by remember(graph) { mutableStateOf<List<TemplateEntry>?>(null) }
     LaunchedEffect(graph, rows) { templates = (loadTemplates(graph) as? TemplatesLoad.Loaded)?.list?.templates }
     var picking by remember { mutableStateOf<String?>(null) }
     var pickingFolder by remember { mutableStateOf(false) }
     for ((folderId, templateId) in rows) {
-        val path = app.penmoss.ui.bases.folderPathOf(folders, folderId)
+        val path = folders?.let { app.penmoss.ui.bases.folderPathOf(it, folderId) }
         val title = templates?.firstOrNull { it.id == templateId }?.title
         ListItem(
-            headlineContent = { Text(path ?: "A folder this phone doesn’t have", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            headlineContent = { Text(path ?: if (folders == null) "" else "A folder this phone doesn’t have", maxLines = 1, overflow = TextOverflow.Ellipsis) },
             supportingContent = {
                 Text(
                     when {
@@ -239,7 +240,7 @@ private fun FolderTemplateRows(graph: NotebookGraph, named: Boolean, watched: Bo
         TemplatePickerSheet(
             graph = graph,
             mode = TemplatePickerMode.FOLDER,
-            title = "Template for “${app.penmoss.ui.bases.folderPathOf(folders, folderId) ?: "Folder"}”",
+            title = "Template for “${app.penmoss.ui.bases.folderPathOf(folders.orEmpty(), folderId) ?: "Folder"}”",
             onPick = { template ->
                 picking = null
                 graph.changeSetting(FOLDER_TEMPLATE_PREFIX + folderId, JsonPrimitive(template.id))

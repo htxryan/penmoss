@@ -1,5 +1,9 @@
-/* The Properties page (PEN-377): the Tags page's table, with Type and Options columns. */
-.props-row {
+/*
+ * The Properties page (PEN-377): the Tags page's table, with Type and Options columns. Its
+ * columns name `.tags-row` too, so they never depend on which style sheet loads last: the Tags
+ * page's would put the name in a 2rem column (the stack testing run, 18 Dec 2026).
+ */
+.tags-row.props-row {
   grid-template-columns:
     minmax(8rem, 13rem) minmax(7rem, 9rem) 3.5rem minmax(0, 1fr)
     calc(var(--pm-control-sm) * 2 + 0.25rem);
@@ -46,11 +50,11 @@
 }
 
 @media (width <= 640px) {
-  .props-row {
+  .tags-row.props-row {
     grid-template-columns: minmax(0, 1fr) 6.5rem 2.5rem calc(var(--pm-control-sm) * 2 + 0.25rem);
   }
 
-  .props-row > :nth-child(4) {
+  .tags-row.props-row > :nth-child(4) {
     display: none;
   }
 }

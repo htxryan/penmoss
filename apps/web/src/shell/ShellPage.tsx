@@ -28,12 +28,15 @@ export type ShellRoute = Exclude<Route, { name: 'settings' | 'capture' | 'window
 export function ShellPage({
   route,
   params,
+  fragment: pathFragment = null,
   phone,
   pageKey,
   titleNav,
 }: {
   readonly route: ShellRoute;
   readonly params: URLSearchParams;
+  /** The `#fragment` of a pane's path (a link to a heading); else the window's own. */
+  readonly fragment?: string | null;
   readonly phone: boolean;
   /** The active tab and its page: two tabs on one note keep their own place. */
   readonly pageKey: string;
@@ -43,7 +46,7 @@ export function ShellPage({
   const sourcesRegistry = useSourcesRegistry();
   const sourcesState = useSourcesState();
   const location = useLocation();
-  const fragment = location.hash ? location.hash.slice(1) : null;
+  const fragment = pathFragment ?? (location.hash ? location.hash.slice(1) : null);
   const rawTask = params.get('task');
   const parsedTask = rawTask !== null && /^\d+$/.test(rawTask) ? Number(rawTask) : null;
   const graphNote = route.name === 'graph' ? params.get('note') : null;

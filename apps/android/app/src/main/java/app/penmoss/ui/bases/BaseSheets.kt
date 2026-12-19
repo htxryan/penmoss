@@ -788,9 +788,11 @@ private fun BulkPropertySheet(
 
     val apply = {
         val values = LinkedHashMap<String, JsonElement>()
+        val prior = LinkedHashMap<String, JsonElement>()
         for (noteId in selectedIds) {
             val row = rowsById[noteId]
             val current = row?.values?.get(chosenId) ?: row?.values?.get("note.$propName") ?: row?.values?.get(propName)
+            prior[noteId] = current ?: JsonNull
             val next: JsonElement = when {
                 effectiveOp == "clear" -> JsonNull
                 type == "checkbox" -> JsonPrimitive(checked)
@@ -819,7 +821,7 @@ private fun BulkPropertySheet(
             "Updated $propName on ${noteCount(selectedIds.size)}."
         }
         onDismiss()
-        state.setCells(selectedIds, propName, values, done = label)
+        state.setCells(selectedIds, propName, values, done = label, prior = prior)
     }
 
     val tracked = rememberTrackedDialog("baseBulkProperty")

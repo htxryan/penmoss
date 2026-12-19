@@ -169,9 +169,7 @@ function blocksMarkdown(blocks: Fragment): string {
         type: 'doc',
         content: (blocks.toJSON() as unknown[] | null) ?? [],
       });
-      return codec
-        .serializeMarkdown({ frontmatter: null, doc }, { footnotes: 'all' })
-        .replace(/\n$/, '');
+      return codec.serializeMarkdown({ frontmatter: null, doc }).replace(/\n$/, '');
     } catch {
       // A block the codec cannot write: its text below.
     }

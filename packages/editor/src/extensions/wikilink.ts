@@ -307,20 +307,25 @@ class WikilinkView implements NodeView {
 
   private render(): void {
     const ref = linkRefOf(this.node.attrs);
-    const title = ref.noteId ? (this.services?.title(ref.noteId) ?? null) : null;
-    const state = !ref.noteId ? 'unresolved' : title === null ? 'broken' : 'resolved';
-    const label = linkLabel(ref, title);
+    // A link written outside Penmoss names its note only by title until it is followed: the note
+    // it names, when there is one, so its tooltip and hover preview are right (PEN-369).
+    const named = ref.noteId ? null : (this.services?.resolve(ref.target.trim()) ?? null);
+    const noteId = ref.noteId ?? named;
+    const title = noteId ? (this.services?.title(noteId) ?? null) : null;
+    const state = !noteId ? 'unresolved' : title === null ? 'broken' : 'resolved';
+    // Its label stays as written until then.
+    const label = linkLabel(ref, ref.noteId ? title : null);
     if (this.dom.textContent !== label) this.dom.textContent = label;
     this.dom.dataset['state'] = state;
-    if (ref.noteId) {
-      this.dom.dataset['noteId'] = ref.noteId;
-      this.dom.href = notePath(ref.noteId);
+    if (noteId) {
+      this.dom.dataset['noteId'] = noteId;
+      this.dom.href = notePath(noteId);
     } else {
       delete this.dom.dataset['noteId'];
       this.dom.removeAttribute('href');
     }
     // The section the app's hover preview shows (PEN-369).
-    if (ref.noteId && ref.heading) this.dom.dataset['heading'] = ref.heading;
+    if (noteId && ref.heading) this.dom.dataset['heading'] = ref.heading;
     else delete this.dom.dataset['heading'];
     this.dom.title =
       state === 'broken'
