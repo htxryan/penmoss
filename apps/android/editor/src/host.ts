@@ -309,6 +309,9 @@ export class EditorHost extends HostNoteActions {
       case 'showHeading':
         this.showHeading(message.noteId, message.heading);
         return;
+      case 'showFootnote':
+        this.showFootnote(message.noteId, message.index);
+        return;
       case 'commentDraft':
       case 'commentCreate':
       case 'commentReply':

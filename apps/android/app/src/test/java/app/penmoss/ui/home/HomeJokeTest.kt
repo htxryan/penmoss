@@ -7,14 +7,9 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.penmoss.engine.settings.DadJokes
 import app.penmoss.engine.settings.JokeDeck
@@ -23,8 +18,6 @@ import app.penmoss.ui.common.FolderItem
 import app.penmoss.ui.common.PenmossTheme
 import app.penmoss.ui.settings.AppearanceScreen
 import app.penmoss.ui.settings.SETTINGS_INDEX
-import app.penmoss.ui.settings.SettingsRoutes
-import app.penmoss.ui.settings.searchSettings
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -61,34 +54,15 @@ class HomeJokeTest {
     }
 
     @Test
-    fun theSwitchIsLastInTextSaysWhereThePhoneShowsItAndChangesTheSetting() {
-        var on by mutableStateOf(true)
-        val changed = mutableListOf<Boolean>()
+    fun appearanceHasNoDadJokesSwitchAndSearchFindsNone() {
+        // The Dad Jokes plugin's switch in Settings → Plugins replaced it (PEN-389).
         compose.setContent {
             PenmossTheme {
-                AppearanceScreen(
-                    "system", systemDark = false, themes = emptyList(), chosen = "penmoss", enabled = true, onMode = {}, onTheme = {}, onBack = {},
-                    dadJokes = on,
-                    onDadJokes = {
-                        changed += it
-                        on = it
-                    },
-                )
+                AppearanceScreen("system", systemDark = false, themes = emptyList(), chosen = "penmoss", enabled = true, onMode = {}, onTheme = {}, onBack = {})
             }
         }
-        compose.onNodeWithText("A joke at the top of Home’s notes list.").performScrollTo()
-        compose.onNodeWithTag("dadJokes").performScrollTo().assertIsOn().performClick()
-        compose.onNodeWithTag("dadJokes").assertIsOff().performClick()
-        assertEquals(listOf(false, true), changed)
-    }
-
-    @Test
-    fun searchSettingsFindsItOnAppearance() {
-        val entry = SETTINGS_INDEX.single { it.id == "dad-jokes" }
-        assertEquals("Dad Jokes", entry.label)
-        assertEquals(SettingsRoutes.APPEARANCE, entry.route)
-        assertEquals("A joke at the top of Home’s notes list", entry.help)
-        for (word in listOf("joke", "welcome", "empty window")) assertTrue(word, searchSettings(SETTINGS_INDEX, word).any { it.id == "dad-jokes" })
+        compose.onNodeWithTag("dadJokes").assertDoesNotExist()
+        assertTrue(SETTINGS_INDEX.none { it.id == "dad-jokes" })
     }
 
     @Test

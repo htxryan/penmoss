@@ -73,7 +73,7 @@ export const randomId: IdMaker = () => {
   }
 };
 
-const NOTE_PATH = /^\/notes\/([^/?#]+)\/?(?:\?.*)?$/;
+const NOTE_PATH = /^\/notes\/([^/?#]+)\/?(?:\?[^#]*)?(?:#.*)?$/;
 
 /** The note a path shows, or null for other pages. */
 export function noteIdOfPath(path: string): string | null {

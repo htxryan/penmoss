@@ -90,7 +90,22 @@ export function turnOn(
  * PEN-297, Excalidraw since PEN-296): on the first start after that change each device turns them
  * on in the notebooks it already has, so no one's pages or drawings disappear.
  */
-const ONCE_ON_BY_DEFAULT: readonly string[] = ['app.penmoss.pages', 'app.penmoss.excalidraw'];
+const ONCE_ON_BY_DEFAULT: readonly string[] = [
+  'app.penmoss.pages',
+  'app.penmoss.excalidraw',
+  // The app's own features that became plugins (PEN-389): on where a device already had the
+  // notebook, as they were. Dad Jokes is turned off again where the person had turned jokes off
+  // (`home.dadJokes`, which its switch replaced).
+  'app.penmoss.mermaid',
+  'app.penmoss.token-count',
+  'app.penmoss.line-symbols',
+  'app.penmoss.dad-jokes',
+  'app.penmoss.hover-previews',
+  'app.penmoss.workspaces',
+  'app.penmoss.homepage',
+  'app.penmoss.footnotes-tab',
+  'app.penmoss.note-keys',
+];
 
 /**
  * A notebook's states as the first start after plugins began off leaves them: each of

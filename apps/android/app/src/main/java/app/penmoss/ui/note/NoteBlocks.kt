@@ -13,8 +13,8 @@ import app.penmoss.ui.plugins.NotebookPluginSettings
 import app.penmoss.ui.plugins.rememberPlugins
 
 /**
- * The plugins whose blocks or editor services the note's page offers (PEN-296 T10; API 2,
- * PEN-367): those on here that add any, a notebook plugin's files as the engine page read them
+ * The plugins whose blocks, editor services or app features the note's page offers (PEN-296 T10;
+ * API 2, PEN-367; PEN-389): those on here that add any, a notebook plugin's files as the engine page read them
  * (a shipped one's are the APK's), each one's settings in the notebook, and the notebook's time
  * zone. Sent whenever they change and each time the page is ready (a new or reloaded page holds
  * none).
@@ -30,7 +30,8 @@ internal fun rememberNoteBlocks(graph: NotebookGraph, channel: EditorWebView.Cha
     LaunchedEffect(graph, summary, ready, own, timeZone) {
         if (summary == null || !ready) return@LaunchedEffect
         val entries = summary.plugins
-            .filter { it.status == "on" && (it.blocks.isNotEmpty() || it.service) }
+            // The app's features a plugin turns on (PEN-389) too: the page draws key links by Note Keys.
+            .filter { it.status == "on" && (it.blocks.isNotEmpty() || it.service || it.features.isNotEmpty()) }
             .mapNotNull { plugin ->
                 val values = NotebookPluginSettings.valuesOf(plugin, own)
                 if (plugin.shipped) {

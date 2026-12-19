@@ -205,9 +205,19 @@ class PluginScreensTest {
     @Test
     fun theEnginePagesAnswerDecodesAndEachKindHasAnIcon() {
         val shipped = listOf("app.penmoss.pages", "app.penmoss.excalidraw", "app.penmoss.maps", "app.penmoss.dates", "app.penmoss.icons", "app.penmoss.tables", "app.penmoss.outliner", "app.penmoss.templater")
-        assertEquals(shipped + "com.example.timeline", contract.plugins.map { it.id })
-        // Pages and Excalidraw kept on from before plugins began off; the rest off until turned on.
-        assertEquals(listOf("on", "on") + shipped.drop(2).map { "off" } + "paused", contract.plugins.map { it.status })
+        // The app's own features that became plugins (PEN-389).
+        val features = listOf("mermaid", "token-count", "line-symbols", "dad-jokes", "hover-previews", "workspaces", "homepage", "footnotes-tab", "note-keys").map { "app.penmoss.$it" }
+        assertEquals(shipped + features + "com.example.timeline", contract.plugins.map { it.id })
+        // Pages, Excalidraw and the features kept on from before plugins began off; the rest off until turned on.
+        assertEquals(listOf("on", "on") + shipped.drop(2).map { "off" } + features.map { "on" } + "paused", contract.plugins.map { it.status })
+        // Hover Previews and Saved Workspaces aren't the phone's; Dad Jokes and Homepage are the Primary Notebook's.
+        assertEquals(listOf("app.penmoss.hover-previews", "app.penmoss.workspaces"), contract.plugins.filter { it.notOnAndroid }.map { it.id })
+        assertEquals(
+            listOf("app.penmoss.dad-jokes", "app.penmoss.hover-previews", "app.penmoss.workspaces", "app.penmoss.homepage"),
+            contract.plugins.filter { it.appWide }.map { it.id },
+        )
+        assertEquals("mermaid", contract.plugins.first { it.id == "app.penmoss.mermaid" }.codeBlocks.single().language)
+        assertEquals("Token Count", contract.plugins.first { it.id == "app.penmoss.token-count" }.noteFields.single().title)
         assertEquals(listOf("odd"), contract.broken.map { it.folder })
         assertEquals("New Page…", contract.plugins[0].kinds.single().newTitle)
         // Every kind's icon is one the phone draws, never the fallback by accident.

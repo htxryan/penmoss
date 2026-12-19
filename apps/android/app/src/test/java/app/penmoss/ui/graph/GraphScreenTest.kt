@@ -18,6 +18,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -270,7 +271,7 @@ class GraphScreenTest {
             }
         }
         // An icon in Home's row (T51, A932), no longer in its ⋮ menu.
-        compose.onNodeWithTag("homeGraph").assertContentDescriptionEquals("Graph").performClick()
+        compose.onNodeWithTag("homeGraph").performScrollTo().assertContentDescriptionEquals("Graph").performClick()
         assertEquals(1, graphs)
     }
 

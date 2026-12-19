@@ -23,6 +23,7 @@ import { keys } from './commands/keys';
 import { merge, random, template } from './commands/composer';
 import { page } from './commands/page';
 import { plugin } from './commands/plugin';
+import { tasks } from './commands/tasks';
 import { recordRun, type RunSeen } from './analytics';
 import { CliError, EXIT } from './errors';
 import type { Io, NotebookIo } from './io';
@@ -51,6 +52,7 @@ export const COMMANDS: readonly Command[] = [
   prop,
   folder,
   base,
+  tasks,
   keys,
   page,
   plugin,

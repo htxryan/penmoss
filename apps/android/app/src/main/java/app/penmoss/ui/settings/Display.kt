@@ -33,6 +33,7 @@ import kotlinx.serialization.json.JsonPrimitive
 data class HomeShortcuts(
     val tags: Boolean = true,
     val properties: Boolean = true,
+    val tasks: Boolean = true,
     val today: Boolean = true,
     val thisWeek: Boolean = true,
     val graph: Boolean = true,
@@ -45,6 +46,7 @@ data class HomeShortcuts(
         fun of(settings: Settings) = HomeShortcuts(
             tags = settings.shows(DisplayKeys.TAGS),
             properties = settings.shows(DisplayKeys.PROPERTIES),
+            tasks = settings.shows(DisplayKeys.TASKS),
             today = settings.shows(DisplayKeys.TODAY),
             thisWeek = settings.shows(DisplayKeys.THIS_WEEK),
             graph = settings.shows(DisplayKeys.GRAPH),
@@ -60,6 +62,7 @@ data class HomeShortcuts(
             return HomeShortcuts(
                 tags = shows(DisplayKeys.TAGS),
                 properties = shows(DisplayKeys.PROPERTIES),
+                tasks = shows(DisplayKeys.TASKS),
                 today = shows(DisplayKeys.TODAY),
                 thisWeek = shows(DisplayKeys.THIS_WEEK),
                 graph = shows(DisplayKeys.GRAPH),
@@ -81,6 +84,7 @@ data class DisplayChoice(val key: String, val label: String, val shown: Boolean)
 fun displayChoices(settings: Settings): List<DisplayChoice> = listOf(
     DisplayChoice(DisplayKeys.TAGS, "Tags", settings.shows(DisplayKeys.TAGS)),
     DisplayChoice(DisplayKeys.PROPERTIES, "Properties", settings.shows(DisplayKeys.PROPERTIES)),
+    DisplayChoice(DisplayKeys.TASKS, "Tasks", settings.shows(DisplayKeys.TASKS)),
     DisplayChoice(DisplayKeys.TODAY, "Today", settings.shows(DisplayKeys.TODAY)),
     DisplayChoice(DisplayKeys.THIS_WEEK, "This Week", settings.shows(DisplayKeys.THIS_WEEK)),
     DisplayChoice(DisplayKeys.JOURNAL, "Journal", settings.shows(DisplayKeys.JOURNAL)),

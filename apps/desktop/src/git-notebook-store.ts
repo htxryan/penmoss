@@ -42,6 +42,12 @@ export interface GitNotebookEntry {
   readonly sign?: boolean;
   /** This notebook's own commit identity, over git's (#170 F6): a GitHub no-reply address. */
   readonly author?: { readonly name: string; readonly email: string };
+  /**
+   * The GitHub account this notebook pushes as, learned from its sign-in (PEN-399): with no
+   * `author`, commits go as its no-reply address, never as git's `user.email`, which GitHub
+   * refuses when the account keeps it private (GH007).
+   */
+  readonly github?: { readonly id: number; readonly login: string; readonly name?: string | null };
   readonly added: string;
   /** The host ignored the partial-clone filter (Status warns that the clone is full). */
   readonly filterIgnored?: boolean;

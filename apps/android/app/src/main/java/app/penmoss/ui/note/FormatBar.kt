@@ -145,12 +145,15 @@ fun FormatBar(
                     BarIcon(button.label, button.icon, active = button.command in state.active, event = "editor.format.mark") { onCommand(button.command) }
                 }
                 BarIcon("Link", EditorIcons.Link, active = FormatCommand.LINK in state.active, event = "editor.format.link", onClick = onLink)
+                // PEN-366 (Ryan, 18 Dec 2026): wraps the selection in %%, or unwraps the comment at the caret.
+                BarIcon("Hidden Comment", EditorIcons.HiddenComment, event = "editor.format.hidden-comment") { onCommand(FormatCommand.HIDDEN_COMMENT) }
                 StyleButton(state, onCommand)
                 if (onBlock != null) BlockMenuButton(state, onBlock, onTurnInto, onPluginAction)
                 for (button in LISTS) {
                     BarIcon(button.label, button.icon, active = button.command in state.active, event = "editor.format.list") { onCommand(button.command) }
                 }
-                if (onSymbol != null) SymbolButton(state, symbols, onSymbol, onEditSymbols)
+                // None while Line Symbols is off (PEN-389): no Symbol button.
+                if (onSymbol != null && symbols.isNotEmpty()) SymbolButton(state, symbols, onSymbol, onEditSymbols)
                 BarIcon("Outdent", EditorIcons.Outdent, enabled = state.canOutdent, event = "editor.format.outdent") { onCommand(FormatCommand.OUTDENT) }
                 BarIcon("Indent", EditorIcons.Indent, enabled = state.canIndent, event = "editor.format.indent") { onCommand(FormatCommand.INDENT) }
                 if (state.inTable) {

@@ -157,6 +157,8 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   // PEN-311 item 14: Backlinks, a tab of their own beside Metadata; Links since PEN-373, with
   // Outgoing Links under them. The id is kept, so bindings made for it still work. No default keys.
   global('note.backlinksPanel', 'Show or Hide the Note’s Links', 'Navigation'),
+  // PEN-362: the note's footnotes, a tab after Links. No default keys.
+  global('note.footnotesPanel', 'Show or Hide the Note’s Footnotes', 'Navigation'),
   // T48 (A770): the note's comment threads, beside the note where the Info panel goes. ⌘⌥⇧A,
   // as Google Docs' discussion threads (A951: ⌘⌥⇧C is Copy as Rich Text's in the note's body);
   // Alt+Shift+C elsewhere (A90). A new thread on the selection is the editor's Comment.
@@ -172,11 +174,14 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   global('app.tags', 'Tags', 'Navigation'),
   // PEN-377: every property, with its type, notes and options. No default keys.
   global('app.properties', 'Properties', 'Navigation'),
+  global('app.tasks', 'Tasks', 'Navigation'),
   // T45 (A710): the open note in a window of its own (a popup on the web). ⌘⌥O (Alt+O elsewhere,
   // A90): free in the app, the browsers and macOS.
   global('note.openInNewWindow', 'Open in New Window', 'Note', [
     applePlatformOr('Mod+Alt+O', 'Alt+O'),
   ]),
+  // PEN-354: open the current note, base or page in the notebook's configured Relay browser app.
+  global('note.openInBrowser', 'Open in Browser', 'Note'),
   // T51 (A946): the open note in Quick Access (the menu bar icon, the sidebar, Android's Home),
   // or out of it. No default keys.
   global('note.pinQuickAccess', 'Pin or Unpin from Quick Access', 'Note'),

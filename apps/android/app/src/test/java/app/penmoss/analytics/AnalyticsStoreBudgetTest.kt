@@ -2,6 +2,8 @@ package app.penmoss.analytics
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.penmoss.budget
+import app.penmoss.median
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -38,9 +40,7 @@ class AnalyticsStoreBudgetTest {
             result = block()
             (System.nanoTime() - started) / 1_000_000
         }.sorted()
-        val median = times[times.size / 2]
-        println("analytics store, $what: median $median ms of $times (budget $budgetMs ms)")
-        assertTrue("$what took a median $median ms ($times), over $budgetMs ms", median <= budgetMs)
+        budget("android: analytics store, $what, median", median(times), budgetMs.toDouble())
         @Suppress("UNCHECKED_CAST")
         return result as T
     }
@@ -102,8 +102,7 @@ class AnalyticsStoreBudgetTest {
         val started = System.nanoTime()
         val removed = runBlocking { store.prune(Limits.DEFAULTS.with(Limits.EVENTS_MAX, 5_000), now) }
         val ms = (System.nanoTime() - started) / 1_000_000
-        println("analytics store, pruning 2,000,000 to 5,000: $ms ms (budget 60000 ms)")
-        assertTrue("pruning took $ms ms", ms <= 60_000)
+        budget("android: analytics store, prune 2,000,000 to 5,000", ms.toDouble(), 60_000.0)
         assertEquals(total - 5_000L, removed)
         assertEquals(5_000L, store.size())
     }

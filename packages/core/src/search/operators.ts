@@ -64,10 +64,10 @@ export interface ParsedSearch {
   readonly problems: readonly string[];
 }
 
-/** A task line: its text and whether it is ticked. */
+/** A task line (core's `extractTasks`): its text and whether it is ticked. */
 export interface NoteTask {
   readonly text: string;
-  readonly done: boolean;
+  readonly checked: boolean;
 }
 
 /** What the operators read of a note. */
@@ -241,7 +241,31 @@ export function parseSearch(input: string): ParsedSearch {
     words.push(input.slice(at, end));
     at = end;
   }
-  return { words: words.join(' '), operators, problems };
+  return { ...onlyExclusions(words, operators), problems };
+}
+
+/** A plain `-word` or `-"phrase"`: what it leaves out, or null. */
+const EXCLUSION = /^-(?:"([^"]+)"|([^\s"*:]+))$/;
+
+/**
+ * Words that only leave notes out (`tag:book -Dune`, or `-Dune` alone) give the index nothing
+ * to find, so they become operators: each a note's title and text must not hold. Words with
+ * anything to find stay words, as the index reads `-word` itself.
+ */
+function onlyExclusions(
+  words: readonly string[],
+  operators: readonly SearchOperator[],
+): Pick<ParsedSearch, 'words' | 'operators'> {
+  const left = words.map((word) => EXCLUSION.exec(word));
+  if (left.length === 0 || left.some((match) => match === null)) {
+    return { words: words.join(' '), operators };
+  }
+  const excluded = left.map((match): SearchOperator => ({
+    kind: 'ignore-case',
+    value: (match![1] ?? match![2]!).trim(),
+    negated: true,
+  }));
+  return { words: '', operators: [...operators, ...excluded] };
 }
 
 /** The end of a plain word, or of a `title:"phrase"`. */
@@ -339,9 +363,9 @@ function unitsOf(
     case 'task':
       return (target.tasks ?? []).map((task) => task.text);
     case 'task-todo':
-      return (target.tasks ?? []).filter((task) => !task.done).map((task) => task.text);
+      return (target.tasks ?? []).filter((task) => !task.checked).map((task) => task.text);
     case 'task-done':
-      return (target.tasks ?? []).filter((task) => task.done).map((task) => task.text);
+      return (target.tasks ?? []).filter((task) => task.checked).map((task) => task.text);
   }
 }
 
@@ -494,7 +518,7 @@ export function operatorSnippet(
       line = unitsOf(kind, target).find((unit) => holdsAll(unit, terms, matchCase));
       if (line !== undefined && op.kind.startsWith('task')) {
         const task = (target.tasks ?? []).find((each) => each.text === line);
-        line = `${task?.done ? '☑' : '☐'} ${line}`;
+        line = `${task?.checked ? '☑' : '☐'} ${line}`;
       }
     } else if (op.kind === 'section') {
       terms = op.terms;

@@ -348,12 +348,6 @@ const val SETTINGS_WAIT = "These settings can be changed once Penmoss has read t
 /** Shown instead while there is no notebook on the phone, so nothing holds them yet (PEN-146). */
 const val SETTINGS_NO_NOTEBOOK = "These settings are kept in your primary notebook. Add a notebook to change them."
 
-/**
- * Dad Jokes' help (A1676): where the phone shows the joke. The Mac's says "in place of the
- * heading when no note is open"; the phone's joke heads Home's notes list instead.
- */
-const val DAD_JOKES_HELP = "A joke at the top of Home’s notes list."
-
 /** What a screen whose settings cannot be changed yet says: no notebook, or not read yet. */
 internal fun settingsWait(noNotebook: Boolean) = if (noNotebook) SETTINGS_NO_NOTEBOOK else SETTINGS_WAIT
 

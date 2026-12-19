@@ -12,9 +12,11 @@ import { useStripEnd } from '../tabs/hooks';
 import { NoteActions, type NotePanelTab } from './NoteActions';
 import { NoteBarButtonView } from './NoteBarButton';
 import { useNoteBar } from './note-bar';
+import { OpenInAppButton } from '../relay/OpenInAppButton';
 import { displayTitle } from '@penmoss/core/titles';
 
 export function NoteTopBar({
+  id,
   lead,
   nav,
   sourceCrumb,
@@ -25,7 +27,9 @@ export function NoteTopBar({
   shownTab,
   pinned,
   fullWidth,
+  canOpenInBrowser = false,
 }: {
+  readonly id: string;
   /** Back, Forward and the pin, beside the rail (PEN-135 item 6). */
   readonly lead: ReactNode;
   /** In place of the breadcrumbs: a note window's Back and Forward (T45, A710). */
@@ -40,6 +44,7 @@ export function NoteTopBar({
   readonly shownTab: NotePanelTab | null;
   readonly pinned: boolean;
   readonly fullWidth: boolean;
+  readonly canOpenInBrowser?: boolean;
 }) {
   const noteBar = useNoteBar();
   const stripEnd = useStripEnd();
@@ -69,12 +74,14 @@ export function NoteTopBar({
           }
         />
       ))}
+      <OpenInAppButton id={id} />
       {/* Comments is a tab of the panel alone since T53 (item 9): no button here. */}
       <NoteActions
         source={showSource}
         tab={shownTab}
         pinned={pinned}
         fullWidth={fullWidth}
+        canOpenInBrowser={canOpenInBrowser}
         variant="bar"
       />
     </div>

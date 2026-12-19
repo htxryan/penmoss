@@ -161,6 +161,14 @@ const config = {
     minimumSystemVersion: '12.0',
     hardenedRuntime: true,
     gatekeeperAssess: false,
+    // Universal Links require an embedded provisioning profile alongside associated-domains (PEN-353).
+    ...(env.PENMOSS_MAC_PROVISIONING_PROFILE
+      ? {
+          entitlements: 'build/entitlements.mac.plist',
+          entitlementsInherit: 'build/entitlements.mac.plist',
+          provisioningProfile: env.PENMOSS_MAC_PROVISIONING_PROFILE,
+        }
+      : {}),
     // Without a certificate: an ad hoc signature, never a keychain identity (signAdHoc).
     identity: signed ? (env.CSC_NAME ?? undefined) : '-',
     sign: signed ? undefined : signAdHoc,

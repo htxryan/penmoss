@@ -24,6 +24,7 @@ export interface SidebarPlace {
   readonly tagsOpen: boolean;
   /** The Properties page is the page showing (PEN-377). */
   readonly propertiesOpen?: boolean;
+  readonly tasksOpen?: boolean;
 }
 
 /** The notebooks' sections: which notebook leads, and the folder new notes go to. */
@@ -70,6 +71,7 @@ export function SidebarBody({
           graphOpen={place.graphOpen}
           tagsOpen={place.tagsOpen}
           propertiesOpen={place.propertiesOpen ?? false}
+          tasksOpen={place.tasksOpen ?? false}
           shownNote={activeId}
           rail={rail}
         />
@@ -125,7 +127,13 @@ export function SidebarBody({
   );
 }
 
-const NOWHERE: SidebarPlace = { activeId: null, openNote: null, graphOpen: false, tagsOpen: false };
+const NOWHERE: SidebarPlace = {
+  activeId: null,
+  openNote: null,
+  graphOpen: false,
+  tagsOpen: false,
+  tasksOpen: false,
+};
 const ignore = () => undefined;
 
 /**

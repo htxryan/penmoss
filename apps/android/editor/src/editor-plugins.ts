@@ -10,11 +10,17 @@ import type { PluginEditorServices } from '@penmoss/editor';
 import { actionApplies, runPluginAction } from '@penmoss/editor';
 import { DEFAULT_TIME_ZONE, isTimeZone } from '@penmoss/core/periodic';
 import {
+  checkCodeBlockAnswer,
+  checkNoteFieldAnswer,
+  codeBlockPlugins,
   editorContributions,
+  featuresOn,
+  noteFieldPlugins,
   pluginClock,
   serviceSuggesters,
   ServicePool,
   settingValues,
+  type CodeBlockRequest,
   type RegisteredPlugin,
   type TemplatePlugin,
 } from '@penmoss/plugins';
@@ -43,7 +49,16 @@ export interface AndroidEditorPlugins {
   templatePlugins(): TemplatePlugin[];
   /** The notebook's time zone, as the app says. */
   timeZone(): string;
+  /** The app's features the plugins on here turn on (PEN-389), such as `noteKeys`. */
+  features(): ReadonlySet<string>;
+  /** The note facts the plugins on here work out (Token Count's, PEN-389), each by key. */
+  noteFields(): readonly { readonly key: string; readonly title: string }[];
+  /** A plugin's note fact from the note's text; null when it can't say. */
+  askNoteField(key: string, text: string): Promise<string | null>;
 }
+
+/** How long a plugin may take to draw a code block (Mermaid's first diagram loads Mermaid). */
+const CODE_BLOCK_TIMEOUT_MS = 30_000;
 
 export function androidEditorPlugins(hooks: EditorPluginHooks): AndroidEditorPlugins {
   let on: readonly RegisteredPlugin[] = [];
@@ -76,6 +91,25 @@ export function androidEditorPlugins(hooks: EditorPluginHooks): AndroidEditorPlu
   });
 
   const services: PluginEditorServices = {
+    // PEN-389: the code blocks the plugins on draw (Mermaid's diagrams), as on the Mac.
+    codeBlocks: () => [...codeBlockPlugins(on).values()].map(({ block }) => block),
+    renderCodeBlock: async (language, text, theme) => {
+      const found = codeBlockPlugins(on).get(language);
+      if (!found) return { error: 'Its plugin is off' };
+      const answer = await pool.request(
+        found.plugin,
+        'codeblock:render',
+        {
+          language,
+          source: text,
+          colours: theme.colours,
+          dark: theme.dark,
+          settings: valuesOf(found.plugin.id),
+        } satisfies CodeBlockRequest,
+        CODE_BLOCK_TIMEOUT_MS,
+      );
+      return checkCodeBlockAnswer(answer) ?? { error: 'Its plugin gave no picture' };
+    },
     suggesters: () =>
       serviceSuggesters(on, {
         request: (plugin, name, data) => pool.request(plugin, name, data),
@@ -122,6 +156,20 @@ export function androidEditorPlugins(hooks: EditorPluginHooks): AndroidEditorPlu
         }));
     },
     timeZone: () => timeZone,
+    features: () => featuresOn(on),
+    noteFields: () => noteFieldPlugins(on).map(({ key, field }) => ({ key, title: field.title })),
+    async askNoteField(key, text) {
+      const found = noteFieldPlugins(on).find((each) => each.key === key);
+      if (!found) return null;
+      const answer = await pool
+        .request(found.plugin, `field:${found.field.id}`, {
+          text,
+          ...pluginClock(timeZone),
+          settings: valuesOf(found.plugin.id),
+        })
+        .catch(() => null);
+      return checkNoteFieldAnswer(answer);
+    },
     async run(editor, pluginId, actionId) {
       const plugin = on.find((each) => each.id === pluginId);
       const action = plugin?.manifest.actions.find((each) => each.id === actionId);

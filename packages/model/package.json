@@ -14,6 +14,7 @@
     "./tags": "./src/tags.ts",
     "./code-blocks": "./src/code-blocks.ts",
     "./property-bases": "./src/property-bases.ts",
+    "./tasks": "./src/tasks.ts",
     "./properties": "./src/properties.ts",
     "./base": "./src/base.ts",
     "./item": "./src/item.ts",

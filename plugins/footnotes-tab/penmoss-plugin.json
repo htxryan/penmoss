@@ -1,0 +1,10 @@
+{
+  "id": "app.penmoss.footnotes-tab",
+  "name": "Footnotes Tab",
+  "version": "1.0.0",
+  "api": 2,
+  "description": "A note’s footnotes, listed in its side panel.",
+  "author": "Penmoss",
+  "homepage": "https://penmoss.app/docs/plugins/#plugins-that-come-with-penmoss",
+  "features": ["footnotesTab"]
+}

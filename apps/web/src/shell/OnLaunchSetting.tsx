@@ -11,6 +11,7 @@ import { useEveryOpenNoteList } from '../sources/lists';
 import { useListed } from '../sources/listed';
 import { useDevicePref } from './device-pref';
 import { homepagePref, ON_LAUNCH_CHOICES, onLaunchPref } from './on-launch';
+import { useFeatureOn } from '../plugins/features';
 import { Segmented } from './Segmented';
 
 export function OnLaunchSettings({ id }: { readonly id: string }) {
@@ -22,6 +23,9 @@ export function OnLaunchSettings({ id }: { readonly id: string }) {
   const rowId = useId();
   const entry = homepage ? list.find((each) => each.id === homepage) : undefined;
   const missing = homepage !== null && listed(homepage) === false;
+  // Launch's choices are the Homepage plugin's (PEN-389): without it, the last session.
+  const shown = useFeatureOn('homepage');
+  if (!shown) return null;
   return (
     <>
       <GroupHead id={`${id}-launch`} scope>

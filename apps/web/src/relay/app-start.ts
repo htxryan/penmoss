@@ -9,9 +9,10 @@ import { RELAY_WORDS, setHostWords } from '../sources/host-words';
 import { appDesktop, type AppSession } from './app-bridge';
 import { answeredMode, keptBrowserId, startIn, tellRelay } from './this-browser';
 
-/** The sign-in, back to where the app is now. */
+/** The sign-in, back to where the app is now (preserving query and `#fragment`, PEN-351). */
 function signInAgain(): Promise<never> {
-  window.location.replace(`/sign-in?next=${encodeURIComponent(window.location.pathname)}`);
+  const back = window.location.pathname + window.location.search + window.location.hash;
+  window.location.replace(`/sign-in?next=${encodeURIComponent(back)}`);
   return new Promise<never>(() => undefined);
 }
 

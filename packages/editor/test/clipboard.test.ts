@@ -5,7 +5,6 @@ import { CellSelection } from '@tiptap/pm/tables';
 import { TextSelection } from '@tiptap/pm/state';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadCodec, looksLikeMarkdown, escapeCurrency } from '../src/clipboard/markdown';
-import { loadMermaid } from '../src/extensions/mermaid';
 import { safeHref, sanitizeClipboardHTML } from '../src/clipboard/sanitize';
 import { pastePlainText, vscodeLanguage } from '../src/clipboard/paste';
 import { CLIPBOARD_COMMANDS } from '../src/clipboard';
@@ -20,10 +19,10 @@ const PATH = `attachments/${HASH}.png`;
 const PNG_BASE64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABpfZFQAAAAABJRU5ErkJggg==';
 
-// The copying tests' note has a mermaid block, whose diagram loads Mermaid (a large lazy
-// import) in the background; loading it here keeps that time out of whichever test runs next (#323).
+// The markdown codec is a lazy import; loading it here keeps that time out of whichever test
+// runs next (#323).
 beforeAll(async () => {
-  await Promise.all([loadCodec(), loadMermaid()]);
+  await loadCodec();
 }, 60_000);
 
 /** An editor holding `markdown` (parsed by the core codec, as a note loads). */
@@ -808,6 +807,58 @@ describe('Copy as Markdown and Copy as rich text', () => {
       .items;
     expect(await items['text/plain']!.text()).toBe('Done with $x$');
     expect(await items['text/html']!.text()).toContain('<strong>Done</strong>');
+  });
+
+  it('Copy as rich text leaves hidden comments out of the plain text (PEN-366)', async () => {
+    const { write } = mockClipboard();
+    const source = editorWith('Sun[^1] %%secret%%.\n\n%%\nblock line\n%%\n\n[^1]: Six hours.\n');
+    selectAll(source);
+    source.editor.commands.copyAsRichText();
+    await vi.waitFor(() => expect(write).toHaveBeenCalled());
+    const items = (write.mock.calls[0]![0] as unknown as { items: Record<string, Blob> }[])[0]!
+      .items;
+    const text = await items['text/plain']!.text();
+    expect(text).toContain('Six hours.');
+    expect(text).not.toMatch(/secret|block line/);
+  });
+});
+
+describe('footnotes and hidden comments on the clipboard (PEN-362, PEN-366)', () => {
+  const NOTE =
+    'Sun[^1] and water^[Daily.] here %%secret%% end.\n\n%%\nblock line\n%%\n\n[^1]: Six hours.\n';
+
+  it('keeps them from one note to another, with the HTML alone too', () => {
+    const source = editorWith(NOTE);
+    selectAll(source);
+    const data = copy(source);
+    const target = openEditor();
+    paste(target, Object.fromEntries(data.data));
+    expect(markdownOf(target)).toBe(NOTE);
+    const fromHtml = openEditor();
+    paste(fromHtml, { 'text/html': data.getData('text/html') });
+    expect(markdownOf(fromHtml)).toBe(NOTE);
+  });
+
+  it('shows rich-text apps the footnotes as superscript and none of the comments', () => {
+    const source = editorWith(NOTE);
+    selectAll(source);
+    const html = copy(source).getData('text/html');
+    expect(html).toContain('<sup data-footnote-ref="" data-label="1">1</sup>');
+    expect(html).toContain('<sup data-inline-footnote="" data-markdown="Daily.">Daily.</sup>');
+    expect(html).toContain('<span data-hidden-comment="" data-text="secret"></span>');
+    expect(html).toContain('<div data-comment-block="" data-text="block line"></div>');
+    const shown = new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '';
+    expect(shown).not.toMatch(/secret|block line/);
+  });
+
+  it('takes no attribute it cannot check from pasted HTML', () => {
+    const target = openEditor();
+    paste(target, {
+      'text/html':
+        '<p>a<span data-hidden-comment data-text="x\u0001y"></span>b<sup data-footnote-ref data-label="">c</sup></p>',
+    });
+    // Each falls back to its text: none for the comment, the reference's own.
+    expect(markdownOf(target)).toBe('abc\n');
   });
 });
 

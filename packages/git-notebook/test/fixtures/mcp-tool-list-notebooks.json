@@ -1909,6 +1909,92 @@
     }
   },
   {
+    "name": "list_tasks",
+    "title": "List tasks",
+    "description": "List checklist items (- [ ] / - [x]) and checkbox line symbols (☐ / ☑) across every notebook (or one named notebook). Defaults to open tasks only; pass status \"completed\" or \"all\" to see checked items. Each item names its notebook, note id, title, 0-based index (for toggle_task), text and heading.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "folderId": {
+          "type": ["string", "null"],
+          "description": "The folder whose tasks to list (including subfolders); null for the top level."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "completed", "all"],
+          "description": "open (default), completed, or all."
+        },
+        "query": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Optional substring filter matched against task text, heading and note title."
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500,
+          "description": "Maximum tasks to return (default 200)."
+        },
+        "pull": {
+          "type": "boolean",
+          "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
+        },
+        "notebook": {
+          "type": "string",
+          "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false,
+      "title": "List tasks"
+    }
+  },
+  {
+    "name": "toggle_task",
+    "title": "Toggle a task",
+    "description": "Check, uncheck or flip one checklist item or checkbox line symbol in a note in place, without rewriting the rest of the note. Pass index from list_tasks (and optionally expectedText to guard against index shifts).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder."
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "0-based task index within the note, from list_tasks."
+        },
+        "checked": {
+          "type": "boolean",
+          "description": "Set true to complete or false to reopen; omit to flip."
+        },
+        "expectedText": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional task text guard; recovers if another task was inserted above."
+        },
+        "notebook": {
+          "type": "string",
+          "description": "The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. Leave it out when you name a note or folder by its id: the id finds its notebook. Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served."
+        }
+      },
+      "required": ["id", "index"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "idempotentHint": true,
+      "title": "Toggle a task"
+    }
+  },
+  {
     "name": "list_comment_threads",
     "title": "List comment threads",
     "description": "List comment threads: on one note (id), or across the notes. The user comments on a passage or a point of a note, often to ask you for something (\"make this tighter\"); you can reply, resolve, and start threads of your own (for example to review passages). status is open by default; resolved threads are kept for good. sentToMe lists the threads the user sent to you (to this agent, across notes). On one note threads on the note as a whole (kind \"note\") come first, then the rest in the order of the text, orphans last (their text was deleted; the quote stays). Each says where it is now (position: the text there, whether it still matchesQuote, the headings it is under, its block number; for an orphan, whether it was found again by its text and how). On a page, a thread on lines of one of its files or on an element of it says so in on: file, lines (first and last, now) or linesDeleted, element (its CSS selector and text) and where (as the app words it). Each thread is a summary (its quote, state, how many comments and who wrote the last): read one with read_comment_thread for its comments.",

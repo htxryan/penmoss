@@ -64,8 +64,22 @@ if echo "$changed" | grep -qE '^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.y
   exec task check
 fi
 
+# The package each changed file sits in: the nearest package.json above it, wherever it is
+# (apps/*, packages/*, plugins/*, site, apps/android/editor). pnpm's `...[<ref>]` filter below
+# finds tracked changes by itself; untracked files count only through this list.
+packages="$(echo "$changed" | while IFS= read -r f; do
+  d="$(dirname "$f")"
+  while [ "$d" != '.' ] && [ "$d" != '/' ]; do
+    if [ -f "$d/package.json" ]; then
+      echo "$d"
+      break
+    fi
+    d="$(dirname "$d")"
+  done
+done | sort -u)"
+
 count="$(echo "$changed" | wc -l | tr -d ' ')"
-plan "files $count"
+plan "files $count${packages:+ in $(echo "$packages" | tr '\n' ' ' | sed 's/ $//')}"
 echo "[check:changed] $count changed files against $against ($(git rev-parse --short "$base"))"
 
 sh scripts/no-plan-files.sh
@@ -107,10 +121,8 @@ fi
 # Typecheck and tests: the changed packages and their dependents. pnpm compares against the ref
 # itself; untracked files count through the package they sit in, found here.
 filters="--filter=...[$base]"
-for pkg in $(echo "$changed" | grep -oE '^(apps|packages)/[^/]+' | sort -u); do
-  if [ -f "$pkg/package.json" ]; then
-    filters="$filters --filter=...{./$pkg}"
-  fi
+for pkg in $packages; do
+  filters="$filters --filter=...{./$pkg}"
 done
 # A change outside every package selects the root project, which has no scripts, so these
 # run the script where it exists (`run --if-present`) rather than exec it in every project.

@@ -23,6 +23,7 @@ import { NodeSelection } from '@tiptap/pm/state';
 import type { EditorView, NodeView } from '@tiptap/pm/view';
 import { openFile, type FileServices } from './attachment';
 import { BaseEmbedPanel, isBaseEmbedTarget, type BaseEmbedServices } from './base-embed';
+import { drawFootnotes } from './footnotes';
 import type { ImageServices } from './image';
 import { notePath, openWhere, referenceText, type LinkServices, type OpenWhere } from './wikilink';
 
@@ -392,6 +393,11 @@ class EmbedView implements NodeView {
     this.title.textContent = linkLabel(ref, outcome.title);
     if (ref.noteId) this.title.href = notePath(ref.noteId);
     else this.title.removeAttribute('href');
+    // The app's hover preview (PEN-369) shows the embedded note from its title.
+    if (ref.noteId) this.title.dataset['previewNote'] = ref.noteId;
+    else delete this.title.dataset['previewNote'];
+    if (ref.noteId && ref.heading) this.title.dataset['previewHeading'] = ref.heading;
+    else delete this.title.dataset['previewHeading'];
     this.dom.dataset['state'] = outcome.state;
     if (ref.noteId) this.dom.dataset['noteId'] = ref.noteId;
     this.releaseImages();
@@ -593,6 +599,7 @@ export function renderBlocks(
   container.append(
     DOMSerializer.fromSchema(schema).serializeFragment(doc.content, { document: inert }),
   );
+  drawFootnotes(container, doc);
   for (const img of container.querySelectorAll('img')) {
     img.setAttribute('data-src', img.getAttribute('src') ?? '');
     img.removeAttribute('src');

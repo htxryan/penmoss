@@ -59,7 +59,11 @@ function ShortRef({ id }: { id: string }) {
     return () => offs.forEach((off) => off());
   }, [id, state]);
   useEffect(() => {
-    if (target?.kind === 'note') navigate(notePath(target.id), { replace: true });
+    if (target?.kind === 'note') {
+      const suffix =
+        typeof window !== 'undefined' ? window.location.search + window.location.hash : '';
+      navigate(notePath(target.id) + suffix, { replace: true });
+    }
   }, [target]);
   if (state.loaded && target?.kind === 'no-notebook') {
     return (

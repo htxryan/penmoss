@@ -63,7 +63,8 @@ beforeEach(() => {
   data.dir = mkdtempSync(join(tmpdir(), 'page-folders-'));
 });
 afterEach(async () => {
-  await rm(data.dir, { recursive: true, force: true });
+  // A watcher's read that began before closePageFolder may still be writing its record.
+  await rm(data.dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 });
 
 describe('a page’s folder', () => {

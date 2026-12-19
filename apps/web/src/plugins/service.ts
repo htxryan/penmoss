@@ -21,6 +21,7 @@ import {
   type PluginGrant,
   type PluginStates,
 } from '@penmoss/plugins';
+import { DAD_JOKES_SETTING } from '@penmoss/core/settings';
 import { deviceStorage } from '../shell/device-pref';
 import type { KeyValueStore } from '../shell/key-value';
 
@@ -36,6 +37,9 @@ const pluginFoldersKey = (notebookId: string): string => `penmoss.pluginFolders.
  * began off (Ryan's answer, 18 Dec 2026); notebooks added since start with every plugin off.
  */
 export const BEGAN_OFF_KEY = 'penmoss.pluginsBeganOff';
+/** Where this device notes that Dad Jokes followed the old Dad Jokes setting once (PEN-389). */
+const JOKES_KEPT_KEY = 'penmoss.dadJokesKept';
+const DAD_JOKES_ID = 'app.penmoss.dad-jokes';
 
 const SHIPPED_ONLY = new PluginRegistry(SHIPPED, [], {});
 
@@ -137,6 +141,17 @@ export class PluginService {
       if (kept !== states) this.save(id, kept);
     }
     this.write(BEGAN_OFF_KEY, '1');
+  }
+
+  /**
+   * Once on this device (PEN-389): Dad Jokes off in the Primary Notebook where the person had
+   * turned jokes off (`home.dadJokes`, the setting its switch replaced). Called with the Primary
+   * Notebook's settings once they're read.
+   */
+  keepJokesOff(notebookId: string, settings: Readonly<Record<string, unknown>>): void {
+    if (this.read(JOKES_KEPT_KEY) !== null) return;
+    if (settings[DAD_JOKES_SETTING] === false) this.turnOff(notebookId, DAD_JOKES_ID);
+    this.write(JOKES_KEPT_KEY, '1');
   }
 
   turnOn(notebookId: string, manifest: Manifest): void {

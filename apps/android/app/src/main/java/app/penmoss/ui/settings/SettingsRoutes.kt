@@ -25,7 +25,6 @@ import app.penmoss.engine.api.string
 import app.penmoss.engine.api.stringOrNull
 import app.penmoss.engine.git.GitEngineStatus
 import app.penmoss.engine.git.GitNotebookView
-import app.penmoss.engine.settings.DadJokes
 import app.penmoss.engine.settings.SettingKeys
 import app.penmoss.engine.settings.SettingLabels
 import app.penmoss.engine.settings.Settings
@@ -201,6 +200,8 @@ internal fun settingsGroups(
     privacy: String? = null,
     /** AI Descriptions (PEN-161): on or off, and with which provider. */
     ai: String = "Off",
+    /** Whether Line Symbols is on in the Primary Notebook (PEN-389): Symbols shows only then. */
+    symbols: Boolean = true,
 ): List<SettingsGroup> {
     // Each page's summary and route, by its id in core's registry (SettingsCore); a page with
     // none here (Privacy while it is off) is left out.
@@ -208,7 +209,7 @@ internal fun settingsGroups(
         put("appearance", "$themeName · ${modeLabel(settings.mode)}" to SettingsRoutes.APPEARANCE)
         put("home", displaySummary(settings) to SettingsRoutes.DISPLAY)
         put("note", noteSummary(settings.fullWidth) to SettingsRoutes.NOTE)
-        put("symbols", symbolsSummary(settings) to SettingsRoutes.SYMBOLS)
+        if (symbols) put("symbols", symbolsSummary(settings) to SettingsRoutes.SYMBOLS)
         put("daily", daily.timeZone to SettingsRoutes.DAILY)
         put("templates", "Each notebook’s Templates folder" to SettingsRoutes.TEMPLATES)
         put("capture", destinationLabel(settings.captureDestination) to SettingsRoutes.CAPTURE)
@@ -267,6 +268,10 @@ internal fun SettingsHomeRoute(host: SettingsHost, onBack: () -> Unit) {
     val accounts by device.githubToken.liveAccounts.collectAsStateWithLifecycle()
     val github = FeedbackRoutes.tokenSummary(accounts.map { it.login })
     val privacy = rememberPrivacySummary(device)
+    val symbols by remember(device) { device.appFeatureOn(app.penmoss.engine.settings.PluginFeatures.LINE_SYMBOLS) }
+        .collectAsStateWithLifecycle(false)
+    val homepage by remember(device) { device.appFeatureOn(app.penmoss.engine.settings.PluginFeatures.HOMEPAGE) }
+        .collectAsStateWithLifecycle(false)
     SettingsHome(
         settingsGroups(
             state.settings,
@@ -277,11 +282,20 @@ internal fun SettingsHomeRoute(host: SettingsHost, onBack: () -> Unit) {
             github = github,
             privacy = privacy,
             ai = app.penmoss.ui.settings.aiSummary(state.settings.values, device.aiDescriptions.ready),
+            symbols = symbols,
         ),
         onOpen = { route -> host.nav.open(route) },
         onBack = onBack,
         refusal = daily?.refused?.let(::refusalText),
         onDismissRefusal = { primary?.dismissSettingsRefusal() },
+        // Search finds a built-in plugin's settings only while it's on (PEN-389).
+        index = remember(symbols, homepage) {
+            val on = setOfNotNull(
+                app.penmoss.engine.settings.PluginFeatures.LINE_SYMBOLS.takeIf { symbols },
+                app.penmoss.engine.settings.PluginFeatures.HOMEPAGE.takeIf { homepage },
+            )
+            settingsIndexFor({ it in on })
+        },
     )
 }
 
@@ -364,9 +378,6 @@ internal fun AppearanceRoute(graph: DeviceGraph, onEditTheme: (String) -> Unit, 
         // The note in the preview is the editor page itself, as the theme editor's (A418).
         notePreview = { modifier -> ThemePreview(resolved.theme, variant, modifier) },
         homeShortcuts = HomeShortcuts.of(settings),
-        // This phone's own (A1626): Home's heading a joke, or as it was.
-        dadJokes = DadJokes.on(settings),
-        onDadJokes = { graph.changeSetting(DadJokes.KEY, JsonPrimitive(it)) },
     )
 }
 

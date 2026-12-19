@@ -68,6 +68,8 @@ object CommandRoutes {
 
     /** Properties (PEN-377): every property, its type and notes; rename, retype or delete one. */
     const val PROPERTIES = "properties"
+    /** Tasks across notes (PEN-214): open and completed checklist items. */
+    const val TASKS = "tasks"
 }
 
 /**
@@ -122,6 +124,7 @@ fun RootCommands(actions: RootActions, inbox: DeepLinkInbox) {
     RegisterCommand("app.templates") { actions.open(CommandRoutes.TEMPLATES) }
     RegisterCommand("note.newFromTemplate") { actions.newFromTemplate() }
     RegisterCommand("note.random") { actions.randomNote() }
+    RegisterCommand("app.tasks") { actions.open(CommandRoutes.TASKS) }
 
     val launched by inbox.action.collectAsStateWithLifecycle()
     LaunchedEffect(launched) {

@@ -11,6 +11,8 @@ import {
   EXTRACT_EVENT,
   attachNoteUsage,
   createCollabEditor,
+  footnoteIndexOf,
+  goToFootnoteAt,
   noteExtensions,
   openLightboxNow,
   revealPosition,
@@ -46,6 +48,8 @@ import { NoteComments, PHONE_AUTHOR } from './comments';
 import type { CommentToEditor } from './comments-protocol';
 import {
   BRIDGE_VERSION,
+  MAX_FOOTNOTE_TEXT,
+  MAX_REPORTED_FOOTNOTES,
   MAX_REPORTED_LINKS,
   type Compacted,
   type FromEditor,
@@ -216,7 +220,30 @@ export abstract class HostNotes extends HostEditing {
       ai: readAiSetting(doc),
       descriptionAsks: descriptionAsks(doc),
       properties: readProperties(doc).map(infoProperty),
+      footnotes: this.footnoteEntries(editor).map((entry) => ({
+        number: entry.number,
+        label: entry.label,
+        text: entry.text === null ? null : entry.text.slice(0, MAX_FOOTNOTE_TEXT),
+      })),
     };
+  }
+
+  /** The note's footnotes as its editor numbers them (PEN-362): none until it shows. */
+  private footnoteEntries(editor: Editor | null) {
+    if (!editor || editor.isDestroyed) return [];
+    return (footnoteIndexOf(editor.state)?.entries ?? []).slice(0, MAX_REPORTED_FOOTNOTES);
+  }
+
+  /**
+   * Goes to footnote `index` of the list `noteInfo` last reported (PEN-362): its definition, or
+   * its first reference when it has none. One the note no longer has leaves the caret alone.
+   */
+  protected showFootnote(noteId: string, index: number): void {
+    const editor = this.current?.noteId === noteId ? this.current.collab?.editor : null;
+    if (!editor || editor.isDestroyed) return;
+    const entry = this.footnoteEntries(editor)[index];
+    const target = entry ? (entry.definition ?? entry.references[0] ?? null) : null;
+    if (target !== null) goToFootnoteAt(editor.view, target);
   }
 
   close(): void {

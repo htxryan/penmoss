@@ -47,7 +47,12 @@ import {
 } from './protocol-basics';
 import { type PropertySetType, type ToEditor } from './to-editor';
 import { PROPERTY_LIMITS, PROPERTY_TYPES } from '@penmoss/core/properties';
-import { CONTENT_STATES, type ContentState, MAX_HEADING_CHARS } from './from-editor';
+import {
+  CONTENT_STATES,
+  type ContentState,
+  MAX_HEADING_CHARS,
+  MAX_REPORTED_FOOTNOTES,
+} from './from-editor';
 
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 export const NOTE_ID = /^[A-Za-z0-9_-]{1,80}$/;
@@ -529,6 +534,12 @@ export function parseToEditor(raw: string): ToEditor | null {
       const heading = value['heading'];
       if (!isString(heading) || !heading.trim() || heading.length > MAX_HEADING_CHARS) return null;
       return { v: 1, type: 'showHeading', noteId, heading };
+    }
+    case 'showFootnote': {
+      const index = value['index'];
+      if (typeof index !== 'number' || !Number.isInteger(index)) return null;
+      if (index < 0 || index >= MAX_REPORTED_FOOTNOTES) return null;
+      return { v: 1, type: 'showFootnote', noteId, index };
     }
     case 'symbol': {
       const index = value['index'];

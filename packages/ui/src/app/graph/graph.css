@@ -277,6 +277,12 @@
   height: 0.8rem;
 }
 
+/* Where the hovered note is drawn, for the hover preview to sit beside (PEN-369). */
+.pm-graph-preview-anchor {
+  position: absolute;
+  pointer-events: none;
+}
+
 /* Display and Forces (PEN-379): two sections of sliders side by side, each a label and its slider. */
 .pm-graph-tuning {
   display: flex;

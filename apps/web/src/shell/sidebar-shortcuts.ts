@@ -27,6 +27,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
     icon: 'properties',
     testId: 'open-properties',
   },
+  // Tasks across notes (PEN-214).
+  { item: 'tasks', command: 'app.tasks', label: 'Tasks', icon: 'checklist', testId: 'open-tasks' },
   { item: 'today', command: 'journal.today', label: 'Today', icon: 'today' },
   { item: 'thisWeek', command: 'journal.thisWeek', label: 'This Week', icon: 'week' },
   { item: 'graph', command: 'app.graph', label: 'Graph', icon: 'graph', testId: 'open-graph' },

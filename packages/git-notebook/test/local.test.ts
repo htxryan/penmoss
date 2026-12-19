@@ -609,7 +609,8 @@ describe('the local MCP server', () => {
     // Keys: list_key_conflicts, set_note_key, set_folder_keys, migrate_folder_keys.
     // PEN-377: list_properties, rename_property, delete_property.
     // PEN-363: list_templates. PEN-373: merge_notes, random_note.
-    expect(localTools().length).toBe(57);
+    // PEN-214: list_tasks, toggle_task.
+    expect(localTools().length).toBe(59);
     expect((await rpc('nope/nope')).error!.code).toBe(-32601);
     for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
       const reply = await rpc('tools/call', { name, arguments: {} });

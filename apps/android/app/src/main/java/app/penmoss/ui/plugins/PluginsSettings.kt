@@ -83,7 +83,8 @@ internal fun PluginsSettingsRoute(host: SettingsHost, onBack: () -> Unit) {
                 )
             }
             for (graph in shown) {
-                NotebookPlugins(graph, host.device, named = several, every = every, watched = graph !== host.notebook) {
+                // The app's own features (Dad Jokes, Homepage) are the Primary Notebook's alone (PEN-389).
+                NotebookPlugins(graph, host.device, named = several, every = every, watched = graph !== host.notebook, primary = graph === primary) {
                     said = it
                     hub?.pluginsChanged()
                 }
@@ -95,7 +96,15 @@ internal fun PluginsSettingsRoute(host: SettingsHost, onBack: () -> Unit) {
 }
 
 @Composable
-private fun NotebookPlugins(graph: NotebookGraph, device: app.penmoss.DeviceGraph, named: Boolean, every: Boolean, watched: Boolean, say: (Said) -> Unit) {
+private fun NotebookPlugins(
+    graph: NotebookGraph,
+    device: app.penmoss.DeviceGraph,
+    named: Boolean,
+    every: Boolean,
+    watched: Boolean,
+    primary: Boolean,
+    say: (Said) -> Unit,
+) {
     DisposableEffect(graph, watched) {
         // Another notebook's engine page stays open while its plugins show (as rememberPrimary).
         val release = if (watched) graph.sync.watch() else null
@@ -140,7 +149,9 @@ private fun NotebookPlugins(graph: NotebookGraph, device: app.penmoss.DeviceGrap
         summary == null && state.problem != null -> Help("Couldn’t read its plugins: ${state.problem!!.trimEnd('.')}.")
         summary == null -> Help("Reading its plugins…")
         else -> {
-            for (plugin in summary.plugins) {
+            // Not one whose features the phone hasn't (Hover Previews, Saved Workspaces), and the
+            // app's own (Dad Jokes, Homepage) only under the Primary Notebook (PEN-389).
+            for (plugin in summary.plugins.filter { !it.notOnAndroid && (primary || !it.appWide) }) {
                 PluginRow(
                     plugin,
                     // Put away by itself once the notebook has it, from here or another device.

@@ -56,7 +56,16 @@ data class GitNotebookEntry(
     /** This notebook's own commit name and email (#170 F6), over Commits from this phone's. */
     val authorName: String? = null,
     val authorEmail: String? = null,
-)
+    /**
+     * The GitHub account its token belongs to (PEN-399): with no own identity, commits go as its
+     * no-reply address, over Commits from this phone's.
+     */
+    val githubId: Long? = null,
+    val githubLogin: String? = null,
+    val githubName: String? = null,
+) {
+    val github: GitHubAccount? get() = GitHubAccount.of(githubId, githubLogin, githubName)
+}
 
 @Serializable
 private data class Registry(
@@ -110,6 +119,8 @@ data class GitNotebookView(
     val signCommits: Boolean = false,
     /** This notebook's own commit identity (#170 F6), or null for Commits from this phone's. */
     val author: GitIdentity? = null,
+    /** Who it commits as without its own (PEN-399): its GitHub account's no-reply address, once known. */
+    val github: GitIdentity? = null,
 )
 
 /** A note a sync would delete for good, as Settings lists it before confirming again (A855). */
@@ -200,6 +211,11 @@ class GitNotebooks(
     private val maxStoreBytes: Long = 20L * 1024 * 1024,
     /** This phone's commit-signing key (#172, A921); null where none can be kept. */
     private val signingKeys: CommitKeyStore? = null,
+    /**
+     * The GitHub account a notebook's remote and token push as (`GET /user`, PEN-399): null for
+     * another host or without a token. Absent, none is asked.
+     */
+    private val githubAccount: (suspend (remote: String, token: String?) -> GitHubAccount?)? = null,
 ) {
     private val registryFile = File(dir, "git-notebooks.json")
     private val secretsFile = File(dir, "git-secrets.json")
@@ -341,6 +357,7 @@ class GitNotebooks(
         signCommits = entry.signCommits,
         author = entry.authorEmail?.let { GitIdentity(entry.authorName ?: identity().name, it) },
         hasToken = hasToken,
+        github = entry.github?.identity,
     )
 
     /** Before any call that can reach the host: a remote with a credential in it is refused. */
@@ -551,11 +568,63 @@ class GitNotebooks(
         return view(next, "token:$localId" in readSecrets())
     }
 
-    /** Who commits a notebook's next commit (#170 F3, F6): its own identity, or the phone's now. */
+    /**
+     * Who commits a notebook's next commit (#170 F3, F6): its own identity, else its GitHub
+     * account's no-reply address (PEN-399), else the phone's now.
+     */
     private fun authorOf(localId: String): GitIdentity {
-        val entry = entry(localId)
-        val email = entry?.authorEmail ?: return identity()
+        val entry = entry(localId) ?: return identity()
+        val email = entry.authorEmail ?: return entry.github?.identity ?: identity()
         return GitIdentity(entry.authorName ?: identity().name, email)
+    }
+
+    /** When each notebook's GitHub account was last asked for and not learned. */
+    private val accountMisses = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /**
+     * The GitHub account a notebook on github.com pushes as (PEN-399): kept in its entry, else
+     * learned with its token and kept; null for another host, without a token, or while GitHub
+     * does not say (asked again after ten minutes, or at once when [force]).
+     */
+    private suspend fun githubOf(localId: String, force: Boolean = false): GitHubAccount? {
+        val entry = entry(localId) ?: return null
+        entry.github?.let { return it }
+        val learn = githubAccount ?: return null
+        val missed = accountMisses[localId]
+        if (!force && missed != null && now() - missed < ACCOUNT_RETRY_MS) return null
+        val account = runCatching { learn(entry.remote, token(entry)) }.getOrNull()
+        if (account == null) {
+            accountMisses[localId] = now()
+            return null
+        }
+        accountMisses.remove(localId)
+        change { registry ->
+            registry.copy(notebooks = registry.notebooks.map {
+                if (it.localId == localId) it.copy(githubId = account.id, githubLogin = account.login, githubName = account.name) else it
+            })
+        }
+        changed()
+        return account
+    }
+
+    /**
+     * GitHub refused a push as GH007 (PEN-399): with the account known, the notebook commits as
+     * its no-reply address from now on (its own name kept), and true answers the push as rejected,
+     * so the engine builds the commit again and pushes it in the same sync.
+     */
+    private suspend fun privateEmailRefused(entry: GitNotebookEntry, error: GitException): Boolean {
+        if (!GitHubAccount.isPrivateEmailRefusal(error.hostMessage ?: error.message)) return false
+        val before = entry(entry.localId) ?: return false
+        val used = authorOf(entry.localId)
+        if (GitHubAccount.isNoReply(used.email)) return false
+        val account = githubOf(entry.localId, force = true) ?: return false
+        if (before.authorEmail != null) {
+            change { registry ->
+                registry.copy(notebooks = registry.notebooks.map { if (it.localId == entry.localId) it.copy(authorEmail = account.noReplyEmail) else it })
+            }
+            changed()
+        }
+        return true
     }
 
     /** The public half of this phone's signing key, for GitHub's signing keys; null when none was made. */
@@ -834,6 +903,8 @@ class GitNotebooks(
         }
 
     private suspend fun commit(entry: GitNotebookEntry, transport: JGitTransport, args: JsonArray, call: GitCall): JsonElement {
+        // The GitHub account's no-reply address, learned before the commit asks who made it (PEN-399).
+        if (entry(entry.localId)?.authorEmail == null) githubOf(entry.localId)
         val head = args.getOrNull(0)?.takeUnless { it is JsonNull }?.let(::sha)
         val raw = args.getOrNull(1) as? JsonArray ?: throw GitException(GitErrorCode.GIT, "Not a list of changes.")
         val changes = linkedMapOf<String, ByteArray?>()
@@ -897,7 +968,12 @@ class GitNotebooks(
     }
 
     private suspend fun push(entry: GitNotebookEntry, transport: JGitTransport, commit: String): JsonElement {
-        val outcome = transport.push(commit)
+        val outcome = try {
+            transport.push(commit)
+        } catch (error: GitException) {
+            if (runCatching { privateEmailRefused(entry, error) }.getOrDefault(false)) return JsonPrimitive(PushOutcome.REJECTED.wire)
+            throw error
+        }
         val landed = commitPurges[commit]
         if (outcome == PushOutcome.PUSHED && landed != null) {
             // Those purges are on the branch: their confirmations are spent.
@@ -932,6 +1008,8 @@ class GitNotebooks(
     companion object {
         /** A Delete for good confirmed here counts this long for a first commit to carry it (A855). */
         const val PURGE_TTL_MS = 10 * 60_000L
+        /** How long a GitHub account that could not be learned waits before it is asked again (PEN-399). */
+        const val ACCOUNT_RETRY_MS = 10 * 60_000L
         const val MAX_PURGES = 1000
         const val MAX_NAME = 80
 

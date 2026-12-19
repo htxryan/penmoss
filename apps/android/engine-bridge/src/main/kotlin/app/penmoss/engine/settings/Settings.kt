@@ -53,6 +53,8 @@ object SettingKeys {
     /** Whether New Base opens the guided steps (PEN-274): on unless `false`. */
     const val GUIDED_NEW_BASE = "bases.guided"
 
+    /** A notebook's configured Relay URL origin (`https://app.penmoss.app`, PEN-354). */
+    const val RELAY_URL = "relay.url"
     /** Quick Access's bookmarks (PEN-370): checked with [Bookmarks]. */
     const val BOOKMARKS = app.penmoss.engine.search.SearchNavCore.BOOKMARKS_SETTING
 
@@ -79,12 +81,15 @@ object DisplayKeys {
 
     /** The Properties screen beside it (PEN-377). */
     const val PROPERTIES = "sidebar.properties"
+
+    /** Tasks across notes (PEN-214). */
+    const val TASKS = "sidebar.tasks"
     const val TODAY = "sidebar.today"
     const val THIS_WEEK = "sidebar.thisWeek"
     const val GRAPH = "sidebar.graph"
     const val COMMANDS = "sidebar.commands"
 
-    val ALL = listOf(TAGS, PROPERTIES, TODAY, THIS_WEEK, GRAPH, COMMANDS)
+    val ALL = listOf(TAGS, PROPERTIES, TASKS, TODAY, THIS_WEEK, GRAPH, COMMANDS)
 
     /** The phone's own shortcuts on Home's row (A1613), core's `PHONE_SHORTCUT_SETTING_KEYS`. */
     const val JOURNAL = "sidebar.journal"
@@ -227,6 +232,10 @@ data class Settings(val values: JsonObject = JsonObject(emptyMap())) {
     /** Whether New Base opens the guided steps (PEN-274): on unless `false`, as core's `guidedNewBaseOf`. */
     val guidedNewBase: Boolean
         get() = (values[SettingKeys.GUIDED_NEW_BASE] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull != false
+
+    /** The notebook's configured Relay URL origin (`https://app.penmoss.app`), or null (PEN-354). */
+    val relayUrl: String?
+        get() = app.penmoss.engine.notes.DeepLinks.normalizeRelayUrl(values[SettingKeys.RELAY_URL]?.stringOrNull)
 
     /** Whether the Display shortcut [key] shows (A576): only `false` hides one, as core's `sidebarShows`. */
     fun shows(key: String): Boolean {

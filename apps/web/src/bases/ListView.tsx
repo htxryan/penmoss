@@ -22,6 +22,7 @@ import {
 import { isChoiceType, type PropertySchema } from '@penmoss/core/properties';
 import { OptionChip } from '../notes/OptionPicker';
 import { linkHandler, notePath } from '../router';
+import { KeyChip } from '../notes/KeyChip';
 
 type QueryRow = QueryResult['rows'][number];
 
@@ -69,9 +70,7 @@ export function ListView({
     const line =
       first === 'file.name' || first === 'file.basename' ? (
         <>
-          {row.file.key && !rest.includes('file.key') ? (
-            <span className="pm-key-chip">{row.file.key}</span>
-          ) : null}
+          {row.file.key && !rest.includes('file.key') ? <KeyChip text={row.file.key} /> : null}
           <span data-user-text="">{title}</span>
         </>
       ) : (

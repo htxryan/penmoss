@@ -354,6 +354,15 @@
       }
     },
     {
+      "id": "note.footnotesPanel",
+      "title": "Show or Hide the Note’s Footnotes",
+      "area": "Navigation",
+      "scope": "global",
+      "android": {
+        "elsewhere": "The note panel's Footnotes tab (PEN-362)"
+      }
+    },
+    {
       "id": "note.comments",
       "title": "Show or Hide Comments",
       "area": "Note",
@@ -408,12 +417,30 @@
       }
     },
     {
+      "id": "app.tasks",
+      "title": "Tasks",
+      "area": "Navigation",
+      "scope": "global",
+      "android": {
+        "search": true
+      }
+    },
+    {
       "id": "note.openInNewWindow",
       "title": "Open in New Window",
       "area": "Note",
       "scope": "global",
       "android": {
         "na": "A phone shows one screen at a time (PL7): Android's split screen and Recents already put Penmoss beside another app, and a note opened from a link opens on its own screen with Back (T45, D37)."
+      }
+    },
+    {
+      "id": "note.openInBrowser",
+      "title": "Open in Browser",
+      "area": "Note",
+      "scope": "global",
+      "android": {
+        "elsewhere": "A note's, base's or page's ⋮ menu: Open in Browser when the notebook has a Relay URL configured (PEN-354)"
       }
     },
     {
@@ -1245,6 +1272,24 @@
       }
     },
     {
+      "id": "editor.hiddenComment",
+      "title": "Toggle Hidden Comment",
+      "area": "Editor",
+      "scope": "editor",
+      "android": {
+        "elsewhere": "The selection menu's Hidden Comment, or typing %% in the note (PEN-366)"
+      }
+    },
+    {
+      "id": "editor.footnote",
+      "title": "Insert Footnote",
+      "area": "Insert",
+      "scope": "editor",
+      "android": {
+        "elsewhere": "A note's slash menu's Footnote, or typing [^ in the note (PEN-362)"
+      }
+    },
+    {
       "id": "editor.undo",
       "title": "Undo",
       "area": "Editor",
@@ -1778,6 +1823,24 @@
     {
       "id": "editor.insert.inlineMath",
       "title": "Insert: Inline Math",
+      "area": "Insert",
+      "scope": "editor",
+      "android": {
+        "elsewhere": "A note's slash menu (ED3)"
+      }
+    },
+    {
+      "id": "editor.insert.footnote",
+      "title": "Insert: Footnote",
+      "area": "Insert",
+      "scope": "editor",
+      "android": {
+        "elsewhere": "A note's slash menu (ED3)"
+      }
+    },
+    {
+      "id": "editor.insert.hiddenComment",
+      "title": "Insert: Hidden Comment",
       "area": "Insert",
       "scope": "editor",
       "android": {

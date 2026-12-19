@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { aliasHit, aliasesOf, aliasSnippet } from '../src/aliases';
-import { extractAttachments, extractTasks } from '../src/links';
+import { extractAttachments } from '../src/links';
+import { extractTasks } from '../src/tasks';
 
 describe('aliasesOf', () => {
   it('reads a list or one text, trimmed and each once', () => {
@@ -75,9 +76,9 @@ describe('extractTasks', () => {
         },
       ],
     };
-    expect(extractTasks(doc)).toEqual([
-      { text: 'Buy seeds', done: false },
-      { text: 'Pick a shop', done: true },
+    expect(extractTasks(doc).map(({ text, checked }) => ({ text, checked }))).toEqual([
+      { text: 'Buy seeds', checked: false },
+      { text: 'Pick a shop', checked: true },
     ]);
   });
 });

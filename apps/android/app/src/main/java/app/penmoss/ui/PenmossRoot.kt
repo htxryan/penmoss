@@ -50,6 +50,7 @@ import app.penmoss.ui.search.searchRoutes
 import app.penmoss.ui.settings.feedbackRoutes
 import app.penmoss.ui.settings.settingsRoutes
 import app.penmoss.ui.tags.tagRoutes
+import app.penmoss.ui.tasks.taskRoutes
 import app.penmoss.ui.trash.trashRoutes
 
 /** The note in front, when a note's screen is: feedback's context describes it (T49). */
@@ -74,9 +75,11 @@ fun PenmossRoot(graph: NotebookGraph, deepLinks: DeepLinkInbox = DeepLinkInbox()
         // New Base's menu items end in "…" while Guided New Base asks first (PEN-274).
         val settings by graph.device.settings.collectAsStateWithLifecycle()
         val conflictingKeys by remember(graph) { graph.database.notes().observeConflictingKeys() }.collectAsStateWithLifecycle(emptyList())
+        val keysOn = app.penmoss.ui.plugins.rememberFeatureOn(graph, app.penmoss.engine.settings.PluginFeatures.NOTE_KEYS)
         CompositionLocalProvider(
             LocalNoteSelection provides selection,
-            app.penmoss.ui.common.LocalKeyConflicts provides conflictingKeys.toSet(),
+            app.penmoss.ui.common.LocalNoteKeys provides keysOn,
+            app.penmoss.ui.common.LocalKeyConflicts provides if (keysOn) conflictingKeys.toSet() else emptySet(),
             app.penmoss.ui.bases.LocalGuidedNewBase provides settings.settings.guidedNewBase,
         ) {
             // Icons on notes, folders and tags while the Icons plugin is on (PEN-371).
@@ -99,8 +102,13 @@ private fun Screens(graph: NotebookGraph, deepLinks: DeepLinkInbox) {
     val linked by deepLinks.note.collectAsStateWithLifecycle()
     LaunchedEffect(linked) {
         val id = linked ?: return@LaunchedEffect
+        val fragment = deepLinks.fragmentOf(id)
         val front = nav.currentBackStackEntry
-        if (!(front?.destination?.route == NOTE_ROUTE && front.arguments?.getString("id") == id)) nav.navigate("note/$id")
+        if (fragment != null) {
+            root.openNoteAt(id, fragment)
+        } else if (!(front?.destination?.route == NOTE_ROUTE && front.arguments?.getString("id") == id)) {
+            nav.navigate("note/$id")
+        }
         deepLinks.opened(id)
     }
     RootNotices(root)
@@ -156,6 +164,7 @@ private fun Screens(graph: NotebookGraph, deepLinks: DeepLinkInbox) {
                 searchRoutes(root, targets)
                 tagRoutes(root)
                 propertyRoutes(root)
+                taskRoutes(root)
                 trashRoutes(root)
                 noteRoutes(root)
                 graphRoutes(root)

@@ -46,6 +46,7 @@ import {
 } from '../router';
 import { SettingsCommands } from '../pages/SettingsCommands';
 import { ItemIconPicker } from '../plugins/ItemIcons';
+import { FeatureCommands } from '../plugins/FeatureCommands';
 import { PluginActionCommands } from '../plugins/PluginActionCommands';
 import { SearchOverlay } from '../search/SearchOverlay';
 import { tagSearch, type TagSearch } from '../search/show-tag';
@@ -353,6 +354,10 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
     if (overlay) close(false);
     navigate('/properties');
   });
+  useCommand('app.tasks', () => {
+    if (overlay) close(false);
+    navigate('/tasks');
+  });
   useGitNotebookCommands(currentNoteId, (text, ok) => setMoved({ text, ok }));
   useCommand('theme.switch', () => {
     if (overlay?.kind === 'themes') close();
@@ -519,6 +524,7 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
     <>
       <SettingsCommands open={openSection} />
       <PluginActionCommands />
+      <FeatureCommands />
       <ItemIconPicker />
       <TrashedToast />
       <FeedbackToasts />

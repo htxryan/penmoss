@@ -1,3 +1,4 @@
+import { budget } from '../../../../scripts/budget.mjs';
 import { expect, GitHost, macContext, PREVIEW, test, type Page } from './fixtures';
 import { LINE_END } from './keys';
 import { noteAction } from './note-menu';
@@ -49,10 +50,11 @@ function quantile(samples: readonly number[], q: number): number {
 
 const round = (ms: number) => Math.round(ms * 100) / 100;
 
+/** A measurement's detail, beside the budget it feeds (scripts/budget.mjs reports the number). */
 function report(name: string, value: unknown): void {
   const description = JSON.stringify(value);
-  test.info().annotations.push({ type: `[budget] ${name}`, description });
-  console.log(`[budget] ${name} ${description}`);
+  test.info().annotations.push({ type: `[measured] ${name}`, description });
+  console.log(`[measured] ${name} ${description}`);
 }
 
 // A realistic 10,000-word note in markdown: sections with headings, paragraphs with some
@@ -484,11 +486,9 @@ test.describe('performance budgets with a 10,000-word note', () => {
       runs.map((run) => run.p95),
       0.5,
     );
-    report('typing', { medianP95: round(p95), budget: TYPING_BUDGET_MS });
-
     // Everything typed landed in the note, once.
     await expect(body(page)).toContainText('harbor lights came on');
-    expect(p95).toBeLessThan(TYPING_BUDGET_MS);
+    budget('web: typing in a 10,000-word note, p95 (median of runs)', p95, TYPING_BUDGET_MS);
     expect(errors).toEqual([]);
   });
 
@@ -519,8 +519,8 @@ test.describe('performance budgets with a 10,000-word note', () => {
     }
     report('switch back to the long note', summary(toLong));
     report('switch back to the short note', summary(toShort));
-    expect(quantile(toLong, 0.5)).toBeLessThan(SWITCH_BUDGET_MS);
-    expect(quantile(toShort, 0.5)).toBeLessThan(SWITCH_BUDGET_MS);
+    budget('web: switch back to the long note, median', quantile(toLong, 0.5), SWITCH_BUDGET_MS);
+    budget('web: switch back to the short note, median', quantile(toShort, 0.5), SWITCH_BUDGET_MS);
     expect(errors).toEqual([]);
   });
 
@@ -541,7 +541,11 @@ test.describe('performance budgets with a 10,000-word note', () => {
     const toLong: number[] = [];
     for (let i = 0; i < SAMPLES; i++) toLong.push(await cycle());
     report('open the long note from the local replica', summary(toLong));
-    expect(quantile(toLong, 0.5)).toBeLessThan(SWITCH_BUDGET_MS);
+    budget(
+      'web: open the long note from the local replica, median',
+      quantile(toLong, 0.5),
+      SWITCH_BUDGET_MS,
+    );
     expect(errors).toEqual([]);
   });
 });

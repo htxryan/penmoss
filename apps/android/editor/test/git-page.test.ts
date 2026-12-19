@@ -1240,6 +1240,15 @@ describe('plugins and their items (PEN-296)', () => {
       ['app.penmoss.tables', 'off'],
       ['app.penmoss.outliner', 'off'],
       ['app.penmoss.templater', 'off'],
+      ['app.penmoss.mermaid', 'off'],
+      ['app.penmoss.token-count', 'off'],
+      ['app.penmoss.line-symbols', 'off'],
+      ['app.penmoss.dad-jokes', 'off'],
+      ['app.penmoss.hover-previews', 'off'],
+      ['app.penmoss.workspaces', 'off'],
+      ['app.penmoss.homepage', 'off'],
+      ['app.penmoss.footnotes-tab', 'off'],
+      ['app.penmoss.note-keys', 'off'],
       ['com.example.timeline', 'off'],
     ]);
     expect(off.broken.map((b) => b.folder)).toEqual(['odd']);
@@ -1342,6 +1351,15 @@ describe('plugins and their items (PEN-296)', () => {
       'app.penmoss.tables',
       'app.penmoss.outliner',
       'app.penmoss.templater',
+      'app.penmoss.mermaid',
+      'app.penmoss.token-count',
+      'app.penmoss.line-symbols',
+      'app.penmoss.dad-jokes',
+      'app.penmoss.hover-previews',
+      'app.penmoss.workspaces',
+      'app.penmoss.homepage',
+      'app.penmoss.footnotes-tab',
+      'app.penmoss.note-keys',
     ]);
     const message = remote.commits.get(remote.branches.get('main')!)!.message;
     expect(message).toMatch(/^Penmoss: remove plugin timeline \[skip ci\]/);

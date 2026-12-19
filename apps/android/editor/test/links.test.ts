@@ -9,6 +9,7 @@
 import { NOTE_ROOT } from '@penmoss/model/replica';
 import { initNote } from '@penmoss/model/note';
 import { createYjs14Replica, type Yjs14Replica } from '@penmoss/model/yjs14';
+import type { Editor } from '@tiptap/core';
 import * as Y from '@y/y';
 import { toBase64 } from 'lib0/buffer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -434,6 +435,7 @@ describe('the Info sheet’s details (T40 P7, NT23, A473, A475)', () => {
       ai: 'inherit',
       descriptionAsks: false,
       properties: [],
+      footnotes: [],
     });
   });
 
@@ -454,6 +456,53 @@ describe('the Info sheet’s details (T40 P7, NT23, A473, A475)', () => {
     host.handle({ v: 1, type: 'answerDescription', noteId: NOTE, answer: 'keep' });
     vi.advanceTimersByTime(INFO_EVERY_MS);
     expect(of(sent, 'noteInfo').at(-1)).toMatchObject({ ai: 'off', descriptionAsks: false });
+    vi.useRealTimers();
+  });
+
+  it('reports the note’s footnotes, and goes to one the Footnotes tab names (PEN-362)', () => {
+    vi.useFakeTimers();
+    const { host, sent } = page();
+    openNote(host, noteOf(NOTE, 'Weekly review', []));
+    const editor = (host as unknown as { current: { collab: { editor: Editor } } }).current.collab
+      .editor;
+    editor.commands.insertContent([
+      {
+        type: 'paragraph',
+        content: [
+          { type: 'text', text: 'Sun' },
+          { type: 'footnoteReference', attrs: { label: '1' } },
+          { type: 'inlineFootnote', attrs: { markdown: 'Water daily' } },
+          { type: 'footnoteReference', attrs: { label: 'seed' } },
+        ],
+      },
+      {
+        type: 'footnoteDefinition',
+        attrs: { label: '1' },
+        content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Six hours.' }] }],
+      },
+      {
+        type: 'footnoteDefinition',
+        attrs: { label: 'spare' },
+        content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Unused.' }] }],
+      },
+    ]);
+    vi.advanceTimersByTime(INFO_EVERY_MS);
+    expect(of(sent, 'noteInfo').at(-1)!.footnotes).toEqual([
+      { number: 1, label: '1', text: 'Six hours.' },
+      { number: 2, label: null, text: 'Water daily' },
+      { number: 3, label: 'seed', text: null },
+      { number: null, label: 'spare', text: 'Unused.' },
+    ]);
+    // The first's definition; the third, with none, its reference.
+    editor.commands.setTextSelection(1);
+    host.handle({ v: 1, type: 'showFootnote', noteId: NOTE, index: 0 });
+    expect(editor.state.selection.$from.node(1).type.name).toBe('footnoteDefinition');
+    host.handle({ v: 1, type: 'showFootnote', noteId: NOTE, index: 2 });
+    expect(editor.state.doc.nodeAt(editor.state.selection.from)?.attrs['label']).toBe('seed');
+    // One the note no longer has leaves the caret where it is.
+    const before = editor.state.selection.from;
+    host.handle({ v: 1, type: 'showFootnote', noteId: NOTE, index: 9 });
+    expect(editor.state.selection.from).toBe(before);
     vi.useRealTimers();
   });
 

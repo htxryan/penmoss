@@ -27,11 +27,14 @@ import { OptionChip } from '../notes/OptionPicker';
 import { linkHandler, notePath } from '../router';
 import { Menu, MenuItem } from '../shell/Menu';
 import { useWindowMenu } from './model';
+import type { BaseSelection } from './selection';
+import { KeyChip } from '../notes/KeyChip';
 
 type QueryRow = QueryResult['rows'][number];
 
-/** The data a dragged card carries: its note's id. */
+/** The data a dragged card carries: its note's id, or JSON array of ids for multi-card drag. */
 const CARD = 'application/x-penmoss-card';
+const CARD_MULTI = 'application/x-penmoss-cards';
 
 export function BoardView({
   base,
@@ -41,9 +44,11 @@ export function BoardView({
   schema,
   titleOf,
   onMove,
+  onMoveMany,
   onNewNote,
   onOpenInTab,
   onChooseLanes,
+  selection,
 }: {
   readonly base: BaseDefinition;
   readonly view: BaseView;
@@ -53,12 +58,15 @@ export function BoardView({
   readonly titleOf: (id: string) => string;
   /** A card moved to another lane. */
   readonly onMove: (fileId: string, lane: Lane) => void;
+  /** Multiple selected cards dragged together to another lane (PEN-352). */
+  readonly onMoveMany?: (fileIds: readonly string[], lane: Lane) => void;
   readonly onNewNote: (lane: Lane) => void;
   readonly onOpenInTab: (fileId: string) => void;
   /** Opens View Settings…, where Lanes From is chosen. */
   readonly onChooseLanes: () => void;
+  readonly selection?: BaseSelection;
 }) {
-  const [dragging, setDragging] = useState<string | null>(null);
+  const [dragging, setDragging] = useState<readonly string[]>([]);
   const [over, setOver] = useState<number | null>(null);
   const by = view.groupBy?.property;
   if (!by) {
@@ -101,11 +109,36 @@ export function BoardView({
 
   const drop = (event: DragEvent, lane: Lane) => {
     event.preventDefault();
-    const id = event.dataTransfer.getData(CARD) || dragging;
-    setDragging(null);
+    const rawMulti = event.dataTransfer.getData(CARD_MULTI);
+    let ids: string[] = [];
+    if (rawMulti) {
+      try {
+        const parsed = JSON.parse(rawMulti) as unknown;
+        if (Array.isArray(parsed)) ids = parsed.filter((x): x is string => typeof x === 'string');
+      } catch {
+        // Fallback to single card below.
+      }
+    }
+    if (ids.length === 0) {
+      const single = event.dataTransfer.getData(CARD);
+      ids = single ? [single] : [...dragging];
+    }
+    setDragging([]);
     setOver(null);
-    if (id && !lane.rows.some((row) => row.file.id === id)) onMove(id, lane);
+    moveAll(ids, lane);
   };
+
+  /** Moves cards to a lane, skipping those already in it: one batch when there are several. */
+  const moveAll = (ids: readonly string[], lane: Lane) => {
+    const moving = ids.filter((id) => !lane.rows.some((row) => row.file.id === id));
+    if (moving.length === 0) return;
+    if (moving.length > 1 && onMoveMany) onMoveMany(moving, lane);
+    else for (const id of moving) onMove(id, lane);
+  };
+
+  /** A selected card carries the rest of the selection with it, by drag or by Move To. */
+  const batchOf = (id: string): readonly string[] =>
+    selection && selection.selected.has(id) && selection.ids.length > 1 ? selection.ids : [id];
 
   return (
     <div className="bx-body bx-boardbody" data-testid="base-board">
@@ -117,12 +150,12 @@ export function BoardView({
         {lanes.map((lane, index) => (
           <section
             key={lane.key === null ? '\0none' : `${index}:${laneName(lane)}`}
-            className={over === index && dragging ? 'bx-lane bx-over' : 'bx-lane'}
+            className={over === index && dragging.length > 0 ? 'bx-lane bx-over' : 'bx-lane'}
             aria-label={`${laneName(lane)}, ${lane.rows.length} ${lane.rows.length === 1 ? 'Note' : 'Notes'}`}
             data-testid="base-lane"
             data-lane={lane.key === null ? '' : lane.label}
             onDragOver={(event) => {
-              if (!dragging || kind === 'fixed') return;
+              if (dragging.length === 0 || kind === 'fixed') return;
               event.preventDefault();
               event.dataTransfer.dropEffect = 'move';
               if (over !== index) setOver(index);
@@ -154,20 +187,29 @@ export function BoardView({
                   properties={properties}
                   schema={schema}
                   base={base}
-                  dragging={dragging === row.file.id}
+                  dragging={dragging.includes(row.file.id)}
+                  selected={selection?.selected.has(row.file.id) ?? false}
+                  selecting={(selection?.ids.length ?? 0) > 0}
                   targets={kind === 'fixed' ? [] : lanes.filter((each) => each !== lane)}
                   laneTitle={laneTitle}
+                  onToggleSelect={
+                    selection ? (shift) => selection.toggle(row.file.id, shift) : undefined
+                  }
                   onDragStart={(event) => {
                     if (kind === 'fixed') return;
+                    const batch = [...batchOf(row.file.id)];
                     event.dataTransfer.setData(CARD, row.file.id);
+                    if (batch.length > 1) {
+                      event.dataTransfer.setData(CARD_MULTI, JSON.stringify(batch));
+                    }
                     event.dataTransfer.effectAllowed = 'move';
-                    setDragging(row.file.id);
+                    setDragging(batch);
                   }}
                   onDragEnd={() => {
-                    setDragging(null);
+                    setDragging([]);
                     setOver(null);
                   }}
-                  onMove={(target) => onMove(row.file.id, target)}
+                  onMove={(target) => moveAll(batchOf(row.file.id), target)}
                   onOpenInTab={() => onOpenInTab(row.file.id)}
                 />
               ))}
@@ -200,8 +242,11 @@ function BoardCard({
   schema,
   base,
   dragging,
+  selected,
+  selecting,
   targets,
   laneTitle,
+  onToggleSelect,
   onDragStart,
   onDragEnd,
   onMove,
@@ -214,8 +259,11 @@ function BoardCard({
   readonly schema: PropertySchema;
   readonly base: BaseDefinition;
   readonly dragging: boolean;
+  readonly selected: boolean;
+  readonly selecting: boolean;
   readonly targets: readonly Lane[];
   readonly laneTitle: (lane: Lane) => ReactNode;
+  readonly onToggleSelect?: ((shift: boolean) => void) | undefined;
   readonly onDragStart: (event: DragEvent) => void;
   readonly onDragEnd: () => void;
   readonly onMove: (lane: Lane) => void;
@@ -228,9 +276,33 @@ function BoardCard({
       draggable={targets.length > 0}
       data-testid="base-card"
       data-note={row.file.id}
+      data-selected={selected ? 'true' : undefined}
+      data-selecting={selecting ? 'true' : undefined}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
+      onClick={(event) => {
+        if (!onToggleSelect) return;
+        if (!(event.metaKey || event.ctrlKey || event.shiftKey)) return;
+        if ((event.target as HTMLElement).closest('a, button, input')) return;
+        event.preventDefault();
+        onToggleSelect(event.shiftKey);
+      }}
     >
+      {onToggleSelect ? (
+        <input
+          type="checkbox"
+          className="bx-card-sel"
+          aria-label={`Select ${title}`}
+          data-event="base.bulk.select"
+          data-testid="base-card-select"
+          checked={selected}
+          onClick={(event) => {
+            event.stopPropagation();
+            onToggleSelect(event.shiftKey);
+          }}
+          onChange={() => undefined}
+        />
+      ) : null}
       <a
         data-ui="item"
         className="bx-cardtitle"
@@ -238,9 +310,7 @@ function BoardCard({
         data-event="base.board.open"
         onClick={linkHandler(notePath(row.file.id))}
       >
-        {row.file.key && !fields.includes('file.key') ? (
-          <span className="pm-key-chip">{row.file.key}</span>
-        ) : null}
+        {row.file.key && !fields.includes('file.key') ? <KeyChip text={row.file.key} /> : null}
         <span data-user-text="">{title}</span>
       </a>
       <CardFields row={row} fields={fields} properties={properties} schema={schema} base={base} />

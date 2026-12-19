@@ -26,7 +26,14 @@ import java.text.NumberFormat
 import java.util.Locale
 
 /** The open note's counts (T41, A505; T40 P8, NT24), as the page last took them. */
-data class NoteCounts(val words: Int, val characters: Int, val minutes: Int, val selection: TextCounts?) {
+data class NoteCounts(
+    val words: Int,
+    val characters: Int,
+    val minutes: Int,
+    val selection: TextCounts?,
+    /** The plugins' note facts (Token Count's, PEN-389), each a row of Info. */
+    val fields: List<app.penmoss.engine.bridge.NoteFieldValue> = emptyList(),
+) {
     /** `1,204 words · 6,780 characters · 5 min read`, as the web's status bar reads. */
     val label: String
         get() = listOfNotNull(wordsLabel(words), charactersLabel(characters), readingLabel(minutes)).joinToString(" · ")
@@ -128,7 +135,7 @@ class NoteTools(
         if (message.noteId != noteId) return
         when (message) {
             is ParityFromEditor.Clipboard -> _clips.tryEmit(message)
-            is ParityFromEditor.Counts -> _counts.value = NoteCounts(message.words, message.characters, message.minutes, message.selection)
+            is ParityFromEditor.Counts -> _counts.value = NoteCounts(message.words, message.characters, message.minutes, message.selection, message.fields)
             is ParityFromEditor.Blocks -> _choices.value = BlockChoices(message.purpose, message.query, message.items)
             is ParityFromEditor.Folds -> {
                 held = message.folds

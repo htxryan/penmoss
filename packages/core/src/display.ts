@@ -12,6 +12,7 @@
 export const SIDEBAR_ITEMS = [
   'tags',
   'properties',
+  'tasks',
   'today',
   'thisWeek',
   'graph',

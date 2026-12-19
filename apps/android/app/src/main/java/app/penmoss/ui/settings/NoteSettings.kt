@@ -81,6 +81,8 @@ internal fun NoteSettingsRoute(graph: DeviceGraph, onBack: () -> Unit) {
     val context = LocalContext.current
     var launch by remember { mutableStateOf(LaunchPrefs.choice(context)) }
     var homepage by remember { mutableStateOf(LaunchPrefs.homepage(context)) }
+    // Launch's choices are the Homepage plugin's (PEN-389): without it, the last session.
+    val homepageOn = app.penmoss.ui.plugins.rememberAppFeatureOn(graph, app.penmoss.engine.settings.PluginFeatures.HOMEPAGE)
     // Its title as it changes, and whether it is still there to open (a rename, Trash).
     val homepageNote by produceState<HomepageTitle?>(null, homepage) {
         val home = homepage ?: run {
@@ -106,6 +108,7 @@ internal fun NoteSettingsRoute(graph: DeviceGraph, onBack: () -> Unit) {
         guidedNewBase = settings.guidedNewBase,
         onGuidedNewBase = { graph.changeSetting(SettingKeys.GUIDED_NEW_BASE, JsonPrimitive(it)) },
         onLaunch = launch,
+        launchShown = homepageOn,
         onOnLaunch = { choice ->
             LaunchPrefs.setChoice(context, choice)
             launch = choice
@@ -144,6 +147,8 @@ fun NoteSettingsScreen(
     onGuidedNewBase: (Boolean) -> Unit = {},
     /** On Launch (PEN-372), this phone's own. */
     onLaunch: OnLaunch = OnLaunch.RESTORE,
+    /** Whether Launch shows: the Homepage plugin is on in the Primary Notebook (PEN-389). */
+    launchShown: Boolean = true,
     onOnLaunch: (OnLaunch) -> Unit = {},
     /** The Homepage's title and whether it is there to open; null with none. */
     homepage: HomepageTitle? = null,
@@ -175,7 +180,7 @@ fun NoteSettingsScreen(
                 "width",
                 event = "settings.note.width",
             ) { onFullWidth(it == "full") }
-            LaunchGroup(onLaunch, onOnLaunch, homepage, onClearHomepage)
+            if (launchShown) LaunchGroup(onLaunch, onOnLaunch, homepage, onClearHomepage)
             GroupTitle("Under the Title", deviceOnly = LocalSettings.isLocal(UNDER_TITLE))
             Toggle(
                 "Description",

@@ -72,7 +72,12 @@ export class OpenNote {
         tagTimer = null;
         if (this.closed) return;
         notes.noteTagsChanged(id, noteTags(this.replica.doc));
-        notes.noteLinksChanged(id, this.replica.links(), this.replica.keyRefs());
+        notes.noteLinksChanged(
+          id,
+          this.replica.links(),
+          this.replica.keyRefs(),
+          this.replica.extras().tasks,
+        );
       };
       // Not now: opening a long note shows it first (T31); its tags follow a moment later.
       tagTimer = setTimeout(readTags, TAGS_DELAY_MS);

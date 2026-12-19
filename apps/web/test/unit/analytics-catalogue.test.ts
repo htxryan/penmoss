@@ -240,6 +240,7 @@ describe('the analytics catalogue knows every name the page records (PEN-137)', 
       { name: 'graph' },
       { name: 'trash' },
       { name: 'tags' },
+      { name: 'tasks' },
       ...SETTINGS_SECTIONS.map((section): Route => ({ name: 'settings', section })),
       { name: 'settings', section: 'git-notebooks', item: id },
       { name: 'settings', section: 'agents', item: id },
@@ -385,6 +386,7 @@ const NOT_ON_THE_MAC: Readonly<Record<string, string>> = {
   'quickAccess.inDrawer': 'whether Android’s drawer lists Quick Access notes; the Mac has none',
   'git.wifiOnly': 'Android’s Sync Only on Wi-Fi; a Mac syncs on any network',
   'pictures.fromWeb': 'Android’s Load Pictures from the Web; the Mac always loads them',
+  'home.dadJokes': 'retired for the Dad Jokes plugin (PEN-389), read once to keep jokes off',
 };
 
 describe('every catalogued setting has a recorder on the Mac (PEN-175 ac13)', () => {

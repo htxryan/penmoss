@@ -65,6 +65,9 @@ test('the Properties page lists, retypes, renames everywhere and deletes a prope
   await expect(row(page, 'status')).toContainText('Finished');
   await expect(row(page, 'rating').getByTestId('property-type')).toHaveValue('number');
   await page.screenshot({ path: test.info().outputPath('properties.png') });
+  // Its columns are its own, whichever style sheet loads last: a name keeps a wide column.
+  const name = (await row(page, 'status').locator('.props-name').boundingBox())!;
+  expect(name.width).toBeGreaterThanOrEqual(128);
 
   // Show Notes lists the notes that have it.
   await row(page, 'lent').getByTestId('property-notes').click();

@@ -1,6 +1,7 @@
 /**
- * `folder new`, `rm`, `rename`, `mv` and `sort`: changing folders (T42 item 11, A567; one group,
- * B9), attributed to the clone's writer, through the notebook's folder routes.
+ * `folder ls`, `new`, `rm`, `rename`, `mv` and `sort`: listing and changing folders (T42 item 11,
+ * A567; one group, B9, A1958), attributed to the clone's writer, through the notebook's folder
+ * routes.
  */
 import { ulid } from '@penmoss/core/ids';
 import type { LocalFolder } from '@penmoss/git-notebook/local';
@@ -43,6 +44,29 @@ async function changeable(context: Context, ref: string): Promise<string> {
 }
 
 const SORT_MODES = ['manual', 'alpha', 'modified'] as const;
+
+/** Every folder under `ref` (the top level when absent), each before its subfolders, in app order. */
+async function listFolders(context: Context): Promise<void> {
+  const [ref] = context.args(['folder'], 1);
+  const start = await listFolder(context, ref);
+  const out: Array<FolderListing['folders'][number]> = [];
+  const walk = async (folders: FolderListing['folders']) => {
+    for (const each of folders) {
+      out.push(each);
+      const inside = await context.read((notebook) =>
+        notebook.listFolder({ folderId: each.id }, 0),
+      );
+      await walk(inside.folders);
+    }
+  };
+  await walk(start.folders);
+  const where = start.folder ? start.folder.path : 'The top level';
+  context.emit({ folder: start.folder, folders: out }, () =>
+    out.length > 0
+      ? out.map((each) => `${each.id.padEnd(26)}  ${each.path}/`)
+      : `${where} has no folders.`,
+  );
+}
 
 async function makeFolder(context: Context): Promise<void> {
   const [path] = context.args(['path']);
@@ -157,8 +181,9 @@ async function moveFolder(context: Context): Promise<void> {
 export const folder: Command = group({
   name: 'folder',
   onNotebook: true,
-  summary: 'Make, delete, rename, move and sort folders',
+  summary: 'List, make, delete, rename, move and sort folders',
   usage: [
+    'folder ls [<folder>]',
     'folder new [-p] <path>',
     'folder rm <folder>',
     'folder rename <folder> <name>',
@@ -166,6 +191,7 @@ export const folder: Command = group({
     'folder sort <folder> <manual|alpha|modified>',
   ],
   description: [
+    'ls lists every folder by its path, each before its subfolders: all of them, or those inside a folder.',
     'new makes the folder at path, e.g. Projects/Garden: its parent must exist. With -p the missing folders along the path are made too, and a folder that is already there is fine. Names match ignoring case.',
     'rm deletes the folder and its subfolders. No note is deleted: their notes move up to the folder’s parent. The folder goes to the notebook’s Trash, where you can restore it with its subfolders and notes; for a clone added with --agent the change is also in the notebook’s Agent activity in the Mac and Android apps, with an Undo. Deleting a folder that is already gone is fine.',
     'rename renames it; its notes and subfolders stay in it. If someone renamed it since this command looked it up, nothing changes and it says so (exit 5). mv moves it, with everything in it, into another folder (/ for the top level); a folder cannot move into itself or one of its subfolders.',
@@ -181,6 +207,8 @@ export const folder: Command = group({
     },
   ],
   examples: [
+    'penmoss folder ls',
+    'penmoss folder ls Projects',
     'penmoss folder new -p Projects/2027/Garden',
     'penmoss folder rename Projects/Garden "Garden 2027"',
     'penmoss folder mv Projects/Garden Archive',
@@ -188,6 +216,7 @@ export const folder: Command = group({
     'penmoss folder rm Projects/Old',
   ],
   subcommands: [
+    { name: 'ls', run: listFolders },
     { name: 'new', aliases: ['mkdir'], changes: true, run: makeFolder },
     { name: 'rm', aliases: ['rmdir', 'remove'], changes: true, run: deleteFolder },
     { name: 'rename', changes: true, run: renameFolder },

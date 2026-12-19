@@ -51,6 +51,7 @@ enum class FormatCommand(val wire: String) {
     ADD_COLUMN("addColumn"),
     FOLD_ALL("foldAll"),
     UNFOLD_ALL("unfoldAll"),
+    HIDDEN_COMMENT("hiddenComment"),
     ;
 
     companion object {

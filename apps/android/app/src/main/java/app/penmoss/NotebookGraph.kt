@@ -17,6 +17,8 @@ import app.penmoss.sync.SyncCoordinator
 import app.penmoss.sync.TrashSender
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
@@ -52,6 +54,15 @@ class NotebookGraph(
     }
 
     // What every notebook's screens share is the device's: `graph.device.scope` (T12 of PEN-219).
+
+    /**
+     * Whether a feature of a note is on in this notebook (PEN-389): its built-in plugin, such as
+     * Line Symbols, on here ([app.penmoss.engine.settings.PluginFeatures]).
+     */
+    fun featureOn(feature: String): kotlinx.coroutines.flow.Flow<Boolean> =
+        store.settings.observePluginStates()
+            .map { app.penmoss.engine.settings.PluginFeatures.on(it, feature) }
+            .distinctUntilChanged()
 
     /** A git notebook's files are its own (A826): under its local id. */
     private val filesRoot: File = File(context.filesDir, "git-graphs/$localId")

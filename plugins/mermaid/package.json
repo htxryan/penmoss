@@ -1,0 +1,24 @@
+{
+  "name": "@penmoss/plugin-mermaid",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Mermaid (PEN-391), a plugin shipped with the app: draws ```mermaid code blocks in its service frame",
+  "exports": {
+    "./manifest": "./penmoss-plugin.json"
+  },
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "mermaid": "12.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "vite": "8.3.5",
+    "vitest": "5.0.5"
+  }
+}

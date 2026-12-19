@@ -25,8 +25,8 @@ const note: OperatorTarget = {
   ].join('\n'),
   headings: 'Seeds\nBeds',
   tasks: [
-    { text: 'Order tomato seeds from Sam', done: false },
-    { text: 'Dig the Raised beds in March', done: true },
+    { text: 'Order tomato seeds from Sam', checked: false },
+    { text: 'Dig the Raised beds in March', checked: true },
   ],
 };
 
@@ -64,6 +64,21 @@ describe('parseSearch', () => {
       { kind: 'match-case', value: 'Sam', negated: false },
       { kind: 'ignore-case', value: 'CAFE', negated: false },
     ]);
+  });
+
+  it('reads words that only leave notes out as operators, since the index finds nothing by them', () => {
+    const parsed = parseSearch('tag:book -Dune -"Frank Herbert"');
+    expect(parsed.words).toBe('');
+    expect(parsed.operators).toEqual([
+      { kind: 'tag', value: 'book', negated: false },
+      { kind: 'ignore-case', value: 'Dune', negated: true },
+      { kind: 'ignore-case', value: 'Frank Herbert', negated: true },
+    ]);
+    expect(passes('tag:garden -tomato')).toBe(false);
+    expect(passes('tag:garden -Dune')).toBe(true);
+    expect(passes('-GARDEN')).toBe(false);
+    // With a word to find, -word stays the index's.
+    expect(parseSearch('halls -Dune').words).toBe('halls -Dune');
   });
 
   it('keeps phrases inside a group together', () => {
@@ -151,7 +166,7 @@ describe('matchesOperators', () => {
     expect(passes('task-todo:dig')).toBe(false);
     expect(passes('task-done:dig')).toBe(true);
     expect(passes('task-todo:')).toBe(true);
-    expect(passes('task-todo:', { ...note, tasks: [{ text: 'x', done: true }] })).toBe(false);
+    expect(passes('task-todo:', { ...note, tasks: [{ text: 'x', checked: true }] })).toBe(false);
     expect(passes('task:', { ...note, tasks: [] })).toBe(false);
   });
 

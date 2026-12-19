@@ -13,6 +13,7 @@ import { networkWords, permissionWords, turnOff, turnOn } from '@penmoss/plugins
 import type { RegisteredPlugin } from '@penmoss/plugins/registry';
 import { installClash, originVersion } from '@penmoss/plugins/origin';
 import { GitHubBrowse, type BrowseError } from '@penmoss/git-notebook/github-browse';
+import { githubApi } from '../github-api';
 
 const SUBCOMMANDS = ['ls', 'on', 'off', 'install', 'rm'] as const;
 /** The verbs every group uses (B9): the older names still work. */
@@ -83,21 +84,6 @@ async function change(context: Context, id: string, on: boolean): Promise<void> 
         ]
       : `Turned off ${plugin.manifest.name} for this notebook on this computer.`,
   );
-}
-
-/** GitHub's API: api.github.com, or a suite's stand-in on this machine (PENMOSS_TEST_GITHUB_API). */
-function githubApi(env: Readonly<Record<string, string | undefined>>): string | null {
-  const test = env['PENMOSS_TEST_GITHUB_API'];
-  if (!test) return null;
-  const url = URL.canParse(test) ? new URL(test) : null;
-  if (
-    !url ||
-    url.protocol !== 'http:' ||
-    !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
-  ) {
-    throw new UsageError('PENMOSS_TEST_GITHUB_API must be an http address on this machine');
-  }
-  return url.origin;
 }
 
 function refused(error: BrowseError, repo: string): CliError {

@@ -124,6 +124,11 @@ export interface NotesOptions {
   readonly persistStorage?: () => Promise<boolean>;
   /** Where the notebook's attachments go and come from (its engine and clone, A1032). */
   readonly attachments?: AttachmentsElsewhere;
+  /**
+   * Whether bare key mentions (`PEN-342`) link in the Backlinks panel and the graph: the Note
+   * Keys plugin (PEN-389). Absent: always.
+   */
+  readonly bareKeys?: () => boolean;
 }
 
 /** What the store reports about database versions (see NoteStore.open). */

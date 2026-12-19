@@ -51,11 +51,26 @@ describe('the plugin registry', () => {
     expect(pagesOn.creatable().map((c) => c.key)).toEqual(['app.penmoss.pages/page']);
   });
 
-  it('keeps Pages and Excalidraw on where a device had them before plugins began off', () => {
+  it('keeps Pages, Excalidraw and the app’s own features on where a device had them before plugins began off', () => {
     const kept = keepOnceOn({}, SHIPPED);
-    expect(Object.keys(kept).sort()).toEqual([EXCALIDRAW_ID, PAGES_ID].sort());
+    const features = [
+      'app.penmoss.mermaid',
+      'app.penmoss.token-count',
+      'app.penmoss.line-symbols',
+      'app.penmoss.dad-jokes',
+      'app.penmoss.hover-previews',
+      'app.penmoss.workspaces',
+      'app.penmoss.homepage',
+      'app.penmoss.footnotes-tab',
+      'app.penmoss.note-keys',
+    ];
+    expect(Object.keys(kept).sort()).toEqual([EXCALIDRAW_ID, PAGES_ID, ...features].sort());
     const registry = new PluginRegistry(SHIPPED, [], kept);
-    expect(registry.on().map((plugin) => plugin.id)).toEqual([PAGES_ID, EXCALIDRAW_ID]);
+    expect(registry.on().map((plugin) => plugin.id)).toEqual([
+      PAGES_ID,
+      EXCALIDRAW_ID,
+      ...features,
+    ]);
     // One turned off stays off; the rest are left alone.
     const off = turnOff({}, PAGES_ID);
     expect(keepOnceOn(off, SHIPPED)[PAGES_ID]?.on).toBe(false);
@@ -180,6 +195,16 @@ describe('describeRegistry', () => {
       ['app.penmoss.outliner', 'off', '4 editor actions', []],
       // Templater (PEN-363): template fields.
       ['app.penmoss.templater', 'off', 'Template fields', []],
+      // The app's own features a person may turn off (PEN-389), kept on as they were.
+      ['app.penmoss.mermaid', 'on', 'Mermaid Diagrams', []],
+      ['app.penmoss.token-count', 'on', 'Token Count in a note’s facts', []],
+      ['app.penmoss.line-symbols', 'on', 'Line Symbols', []],
+      ['app.penmoss.dad-jokes', 'on', 'Dad Jokes', []],
+      ['app.penmoss.hover-previews', 'on', 'Hover Previews', []],
+      ['app.penmoss.workspaces', 'on', 'Saved Workspaces', []],
+      ['app.penmoss.homepage', 'on', 'Homepage', []],
+      ['app.penmoss.footnotes-tab', 'on', 'Footnotes Tab', []],
+      ['app.penmoss.note-keys', 'on', 'Note Keys', []],
       [
         'com.example.timeline',
         'off',

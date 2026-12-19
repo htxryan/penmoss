@@ -125,8 +125,9 @@ export function GitTab({
 }
 
 /**
- * This notebook's own commit name and email (#170 F6), over git's: a GitHub no-reply address
- * when the account keeps its email private (GH007). Empty uses git's own again.
+ * This notebook's own commit name and email (#170 F6), over the default: its GitHub account's
+ * no-reply address once the Mac knows the account (PEN-399), else git's own. Empty uses the
+ * default again.
  */
 function CommitIdentity({
   info,
@@ -150,7 +151,8 @@ function CommitIdentity({
 }) {
   const [name, setName] = useState(info.author?.name ?? '');
   const [email, setEmail] = useState(info.author?.email ?? '');
-  const now = info.author ?? identity;
+  const fallback = info.github ?? identity;
+  const now = info.author ?? fallback;
   return (
     <form
       className="git-notebook-form"
@@ -160,13 +162,15 @@ function CommitIdentity({
         const author =
           name.trim() === '' && email.trim() === ''
             ? null
-            : { name: name.trim() || (identity?.name ?? ''), email: email.trim() };
+            : { name: name.trim() || (fallback?.name ?? ''), email: email.trim() };
         void answer(
           () => git.update(info.localId, { author }),
           () =>
             author
               ? `Commits as ${author.name} <${author.email}> from the next one.`
-              : 'Commits as git’s own configuration says from the next one.',
+              : info.github
+                ? `Commits as ${info.github.name} <${info.github.email}> from the next one.`
+                : 'Commits as git’s own configuration says from the next one.',
         );
       }}
     >
@@ -176,7 +180,7 @@ function CommitIdentity({
           className="input"
           autoComplete="off"
           value={name}
-          placeholder={identity?.name ?? ''}
+          placeholder={fallback?.name ?? ''}
           data-testid="git-author-name"
           onChange={(event) => setName(event.target.value)}
         />
@@ -188,7 +192,7 @@ function CommitIdentity({
           className="input"
           autoComplete="off"
           value={email}
-          placeholder={identity?.email ?? ''}
+          placeholder={fallback?.email ?? ''}
           data-testid="git-author-email"
           onChange={(event) => setEmail(event.target.value)}
         />
@@ -207,7 +211,11 @@ function CommitIdentity({
       {now ? (
         <p className="muted" data-testid="git-author-now">
           Commits as {now.name} &lt;{now.email}&gt;
-          {info.author ? ', this notebook’s own.' : ', from git’s own configuration.'}
+          {info.author
+            ? ', this notebook’s own.'
+            : info.github
+              ? ', your GitHub account’s no-reply address.'
+              : ', from git’s own configuration.'}
         </p>
       ) : null}
     </form>

@@ -69,7 +69,7 @@ const language = (
   aliases: readonly string[] = [],
 ): CodeLanguage => ({ id, label, fence, aliases: [id, fence, ...aliases] });
 
-/** Languages the picker offers, in display order (Mermaid is added by the picker). */
+/** Languages the picker offers, in display order (a plugin's code blocks, such as Mermaid's, are added by the picker). */
 export const CODE_LANGUAGES: readonly CodeLanguage[] = [
   language('bash', 'Bash / Shell', 'bash', ['sh', 'shell', 'zsh', 'console', 'shellscript']),
   language('c', 'C', 'c', ['h']),

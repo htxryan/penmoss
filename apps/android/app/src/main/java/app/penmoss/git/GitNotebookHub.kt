@@ -124,6 +124,11 @@ class GitNotebookHub(
         guard = guard,
         identity = ::identity,
         signingKeys = signingKeys,
+        // A notebook on GitHub commits as its account's no-reply address (PEN-399).
+        githubAccount = { remote, token ->
+            if (token == null || app.penmoss.engine.git.GitRemotes.hostOf(remote)?.lowercase() != "github.com") null
+            else main().githubBrowse.account(token)
+        },
     )
 
     private val listed = MutableStateFlow<List<GitNotebookView>>(emptyList())
@@ -176,6 +181,19 @@ class GitNotebookHub(
     fun setBadge(localId: String, key: String, value: JsonElement?) {
         require(key == NotebookBadges.COLOR || key == NotebookBadges.GLYPH) { "not a badge setting: $key" }
         graph(localId).changeSetting(key, value)
+    }
+
+    /** The notebook's configured Relay URL origin (`relay.url`), or null (PEN-354). */
+    fun relayUrl(localId: String): String? =
+        graph(localId).settings.value.settings.relayUrl
+
+    /** Sets or clears a notebook's Relay URL (`relay.url`, PEN-354). */
+    fun setRelayUrl(localId: String, value: String?) {
+        val normalized = value?.let(app.penmoss.engine.notes.DeepLinks::normalizeRelayUrl)
+        graph(localId).changeSetting(
+            app.penmoss.engine.settings.SettingKeys.RELAY_URL,
+            normalized?.let { kotlinx.serialization.json.JsonPrimitive(it) },
+        )
     }
 
     private val sources = ConcurrentHashMap<String, GitSource>()
@@ -332,11 +350,13 @@ class GitNotebookHub(
      */
     private suspend fun keepPluginsOnceOn(localIds: List<String>) {
         if (prefs.getBoolean(PLUGINS_BEGAN_OFF, false)) return
+        // Dad Jokes stays off where this phone had turned jokes off (PEN-389).
+        val jokesOff = runCatching { !app.penmoss.engine.settings.DadJokes.on(main().store.settingsNow().settings) }.getOrDefault(false)
         for (id in localIds) {
             try {
                 val settings = graph(id).store.settings
                 val states = settings.pluginStatesNow()
-                val kept = app.penmoss.ui.plugins.PluginsBeganOff.keepOnceOn(states)
+                val kept = app.penmoss.ui.plugins.PluginsBeganOff.keepOnceOn(states, jokesOff)
                 if (kept != states) settings.keepPluginStates(kept)
             } catch (error: kotlinx.coroutines.CancellationException) {
                 throw error

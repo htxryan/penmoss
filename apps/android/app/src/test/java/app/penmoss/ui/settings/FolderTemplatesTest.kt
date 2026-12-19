@@ -3,6 +3,7 @@ package app.penmoss.ui.settings
 import android.content.Context
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -88,9 +89,11 @@ class FolderTemplatesTest {
                 TemplatesSettingsRoute(SettingsHost(device, rememberNavController(), context, notebook = graph), onBack = {})
             }
         }
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("folderTemplate-meet").fetchSemanticsNodes().isNotEmpty() }
+        // The row shows once the setting is read, its path once the folders are: wait for both.
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Work/Meetings").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Folder Templates").performScrollTo()
         compose.onNodeWithText("Work/Meetings").assertExists()
+        compose.onNodeWithText("A folder this phone doesn’t have").assertDoesNotExist()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("folderTemplate-meet").fetchSemanticsNodes().isNotEmpty() && runCatching { compose.onNodeWithText("Starts from “Meeting”").assertExists() }.isSuccess }
         compose.onNodeWithTag("folderTemplateAdd-${graph.localId}").assertExists()
 

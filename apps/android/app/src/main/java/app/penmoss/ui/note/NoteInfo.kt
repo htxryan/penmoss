@@ -137,7 +137,7 @@ internal fun infoRows(
         InfoRow("Edited", if (editedAt == null || editedAt == 0L) "—" else shortWhen(editedAt, now)),
         InfoRow("Saved", saved?.label ?: "…"),
         InfoRow("Length", counts?.label ?: "…"),
-    )
+    ) + counts?.fields.orEmpty().map { InfoRow(it.title, it.text) } // Token Count's (PEN-389)
 }
 
 /**

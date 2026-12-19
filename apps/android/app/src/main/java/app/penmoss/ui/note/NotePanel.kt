@@ -96,6 +96,8 @@ enum class PanelTab(val label: String, val icon: ImageVector, val tag: String) {
     // A tab of their own, out of Metadata (PEN-311 item 14).
     // Links (PEN-373): the backlinks and the Outgoing Links, as the Mac's tab.
     BACKLINKS("Links", EditorIcons.Link, "panelBacklinks"),
+    // The note's footnotes in number order (PEN-362).
+    FOOTNOTES("Footnotes", EditorIcons.Footnote, "panelFootnotes"),
     COMMENTS("Comments", SettingsIcons.Comment, "panelComments"),
     HISTORY("History", SettingsIcons.History, "panelHistory"),
     GRAPH("Local Graph", SettingsIcons.Graph, "panelGraph"),
@@ -130,7 +132,15 @@ object PanelMemory {
  * edge. Back closes it. [openComments] is the Comments tab's badge.
  */
 @Composable
-fun NotePanel(tab: PanelTab, onTab: (PanelTab) -> Unit, onClose: () -> Unit, openComments: Int = 0, content: @Composable (PanelTab) -> Unit) {
+fun NotePanel(
+    tab: PanelTab,
+    onTab: (PanelTab) -> Unit,
+    onClose: () -> Unit,
+    openComments: Int = 0,
+    /** Tabs not shown: Footnotes while its plugin is off (PEN-389). */
+    hidden: Set<PanelTab> = emptySet(),
+    content: @Composable (PanelTab) -> Unit,
+) {
     BackHandler(onBack = onClose)
     // The panel covers the note, so it takes the focus from the note's page and puts the keyboard
     // away (T52 pass): otherwise the keyboard stays up, still the page's, and what is typed with
@@ -158,7 +168,7 @@ fun NotePanel(tab: PanelTab, onTab: (PanelTab) -> Unit, onClose: () -> Unit, ope
                 Box(Modifier.weight(1f).fillMaxWidth()) { content(tab) }
             }
             VerticalDivider()
-            PanelStrip(tab, openComments, onPick = { if (it == tab) onClose() else onTab(it) })
+            PanelStrip(tab, openComments, onPick = { if (it == tab) onClose() else onTab(it) }, hidden = hidden)
         }
     }
 }
@@ -166,14 +176,14 @@ fun NotePanel(tab: PanelTab, onTab: (PanelTab) -> Unit, onClose: () -> Unit, ope
 /** The tabs' icons, top to bottom, the open one shaded with the accent on its open side. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PanelStrip(tab: PanelTab, openComments: Int, onPick: (PanelTab) -> Unit) {
+private fun PanelStrip(tab: PanelTab, openComments: Int, onPick: (PanelTab) -> Unit, hidden: Set<PanelTab> = emptySet()) {
     val colours = MaterialTheme.colorScheme
     Column(
         Modifier.fillMaxHeight().padding(vertical = 8.dp).selectableGroup().testTag("panelStrip"),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        for (each in PanelTab.entries) {
+        for (each in PanelTab.entries.filter { it !in hidden }) {
             val selected = each == tab
             TooltipBox(
                 positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Start),

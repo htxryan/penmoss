@@ -188,6 +188,15 @@ app.on('open-url', (event, url) => {
   if (app.isReady()) handleLink(url);
   else pendingLink = url;
 });
+// macOS Universal Links (PEN-353): https://app.penmoss.app/app/notes/<id> and mcp.penmoss.app.
+app.on('continue-activity', (event, type, userInfo) => {
+  if (type !== 'NSUserActivityTypeBrowsingWeb') return;
+  const url = (userInfo as { webpageURL?: unknown } | undefined)?.webpageURL;
+  if (typeof url !== 'string' || !parseDeepLink(url)) return;
+  event.preventDefault();
+  if (app.isReady()) handleLink(url);
+  else pendingLink = url;
+});
 
 // --- start ---
 

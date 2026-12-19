@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type ElectronApplication } from '@playwright/test';
+import { budget, median } from '../../../../scripts/budget.mjs';
 import { NORD } from '@penmoss/ui/theme';
 // The page's `window.penmossDesktop` (types only).
 import type {} from '../../../web/src/desktop/bridge';
@@ -23,6 +24,8 @@ import {
 // live in a git notebook on a bare repository here (T59: there is no Penmoss server).
 
 const mac = process.platform === 'darwin';
+/** The Mac app's start to an editable note, offline, at the median of three (A1967). */
+const COLD_START_MS = 1500;
 const opened: Launched[] = [];
 
 test.afterEach(async () => {
@@ -115,20 +118,32 @@ test('edits a note in a git notebook, opens it again with the network blocked, a
   await expect.poll(file, { timeout: 20_000 }).toBeTruthy();
   expect(repositoryFile(remote, file()!)).toContain(`typed in the Mac app ${tag}`);
 
-  // Relaunch with no network at all: the note is there and takes typing.
-  const launchedAt = Date.now();
-  const offline = await start({
-    userData: first.userData,
-    offline: true,
-    args: [`penmoss://note/${id}`],
+  // Relaunch with no network at all, three times: the note is there and takes typing, and the
+  // start to an editable note is under 1.5 s at the median (PEN-402, A1967). CI's Linux runner
+  // took 0.7–1.4 s for one start over 79 runs in December 2026.
+  const starts: number[] = [];
+  let offline!: Launched;
+  for (let run = 0; run < 3; run++) {
+    if (run > 0) await quit(offline);
+    const launchedAt = Date.now();
+    offline = await start({
+      userData: first.userData,
+      offline: true,
+      args: [`penmoss://note/${id}`],
+    });
+    await expect(offline.page).toHaveURL(`app://penmoss/notes/${id}`);
+    await expect.poll(() => isEditable(offline), { timeout: 20_000, intervals: [25] }).toBe(true);
+    starts.push(Date.now() - launchedAt);
+  }
+  test.info().annotations.push({
+    type: 'cold starts to an editable note (ms)',
+    description: starts.join(', '),
   });
-  await expect(offline.page).toHaveURL(`app://penmoss/notes/${id}`);
-  await expect.poll(() => isEditable(offline), { timeout: 20_000, intervals: [25] }).toBe(true);
-  const coldStart = Date.now() - launchedAt;
-  test
-    .info()
-    .annotations.push({ type: 'cold start to an editable note (ms)', description: `${coldStart}` });
-  console.log(`[desktop] cold start to an editable note, offline: ${coldStart} ms`);
+  budget(
+    'desktop: cold start to an editable note, offline, median of 3',
+    median(starts),
+    COLD_START_MS,
+  );
   await expect(offline.page.getByTestId('note-title')).toHaveValue(`Desktop ${tag}`);
   await expect(body(offline.page)).toContainText(`typed in the Mac app ${tag}`);
   await body(offline.page).click();

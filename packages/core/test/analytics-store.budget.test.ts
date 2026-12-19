@@ -18,6 +18,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { budget } from '../../../scripts/budget.mjs';
 import { STATES, type AnalyticsEvent, type StateCode } from '../src/analytics/events';
 import { AnalyticsStore, STEP_MS, type PruneStep } from '../src/analytics/store';
 
@@ -158,34 +159,53 @@ describe('the usage record at 2,000,000 events', () => {
     const first = timed(() => store.page());
     expect(first.result.events).toHaveLength(100);
     expect(first.result.total).toBe(EVENTS);
-    expect(first.ms).toBeLessThan(200 * SLACK);
+    budget('core: usage record at 2M, first page', first.ms, 200 * SLACK);
     for (const query of [
       { state: 'local' as const },
       { client: 'cli' as const },
       { client: 'app' as const },
     ]) {
       expect(store.page(query).events).toHaveLength(100);
-      expect(
+      budget(
+        `core: usage record at 2M, first page by ${Object.keys(query)[0]} ${Object.values(query)[0]}`,
         best(3, () => store.page(query)),
-        JSON.stringify(query),
-      ).toBeLessThan(200 * SLACK);
+        200 * SLACK,
+      );
     }
   });
 
   it('shows the next page, and the one before, in under 100 ms', () => {
     const first = store.page();
     const middle = store.page({ before: { at: NOW - SPAN / 2, id: EVENTS / 2 } });
-    expect(best(3, () => store.page({ before: first.events.at(-1) }))).toBeLessThan(100 * SLACK);
-    expect(best(3, () => store.page({ before: middle.events.at(-1) }))).toBeLessThan(100 * SLACK);
-    expect(best(3, () => store.page({ after: middle.events[0] }))).toBeLessThan(100 * SLACK);
+    budget(
+      'core: usage record at 2M, the second page',
+      best(3, () => store.page({ before: first.events.at(-1) })),
+      100 * SLACK,
+    );
+    budget(
+      'core: usage record at 2M, a middle page',
+      best(3, () => store.page({ before: middle.events.at(-1) })),
+      100 * SLACK,
+    );
+    budget(
+      'core: usage record at 2M, the page before a middle one',
+      best(3, () => store.page({ after: middle.events[0] })),
+      100 * SLACK,
+    );
     const state = store.page({ state: 'waiting' });
-    expect(
+    budget(
+      'core: usage record at 2M, the next page of waiting ones',
       best(3, () => store.page({ state: 'waiting', before: state.events.at(-1) })),
-    ).toBeLessThan(100 * SLACK);
+      100 * SLACK,
+    );
   });
 
   it('counts by state in under 10 ms', () => {
-    expect(best(5, () => store.counts())).toBeLessThan(10 * SLACK);
+    budget(
+      'core: usage record at 2M, counts',
+      best(5, () => store.counts()),
+      10 * SLACK,
+    );
     let sent = 0;
     for (let i = 0; i < EVENTS; i++) if (STATE_MIX[i % STATE_MIX.length] === STATES.sent) sent++;
     expect(store.counts().sent).toBe(sent);
@@ -194,14 +214,22 @@ describe('the usage record at 2,000,000 events', () => {
   it('takes the next batch to send in under 20 ms', () => {
     const batch = timed(() => store.nextBatch(200));
     expect(batch.result).toHaveLength(200);
-    expect(best(3, () => store.nextBatch(200))).toBeLessThan(20 * SLACK);
+    budget(
+      'core: usage record at 2M, next batch',
+      best(3, () => store.nextBatch(200)),
+      20 * SLACK,
+    );
   });
 
   it('counts what a lower limit would remove in under 100 ms', () => {
     const limits = { 'events.days': 7, 'events.max': 5000 };
     const outside = timed(() => store.outside(limits, NOW));
     expect(outside.result).toBe(EVENTS - 5000);
-    expect(best(3, () => store.outside(limits, NOW))).toBeLessThan(100 * SLACK);
+    budget(
+      'core: usage record at 2M, what a lower limit removes',
+      best(3, () => store.outside(limits, NOW)),
+      100 * SLACK,
+    );
   });
 
   it('prunes 2,000,000 to 5,000 in under 30 s, every delete, checkpoint and vacuum step short', async () => {
@@ -223,7 +251,7 @@ describe('the usage record at 2,000,000 events', () => {
     expect(deletes.reduce((sum, { rows }) => sum + rows, 0)).toBe(EVENTS - 5000);
     expect(of('checkpoint').length).toBeGreaterThanOrEqual(deletes.length);
     expect(of('vacuum').length).toBeGreaterThan(0);
-    expect(total).toBeLessThan(30_000 * SLACK);
+    budget('core: usage record, prune 2M to 5,000', total, 30_000 * SLACK);
     // Each step runs alone between yields, off the main thread (the Mac's worker, or the CLI
     // between commands): DELETEs until STEP_MS is up, a checkpoint of what that step wrote, or
     // vacuum slices until STEP_MS is up. The plan's 16 ms holds for nearly all of them (p95),
@@ -233,29 +261,23 @@ describe('the usage record at 2,000,000 events', () => {
     // separately (apps/desktop's budget test). The log names the max either way.
     const slowest = [...steps].sort((a, b) => b.ms - a.ms).slice(0, 5);
     const named = slowest.map(({ step, ms }) => `${step} ${ms.toFixed(1)} ms`).join(', ');
+    console.log(`prune, the slowest steps: ${named}`);
     for (const kind of ['delete', 'checkpoint', 'vacuum'] as const) {
       const sorted = of(kind).sort((a, b) => a - b);
       const rank = (p: number) => sorted[Math.max(0, Math.ceil(sorted.length * p) - 1)]!;
       const [p95, p99, max] = [rank(0.95), rank(0.99), sorted.at(-1)!];
-      process.stderr.write(
-        `prune ${kind}: ${sorted.length} steps, p95 ${p95.toFixed(1)} ms, ` +
-          `p99 ${p99.toFixed(1)} ms, max ${max.toFixed(1)} ms\n`,
-      );
-      expect(p95, `p95 of ${sorted.length} ${kind} steps (slowest: ${named})`).toBeLessThan(
-        16 * SLACK,
-      );
-      if (ON_CI) {
-        expect(p99, `p99 of ${sorted.length} ${kind} steps (slowest: ${named})`).toBeLessThan(
-          50 * SLACK,
-        );
-      } else {
-        expect(max, `the slowest ${kind} step (slowest: ${named})`).toBeLessThan(50);
-      }
+      const name = `core: usage record prune, a ${kind} step`;
+      budget(`${name}, p95`, p95, 16 * SLACK);
+      // The p99 on CI, the slowest on the Mac, under the looser ceiling; the other recorded.
+      budget(`${name}, p99`, p99, ON_CI ? 50 * SLACK : null);
+      budget(`${name}, slowest`, max, ON_CI ? null : 50);
     }
     // A time-boxed step stops once STEP_MS is up: the median is its box plus one small chunk.
     for (const kind of ['delete', 'vacuum'] as const) {
       const sorted = of(kind).sort((a, b) => a - b);
-      expect(sorted[Math.floor(sorted.length / 2)]!, `median ${kind} step`).toBeLessThan(
+      budget(
+        `core: usage record prune, a ${kind} step, median`,
+        sorted[Math.floor(sorted.length / 2)]!,
         STEP_MS * 2 * SLACK,
       );
     }

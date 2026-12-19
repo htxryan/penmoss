@@ -88,5 +88,13 @@ export function sharedTest({ include, exclude = [], env = true }) {
     exclude: [...exclude, ...(budgets ? [] : include.map(budgetOf))],
     maxWorkers: budgets ? 1 : workers(),
     ...(env ? { env: { PATH } } : {}),
+    // Off until `--coverage` (`task coverage`, PEN-402): the package's own source, line and
+    // branch, as a one-line summary and coverage/coverage-summary.json.
+    coverage: {
+      provider: /** @type {const} */ ('v8'),
+      include: ['src/**'],
+      reporter: ['text-summary', 'json-summary'],
+      reportsDirectory: 'coverage',
+    },
   };
 }

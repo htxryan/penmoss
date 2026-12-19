@@ -146,6 +146,8 @@ const PATHS = {
       <path d="m7.1 9 3.7 6.4M17 8l-3.8 7.3M8.2 6.8l7.6-.6" />
     </>
   ),
+  // PEN-362: a page's text over a short rule and its footnote, a raised 1 beside the text.
+  footnote: <path d="M4 6.5h10M4 10.5h10M4 15h5M4 18.5h14M17 5.5l1.5-1v5" />,
   hash: <path d="M9.5 4 7.5 20M16.5 4l-2 16M4.5 9h15M4 15h15" />,
   history: <path d="M3.8 12a8.2 8.2 0 1 0 2.5-5.9M3.8 4.2v4h4M12 7.5V12l3 2" />,
   inbox: (

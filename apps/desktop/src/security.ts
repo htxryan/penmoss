@@ -9,6 +9,7 @@
  */
 import { extname, join } from 'node:path';
 import { PAGE_ORIGIN } from './config';
+import { parseDeepLink } from './deep-link';
 
 export const isAppUrl = (url: string): boolean => url.startsWith(`${PAGE_ORIGIN}/`);
 
@@ -29,17 +30,24 @@ export function isExternalUrl(url: string): boolean {
  */
 export function openedLink(
   url: string,
-): { readonly kind: 'app'; readonly path: string } | { readonly kind: 'browser' } | null {
+):
+  | { readonly kind: 'app'; readonly path: string }
+  | { readonly kind: 'capture' }
+  | { readonly kind: 'browser' }
+  | null {
   const path = appPath(url);
   if (path) return { kind: 'app', path };
+  const deep = parseDeepLink(url);
+  if (deep?.kind === 'path') return { kind: 'app', path: deep.path };
+  if (deep?.kind === 'capture') return { kind: 'capture' };
   return isExternalUrl(url) ? { kind: 'browser' } : null;
 }
 
-/** The in-app path of an app URL (`/notes/…?heading=…`), or null. */
+/** The in-app path of an app URL (`/notes/…?heading=…#anchor`), or null. */
 export function appPath(url: string): string | null {
   if (!isAppUrl(url)) return null;
   const parsed = new URL(url);
-  return parsed.pathname + parsed.search;
+  return parsed.pathname + parsed.search + parsed.hash;
 }
 
 /**

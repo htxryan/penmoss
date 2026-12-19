@@ -900,6 +900,81 @@ test('Table column header context menu hides non-name columns, persists, and dis
   expect(errors).toEqual([]);
 });
 
+test('multi-select and bulk actions work across Table, Board and Cards (PEN-352)', async ({
+  page,
+  notebook,
+}) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await openBase(page, seeded(notebook).noteIds[0]!);
+
+  // Table: select two rows via checkboxes, bulk-update status, and undo it.
+  const rowOf = (title: string) =>
+    rows(page).filter({ has: page.locator('.bx-title', { hasText: title }) });
+  await rowOf('Dune').getByTestId('base-row-select').check();
+  await rowOf('Piranesi').getByTestId('base-row-select').check();
+  const bar = page.getByTestId('base-bulk-bar');
+  await expect(bar).toBeVisible();
+  await expect(bar.getByTestId('base-bulk-count')).toHaveText('2 Selected');
+
+  await bar.getByTestId('base-bulk-property').click();
+  const propDialog = page.getByTestId('base-bulk-property-dialog');
+  await expect(propDialog).toBeVisible();
+  await propDialog.getByTestId('base-bulk-property-name').selectOption('status');
+  await propDialog.getByRole('button', { name: 'To Read', exact: true }).click();
+  await propDialog.getByTestId('base-bulk-property-apply').click();
+  await expect(propDialog).toBeHidden();
+  await expect(cell(page, 'Dune', 'status')).toContainText('To Read');
+  await expect(cell(page, 'Piranesi', 'status')).toContainText('To Read');
+
+  // Undo restores each note's prior status.
+  await page.getByTestId('base-bulk-undo').click();
+  await expect(cell(page, 'Dune', 'status')).toContainText('Reading');
+  await expect(cell(page, 'Piranesi', 'status')).toContainText('Finished');
+
+  // The Tags menu opens upward, inside the window, from the bar at its foot.
+  await bar.getByTestId('base-bulk-tags').click();
+  await expect(page.getByRole('menuitem', { name: 'Remove Tag…' })).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Escape');
+
+  // Escape clears the selection, also from a row's checkbox, which keeps focus after a click.
+  await rowOf('Dune').getByTestId('base-row-select').focus();
+  await page.keyboard.press('Escape');
+  await expect(bar).toBeHidden();
+
+  // Select All selects every visible row, then Clear clears it.
+  await page.getByTestId('base-select-all').check();
+  await expect(bar.getByTestId('base-bulk-count')).toHaveText('5 Selected');
+  await bar.getByTestId('base-bulk-clear').click();
+  await expect(bar).toBeHidden();
+
+  // Add a Board view: select two cards and verify selection persists until cleared or view changes.
+  await addView(page, 'Board', 'Board');
+  await expect(page.getByTestId('base-board')).toBeVisible();
+  const duneCard = page.getByTestId('base-card').filter({ hasText: 'Dune' });
+  const piranesiCard = page.getByTestId('base-card').filter({ hasText: 'Piranesi' });
+  await duneCard.getByTestId('base-card-select').check();
+  await piranesiCard.getByTestId('base-card-select').check();
+  await expect(bar.getByTestId('base-bulk-count')).toHaveText('2 Selected');
+  // Move To in a selected card's menu moves every selected card.
+  await duneCard.getByTestId('base-card-menu').click();
+  await page.getByRole('menuitem', { name: 'Abandoned', exact: true }).click();
+  await expect(laneCards(page, 'Abandoned')).toHaveCount(3);
+  await expect(laneCards(page, 'Abandoned').filter({ hasText: 'Dune' })).toHaveCount(1);
+  await expect(laneCards(page, 'Abandoned').filter({ hasText: 'Piranesi' })).toHaveCount(1);
+
+  // Add a Cards view: switching views clears selection, and Cards checkboxes select cleanly.
+  await addView(page, 'Covers', 'Cards');
+  await expect(page.getByTestId('base-cards')).toBeVisible();
+  await expect(bar).toBeHidden();
+  const firstGridCard = page.getByTestId('base-gcard').first();
+  await firstGridCard.getByTestId('base-card-select').check();
+  await expect(bar.getByTestId('base-bulk-count')).toHaveText('1 Selected');
+  await bar.getByTestId('base-bulk-clear').click();
+  await expect(bar).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
 test.describe('tall Board column', () => {
   test.use({
     seed: {
@@ -998,15 +1073,25 @@ test.describe('tall Board column', () => {
     const narrowLaneBox = (await doing.boundingBox())!;
     expect(narrowLaneBox.height).toBeGreaterThan(200);
     expect(narrowLaneBox.height).toBeLessThanOrEqual(844);
-    const narrowHeadBefore = (await head.boundingBox())!;
     await scroller.evaluate((el) => {
       el.scrollTop = 0;
     });
+    // Measured once the resize has laid out: read straight after it, the head could still be
+    // where the wider layout put it (18 px off on a busy machine).
+    const headY = async () => Math.round((await head.boundingBox())!.y);
+    let settled = await headY();
+    await expect
+      .poll(async () => {
+        const now = await headY();
+        const same = now === settled;
+        settled = now;
+        return same;
+      })
+      .toBe(true);
     await scroller.evaluate((el) => {
       el.scrollTop = el.scrollHeight;
     });
-    const narrowHeadAfter = (await head.boundingBox())!;
-    expect(Math.round(narrowHeadAfter.y)).toBe(Math.round(narrowHeadBefore.y));
+    await expect.poll(headY).toBe(settled);
     expect(errors).toEqual([]);
   });
 });

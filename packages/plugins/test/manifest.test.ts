@@ -142,7 +142,7 @@ describe('penmoss-plugin.json', () => {
 
   it('refuses a plugin that adds nothing', () => {
     expect(problems({ ...minimal, kinds: [] })).toEqual([
-      '(manifest): adds nothing: give it kinds, commands, panels, tools, blocks, suggesters, actions, decorations, templates or base layouts',
+      '(manifest): adds nothing: give it kinds, commands, panels, tools, blocks, suggesters, actions, decorations, templates, code blocks, note fields or base layouts',
     ]);
   });
 
@@ -176,7 +176,7 @@ describe('penmoss-plugin.json', () => {
       const noService: Record<string, unknown> = { ...templater };
       delete noService['service'];
       expect(problems(noService)).toEqual([
-        'service: is needed for suggesters, actions and templates: the file that answers them',
+        'service: is needed for suggesters, actions, templates, code blocks and note fields: the file that answers them',
       ]);
     });
   });

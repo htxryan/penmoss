@@ -48,9 +48,11 @@ import { Icon } from '@penmoss/ui/icons';
 import type * as Y from '@y/y';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useCommand, useCommands } from '../commands/hooks';
+import { useCommand, useCommandShown, useCommands } from '../commands/hooks';
 import { EditOptionsDialog } from '../notes/EditOptions';
 import { COPIED_AGENT_REFERENCE, useCopyAgentReference } from '../notes/agent-reference';
+import { useOpenInBrowser } from '../notes/open-in-browser';
+import { OpenInAppButton } from '../relay/OpenInAppButton';
 import { useNoteList, useNotes } from '../notes/hooks';
 import { useQuickAccess } from '../notes/quick-access';
 import { navigate, notePath } from '../router';
@@ -69,7 +71,9 @@ import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
 import { folderTreeOf, useFolderTree } from '../workspace/tree';
 import { BaseColumns } from './BasePanel';
 import { BoardView } from './BoardView';
+import { BulkBar } from './BulkBar';
 import { CardsView } from './CardsView';
+import { useBaseSelection } from './selection';
 import { ListView } from './ListView';
 import { PluginLayoutView } from './PluginLayoutView';
 import { usePluginRegistry } from '../plugins/use-plugins';
@@ -191,6 +195,12 @@ function BasePage({
   );
   const titles = useMemo(() => new Map(list.map((entry) => [entry.id, entry.title])), [list]);
   const titleOf = (noteId: string) => displayTitle(titles.get(noteId) ?? '');
+  const orderedIds = useMemo(() => {
+    if (!result) return [];
+    if (result.groups) return result.groups.flatMap((group) => group.rows.map((r) => r.file.id));
+    return result.rows.map((r) => r.file.id);
+  }, [result]);
+  const selection = useBaseSelection(orderedIds, `${id}:${view?.name ?? ''}`);
 
   // A plugin's layout (PEN-376): its rows carry what its Property options name, too.
   const registry = usePluginRegistry();
@@ -299,6 +309,10 @@ function BasePage({
     saveCell(fileId, name, value, schema[name]?.type ?? 'other');
   };
 
+  const moveCards = (fileIds: readonly string[], lane: Lane) => {
+    for (const fileId of fileIds) moveCard(fileId, lane);
+  };
+
   // New Note in a Board's lane: with the lane's value, or in the lane's folder.
   const newNoteIn = (lane: Lane) => {
     const by = view?.groupBy?.property;
@@ -345,14 +359,18 @@ function BasePage({
     () => quickAccess.canChange,
   );
   useCommand('note.openInNewWindow', () => openNoteWindow(id));
+  const canOpenInBrowser = useOpenInBrowser(id);
 
   const commands = useCommands();
   const runCommand = (command: string) => commands.run(command);
+  // Set as Homepage while the Homepage plugin is on (PEN-389).
+  const homepageShown = useCommandShown('note.setHomepage');
   const stripEnd = useStripEnd();
   const phone = useNarrowWindow();
   const pinned = quickAccess.ids.includes(id);
   const actions = (
     <div className="note-actions" data-testid="base-actions">
+      <OpenInAppButton id={id} />
       <Menu
         label="Base Actions"
         icon="more"
@@ -408,13 +426,15 @@ function BasePage({
         >
           {pinned ? 'Unpin from Quick Access' : 'Pin to Quick Access'}
         </MenuItem>
-        <MenuItem
-          icon="home"
-          data-command="note.setHomepage"
-          onClick={() => runCommand('note.setHomepage')}
-        >
-          Set as Homepage
-        </MenuItem>
+        {homepageShown ? (
+          <MenuItem
+            icon="home"
+            data-command="note.setHomepage"
+            onClick={() => runCommand('note.setHomepage')}
+          >
+            Set as Homepage
+          </MenuItem>
+        ) : null}
         <MenuItem
           icon="windowNew"
           data-command="note.openInNewWindow"
@@ -422,6 +442,15 @@ function BasePage({
         >
           Open in New Window
         </MenuItem>
+        {canOpenInBrowser ? (
+          <MenuItem
+            icon="globe"
+            data-command="note.openInBrowser"
+            onClick={() => runCommand('note.openInBrowser')}
+          >
+            Open in Browser
+          </MenuItem>
+        ) : null}
         <MenuItem icon="folder" data-command="note.move" onClick={() => runCommand('note.move')}>
           Move to Folder…
         </MenuItem>
@@ -617,6 +646,7 @@ function BasePage({
             onSave={saveCell}
             onCreateOption={(name, value) => workspace.addPropertyOptions(name, [value])}
             onEditOptions={setEditingOptions}
+            selection={selection}
           />
         ) : result && view.type === 'kanban' ? (
           <BoardView
@@ -627,12 +657,14 @@ function BasePage({
             schema={schema}
             titleOf={titleOf}
             onMove={moveCard}
+            onMoveMany={moveCards}
             onNewNote={newNoteIn}
             onOpenInTab={(fileId) => {
               if (tabs) tabs.open(notePath(fileId), false);
               else navigate(notePath(fileId));
             }}
             onChooseLanes={() => setTool('view')}
+            selection={selection}
           />
         ) : result && view.type === 'list' ? (
           <ListView
@@ -651,8 +683,16 @@ function BasePage({
             properties={properties}
             schema={schema}
             titleOf={titleOf}
+            selection={selection}
           />
         ) : null}
+        <BulkBar
+          selectedIds={selection.ids}
+          properties={properties}
+          schema={schema}
+          titleOf={titleOf}
+          onClear={selection.clear}
+        />
       </section>
       {editingOptions && isChoiceType(schema[editingOptions]?.type) ? (
         <EditOptions

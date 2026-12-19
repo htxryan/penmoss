@@ -20,6 +20,7 @@ import {
   parseTitleKeyPrefix,
 } from '@penmoss/core/keys';
 import type { DocJson, KeyRef, NoteLink } from '@penmoss/core/links';
+import type { ExtractedTask } from '@penmoss/core/tasks';
 import { type NoteText } from '../store/idb';
 import { type NoteMeta, type NoteRecord, valuesField } from '@penmoss/model/record';
 import { createdOf, toMeta } from '@penmoss/model/records';
@@ -168,9 +169,12 @@ export class Notes {
   /** The salt of this source's derived ids (A820). */
   readonly periodicSalt: string;
   private readonly isPurged: (id: string) => boolean;
+  /** Whether bare keys link (the Note Keys plugin, PEN-389). */
+  private readonly bareKeys: () => boolean;
 
   constructor(options: NotesOptions) {
     this.backend = options.backend;
+    this.bareKeys = options.bareKeys ?? (() => true);
     this.periodicSalt = options.periodicSalt;
     this.isPurged = options.isPurged ?? (() => false);
     this.openStore = options.openStore;
@@ -834,7 +838,7 @@ export class Notes {
       const explicit = live?.links ?? meta.links ?? [];
       const keyRefs = live?.keyRefs ?? meta.keyRefs ?? [];
       const dynamic: NoteLink[] = [];
-      if (keyOwners.size > 0 && keyRefs.length > 0) {
+      if (keyOwners.size > 0 && keyRefs.length > 0 && this.bareKeys()) {
         for (const ref of keyRefs) {
           const targets = keyOwners.get(ref.key);
           if (!targets) continue;
@@ -1104,15 +1108,22 @@ export class Notes {
     });
   }
 
-  /** @internal Called by OpenNote with its tags, with the note's links and bare key mentions (T51, A936). */
-  noteLinksChanged(id: string, links: readonly NoteLink[], keyRefs?: readonly KeyRef[]): void {
+  /** @internal Called by OpenNote with its tags, with the note's links, bare key mentions and tasks (T51, A936, PEN-214). */
+  noteLinksChanged(
+    id: string,
+    links: readonly NoteLink[],
+    keyRefs?: readonly KeyRef[],
+    tasks?: readonly ExtractedTask[],
+  ): void {
     const previous = this.live.get(id);
     const known = previous?.links ?? this.local.get(id)?.links ?? [];
     const knownKeys = previous?.keyRefs ?? this.local.get(id)?.keyRefs ?? [];
+    const knownTasks = previous?.tasks ?? this.local.get(id)?.tasks ?? [];
     const sameLinks = JSON.stringify(known) === JSON.stringify(links);
     const sameKeyRefs =
       keyRefs === undefined || JSON.stringify(knownKeys) === JSON.stringify(keyRefs);
-    if (sameLinks && sameKeyRefs) return;
+    const sameTasks = tasks === undefined || JSON.stringify(knownTasks) === JSON.stringify(tasks);
+    if (sameLinks && sameKeyRefs && sameTasks) return;
     const entry = this.entries.find((candidate) => candidate.id === id);
     this.setLive(id, {
       ...previous,
@@ -1120,6 +1131,7 @@ export class Notes {
       updatedAt: previous?.updatedAt ?? 0,
       links,
       ...(keyRefs !== undefined ? { keyRefs } : {}),
+      ...(tasks !== undefined ? { tasks } : {}),
     });
   }
 
@@ -1150,6 +1162,10 @@ export class Notes {
         localStore: () => this.localStore(),
         refreshLocal: () => this.refreshLocal(),
         listed: () => this.entries,
+        openNotes: () =>
+          [...this.open]
+            .filter((note) => note.isLoaded)
+            .map((note) => ({ id: note.id, doc: note.replica.doc })),
         openDoc: (id) =>
           [...this.open].find((note) => note.id === id && note.isLoaded)?.replica.doc ?? null,
         isReserved: (id) => isReserved(id),

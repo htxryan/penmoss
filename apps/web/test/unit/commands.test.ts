@@ -371,3 +371,36 @@ describe('the registry across remounts', () => {
     expect(center.keysOf('note.new')).toEqual(['Mod+Shift+U']);
   });
 });
+
+describe('commands of a feature whose plugin is off (PEN-389)', () => {
+  it('leave the palette, menus and keys, keep their handlers, and come back when it is on', () => {
+    const center = new CommandCenter(COMMANDS, memoryBindings());
+    const run = vi.fn(() => true);
+    center.register('app.homepage', { run });
+    expect(center.available('app.homepage')).toBe(true);
+
+    center.setOff(['app.homepage', 'note.setHomepage']);
+    expect(center.definitions.has('app.homepage')).toBe(false);
+    expect(center.all.has('app.homepage')).toBe(true);
+    expect(center.available('app.homepage')).toBe(false);
+    expect(center.run('app.homepage', { source: 'palette' })).toBe(false);
+    expect(run).not.toHaveBeenCalled();
+    // A handler registered meanwhile is kept for when it is on again.
+    const off = center.register('note.setHomepage', { run });
+
+    center.setOff([]);
+    expect(center.definitions.has('note.setHomepage')).toBe(true);
+    expect(center.run('note.setHomepage', { source: 'palette' })).toBe(true);
+    expect(run).toHaveBeenCalledTimes(1);
+    off();
+  });
+
+  it('tells listeners only of a real change', () => {
+    const center = new CommandCenter(COMMANDS, memoryBindings());
+    const heard = vi.fn();
+    center.subscribe(heard);
+    center.setOff(['app.homepage']);
+    center.setOff(['app.homepage']);
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+});

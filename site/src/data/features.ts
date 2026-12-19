@@ -321,6 +321,7 @@ export const EVERY_FEATURE: readonly {
           { title: 'Markdown as You Type', href: '/docs/editor/#markdown-as-you-type' },
           { title: 'Callouts and Toggles', href: '/docs/editor/#blocks' },
           { title: 'Embedded Notes', href: '/docs/editor/#embedded-notes' },
+          { title: 'Hidden Comments', href: '/docs/editor/#hidden-comments' },
           { title: 'Line Symbols', href: '/docs/editor/#line-symbols' },
           { title: 'Markdown Source', href: '/docs/editor/#the-markdown-source' },
           { title: 'Copy and Paste', href: '/docs/editor/#copy-and-paste' },

@@ -2,6 +2,7 @@ package app.penmoss.ui.bases
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -39,17 +40,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -100,7 +104,15 @@ internal fun cardFields(reply: BaseScreenReply, view: BaseViewSpec): List<String
  * lights up) or by Move To in its sheet; each lane has its own New Note.
  */
 @Composable
-internal fun BaseBoard(state: BaseScreenState, reply: BaseScreenReply, view: BaseViewSpec, onOpenNote: (String) -> Unit, onSheet: (BaseSheet) -> Unit) {
+internal fun BaseBoard(
+    state: BaseScreenState,
+    reply: BaseScreenReply,
+    view: BaseViewSpec,
+    selected: Set<String> = emptySet(),
+    onToggleSelect: (String) -> Unit = {},
+    onOpenNote: (String) -> Unit,
+    onSheet: (BaseSheet) -> Unit,
+) {
     val lanes = reply.lanes
     if (view.groupBy == null || lanes == null) {
         Column(Modifier.fillMaxSize().padding(24.dp).testTag("baseBoard")) {
@@ -165,20 +177,35 @@ internal fun BaseBoard(state: BaseScreenState, reply: BaseScreenReply, view: Bas
                         }
                         LazyColumn(Modifier.weight(1f, fill = false).padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(lane.rows.mapNotNull { rowsById[it] }, key = { it.id }) { row ->
+                                val isSelected = row.id in selected
+                                val selecting = selected.isNotEmpty()
                                 BoardCard(
                                     reply = reply,
                                     row = row,
                                     fields = fields,
-                                    faded = dragging?.noteId == row.id,
+                                    selected = isSelected,
+                                    selecting = selecting,
+                                    faded = dragging?.noteId == row.id || (dragging != null && isSelected && dragging!!.noteId in selected),
                                     movable = !fixed && lanes.size > 1,
-                                    onOpen = { onOpenNote(row.id) },
+                                    onOpen = { if (selecting) onToggleSelect(row.id) else onOpenNote(row.id) },
+                                    // A long press selects, as Cards' does; held and moved, it drags (the selection with it).
+                                    onSelect = { if (!isSelected) onToggleSelect(row.id) },
                                     onMenu = { onSheet(BaseSheet.Card(row.id)) },
-                                    onDrag = { at -> dragging = Dragged(row.id, rowTitle(reply, row), index, at) },
+                                    onDrag = { at ->
+                                        val label = if (isSelected && selected.size > 1) "${selected.size} Notes" else rowTitle(reply, row)
+                                        dragging = Dragged(row.id, label, index, at)
+                                    },
                                     onDragEnd = {
                                         val drag = dragging
                                         dragging = null
                                         val target = drag?.let { d -> bounds.entries.firstOrNull { it.value.contains(d.at) }?.key }
-                                        if (drag != null && target != null && target != drag.from) state.moveCard(row.id, lanes[target].key)
+                                        if (drag != null && target != null && target != drag.from) {
+                                            if (isSelected && selected.size > 1) {
+                                                state.moveCards(selected.toList(), lanes[target].key)
+                                            } else {
+                                                state.moveCard(row.id, lanes[target].key)
+                                            }
+                                        }
                                     },
                                 )
                             }
@@ -229,19 +256,27 @@ private fun BoardCard(
     reply: BaseScreenReply,
     row: BaseQueryRow,
     fields: List<String>,
+    selected: Boolean,
+    selecting: Boolean,
     faded: Boolean,
     movable: Boolean,
     onOpen: () -> Unit,
+    onSelect: () -> Unit,
     onMenu: () -> Unit,
     onDrag: (Offset) -> Unit,
     onDragEnd: () -> Unit,
 ) {
     var corner by remember { mutableStateOf(Offset.Zero) }
     var at by remember { mutableStateOf(Offset.Zero) }
+    // The drag outlives a recomposition (a long press selects the card), so it calls the latest.
+    val drag by rememberUpdatedState(onDrag)
+    val dragEnd by rememberUpdatedState(onDragEnd)
+    val haptics = LocalHapticFeedback.current
+    val selectClick = trackedClick("base.bulk.select", onSelect)
     Surface(
         shape = RectangleShape,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = if (selected) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (faded) 0.4f else 1f)
@@ -249,18 +284,16 @@ private fun BoardCard(
             .then(
                 if (movable) {
                     Modifier.pointerInput(row.id) {
+                        // The card follows the finger only once it moves: a press held still selects.
                         detectDragGesturesAfterLongPress(
-                            onDragStart = { start ->
-                                at = corner + start
-                                onDrag(at)
-                            },
+                            onDragStart = { start -> at = corner + start },
                             onDrag = { change, amount ->
                                 change.consume()
                                 at += amount
-                                onDrag(at)
+                                drag(at)
                             },
-                            onDragEnd = onDragEnd,
-                            onDragCancel = onDragEnd,
+                            onDragEnd = { dragEnd() },
+                            onDragCancel = { dragEnd() },
                         )
                     }
                 } else Modifier,
@@ -271,7 +304,16 @@ private fun BoardCard(
             Column(
                 Modifier
                     .weight(1f)
-                    .clickable(role = Role.Button, onClick = trackedClick("base.board.open", onOpen))
+                    // untracked: both branches invoke trackedClick
+                    .combinedClickable(
+                        role = Role.Button,
+                        onLongClickLabel = "Select",
+                        onClick = trackedClick(if (selecting) "base.bulk.select" else "base.board.open", onOpen),
+                        onLongClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            selectClick()
+                        },
+                    )
                     .padding(start = 12.dp, top = 10.dp, bottom = 10.dp),
             ) {
                 val keyText = if ("file.key" !in fields) row.key?.takeIf { it.isNotEmpty() } ?: displayText(row.values["file.key"]) else ""

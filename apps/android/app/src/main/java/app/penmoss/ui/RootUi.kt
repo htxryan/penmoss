@@ -68,6 +68,7 @@ import app.penmoss.ui.home.homeRoutes
 import app.penmoss.ui.note.AgentReference
 import app.penmoss.ui.note.agentReferenceIn
 import app.penmoss.ui.settings.SettingsRoutes
+import app.penmoss.ui.tags.TAG_UNDO_MS
 import app.penmoss.ui.trash.NoteActionsSheet
 import app.penmoss.ui.trash.moveToTrashWithUndo
 import app.penmoss.ui.trash.trashRefusedMessage
@@ -76,6 +77,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * What a git notebook's screens share (A6): the navigation, the snackbar over every screen, the
@@ -286,6 +288,25 @@ internal class RootUi(
         screenScope.launch {
             snackbar.currentSnackbarData?.dismiss()
             snackbar.say(said.text, said.tone)
+        }
+    }
+
+    /**
+     * [said] with Undo for [TAG_UNDO_MS], as the Mac's toast (a base's Set Property…); a press
+     * runs [undo], and what it says is said next.
+     */
+    fun sayUndoable(said: Said, undo: suspend () -> Said) {
+        screenScope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val undone = withTimeoutOrNull(TAG_UNDO_MS) {
+                snackbar.say(said.text, said.tone, actionLabel = "Undo", duration = SnackbarDuration.Indefinite)
+            } == SnackbarResult.ActionPerformed
+            if (!undone) {
+                snackbar.currentSnackbarData?.dismiss()
+                return@launch
+            }
+            val back = undo()
+            snackbar.say(back.text, back.tone)
         }
     }
 
@@ -811,6 +832,8 @@ internal fun RootDialogs(root: RootUi) {
     }
 
     root.folderActing?.let { folder ->
+        // Key Counter… and Migrate Keys… only while the Note Keys plugin is on (PEN-389).
+        val keysOn = app.penmoss.ui.common.LocalNoteKeys.current
         FolderSheet(
             name = folder.name,
             folderId = folder.id,
@@ -842,11 +865,11 @@ internal fun RootDialogs(root: RootUi) {
             onKeyCounter = {
                 root.folderActing = null
                 root.folderKeyCounter = folder
-            },
+            }.takeIf { keysOn },
             onMigrateKeys = {
                 root.folderActing = null
                 root.folderMigratingKeys = folder
-            },
+            }.takeIf { keysOn },
             onDelete = {
                 root.folderDeleting = folder
                 root.folderActing = null

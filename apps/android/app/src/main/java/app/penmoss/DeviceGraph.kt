@@ -224,6 +224,16 @@ class DeviceGraph(
     /** The Journal notebook's device settings (A1014): null while there is no Journal notebook, or before it is read. */
     private val journalSettings = MutableStateFlow<app.penmoss.git.JournalDeviceSettings?>(null)
 
+    /** The Primary (Journal) notebook's plugin states on this phone (PEN-389): null while there is none. */
+    private val journalPlugins = MutableStateFlow<String?>(null)
+
+    /**
+     * Whether a feature of the whole app is on (PEN-389): its built-in plugin, such as Dad Jokes,
+     * in the Primary Notebook ([app.penmoss.engine.settings.PluginFeatures]).
+     */
+    fun appFeatureOn(feature: String): kotlinx.coroutines.flow.Flow<Boolean> =
+        journalPlugins.map { app.penmoss.engine.settings.PluginFeatures.on(it, feature) }.distinctUntilChanged()
+
     /**
      * Follows the Journal notebook's device map (A1014): read again when the Journal notebook is
      * switched or a notebook is added or removed; pulled when the app comes to the front. While
@@ -236,6 +246,7 @@ class DeviceGraph(
             val hub = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { git.also { it.notebooks.warm() } }
             combine(hub.list, hub.journalPick) { _, _ -> hub.journal() }.distinctUntilChanged().flowOn(kotlinx.coroutines.Dispatchers.IO).collectLatest { id ->
                 journalSettings.value = null
+                journalPlugins.value = null
                 id ?: return@collectLatest
                 // Its graph is built off the main thread too: it makes its folders and opens its database.
                 val journal = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.penmoss.engine.attempt { hub.graph(id) }.getOrNull() } ?: return@collectLatest
@@ -250,6 +261,8 @@ class DeviceGraph(
                     launch { hub.keepInStep(journal) }
                     // Same Plugins in Every Notebook (PEN-338): the primary's plugins go to the others.
                     launch { hub.keepPluginsSame(journal) }
+                    // Its plugins, for the app's features they turn on (PEN-389).
+                    launch { journal.store.settings.observePluginStates().collect { journalPlugins.value = it } }
                     follower.follow()
                 }
             }

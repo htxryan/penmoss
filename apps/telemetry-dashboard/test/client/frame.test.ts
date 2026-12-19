@@ -50,7 +50,14 @@ describe('the note view', () => {
     ]);
     expect(root.querySelector('.note-columns')?.getAttribute('data-panel')).toBe('open');
     expect(root.querySelector('.note-side')).not.toBeNull();
-    expect(iconsIn(root, '.note-rail')).toEqual(['info', 'link', 'comment', 'history', 'graph']);
+    expect(iconsIn(root, '.note-rail')).toEqual([
+      'info',
+      'link',
+      'footnote',
+      'comment',
+      'history',
+      'graph',
+    ]);
     expect(document.documentElement.getAttribute('data-theme')).toBe('penmoss');
     expect(document.documentElement.getAttribute('data-mode')).toBe('light');
   });
@@ -225,7 +232,7 @@ describe('the other screens', () => {
     expect(root.querySelector('.tab-strip')).toBeNull();
     expect(root.querySelector('article.note .app-bar')).not.toBeNull();
     // Android's bar, the table's four buttons aside (A1721).
-    expect(root.querySelectorAll('.phone-format button')).toHaveLength(17);
+    expect(root.querySelectorAll('.phone-format button')).toHaveLength(18);
     expect(root.querySelector('.notes-app')?.hasAttribute('data-drawer')).toBe(false);
     const drawer = draw(android.frameAt(3000));
     expect(drawer.querySelector('.notes-app')?.getAttribute('data-drawer')).toBe('open');

@@ -326,33 +326,6 @@ export function sectionOf(doc: DocJson, heading: string | null): DocJson[] | nul
   return blocks.slice(start, end);
 }
 
-/** A task (a ticked or unticked list item) as search's task operators read it (PEN-378). */
-export interface NoteTaskItem {
-  /** Its own text (its first paragraph), without its nested items. */
-  readonly text: string;
-  readonly done: boolean;
-}
-
-/** A note's tasks, in order, nested ones too (PEN-378's `task:`, `task-todo:`, `task-done:`). */
-export function extractTasks(doc: DocJson): NoteTaskItem[] {
-  const out: NoteTaskItem[] = [];
-  const walk = (node: DocJson) => {
-    if (node.type === 'taskItem') {
-      const first = node.content?.find(
-        (child) =>
-          child.type !== 'taskList' && child.type !== 'bulletList' && child.type !== 'orderedList',
-      );
-      out.push({
-        text: first ? inlineText(first).trim() : '',
-        done: (node.attrs as { checked?: unknown } | undefined)?.checked === true,
-      });
-    }
-    for (const child of node.content ?? []) walk(child);
-  };
-  walk(doc);
-  return out;
-}
-
 /** A picture or file a note shows from its notebook (`attachments/<hash>.<ext>`). */
 export interface NoteAttachment {
   readonly path: string;

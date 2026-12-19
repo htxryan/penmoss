@@ -1,0 +1,25 @@
+{
+  "name": "@penmoss/plugin-token-count",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Token Count (PEN-392), a plugin shipped with the app: a note's token count, worked out in its service frame",
+  "exports": {
+    "./manifest": "./penmoss-plugin.json"
+  },
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@penmoss/core": "workspace:*",
+    "gpt-tokenizer": "4.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "vite": "8.3.5",
+    "vitest": "5.0.5"
+  }
+}

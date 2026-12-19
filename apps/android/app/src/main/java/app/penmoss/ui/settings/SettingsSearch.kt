@@ -1,6 +1,7 @@
 package app.penmoss.ui.settings
 
 import app.penmoss.analytics.AnalyticsCopy
+import app.penmoss.engine.settings.PluginFeatures
 import app.penmoss.ui.keys.CommandRoutes
 
 /**
@@ -17,7 +18,13 @@ data class SettingEntry(
     val route: String,
     val help: String? = null,
     val aliases: List<String> = emptyList(),
+    /** The built-in plugin's feature it belongs to (PEN-389): found only while that plugin is on. */
+    val feature: String? = null,
 )
+
+/** The index without the settings of features whose plugin is off (PEN-389), as the web's. */
+fun settingsIndexFor(featureOn: (String) -> Boolean, index: List<SettingEntry> = SETTINGS_INDEX): List<SettingEntry> =
+    index.filter { entry -> entry.feature == null || featureOn(entry.feature) }
 
 /**
  * A row's id from its label, in kebab case as the Mac's `data-setting` (`settingId` in
@@ -29,6 +36,9 @@ fun settingId(label: String): String =
 private fun entry(label: String, section: String, route: String, help: String? = null, vararg aliases: String) =
     SettingEntry(settingId(label), label, section, route, help, aliases.toList())
 
+/** An entry of a built-in plugin's feature (PEN-389). */
+private fun SettingEntry.of(feature: String) = copy(feature = feature)
+
 /** Every setting on the phone's Settings, screen by screen in the list's order. */
 val SETTINGS_INDEX: List<SettingEntry> = listOf(
     entry("Mode", "Appearance", SettingsRoutes.APPEARANCE, "Light, dark, or the same as this phone", "dark", "light", "night", "system"),
@@ -37,21 +47,20 @@ val SETTINGS_INDEX: List<SettingEntry> = listOf(
     entry("Interface Font", "Appearance", SettingsRoutes.APPEARANCE, "The app’s own text", "typeface"),
     entry("Note Font", "Appearance", SettingsRoutes.APPEARANCE, "Your notes’ text", "typeface"),
     entry("Note Font Size", "Appearance", SettingsRoutes.APPEARANCE, "12 to 28 px", "text size", "bigger", "smaller"),
-    entry("Dad Jokes", "Appearance", SettingsRoutes.APPEARANCE, DAD_JOKES_HELP.removeSuffix("."), "joke", "jokes", "welcome", "empty window", "home"),
     entry("Shortcuts on Home", "Home", SettingsRoutes.DISPLAY, "Tags, Today, This Week, Graph and Commands", "hide", "sidebar", "buttons"),
     entry("Sections", "Home", SettingsRoutes.DISPLAY, "Quick Access, Recent Notes and Notebooks, in your order", "reorder", "sidebar"),
     entry("Show Notebook Names", "Home", SettingsRoutes.DISPLAY, "In Quick Access", "quick access"),
     entry("Notes in the Sidebar", "Home", SettingsRoutes.DISPLAY, "Quick Access's notes, one tap each", "quick access", "drawer", "menu", "pinned"),
     entry("Recent Notes", "Home", SettingsRoutes.DISPLAY, "How many Home lists", "recent count"),
     entry("Note Width", "Note", SettingsRoutes.NOTE, "The theme’s width or the full width", "full width", "wide", "layout"),
-    entry("On Launch", "Note", SettingsRoutes.NOTE, "Last Session, Today’s Note, Homepage or New Note", "startup", "start", "open at launch", "restore", "session", "default note"),
-    entry("Homepage", "Note", SettingsRoutes.NOTE, "The note On Launch and Go to Homepage open", "home page", "start page", "default note", "startup note"),
+    entry("On Launch", "Note", SettingsRoutes.NOTE, "Last Session, Today’s Note, Homepage or New Note", "startup", "start", "open at launch", "restore", "session", "default note").of(PluginFeatures.HOMEPAGE),
+    entry("Homepage", "Note", SettingsRoutes.NOTE, "The note On Launch and Go to Homepage open", "home page", "start page", "default note", "startup note").of(PluginFeatures.HOMEPAGE),
     entry("Description Under the Title", "Note", SettingsRoutes.NOTE, "The note’s description under its title", "description", "under the title", "metadata", "ai"),
     entry("Guided New Base", "Note", SettingsRoutes.NOTE, "New Base asks for its notes, properties and layout", "new base", "base", "wizard", "steps", "blank base", "database"),
-    entry("Symbols", "Symbols", SettingsRoutes.SYMBOLS, "Mark a line with a symbol at its start", "line symbols", "glyph", "emoji", "star"),
-    entry("Add a Symbol or List Item", "Symbols", SettingsRoutes.SYMBOLS, "Up to nine: a symbol, Checkbox, Bulleted or Numbered List Item"),
-    entry("Change Their Shortcuts", "Symbols", SettingsRoutes.SYMBOLS, null, "symbol keys", "keys"),
-    entry("Restore Defaults", "Symbols", SettingsRoutes.SYMBOLS, null, "reset symbols", "default symbols"),
+    entry("Symbols", "Symbols", SettingsRoutes.SYMBOLS, "Mark a line with a symbol at its start", "line symbols", "glyph", "emoji", "star").of(PluginFeatures.LINE_SYMBOLS),
+    entry("Add a Symbol or List Item", "Symbols", SettingsRoutes.SYMBOLS, "Up to nine: a symbol, Checkbox, Bulleted or Numbered List Item").of(PluginFeatures.LINE_SYMBOLS),
+    entry("Change Their Shortcuts", "Symbols", SettingsRoutes.SYMBOLS, null, "symbol keys", "keys").of(PluginFeatures.LINE_SYMBOLS),
+    entry("Restore Defaults", "Symbols", SettingsRoutes.SYMBOLS, null, "reset symbols", "default symbols").of(PluginFeatures.LINE_SYMBOLS),
     entry("Time Zone", "Daily Notes", SettingsRoutes.DAILY, "Which day today is", "timezone", "zone", "clock"),
     entry("Daily Template", "Daily Notes", SettingsRoutes.DAILY, "What a new daily note starts with", "journal", "today"),
     entry("Weekly Template", "Daily Notes", SettingsRoutes.DAILY, "What a new weekly note starts with", "journal", "week"),
@@ -76,6 +85,7 @@ val SETTINGS_INDEX: List<SettingEntry> = listOf(
     entry("Copy Settings…", "All Notebooks", CommandRoutes.GIT_NOTEBOOKS, null, "between notebooks", "same settings", "duplicate settings"),
     entry("Commit Identity", "All Notebooks", CommandRoutes.GIT_NOTEBOOKS, "The name and email commits are made with", "commits from this phone", "author", "commit name", "commit email", "signing", "git config", "git identity", "email", "signing key", "ssh"),
     entry("Background Sync", "All Notebooks", CommandRoutes.GIT_NOTEBOOKS, null, "battery", "doze", "every", "period"),
+    entry("Relay URL", "All Notebooks", CommandRoutes.GIT_NOTEBOOKS, null, "relay", "open in browser", "browser", "app.penmoss.app", "mcp.penmoss.app"),
     entry("Pages", "Plugins", SettingsRoutes.PLUGINS, "Small web apps in your notebook, made with your agents", "plugins", "plug-ins", "extensions", "web app", "artifact", "page", "turn off"),
     entry("Natural Language Dates", "Plugins", SettingsRoutes.PLUGINS, "Type @ and a day to put that date in a note", "dates", "today", "tomorrow", "insert dates as", "date format", "iso date"),
     entry("Icons", "Plugins", SettingsRoutes.PLUGINS, "An icon of their own for notes, folders and tags", "icon", "emoji", "set icon"),

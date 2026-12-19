@@ -31,8 +31,31 @@ export type ContentState = (typeof CONTENT_STATES)[number];
 /** Longer than any heading a link names (the server keeps titles to 300 characters too). */
 export const MAX_HEADING_CHARS = 300;
 
+/** A note fact a plugin worked out (PEN-389): its label and one short line. */
+export interface NoteFieldValue {
+  readonly title: string;
+  readonly text: string;
+}
+
 /** A note's outgoing links the page reports (`noteInfo`), at most this many (T40 P7, A473). */
 export const MAX_REPORTED_LINKS = 1000;
+
+/** The footnotes a page reports in `noteInfo` (PEN-362), at most this many. */
+export const MAX_REPORTED_FOOTNOTES = 1000;
+
+/** The most of a footnote's text `noteInfo` carries: the tab shows a line or two of it. */
+export const MAX_FOOTNOTE_TEXT = 500;
+
+/**
+ * One of the note's footnotes as the Footnotes tab lists it (PEN-362): its number (null for a
+ * definition nothing references), its label (null for an inline footnote) and its text (null
+ * with no definition). `showFootnote` names one by its place in the list.
+ */
+interface InfoFootnote {
+  readonly number: number | null;
+  readonly label: string | null;
+  readonly text: string | null;
+}
 
 /** One frontmatter field as the web's Info panel shows it (T40 P7, NT23): its key and value. */
 export interface InfoField {
@@ -349,6 +372,11 @@ export type FromEditor =
       /** Whole minutes to read; 0 for no words. */
       readonly minutes: number;
       readonly selection: TextCounts | null;
+      /**
+       * The note facts the plugins on work out (Token Count's, PEN-389), each with its label,
+       * once they answer; left out while none is on.
+       */
+      readonly fields?: readonly NoteFieldValue[];
     }
   /**
    * A file dropped or pasted into the note (T40 P8, ED12): the path the note
@@ -445,6 +473,8 @@ export type FromEditor =
       readonly descriptionAsks: boolean;
       /** Its properties (PEN-208 T3), in order. */
       readonly properties: readonly InfoProperty[];
+      /** Its footnotes (PEN-362), in number order, then definitions nothing references. */
+      readonly footnotes: readonly InfoFootnote[];
     }
   /**
    * The open note's plain text, capped as the server caps it (`capNoteText`), for the
