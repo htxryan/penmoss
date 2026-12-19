@@ -90,4 +90,32 @@ describe('focus that arrives through code or the keyboard', () => {
     expect(pageCaret(view)).toBe(3);
     field.remove();
   });
+
+  // On CI the palette closed within a second of the click that started the draft, and its focus
+  // was taken for that click's: the chunk typed next went in at the top of the note.
+  it('takes a focus soon after a click’s own for one through code', () => {
+    const { view, second, field } = blurred();
+    view.dom.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    view.dom.focus();
+    select(view, second);
+    field.focus();
+    domCaret(view, 0, 0);
+    view.dom.focus();
+    expect(pageCaret(view)).toBe(second);
+    field.remove();
+  });
+
+  it('takes a focus after a click and a key for one through code', () => {
+    const { view, second, field } = blurred();
+    view.dom.focus();
+    select(view, second);
+    // A click on the note it already has focus: no focus follows it. Then a key (⌘K).
+    view.dom.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true }));
+    field.focus();
+    domCaret(view, 0, 0);
+    view.dom.focus();
+    expect(pageCaret(view)).toBe(second);
+    field.remove();
+  });
 });
