@@ -488,6 +488,11 @@ describe('every Playwright suite runs in CI (PEN-402)', () => {
   });
 
   for (const config of configs) {
+    it(`fails ${config}'s run on a test that passes only on its retry`, () => {
+      // A retry that passes hid 33 flaky runs of 12 tests in 79 CI runs (PEN-402).
+      assert.match(readFileSync(path.join(root, config), 'utf8'), /\n\s*failOnFlakyTests: isCI,\n/);
+    });
+
     it(`runs every project of ${config}`, () => {
       const text = readFileSync(path.join(root, config), 'utf8');
       // A config without projects runs its tests as one.
