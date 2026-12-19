@@ -368,11 +368,35 @@ jobs:
       # chromium project leaves the budgets out.
       - name: The performance budgets
         uses: ./.github/actions/browser-suite
+        env:
+          # Each budget's number, one JSON object a line (scripts/budget.mjs, PEN-402).
+          PENMOSS_PERF_OUT: ${{ runner.temp }}/perf.jsonl
         with:
           run: task budgets:run && pnpm --filter @penmoss/web exec playwright test --project=timed --grep @budget
           run-minutes: '25'
           report-name: budgets-playwright-report
           report-path: apps/web/playwright-report/
+
+      # Every number, passed or not, as perf.json (kept 90 days) and a table on the run's page:
+      # what `scripts/perf.mjs compare` holds a branch against (PEN-402). The web app's bundle
+      # sizes come from the production build the timed project served.
+      - name: The budgets' numbers, and the web app's bundle sizes
+        if: always()
+        env:
+          OUT: ${{ runner.temp }}/perf.jsonl
+        run: |
+          touch "$OUT"
+          dist="$(find apps/web/dist -maxdepth 1 -name 'e2e-*' -type d 2>/dev/null | head -1)"
+          node scripts/perf.mjs collect "$OUT" ${dist:+--sizes "web=$dist"} > perf.json
+          node scripts/perf.mjs summary perf.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep perf.json
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: perf
+          path: perf.json
+          retention-days: 90
 
   desktop-shard:
     name: Mac app (Electron under xvfb, shard ${{ matrix.shard }} of 3)
@@ -439,9 +463,32 @@ jobs:
       - name: Mac app tests, this shard
         env:
           SHARD: ${{ matrix.shard }}
+          # The cold start's budget, among them (scripts/budget.mjs, PEN-402).
+          PENMOSS_PERF_OUT: ${{ runner.temp }}/perf.jsonl
         run: |
           export PENMOSS_TEST_MODELS="$HOME/.cache/penmoss-ci/models"
           task desktop:test -- --shard="$SHARD/3"
+
+      # The budgets this shard measured (the cold start's), beside the budgets job's perf.json.
+      - name: This shard's budgets
+        if: always()
+        env:
+          OUT: ${{ runner.temp }}/perf.jsonl
+          SHARD: ${{ matrix.shard }}
+        run: |
+          if [ -s "$OUT" ]; then
+            node scripts/perf.mjs collect "$OUT" > "perf-desktop-$SHARD.json"
+            node scripts/perf.mjs summary "perf-desktop-$SHARD.json" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Keep this shard's budgets
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: perf-desktop-${{ matrix.shard }}
+          path: perf-desktop-${{ matrix.shard }}.json
+          if-no-files-found: ignore
+          retention-days: 90
 
       - name: Upload this shard's Electron Playwright report
         if: failure()
@@ -515,7 +562,31 @@ jobs:
       # Alone in one fork, so other forks never skew them (A1539).
       - name: Android budgets
         if: matrix.part == 'budgets'
+        env:
+          # Each budget's number, one JSON object a line (Budget.kt, PEN-402).
+          PENMOSS_PERF_OUT: ${{ runner.temp }}/perf.jsonl
         run: task android:budgets
+
+      # Every number, passed or not, as perf-android.json (kept 90 days) and a table on the run's
+      # page, beside the budgets job's perf.json (PEN-402).
+      - name: The Android budgets' numbers
+        if: always() && matrix.part == 'budgets'
+        env:
+          OUT: ${{ runner.temp }}/perf.jsonl
+        run: |
+          if [ -s "$OUT" ]; then
+            node scripts/perf.mjs collect "$OUT" > perf-android.json
+            node scripts/perf.mjs summary perf-android.json >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Keep perf-android.json
+        if: always() && matrix.part == 'budgets'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: perf-android
+          path: perf-android.json
+          if-no-files-found: ignore
+          retention-days: 90
 
       - name: Upload the debug APK
         if: matrix.part != 'budgets'
@@ -636,6 +707,16 @@ jobs:
           PENMOSS_EMULATOR_SHARD: ${{ matrix.shard }}/6
           PENMOSS_EMULATOR_BUILD: '1'
         run: bash .github/scripts/android-emulator.sh test
+
+      # The launch budget's `[budget]` line from the device's log (LaunchBudgetInstrumentedTest),
+      # on the run's page with the other budgets (PEN-402). Only the shard that ran it has one.
+      - name: This shard's budgets
+        if: always()
+        run: |
+          lines="$(grep -rhoE '\[budget\] .*' apps/android/app/build/outputs/androidTest-results/connected/ 2>/dev/null | sort -u || true)"
+          if [ -n "$lines" ]; then
+            { echo '### Android launch budget'; echo; echo '```'; echo "$lines"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Upload the instrumented test reports and the emulator's log
         if: failure()

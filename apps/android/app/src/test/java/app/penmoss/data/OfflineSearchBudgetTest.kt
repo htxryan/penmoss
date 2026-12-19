@@ -3,12 +3,12 @@ package app.penmoss.data
 import androidx.room.withTransaction
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.penmoss.budget
 import app.penmoss.engine.api.ChangedNote
 import app.penmoss.engine.api.ChangesPage
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,8 +56,7 @@ class OfflineSearchBudgetTest {
         val hits = search.search("garden target")
         val elapsedMs = (System.nanoTime() - started) / 1_000_000
         assertEquals(30, hits.size)
-        println("offline search, 30 hits of 30 KB: $elapsedMs ms")
-        assertTrue("took $elapsedMs ms", elapsedMs < 100)
+        budget("android: offline search, 30 hits of 30 KB", elapsedMs.toDouble(), 100.0)
     }
 
     /** A large vault (as A101 timed the web's): 5,000 notes, a two-letter prefix, as typed. */
@@ -77,7 +76,6 @@ class OfflineSearchBudgetTest {
         val hits = search.search("ga", prefixLast = true)
         val elapsedMs = (System.nanoTime() - started) / 1_000_000
         assertEquals(OfflineSearch.DEFAULT_LIMIT, hits.size)
-        println("offline search, 5,000 notes, \"ga\" as typed: $elapsedMs ms")
-        assertTrue("took $elapsedMs ms", elapsedMs < 300)
+        budget("android: offline search, 5,000 notes, \"ga\" as typed", elapsedMs.toDouble(), 300.0)
     }
 }
