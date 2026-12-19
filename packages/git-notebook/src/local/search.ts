@@ -20,8 +20,9 @@ import {
   type MeaningNote,
 } from '@penmoss/core/search';
 import { tagMatches } from '@penmoss/core/tags';
-import { folderPath, folderSubtree } from '@penmoss/core/workspace';
+import { folderPath, folderSubtree, type FolderRecord } from '@penmoss/core/workspace';
 import { LocalSearchIndex, type LocalSearchDocument } from '@penmoss/model/local-index';
+import { isPluginKind } from '@penmoss/model/plugin-kind';
 import { LocalError, type NoteCatalog, type NoteInfo } from './catalog';
 
 /** Search by meaning for this notebook (A1156): its own index, over a shared cache. */
@@ -102,6 +103,7 @@ const described = (description: string | null | undefined) => (description ? { d
 export class LocalSearch {
   private readonly index = new LocalSearchIndex();
   private readonly indexed = new Map<string, number>();
+  private readonly aliases = new Map<string, readonly string[]>();
   private meaning: LocalMeaning | null = null;
 
   constructor(private readonly notes: NoteCatalog) {}
@@ -109,16 +111,15 @@ export class LocalSearch {
   /** Brings the word index up to the live notes' revisions. */
   private refresh(): void {
     // Plugin items too, by their files' words (PEN-296 T5); bases have no words of their own.
-    const live = new Map(this.notes.live({ items: true }).map((note) => [note.id, note]));
-    for (const id of [...this.indexed.keys()]) {
-      if (!live.has(id)) {
-        this.index.remove(id);
-        this.indexed.delete(id);
+    const liveList = this.notes.live({ items: true });
+    let matched = 0;
+    for (const note of liveList) {
+      const prev = this.indexed.get(note.id);
+      if (prev !== undefined) {
+        matched += 1;
+        if (prev === note.rev) continue;
+        this.index.remove(note.id);
       }
-    }
-    for (const note of live.values()) {
-      if (this.indexed.get(note.id) === note.rev) continue;
-      if (this.indexed.has(note.id)) this.index.remove(note.id);
       const doc: LocalSearchDocument = {
         id: note.id,
         title: note.title,
@@ -130,6 +131,19 @@ export class LocalSearch {
       };
       this.index.add(doc);
       this.indexed.set(note.id, note.rev);
+      const otherNames = isPluginKind(note.kind) ? [] : aliasesOf(note.properties);
+      if (otherNames.length > 0) this.aliases.set(note.id, otherNames);
+      else this.aliases.delete(note.id);
+    }
+    if (matched < this.indexed.size) {
+      const liveIds = new Set(liveList.map((note) => note.id));
+      for (const id of [...this.indexed.keys()]) {
+        if (!liveIds.has(id)) {
+          this.index.remove(id);
+          this.indexed.delete(id);
+          this.aliases.delete(id);
+        }
+      }
     }
   }
 
@@ -182,10 +196,11 @@ export class LocalSearch {
     }
     const tag = input.tag ?? null;
     const paths = new Map<string, string>();
-    const folders = this.notes.folders();
+    let folders: FolderRecord[] | null = null;
     const target = (note: NoteInfo): OperatorTarget => {
       let path = '';
       if (note.folderId !== null) {
+        folders ??= this.notes.folders();
         path = paths.get(note.folderId) ?? folderPath(folders, note.folderId) ?? '';
         paths.set(note.folderId, path);
       }
@@ -250,10 +265,12 @@ export class LocalSearch {
     }
     // A note found by one of its other names comes first (PEN-365).
     const byAlias: LocalSearchResult[] = [];
-    if (mode !== 'semantic') {
-      for (const note of this.notes.live()) {
-        const alias = aliasHit(aliasesOf(note.properties), query);
-        if (!alias || !accepts(note.id, note.tags, note.updatedAt)) continue;
+    if (mode !== 'semantic' && this.aliases.size > 0) {
+      for (const [id, names] of this.aliases) {
+        const alias = aliasHit(names, query);
+        if (!alias) continue;
+        const note = this.notes.cached(id);
+        if (!note || note.deleted || !accepts(note.id, note.tags, note.updatedAt)) continue;
         byAlias.push(brief(note, aliasSnippet(alias)));
       }
     }
