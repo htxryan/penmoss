@@ -47,10 +47,9 @@ async function openApp(
     await page.getByTestId('first-run-repo-pick').click();
     await page.getByRole('button', { name: 'Open Personal' }).click();
   }
-  // The usage question, the first time, over the app.
-  const share = page.getByRole('button', { name: 'Don’t Share' });
-  await expect(share.or(app).first()).toBeVisible({ timeout: 60_000 });
-  if (await share.isVisible()) await share.click();
+  // The usage question, the first time, over the app: the handler above answers it. A click of
+  // its own here raced the handler for the same button and, when the handler won, waited out the
+  // test's timeout for a button already gone (CI, PR 423).
   await expect(app).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
