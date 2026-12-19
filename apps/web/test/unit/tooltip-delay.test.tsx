@@ -209,7 +209,7 @@ describe('the tooltip layer (PEN-70)', () => {
     expect(tooltip()).toBeNull();
   });
 
-  it('does not flash a focus tooltip when Escape or pointerdown restores focus synchronously', () => {
+  it('does not flash a focus tooltip when Escape or pointerdown restores focus synchronously or asynchronously', () => {
     renderLayer();
     vi.spyOn(first, 'matches').mockImplementation((selector) => selector === ':focus-visible');
     act(() => {
@@ -217,6 +217,24 @@ describe('the tooltip layer (PEN-70)', () => {
       first.focus();
     });
     expect(tooltip()).toBeNull();
+
+    // A React dialog restores focus to its opener in an unmount effect after the keydown turn.
+    act(() => first.blur());
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    wait(30);
+    act(() => first.focus());
+    expect(tooltip()).toBeNull();
+
+    // Tabbing right after Escape still shows the keyboard focus tooltip at once.
+    act(() => first.blur());
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+      first.focus();
+    });
+    expect(tooltip()?.textContent).toBe('Search');
 
     act(() => first.blur());
     act(() => {
