@@ -5,6 +5,7 @@
  */
 import {
   GitNotebookEngine,
+  GitTransportError,
   type GitTransport,
   type SyncReport,
   type WriterSecrets,
@@ -18,6 +19,13 @@ import {
   remoteParts,
   type GitAuthor,
 } from '@penmoss/git-notebook/node';
+import {
+  isNoReplyEmail,
+  isPrivateEmailRefusal,
+  noReplyEmail,
+  noReplyIdentity,
+  type GitHubAccount,
+} from '@penmoss/git-notebook/identity';
 import { stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { CliError, EXIT } from '../errors';
@@ -64,7 +72,17 @@ export interface ClonesOptions {
    * in-memory one, A1516). Absent, system git.
    */
   readonly transport?: (target: CloneTarget) => CloneTransport;
+  /**
+   * The GitHub account a token belongs to (`GET /user`, PEN-399), for a notebook on github.com's
+   * no-reply address. Absent, none is asked and commits go as git's identity.
+   */
+  readonly githubAccount?: (token: string) => Promise<GitHubAccount | null>;
 }
+
+/** How long a GitHub account that could not be learned waits before it is asked again. */
+const ACCOUNT_RETRY_MS = 10 * 60_000;
+
+type AnyEntry = StoredNotebook | (NotebookEntry & { author: StoredNotebook['author'] });
 
 /** The clones under `home`, and what opening, syncing and locking one takes. */
 export class Clones {
@@ -124,9 +142,81 @@ export class Clones {
     };
   }
 
-  transportFor(
-    entry: StoredNotebook | (NotebookEntry & { author: StoredNotebook['author'] }),
-  ): CloneTransport {
+  /** Each notebook's GitHub account as learned this run, and when one was last not learned. */
+  private readonly accounts = new Map<string, GitHubAccount>();
+  private readonly accountMisses = new Map<string, number>();
+
+  /**
+   * The GitHub account a notebook on github.com pushes as (PEN-399): kept in `notebooks.json`,
+   * else learned with its token and kept; null for another host, without a token, or while
+   * GitHub does not say (asked again after `ACCOUNT_RETRY_MS`, or at once when `now`).
+   */
+  private async githubOf(entry: AnyEntry, now = false): Promise<GitHubAccount | null> {
+    const known =
+      this.accounts.get(entry.localId) ??
+      (await this.registry.read().catch(() => null))?.notebooks.find(
+        (each) => each.localId === entry.localId,
+      )?.github ??
+      ('github' in entry ? entry.github : undefined);
+    if (known) return known;
+    const learn = this.options.githubAccount;
+    const parts = remoteParts(entry.remote);
+    if (!learn || parts?.protocol === 'file' || parts?.host.toLowerCase() !== 'github.com') {
+      return null;
+    }
+    const missed = this.accountMisses.get(entry.localId);
+    if (!now && missed !== undefined && Date.now() - missed < ACCOUNT_RETRY_MS) return null;
+    const token = await this.tokenOf(entry);
+    const account = token ? await learn(token).catch(() => null) : null;
+    if (!account) {
+      this.accountMisses.set(entry.localId, Date.now());
+      return null;
+    }
+    const github = { id: account.id, login: account.login, name: account.name ?? null };
+    this.accounts.set(entry.localId, github);
+    await this.registry
+      .change((registry) => ({
+        ...registry,
+        notebooks: registry.notebooks.map((each) =>
+          each.localId === entry.localId ? { ...each, github } : each,
+        ),
+      }))
+      .catch(() => undefined);
+    return github;
+  }
+
+  /**
+   * GitHub refused a push as GH007 (PEN-399): with the account known, the notebook commits as
+   * its no-reply address from now on (its own identity keeps its name), and true answers the push
+   * as rejected, so the engine builds the commit again and pushes it in the same sync.
+   */
+  private async privateEmailRefused(
+    entry: AnyEntry,
+    used: GitAuthor | null,
+    error: unknown,
+  ): Promise<boolean> {
+    if (!(error instanceof GitTransportError)) return false;
+    if (!isPrivateEmailRefusal(error.hostMessage ?? error.message)) return false;
+    if (used && isNoReplyEmail(used.email)) return false;
+    const account = await this.githubOf(entry, true);
+    if (!account) return false;
+    const stored = (await this.registry.read().catch(() => null))?.notebooks.find(
+      (each) => each.localId === entry.localId,
+    );
+    if (stored?.identity && !isNoReplyEmail(stored.identity.email)) {
+      const identity = { name: stored.identity.name, email: noReplyEmail(account) };
+      await this.registry.change((registry) => ({
+        ...registry,
+        notebooks: registry.notebooks.map((each) =>
+          each.localId === entry.localId ? { ...each, identity } : each,
+        ),
+      }));
+    }
+    return true;
+  }
+
+  transportFor(entry: AnyEntry): CloneTransport {
+    let used: GitAuthor | null = null;
     const target: CloneTarget = {
       remote: entry.remote,
       branch: entry.branch,
@@ -139,10 +229,32 @@ export class Clones {
           (each) => each.localId === entry.localId,
         );
         const identity = now ? now.identity : 'identity' in entry ? entry.identity : undefined;
-        return identity ?? this.gitIdentity(entry.writer.label);
+        // Else its GitHub account's no-reply address (PEN-399), else git's.
+        const account = identity ? null : await this.githubOf(entry);
+        used =
+          identity ??
+          (account ? noReplyIdentity(account) : await this.gitIdentity(entry.writer.label));
+        return used;
       },
     };
-    if (this.options.transport) return this.options.transport(target);
+    const transport = this.options.transport
+      ? this.options.transport(target)
+      : this.systemTransport(entry, target);
+    const push = transport.push.bind(transport);
+    transport.push = async (commit) => {
+      try {
+        return await push(commit);
+      } catch (error) {
+        if (await this.privateEmailRefused(entry, used, error).catch(() => false)) {
+          return 'rejected';
+        }
+        throw error;
+      }
+    };
+    return transport;
+  }
+
+  private systemTransport(entry: AnyEntry, target: CloneTarget): CloneTransport {
     return new NodeGitTransport({
       ...target,
       gitDir: this.gitDir(entry),

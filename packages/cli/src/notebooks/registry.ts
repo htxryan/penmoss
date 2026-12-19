@@ -16,6 +16,11 @@ export interface StoredNotebook extends NotebookEntry {
   readonly author: { readonly name: string; readonly email: string };
   /** This notebook's own commit identity, over git's (#170 F6: `notebook set --author-email`). */
   readonly identity?: { readonly name: string; readonly email: string };
+  /**
+   * The GitHub account its token belongs to (PEN-399): with no `identity`, commits go as its
+   * no-reply address, never as git's `user.email`, which GitHub refuses when private (GH007).
+   */
+  readonly github?: { readonly id: number; readonly login: string; readonly name?: string | null };
   readonly added: string;
   /** The host ignored the partial-clone filter at the last sync. */
   readonly filterIgnored?: boolean;

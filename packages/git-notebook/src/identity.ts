@@ -35,3 +35,50 @@ export function isTokenText(text: string): boolean {
 export function isTokenUser(text: string): boolean {
   return /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(text);
 }
+
+/** A GitHub account as `GET /user` names it: what its no-reply address is made from (PEN-399). */
+export interface GitHubAccount {
+  readonly id: number;
+  readonly login: string;
+  /** The account's display name, when it has one. */
+  readonly name?: string | null;
+}
+
+/** A GitHub account from `GET /user`'s answer, or null when it is not one. */
+export function gitHubAccount(value: unknown): GitHubAccount | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { id, login, name } = value as Record<string, unknown>;
+  if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) return null;
+  if (typeof login !== 'string' || !/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(login)) return null;
+  const clean = typeof name === 'string' ? name.trim() : '';
+  return { id, login, name: clean && validCommitName(clean) ? clean : null };
+}
+
+/**
+ * A GitHub account's no-reply address (PEN-399): `<id>+<login>@users.noreply.github.com`, which
+ * GitHub links to the account and never refuses as a private email (GH007).
+ */
+export function noReplyEmail(account: GitHubAccount): string {
+  return `${account.id}+${account.login}@users.noreply.github.com`;
+}
+
+/** Whether an email is a GitHub no-reply address, either form. */
+export function isNoReplyEmail(email: string): boolean {
+  return /@users\.noreply\.github\.com$/i.test(email.trim());
+}
+
+/**
+ * Who commits for a GitHub account by default (PEN-399): its display name (else its login) and
+ * its no-reply address, as the browser has since PEN-198.
+ */
+export function noReplyIdentity(account: GitHubAccount): { name: string; email: string } {
+  return { name: account.name || account.login, email: noReplyEmail(account) };
+}
+
+/**
+ * Whether a host's refusal is GitHub's GH007: the pusher's account keeps its email private, and
+ * the commits carry it.
+ */
+export function isPrivateEmailRefusal(said: string | null | undefined): boolean {
+  return !!said && /GH007|would publish a private email|email privacy restrictions/i.test(said);
+}

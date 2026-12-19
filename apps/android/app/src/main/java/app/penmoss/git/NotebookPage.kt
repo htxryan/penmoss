@@ -441,6 +441,15 @@ private fun GitTab(row: GitRow, ui: GitNotebooksUi, actions: GitNotebooksActions
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
         )
+        // Without its own, a notebook on GitHub commits as the account's no-reply address (PEN-399).
+        val github = view.github
+        if (view.author == null && github != null) {
+            Text(
+                "Commits as ${github.name} <${github.email}>, your GitHub account’s no-reply address.",
+                Modifier.testTag("gitAuthorNow-$id"),
+                style = MaterialTheme.roles.body,
+            )
+        }
         if (authorName != view.author?.name.orEmpty() || authorEmail != view.author?.email.orEmpty()) {
             TextButton(onClick = trackedClick("settings.git-notebooks.author.save") { actions.onAuthor(id, authorName, authorEmail) }, Modifier.testTag("gitAuthorSave-$id")) {
                 Text("Save the Commit Name and Email")
