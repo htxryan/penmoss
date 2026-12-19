@@ -1,4 +1,4 @@
-# Usage analytics and its dashboard (docs/analytics.md). No CI job runs these; a change here runs Check, which reads every Taskfile.
+# Usage analytics and its dashboard (docs/analytics.md). CI's Browser app job runs dashboard:e2e, so a change here runs it (.github/scripts/changed-parts.sh).
 # Included by Taskfile.yml, flattened: the task names are the same as if they were there.
 version: '3'
 
