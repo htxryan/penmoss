@@ -18,6 +18,8 @@ on:
       # The whole app the relay serves at /app (PEN-200, A1710).
       - 'apps/web/**'
       - 'packages/**'
+      # The shipped plug-ins /app bundles (packages/plugins/vite.ts, PEN-402).
+      - 'plugins/**'
       - 'pnpm-lock.yaml'
       - '.github/workflows/relay-template.yml'
       - '.github/actions/setup/**'
