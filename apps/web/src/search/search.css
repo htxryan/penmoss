@@ -26,6 +26,21 @@
   border-bottom: 1px solid var(--pm-border);
 }
 
+/* Save Search's name (PEN-378): the field fills the row, Cancel and Save after it. */
+.search-name {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex: none;
+  padding: 0.5rem 0.9rem;
+  border-bottom: 1px solid var(--pm-border);
+}
+
+.search-name-field {
+  flex: 1;
+  min-width: 0;
+}
+
 /* The filters are the shared small select (T51 item 13, A941). */
 .search-filter .pm-select {
   max-width: 11rem;
@@ -128,4 +143,77 @@
   background: color-mix(in srgb, var(--pm-search-match) 38%, var(--pm-raised));
   color: var(--pm-fg);
   font-weight: var(--pm-weight-semibold);
+}
+
+/* Match Case and Save Search (PEN-378): quiet buttons the bar's height, as its × is. */
+.search-bar-button {
+  flex: none;
+  align-self: stretch;
+  padding: 0 0.7rem;
+  border: 0;
+  border-left: 1px solid var(--pm-border-soft);
+  background: transparent;
+  color: var(--pm-muted);
+  font: inherit;
+  font-size: var(--pm-text-item);
+  cursor: pointer;
+}
+
+.search-bar-button:hover,
+.search-bar-button:focus-visible {
+  background: var(--pm-hover);
+  color: var(--pm-fg);
+}
+
+.search-bar-button[aria-pressed='true'] {
+  background: var(--pm-accent-soft);
+  color: var(--pm-fg);
+}
+
+.search-bar-button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.search-bar-button + .dlg-close {
+  margin-left: 0.45rem;
+}
+
+/* Saved searches (PEN-378), listed while the field is empty. */
+.search-saved {
+  display: flex;
+  flex-direction: column;
+  padding: 0.25rem 0.35rem 0.5rem;
+  overflow-y: auto;
+}
+
+.search-saved .grp-h {
+  padding-left: 0.6rem;
+}
+
+.opt.search-saved-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--pm-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.opt.search-saved-item:hover,
+.opt.search-saved-item:focus-visible {
+  background: var(--pm-hover);
+}
+
+.opt.search-saved-item .os {
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

@@ -33,6 +33,8 @@ export type LinkOption =
       readonly title: string;
       readonly key?: string;
       readonly detail?: string;
+      /** The alias the query matched (PEN-365). */
+      readonly alias?: string;
     }
   | { readonly kind: 'create'; readonly title: string }
   | {
@@ -123,6 +125,7 @@ function linkOptions(
     title: note.title,
     ...(note.key ? { key: note.key } : {}),
     ...(note.detail ? { detail: note.detail } : {}),
+    ...(note.alias ? { alias: note.alias } : {}),
   }));
   // `![[` embeds a base too (PEN-375): first when the query names one (`Books.base`).
   if (query.embed && services.searchBases) {
@@ -135,7 +138,8 @@ function linkOptions(
   const exact = options.some(
     (option) =>
       (option.kind === 'note' || option.kind === 'base') &&
-      option.title.toLowerCase() === target.toLowerCase(),
+      (option.title.toLowerCase() === target.toLowerCase() ||
+        (option.kind === 'note' && option.alias?.toLowerCase() === target.toLowerCase())),
   );
   if (target && !exact && !query.embed) options.push({ kind: 'create', title: target });
   return options;
@@ -268,11 +272,13 @@ export class LinkMenu {
       title = option.title;
       if (option.kind === 'heading') heading = option.heading;
     }
+    // Picked by an alias (PEN-365): the link targets the title and shows the alias.
+    const alias = query.alias ?? (option.kind === 'note' && !query.embed ? option.alias : null);
     insertLink(this.editor, range, {
       noteId,
       target: title,
       heading,
-      alias: query.alias,
+      alias: alias ?? null,
       embed: query.embed,
     });
   }
@@ -308,7 +314,8 @@ export class LinkMenu {
               chip.textContent = option.key;
               element.insertBefore(chip, label);
             }
-            label.textContent = option.title;
+            label.textContent = option.alias ?? option.title;
+            if (option.alias) element.append(hint(doc, option.title));
             if (option.detail) element.append(hint(doc, option.detail));
             break;
           case 'base':

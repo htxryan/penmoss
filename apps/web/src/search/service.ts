@@ -10,15 +10,22 @@
  * fields. It is then kept up to date from the notes' list metadata (only notes whose record
  * changed are read again) and saved a moment after it changes.
  */
+import { aliasesOf, aliasHit, aliasSnippet } from '@penmoss/core/aliases';
 import {
   HYBRID_DEPTH,
   fuseHybrid,
+  matchesCase,
+  matchesOperators,
+  operatorSnippet,
   parseQuery,
+  parseSearch,
   type NoteSection,
+  type OperatorTarget,
+  type ParsedSearch,
   type SearchMode,
 } from '@penmoss/core/search';
 import { tagMatches } from '@penmoss/core/tags';
-import { folderSubtree, type FolderRecord } from '@penmoss/core/workspace';
+import { folderPath, folderSubtree, type FolderRecord } from '@penmoss/core/workspace';
 import type { NoteText } from '../store/idb';
 import type { NoteMeta, NoteRecord } from '@penmoss/model/record';
 import {
@@ -56,10 +63,17 @@ export const NO_FILTERS: SearchFilters = {
   updatedAfter: null,
 };
 
-/** A search with no words: it lists the notes its filters pass (`browsable`), or nothing. */
+/**
+ * A search with no words: it lists the notes its filters or operators pass (`browsable`), or
+ * nothing. `path:Projects task-todo:` has no words but lists notes (PEN-378).
+ */
 function isBlank(input: string): boolean {
-  return input.trim() === '';
+  return parseSearch(input).words.trim() === '';
 }
+
+/** Whether the query asks anything of a note beyond its words (PEN-378). */
+const operatorsIn = (parsed: ParsedSearch, matchCase: boolean) =>
+  parsed.operators.length > 0 || matchCase;
 
 /**
  * Whether a search with no words lists notes: when a tag, folder or date narrows them (finding 9
@@ -104,6 +118,8 @@ export interface SearchRequest {
   readonly limit?: number;
   /** Enter: the last word is finished, whatever it looks like. */
   readonly submitted?: boolean;
+  /** Match Case (PEN-378): words and operator terms match as cased. */
+  readonly matchCase?: boolean;
 }
 
 /** The local replica as search reads it (NoteStore implements it). */
@@ -158,6 +174,7 @@ function documentOf(text: NoteText): LocalSearchDocument {
     body: text.text,
     tags: text.tags,
     headings: text.headings,
+    ...(text.tasks?.length ? { tasks: text.tasks } : {}),
     updatedAt: text.updatedAt,
   };
 }
@@ -169,6 +186,7 @@ function documentOfRecord(record: NoteRecord): LocalSearchDocument {
     body: record.text,
     tags: record.tags ?? [],
     headings: record.headings ?? '',
+    ...(record.tasks?.length ? { tasks: record.tasks } : {}),
     updatedAt: record.updatedAt,
   };
 }
@@ -238,16 +256,18 @@ export class SearchService {
   }
 
   async search(request: SearchRequest): Promise<SearchOutcome> {
+    const parsed = parseSearch(request.input);
+    const problem = parsed.problems[0] ?? null;
     if (isBlank(request.input)) {
-      return { source: 'device', hits: await this.browse(request), notice: null };
+      return { source: 'device', hits: await this.browse(request), notice: problem };
     }
     if (request.mode === 'full-text') {
-      return { source: 'device', hits: await this.local(request), notice: null };
+      return { source: 'device', hits: await this.local(request), notice: problem };
     }
     await this.refresh();
     const meaning = this.deps.meaning ?? null;
-    const filter = this.filterOf(request.filters);
-    const answer = await meaning?.search(request.input, {
+    const filter = this.requestFilter(request, parsed);
+    const answer = await meaning?.search(parsed.words, {
       limit: HYBRID_DEPTH,
       ...(filter ? { ids: [...this.indexed.keys()].filter((id) => this.passes(id, filter)) } : {}),
     });
@@ -257,7 +277,7 @@ export class SearchService {
       return {
         source: 'device',
         hits: await this.local(request),
-        notice: null,
+        notice: problem,
         wordsOnly: why.wordsOnly,
       };
     }
@@ -294,24 +314,35 @@ export class SearchService {
           : text;
       });
     }
-    return { source: 'device', hits: hits.slice(0, limit), notice: meaning.coverage() };
+    return {
+      source: 'device',
+      hits: hits.slice(0, limit),
+      notice: problem ?? meaning.coverage(),
+    };
   }
 
   /** Full-text search on this device only. */
   async local(request: SearchRequest): Promise<SearchHit[]> {
     await this.refresh();
     const index = this.index!;
-    const filter = this.filterOf(request.filters);
+    const parsed = parseSearch(request.input);
+    if (parsed.words.trim() === '') return this.browse(request);
+    const filter = this.requestFilter(request, parsed);
     const limit = request.limit ?? DEFAULT_LIMIT;
     const listed = this.deps.list?.() ?? [];
     const keyById = new Map(listed.flatMap((entry) => (entry.key ? [[entry.id, entry.key]] : [])));
-    const qUpper = request.input.trim().toUpperCase();
+    const qUpper = parsed.words.trim().toUpperCase();
     const keyHits: SearchHit[] = [];
+    const passes = (note: NoteListEntry) => {
+      if (!filter) return true;
+      const doc = index.get(note.id);
+      return doc ? filter(doc) : filter(note);
+    };
     if (qUpper && /^[A-Z][A-Z0-9-]*$/.test(qUpper)) {
       for (const note of listed) {
         if (!note.key || note.kind === 'base') continue;
         if (note.key !== qUpper && !note.key.startsWith(qUpper)) continue;
-        if (filter && !filter(note)) continue;
+        if (!passes(note)) continue;
         keyHits.push({
           id: note.id,
           key: note.key,
@@ -328,8 +359,27 @@ export class SearchService {
         a.key === qUpper ? -1 : b.key === qUpper ? 1 : b.updatedAt - a.updatedAt,
       );
     }
+    // A note found by one of its other names (PEN-365): after the keys, before the words.
     const seen = new Set(keyHits.map((hit) => hit.id));
-    const query = parseQuery(request.input, { prefixLast: true });
+    const aliasHits: SearchHit[] = [];
+    for (const note of listed) {
+      if (seen.has(note.id) || note.kind === 'base') continue;
+      const alias = aliasHit(aliasesOf(note.properties), parsed.words);
+      if (!alias || !passes(note)) continue;
+      seen.add(note.id);
+      aliasHits.push({
+        id: note.id,
+        ...(note.key ? { key: note.key } : {}),
+        title: note.title,
+        titleHighlighted: note.title,
+        snippet: aliasSnippet(alias),
+        heading: null,
+        tags: note.tags,
+        updatedAt: note.updatedAt,
+        sources: ['full-text'],
+      });
+    }
+    const query = parseQuery(parsed.words, { prefixLast: true });
     const textHits: SearchHit[] = index
       .search(query, {
         limit,
@@ -340,14 +390,22 @@ export class SearchService {
       .filter((hit) => !seen.has(hit.id))
       .map((hit) => {
         const key = keyById.get(hit.id);
+        const doc = index.get(hit.id);
+        const shown =
+          doc && parsed.operators.length > 0
+            ? operatorSnippet(parsed.operators, this.targetOf(doc), {
+                matchCase: request.matchCase === true,
+              })
+            : null;
         return {
           ...hit,
+          ...(shown ? { snippet: shown } : {}),
           ...(key ? { key } : {}),
           heading: null,
           sources: ['full-text'] as const,
         };
       });
-    return [...keyHits, ...textHits].slice(0, limit);
+    return [...keyHits, ...aliasHits, ...textHits].slice(0, limit);
   }
 
   /**
@@ -355,6 +413,9 @@ export class SearchService {
    * filter): every note passing them, newest first, by any mode. Nothing without a filter.
    */
   private async browse(request: SearchRequest): Promise<SearchHit[]> {
+    const parsed = parseSearch(request.input);
+    const matchCase = request.matchCase === true;
+    if (operatorsIn(parsed, matchCase)) return this.browseOperators(request, parsed);
     if (!browsable(request.filters)) return [];
     const filter = this.filterOf(request.filters);
     let notes: Iterable<Listed>;
@@ -383,6 +444,104 @@ export class SearchService {
     }
     hits.sort((a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     return request.limit === undefined ? hits : hits.slice(0, request.limit);
+  }
+
+  /**
+   * Operators and no words (PEN-378): every indexed note passing them and the filters, newest
+   * first, each with the line an operator found as its snippet.
+   */
+  private async browseOperators(
+    request: SearchRequest,
+    parsed: ParsedSearch,
+  ): Promise<SearchHit[]> {
+    await this.refresh();
+    const filter = this.requestFilter(request, parsed);
+    const keyById = new Map(
+      (this.deps.list?.() ?? []).flatMap((entry) => (entry.key ? [[entry.id, entry.key]] : [])),
+    );
+    const hits: SearchHit[] = [];
+    for (const doc of this.index!.documents()) {
+      if (filter && !filter(doc)) continue;
+      const key = keyById.get(doc.id);
+      const shown = operatorSnippet(parsed.operators, this.targetOf(doc), {
+        matchCase: request.matchCase === true,
+      });
+      hits.push({
+        id: doc.id,
+        ...(key ? { key } : {}),
+        title: doc.title,
+        titleHighlighted: doc.title,
+        snippet: shown ?? doc.body.replace(/\s+/g, ' ').trim().slice(0, 200),
+        heading: null,
+        tags: doc.tags,
+        updatedAt: doc.updatedAt,
+        sources: ['full-text'],
+      });
+    }
+    hits.sort((a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    return request.limit === undefined ? hits : hits.slice(0, request.limit);
+  }
+
+  /** What the operators read of an indexed note: its folder path and properties too. */
+  private targetOf(doc: LocalSearchDocument): OperatorTarget {
+    const place = this.places();
+    return {
+      title: doc.title,
+      folderPath: place.pathOf(doc.id),
+      tags: doc.tags,
+      properties: place.propertiesOf(doc.id),
+      body: doc.body,
+      headings: doc.headings,
+      tasks: doc.tasks ?? [],
+    };
+  }
+
+  /** Each note's folder path and properties, read once per state of the workspace and list. */
+  private placeCache: {
+    readonly workspace: ReturnType<SearchDeps['workspace']>;
+    readonly list: readonly NoteListEntry[] | undefined;
+    readonly pathOf: (id: string) => string;
+    readonly propertiesOf: (id: string) => NoteListEntry['properties'];
+  } | null = null;
+
+  private places() {
+    const workspace = this.deps.workspace();
+    const list = this.deps.list?.();
+    const cached = this.placeCache;
+    if (cached && cached.workspace === workspace && cached.list === list) return cached;
+    const folderOf = new Map(workspace.notes.map((note) => [note.id, note.folderId]));
+    const paths = new Map<string, string>();
+    const pathOf = (id: string): string => {
+      const folder = folderOf.get(id) ?? null;
+      if (folder === null) return '';
+      let path = paths.get(folder);
+      if (path === undefined) {
+        path = folderPath(workspace.folders, folder) ?? '';
+        paths.set(folder, path);
+      }
+      return path;
+    };
+    const properties = new Map((list ?? []).map((entry) => [entry.id, entry.properties]));
+    this.placeCache = { workspace, list, pathOf, propertiesOf: (id) => properties.get(id) };
+    return this.placeCache;
+  }
+
+  /** The request's filters and operators together, or null when nothing is filtered. */
+  private requestFilter(
+    request: SearchRequest,
+    parsed: ParsedSearch,
+  ): ((doc: Listed) => boolean) | null {
+    const filters = this.filterOf(request.filters);
+    const matchCase = request.matchCase === true;
+    if (!operatorsIn(parsed, matchCase)) return filters;
+    return (doc) => {
+      if (filters && !filters(doc)) return false;
+      const indexed = 'body' in doc ? (doc as LocalSearchDocument) : this.index?.get(doc.id);
+      if (!indexed) return false;
+      const target = this.targetOf(indexed);
+      if (!matchesOperators(parsed.operators, target, { matchCase })) return false;
+      return !matchCase || matchesCase(parsed.words, target);
+    };
   }
 
   /** Whether an indexed note passes `filter`. */

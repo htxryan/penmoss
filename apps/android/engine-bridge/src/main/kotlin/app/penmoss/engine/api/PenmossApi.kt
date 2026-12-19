@@ -451,6 +451,25 @@ interface PenmossApi {
     suspend fun backlinks(noteId: String, title: String): BacklinksReply
 
     /**
+     * Searches with operators, Match Case and aliases (PEN-378, PEN-365), read by the engine
+     * page's search as every client reads them; a notebook without one finds nothing. Read scope.
+     */
+    suspend fun searchNotes(
+        query: String,
+        matchCase: Boolean = false,
+        folderId: String? = null,
+        tag: String? = null,
+        after: Long? = null,
+        limit: Int = 50,
+    ): NoteSearchReply = NoteSearchReply()
+
+    /** Unresolved links and attachments for the graph (PEN-379); none without an engine page. Read scope. */
+    suspend fun graphExtras(): GraphExtrasReply = GraphExtrasReply()
+
+    /** Every note each of [queries] finds, for the graph's Filter and colour groups (PEN-379). Read scope. */
+    suspend fun graphMatches(queries: List<String>): GraphMatchesReply = GraphMatchesReply()
+
+    /**
      * Brings a version's content back as a new change (`POST …/versions/:version/restore`, NT18;
      * the epoch stays, so pending edits merge as usual). Write scope.
      */

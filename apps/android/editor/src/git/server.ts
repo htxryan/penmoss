@@ -107,6 +107,7 @@ import { fromBase64, toBase64 } from 'lib0/buffer';
 import * as Y from '@y/y';
 import { capNoteText, noteExcerpt } from '@penmoss/core/note-text';
 import { sha256Hex, sha256HexText } from '@penmoss/core/attachments';
+import { MAX_COLOUR_GROUPS } from '@penmoss/ui/graph/model';
 import { displayTitle } from '@penmoss/core/titles';
 import { copyNote } from '@penmoss/model/records';
 
@@ -760,6 +761,45 @@ export class LocalServer {
         return done(await this.restore(noteIdOf(args), args));
       case 'backlinks':
         return done(this.notebook.backlinks(noteIdOf(args)));
+      case 'searchNotes': {
+        // Search's operators, Match Case and aliases (PEN-378, PEN-365): a query Kotlin's own
+        // index cannot answer is read here, by the same parser as every client's.
+        const tag = textOf(args['tag']);
+        const folderId = textOf(args['folderId']);
+        const after = args['after'];
+        const limit = args['limit'];
+        return done(
+          await this.notebook.search({
+            q: textOf(args['q']) ?? '',
+            mode: 'full-text',
+            ...(tag ? { tag } : {}),
+            ...(folderId ? { folderId } : {}),
+            ...(typeof after === 'number' ? { after } : {}),
+            ...(typeof limit === 'number' ? { limit } : {}),
+            ...(args['matchCase'] === true ? { matchCase: true } : {}),
+          }),
+        );
+      }
+      case 'graphExtras':
+        // Unresolved links and attachments for the graph's filters (PEN-379): Room keeps neither.
+        return done(this.notebook.graphExtras());
+      case 'graphMatches': {
+        // Every note each search finds: the graph's Filter, then its colour groups (PEN-379).
+        const queries = Array.isArray(args['queries'])
+          ? (args['queries'] as unknown[]).filter((q): q is string => typeof q === 'string')
+          : [];
+        const ids: string[][] = [];
+        for (const q of queries.slice(0, 1 + MAX_COLOUR_GROUPS)) {
+          ids.push(
+            q.trim()
+              ? (await this.notebook.search({ q, mode: 'full-text', every: true })).results.map(
+                  (result) => result.id,
+                )
+              : [],
+          );
+        }
+        return done({ ids });
+      }
       case 'queryBase': {
         // `GET /bases/:id/rows` (PEN-268): a view's rows, groups and summaries, run here by the
         // same engine as every client's, so Kotlin draws them and never evaluates.

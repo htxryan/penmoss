@@ -210,7 +210,8 @@ export class Workspace {
   }
 
   /** Picks up what another window or the engine stored (an Inbox folder a capture made, T30). */
-  pullStored(): Promise<boolean> {
+  async pullStored(): Promise<boolean> {
+    if (this.loading) await this.loading.catch(() => undefined);
     return this.keeper.pullStored().catch(() => false);
   }
 

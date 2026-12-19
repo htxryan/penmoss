@@ -5,6 +5,7 @@
  * notes and 5,000 links at well over 30 fps without WebGL. Colours come from
  * the theme's tokens (`ThemeColors`), so light and dark both read well.
  */
+import { labelScale } from '@penmoss/core/graph-tuning';
 import type { LayoutNode } from './layout';
 
 export interface ThemeColors {
@@ -35,6 +36,8 @@ export interface DrawState {
   readonly centre: string | null;
   /** Ids next to the hovered or focused node (and it). */
   readonly neighbours: ReadonlySet<string> | null;
+  /** The Display sliders (PEN-379): links' width and how soon labels show, 1 each by default. */
+  readonly display?: { readonly linkThickness: number; readonly textFade: number };
 }
 
 /** The part of CanvasRenderingContext2D the renderer uses (tests pass a recorder). */
@@ -66,13 +69,22 @@ export type Context2D = Pick<
 const LABEL_FONT = '500 11.5px system-ui, -apple-system, "Segoe UI", sans-serif';
 const MAX_LABEL = 30;
 
-/** Colour of a node: its group's, by the group's index in `groups` (stable order). */
+/**
+ * Colour of a node: its colour group's (PEN-379), else its folder's, by the folder's index in
+ * `groups` (stable order). A link to a missing note is as faint as a link; a tag or a file, muted.
+ */
 export function colourOf(
   node: LayoutNode,
   groups: readonly (string | null)[],
   colors: ThemeColors,
 ): string {
-  if (node.node.kind === 'tag') return colors.tag;
+  if (node.node.kind === 'tag' || node.node.kind === 'attachment') return colors.tag;
+  if (node.node.kind === 'unresolved') return colors.edge;
+  if (node.node.colour !== undefined) {
+    return node.node.colour === null
+      ? colors.ungrouped
+      : (colors.groups[node.node.colour % colors.groups.length] ?? colors.ungrouped);
+  }
   if (node.node.group === null) return colors.ungrouped;
   const index = groups.indexOf(node.node.group);
   return colors.groups[index % colors.groups.length] ?? colors.ungrouped;
@@ -100,7 +112,8 @@ export function drawGraph(
   // filling every node, nearly all of them far outside the canvas, took 100 ms a frame.
   const view = viewBox(width, height, state.transform);
   // Edges: everything in one path, then the highlighted ones on top.
-  ctx.lineWidth = 1 / k;
+  const thickness = state.display?.linkThickness ?? 1;
+  ctx.lineWidth = thickness / k;
   ctx.strokeStyle = colors.edge;
   ctx.globalAlpha = near ? 0.25 : 0.8;
   ctx.beginPath();
@@ -114,7 +127,7 @@ export function drawGraph(
   if (active) {
     ctx.globalAlpha = 1;
     ctx.strokeStyle = colors.edgeHighlight;
-    ctx.lineWidth = 1.6 / k;
+    ctx.lineWidth = (1.6 * thickness) / k;
     ctx.beginPath();
     for (const link of links) {
       if (link.source !== active && link.target !== active) continue;
@@ -146,7 +159,7 @@ export function drawGraph(
         }
         const lit = !near || near.has(node.node.id);
         if ((pass === 'dim' && lit) || (pass === 'lit' && !lit)) continue;
-        if (node.node.kind === 'tag') {
+        if (node.node.kind === 'tag' || node.node.kind === 'attachment') {
           ctx.moveTo(node.x + node.radius, node.y);
           ctx.rect(node.x - node.radius, node.y - node.radius, node.radius * 2, node.radius * 2);
         } else {
@@ -254,8 +267,10 @@ export function labelled(
     if (must(node)) shown.push(node);
     else if ((near ? near.has(node.node.id) : true) && inView(node)) others.push(node);
   }
-  if (near || nodes.length <= LABEL_ALL) return [...others, ...shown];
-  const cap = k >= 2.5 ? 400 : k >= 1.2 ? 120 : 40;
+  // The Text Fade Threshold: fewer labels the higher it is, more the lower.
+  const scale = labelScale(state.display?.textFade ?? 1);
+  if (near || nodes.length <= LABEL_ALL * scale) return [...others, ...shown];
+  const cap = Math.round((k >= 2.5 ? 400 : k >= 1.2 ? 120 : 40) * scale);
   others.sort((a, b) => b.node.degree - a.node.degree);
   return [...others.slice(0, cap), ...shown];
 }

@@ -9,7 +9,9 @@ import { useNoteList, useNotes } from '../notes/hooks';
 import { displayTitle } from '../notes/list';
 import { hasTabs, navigate, notePath, openPath } from '../router';
 import { useWorkspaceState } from '../workspace/hooks';
+import { useSource } from '../sources/hooks';
 import { GraphInputCache } from './data';
+import { useGraphMatches, useGraphSettings } from './settings';
 import { graphPath } from './path';
 import '@penmoss/ui/app/graph/graph.css';
 import { addressOf } from '../address';
@@ -37,6 +39,11 @@ export function GraphPage({ note, local }: GraphPageProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [notes, list, snapshot, cache],
   );
+  // Filters and colour groups, the notebook's own, as every device shows them (PEN-379).
+  const source = useSource();
+  const sourceId = source?.id ?? '';
+  const [settings, setSettings] = useGraphSettings(source);
+  const matches = useGraphMatches(settings, sourceId, list);
   const known = note !== null && input.notes.some((entry) => entry.id === note);
   const title = known ? displayTitle(list.find((entry) => entry.id === note)?.title ?? '') : null;
 
@@ -49,6 +56,9 @@ export function GraphPage({ note, local }: GraphPageProps) {
         note={known ? note : null}
         noteTitle={title}
         local={local && known}
+        settings={settings}
+        onSettingsChange={setSettings}
+        matches={matches}
         onLocalChange={(next) => navigate(graphPath(note, next), { replace: true })}
         onOpen={(id, newTab) => {
           // ⌘-click: a tab behind this one in the main window (PEN-140), else the browser's.

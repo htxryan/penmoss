@@ -10,6 +10,7 @@ import { useSourcesRegistry } from '../sources/hooks';
 import type { Source, SourcesState } from '../sources/registry';
 import { NotebookMeaning } from './meaning';
 import { SearchService } from './service';
+import { shareSearch } from './shared';
 import { SourceSearches, SourcesSearch } from './sources';
 
 export function useSourcesSearch(sourcesState: SourcesState): SourcesSearch {
@@ -49,6 +50,8 @@ export function useSourcesSearch(sourcesState: SourcesState): SourcesSearch {
       ),
     [sourcesState, gitSearches],
   );
+  // The graph's searches use it too (PEN-379).
+  useEffect(() => shareSearch(search), [search]);
   // A removed notebook's search closes, and with it its meaning (A1373). Going, this view lets
   // go of every search, and meaning forgets those whose notebook is gone by then: removing the
   // last notebook unmounts this before it sees the list empty.

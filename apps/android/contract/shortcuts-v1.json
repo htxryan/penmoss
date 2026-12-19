@@ -264,6 +264,13 @@
       "keys": []
     },
     {
+      "id": "note.bookmarkHeading",
+      "title": "Add Heading to Quick Access",
+      "area": "Note",
+      "scope": "global",
+      "keys": []
+    },
+    {
       "id": "window.back",
       "title": "Back",
       "area": "Navigation",

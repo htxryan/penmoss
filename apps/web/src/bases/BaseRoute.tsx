@@ -23,7 +23,7 @@ import {
   laneValue,
   propertyLabel,
 } from '@penmoss/core/bases';
-import { MAX_QUICK_ACCESS } from '@penmoss/core/quick-access';
+import { MAX_BOOKMARKS } from '@penmoss/core/quick-access';
 import {
   type PropertyType,
   type PropertyValue,
@@ -337,7 +337,7 @@ function BasePage({
     () => {
       if (!quickAccess.toggle(id)) {
         showToast({
-          text: `Quick Access is full: it holds ${MAX_QUICK_ACCESS} notes. Unpin one to pin this base.`,
+          text: `Quick Access is full: it holds ${MAX_BOOKMARKS} bookmarks. Remove one to pin this base.`,
           tone: 'error',
         });
       }

@@ -852,6 +852,8 @@ export class Notes {
         unsynced: meta.unsynced,
         // An open note's own, read as it changes, before its stored record catches up.
         links: dynamic.length > 0 ? [...explicit, ...dynamic] : explicit,
+        tags: live?.tags ?? meta.tags ?? [],
+        attachments: meta.attachments ?? [],
       });
     }
     return out;

@@ -31,16 +31,19 @@ data class NotebookSettings(val device: JsonObject, val own: JsonObject)
 object SettingsCopy {
     /**
      * Not copied: Quick Access’s pins, the badge, the icons on notes, folders and tags (PEN-371)
-     * and plugins’ settings, each notebook’s own, and the look, each device’s (A1626).
+     * the graph’s view (PEN-379) and plugins’ settings, each notebook’s own, and the look, each device’s (A1626).
      */
     fun notCopied(key: String): Boolean =
-        key == SettingKeys.QUICK_ACCESS || key.startsWith("badge.") || key.startsWith(ICON_PREFIX) ||
-            key.startsWith(PLUGIN_PREFIX) || app.penmoss.engine.settings.LocalSettings.isLocal(key)
+        key == SettingKeys.QUICK_ACCESS || key == SettingKeys.BOOKMARKS || key.startsWith("badge.") || key.startsWith(ICON_PREFIX) ||
+            key == GRAPH_VIEW || key.startsWith(PLUGIN_PREFIX) || app.penmoss.engine.settings.LocalSettings.isLocal(key)
 
-    /** The notebook's own keys (core's `isNotebookSetting`): its time zone, templates, badge, icons and plugins' settings. */
+    /** The notebook's own keys (core's `isNotebookSetting`): its time zone, templates, badge, icons, graph view and plugins' settings. */
     fun isOwn(key: String): Boolean =
         key == SettingKeys.TIME_ZONE || key.startsWith("template.") || key.startsWith("badge.") ||
-            key.startsWith(ICON_PREFIX) || key.startsWith(PLUGIN_PREFIX)
+            key.startsWith(ICON_PREFIX) || key == GRAPH_VIEW || key.startsWith(PLUGIN_PREFIX)
+
+    /** The graph's Filter and colour groups (core's `GRAPH_VIEW_SETTING`, PEN-379). */
+    private const val GRAPH_VIEW = app.penmoss.engine.search.SearchNavCore.GRAPH_VIEW_SETTING
 
     /** A plugin's own settings in the notebook (core's `PLUGIN_SETTING_PREFIX`): `plugin.<id>`, JSON text. */
     const val PLUGIN_PREFIX = "plugin."

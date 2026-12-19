@@ -215,6 +215,8 @@ export const COMMAND_NAMES: readonly string[] = [
   'editor.insert.symbol',
   // PEN-137: Settings → Privacy.
   'app.privacy',
+  // Add Heading to Quick Access (PEN-370).
+  'note.bookmarkHeading',
 ];
 
 /**
@@ -419,6 +421,14 @@ export const DIALOG_NAMES: readonly string[] = [
   'tagsGenerate',
   'aiProvider',
   'wordCount',
+  // Android's Add Heading to Quick Access… (PEN-370).
+  'headingBookmark',
+  'quickAccessRename',
+  // Android's graph Filters sheet (PEN-379).
+  'graphFilters',
+  'graphTuning',
+  // Save Search's name (PEN-378, Ryan's answer): the query is the name when none is typed.
+  'saveSearch',
 ];
 
 /** The Mac's native menu roles, and the tray's and the menu bar's own items. */
@@ -1758,6 +1768,51 @@ export const CLICK_NAMES: readonly string[] = [
   'note.info.key-clear',
   'note.info.key-cancel',
   // (end of Android's PEN-175 ids)
+  // Search's Match Case, Save Search and saved searches (PEN-378), on the Mac and Android.
+  'search.match-case',
+  'search.save',
+  // Save Search's name (Ryan, PEN-378): Save keeps it (the query when none is typed), Cancel doesn't.
+  'search.save.confirm',
+  'search.save.cancel',
+  'search.saved',
+  // Quick Access's bookmarks (PEN-370): each kind, groups, and a folder's Add to Quick Access.
+  'sidebar.quick-access.heading',
+  'sidebar.quick-access.folder',
+  'sidebar.quick-access.search',
+  'sidebar.quick-access.group.toggle',
+  'sidebar.quick-access.rename',
+  'sidebar.quick-access.move-to-group',
+  'sidebar.quick-access.move-out',
+  'sidebar.quick-access.new-group',
+  'sidebar.quick-access.remove-group',
+  'tree.folder-menu.quick-access.pin',
+  'tree.folder-menu.quick-access.unpin',
+  // The graph's Filter field, its extra nodes and colour groups (PEN-379).
+  'graph.filter',
+  'graph.unresolved',
+  'graph.attachments',
+  'graph.colour-groups',
+  'graph.colour-group.new',
+  // The graph's Display and Forces sliders (PEN-379, Ryan's answer), and Restore Defaults.
+  'graph.tuning',
+  'graph.tuning.reset',
+  'graph.tuning.text-fade',
+  'graph.tuning.node-size',
+  'graph.tuning.link-thickness',
+  'graph.tuning.centre-force',
+  'graph.tuning.repel-force',
+  'graph.tuning.link-force',
+  'graph.tuning.link-distance',
+  'graph.colour-group.query',
+  'graph.colour-group.colour',
+  'graph.colour-group.up',
+  'graph.colour-group.down',
+  'graph.colour-group.remove',
+  // Android's Add Heading to Quick Access… in a note's ⋮, and its heading picked (PEN-370).
+  'note.menu.quick-access.heading',
+  'note.menu.quick-access.heading.pick',
+  'sidebar.quick-access.rename.save',
+  'sidebar.quick-access.rename.cancel',
 ];
 
 /** What app lifecycle events are called. */
@@ -1922,6 +1977,7 @@ export const CLI_FLAGS: readonly string[] = [
   'json',
   'key',
   'limit',
+  'match-case',
   'merge',
   'mode',
   'name',

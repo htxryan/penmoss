@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_GRAPH_TUNING, type GraphTuning } from '@penmoss/core/graph-tuning';
 import { createLayout, type LayoutNode } from '../src/graph/layout';
 import { buildGraph, type GraphNoteInput } from '../src/graph/model';
 import {
@@ -38,6 +39,19 @@ describe('layout', () => {
     expect(Math.hypot(a!.x - b!.x, a!.y - b!.y)).toBeLessThan(Math.hypot(a!.x - d!.x, a!.y - d!.y));
     for (const node of layout.nodes)
       expect(Number.isFinite(node.x) && Number.isFinite(node.y)).toBe(true);
+  });
+
+  it('follows the Forces and Node Size sliders (PEN-379)', () => {
+    const graph = buildGraph(notes, { kind: 'global' });
+    const spread = (tuning: Partial<GraphTuning>) => {
+      const layout = createLayout(graph, 'a', undefined, { ...DEFAULT_GRAPH_TUNING, ...tuning });
+      layout.settle(400);
+      const [a, b] = layout.nodes;
+      return { link: Math.hypot(a!.x - b!.x, a!.y - b!.y), radius: a!.radius };
+    };
+    const own = spread({});
+    expect(spread({ linkDistance: 3 }).link).toBeGreaterThan(own.link * 1.5);
+    expect(spread({ nodeSize: 2 }).radius).toBeCloseTo(own.radius * 2);
   });
 
   it('starts from previous positions', () => {
@@ -80,6 +94,41 @@ describe('renderer', () => {
     expect(shown.length).toBe(41);
     expect(shown).toContain(quiet);
     expect(shown[0]!.node.degree).toBe(499);
+  });
+
+  it('labels more or fewer with the Text Fade Threshold, and draws links thicker (PEN-379)', () => {
+    const nodes = Array.from({ length: 500 }, (_, i) =>
+      at(`n${i}`, (i % 25) * 8, Math.floor(i / 25) * 8, i),
+    );
+    const count = (textFade: number) =>
+      labelled(nodes, state({ display: { linkThickness: 1, textFade } }), 400, 400).length;
+    expect(count(1)).toBe(40);
+    expect(count(0)).toBe(160);
+    expect(count(2)).toBe(10);
+    const { ctx } = recorder();
+    // The width of each stroke as it is made: the links' first.
+    const widths: number[] = [];
+    const watched = new Proxy(ctx, {
+      get: (target, key) =>
+        key === 'stroke'
+          ? () => widths.push(target.lineWidth)
+          : (Reflect.get(target, key) as unknown),
+    });
+    const two = [at('a', 0, 0), at('b', 50, 0)];
+    const draw = (linkThickness: number) =>
+      drawGraph(
+        watched,
+        { width: 100, height: 100, ratio: 1 },
+        two,
+        [{ source: two[0]!, target: two[1]! }],
+        [],
+        FALLBACK_THEME,
+        state({ display: { linkThickness, textFade: 1 } }),
+      );
+    draw(1);
+    draw(2.5);
+    expect(widths[0]).toBe(1);
+    expect(widths).toContain(2.5);
   });
 
   it('finds the node under a point and the nearest node in a direction', () => {

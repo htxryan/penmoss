@@ -50,6 +50,10 @@ export interface LocalLinks {
   readonly updatedAt: number;
   readonly unsynced: boolean;
   readonly links: readonly NoteLink[];
+  /** Its tags, for the graph's tag filter and tag nodes (PEN-379). */
+  readonly tags?: readonly string[];
+  /** Its pictures and files, for the graph's attachment nodes (PEN-379). */
+  readonly attachments?: readonly { readonly path: string; readonly name: string }[];
 }
 
 /** Keys in the notes store that are not notes (T7 keeps the WorkspaceDoc under `workspace`). */

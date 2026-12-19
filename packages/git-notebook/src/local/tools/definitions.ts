@@ -155,7 +155,7 @@ const ADVICE: Readonly<Record<string, string>> = {
   tag_exists:
     'Check with list_tags that merging the two tags is what the user wants, then call rename_tag again with merge: true.',
   setting_not_allowed:
-    "A git notebook keeps only its time zone, its daily and weekly templates, its badge, its AI Descriptions value, the icons on its notes, folders and tags, and its plugins' settings (timeZone, template.daily, template.weekly, badge.*, ai.description, icon.note.<id>, icon.folder.<id>, icon.tag.<name>, plugin.<plugin id> as JSON text).",
+    "A git notebook keeps only its time zone, its daily and weekly templates, its badge, its AI Descriptions value, the icons on its notes, folders and tags, its graph's view and its plugins' settings (timeZone, template.daily, template.weekly, badge.*, ai.description, icon.note.<id>, icon.folder.<id>, icon.tag.<name>, graph.view, plugin.<plugin id> as JSON text).",
   // The base tools' (PEN-272).
   is_base: 'That is a base: read it with read_base or query_base, change it with update_base.',
   is_item: "That is a plugin's item, such as a page: read and change it with its own tools.",
@@ -272,6 +272,7 @@ export function describeRefusal(error: {
 const MEANING_SEARCH_TAIL =
   'by their words and their meaning: "hybrid" (the default) finds notes that use your words and notes about what you mean in other words, ' +
   '"semantic" by meaning alone, and "full-text" by words exactly ("a phrase", prefix*, -excluded, title:word). ' +
+  'Operators narrow it (PEN-378): path:, file:, tag:, line:(…), block:(…), section:(…), task:, task-todo:, task-done:, [property] or [property:value], /regex/, -operator to exclude; a query of operators alone lists the notes they pass. matchCase: true matches words and operator terms as cased. ' +
   'Filter by folderId (with its subfolders), tag (with nested tags) and updated time. ' +
   'A query that is a note id, short id (3K4S-YQ8NGC5M, or its last 8 characters), or sequential key (PEN-342) finds that note first. ' +
   'Results give each note id, title, a snippet with matches in **bold**, the heading of the passage that matched, tags, its description when it has one, when it was last updated, its baseVersion and foundBy; ' +
@@ -281,6 +282,7 @@ const MEANING_SEARCH_TAIL =
 const WORD_SEARCH_TAIL =
   'by their words: "full-text" matches words exactly ("a phrase", prefix*, -excluded, title:word); ' +
   '"hybrid" (the default) is the same here, since a git notebook has no meaning search, and "semantic" is refused. ' +
+  'Operators narrow it (PEN-378): path:, file:, tag:, line:(…), block:(…), section:(…), task:, task-todo:, task-done:, [property] or [property:value], /regex/, -operator to exclude; a query of operators alone lists the notes they pass. matchCase: true matches words and operator terms as cased. ' +
   'Filter by folderId (with its subfolders), tag (with nested tags) and updated time. ' +
   'A query that is a note id, short id (3K4S-YQ8NGC5M, or its last 8 characters), or sequential key (PEN-342) finds that note first. ' +
   'Results give each note id, title, a snippet with matches in **bold**, tags, its description when it has one, when it was last updated and its baseVersion; call read_note for the full text.';
@@ -303,6 +305,10 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
           },
           folderId: { type: 'string', maxLength: 80, description: 'Only notes in this folder.' },
           tag: { type: 'string', maxLength: 200, description: 'Only notes with this tag.' },
+          matchCase: {
+            type: 'boolean',
+            description: 'Match words and operator terms as cased (false).',
+          },
           updatedAfter: {
             type: 'string',
             description: 'Only notes edited after this ISO 8601 date or time, e.g. 2026-10-01.',
