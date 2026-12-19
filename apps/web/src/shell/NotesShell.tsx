@@ -69,7 +69,7 @@ export function NotesShell({ route, params }: { route: ShellRoute; params: URLSe
   // No panel while no note is in the shell; Settings in its place keeps the last one (PEN-174).
   useLayoutPart('panel', 'none', 'base');
 
-  // The open note, for the graph command (Mod+Shift+G by default): the graph opens around it (T17).
+  // The open note, for the graph command: the graph opens around it (T17).
   const openNote = noteId ?? (route.name === 'graph' ? params.get('note') : null);
   useCommand('app.graph', () => navigate(graphPath(openNote)));
 

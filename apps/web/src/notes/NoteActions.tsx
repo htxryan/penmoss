@@ -156,6 +156,12 @@ export function NoteActions({
         testId={bar ? 'copy-agent-reference-menu' : undefined}
       />
       <div className="menu-sep" role="separator" />
+      {/* PEN-360, PEN-361: finding in the note and how much of it shows, as Android's ⋮. */}
+      <Item command="note.find" icon="search" label="Find in Note" />
+      <Item command="note.findReplace" icon="refresh" label="Find and Replace" />
+      <Item command="editor.foldAll" icon="chevsTogether" label="Fold All" />
+      <Item command="editor.unfoldAll" icon="chevsApart" label="Unfold All" />
+      <div className="menu-sep" role="separator" />
       <Item
         command="note.pinQuickAccess"
         icon="pin"

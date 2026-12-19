@@ -241,13 +241,15 @@ describe('the note bar (T51, A936; T53 item 9)', () => {
 });
 
 describe('the note’s ⋯ menu (T51, A937)', () => {
-  it('has three groups, without Add a Tag or Send Feedback', () => {
+  it('has four groups, without Add a Tag or Send Feedback', () => {
     const { container, $ } = mount();
     click($('note-menu'));
     // Full Width with Markdown Source: every title bar button is also in ⋯ (A1134).
     expect(menuGroups(container)).toEqual([
       ['Full Width', 'Markdown Source'],
       ['Copy Note as Markdown', 'Copy Note as Rich Text', 'Copy Agent Reference'],
+      // Find and Replace, and folding (PEN-360, PEN-361).
+      ['Find in Note', 'Find and Replace', 'Fold All', 'Unfold All'],
       [
         'Pin to Quick Access',
         'Add Heading to Quick Access',

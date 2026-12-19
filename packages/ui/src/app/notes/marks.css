@@ -95,3 +95,13 @@
     animation: none;
   }
 }
+
+/* Find and Replace (PEN-360): every match, and the current one solid. Decorations only. */
+.ProseMirror .pm-find-match {
+  background: color-mix(in srgb, var(--pm-search-match) 40%, transparent);
+}
+
+.ProseMirror .pm-find-match.pm-find-current {
+  background: var(--pm-search-match);
+  color: var(--pm-fg);
+}

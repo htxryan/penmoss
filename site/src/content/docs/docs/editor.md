@@ -1,6 +1,6 @@
 ---
 title: The Editor
-description: Markdown shortcuts, callouts, pictures, embedded notes and line symbols.
+description: Markdown shortcuts, callouts, tables, find and replace, pictures, embedded notes and line symbols.
 ---
 
 Type `/` for the slash menu of every block.
@@ -25,6 +25,14 @@ Type `/` for the slash menu of every block.
 
 - **Callouts:** `> [!note] Title`, with a type such as `tip`, `warning` or `danger`.
 - **Toggles:** a callout that folds: `> [!note]-` starts folded, `> [!note]+` open.
+
+## Tables
+
+Shift+Enter starts a new line in a cell. Double-click a column's edge to reset its width; widths stay on this device.
+
+## Find and Replace
+
+With **Regular Expression** on in **Find Options**, `$1` in the replacement is the first group.
 
 ## Pictures and files
 

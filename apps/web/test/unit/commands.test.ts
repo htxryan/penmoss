@@ -78,7 +78,11 @@ describe('default keys on each platform (A90)', () => {
         .flatMap((command) =>
           command.keys
             .filter((combo) => keys.bindingProblem(combo, apple) !== null)
-            .filter((combo) => !(keys.RESERVED_COMBOS.has(combo) && /undo|redo/.test(command.id)))
+            // A command's own default is kept (A90): Undo's ⌘Z and Redo's, Find's ⌘F (PEN-360).
+            .filter(
+              (combo) =>
+                !(keys.RESERVED_COMBOS.has(combo) && /undo|redo|^note\.find$/.test(command.id)),
+            )
             .map((combo) => `${platform}: ${command.id} ${combo}`),
         );
       expect(bad).toEqual([]);

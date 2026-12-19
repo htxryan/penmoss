@@ -1,5 +1,6 @@
 /** Reads the app's messages, refusing any that is malformed (protocol.ts). */
 
+import { MAX_FIND_QUERY } from '@penmoss/core/find';
 import { MAX_SYMBOLS, readSymbolList } from '@penmoss/core/line-symbols';
 import { MAX_ALIASES } from '@penmoss/core/aliases';
 import {
@@ -421,6 +422,26 @@ export function parseToEditor(raw: string): ToEditor | null {
       return { v: 1, type: 'captureSelection', noteId };
     case 'undoDelete':
       return { v: 1, type: 'undoDelete', noteId };
+    case 'find': {
+      const { query, matchCase, wholeWord, regex } = value;
+      if (!isString(query) || query.length > MAX_FIND_QUERY) return null;
+      if (typeof matchCase !== 'boolean' || typeof wholeWord !== 'boolean') return null;
+      if (typeof regex !== 'boolean') return null;
+      return { v: 1, type: 'find', noteId, query, matchCase, wholeWord, regex };
+    }
+    case 'findStep': {
+      const { forward } = value;
+      return typeof forward === 'boolean' ? { v: 1, type: 'findStep', noteId, forward } : null;
+    }
+    case 'findReplace': {
+      const { replacement, all } = value;
+      // A replacement has the query's limit.
+      if (!isString(replacement) || replacement.length > MAX_FIND_QUERY) return null;
+      if (typeof all !== 'boolean') return null;
+      return { v: 1, type: 'findReplace', noteId, replacement, all };
+    }
+    case 'findClose':
+      return { v: 1, type: 'findClose', noteId };
     case 'blocks': {
       const { purpose, query } = value;
       if (!BLOCK_PURPOSES.includes(purpose as BlockPurpose)) return null;

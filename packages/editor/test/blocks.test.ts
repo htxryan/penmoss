@@ -87,9 +87,16 @@ describe('tables', () => {
       'Add Row Above',
       'Add Row Below',
       'Delete Row',
+      'Move Row Up',
+      'Move Row Down',
       'Add Column Left',
       'Add Column Right',
       'Delete Column',
+      'Move Column Left',
+      'Move Column Right',
+      'Align Left',
+      'Align Centre',
+      'Align Right',
       'Delete Table',
     ]);
     for (const each of buttons) {

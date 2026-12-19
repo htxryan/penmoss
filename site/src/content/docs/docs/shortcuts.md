@@ -19,7 +19,7 @@ With a hardware keyboard on Android, or in a [browser](/docs/browser/) on Window
 | Switch to a Recent Note        | ⌘E      | Ctrl+E                  |
 | Today's Note                   | ⌘D      | Ctrl+D                  |
 | This Week's Note               | ⌘⌥W     | Alt+W, Ctrl+Shift+W     |
-| Graph                          | ⌘⇧G     | Ctrl+Shift+G            |
+| Graph                          | ⌘⌥G     | Ctrl+Shift+G            |
 | Back / Forward                 | ⌘[ / ⌘] | Alt+← / Alt+→           |
 | Collapse or Expand the Sidebar | ⌘\\     | Ctrl+\\                 |
 | Keyboard Shortcuts             | ⌘/      | Ctrl+/                  |
@@ -59,6 +59,10 @@ Saved workspaces (**Window → Workspaces…**) are kept on this device only.
 | Quick Capture from any app       | ⌃⌥⌘N | (Mac only)              |
 | Open in New Window               | ⌘⌥O  | Alt+O                   |
 | Toggle Markdown Source           | ⌘⇧M  | Ctrl+Shift+M            |
+| Find in Note                     | ⌘F   | Ctrl+F                  |
+| Find and Replace                 | ⌘⌥F  | Ctrl+H                  |
+| Find Next                        | ⌘G   | F3                      |
+| Find Previous                    | ⌘⇧G  | Shift+F3                |
 | Version History                  | ⌘⌥⇧H | Alt+Shift+H             |
 | Show or Hide the Note's Metadata | ⌘⌥⇧I | Alt+Shift+I             |
 | Show or Hide Comments            | ⌘⌥⇧A | Alt+Shift+C             |
@@ -81,6 +85,7 @@ Saved workspaces (**Window → Workspaces…**) are kept on this device only.
 | Quote                        | ⌘⇧B                     | Ctrl+Shift+B                 |
 | Code Block                   | ⌘⌥C                     | Alt+C                        |
 | Move Block Up / Down         | ⌥⇧↑ / ⌥⇧↓               | Alt+Shift+↑ / Alt+Shift+↓    |
+| Fold / Unfold                | ⌘⌥[ / ⌘⌥]               | Ctrl+Shift+[ / Ctrl+Shift+]  |
 | Toggle Symbol 1 to 9         | ⌃1 to ⌃9                | Alt+Shift+1 to Alt+Shift+9   |
 | Symbols…                     | ⌃0                      | Alt+Shift+0                  |
 | Copy as Markdown             | ⌘⇧C                     | Ctrl+Shift+C                 |

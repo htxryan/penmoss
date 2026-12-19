@@ -184,6 +184,7 @@ fun NoteRoute(
                 note.openPanel(PanelTab.COMMENTS)
                 note.comments.startDraft(app.penmoss.engine.bridge.DraftSource.NOTE)
             },
+            find = note::openFind,
         ),
     )
     val background = MaterialTheme.colorScheme.background.toArgb()
@@ -265,7 +266,10 @@ fun NoteRoute(
                             source = source,
                             onSource = tools::setSource,
                             onCopy = { tools.copy(it, CopyScope.NOTE) },
-                            onFind = { note.finding = true },
+                            onFind = { note.openFind() },
+                            onFindReplace = { note.openFind(replace = true) },
+                            onFoldAll = { controller.format(FormatCommand.FOLD_ALL) },
+                            onUnfoldAll = { controller.format(FormatCommand.UNFOLD_ALL) },
                             onCount = { note.counting = true },
                             pinned = note.pinned,
                             onPin = note::pin,
@@ -407,7 +411,13 @@ fun NoteRoute(
                 PeriodNavRow(nav, onOpenPeriodic = onOpenPeriodic, marks = marks)
             }
             if (note.finding && note.drawing == null) {
-                FindBar(remember(noteId) { WebViewFind { note.webView() } }, onClose = { note.finding = false }, refresh = note.counts)
+                FindBar(
+                    remember(noteId) { EditorFind(tools) },
+                    state = note.found,
+                    onClose = { note.finding = false },
+                    request = note.findRequest,
+                    refresh = source,
+                )
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 NoteBody(state, editorAlive = !note.rendererGone, onRetry = controller::retry, previewOpen = note.previewOpen) { visible ->
