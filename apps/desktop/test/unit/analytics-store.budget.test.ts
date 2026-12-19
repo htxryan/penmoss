@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { build } from 'esbuild';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { budget } from '../../../../scripts/budget.mjs';
 import { STATES, type AnalyticsEvent, type StateCode } from '@penmoss/core/analytics';
 import { AnalyticsStore, writeConsentFile } from '@penmoss/core/analytics/node';
 import { newConsentFile } from '@penmoss/core/analytics';
@@ -174,7 +175,7 @@ describe('the usage record at 2,000,000 events (AC35)', () => {
       ]);
       samples.push(performance.now() - started);
     }
-    expect(p95(samples)).toBeLessThan(1 * SLACK);
+    budget('desktop: usage record, main’s thread per event at 2M, p95', p95(samples), 1 * SLACK);
     await client.counts();
   });
 
@@ -182,26 +183,26 @@ describe('the usage record at 2,000,000 events (AC35)', () => {
     await client.counts();
     const [counts, counted] = await timed(() => client.counts());
     expect(counts.local + counts.waiting).toBeGreaterThanOrEqual(EVENTS);
-    expect(counted).toBeLessThan(10 * SLACK);
+    budget('desktop: usage record at 2M, counts', counted, 10 * SLACK);
     const [batch, batched] = await timed(() => client.nextBatch(200));
     expect(batch).toHaveLength(200);
-    expect(batched).toBeLessThan(20 * SLACK);
+    budget('desktop: usage record at 2M, next batch', batched, 20 * SLACK);
   });
 
   it('pages the viewer: the first page in under 200 ms, the next in under 100 ms', async () => {
     const [first, firstTook] = await timed(() => client.page({ limit: 100 }));
     expect(first.events).toHaveLength(100);
-    expect(firstTook).toBeLessThan(200 * SLACK);
+    budget('desktop: usage record at 2M, first page', firstTook, 200 * SLACK);
     const last = first.events.at(-1)!;
     const [, nextTook] = await timed(() =>
       client.page({ limit: 100, before: { at: last.at, id: last.id } }),
     );
-    expect(nextTook).toBeLessThan(100 * SLACK);
+    budget('desktop: usage record at 2M, next page', nextTook, 100 * SLACK);
     const [filtered, filteredTook] = await timed(() =>
       client.page({ limit: 100, state: 'waiting', client: 'app' }),
     );
     expect(filtered.events.length).toBeGreaterThan(0);
-    expect(filteredTook).toBeLessThan(200 * SLACK);
+    budget('desktop: usage record at 2M, filtered page', filteredTook, 200 * SLACK);
   });
 
   it('counts what a lower limit would remove in under 100 ms', async () => {
@@ -209,7 +210,7 @@ describe('the usage record at 2,000,000 events (AC35)', () => {
       client.outside({ 'events.days': 7, 'events.max': 5000 }, NOW),
     );
     expect(outside).toBeGreaterThan(EVENTS - 10_000);
-    expect(took).toBeLessThan(100 * SLACK);
+    budget('desktop: usage record at 2M, what a lower limit removes', took, 100 * SLACK);
   });
 
   it('prunes 2,000,000 to 5,000 in under 30 s, main’s thread free within 16 ms (p99)', async () => {
@@ -225,15 +226,14 @@ describe('the usage record at 2,000,000 events (AC35)', () => {
     );
     clearInterval(tick);
     expect(removed).toBeGreaterThanOrEqual(EVENTS - 5000);
-    expect(took).toBeLessThan(30_000 * SLACK);
+    budget('desktop: usage record, prune 2M to 5,000', took, 30_000 * SLACK);
     // Percentiles of every tick, never the slowest one (A1638): a shared runner can pause
     // any single tick.
     const sorted = [...gaps].sort((a, b) => a - b);
     const p99 = sorted[Math.max(0, Math.ceil(sorted.length * 0.99) - 1)]!;
-    process.stderr.write(
-      `prune on main: ${gaps.length} ticks, p95 ${p95(gaps).toFixed(1)} ms, p99 ${p99.toFixed(1)} ms, max ${sorted.at(-1)!.toFixed(1)} ms\n`,
-    );
-    expect(p99).toBeLessThan(16 * SLACK);
+    budget('desktop: usage record prune, main’s thread tick, p95', p95(gaps), null);
+    budget('desktop: usage record prune, main’s thread tick, slowest', sorted.at(-1)!, null);
+    budget('desktop: usage record prune, main’s thread tick, p99', p99, 16 * SLACK);
     const counts = await client.counts();
     expect(Object.values(counts).reduce((sum, n) => sum + n, 0)).toBe(5000);
   }, 120_000);

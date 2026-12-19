@@ -7,6 +7,7 @@
 // (about 107%).
 import { readNoteState, renderNote } from '@penmoss/model/markdown';
 import { describe, expect, it } from 'vitest';
+import { budget } from '../../../scripts/budget.mjs';
 import { LocalNotebook } from '../src/local';
 import { testNotebook } from './support/notebooks';
 
@@ -47,9 +48,11 @@ describe('describing every note of a notebook for search (PEN-299)', () => {
       }
       written.push(performance.now() - started);
     }
-    expect(
-      median(described),
-      `described in ${median(described).toFixed(0)} ms, written in ${median(written).toFixed(0)} ms`,
-    ).toBeLessThan(median(written) * 0.85);
+    const writing = budget(
+      'git-notebook: write 2,000 notes’ Markdown, median',
+      median(written),
+      null,
+    );
+    budget('git-notebook: describe 2,000 notes, median', median(described), writing * 0.85);
   }, 300_000);
 });

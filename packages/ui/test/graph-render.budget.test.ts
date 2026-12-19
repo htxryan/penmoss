@@ -1,6 +1,7 @@
 // A wall-clock budget (A1244): `task budgets` runs it, never
 // `task check`. What the layout and renderer draw is a unit test (graph-render.test.ts).
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'vitest';
+import { budget } from '../../../scripts/budget.mjs';
 import { createLayout } from '../src/graph/layout';
 import { buildGraph, syntheticGraph } from '../src/graph/model';
 import { drawGraph, fitTransform } from '../src/graph/renderer';
@@ -33,6 +34,6 @@ describe('performance (2,000 notes, 5,000 links)', () => {
     times.sort((a, b) => a - b);
     const median = times[Math.floor(times.length / 2)]!;
     // 33 ms per frame is 30 fps; the real canvas is measured in e2e (graph.spec.ts).
-    expect(median).toBeLessThan(33);
+    budget('ui: graph layout step and frame, median', median, 33);
   });
 });

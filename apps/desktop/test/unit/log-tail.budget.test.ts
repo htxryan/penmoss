@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { budget, p95 } from '../../../../scripts/budget.mjs';
 import { DEFAULT_LIMITS, LIMITS, type Limits } from '@penmoss/core/analytics';
 import { LogFile, logFileName } from '../../src/log-file';
 
@@ -52,10 +53,14 @@ describe('the log file at 400 MB (AC35)', () => {
     })();
     expect(report.lines.length).toBeGreaterThan(0);
     expect(report.bytes).toBeLessThanOrEqual(MAX['report.kb'] * 1000);
-    expect(took).toBeLessThan(300 * SLACK);
+    budget('desktop: log at 400 MB, a bug report’s lines at the largest limits', took, 300 * SLACK);
     const defaults = performance.now();
     await file.report(DEFAULT_LIMITS);
-    expect(performance.now() - defaults).toBeLessThan(300 * SLACK);
+    budget(
+      'desktop: log at 400 MB, a bug report’s lines at the default limits',
+      performance.now() - defaults,
+      300 * SLACK,
+    );
   });
 
   it('writes a line without main’s thread waiting (p95 under 0.2 ms)', async () => {
@@ -65,8 +70,11 @@ describe('the log file at 400 MB (AC35)', () => {
       file.write('info', 'main', `window shown ${i} ms after launch`);
       samples.push(performance.now() - started);
     }
-    samples.sort((a, b) => a - b);
-    expect(samples[Math.floor(samples.length * 0.95)]!).toBeLessThan(0.2 * SLACK);
+    budget(
+      'desktop: log at 400 MB, main’s thread per line written, p95',
+      p95(samples),
+      0.2 * SLACK,
+    );
     await file.flushed();
   });
 });
