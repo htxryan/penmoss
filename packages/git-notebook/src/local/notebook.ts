@@ -83,8 +83,10 @@ import {
   PROPERTY_OPTION_LIMITS,
   PROPERTY_TYPES,
   propertyNameProblem,
+  propertyRows,
   withOptions,
   type PropertyOption,
+  type PropertyRow,
   type PropertyOptionColour,
   type PropertySchemaEntry,
   type PropertyType,
@@ -119,6 +121,7 @@ import {
   type LocalSearchAnswer,
   type LocalSearchInput,
 } from './search';
+import { LocalPropertyChanges, type PropertyRenamed } from './property-changes';
 import { LocalTags } from './tags';
 import {
   LocalTransfer,
@@ -181,6 +184,7 @@ export class LocalNotebook {
   private readonly notes: NoteCatalog;
   private readonly searcher: LocalSearch;
   private readonly tagger: LocalTags;
+  private readonly properties: LocalPropertyChanges;
   private readonly folderer: LocalFolders;
   private readonly versioner: LocalVersions;
   private readonly comments: LocalComments;
@@ -211,6 +215,7 @@ export class LocalNotebook {
     this.notes = new NoteCatalog(ops);
     this.searcher = new LocalSearch(this.notes);
     this.tagger = new LocalTags(this.notes, (id, op) => this.edit(id, op, null));
+    this.properties = new LocalPropertyChanges(this.notes);
     this.folderer = new LocalFolders(this.notes);
     this.versioner = new LocalVersions(this.notes, clock, commitNow, served);
     this.comments = new LocalComments(this.notes, clock);
@@ -1016,6 +1021,55 @@ export class LocalNotebook {
   }
 
   /**
+   * `list_properties` (PEN-377): every custom property the live notes have, and each one the
+   * schema names, with its type, how many notes have it and a choice's options.
+   */
+  listProperties(): { properties: PropertyRow[] } {
+    return {
+      properties: propertyRows(
+        this.notes.live().map((note) => note.properties),
+        readPropertySchema(this.workspace),
+      ),
+    };
+  }
+
+  /**
+   * The notes that have property [name] (PEN-377), by title, for the phone's Properties screen,
+   * whose store doesn't hold the notes' properties.
+   */
+  propertyNotes(input: { readonly name: unknown }): { notes: { id: string; title: string }[] } {
+    const name = typeof input.name === 'string' ? input.name : '';
+    const notes = this.notes
+      .live()
+      .filter((note) => note.kind !== 'base' && Object.hasOwn(note.properties, name))
+      .map((note) => ({ id: note.id, title: note.title }));
+    notes.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
+    return { notes };
+  }
+
+  /**
+   * `rename_property` (PEN-377): renames a property in every note that has it and every base that
+   * names it, merging into a note's own `to` (see `LocalPropertyChanges`), with an undo id.
+   */
+  renameProperty(input: { readonly from: unknown; readonly to: unknown }): PropertyRenamed {
+    return this.properties.renameProperty(input);
+  }
+
+  /** `delete_property` (PEN-377): removes a property from every note that has it, with an undo id. */
+  deleteProperty(input: { readonly name: unknown }): {
+    name: string;
+    notes: string[];
+    undo: string;
+  } {
+    return this.properties.deleteProperty(input);
+  }
+
+  /** Undo for the app's Rename… or Delete… of a property, while this notebook is open. */
+  undoPropertyChange(undo: string): { notes: string[]; bases: string[] } {
+    return this.properties.undoPropertyChange(undo);
+  }
+
+  /**
    * `describe_tags` (PEN-68): each tag with what it means, its note count (with nested tags) and
    * its parents' descriptions; every tag, or `wanted` and the tags nested under each.
    */
@@ -1095,6 +1149,16 @@ export class LocalNotebook {
     readonly limit?: number;
   }): BaseScreen {
     return this.bases.screen(input);
+  }
+
+  /** A plugin's layout of a base's view (PEN-376): its rows, for the phone's plugin frame. */
+  baseLayout(input: Parameters<LocalBases['layout']>[0]) {
+    return this.bases.layout(input);
+  }
+
+  /** A base in a note (PEN-375): what an embed or a ```base block shows. */
+  baseEmbed(input: Parameters<LocalBases['embed']>[0]) {
+    return this.bases.embed(input);
   }
 
   /** One change to a base (PEN-271, B13): a view's tools, the view tabs, Base Settings. */

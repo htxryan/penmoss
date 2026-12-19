@@ -7,9 +7,15 @@
  */
 import { FuzzyMatcher } from '@penmoss/core/fuzzy';
 import { parseNoteKey } from '@penmoss/core/keys';
-import { headingsOf, type DocJson } from '@penmoss/core/links';
+import { baseCandidates, headingsOf, type DocJson } from '@penmoss/core/links';
 import type { LinkResolver } from '@penmoss/core';
-import type { KeyMatch, LinkServices, NoteCandidate, OpenWhere } from '@penmoss/editor';
+import type {
+  BaseCandidate,
+  KeyMatch,
+  LinkServices,
+  NoteCandidate,
+  OpenWhere,
+} from '@penmoss/editor';
 import { displayTitle, type NoteListEntry } from './list';
 import type { Notes } from './service';
 
@@ -105,6 +111,25 @@ export class NoteDirectory implements LinkServices {
       Math.max(0, limit - keyMatches.length),
     );
     return [...keyMatches, ...titleMatches].map(toCandidate);
+  }
+
+  /** Bases for `![[` (PEN-375): by name, or by path where two share one. */
+  searchBases(query: string, limit: number): readonly BaseCandidate[] {
+    this.list();
+    const bases = this.entries
+      .filter((entry) => entry.kind === 'base')
+      .map((entry) => {
+        const folder = this.options.folderOf(entry.id);
+        return {
+          title: displayTitle(entry.title),
+          folder: folder ? this.options.folderName(folder) : null,
+          path: this.options.pathOf?.(entry.id) ?? null,
+        };
+      });
+    return baseCandidates(
+      bases,
+      this.matcher.filter(bases, query, (base) => base.title, limit),
+    );
   }
 
   hasKeys(): boolean {

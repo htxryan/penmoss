@@ -125,6 +125,11 @@
           "excalidraw-assets.ts"
         ]
       },
+      "plugins/maps": {
+        "entry": [
+          "src/map.ts"
+        ]
+      },
       "packages/plugin-runner": {
         "entry": [
           "src/runner.ts",

@@ -5,7 +5,7 @@
  * aligns it with core (A9).
  */
 import { Extension, InputRule, textblockTypeInputRule } from '@tiptap/core';
-import { CodeBlock } from '@tiptap/extension-code-block';
+import { CodeBlock, type CodeBlockOptions } from '@tiptap/extension-code-block';
 import type { Node as PMNode, NodeType } from '@tiptap/pm/model';
 import { TextSelection, type Command, type EditorState, type Transaction } from '@tiptap/pm/state';
 import type { EditorView, NodeView, ViewMutationRecord } from '@tiptap/pm/view';
@@ -14,6 +14,7 @@ import { copyText } from '../clipboard/copy';
 import { codeHighlightPlugin } from './code-highlight';
 import { CODE_LANGUAGES, resolveLanguage } from './highlight';
 import { REVEAL_EVENT } from './hidden-content';
+import { BaseEmbedPanel, type BaseEmbedServices } from './base-embed';
 import { MermaidPreview, isMermaid } from './mermaid';
 
 /** One indent step inside code. */
@@ -162,6 +163,11 @@ export function indentCode(direction: 'in' | 'out'): Command {
 }
 
 const MERMAID = 'mermaid';
+const BASE = 'base';
+
+/** Whether a code block is a base (PEN-375): ```` ```base ```` holds a base's YAML. */
+const isBaseBlock = (language: unknown): boolean =>
+  typeof language === 'string' && language.trim().toLowerCase() === BASE;
 
 function languageOptions(select: HTMLSelectElement) {
   const add = (value: string, label: string) => {
@@ -173,12 +179,14 @@ function languageOptions(select: HTMLSelectElement) {
   add('', 'Plain Text');
   for (const lang of CODE_LANGUAGES) add(lang.fence, lang.label);
   add(MERMAID, 'Mermaid Diagram');
+  add(BASE, 'Base');
 }
 
 /** The picker value for a node's language: a listed language, Mermaid, or the name as written. */
 function pickerValue(language: string | null): string {
   if (!language) return '';
   if (language.toLowerCase() === MERMAID) return MERMAID;
+  if (isBaseBlock(language)) return BASE;
   return resolveLanguage(language)?.fence ?? language;
 }
 
@@ -194,11 +202,14 @@ class CodeBlockView implements NodeView {
   private readonly copy: HTMLButtonElement;
   private copyTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly diagram: MermaidPreview | null;
+  /** A base block's view (PEN-375), and its Edit/Preview toggle. */
+  private readonly base: { panel: BaseEmbedPanel; toggle: HTMLButtonElement } | null = null;
 
   constructor(
     private node: PMNode,
     private readonly view: EditorView,
     private readonly getPos: () => number | undefined,
+    private readonly bases?: BaseEmbedServices,
   ) {
     this.dom = document.createElement('div');
     this.dom.className = 'pm-code-block';
@@ -241,7 +252,35 @@ class CodeBlockView implements NodeView {
       this.dom.append(this.diagram.element);
       this.dom.addEventListener(REVEAL_EVENT, () => this.diagram?.showSource());
     }
+    if (this.bases && isBaseBlock(node.attrs['language'])) {
+      const panel = new BaseEmbedPanel(this.dom.ownerDocument, this.bases, {
+        yaml: node.textContent,
+        view: null,
+      });
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'pm-diagram-toggle';
+      toggle.dataset['event'] = 'editor.base-block.toggle';
+      toggle.addEventListener('mousedown', (event) => event.preventDefault());
+      toggle.addEventListener('click', () => {
+        const editing = this.dom.dataset['mode'] === 'edit';
+        this.setBaseMode(editing ? 'preview' : 'edit');
+        if (!editing) this.focusCode();
+      });
+      this.base = { panel, toggle };
+      actions.prepend(toggle);
+      this.dom.append(panel.element);
+      this.dom.addEventListener(REVEAL_EVENT, () => this.setBaseMode('edit'));
+      this.setBaseMode(node.textContent.trim() ? 'preview' : 'edit');
+    }
     this.render();
+  }
+
+  private setBaseMode(mode: 'preview' | 'edit') {
+    if (!this.base) return;
+    this.dom.dataset['mode'] = mode;
+    this.base.toggle.textContent = mode === 'edit' ? 'Preview' : 'Edit';
+    this.base.toggle.setAttribute('aria-label', mode === 'edit' ? 'Preview Base' : 'Edit Base');
   }
 
   /** Puts the caret at the end of the code (after switching a diagram to its source). */
@@ -293,9 +332,11 @@ class CodeBlockView implements NodeView {
   update(node: PMNode): boolean {
     if (node.type !== this.node.type) return false;
     if (isMermaid(node.attrs['language']) !== (this.diagram !== null)) return false;
+    if (isBaseBlock(node.attrs['language']) !== (this.base !== null) && this.bases) return false;
     this.node = node;
     this.render();
     this.diagram?.setSource(node.textContent);
+    this.base?.panel.setAsk({ yaml: node.textContent, view: null });
     return true;
   }
 
@@ -316,6 +357,7 @@ class CodeBlockView implements NodeView {
   destroy(): void {
     if (this.copyTimer !== null) clearTimeout(this.copyTimer);
     this.diagram?.destroy();
+    this.base?.panel.destroy();
   }
 }
 
@@ -331,7 +373,9 @@ export const CodeHighlight = Extension.create({
 });
 
 /** TipTap's code block with Penmoss's fences, indenting and view. */
-export const PenmossCodeBlock = CodeBlock.extend({
+export const PenmossCodeBlock = CodeBlock.extend<
+  CodeBlockOptions & { bases: BaseEmbedServices | undefined }
+>({
   addKeyboardShortcuts() {
     // TipTap's Mod-Alt-c is AltGr+C off Apple platforms: the toggle takes the platform's key.
     const { 'Mod-Alt-c': toggle, ...inherited } = this.parent?.() ?? {};
@@ -368,7 +412,12 @@ export const PenmossCodeBlock = CodeBlock.extend({
     ];
   },
 
+  addOptions() {
+    return { ...this.parent!(), bases: undefined };
+  },
+
   addNodeView() {
-    return ({ node, view, getPos }) => new CodeBlockView(node, view, getPos);
+    const bases = this.options.bases;
+    return ({ node, view, getPos }) => new CodeBlockView(node, view, getPos, bases);
   },
 });

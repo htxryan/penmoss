@@ -5,6 +5,7 @@
  */
 import pages from '@penmoss/plugin-pages/manifest' with { type: 'json' };
 import excalidraw from '@penmoss/plugin-excalidraw/manifest' with { type: 'json' };
+import maps from '@penmoss/plugin-maps/manifest' with { type: 'json' };
 import { PAGE_TEMPLATES } from '@penmoss/plugin-pages/templates';
 import { parseManifest, describeProblems, type Manifest } from './manifest';
 
@@ -16,7 +17,7 @@ function shipped(json: unknown): Manifest {
 }
 
 /** Every shipped plugin, in the order Settings lists them. */
-export const SHIPPED: readonly Manifest[] = [shipped(pages), shipped(excalidraw)];
+export const SHIPPED: readonly Manifest[] = [shipped(pages), shipped(excalidraw), shipped(maps)];
 
 /** Pages' id (PEN-297). */
 export const PAGES_ID = 'app.penmoss.pages';
@@ -24,10 +25,14 @@ export const PAGES_ID = 'app.penmoss.pages';
 /** Excalidraw's id (PEN-296 T11): drawings, a block type. */
 export const EXCALIDRAW_ID = 'app.penmoss.excalidraw';
 
+/** Maps' id (PEN-376): the Map layout for bases. */
+export const MAPS_ID = 'app.penmoss.maps';
+
 /** Each shipped plugin's folder in the app's `plugins/` (and in the repository's). */
 export const SHIPPED_FOLDERS: Readonly<Record<string, string>> = {
   [PAGES_ID]: 'pages',
   [EXCALIDRAW_ID]: 'excalidraw',
+  [MAPS_ID]: 'maps',
 };
 
 /** A start for a new item of a shipped kind: its name and first files. */

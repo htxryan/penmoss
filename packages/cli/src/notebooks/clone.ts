@@ -248,7 +248,7 @@ function checkRemote(entry: StoredNotebook): void {
       'remote_credentials',
       { remote: redactRemote(entry.remote) },
       [
-        `Remove this notebook (penmoss notebook remove ${entry.name}), add it again without them, and save the token with penmoss notebook token <name> -.`,
+        `Remove this notebook (penmoss notebook rm ${entry.name}), add it again without them, and save the token with penmoss notebook token <name> -.`,
       ],
     );
   }

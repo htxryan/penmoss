@@ -1102,7 +1102,7 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       title: 'Read a base',
       description:
         'A base’s whole definition, as its .base file’s YAML (format yaml, the default) or as JSON: its filters (and, or, not of expressions), formulas, property display names, summaries and views. ' +
-        'Each view has a name, unique in the base, a type (table, kanban for a Board, cards; list and map are kept, not shown), its own filters, order (the properties shown, e.g. file.name, status, formula.age), sort, groupBy, summaries, limit and settings.',
+        'Each view has a name, unique in the base, a type (table, kanban for a Board, cards, list, or a plugin’s layout such as map, drawn while its plugin is on), its own filters, order (the properties shown, e.g. file.name, status, formula.age), sort, groupBy, summaries, limit and settings.',
       inputSchema: object(
         {
           id: { ...ID, description: 'The base’s id or short id, from list_bases.' },
@@ -1179,7 +1179,7 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       description:
         'Change any part of a base. yaml replaces its whole definition with a .base file’s YAML (read_base first; a view keeps its place in the apps while its name is kept). ' +
         'changes are applied in order, each an object with op: ' +
-        'addView {name, layout: table, kanban or cards}; renameView {view, name}; duplicateView {view}; deleteView {view}; ' +
+        'addView {name, layout: table, kanban, cards, list or a plugin’s layout such as map}; renameView {view, name}; duplicateView {view}; deleteView {view}; ' +
         'setView {view, key: order, sort, groupBy, groupOrder, summaries or limit, value (null removes it)}; ' +
         'setSetting {view, key, value} for other view settings (e.g. image, cardSize, rowHeight); ' +
         'setFilter {scope: all (every view) or view, view, expression (e.g. status == "Reading"; empty or true clears it)}; ' +
@@ -1242,6 +1242,57 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       ),
       write: true,
       annotations: { ...WRITE, destructiveHint: true, idempotentHint: true, title: 'Delete a tag' },
+    },
+    {
+      name: 'list_properties',
+      title: 'List the properties',
+      description:
+        'Every custom property this notebook’s notes have (Trash left out), as the app’s Properties page lists them: its name, its type, how many notes have it, and a select’s or multiselect’s options.',
+      several:
+        'Every custom property the notes of each notebook have (pass notebook for one; Trash left out), as the app’s Properties page lists them: its name, its type, how many notes have it, and a select’s or multiselect’s options.',
+      inputSchema: object({}),
+      write: false,
+      annotations: { ...READ, title: 'List the properties' },
+    },
+    {
+      name: 'rename_property',
+      title: 'Rename a property',
+      description:
+        'Rename a custom property in every note of this notebook that has it (Trash too), keeping each value, with its type and options, and in every base that names it: columns, sorts, groups, filters and formulas. ' +
+        'A note that already has a property called to gets one: equal values merge, lists join without duplicates, an empty one takes the other; a different single value keeps to’s, the old one stays in the note’s history, and the note is listed in kept. Returns the notes and bases it changed.',
+      several:
+        'Rename a custom property in every note of the notebook you pass that has it (Trash too), keeping each value, with its type and options, and in every base that names it: columns, sorts, groups, filters and formulas. ' +
+        'A note that already has a property called to gets one: equal values merge, lists join without duplicates, an empty one takes the other; a different single value keeps to’s, the old one stays in the note’s history, and the note is listed in kept. Returns the notes and bases it changed.',
+      inputSchema: object(
+        {
+          from: { type: 'string', maxLength: 64, description: 'The property’s name now.' },
+          to: { type: 'string', maxLength: 64, description: 'Its new name.' },
+        },
+        ['from', 'to'],
+      ),
+      write: true,
+      annotations: { ...WRITE, destructiveHint: true, title: 'Rename a property' },
+    },
+    {
+      name: 'delete_property',
+      title: 'Delete a property',
+      description:
+        'Delete a custom property, and its value, from every note that has it (Trash too, so a restore never brings it back), with its type and options, as Delete on the app’s Properties page does. No note is deleted. ' +
+        'Ask the user first unless they asked for it. Returns the notes it changed.',
+      several:
+        'Delete a custom property, and its value, from every note of the notebook you pass that has it (Trash too, so a restore never brings it back), with its type and options, as Delete on the app’s Properties page does. No note is deleted. ' +
+        'Ask the user first unless they asked for it. Returns the notes it changed.',
+      inputSchema: object(
+        { name: { type: 'string', maxLength: 64, description: 'The property’s name.' } },
+        ['name'],
+      ),
+      write: true,
+      annotations: {
+        ...WRITE,
+        destructiveHint: true,
+        idempotentHint: true,
+        title: 'Delete a property',
+      },
     },
     {
       name: 'tag_note',
