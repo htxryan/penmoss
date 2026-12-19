@@ -1,4 +1,4 @@
-import type { Parent, Text } from 'mdast';
+import type { BlockContent, Parent, Root, RootContent, Text } from 'mdast';
 import type { Handle, Info, Options, State } from 'mdast-util-to-markdown';
 import { classifyCharacter } from 'micromark-util-classify-character';
 
@@ -105,21 +105,111 @@ const handleText: Handle = (node: Text, parent, state, info) => {
  * full Map made every miss skip the holes at its front, which was most of the time a 10,000-note
  * notebook's first sync spent writing Markdown on Android (PEN-298).
  */
+type CachedEscape = {
+  ctx: string;
+  out: string;
+  more: Map<string, string> | null;
+};
+
 const ESCAPED_KEPT = 10_000;
-let recent = new Map<string, string>();
-let older = new Map<string, string>();
+const BLOCKS_KEPT = 4_000;
+const COMMON_PARAGRAPH_CTX = 'P';
+let recent = new Map<string, CachedEscape>();
+let older = new Map<string, CachedEscape>();
+let recentCount = 0;
+let recentBlocks = new Map<string, string>();
+let olderBlocks = new Map<string, string>();
 
 /** Empties the escaped-text cache: for the budget that times writing with and without it. */
 export function forgetEscapedText(): void {
   recent = new Map();
   older = new Map();
+  recentCount = 0;
+  recentBlocks = new Map();
+  olderBlocks = new Map();
 }
 
-function keep(key: string, value: string): void {
-  recent.set(key, value);
-  if (recent.size < ESCAPED_KEPT) return;
+function keepBlock(key: string, value: string): void {
+  recentBlocks.set(key, value);
+  if (recentBlocks.size < BLOCKS_KEPT) return;
+  olderBlocks = recentBlocks;
+  recentBlocks = new Map();
+}
+
+function keep(text: string, ctx: string, value: string): void {
+  const existing = recent.get(text);
+  if (existing !== undefined) {
+    if (existing.ctx === ctx) {
+      existing.out = value;
+      return;
+    }
+    if (!existing.more) existing.more = new Map();
+    const isNew = !existing.more.has(ctx);
+    existing.more.set(ctx, value);
+    if (!isNew) return;
+  } else {
+    recent.set(text, { ctx, out: value, more: null });
+  }
+  recentCount++;
+  if (recentCount < ESCAPED_KEPT) return;
   older = recent;
   recent = new Map();
+  recentCount = 0;
+}
+
+function lookup(map: Map<string, CachedEscape>, text: string, ctx: string): string | undefined {
+  const entry = map.get(text);
+  if (entry === undefined) return undefined;
+  if (entry.ctx === ctx) return entry.out;
+  return entry.more?.get(ctx);
+}
+
+function contextKey(
+  node: Text,
+  state: State,
+  info: Info,
+  config: {
+    readonly encode?: readonly string[] | null;
+    readonly beforeNode?: { readonly type: string };
+    readonly afterNode?: { readonly type: string };
+  },
+): string {
+  const stack = state.stack;
+  const data = node.data as Record<string, unknown> | undefined;
+  if (
+    stack.length === 1 &&
+    stack[0] === 'paragraph' &&
+    info.before === '\n' &&
+    info.after === '\n' &&
+    !config.encode &&
+    !config.beforeNode &&
+    !config.afterNode &&
+    data === undefined
+  ) {
+    return COMMON_PARAGRAPH_CTX;
+  }
+  let key = `${stack.length}:`;
+  for (let i = 0; i < stack.length; i++) {
+    const item = stack[i]!;
+    key += `${item.length}:${item}`;
+  }
+  const encode = config.encode;
+  if (encode) {
+    key += `|${encode.length}:`;
+    for (let i = 0; i < encode.length; i++) {
+      const item = encode[i]!;
+      key += `${item.length}:${item}`;
+    }
+  } else {
+    key += '|-';
+  }
+  const flags =
+    (data?.[ESCAPE_OPEN_AUTOLINK] ? 1 : 0) |
+    (data?.[ESCAPE_PERCENT] ? 2 : 0) |
+    (data?.[ESCAPE_CARET] ? 4 : 0);
+  const beforeType = config.beforeNode?.type ?? '';
+  const afterType = config.afterNode?.type ?? '';
+  return `${key}|${info.before.length}:${info.before}${info.after.length}:${info.after}${beforeType.length}:${beforeType}${afterType.length}:${afterType}|${flags}`;
 }
 
 function escapeText(text: string, node: Text, state: State, info: Info): string {
@@ -128,28 +218,16 @@ function escapeText(text: string, node: Text, state: State, info: Info): string 
     readonly beforeNode?: { readonly type: string };
     readonly afterNode?: { readonly type: string };
   };
-  // JSON, so no text can run into the field after it.
-  const key = JSON.stringify([
-    state.stack,
-    info.before,
-    info.after,
-    config.encode ?? null,
-    config.beforeNode?.type ?? '',
-    config.afterNode?.type ?? '',
-    (node.data as Record<string, unknown> | undefined)?.[ESCAPE_OPEN_AUTOLINK] ? '1' : '',
-    (node.data as Record<string, unknown> | undefined)?.[ESCAPE_PERCENT] ? '1' : '',
-    (node.data as Record<string, unknown> | undefined)?.[ESCAPE_CARET] ? '1' : '',
-    text,
-  ]);
-  const known = recent.get(key);
+  const ctx = contextKey(node, state, info, config);
+  const known = lookup(recent, text, ctx);
   if (known !== undefined) return known;
-  const kept = older.get(key);
+  const kept = lookup(older, text, ctx);
   if (kept !== undefined) {
-    keep(key, kept);
+    keep(text, ctx, kept);
     return kept;
   }
   const value = escapeTextNow(text, node, state, info);
-  keep(key, value);
+  keep(text, ctx, value);
   return value;
 }
 
@@ -305,9 +383,95 @@ function escapeOpenAutolink(value: string, node: Text): string {
   return `${value.slice(0, open)}\\${value.slice(open)}`;
 }
 
+const FLOW_BLOCK_TYPES = new Set([
+  'paragraph',
+  'heading',
+  'blockquote',
+  'callout',
+  'list',
+  'code',
+  'math',
+  'thematicBreak',
+  'table',
+  'html',
+  'footnoteDefinition',
+  'commentBlock',
+  'definition',
+]);
+
+function rootBlockKey(child: RootContent): string | null {
+  if (child.type === 'list') return null;
+  if (child.type === 'paragraph' && child.children.length === 1) {
+    const first = child.children[0]!;
+    if (first.type === 'text' && first.data === undefined) return `P:${first.value}`;
+  } else if (child.type === 'heading' && child.children.length === 1) {
+    const first = child.children[0]!;
+    if (first.type === 'text' && first.data === undefined) return `H${child.depth}:${first.value}`;
+  }
+  return `J:${JSON.stringify(child)}`;
+}
+
+function flowBetween(left: BlockContent, right: BlockContent, parent: Root, state: State): string {
+  for (let index = state.join.length - 1; index >= 0; index--) {
+    const result = state.join[index]!(left, right, parent, state);
+    if (result === true || result === 1) break;
+    if (typeof result === 'number') return '\n'.repeat(1 + result);
+    if (result === false) return '\n\n<!---->\n\n';
+  }
+  return '\n\n';
+}
+
+const handleRoot: Handle = (node: Root, _parent, state, info) => {
+  const children = node.children;
+  for (let i = 0; i < children.length; i++) {
+    if (!FLOW_BLOCK_TYPES.has(children[i]!.type)) {
+      const exit = state.enter('phrasing');
+      const value = state.containerPhrasing(node, info);
+      exit();
+      return value;
+    }
+  }
+  const indexStack = state.indexStack;
+  const tracker = state.createTracker(info);
+  const results: string[] = [];
+  indexStack.push(-1);
+  for (let index = 0; index < children.length; index++) {
+    const child = children[index] as BlockContent;
+    indexStack[indexStack.length - 1] = index;
+    const key = rootBlockKey(child);
+    let rendered: string | undefined;
+    if (key !== null) {
+      rendered = recentBlocks.get(key);
+      if (rendered === undefined) {
+        rendered = olderBlocks.get(key);
+        if (rendered !== undefined) keepBlock(key, rendered);
+      }
+    }
+    if (rendered === undefined) {
+      rendered = state.handle(child, node, state, {
+        before: '\n',
+        after: '\n',
+        ...tracker.current(),
+      });
+      if (key !== null) keepBlock(key, rendered);
+    }
+    results.push(tracker.move(rendered));
+    if (child.type !== 'list') {
+      state.bulletLastUsed = undefined;
+    }
+    if (index < children.length - 1) {
+      results.push(
+        tracker.move(flowBetween(child, children[index + 1] as BlockContent, node, state)),
+      );
+    }
+  }
+  indexStack.pop();
+  return results.join('');
+};
+
 export function textEscapingToMarkdown(): Options {
   return {
-    handlers: { text: handleText },
+    handlers: { root: handleRoot, text: handleText },
     unsafe: [
       // `<a@b.c>` is an email autolink; core only escapes `<` before letters, `/`, `!` and `?`.
       {
