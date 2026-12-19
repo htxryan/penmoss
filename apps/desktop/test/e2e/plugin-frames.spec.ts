@@ -336,14 +336,25 @@ test('a plugin’s block opens its editor in the runner’s frame, and Done and 
 
   const editor = page.getByTestId('drawing-editor');
   const inner = page.frameLocator('[data-testid="drawing-editor-frame"]');
+  const ready = () =>
+    expect(inner.locator('body')).toHaveAttribute('data-ready', 'yes', { timeout: 30_000 });
   const stamp = async (text: string) => {
-    await expect(inner.locator('body')).toHaveAttribute('data-ready', 'yes', { timeout: 30_000 });
+    await ready();
     await inner.locator('#text').fill(text);
   };
+  // The block from the slash menu, once the menu has it chosen: an Enter typed before the menu
+  // opens is a new line, and no editor opens (PEN-402: its frame was "never found" in 2 of 79
+  // CI runs).
+  const insert = async (query: string) => {
+    await page.keyboard.type(`/${query}`);
+    await expect(
+      page.getByTestId('slash-menu').getByRole('option', { selected: true }),
+    ).toContainText('Stamp');
+    await page.keyboard.press('Enter');
+    await expect(editor).toHaveAttribute('aria-label', 'New Stamp');
+  };
   // Cancel leaves the note as it was.
-  await page.keyboard.type('/rubber');
-  await page.keyboard.press('Enter');
-  await expect(editor).toHaveAttribute('aria-label', 'New Stamp');
+  await insert('rubber');
   await expect(page.locator('[data-testid="drawing-editor-frame"]')).toHaveAttribute(
     'src',
     /^penmoss-frame:\/\/runner\/frame\?g=/,
@@ -353,8 +364,7 @@ test('a plugin’s block opens its editor in the runner’s frame, and Done and 
   await expect(editor).toBeHidden();
   await expect(body(page).getByTestId('drawing')).toHaveCount(0);
   // Done puts the picture in the note, linked to its source; Edit opens that source again.
-  await page.keyboard.type('/stamp');
-  await page.keyboard.press('Enter');
+  await insert('stamp');
   await stamp('Approved');
   await editor.getByRole('button', { name: 'Done' }).click();
   await expect(editor).toBeHidden();
@@ -362,7 +372,10 @@ test('a plugin’s block opens its editor in the runner’s frame, and Done and 
   await expect(block).toHaveAttribute('data-state', 'ready');
   await block.hover();
   await block.getByRole('button', { name: 'Edit Stamp' }).click();
-  await expect(inner.locator('#text')).toHaveValue('Approved', { timeout: 30_000 });
+  // Edit, on the block's source: the editor says so, and its frame has started, before the text.
+  await expect(editor).toHaveAttribute('aria-label', 'Edit Stamp');
+  await ready();
+  await expect(inner.locator('#text')).toHaveValue('Approved');
   await editor.getByRole('button', { name: 'Cancel' }).click();
   await expect(editor).toBeHidden();
   await holdForProof(page);

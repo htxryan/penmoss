@@ -691,6 +691,13 @@ test.describe('in Quanta, with two folders and two notes', () => {
     const quanta = notebookTree(page, 'Quanta');
     const names = () =>
       quanta.getByRole('treeitem').evaluateAll((rows) => rows.map((row) => row.ariaLabel));
+    // The seeded rows come with the notebook's first sync, a git fetch: on a busy runner past the
+    // poll's 5 s, when the tree was still empty (main, 19 Dec). Wait for that sync's last row first.
+    await expect(
+      quanta.getByRole('treeitem', { name: 'Penmoss Feedback', exact: true }),
+    ).toBeVisible({
+      timeout: 30_000,
+    });
     await expect.poll(names).toEqual(['Substation', 'Geotech', 'Alpha', 'Penmoss Feedback']);
     // Alt+↑ on the first note steps it past the last folder, then past the first.
     await quanta.getByRole('treeitem', { name: 'Alpha', exact: true }).focus();

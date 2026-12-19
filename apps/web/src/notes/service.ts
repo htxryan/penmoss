@@ -1162,6 +1162,10 @@ export class Notes {
         localStore: () => this.localStore(),
         refreshLocal: () => this.refreshLocal(),
         listed: () => this.entries,
+        openNotes: () =>
+          [...this.open]
+            .filter((note) => note.isLoaded)
+            .map((note) => ({ id: note.id, doc: note.replica.doc })),
         openDoc: (id) =>
           [...this.open].find((note) => note.id === id && note.isLoaded)?.replica.doc ?? null,
         isReserved: (id) => isReserved(id),

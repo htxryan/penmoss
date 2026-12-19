@@ -44,13 +44,10 @@ class NoteListScrollTest {
 
     @Test
     fun formatsFiveThousandRowsBeforeTheyReachCompose() {
-        val started = System.nanoTime()
+        // Its time is held by NoteListScrollBudgetTest, which runs alone.
         val items = Items.notes(rows, now = 1_760_000_000_000L, zone = ZoneOffset.UTC)
-        val ms = (System.nanoTime() - started) / 1_000_000
         assertEquals(5_000, items.size)
         assertEquals("Note 4999", items.last().title)
-        // Off the main thread in the app (flowOn(Default)); here only a sanity bound.
-        assertTrue("formatting 5,000 rows took $ms ms", ms < 2_000)
     }
 
     @Test
