@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Penmoss stack testing guide</title>
+<meta name="claude:search" content="A manual testing checklist for a stack of Penmoss pull requests, grouped by work item, with a recorded walkthrough video per item. Each check has a tick for Mac, Android and Browser, and the ticks and notes are saved. Ruled table layout with progress counts per section, like a QA test plan or acceptance checklist.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#141210,#ece8e2);--mute:light-dark(#5d5750,#a39c93);--panel:light-dark(#fff,#211e1b);--rule:light-dark(#d4cfc7,#3a3530);--acc:#c8371e;--ok:light-dark(#1f6f43,#5cc98c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+code{font:14px/1.4 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;background:light-dark(#f1eee9,#2b2723);padding:1px 4px;border-radius:3px}
+html{scroll-padding-top:72px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{padding:36px 0 20px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 10px;font-weight:700}
+.lede{max-width:70ch;color:var(--mute);margin:0}
+.top{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;margin-top:22px}
+@media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:18px 20px}
+.panel h2{font-size:18px;margin:0 0 8px}
+.open dt{font-weight:700;margin-top:10px}.open dd{margin:2px 0 0}
+.big{font-size:56px;font-weight:700;line-height:1}
+.bar{height:10px;background:var(--rule);border-radius:5px;overflow:hidden;margin:10px 0 6px}.bar i{display:block;height:100%;background:var(--acc);width:0}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.filters button,.pf{font:inherit;font-size:14px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);border-radius:20px;padding:8px 14px;min-height:40px;cursor:pointer}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:10px 0;position:sticky;top:0;background:var(--bg);z-index:2;border-bottom:1px solid var(--rule)}
+nav.scroll button{flex:none;font:inherit;color:var(--ink);background:none;border:1px solid transparent;font-size:14px;padding:6px 12px;min-height:40px;border-radius:4px;white-space:nowrap;cursor:pointer;display:inline-flex;gap:6px;align-items:baseline}
+nav.scroll button:hover{background:var(--panel)}
+nav.scroll button .n{font-size:12px;color:var(--mute)}
+nav.scroll button.done .n{color:var(--ok);font-weight:700}
+nav.scroll button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+nav.scroll button[aria-selected=true] .n{color:var(--bg)}
+.empty{padding:16px 20px;color:var(--mute)}
+.bug{display:grid;grid-template-columns:3ch minmax(0,1fr) auto;gap:4px 14px;padding:14px 20px;border-bottom:1px solid var(--rule)}
+.bug:last-child{border-bottom:0}
+.bug .num{font-weight:700;color:var(--mute)}
+.bug h3{font-size:16px;margin:0}
+.bug .where{font-size:13px;color:var(--mute);margin-top:2px}
+.bug ol{margin:6px 0 0;padding-left:20px;font-size:15px}
+.bug .exp{font-size:14px;color:var(--mute);margin-top:4px}
+.tag{font-size:12px;font-weight:700;border-radius:3px;padding:2px 6px;white-space:nowrap;align-self:start;border:1px solid var(--rule)}
+.tag.fixed{background:var(--ok);border-color:var(--ok);color:#fff}
+.tag.open{color:var(--acc);border-color:var(--acc)}
+
+section.item{margin:28px 0;background:var(--panel);border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.ih{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline;padding:16px 20px;border-bottom:2px solid var(--ink)}
+.ih h2{font-size:22px;line-height:1.2;margin:0;flex:1 1 320px}
+.ih .meta{color:var(--mute);font-size:14px}
+.ih .cnt{font-weight:700;font-size:15px}
+.ih .cnt.all{color:var(--ok)}
+.why{padding:10px 20px 0;color:var(--mute);font-size:15px;max-width:90ch;margin:0}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 16px;padding:12px 20px;border-bottom:1px solid var(--rule);align-items:start}
+.row:last-child{border-bottom:0}
+.row.done .txt{color:var(--mute)}
+.row.flag{box-shadow:inset 4px 0 0 var(--acc)}
+.txt{font-size:16px}
+.pick{display:inline-block;font-size:13px;font-weight:600;color:var(--acc);border:1px solid var(--acc);border-radius:3px;padding:0 5px;margin-left:4px;white-space:nowrap}
+.hint{display:block;color:var(--mute);font-size:14px;margin-top:2px}
+.ticks{display:flex;gap:6px;align-items:center}
+.pf{border-radius:4px;padding:0 10px;min-width:44px;min-height:44px;font-weight:600;display:inline-flex;align-items:center;gap:4px}
+.pf[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#fff}
+.pf.note{font-weight:400;color:var(--mute)}
+.pf.note.has{color:var(--acc);border-color:var(--acc)}
+.nbox{grid-column:1/-1;display:none}
+.row.editing .nbox{display:block}
+.nbox textarea{width:100%;font:16px/1.4 inherit;font-family:inherit;padding:8px 10px;border:1px solid var(--rule);border-radius:4px;background:var(--bg);color:var(--ink);min-height:64px}
+.notetext{grid-column:1/-1;color:var(--acc);font-size:14px;white-space:pre-wrap;margin-top:-4px}
+.hide{display:none!important}
+.vid{padding:12px 20px 4px}.vid video{display:block;width:100%;max-height:72vh;background:#000;border-radius:4px}.vsum{margin:8px 0 0;font-size:15px;color:var(--mute)}.vsum b{color:var(--ink)}
+.status{font-size:13px;color:var(--mute);margin-top:8px}
+.ans{padding:12px 20px;font-size:14px;color:var(--mute);border-top:1px dashed var(--rule)}
+footer{padding:30px 0 60px;color:var(--mute);font-size:14px}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr)}.ticks{flex-wrap:wrap}}
+@media(prefers-reduced-motion:no-preference){.bar i{transition:width .3s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Testing the stack, top to bottom</h1>
+  <p class="lede">Every work item in #393 and the eight pull requests under it, as things to try. Tick each check on the platform you tried it on (M Mac, A Android, B Browser). Ticks and notes are saved, so you can stop and come back. <span class="pick">Your pick</span> marks a change you chose on the Stack Questions page. Where I have run an item myself, its video is at the top of its section and my results are ticked, with a note on each failure.</p>
+  <div class="top">
+    <div class="panel open">
+      <h2>Where to test: #393 at <code>d256753e</code></h2>
+      <dl>
+        <dt>Mac</dt><dd>The second Penmoss window (Electron icon in the Dock, version 0.1.0). Own profile: add a notebook in Settings first. Edits sync to that notebook's repo, so a scratch notebook is safest.</dd>
+        <dt>Android</dt><dd>The penmoss37 emulator window, app “Penmoss (debug)”. Fresh setup: Get Started, then add a notebook.</dd>
+        <dt>Browser</dt><dd><code>http://localhost:29376/app/</code>, then My Computer, Get Started, Open an Existing Notebook, Continue, pick the repo, Open Personal. A sample notebook behind a fake GitHub, so nothing leaves the Mac. It has a Reading folder with three books for Bases.</dd>
+      </dl>
+    </div>
+    <div class="panel">
+      <h2>Progress</h2>
+      <div class="big" id="pct">0%</div>
+      <div class="bar"><i id="pbar"></i></div>
+      <div id="ptext">0 of 0 checks done</div>
+      <div class="filters" role="group" aria-label="Show checks for">
+        <button type="button" data-f="all" aria-pressed="true">All</button>
+        <button type="button" data-f="M" aria-pressed="false">Mac</button>
+        <button type="button" data-f="A" aria-pressed="false">Android</button>
+        <button type="button" data-f="B" aria-pressed="false">Browser</button>
+        <button type="button" data-f="open" aria-pressed="false">Not Done</button>
+        <button type="button" data-f="flag" aria-pressed="false">With Notes</button>
+      </div>
+      <div class="status" id="status">Loading saved ticks…</div>
+    </div>
+  </div>
+</header>
+</div>
+<nav class="scroll" id="toc" aria-label="Work items"><div class="wrap" role="tablist" style="display:flex;gap:6px"></div></nav>
+<div class="wrap" id="items"></div>
+<div class="wrap"><footer>#408 and #412 only fix flaky tests, so they have nothing to try by hand. A plugin named in a check may need turning on first in Settings → Plugins, since every plugin now starts off in a new notebook.</footer></div>
+
+<script>
+{
+const ITEMS = [
+ {id:'tasks',title:'Tasks across notes',keys:'PEN-214',pr:393,p:'MAB',why:'A Tasks view that gathers checklist items and ☐/☑ symbols from every note.',checks:[
+  ['t1','Open Tasks from the sidebar (Mac, browser) or Home (Android).'],
+  ['t2','Open and completed checklist items from several notes are listed, each with its note and nearest heading.'],
+  ['t3','☐ and ☑ line symbols show up as tasks too.'],
+  ['t4','Filter by notebook, by status (open or done) and by search text.'],
+  ['t5','Tick a task in the view: the note changes. Tick it in the note: the view changes.'],
+  ['t6','Click a task: its note opens with that task highlighted.'],
+  ['t7','The Tasks shortcut can be hidden in Settings → Display, and comes back.'],
+  ['t8','Search <code>task-todo:</code> and <code>task-done:</code> also find ☐/☑ symbols.'],
+  ['t9','Agents: <code>list_tasks</code> and <code>toggle_task</code>; terminal: <code>penmoss tasks ls</code>.','M','From the worktree, read-only: <code>task cli -- tasks ls</code>']
+ ]},
+ {id:'bulk',title:'Bases: select several rows and act on them',keys:'PEN-352',pr:393,p:'MAB',why:'Multi-select in Table, Board and Cards, with a bulk bar.',checks:[
+  ['b1','Table: row checkboxes select; Shift-click selects a range; ⌘-click toggles one.','MB'],
+  ['b2','Android: long-press a row or card, then tap others to add them.','A'],
+  ['b3','Cards and Board views select the same way.'],
+  ['b4','Set Property…: Set, Clear, Add and Remove each work on every selected note, and one Undo puts them back.'],
+  ['b5','Add Tag… and Remove Tag… on the selection.'],
+  ['b6','Move to Folder… moves them all.'],
+  ['b7','Move to Trash asks first, then Undo restores them.'],
+  ['b8','Board: drag several selected cards to another lane, or use Move To….']
+ ]},
+ {id:'links',title:'Penmoss links open in the app, and Open in Browser',keys:'PEN-351, PEN-353, PEN-354',pr:393,p:'MAB',why:'Relay note links navigate inside Penmoss; a notebook can name its relay for Open in Browser.',checks:[
+  ['l1','Settings → Notebooks: set a Relay URL for a notebook; it reaches your other device.','MA'],
+  ['l2','With it set, Open in Browser shows in the ⋯ menu of a note, a base and a page; with it cleared, it is gone.','MA'],
+  ['l3','A relay <code>/app/notes/&lt;id&gt;</code> link pasted in a note opens that note inside Penmoss (⌘-click: new tab), not in a web browser.'],
+  ['l4','A link with <code>#heading</code> lands on that heading.'],
+  ['l5','A link to a note not synced yet waits and pulls before showing Note Not Found.'],
+  ['l6','The relay’s <code>/app/notes/&lt;id&gt;</code> page shows Open in App.','B'],
+  ['l7','After release only: a https link to app.penmoss.app opens the Mac or Android app (needs the production Apple and Android settings, so it cannot work on these local builds).','MA']
+ ]},
+ {id:'polish',title:'14 Dec feedback and page anchors',keys:'PEN-357, Feedback 14 Dec',pr:393,p:'MAB',why:'Small polish from your 14 Dec note, and #anchor links in Pages.',checks:[
+  ['p1','Key chips (like PEN-123) are slightly wider, with a softer hover.'],
+  ['p2','A Select dropdown in a base table near its edge is not clipped by the table.'],
+  ['p3','Column headers keep their height on hover (no jump when sort and resize appear).'],
+  ['p4','Clicking a notebook’s sync dot syncs now; on an error it opens the notebook’s settings.','MB'],
+  ['p5','In a Page, a link to <code>#somewhere</code> scrolls to it and never blanks the page.']
+ ]},
+ {id:'bases',title:'Bases in notes, List and Map layouts, Properties',keys:'PEN-375, PEN-376, PEN-377',pr:403,p:'MAB',why:'Show a base inside a note, two new layouts, and one page for every property.',checks:[
+  ['e1','<code>![[Books.base]]</code> in a note shows the base read-only: title (opens it), view tabs, rows, “Showing N of T · Open Base” past 50.'],
+  ['e2','<code>![[Books.base#View]]</code> opens on that view.'],
+  ['e3','A <code>```base</code> block works, and <code>file.hasLink(this.file)</code> means this note.'],
+  ['e4','The embed updates as the notes in it change.'],
+  ['e5','<code>/Base</code> inserts a block of the notes that link here.'],
+  ['e6','Typing <code>![[</code> offers bases as well as notes.'],
+  ['e7','List layout: bullets, numbers or none, with a separator or indented properties.'],
+  ['e8','Maps plugin (off until turned on): a Map view shows a pin per note with coordinates; a pin opens its note; Marker Coordinates option.'],
+  ['e9','Android: a Map view inside a note draws the map and moves with the note as it scrolls.','A'],
+  ['e10','Properties (beside Tags in the sidebar; Android Home row) lists every property, its type, note count and options.'],
+  ['e11','Change Type, Edit Options… and Notes with… work.'],
+  ['e12','Rename… changes every note and every base that names it, a <code>```base</code> block too; the toast counts them.'],
+  ['e13','Rename into a name that exists says it merges, and merges the values.'],
+  ['e14','Delete… asks first. Rename and Delete both Undo for 8 seconds.'],
+  ['e15','Terminal: <code>penmoss prop ls</code>, <code>tag ls</code>, <code>folder ls</code>; an old name tells you the new one.','M','From the worktree: <code>task cli -- prop ls</code> (read-only checks only)']
+ ],ans:'Your answers: B1 Maps off by default, B2–B4, B6–B9 done, B5 as it was.'},
+ {id:'plugins',title:'Plugin API 2: Dates, Icons, Advanced Tables, Outliner',keys:'PEN-359, PEN-367, PEN-371, PEN-364, PEN-361',pr:405,p:'MAB',why:'Four Obsidian community plugins as Penmoss’s own, and full screen in frames.',checks:[
+  ['g1','A new notebook starts with every plugin off; a notebook this device had already keeps Pages and Excalidraw on.'],
+  ['g2','A video in a Page goes full screen.'],
+  ['g3','A plugin’s settings sit under it in Settings → Plugins and follow the notebook to your other device.'],
+  ['g4','Dates: <code>@tom</code>, <code>@next fri</code> offer the day (list order Today, Yesterday, Tomorrow) and insert a link to that day’s note.'],
+  ['g5','Dates: no list inside an email address like a@b.com.'],
+  ['g6','Dates: Convert Selection to Date, Insert Today’s Date, Insert Current Time, and the Insert Dates As setting.'],
+  ['g7','Clicking a day link with no note yet makes that day’s journal note.'],
+  ['g8','Icons: Set Icon…, Change Icon… and Remove Icon on a note, a folder and a tag, with a colour picked above the icons.'],
+  ['g9','Icons show in the tree, tabs and lists, and on Android’s rows, on both devices.'],
+  ['g10','Advanced Tables: Sort Column Ascending and Descending; Evaluate Formulas from a <code>&lt;!-- TBLFM: … --&gt;</code> line, which stays under its table.'],
+  ['g11','Android: with the caret in a table, Block Actions lists the table actions.','A'],
+  ['g12','Outliner: Move Item Up and Down (⌘⇧↑/↓) carries the children.'],
+  ['g13','Outliner: Zoom In to Item (⌘.) and Zoom Out (⌘⇧.), with a Whole Note crumb.']
+ ],ans:'Your answers: Dates follows Obsidian (link by default), Icons colour picker, all built-ins off by default, plugin settings follow the notebook.'},
+ {id:'search',title:'Search operators, saved searches, bookmarks, aliases, graph',keys:'PEN-378, PEN-370, PEN-365, PEN-379',pr:413,p:'MAB',why:'Obsidian’s search language, richer Quick Access, aliases and graph filters.',checks:[
+  ['s1','Operators: <code>path:</code>, <code>file:</code>, <code>tag:</code>, <code>line:</code>, <code>section:</code>, <code>task-todo:</code>, <code>[status:Reading]</code>, <code>/regex/</code>, and <code>-</code> to negate.'],
+  ['s2','Aa (Match Case) changes the results.'],
+  ['s3','Save Search… asks for a name with the search as placeholder; Enter with it empty keeps the search as the name.'],
+  ['s4','An empty Search lists the saved searches.'],
+  ['s5','Quick Access: Add to Quick Access on a folder; a saved search shows there too.'],
+  ['s6','Add Heading to Quick Access (Mac, browser: the heading above the caret; Android: a picker).'],
+  ['s7','Bookmark menu: Rename…, Move to New Group, Move to “Group”, Move Out of Group, Remove Group.'],
+  ['s8','Aliases: <code>[[</code> by an alias inserts <code>[[Title|Alias]]</code>; Quick Open finds the alias; Search shows “Also Called”.'],
+  ['s9','Graph Filter takes a search with operators; Unresolved Links and Attachments show as nodes.'],
+  ['s10','Colour Groups colour matching notes, with a legend.'],
+  ['s11','Display and Forces sliders change the graph; Restore Defaults resets them; they reach your other device.'],
+  ['s12','Android: the graph’s Filters sheet and Display and Forces sheet.','A']
+ ],ans:'Your answers: graph settings sync per notebook, sliders added, typing [[Alias]] in full doesn’t resolve (as Obsidian), Android heading picker kept, Save Search asks for a name.'},
+ {id:'layout',title:'Split panes, saved workspaces, On Launch and Homepage',keys:'PEN-368, PEN-374, PEN-372',pr:414,p:'MB',why:'Panes and workspaces on the Mac and web; the launch choice everywhere.',checks:[
+  ['w1','View → Split Right and Split Down, the tab menu’s Split items, and dragging a tab to a pane’s edge.'],
+  ['w2','Each pane has its own tabs, Back and closed tabs; Focus Next Pane and Close Pane work.'],
+  ['w3','Dividers resize by mouse and by keys; a pane can stack its tabs as spines.'],
+  ['w4','The same note in two panes: typing in one shows in the other.'],
+  ['w5','A narrow window shows only the focused pane.'],
+  ['w6','A split closes the Info panel; in a half pane the panel lies over the text.'],
+  ['w7','Window → Save Workspace…; Workspaces… opens one (with Undo), renames, deletes (asks first).'],
+  ['w8','Saving under a name already kept asks first in a confirm dialog.'],
+  ['w9','Settings → Note → Launch: Last Session, Today’s Note, Homepage, New Note each work on relaunch.','MAB'],
+  ['w10','Homepage: Choose… and Clear (Android: Clear); Set as Homepage on a note, a base and a page; Go to Homepage.','MAB'],
+  ['w11','New Note at launch reuses the blank note from last time; the launch target opens in front of the old tabs.','MAB'],
+  ['w12','Opening Penmoss from a link still opens what the link asks for.','MA']
+ ],ans:'Your answers: workspaces per device, launch target in front, no default shortcuts, stacking per pane, Android keeps the ⋮ menu.'},
+ {id:'editing',title:'Find and Replace, folding, table editing',keys:'PEN-360, PEN-361, PEN-364',pr:415,p:'MAB',why:'The editor core that Outliner and Advanced Tables build on.',checks:[
+  ['f1','⌘F finds in the note; every match marked, the current one stronger, “2 of 5”.'],
+  ['f2','⌥⌘F opens Replace; ⌘G and ⇧⌘G step; Graph is now ⌥⌘G.','MB'],
+  ['f3','Find Options: Match Case, Whole Word, Regular Expression with <code>$1</code> in the replacement.'],
+  ['f4','Replace, and Replace All… asks first and is one Undo.'],
+  ['f5','Find works in the markdown source view.','MB'],
+  ['f6','Android: the note menu’s find bar has Show Replace, Replace, Replace All and Find Options.','A'],
+  ['f7','Chevrons fold headings and list items with children; the ellipsis unfolds.'],
+  ['f8','⌥⌘[ and ⌥⌘] fold and unfold; Fold All and Unfold All in View and the note menu.'],
+  ['f9','Folds stay on this device only and never change the note; search, find and links open a folded match.'],
+  ['f10','Tables: Enter goes to the cell below (adds a row at the end), Shift+Enter breaks the line, Tab and Shift+Tab move across.'],
+  ['f11','Row and column grips: drag to reorder, tap to select; big enough for a finger on Android.'],
+  ['f12','Toolbar: Move Row Up/Down, Move Column Left/Right, Align Left/Centre/Right; each move is one Undo.'],
+  ['f13','Drag a header’s right edge to resize; double-click resets.']
+ ],ans:'Your answers: ⌘F stays in-note, ⇧⌘G is Find Previous, regex under Find Options, no default keys for table moves.'},
+ {id:'templates',title:'Templates, Note Composer, Outgoing Links, Random Note',keys:'PEN-363, PEN-373',pr:409,p:'MAB',why:'Templates of your own and Obsidian’s refactoring tools.',checks:[
+  ['m1','Settings → Templates: pick a Templates folder.'],
+  ['m2','New Note from Template… (New menus, palette; Android Home, folder New, Search).'],
+  ['m3','Insert Template… (note menu, <code>/</code> menu; Android ⋮ and + sheet).'],
+  ['m4','Placeholders fill: <code>{{title}}</code>, <code>{{date:YYYY-MM-DD}}</code>, <code>{{time}}</code>, <code>{{longDate}}</code>, <code>{{weekday}}</code>, <code>{{week}}</code>; a template’s tags and properties merge in.'],
+  ['m5','Folder Templates: Add Folder Template…; New Note in that folder or one inside it starts from the nearest template.'],
+  ['m6','Templater (turn on): <code>{{cursor}}</code>, <code>{{prompt:Who?}}</code> asks in Fill in Template, date maths.'],
+  ['m7','Extract to New Note… on a selection and on a heading’s section, with Title, Folder and Leave Behind (Link, Embed, Nothing).'],
+  ['m8','Merge into Note… (End or Start) asks first, fixes links to the merged note, and puts it in Trash.'],
+  ['m9','The side panel’s Links tab: Backlinks, then Outgoing Links with Create for missing notes and Link for unlinked mentions.'],
+  ['m10','Open Random Note, and from a folder’s menu.'],
+  ['m11','Agents: <code>list_templates</code>, <code>create_note</code> with a template and answers, <code>merge_notes</code>, <code>random_note</code>.','M','Only after merge on the installed app, or with a scratch notebook']
+ ],ans:'Your answers: folder templates as a table in Settings, agents fill Templater questions; T1, T3, T5, T6 kept.'},
+ {id:'markdown',title:'Footnotes, hidden comments, hover previews',keys:'PEN-362, PEN-366, PEN-369',pr:416,p:'MAB',why:'Obsidian’s footnotes and %% comments as real markdown, and ⌘-hover previews.',checks:[
+  ['k1','Typing <code>[^</code> offers the note’s footnotes or the next number; <code>^[inline]</code> works; numbers follow reading order.'],
+  ['k2','Insert Footnote (Insert menu, slash menu, palette) adds the next number and its definition at the end.'],
+  ['k3','A reference jumps to its definition and ↩ jumps back.'],
+  ['k4','Footnotes tab after Backlinks: flags No Definition, Empty, Not Referenced; a click goes there.'],
+  ['k5','<code>%%inline%%</code> and block <code>%%</code> comments are muted while editing and left out of embeds and previews.'],
+  ['k6','Toggle Hidden Comment: ⌘⌥/ (Ctrl+Shift+/ elsewhere), Format menu and slash menu.','MB'],
+  ['k7','Hidden Comment button on the format bar (Android and the phone-width browser), and in Android’s selection menu.','AB'],
+  ['k8','Copy and paste between notes keeps footnotes and comments; pasting in a rich-text app gives superscripts and no comments.'],
+  ['k9','Hold ⌘ over a wikilink, key link, embed title, backlink, search hit or graph node: a read-only preview, never over the link.','MB'],
+  ['k10','Resting without ⌘ shows nothing; the pointer can move into it; Escape, a click or a scroll closes it.','MB'],
+  ['k11','Open opens the note; ⌘-click opens it in a new tab; a footnote reference previews its footnote; a page shows in its viewer.','MB'],
+  ['k12','Existing notes look right after the one-time re-render.']
+ ],ans:'Your answers: ⌘ only, no Hover Editor, pages preview in their viewer, footnotes as a tab, comments stay searchable, ⌘⌥/, Android format-bar button added.'},
+ {id:'builtins',title:'Nine features become built-in plugins',keys:'PEN-389 to PEN-398',pr:417,p:'MAB',why:'Each can be turned off in Settings → Plugins without changing any note.',checks:[
+  ['x1','Settings → Plugins lists Mermaid, Token Count, Line Symbols, Note Keys, Footnotes Tab, Hover Previews, Saved Workspaces, Homepage and Dad Jokes.'],
+  ['x2','A new notebook starts with all nine off; one this device already had keeps them on (Dad Jokes stays off if it was off).'],
+  ['x3','Turning one off removes its commands from the palette, menus, Shortcuts and keys, and its settings.'],
+  ['x4','Nothing in a note changes: a <code>mermaid</code> block shows its code, symbols stay text, keys stay.'],
+  ['x5','Mermaid on: the diagram draws as a picture.'],
+  ['x6','Token Count beside Length (Metadata tab, Under the Title, In the Status Bar; Android’s Info sheet).'],
+  ['x7','Line Symbols, Footnotes Tab and Note Keys follow the note’s notebook; Dad Jokes, Homepage, Hover Previews and Saved Workspaces follow the Primary Notebook.'],
+  ['x8','Android’s Settings → Plugins leaves out Hover Previews and Saved Workspaces.','A']
+ ]}
+];
+const PN={M:'Mac',A:'Android',B:'Browser'};
+// Checks that test a change you picked on the Stack Questions page.
+const PICKS={e8:'B1',e10:'B2',e14:'B3',e13:'B4',e9:'B6',e6:'B7',e15:'B9',f2:'E2',f4:'E5',w8:'L6',w6:'L7',k10:'M1',k11:'M3',k7:'M7',g4:'P1',g8:'P2',g1:'P3',g3:'P6',s11:'S2',s3:'S5',m5:'T2',m11:'T4'};
+const state={}; // id -> {M,A,B,note}
+let db=null, filter='all';
+const $=s=>document.querySelector(s);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const plats=(it,c)=>(c[2]||it.p).split('');
+const isDone=(it,c)=>{const s=state[c[0]]||{};return plats(it,c).every(p=>s[p])};
+
+$('#items').innerHTML=ITEMS.map(it=>`<section class="item" id="${it.id}" role="tabpanel" aria-labelledby="tab-${it.id}">
+ <div class="ih"><h2>${it.title}</h2><span class="meta">${it.keys} · #${it.pr}</span><span class="cnt" data-cnt="${it.id}"></span></div>
+ <p class="why">${it.why}</p>
+ <div class="vid hide" data-vid="${it.id}"><video controls preload="metadata" playsinline></video><p class="vsum"></p></div>
+ ${it.checks.map(c=>`<div class="row" data-id="${c[0]}" data-p="${plats(it,c).join('')}">
+  <div class="txt">${c[1]}${PICKS[c[0]]?` <span class="pick">Your pick ${PICKS[c[0]]}</span>`:''}${c[3]?`<span class="hint">${c[3]}</span>`:''}</div>
+  <div class="ticks">${plats(it,c).map(p=>`<button type="button" class="pf" data-p="${p}" aria-pressed="false" aria-label="${PN[p]}" title="${PN[p]}">${p}</button>`).join('')}<button type="button" class="pf note" aria-label="Note" title="Add a note">Note</button></div>
+  <div class="notetext"></div>
+  <div class="nbox"><textarea id="n-${c[0]}" aria-label="Note for this check" placeholder="What went wrong, or anything to remember"></textarea></div>
+ </div>`).join('')}
+ <p class="empty hide">No checks here match the filter above.</p>
+ ${it.ans?`<div class="ans">${it.ans}</div>`:''}
+</section>`).join('');
+const NAV={tasks:'Tasks',bulk:'Bulk Actions',links:'Links',polish:'Polish',bases:'Bases',plugins:'Plugins',search:'Search',layout:'Layout',editing:'Editing',templates:'Templates',markdown:'Markdown',builtins:'Built-ins'};
+$('#toc .wrap').innerHTML=ITEMS.map(it=>`<button type="button" role="tab" id="tab-${it.id}" aria-controls="${it.id}" aria-selected="false" data-toc="${it.id}">${NAV[it.id]} <span class="n"></span></button>`).join('');
+$('#toc .wrap').insertAdjacentHTML('beforeend','<button type="button" role="tab" id="tab-bugs" aria-controls="bugs" aria-selected="false" data-toc="bugs">Bugs Found <span class="n" id="bugn"></span></button>');
+$('#items').insertAdjacentHTML('beforeend','<section class="item hide" id="bugs" role="tabpanel" aria-labelledby="tab-bugs"><div class="ih"><h2>Bugs Found</h2><span class="meta">What Claude’s runs turned up, with steps to see each one</span><span class="cnt" id="bugcnt"></span></div><div id="buglist"><p class="empty">Loading…</p></div></section>');
+const TABS=[...ITEMS.map(i=>i.id),'bugs'];
+const TAB='penmoss-stack-guide-tab';
+let active=(location.hash.slice(1)&&TABS.includes(location.hash.slice(1)))?location.hash.slice(1):(()=>{try{return localStorage.getItem(TAB)}catch(e){return null}})();
+if(!TABS.includes(active))active=TABS[0];
+function showTab(id,focus){
+  active=id;
+  try{localStorage.setItem(TAB,id)}catch(e){}
+  if(location.hash.slice(1)!==id)history.replaceState(null,'','#'+id);
+  document.querySelectorAll('[data-toc]').forEach(b=>{const on=b.dataset.toc===id;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;if(on){b.scrollIntoView({block:'nearest',inline:'nearest'});if(focus)b.focus()}});
+  document.querySelectorAll('section.item').forEach(sec=>sec.classList.toggle('hide',sec.id!==id));
+  document.querySelectorAll('section.item video').forEach(v=>{if(!v.closest('#'+CSS.escape(id))&&!v.paused)v.pause()});
+}
+showTab(active);
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TABS.includes(h)&&h!==active)showTab(h)});
+document.addEventListener('keydown',e=>{
+  const t=e.target.closest('[data-toc]');if(!t)return;
+  const i=TABS.indexOf(t.dataset.toc);let j=-1;
+  if(e.key==='ArrowRight')j=(i+1)%TABS.length;else if(e.key==='ArrowLeft')j=(i-1+TABS.length)%TABS.length;else if(e.key==='Home')j=0;else if(e.key==='End')j=TABS.length-1;
+  if(j>=0){e.preventDefault();showTab(TABS[j],true)}
+});
+
+function paintRow(row){
+  const id=row.dataset.id,s=state[id]||{};
+  row.querySelectorAll('.pf[data-p]').forEach(b=>b.setAttribute('aria-pressed',!!s[b.dataset.p]));
+  const ps=row.dataset.p.split('');
+  row.classList.toggle('done',ps.every(p=>s[p]));
+  row.classList.toggle('flag',!!(s.note||'').trim());
+  row.querySelector('.notetext').textContent=s.note||'';
+  row.querySelector('.pf.note').classList.toggle('has',!!(s.note||'').trim());
+  const ta=row.querySelector('textarea');if(document.activeElement!==ta)ta.value=s.note||'';
+}
+function paintAll(){
+  document.querySelectorAll('.row').forEach(paintRow);
+  let total=0,done=0;
+  ITEMS.forEach(it=>{
+    const n=it.checks.length,d=it.checks.filter(c=>isDone(it,c)).length;total+=n;done+=d;
+    const el=document.querySelector(`[data-cnt="${it.id}"]`);el.textContent=`${d} of ${n}`;el.classList.toggle('all',d===n);
+    const tb=document.querySelector(`[data-toc="${it.id}"]`);tb.classList.toggle('done',d===n);tb.querySelector('.n').textContent=`${d}/${n}`;
+  });
+  const pct=total?Math.round(done*100/total):0;
+  $('#pct').textContent=pct+'%';$('#pbar').style.width=pct+'%';$('#ptext').textContent=`${done} of ${total} checks done`;
+  applyFilter();
+}
+function applyFilter(){
+  document.querySelectorAll('.row').forEach(r=>{
+    const s=state[r.dataset.id]||{};let show=true;
+    if('MAB'.includes(filter)&&filter.length===1)show=r.dataset.p.includes(filter);
+    if(filter==='open')show=!r.classList.contains('done');
+    if(filter==='flag')show=!!(s.note||'').trim();
+    r.classList.toggle('hide',!show);
+  });
+  document.querySelectorAll('section.item:not(#bugs)').forEach(sec=>sec.querySelector('.empty').classList.toggle('hide',!!sec.querySelector('.row:not(.hide)')));
+}
+// Saving: one document per check, written only on change.
+const LS='penmoss-stack-guide';
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(state))}catch(e){}}
+const pending={};
+function save(id){
+  saveLocal();
+  if(!db)return;
+  clearTimeout(pending[id]);
+  pending[id]=setTimeout(()=>{
+    const s=state[id]||{};
+    db.doc('checks/'+id).set({M:!!s.M,A:!!s.A,B:!!s.B,note:s.note||'',at:Date.now()}).then(()=>{$('#status').textContent='Saved.'},()=>{$('#status').textContent='Could not save that change; it is kept in this browser.'});
+  },400);
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('.pf');
+  if(b){const row=b.closest('.row'),id=row.dataset.id;
+    if(b.classList.contains('note')){row.classList.toggle('editing');if(row.classList.contains('editing'))row.querySelector('textarea').focus();return}
+    const s=state[id]=Object.assign({},state[id]);s[b.dataset.p]=!s[b.dataset.p];paintRow(row);paintAll();save(id);return}
+  const t=e.target.closest('[data-toc]');
+  if(t){showTab(t.dataset.toc);return}
+  const f=e.target.closest('[data-f]');
+  if(f){filter=f.dataset.f;document.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x===f));applyFilter()}
+});
+document.addEventListener('input',e=>{
+  const ta=e.target.closest('.nbox textarea');if(!ta)return;
+  const row=ta.closest('.row'),id=row.dataset.id;
+  state[id]=Object.assign({},state[id],{note:ta.value});paintRow(row);save(id);
+  if(filter==='flag')applyFilter();
+});
+try{Object.assign(state,JSON.parse(localStorage.getItem(LS)||'{}'))}catch(e){}
+paintAll();
+const timer=setTimeout(()=>{$('#status').textContent='Saved ticks didn’t load yet; ticks are kept in this browser for now.'},10000);
+(async()=>{
+  try{
+    db=await window.claude?.use?.('db');
+    if(!db){clearTimeout(timer);$('#status').textContent='Not signed in: ticks are kept in this browser only.';return}
+    db.collection('checks').onSnapshot(snap=>{
+      clearTimeout(timer);
+      snap.docs.forEach(d=>{const v=d.data();state[d.id]={M:v.M,A:v.A,B:v.B,note:v.note}});
+      if(!snap.metadata?.fromCache)$('#status').textContent='Ticks and notes are saved and follow you to any device.';
+      saveLocal();paintAll();
+    },err=>{clearTimeout(timer);$('#status').textContent='Could not load saved ticks; showing this browser’s.'});
+    db.collection('bugs').onSnapshot(snap=>{
+      const bugs=snap.docs.map(d=>Object.assign({id:d.id},d.data())).sort((a,b)=>(a.n||0)-(b.n||0));
+      const open=bugs.filter(b=>b.status!=='fixed').length;
+      $('#bugn').textContent=bugs.length?`${open} open`:'';
+      $('#bugcnt').textContent=bugs.length?`${bugs.length-open} of ${bugs.length} fixed`:'';
+      $('#buglist').innerHTML=bugs.length?bugs.map(b=>`<div class="bug"><span class="num">${esc(b.n||'')}</span><div><h3>${esc(b.title||'')}</h3><div class="where">${esc(b.where||'')}${b.item?` · <a href="#${esc(b.item)}">${esc(NAV[b.item]||b.item)} tab</a>`:''}</div>${Array.isArray(b.steps)&&b.steps.length?`<ol>${b.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:''}${b.expected?`<div class="exp">Expected: ${esc(b.expected)}</div>`:''}</div><span class="tag ${b.status==='fixed'?'fixed':'open'}">${b.status==='fixed'?'Fixed':'Open'}</span></div>`).join(''):'<p class="empty">No bugs written up yet.</p>';
+    },()=>{});
+    db.collection('videos').onSnapshot(snap=>{
+      snap.docs.forEach(d=>{
+        const v=d.data(),box=document.querySelector(`[data-vid="${CSS.escape(d.id)}"]`);
+        if(!box||!/^[a-f0-9]{16,64}$/.test(String(v.asset||'')))return;
+        const vid=box.querySelector('video'),src='/_blob/'+v.asset;
+        if(vid.getAttribute('src')!==src)vid.setAttribute('src',src);
+        box.querySelector('.vsum').textContent=String(v.summary||'');
+        box.classList.remove('hide');
+      });
+    },()=>{});
+  }catch(e){clearTimeout(timer);$('#status').textContent='Ticks are kept in this browser only.'}
+})();
+}
+</script>
+</body>
+</html>
