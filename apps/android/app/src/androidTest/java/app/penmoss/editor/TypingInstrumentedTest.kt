@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
@@ -210,15 +211,26 @@ class TypingInstrumentedTest {
         waitUntil("the title stored", 10_000) { controller.state.value.title == "Plan" }
     }
 
-    /** A baseline through hardware-style key events (Instrumentation.sendStringSync). */
+    /** A baseline through hardware-style key events (KeyCharacterMap.VIRTUAL_KEYBOARD). */
     @Test
     fun keyEventsWriteTheParagraphExactly() {
         focusBody()
-        // Injected key events go to whichever window has the input focus, not to this view. A
-        // system dialog in front ("System UI isn't responding" on a loaded emulator) takes the
-        // first keys and drops them, so type only once the editor's window has the focus.
+        // Dispatched straight to the focused Activity window rather than InputManager's
+        // sendStringSync, whose separate ACTION_DOWN and ACTION_UP injections can trigger a
+        // 400 ms InputDispatcher key-repeat ("lazyy") when a hosted KVM runner pauses between them.
         awaitWindowFocus()
-        instrumentation.sendStringSync(PARAGRAPH)
+        val events = checkNotNull(
+            KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD).getEvents(PARAGRAPH.toCharArray()),
+        )
+        for (chunk in events.toList().chunked(16)) {
+            scenario.onActivity { activity ->
+                val now = SystemClock.uptimeMillis()
+                for (event in chunk) {
+                    activity.dispatchKeyEvent(KeyEvent.changeTimeRepeat(event, now, 0))
+                }
+            }
+            SystemClock.sleep(10)
+        }
         waitForBody(PARAGRAPH)
     }
 
