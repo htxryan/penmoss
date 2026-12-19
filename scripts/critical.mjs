@@ -54,8 +54,17 @@ export const SCENARIOS = [
   {
     id: 'S3',
     name: 'An agent edits the note a person is typing in',
-    tests: [],
-    pending: 'agent-while-typing.spec.ts (PEN-402, its fourth pull request)',
+    tests: [
+      {
+        file: 'apps/web/test/e2e/agent-while-typing.spec.ts',
+        title:
+          'an agent edits the note being typed in: every keystroke and every change survives (S3)',
+      },
+      {
+        file: 'packages/editor/test/focus-selection.test.ts',
+        title: 'puts the editor’s selection on the page at once, before any key',
+      },
+    ],
   },
   {
     id: 'S4',
@@ -172,6 +181,10 @@ export const SCENARIOS = [
       {
         file: 'apps/web/test/e2e/budgets.spec.ts',
         title: 'T31: typing latency p95 < 16 ms in a 10,000-word note @budget',
+      },
+      {
+        file: 'apps/android/app/src/androidTest/java/app/penmoss/editor/LongNoteTypingInstrumentedTest.kt',
+        title: 'typingAtTheEndOfA10000WordNoteStaysQuick',
       },
     ],
   },

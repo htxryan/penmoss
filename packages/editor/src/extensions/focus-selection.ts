@@ -19,6 +19,13 @@
  * caret is the person's doing, so it ends that window too (PEN-144): ↓ from the title, then ↓ and
  * ↑ in quick succession, put the caret back on the second line, and the next ↑ never reached the
  * title.
+ *
+ * Focus that arrives through code or the keyboard (a dialog or the palette handing focus back, Tab)
+ * gets the editor's selection on the page at once, not after those 20 ms: the browser puts the
+ * page's caret at the note's start when it focuses it, and a character typed before the timer
+ * ran (a Sync Now from the palette, then typing on, with the pull keeping the page busy) went in
+ * there, at the top of the note (PEN-402, S3). A click still places its own caret: its focus
+ * follows a pointerdown on the note, and waits for the timer as before.
  */
 import { Extension } from '@tiptap/core';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
@@ -29,6 +36,9 @@ const focusSelectionKey = new PluginKey('penmossFocusSelection');
 
 /** ProseMirror's delay before it restores the selection on focus (prosemirror-view `focus`). */
 const FOCUS_RESTORE_DELAY_MS = 20;
+
+/** How long after a pointerdown on the note a focus counts as that pointer's (a click's). */
+const POINTER_FOCUS_MS = 1000;
 
 interface Range {
   readonly anchorNode: Node | null;
@@ -76,6 +86,8 @@ interface ViewInternals {
 function focusSelectionPlugin(): Plugin {
   /** Set from the focus until the timer runs: whether a key came meanwhile. */
   let pending: { keyed: boolean } | null = null;
+  /** When a pointer last went down on the note: a focus soon after is a click's. */
+  let pointerAt = -Infinity;
   return new Plugin({
     key: focusSelectionKey,
     props: {
@@ -91,6 +103,8 @@ function focusSelectionPlugin(): Plugin {
           view.dom.classList.add('ProseMirror-focused');
           observer.start();
           internals.focused = true;
+          // Through code or the keyboard: the editor's selection on the page before any key.
+          if (performance.now() - pointerAt > POINTER_FOCUS_MS) view.focus();
           const watch = { keyed: false };
           pending = watch;
           setTimeout(() => {
@@ -103,6 +117,10 @@ function focusSelectionPlugin(): Plugin {
             else view.focus();
           }, FOCUS_RESTORE_DELAY_MS);
           // ProseMirror's handler still runs: it notes the time, and sees the view focused.
+          return false;
+        },
+        pointerdown: () => {
+          pointerAt = performance.now();
           return false;
         },
         keydown: (view, event) => {

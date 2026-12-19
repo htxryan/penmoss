@@ -727,14 +727,15 @@ jobs:
           PENMOSS_EMULATOR_BUILD: '1'
         run: bash .github/scripts/android-emulator.sh test
 
-      # The launch budget's `[budget]` line from the device's log (LaunchBudgetInstrumentedTest),
-      # on the run's page with the other budgets (PEN-402). Only the shard that ran it has one.
+      # The `[budget]` lines from the device's log (the launch, the engine page's round trip and
+      # long-note typing), on the run's page with the other budgets (PEN-402). Only the shards
+      # that ran them have any.
       - name: This shard's budgets
         if: always()
         run: |
           lines="$(grep -rhoE '\[budget\] .*' apps/android/app/build/outputs/androidTest-results/connected/ 2>/dev/null | sort -u || true)"
           if [ -n "$lines" ]; then
-            { echo '### Android launch budget'; echo; echo '```'; echo "$lines"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            { echo '### Android emulator budgets'; echo; echo '```'; echo "$lines"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Upload the instrumented test reports and the emulator's log

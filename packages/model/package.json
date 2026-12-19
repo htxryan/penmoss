@@ -41,6 +41,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run",
+    "budgets": "PENMOSS_BUDGETS=1 vitest run",
     "perf": "vitest run --config vitest.perf.config.ts"
   },
   "devDependencies": {

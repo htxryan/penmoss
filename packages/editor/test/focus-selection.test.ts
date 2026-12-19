@@ -52,3 +52,42 @@ describe('the caret just after the note takes focus (PEN-144)', () => {
     expect(view.state.selection.head).toBe(second);
   });
 });
+
+// PEN-402 (S3): focus handed back through code (the palette's Sync Now closing) put the page's
+// caret at the note's start, and a character typed before ProseMirror's 20 ms restore went in
+// there, at the top of the note.
+describe('focus that arrives through code or the keyboard', () => {
+  /** The note with its caret in the second line, then focus elsewhere (a dialog's field). */
+  function blurred() {
+    const { view, second } = focused();
+    const field = document.createElement('input');
+    document.body.append(field);
+    field.focus();
+    return { view, second, field };
+  }
+
+  /** Where the page's caret is, as a position in the note. */
+  const pageCaret = (view: EditorView) => {
+    const selection = view.dom.ownerDocument.getSelection()!;
+    return view.posAtDOM(selection.anchorNode!, selection.anchorOffset);
+  };
+
+  it('puts the editor’s selection on the page at once, before any key', () => {
+    const { view, second, field } = blurred();
+    // The browser's caret at the note's start, as focusing it from code leaves it.
+    domCaret(view, 0, 0);
+    view.dom.focus();
+    expect(pageCaret(view)).toBe(second);
+    expect(view.state.selection.head).toBe(second);
+    field.remove();
+  });
+
+  it('leaves a click’s own caret to the click', () => {
+    const { view, field } = blurred();
+    view.dom.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    domCaret(view, 0, 2);
+    view.dom.focus();
+    expect(pageCaret(view)).toBe(3);
+    field.remove();
+  });
+});
