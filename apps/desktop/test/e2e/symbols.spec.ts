@@ -7,6 +7,7 @@ import {
   gitNotebook,
   ULID,
   type Launched,
+  turnOnPlugins,
 } from './support';
 
 // T44 (#107, D36, A744, A746) in the Mac app: the line symbol commands are Format menu items,
@@ -45,6 +46,11 @@ test('line symbols: Format menu items and keys toggle them; Edit line symbols op
   const { app, page } = launched;
   await mainBounds(app, { x: 0, y: 0, width: 1100, height: 760 });
   await gitNotebook(launched);
+  // Line Symbols is a built-in plugin, off in a new notebook (PEN-389): no menu items until it's on.
+  await expect
+    .poll(async () => (await formatItems(app))?.some((item) => item.id === 'editor.symbol1'))
+    .toBe(false);
+  await turnOnPlugins(page, ['app.penmoss.line-symbols']);
 
   await expect
     .poll(async () => (await formatItems(app))?.map((item) => item.id))

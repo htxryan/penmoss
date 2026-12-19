@@ -364,6 +364,37 @@ data class PropertyNameList(val properties: List<PropertyName> = emptyList())
 @Serializable
 data class DuplicatedNote(val id: String, val title: String = "", val folderId: String? = null)
 
+/** One of the notebook's templates (PEN-363): its subfolder of the Templates folder, and its properties. */
+@Serializable
+data class TemplateEntry(
+    val id: String,
+    val title: String,
+    val folder: String = "",
+    val properties: JsonObject = JsonObject(emptyMap()),
+)
+
+/** The notebook's templates (PEN-363); [folderId] is null while no Templates folder is chosen. */
+@Serializable
+data class TemplateList(val folderId: String? = null, val templates: List<TemplateEntry> = emptyList())
+
+/** A template's content, for the note page to fill in and put in (PEN-363). */
+@Serializable
+data class TemplateContent(
+    val id: String,
+    val title: String,
+    val markdown: String,
+    val tags: List<String> = emptyList(),
+    val properties: JsonObject = JsonObject(emptyMap()),
+)
+
+/** Merge into Note…'s answer (PEN-373): the note merged into, and how many notes were relinked. */
+@Serializable
+data class MergedNote(val id: String, val mergedFromId: String, val relinked: Int = 0)
+
+/** Open Random Note's answer (PEN-373): null when no note matches. */
+@Serializable
+data class RandomNote(val id: String? = null)
+
 /** One of a Select's or Multi-select's options (PEN-267): its text and colour (a badge preset's id). */
 @Serializable
 data class PropertyOption(val value: String, val colour: String = "slate")
@@ -490,7 +521,28 @@ data class PluginSummary(
     val icons: List<String> = emptyList(),
     /** Its layouts for bases (PEN-376), such as Maps' Map: drawn by its frame on the base's screen. */
     val layouts: List<PluginLayoutSummary> = emptyList(),
+    /** The code blocks it draws, such as Mermaid's diagrams (PEN-389), drawn by the note's page. */
+    val codeBlocks: List<PluginCodeBlockSummary> = emptyList(),
+    /** The note facts it works out, such as Token Count (PEN-389), for the Info sheet. */
+    val noteFields: List<PluginNoteFieldSummary> = emptyList(),
+    /** The app's features it turns on (PEN-389), such as `lineSymbols`. */
+    val features: List<String> = emptyList(),
+    /** Its features are all the whole app's: listed under the Primary Notebook only. */
+    val appWide: Boolean = false,
+    /** The phone has none of its features (Hover Previews, Saved Workspaces): not listed. */
+    val notOnAndroid: Boolean = false,
 )
+
+/** A code block a plugin draws (PEN-389): its fence's language, its name, and the slash item's. */
+@Serializable
+data class PluginCodeBlockSummary(val language: String, val title: String, val insert: PluginCodeBlockInsert? = null)
+
+@Serializable
+data class PluginCodeBlockInsert(val title: String, val keywords: List<String> = emptyList())
+
+/** A note fact a plugin works out (PEN-389): its id and its name. */
+@Serializable
+data class PluginNoteFieldSummary(val id: String, val title: String)
 
 /**
  * A plugin's layout for bases (PEN-376): the `type` a view names, its name and icon, and its

@@ -360,7 +360,9 @@ export interface EngineLocks {
 export interface GitSourceDeps {
   readonly git: DesktopGit;
   /** The notebook's link registry, as the app builds one (navigation, windows). */
-  readonly directory: (notes: Notes, workspace: Workspace) => NoteDirectory;
+  readonly directory: (notes: Notes, workspace: Workspace, notebookId: string) => NoteDirectory;
+  /** Whether bare keys link in a notebook (the Note Keys plugin, PEN-389). Absent: always. */
+  readonly bareKeys?: (notebookId: string) => boolean;
   /** Runs the engine when this window gets the lock (main and note windows: true). */
   readonly canHost: boolean;
   /** This window shows the folder notice (the main window). */
@@ -432,6 +434,7 @@ export class GitSource {
       periodicSalt: info.salt ?? this.id,
       isPurged: (id) => this.workspace.isPurged(id),
       attachments: this.attachmentsElsewhere(),
+      ...(deps.bareKeys ? { bareKeys: () => deps.bareKeys!(this.id) } : {}),
     });
     this.notes = notes;
     this.workspace = new Workspace({
@@ -442,7 +445,7 @@ export class GitSource {
       gitNotebook: { id: this.id, ...(info.salt !== undefined ? { salt: info.salt } : {}) },
     });
     this.offs.push(notes.watchKeeper(this.workspace.keeper));
-    this.directory = deps.directory(notes, this.workspace);
+    this.directory = deps.directory(notes, this.workspace, this.id);
   }
 
   get info(): GitNotebookInfo {

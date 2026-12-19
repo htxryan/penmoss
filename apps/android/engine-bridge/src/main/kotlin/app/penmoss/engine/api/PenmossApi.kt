@@ -56,6 +56,24 @@ interface PenmossApi {
      */
     suspend fun duplicateNote(noteId: String): DuplicatedNote = throw UnsupportedOperationException("duplicateNote")
 
+    /** The notebook's templates (PEN-363), with their properties for folder templates. */
+    suspend fun templates(): TemplateList = throw UnsupportedOperationException("templates")
+
+    /** A template's title, markdown, tags and properties, for the note page to fill in (PEN-363). */
+    suspend fun templateContent(templateId: String): TemplateContent =
+        throw UnsupportedOperationException("templateContent")
+
+    /**
+     * Merge into Note… (PEN-373): [noteId]'s text at the end (or [start]) of [intoId]'s, its tags
+     * and properties added, links to it pointed at [intoId], and it to Trash, as the Mac's.
+     */
+    suspend fun mergeNotes(noteId: String, intoId: String, start: Boolean = false): MergedNote =
+        throw UnsupportedOperationException("mergeNotes")
+
+    /** Open Random Note (PEN-373): any note but [except], or one in [folderId] or with [tag]. */
+    suspend fun randomNote(except: String? = null, folderId: String? = null, tag: String? = null): RandomNote =
+        throw UnsupportedOperationException("randomNote")
+
     /**
      * New Base (PEN-27): a base with one Table in [folderId] (null: the top level), filtered to
      * that folder's notes, as the Mac's New Base makes it; or, with [choice], the base Guided New

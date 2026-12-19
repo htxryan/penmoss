@@ -48,6 +48,7 @@ import app.penmoss.editor.LinkedBases
 import app.penmoss.editor.LinkedNotes
 import app.penmoss.editor.NewNoteRequest
 import app.penmoss.editor.NoteClipboard
+import app.penmoss.editor.NoteComposer
 import app.penmoss.editor.NoteCounts
 import app.penmoss.editor.NoteEditorController
 import app.penmoss.editor.PeriodicNoteRequest
@@ -60,7 +61,6 @@ import app.penmoss.engine.bridge.FromEditor
 import app.penmoss.engine.bridge.PageNote
 import app.penmoss.engine.bridge.ToEditor
 import app.penmoss.engine.settings.LineSymbol
-import app.penmoss.engine.settings.LineSymbols
 import app.penmoss.engine.settings.QuickAccess
 import app.penmoss.sync.SyncStatus
 import app.penmoss.ui.common.FolderItem
@@ -76,12 +76,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Pictures one trip to the photo picker may bring. */
 private const val MAX_PICKED = 10
+
+/** How long a new note waits for its notebook's settings before it starts without a folder's template. */
+private const val SETTINGS_WAIT_MS = 5_000L
 
 /** Where the move picker starts: the folder the note is in or going to (null: the top level). */
 internal data class MovePick(val current: String?)
@@ -108,6 +113,8 @@ internal class NoteScreenState(
     val services: EditorPageServices,
     val linked: LinkedNotes,
     val linkedBases: LinkedBases,
+    /** Templates and Note Composer (PEN-363, PEN-373): the page's questions, Extract and Outgoing Links. */
+    val composer: NoteComposer,
     internal val baseLayouts: app.penmoss.ui.bases.NoteBaseLayouts,
     /** The notes linking here, offline from Room and then the index (LK5): the Info tab's list. */
     val backlinks: BacklinksModel,
@@ -350,6 +357,55 @@ internal class NoteScreenState(
 
     /** Set as Homepage (PEN-372): this note is what On Launch's Homepage opens, on this phone. */
     fun setHomepage() = controller.notify(app.penmoss.git.setAsHomepage(context, graph.localId, noteId))
+
+    /** Insert Template…'s picker (PEN-363), from the ⋮ menu or the + sheet's Template…, while open. */
+    var pickingTemplate by mutableStateOf(false)
+
+    /** Puts [templateId] in at the caret: the page fills it, asking a plugin's questions first. */
+    fun insertTemplate(templateId: String) {
+        pickingTemplate = false
+        focusPage()
+        composer.insertTemplate(templateId, fresh = false)
+    }
+
+    /** Merge into Note… (PEN-373): its note picker, then the note chosen, while each shows. */
+    var mergePicking by mutableStateOf(false)
+    var mergeInto by mutableStateOf<Pair<String, String>?>(null)
+    var merging by mutableStateOf(false)
+
+    /**
+     * Merges this note into the one chosen, at its end or ([start]) its start: this phone's edits
+     * to both are sent first, the notebook's engine merges them and moves this one to Trash, and
+     * once a pass brings that here the merged note opens in place of this one.
+     */
+    fun merge(start: Boolean, leave: () -> Unit, open: (String) -> Unit) {
+        val (into, _) = mergeInto ?: return
+        merging = true
+        // Outlives the screen: a merge the person asked for.
+        graph.device.launchReporting(Dispatchers.Main.immediate) {
+            val merged = try {
+                controller.flushAndWait()
+                graph.sync.syncNote(noteId)
+                graph.sync.syncNote(into)
+                graph.api.mergeNotes(noteId, into, start)
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                merging = false
+                mergeInto = null
+                controller.notify("Couldn’t merge: ${error.message?.trimEnd('.') ?: "the notebook didn’t answer"}.")
+                return@launchReporting
+            }
+            controller.close()
+            graph.sync.syncNow()
+            merging = false
+            mergeInto = null
+            leave()
+            open(merged.id)
+        }
+    }
+
+    /** Extract to New Note… (PEN-373): the page says what it would take, then the dialog shows. */
+    fun startExtract() = composer.askExtract()
 }
 
 /**
@@ -449,6 +505,10 @@ internal fun rememberNoteScreenState(
     val linkedBases = remember(noteId) {
         LinkedBases(graph.store, { graph.api }, graph.device.scope, noteId, channel::send, layouts = baseLayouts::layouts)
     }
+    /** Templates and Note Composer (PEN-363, PEN-373), on the notebook's process scope as the controller is. */
+    val composer = remember(noteId) {
+        NoteComposer(noteId, graph.store, graph.sync, { graph.api }, graph.device.scope, channel::send, controller::notify)
+    }
     val copies = remember(noteId) { MutableSharedFlow<Pair<PageNote, Boolean>>(extraBufferCapacity = 4) }
     val ownCopy = remember(noteId) { mutableStateOf<PageNote?>(null) }
     val services = remember(noteId) {
@@ -481,6 +541,7 @@ internal fun rememberNoteScreenState(
             services.stop()
             linked.stop()
             linkedBases.stop()
+            composer.stop()
             baseLayouts.stop()
             // The page's last edits are stored before the WebView goes (NoteEditorController.close):
             // outlives the screen, which is going.
@@ -514,9 +575,14 @@ internal fun rememberNoteScreenState(
         graph.device.settings.map { ToEditor.Fonts(it.settings.interfaceFont, it.settings.noteFont, it.settings.noteFontSize) }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(DEFAULT_FONTS)
     LaunchedEffect(services, fonts) { services.setFonts(fonts) }
-    // The person's line symbols (T44, A747): the note's margin and the bar's symbol sheet.
-    val symbols = remember { graph.device.settings.map { it.settings.symbols }.distinctUntilChanged() }
-        .collectAsStateWithLifecycle(LineSymbols.DEFAULTS)
+    // The person's line symbols (T44, A747): the note's margin and the bar's symbol sheet; none
+    // while Line Symbols is off in this notebook (PEN-389), so a line's glyphs are its text.
+    val symbols = remember {
+        kotlinx.coroutines.flow.combine(
+            graph.device.settings.map { it.settings.symbols },
+            graph.featureOn(app.penmoss.engine.settings.PluginFeatures.LINE_SYMBOLS),
+        ) { list, on -> if (on) list else emptyList() }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(emptyList())
     LaunchedEffect(services, symbols.value) { services.setSymbols(ToEditor.Symbols(symbols.value)) }
     // Whether the person is typing (A469, review S8, R3): the soft keyboard is up, or a hardware
     // keyboard is connected (the soft one then stays down while typing). A tag tapped otherwise opens.
@@ -597,6 +663,27 @@ internal fun rememberNoteScreenState(
         view.requestFocus()
         view.context.getSystemService(InputMethodManager::class.java)?.showSoftInput(view, 0)
     }
+    // A note from a template (PEN-363): filled in once made; a plain new note gets its folder's
+    // template (Settings → Templates' Folder Templates), while that note is one of the templates.
+    var templateStarted by rememberSaveable(noteId) { mutableStateOf(false) }
+    LaunchedEffect(state.phase) {
+        val asked = create ?: return@LaunchedEffect
+        if (templateStarted || state.phase != EditorUiState.Phase.READY || state.readOnly) return@LaunchedEffect
+        templateStarted = true
+        val template = asked.templateId
+        if (template != null) {
+            composer.insertTemplate(template, fresh = true)
+            return@LaunchedEffect
+        }
+        graph.device.scope.launch {
+            val settings = withTimeoutOrNull(SETTINGS_WAIT_MS) { graph.settings.first { it.known } } ?: return@launch
+            val byId = folders.value.associateBy { it.id }
+            val id = app.penmoss.ui.settings.folderTemplateIdFor(settings.settings.values, asked.folderId) { byId[it]?.parentId }
+                ?: return@launch
+            val listed = runCatching { graph.api.templates() }.getOrNull() ?: return@launch
+            if (listed.templates.any { it.id == id }) composer.insertTemplate(id, fresh = true)
+        }
+    }
     // Rename from a list (T40 P4, NT10): the caret goes in the title once the note is open.
     var titleFocused by rememberSaveable(noteId) { mutableStateOf(false) }
     LaunchedEffect(state.phase, focusTitle) {
@@ -657,6 +744,7 @@ internal fun rememberNoteScreenState(
             services = services,
             linked = linked,
             linkedBases = linkedBases,
+            composer = composer,
             baseLayouts = baseLayouts,
             backlinks = backlinks,
             holder = holder,

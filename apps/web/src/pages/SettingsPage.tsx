@@ -3,12 +3,14 @@ import { PluginsSettings } from '../plugins/PluginsSettings';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ShortcutsSettings } from '../commands/ShortcutsSettings';
 import { desktop, onRelay } from '../desktop/bridge';
+import { useFeaturesAnywhere } from '../plugins/features';
 import { availableSections } from './settings-sections';
 import { ThisBrowserSettings } from '../relay/ThisBrowserSettings';
 import { BrowserExtensionSettings } from '../extension/BrowserExtensionSettings';
 import { addressOf, appPath } from '../address';
 import { JournalSettings } from '../journal/JournalSettings';
 import { QuickCaptureSettings } from '../journal/QuickCaptureSettings';
+import { TemplatesSettings } from '../templates/TemplatesSettings';
 import { GitNotebooksSettings } from '../sources/GitNotebooksSettings';
 import { useEveryOpenNoteList } from '../sources/lists';
 import { AgentActivitySettings } from '../sources/AgentActivitySettings';
@@ -60,7 +62,9 @@ export function SettingsPage({
   /** A git notebook's own page (A1098), or the notebook Agents unfolds (A1125). */
   item?: string | undefined;
 }) {
-  const shown = availableSections();
+  const featureOn = useFeaturesAnywhere();
+  // Symbols while Line Symbols is on in a notebook (PEN-389).
+  const shown = availableSections().filter((id) => id !== 'symbols' || featureOn('lineSymbols'));
   // A renamed section's old address (/settings/display, /settings/status) shows the new one's.
   useLayoutEffect(() => {
     const to = settingsRedirect(appPath());
@@ -199,7 +203,11 @@ export function SettingsPage({
               {search.query ? (
                 <SettingsSearchResults search={search} onOpen={open} />
               ) : (
-                <SectionContent section={section} item={item} />
+                // A page gone with its plugin (Symbols, PEN-389) shows the first page instead.
+                <SectionContent
+                  section={shown.includes(section) ? section : (shown[0] ?? section)}
+                  item={item}
+                />
               )}
             </SettingsHomeProvider>
           </div>
@@ -232,6 +240,8 @@ function SectionContent({
           <JournalSettings />
         </JournalScope>
       );
+    case 'templates':
+      return <TemplatesSettings />;
     case 'quick-capture':
       return <QuickCaptureSettings />;
     case 'shortcuts':

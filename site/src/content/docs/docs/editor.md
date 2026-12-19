@@ -54,7 +54,7 @@ Turn on **Excalidraw** in **Settings → Plugins**, then type `/` and choose **D
 
 ## Line symbols
 
-Line symbols are marks at the start of a line, such as ★ or ?, set in **Settings → Symbols**.
+Line symbols are marks at the start of a line, such as ★ or ?, set in **Settings → Symbols**. Turn on **Line Symbols** in **Settings → Plugins** first.
 
 | Where     | Toggle symbol 1 to 9 | Pick one    |
 | --------- | -------------------- | ----------- |

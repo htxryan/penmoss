@@ -152,7 +152,8 @@ fun FormatBar(
                 for (button in LISTS) {
                     BarIcon(button.label, button.icon, active = button.command in state.active, event = "editor.format.list") { onCommand(button.command) }
                 }
-                if (onSymbol != null) SymbolButton(state, symbols, onSymbol, onEditSymbols)
+                // None while Line Symbols is off (PEN-389): no Symbol button.
+                if (onSymbol != null && symbols.isNotEmpty()) SymbolButton(state, symbols, onSymbol, onEditSymbols)
                 BarIcon("Outdent", EditorIcons.Outdent, enabled = state.canOutdent, event = "editor.format.outdent") { onCommand(FormatCommand.OUTDENT) }
                 BarIcon("Indent", EditorIcons.Indent, enabled = state.canIndent, event = "editor.format.indent") { onCommand(FormatCommand.INDENT) }
                 if (state.inTable) {

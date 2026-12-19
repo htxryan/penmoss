@@ -53,6 +53,7 @@ import {
   type FromEditor,
   type NewNote,
   type StoredUpdate,
+  type NoteFieldValue,
   type TextCounts,
 } from './protocol';
 import {
@@ -178,6 +179,8 @@ export abstract class HostServices extends HostBase {
   protected override handlePlugin(message: ToPlugin): void {
     if (message.type === 'blockPlugins') {
       this.editorPlugins.setPlugins(message.plugins, message.timeZone);
+      // Key links follow the Note Keys plugin (PEN-389): the notes draw them again.
+      for (const listener of this.linkListeners) listener();
       this.scheduleState();
     }
     if (message.type === 'frameReady') this.frames.ready(message.id);
@@ -207,10 +210,21 @@ export abstract class HostServices extends HostBase {
    */
   protected countWords(open: OpenNote, editor: Editor): () => void {
     let timer: ReturnType<typeof setTimeout> | null = null;
+    // The plugins' note facts (Token Count's, PEN-389), as they last answered for this text.
+    let fields: readonly NoteFieldValue[] = [];
+    let fieldsOf: unknown = null;
+    let latest: Extract<FromEditor, { type: 'counts' }> | null = null;
+    const post = (message: FromEditor) => {
+      const text = JSON.stringify(message);
+      if (text === this.lastCounts) return;
+      this.lastCounts = text;
+      this.post(message);
+    };
     const count = () => {
       timer = null;
       if (this.current !== open || editor.isDestroyed) return;
-      const doc = textStats(docText(editor.state.doc));
+      const whole = docText(editor.state.doc);
+      const doc = textStats(whole);
       const { from, to } = editor.state.selection;
       const picked = from === to ? null : textStats(docText(editor.state.doc, from, to));
       const selection: TextCounts | null =
@@ -226,10 +240,24 @@ export abstract class HostServices extends HostBase {
         minutes: doc.minutes,
         selection,
       };
-      const text = JSON.stringify(message);
-      if (text === this.lastCounts) return;
-      this.lastCounts = text;
-      this.post(message);
+      latest = message;
+      const wanted = this.editorPlugins.noteFields();
+      if (wanted.length === 0) fields = [];
+      post(fields.length > 0 ? { ...message, fields } : message);
+      // Ask again only when the note's text changed, not for a new selection.
+      const asked = editor.state.doc;
+      if (wanted.length === 0 || fieldsOf === asked) return;
+      fieldsOf = asked;
+      void Promise.all(
+        wanted.map(async ({ key, title }) => {
+          const answer = await this.editorPlugins.askNoteField(key, whole);
+          return answer === null ? null : { title, text: answer };
+        }),
+      ).then((answers) => {
+        if (this.current !== open || editor.isDestroyed || editor.state.doc !== asked) return;
+        fields = answers.filter((each): each is NoteFieldValue => each !== null);
+        if (latest) post(fields.length > 0 ? { ...latest, fields } : latest);
+      });
     };
     const later = (ms: number) => () => {
       if (timer !== null) clearTimeout(timer);
@@ -240,7 +268,13 @@ export abstract class HostServices extends HostBase {
     timer = setTimeout(count, 0);
     editor.on('update', onUpdate);
     editor.on('selectionUpdate', onSelection);
+    // A plugin turned on or off asks again: its fact comes or goes.
+    const offPlugins = this.editorPlugins.services.subscribe(() => {
+      fieldsOf = null;
+      later(0)();
+    });
     return () => {
+      offPlugins();
       editor.off('update', onUpdate);
       editor.off('selectionUpdate', onSelection);
       if (timer !== null) clearTimeout(timer);
@@ -461,9 +495,12 @@ export abstract class HostServices extends HostBase {
       search: (query, limit): readonly NoteCandidate[] => {
         const others = this.notes.filter((entry) => entry.id !== noteId);
         const qUpper = query.trim().toUpperCase();
-        const keyMatches = qUpper
-          ? others.filter((entry) => entry.key && entry.key.startsWith(qUpper)).slice(0, limit)
-          : [];
+        // Keys find and label notes only while the Note Keys plugin is on (PEN-389).
+        const keys = this.editorPlugins.features().has('noteKeys');
+        const keyMatches =
+          qUpper && keys
+            ? others.filter((entry) => entry.key && entry.key.startsWith(qUpper)).slice(0, limit)
+            : [];
         const seen = new Set(keyMatches.map((entry) => entry.id));
         // A note's other names (PEN-365), as the web's `[[` offers them.
         const aliasMatches: { entry: DirectoryEntry; alias: string }[] = [];
@@ -479,13 +516,15 @@ export abstract class HostServices extends HostBase {
           others.filter((entry) => !seen.has(entry.id)),
           query,
           (entry) =>
-            entry.key ? `${entry.key} ${displayTitle(entry.title)}` : displayTitle(entry.title),
+            keys && entry.key
+              ? `${entry.key} ${displayTitle(entry.title)}`
+              : displayTitle(entry.title),
           Math.max(0, limit - keyMatches.length - aliasMatches.length),
         );
         const candidate = (entry: DirectoryEntry, alias?: string): NoteCandidate => ({
           id: entry.id,
           title: displayTitle(entry.title),
-          ...(entry.key ? { key: entry.key } : {}),
+          ...(keys && entry.key ? { key: entry.key } : {}),
           ...(entry.folder ? { detail: entry.folder } : {}),
           ...(alias ? { alias } : {}),
         });
@@ -507,10 +546,13 @@ export abstract class HostServices extends HostBase {
           this.matcher.filter(bases, query, (base) => base.title, limit),
         );
       },
-      hasKeys: () => this.notes.some((entry) => !!entry.key),
+      // Bare keys link while the Note Keys plugin is on here (PEN-389).
+      hasKeys: () =>
+        this.editorPlugins.features().has('noteKeys') && this.notes.some((entry) => !!entry.key),
       resolveKey: (rawKey) => {
         const parsed = parseNoteKey(rawKey);
         if (!parsed) return null;
+        if (!this.editorPlugins.features().has('noteKeys')) return null;
         const matches = this.notes.filter((entry) => entry.key === parsed.key);
         if (matches.length === 0) return null;
         const first = matches[0]!;

@@ -1239,6 +1239,16 @@ describe('plugins and their items (PEN-296)', () => {
       ['app.penmoss.icons', 'off'],
       ['app.penmoss.tables', 'off'],
       ['app.penmoss.outliner', 'off'],
+      ['app.penmoss.templater', 'off'],
+      ['app.penmoss.mermaid', 'off'],
+      ['app.penmoss.token-count', 'off'],
+      ['app.penmoss.line-symbols', 'off'],
+      ['app.penmoss.dad-jokes', 'off'],
+      ['app.penmoss.hover-previews', 'off'],
+      ['app.penmoss.workspaces', 'off'],
+      ['app.penmoss.homepage', 'off'],
+      ['app.penmoss.footnotes-tab', 'off'],
+      ['app.penmoss.note-keys', 'off'],
       ['com.example.timeline', 'off'],
     ]);
     expect(off.broken.map((b) => b.folder)).toEqual(['odd']);
@@ -1340,6 +1350,16 @@ describe('plugins and their items (PEN-296)', () => {
       'app.penmoss.icons',
       'app.penmoss.tables',
       'app.penmoss.outliner',
+      'app.penmoss.templater',
+      'app.penmoss.mermaid',
+      'app.penmoss.token-count',
+      'app.penmoss.line-symbols',
+      'app.penmoss.dad-jokes',
+      'app.penmoss.hover-previews',
+      'app.penmoss.workspaces',
+      'app.penmoss.homepage',
+      'app.penmoss.footnotes-tab',
+      'app.penmoss.note-keys',
     ]);
     const message = remote.commits.get(remote.branches.get('main')!)!.message;
     expect(message).toMatch(/^Penmoss: remove plugin timeline \[skip ci\]/);
@@ -1510,6 +1530,55 @@ describe('the guard (A876)', () => {
     expect(verdict.added).toEqual([NOTE]);
     expect(verdict.reversed).toEqual([]);
     expect(await app.call('guard.purgedAt', { localId: 'L', root: '', head })).toEqual([]);
+  });
+});
+
+describe('templates, Merge into Note and Open Random Note on the phone (PEN-363, PEN-373)', () => {
+  it('lists templates with their properties, reads one, merges notes and picks one at random', async () => {
+    const phone = fakeApp({ remote: new MemoryRemote() });
+    await phone.app.call('open', { notebookId: NOTEBOOK, name: 'Work', create: true });
+    await settle(phone.app);
+    const note = (id: string, title: string, markdown: string, folderId: string | null) => {
+      const doc = new Y.Doc();
+      initNote(doc, { id, created: '2026-10-29T10:00:00-05:00', kind: 'note' }, title);
+      setBody(doc, docToDelta(parseMarkdown(markdown).doc));
+      return { id, update: [toBase64(Y.encodeStateAsUpdate(doc))], folderId, text: true };
+    };
+    await phone.call('createFolder', { id: FOLDER, name: 'Templates', parentId: null });
+    await phone.call('batch', {
+      notes: [
+        note(NOTE, 'Meeting', '# {{title}}\n\nAgenda', FOLDER),
+        note(SECOND_NOTE, 'Kitchen', 'Tiles. See [[Beds]].', null),
+      ],
+    });
+    expect((await phone.call('templates', {})).json).toEqual({ folderId: null, templates: [] });
+    expect(
+      (
+        await phone.call('putSettings', {
+          set: { 'template.folder': FOLDER },
+          base: { 'template.folder': null },
+        })
+      ).status,
+    ).toBe(200);
+    const listed = await phone.call('templates', {});
+    expect(listed.json).toMatchObject({
+      folderId: FOLDER,
+      templates: [{ id: NOTE, title: 'Meeting', properties: {} }],
+    });
+    const content = await phone.call('templateContent', { id: NOTE });
+    expect(content.json).toMatchObject({ title: 'Meeting', markdown: '# {{title}}\n\nAgenda\n' });
+    expect((await phone.call('templateContent', { id: SECOND_NOTE })).status).toBe(404);
+
+    // Random: another note than the open one; in a folder, its note.
+    expect((await phone.call('randomNote', { except: NOTE })).json).toEqual({ id: SECOND_NOTE });
+    expect((await phone.call('randomNote', { folderId: FOLDER })).json).toEqual({ id: NOTE });
+
+    // Merge the kitchen into the meeting: at its start, and the kitchen in Trash.
+    const merged = await phone.call('mergeNotes', { id: SECOND_NOTE, into: NOTE, place: 'start' });
+    expect(merged.status).toBe(200);
+    expect(merged.json).toMatchObject({ id: NOTE, mergedFromId: SECOND_NOTE });
+    expect((await phone.call('randomNote', {})).json).toEqual({ id: NOTE });
+    expect((await phone.call('mergeNotes', { id: NOTE, into: NOTE })).status).toBe(400);
   });
 });
 

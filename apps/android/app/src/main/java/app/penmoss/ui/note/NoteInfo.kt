@@ -137,7 +137,7 @@ internal fun infoRows(
         InfoRow("Edited", if (editedAt == null || editedAt == 0L) "—" else shortWhen(editedAt, now)),
         InfoRow("Saved", saved?.label ?: "…"),
         InfoRow("Length", counts?.label ?: "…"),
-    )
+    ) + counts?.fields.orEmpty().map { InfoRow(it.title, it.text) } // Token Count's (PEN-389)
 }
 
 /**
@@ -569,6 +569,83 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.backlinksItems(
                 style = MaterialTheme.roles.help,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+/**
+ * The Links tab's Outgoing Links (PEN-373), as the Mac's: the notes this one links to (one not
+ * made yet is Not Created, with Create), then the notes it names without a link, with Link.
+ */
+internal fun androidx.compose.foundation.lazy.LazyListScope.outgoingItems(
+    outgoing: app.penmoss.editor.OutgoingState?,
+    editable: Boolean,
+    onOpen: (String) -> Unit,
+    onCreate: (String) -> Unit,
+    onLink: (String) -> Unit,
+) {
+    val links = outgoing?.links.orEmpty()
+    val mentions = outgoing?.mentions.orEmpty()
+    item {
+        Text(
+            "Outgoing Links ${if (outgoing == null) "…" else links.size}",
+            Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 8.dp).semantics { heading() }.testTag("outgoingHeading"),
+            style = MaterialTheme.roles.groupHead,
+        )
+    }
+    if (outgoing != null && links.isEmpty()) item { EmptyLine("This note links to no other notes yet.", "noOutgoingLinks") }
+    items(links.size, key = { "outgoing-$it" }) { index ->
+        val link = links[index]
+        val id = link.noteId
+        if (id != null) {
+            Text(
+                link.title.ifBlank { Items.UNTITLED },
+                Modifier.fillMaxWidth().clickable(onClick = trackedClick("note.links.outgoing") { onOpen(id) })
+                    .heightIn(min = 48.dp).padding(horizontal = 24.dp, vertical = 12.dp).testTag("outgoing-$id"),
+                style = MaterialTheme.roles.rowLabel,
+                fontWeight = FontWeight.Medium,
+            )
+        } else {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 24.dp, end = 12.dp).testTag("outgoingMissing-$index"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(link.title, style = MaterialTheme.roles.rowLabel, fontWeight = FontWeight.Medium)
+                    Text("Not Created", style = MaterialTheme.roles.help, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (editable) {
+                    TextButton(
+                        onClick = trackedClick("note.links.create") { onCreate(link.title) },
+                        modifier = Modifier.semantics { contentDescription = "Create ${link.title}" }.testTag("outgoingCreate-$index"),
+                    ) { Text("Create") }
+                }
+            }
+        }
+    }
+    item { SheetHeading("Unlinked Mentions ${mentions.size}") }
+    if (outgoing != null && mentions.isEmpty()) item { EmptyLine("This note names no other note without a link.", "noOutgoingMentions") }
+    items(mentions, key = { "mentioned-${it.id}" }) { mention ->
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 24.dp, end = 12.dp).testTag("mentioned-${mention.id}"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
+                Modifier.weight(1f).clickable(onClick = trackedClick("note.links.mentioned") { onOpen(mention.id) }).padding(vertical = 8.dp),
+            ) {
+                Text(mention.title.ifBlank { Items.UNTITLED }, style = MaterialTheme.roles.rowLabel, fontWeight = FontWeight.Medium)
+                Text(
+                    if (mention.count == 1) "Named once" else "Named ${mention.count} times",
+                    style = MaterialTheme.roles.help,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (editable) {
+                TextButton(
+                    onClick = trackedClick("note.links.link") { onLink(mention.id) },
+                    modifier = Modifier.semantics { contentDescription = "Link ${mention.title.ifBlank { Items.UNTITLED }}" }.testTag("mentionLink-${mention.id}"),
+                ) { Text("Link") }
+            }
         }
     }
 }

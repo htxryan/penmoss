@@ -1,9 +1,8 @@
 /**
- * A note's Token Count (feedback of 6 Nov 2026): about how many tokens a language model reads
- * for the note's text, counted with gpt-tokenizer's o200k_base encoding (GPT-4o's). Other models'
- * tokenizers differ by a little, so it is an estimate, not any one agent's exact cost. The
- * encoding's tables are large, so they load the first time a count is wanted, in a chunk of
- * their own, never with the app's first page.
+ * A note's Token Count (feedback of 6 Nov 2026; a plugin since PEN-392): about how many tokens a
+ * language model reads for the note's text, counted with gpt-tokenizer's o200k_base encoding
+ * (GPT-4o's). Other models' tokenizers differ by a little, so it is an estimate, not any one
+ * agent's exact cost.
  */
 import { pluralise } from '@penmoss/core/words';
 
@@ -12,7 +11,7 @@ type Count = (text: string) => number;
 let loading: Promise<Count> | null = null;
 
 /** The counter, loaded once. */
-export function loadTokenCounter(): Promise<Count> {
+function counter(): Promise<Count> {
   loading ??= import('gpt-tokenizer/encoding/o200k_base').then(
     ({ countTokens }) =>
       // Text that spells a special token (`<|endoftext|>`) is counted as text, not refused.
@@ -21,6 +20,9 @@ export function loadTokenCounter(): Promise<Count> {
   );
   return loading;
 }
+
+/** How many tokens `text` is. */
+export const tokensIn = async (text: string): Promise<number> => (await counter())(text);
 
 const number = new Intl.NumberFormat('en');
 

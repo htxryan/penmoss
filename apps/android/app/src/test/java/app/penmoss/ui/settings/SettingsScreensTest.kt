@@ -116,7 +116,7 @@ class SettingsScreensTest {
         val groups = settingsGroups(Settings(), "Penmoss")
         assertEquals(listOf("Look and Feel", "Writing", "Notebooks", "Agents", "This Phone"), groups.map { it.title })
         assertEquals(listOf("appearance", "home", "note", "symbols"), groups[0].sections.map { it.id })
-        assertEquals(listOf("daily", "capture", "shortcuts", "ai-descriptions"), groups[1].sections.map { it.id })
+        assertEquals(listOf("daily", "templates", "capture", "shortcuts", "ai-descriptions"), groups[1].sections.map { it.id })
         assertEquals(listOf("git", "plugins"), groups[2].sections.map { it.id })
         assertEquals(listOf("agent-activity"), groups[3].sections.map { it.id })
         assertEquals(listOf("storage", "github", "whatsnew"), groups[4].sections.map { it.id })
@@ -135,6 +135,18 @@ class SettingsScreensTest {
         compose.onNodeWithTag("settingsSearchNone").assertIsDisplayed()
         compose.onNodeWithTag("settingsSearch").performTextReplacement("")
         compose.onNodeWithTag("section-appearance").assertIsDisplayed()
+    }
+
+    @Test
+    fun searchFindsABuiltInPluginsSettingsOnlyWhileItIsOn() {
+        // PEN-389: Symbols and On Launch belong to Line Symbols and Homepage, as on the Mac.
+        val off = settingsIndexFor({ false })
+        assertTrue(searchSettings(off, "symbols").none { it.route == SettingsRoutes.SYMBOLS })
+        assertTrue(searchSettings(off, "on launch").none { it.id == "on-launch" })
+        assertTrue(searchSettings(off, "zone").any { it.id == "time-zone" })
+        val on = settingsIndexFor({ true })
+        assertTrue(searchSettings(on, "symbols").any { it.route == SettingsRoutes.SYMBOLS })
+        assertTrue(searchSettings(on, "on launch").any { it.id == "on-launch" })
     }
 
     @Test

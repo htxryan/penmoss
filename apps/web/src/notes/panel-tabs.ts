@@ -17,7 +17,7 @@ export const PANEL_TABS: ReadonlyArray<{
   readonly command: string;
 }> = [
   { tab: 'info', label: 'Metadata', icon: 'info', command: 'note.backlinks' },
-  { tab: 'backlinks', label: 'Backlinks', icon: 'link', command: 'note.backlinksPanel' },
+  { tab: 'backlinks', label: 'Links', icon: 'link', command: 'note.backlinksPanel' },
   { tab: 'footnotes', label: 'Footnotes', icon: 'footnote', command: 'note.footnotesPanel' },
   { tab: 'comments', label: 'Comments', icon: 'comment', command: 'note.comments' },
   { tab: 'history', label: 'History', icon: 'history', command: 'note.history' },

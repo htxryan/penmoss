@@ -22,6 +22,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { useNotes } from '../notes/hooks';
 import { linkHandler, notePath } from '../router';
 import { CardFields } from './BoardView';
+import { KeyChip } from '../notes/KeyChip';
 
 type QueryRow = QueryResult['rows'][number];
 
@@ -65,9 +66,7 @@ export function CardsView({
           data-event="base.cards.open"
           onClick={linkHandler(notePath(row.file.id))}
         >
-          {row.file.key && !fields.includes('file.key') ? (
-            <span className="pm-key-chip">{row.file.key}</span>
-          ) : null}
+          {row.file.key && !fields.includes('file.key') ? <KeyChip text={row.file.key} /> : null}
           <span data-user-text="">{titleOf(row.file.id)}</span>
         </a>
         <CardFields row={row} fields={fields} properties={properties} schema={schema} base={base} />

@@ -6,6 +6,7 @@
  * WAI-ARIA toolbar pattern: ←/→ between controls, Esc back to the text), and
  * Mod-K opens the link field.
  */
+import { extractEnabled, requestExtract } from './templates';
 import { Extension, getMarkRange, type Editor } from '@tiptap/core';
 import { BubbleMenuPlugin } from '@tiptap/extension-bubble-menu';
 import { NodeSelection, PluginKey, TextSelection } from '@tiptap/pm/state';
@@ -65,6 +66,8 @@ const ICON_LINK =
   'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1';
 const ICON_COMMENT =
   'M5.5 5h13A1.5 1.5 0 0 1 20 6.5v8.5a1.5 1.5 0 0 1-1.5 1.5H11l-4.5 3.5v-3.5h-1A1.5 1.5 0 0 1 4 15V6.5A1.5 1.5 0 0 1 5.5 5z';
+const ICON_EXTRACT =
+  'M13 4.5H7A1.5 1.5 0 0 0 5.5 6v12A1.5 1.5 0 0 0 7 19.5h10a1.5 1.5 0 0 0 1.5-1.5V10L13 4.5zM13 4.5V10h5.5M9 15h5.5m-2-2 2 2-2 2';
 const ICON_COPY =
   'M10.5 8.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM15.5 8.5V6A1.5 1.5 0 0 0 14 4.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5';
 const ICON_MENU = 'm7 10 5 5 5-5';
@@ -119,6 +122,7 @@ class SelectionToolbar {
   private readonly turnMenu: HTMLDivElement;
   private readonly copyButton: HTMLButtonElement;
   private readonly commentButton: HTMLButtonElement;
+  private readonly extractButton: HTMLButtonElement;
   private readonly copyMenu: HTMLDivElement;
   private readonly linkForm: HTMLDivElement;
   private readonly linkInput: HTMLInputElement;
@@ -173,6 +177,14 @@ class SelectionToolbar {
     this.commentButton = button('Comment', ICON_COMMENT, 'pm-toolbar-button pm-toolbar-comment');
     this.commentButton.dataset['command'] = 'editor.comment';
     this.commentButton.addEventListener('click', () => requestComment(this.editor));
+    // The selection to a note of its own (PEN-373): the app's Extract to New Note dialog.
+    this.extractButton = button(
+      'Extract to New Note…',
+      ICON_EXTRACT,
+      'pm-toolbar-button pm-toolbar-extract',
+    );
+    this.extractButton.dataset['command'] = 'note.extract';
+    this.extractButton.addEventListener('click', () => requestExtract(this.editor));
     this.copyButton = button('Copy As', ICON_COPY, 'pm-toolbar-button pm-toolbar-copy', true);
     this.copyButton.setAttribute('aria-haspopup', 'menu');
     // Opens the menu of T15's copy commands (T20 coverage).
@@ -352,6 +364,7 @@ class SelectionToolbar {
     this.element.append(
       marks,
       this.commentButton,
+      this.extractButton,
       this.copyButton,
       this.separator,
       this.turnButton,
@@ -419,6 +432,7 @@ class SelectionToolbar {
     }
     this.linkButton.setAttribute('aria-pressed', String(editor.isActive('link')));
     this.commentButton.hidden = !commentsEnabled(editor);
+    this.extractButton.hidden = !extractEnabled(editor) || !canTurnInto(editor);
     const table = !canTurnInto(editor);
     this.turnButton.hidden = table;
     this.separator.hidden = table;

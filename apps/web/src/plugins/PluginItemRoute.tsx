@@ -29,7 +29,7 @@ import {
   type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { useCommand, useCommands } from '../commands/hooks';
+import { useCommand, useCommandShown, useCommands } from '../commands/hooks';
 import { COPIED_AGENT_REFERENCE, useCopyAgentReference } from '../notes/agent-reference';
 import { useNotes } from '../notes/hooks';
 import type { OpenNote } from '../notes/open-note';
@@ -320,6 +320,8 @@ function ItemPage({
   useCommand('note.openInNewWindow', () => openNoteWindow(id));
   const commands = useCommands();
   const run = (command: string) => commands.run(command);
+  // Set as Homepage while the Homepage plugin is on (PEN-389).
+  const homepageShown = useCommandShown('note.setHomepage');
   const stripEnd = useStripEnd();
   const pinned = quickAccess.ids.includes(id);
   const actions = (
@@ -380,13 +382,15 @@ function ItemPage({
         >
           {pinned ? 'Unpin from Quick Access' : 'Pin to Quick Access'}
         </MenuItem>
-        <MenuItem
-          icon="home"
-          data-command="note.setHomepage"
-          onClick={() => run('note.setHomepage')}
-        >
-          Set as Homepage
-        </MenuItem>
+        {homepageShown ? (
+          <MenuItem
+            icon="home"
+            data-command="note.setHomepage"
+            onClick={() => run('note.setHomepage')}
+          >
+            Set as Homepage
+          </MenuItem>
+        ) : null}
         <MenuItem
           icon="windowNew"
           data-command="note.openInNewWindow"

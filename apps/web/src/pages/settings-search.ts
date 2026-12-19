@@ -4,7 +4,8 @@
  */
 import { useId, useRef, useState, type RefObject } from 'react';
 import type { SettingsSection } from '../router';
-import { searchSettings, type SettingMatch } from './settings-index';
+import { useFeaturesAnywhere } from '../plugins/features';
+import { SETTINGS_INDEX, searchSettings, type SettingMatch } from './settings-index';
 
 export interface SettingsSearchState {
   readonly query: string;
@@ -21,7 +22,9 @@ export function useSettingsSearch(shown: readonly SettingsSection[]): SettingsSe
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
   // A few dozen entries: searched on each render, no memo needed.
-  const results = searchSettings(query, shown);
+  // A setting of a built-in plugin's feature only while the plugin is on (PEN-389).
+  const featureOn = useFeaturesAnywhere();
+  const results = searchSettings(query, shown, SETTINGS_INDEX, featureOn);
   return { query, setQuery, results, clear: () => setQuery(''), input, listId };
 }
 

@@ -25,7 +25,6 @@
     "@penmoss/ui": "workspace:*",
     "@y/y": "14.0.0-rc.29",
     "fake-indexeddb": "6.2.6",
-    "gpt-tokenizer": "4.1.0",
     "lib0": "1.0.0-rc.36",
     "lucide-static": "1.70.0",
     "react": "19.3.1",

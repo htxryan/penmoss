@@ -1,0 +1,11 @@
+{
+  "name": "@penmoss/plugin-line-symbols",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Line Symbols (PEN-389), a plugin shipped with the app; the app draws it, so it has no code of its own",
+  "exports": {
+    "./manifest": "./penmoss-plugin.json"
+  }
+}

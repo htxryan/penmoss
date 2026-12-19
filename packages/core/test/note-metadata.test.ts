@@ -21,15 +21,16 @@ describe('pinned metadata (T62 item 4)', () => {
     };
     expect(underTitleFieldsOf(settings)).toEqual(['edited', 'tags']);
     expect(statusBarFieldsOf(settings)).toEqual(['edited', 'reading']);
-    // Token Count (feedback of 6 Nov 2026) goes last, in both places.
-    expect(statusBarFieldsOf({ [STATUS_BAR_SETTING]: ['tokens', 'words'] })).toEqual([
+    // A plugin's field (PEN-389, Token Count's) goes last, in both places, while it's on…
+    expect(statusBarFieldsOf({ [STATUS_BAR_SETTING]: ['tokens', 'words'] }, ['tokens'])).toEqual([
       'words',
       'tokens',
     ]);
-    expect(underTitleFieldsOf({ [UNDER_TITLE_SETTING]: ['tokens', 'notebook'] })).toEqual([
-      'notebook',
-      'tokens',
-    ]);
+    expect(
+      underTitleFieldsOf({ [UNDER_TITLE_SETTING]: ['tokens', 'notebook'] }, ['tokens']),
+    ).toEqual(['notebook', 'tokens']);
+    // …and isn't shown while it's off.
+    expect(statusBarFieldsOf({ [STATUS_BAR_SETTING]: ['tokens', 'words'] })).toEqual(['words']);
     // An empty status bar stays empty.
     expect(statusBarFieldsOf({ [STATUS_BAR_SETTING]: [] })).toEqual([]);
   });
@@ -37,6 +38,13 @@ describe('pinned metadata (T62 item 4)', () => {
   it('turns a field on or off in the fields’ own order', () => {
     expect(withField(['words'], 'edited', true)).toEqual(['edited', 'words']);
     expect(withField(['edited', 'words'], 'edited', false)).toEqual(['words']);
+    expect(withField(['words'], 'tokens', true, ['tokens'])).toEqual(['words', 'tokens']);
+  });
+
+  it('keeps a plugin’s field stored while its plugin is off (PEN-389)', () => {
+    // Token Count is off: turning Edited on keeps `tokens` for when it's on again.
+    expect(withField(['words', 'tokens'], 'edited', true)).toEqual(['edited', 'words', 'tokens']);
+    expect(withField(['words', 'tokens'], 'tokens', false)).toEqual(['words']);
   });
 
   it('refuses values it cannot store, and Tags in the status bar', () => {

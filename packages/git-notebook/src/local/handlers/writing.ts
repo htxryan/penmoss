@@ -1,6 +1,8 @@
 /** The local MCP server's note-writing tools: create, edit, move, copy, trash and attach. */
 import { sha256HexText } from '@penmoss/core/attachments';
+import { isRecord } from '@penmoss/core/guards';
 import type { SectionMode } from '@penmoss/model/edit-engine';
+import { LocalError } from '../catalog';
 import { CREATE_RETRY_WINDOW_MS, propertiesOp } from '../notebook';
 import { type Args, type Handler, edit, edited, pick } from './shared';
 
@@ -16,27 +18,75 @@ async function createKey(args: Args): Promise<{ key: string; ttlMs: number | nul
     // Only when given, so a key made before properties (PEN-208) stays the same.
     ...(args['properties'] !== undefined ? [args['properties']] : []),
     ...(args['key'] !== undefined ? [{ key: args['key'] }] : []),
+    ...(args['template'] !== undefined ? [{ template: args['template'] }] : []),
+    ...(args['answers'] !== undefined ? [{ answers: args['answers'] }] : []),
   ]);
   const hex = (await sha256HexText(canonical)).slice(0, 32);
   return { key: `mcp-auto:${hex}`, ttlMs: CREATE_RETRY_WINDOW_MS };
 }
 
+/** The most answers create_note takes, and the longest answer (PEN-363). */
+const MAX_ANSWERS = 20;
+const MAX_ANSWER_CHARS = 2_000;
+
+/** create_note's `answers`: each label to its text; refused when it is anything else. */
+function answersOf(value: unknown): Record<string, string> {
+  if (value === undefined) return {};
+  const entries = isRecord(value) ? Object.entries(value) : null;
+  if (
+    !entries ||
+    entries.length > MAX_ANSWERS ||
+    !entries.every(([, answer]) => typeof answer === 'string' && answer.length <= MAX_ANSWER_CHARS)
+  ) {
+    throw new LocalError(
+      400,
+      'invalid_request',
+      `answers maps each question to its answer as text: at most ${MAX_ANSWERS}, each up to ${MAX_ANSWER_CHARS} characters`,
+    );
+  }
+  return Object.fromEntries(entries) as Record<string, string>;
+}
+
 export const WRITING_HANDLERS: Readonly<Record<string, Handler>> = {
   create_note: async (notebook, args) => {
     const { key, ttlMs } = await createKey(args);
-    const made = notebook.create(
-      {
-        title: args['title'] as string | undefined,
-        ...(args['key'] !== undefined ? { key: args['key'] as string | null } : {}),
-        markdown: (args['markdown'] as string | undefined) ?? '',
-        tags: (args['tags'] as string[] | undefined) ?? [],
-        folderId: (args['folderId'] as string | undefined) ?? null,
-        properties: args['properties'] as Record<string, unknown> | undefined,
-      },
-      key,
-      ttlMs,
-    );
+    const input = {
+      title: args['title'] as string | undefined,
+      ...(args['key'] !== undefined ? { key: args['key'] as string | null } : {}),
+      markdown: (args['markdown'] as string | undefined) ?? '',
+      tags: (args['tags'] as string[] | undefined) ?? [],
+      folderId: (args['folderId'] as string | undefined) ?? null,
+      properties: args['properties'] as Record<string, unknown> | undefined,
+    };
+    // From a template (PEN-363): filled, its tags and properties added.
+    if (typeof args['template'] === 'string') {
+      const made = notebook.createFromTemplate(
+        args['template'],
+        input,
+        key,
+        ttlMs,
+        answersOf(args['answers']),
+      );
+      return {
+        data: {
+          ...edited(made.reply).data,
+          created: made.status === 201,
+          templateId: made.template,
+          ...(made.unanswered.length > 0 ? { unanswered: made.unanswered } : {}),
+        },
+      };
+    }
+    const made = notebook.create(input, key, ttlMs);
     return { data: { ...edited(made.reply).data, created: made.status === 201 } };
+  },
+  merge_notes: (notebook, args) => {
+    const into = notebook.noteIdOf(args['into'] as string);
+    const merged = notebook.mergeNotes(
+      args['id'] as string,
+      into,
+      args['place'] === 'start' ? 'start' : 'end',
+    );
+    return { data: { ...merged, shortId: notebook.refNamer()(merged.id) } };
   },
   set_note_key: (notebook, args) => ({
     data: notebook.setNoteKey(args['id'] as string, {

@@ -1,0 +1,11 @@
+{
+  "id": "app.penmoss.token-count",
+  "name": "Token Count",
+  "version": "1.0.0",
+  "api": 2,
+  "description": "About how many tokens a language model reads for a note, shown with its word count.",
+  "author": "Penmoss",
+  "homepage": "https://penmoss.app/docs/plugins/#plugins-that-come-with-penmoss",
+  "service": "service.html",
+  "noteFields": [{ "id": "tokens", "title": "Token Count" }]
+}

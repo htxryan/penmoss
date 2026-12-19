@@ -906,3 +906,35 @@ describe('the symbol commands’ titles (T51 item 12, A940)', () => {
     expect(symbolCommandTitle('editor.bold', DEFAULT_SYMBOLS)).toBeUndefined();
   });
 });
+
+describe('with no symbols: the Line Symbols plugin off (PEN-389)', () => {
+  it('draws no margin, offers no Symbol, and toggles nothing; the glyphs stay the line’s text', () => {
+    let list: readonly LineSymbol[] = GLYPHS;
+    const listeners = new Set<() => void>();
+    const source: SymbolSource = {
+      get: () => list,
+      subscribe: (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    };
+    const collab = openEditor([paragraph('★ Star')], { symbols: source });
+    const { editor } = collab;
+    expect(drawn(editor.view)).toEqual(['★']);
+    list = [];
+    for (const listener of listeners) listener();
+    expect(drawn(editor.view)).toEqual([]);
+    expect(editor.view.dom.textContent).toContain('★ Star');
+    select(editor.view, 3);
+    expect(availableBlockItems(editor).some((item) => item.id === 'symbol')).toBe(false);
+    expect(command('editor.symbol1').run({ editor })).toBe(false);
+    expect(openSymbolPicker(editor)).toBe(false);
+    expect(markdownOf(collab)).toBe('★ Star\n');
+    // On again: the same line has its symbol back.
+    list = GLYPHS;
+    for (const listener of listeners) listener();
+    expect(drawn(editor.view)).toEqual(['★']);
+    expect(availableBlockItems(editor).some((item) => item.id === 'symbol')).toBe(true);
+    collab.destroy();
+  });
+});

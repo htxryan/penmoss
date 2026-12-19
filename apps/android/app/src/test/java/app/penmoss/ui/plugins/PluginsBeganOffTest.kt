@@ -20,13 +20,37 @@ class PluginsBeganOffTest {
     @Test
     fun keepsPagesAndExcalidrawOnUnlessTurnedOff() {
         val kept = Json.parseToJsonElement(PluginsBeganOff.keepOnceOn("{}")).jsonObject
-        assertEquals(setOf("app.penmoss.pages", "app.penmoss.excalidraw"), kept.keys)
+        assertEquals(setOf("app.penmoss.pages", "app.penmoss.excalidraw") + FEATURES, kept.keys)
         assertEquals(true, kept.getValue("app.penmoss.pages").jsonObject.getValue("on").jsonPrimitive.boolean)
         val off = """{"app.penmoss.pages":{"on":false,"permissions":[],"network":[]}}"""
         val after = Json.parseToJsonElement(PluginsBeganOff.keepOnceOn(off)).jsonObject
         assertFalse(after.getValue("app.penmoss.pages").jsonObject.getValue("on").jsonPrimitive.boolean)
         val done = PluginsBeganOff.keepOnceOn("{}")
         assertSame(done, PluginsBeganOff.keepOnceOn(done))
+    }
+
+    /** The app's own features that became plugins (PEN-389) stay on as they were; Dad Jokes stays off where jokes were off. */
+    @Test
+    fun keepsTheAppsFeaturesOnAndJokesOffWhereTheyWereOff() {
+        val kept = Json.parseToJsonElement(PluginsBeganOff.keepOnceOn("{}", jokesOff = true)).jsonObject
+        assertEquals(setOf("app.penmoss.pages", "app.penmoss.excalidraw") + FEATURES - "app.penmoss.dad-jokes", kept.keys)
+        for (id in FEATURES - "app.penmoss.dad-jokes") {
+            assertEquals(true, kept.getValue(id).jsonObject.getValue("on").jsonPrimitive.boolean)
+        }
+    }
+
+    private companion object {
+        val FEATURES = setOf(
+            "app.penmoss.mermaid",
+            "app.penmoss.token-count",
+            "app.penmoss.line-symbols",
+            "app.penmoss.dad-jokes",
+            "app.penmoss.hover-previews",
+            "app.penmoss.workspaces",
+            "app.penmoss.homepage",
+            "app.penmoss.footnotes-tab",
+            "app.penmoss.note-keys",
+        )
     }
 
     private val dates = PluginSummary(

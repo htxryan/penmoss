@@ -21,7 +21,7 @@ Give a note other names in an `aliases` [property](/docs/organise/#properties), 
 
 ## Backlinks
 
-A note's **Backlinks** tab lists the notes that link to it.
+A note's **Links** tab lists the notes that link to it, then the notes it links to and those it names without a link. **Link** turns every mention of a note into a link to it.
 
 ## The graph
 

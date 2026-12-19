@@ -755,6 +755,39 @@ export class LocalServer {
         const id = noteIdOf(args);
         return done(await this.write(() => this.notebook.duplicateNote(id)));
       }
+      // Templates and Note Composer (PEN-363, PEN-373): the notebook's templates (with their
+      // properties, for folder templates), one template's content, Merge into Note… and Open
+      // Random Note, as the Mac's.
+      case 'templates': {
+        const listed = this.notebook.templates();
+        return done({
+          folderId: listed.folderId,
+          templates: listed.templates.map((template) => ({
+            ...template,
+            properties: this.notebook.templateContent(template.id).properties,
+          })),
+        });
+      }
+      case 'templateContent':
+        return done(this.notebook.templateContent(noteIdOf(args)));
+      case 'mergeNotes': {
+        const from = noteIdOf(args);
+        const into = noteIdOf({ id: args['into'] });
+        const place = args['place'] === 'start' ? 'start' : 'end';
+        return done(await this.write(() => this.notebook.mergeNotes(from, into, place)));
+      }
+      case 'randomNote': {
+        const folderId = textOf(args['folderId']);
+        const tag = textOf(args['tag']);
+        const except = textOf(args['except']);
+        return done({
+          id: this.notebook.randomNote({
+            folderId: folderId || null,
+            tag: tag || null,
+            except: except || null,
+          }),
+        });
+      }
       case 'trashNote':
         return done(await this.trash(noteIdOf(args)));
       case 'restoreNote':

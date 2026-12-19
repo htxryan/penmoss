@@ -1,0 +1,10 @@
+{
+  "id": "app.penmoss.note-keys",
+  "name": "Note Keys",
+  "version": "1.0.0",
+  "api": 2,
+  "description": "Give a folder’s notes keys such as PEN-12, linked wherever they’re named.",
+  "author": "Penmoss",
+  "homepage": "https://penmoss.app/docs/organise/#note-keys",
+  "features": ["noteKeys"]
+}

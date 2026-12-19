@@ -162,4 +162,37 @@ class NoteMenuTest {
             compose.onNode(hasTestTag(tag)).assertIsNotEnabled()
         }
     }
+
+    /** Insert Template…, Extract to New Note… and Merge into Note… (PEN-363, PEN-373), after the tools. */
+    @Test
+    fun templatesAndNoteComposerFollowTheTools() {
+        val events = mutableListOf<String>()
+        compose.setContent {
+            PenmossTheme {
+                NoteMenu(
+                    open = true, onOpen = {}, ready = true, onPanel = {}, pinned = false,
+                    onInsertTemplate = { events += "template" }, onExtract = { events += "extract" }, onMerge = { events += "merge" },
+                )
+            }
+        }
+        val shown = items()
+        assertEquals(shown.indexOf("Word Count") + 1, shown.indexOf("Insert Template…"))
+        assertEquals(shown.indexOf("Insert Template…") + 1, shown.indexOf("Extract to New Note…"))
+        assertEquals(shown.indexOf("Extract to New Note…") + 1, shown.indexOf("Merge into Note…"))
+        assertEquals(shown.indexOf("Merge into Note…") + 1, shown.indexOf("Pin to Quick Access"))
+        compose.onNodeWithTag("noteInsertTemplate").performScrollTo().performClick()
+        compose.onNodeWithTag("noteExtract").performScrollTo().performClick()
+        compose.onNodeWithTag("noteMerge").performScrollTo().performClick()
+        assertEquals(listOf("template", "extract", "merge"), events)
+    }
+
+    /** In the Markdown source, Insert Template… and Extract wait: they act on the note's text. */
+    @Test
+    fun insertTemplateAndExtractWaitInTheSource() {
+        compose.setContent {
+            PenmossTheme { NoteMenu(open = true, onOpen = {}, ready = true, onPanel = {}, source = true, onInsertTemplate = {}, onExtract = {}, onMerge = {}) }
+        }
+        compose.onNode(hasTestTag("noteInsertTemplate")).assertIsNotEnabled()
+        compose.onNode(hasTestTag("noteExtract")).assertIsNotEnabled()
+    }
 }

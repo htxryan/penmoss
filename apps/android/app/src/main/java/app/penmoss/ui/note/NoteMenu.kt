@@ -29,7 +29,8 @@ import app.penmoss.ui.open
 // The note's ⋮ menu.
 /**
  * The note's ⋮ menu (T51, A937), in the web's groups with the phone's own tools: the panel's
- * tabs and Markdown source; the copies (with Copy Agent Reference, T52 item 4); Find in Note, Find and Replace, Fold All, Unfold All and Word Count; then Pin to Quick Access,
+ * tabs and Markdown source; the copies (with Copy Agent Reference, T52 item 4); Find in Note, Find and Replace, Fold All, Unfold All and Word Count;
+ * Insert Template…, Extract to New Note… and Merge into Note… (PEN-363, PEN-373); then Pin to Quick Access,
  * Set as Homepage (PEN-372), Move to Folder… and Move to Trash, last as on the web (T39 pass 3, A890). Tags are in the
  * Metadata tab and Send Feedback in Home's ⋮ and Settings → About.
  */
@@ -63,6 +64,11 @@ internal fun NoteMenu(
     onCopyAgentReference: (() -> Unit)? = null,
     /** Set as Homepage (PEN-372); none offered when null. */
     onSetHomepage: (() -> Unit)? = null,
+    /** Insert Template… (PEN-363); none offered when null. */
+    onInsertTemplate: (() -> Unit)? = null,
+    /** Extract to New Note… and Merge into Note… (PEN-373); none offered when null. */
+    onExtract: (() -> Unit)? = null,
+    onMerge: (() -> Unit)? = null,
 ) {
     Box {
         TipIconButton(Icons.Default.MoreVert, "Note Actions", onClick = trackedClick("note.actions.open") { onOpen(true) }, modifier = Modifier.testTag("noteMore"))
@@ -107,6 +113,17 @@ internal fun NoteMenu(
             NoteMenuItem("Unfold All", "noteUnfoldAll", ready, close, event = "note.menu.unfold-all", action = onUnfoldAll)
             NoteMenuItem("Word Count", "noteWordCount", ready, close, event = "note.menu.word-count", action = onCount)
             HorizontalDivider()
+            // Templates and Note Composer (PEN-363, PEN-373), as the Mac's Note menu has them.
+            if (onInsertTemplate != null) {
+                NoteMenuItem("Insert Template…", "noteInsertTemplate", ready && !source, close, event = "note.menu.insert-template", action = onInsertTemplate)
+            }
+            if (onExtract != null) {
+                NoteMenuItem("Extract to New Note…", "noteExtract", ready && !source, close, event = "note.menu.extract", action = onExtract)
+            }
+            if (onMerge != null) {
+                NoteMenuItem("Merge into Note…", "noteMerge", ready, close, event = "note.menu.merge", action = onMerge)
+            }
+            if (onInsertTemplate != null || onExtract != null || onMerge != null) HorizontalDivider()
             if (pinned != null) {
                 NoteMenuItem(
                     if (pinned) "Unpin from Quick Access" else "Pin to Quick Access",

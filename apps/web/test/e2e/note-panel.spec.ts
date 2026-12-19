@@ -68,7 +68,7 @@ test.describe('in a 1440 × 900 window', () => {
     await expect(tablist.getByRole('tab')).toHaveCount(6);
     for (const [id, name] of [
       ['info', 'Metadata'],
-      ['backlinks', 'Backlinks'],
+      ['backlinks', 'Links'],
       ['footnotes', 'Footnotes'],
       ['comments', 'Comments'],
       ['history', 'History'],
@@ -494,12 +494,12 @@ test('the Info panel: tags edited there, the description, details with the id, a
   // The frontmatter shown nowhere else, the id, is a row of Details (PEN-161).
   await expect(panel.getByTestId('info-id')).toHaveText(id);
   await expect(panel.getByTestId('ai-description')).toBeVisible();
-  // Backlinks have a tab of their own (PEN-311 item 14), with no second heading.
+  // Backlinks and Outgoing Links share the Links tab (PEN-311 item 14, PEN-373), a heading each.
   await expect(panel.getByTestId('backlinks')).toHaveCount(0);
   await page.getByTestId('note-tab-backlinks').click();
-  const backlinks = page.getByRole('complementary', { name: 'Backlinks' });
+  const backlinks = page.getByRole('complementary', { name: 'Links' });
   await expect(backlinks.getByTestId('backlinks')).toBeVisible();
-  await expect(backlinks.locator('.bl-heading')).toHaveCount(0);
+  await expect(backlinks.locator('.bl-heading')).toHaveText([/^Backlinks/, /^Outgoing Links/]);
   await expect(backlinks.getByRole('heading', { name: /^Linked Mentions/ })).toBeVisible();
   await page.getByTestId('note-tab-info').click();
 
@@ -567,6 +567,9 @@ test('the note panel is vertical tabs, open or closed, with no tab row; Comments
 });
 // T53, items 9, fidelity.
 test('the note panel keeps one set of columns, rows and gaps on every tab', async ({ page }) => {
+  // Six tabs, each measured once it settles (about 2.5 s each), after Token Count's frame
+  // (PEN-389) has counted the note: past the default 30 s.
+  test.setTimeout(60_000);
   const errors = collectErrors(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
@@ -843,7 +846,7 @@ test.describe('in Quanta, with a folder and two notes', () => {
     }
     const details = page.getByTestId('note-details');
     await expect(details.locator('dt', { hasText: 'Token Count' })).toHaveCount(1);
-    await expect(page.getByTestId('info-tokens')).toHaveText('2');
+    await expect(page.getByTestId('info-tokens')).toHaveText('2 tokens');
     // Not in the status bar until pinned there.
     await expect(page.getByTestId('note-counts')).not.toContainText('tokens');
 

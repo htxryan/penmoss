@@ -74,9 +74,11 @@ fun PenmossRoot(graph: NotebookGraph, deepLinks: DeepLinkInbox = DeepLinkInbox()
         // New Base's menu items end in "…" while Guided New Base asks first (PEN-274).
         val settings by graph.device.settings.collectAsStateWithLifecycle()
         val conflictingKeys by remember(graph) { graph.database.notes().observeConflictingKeys() }.collectAsStateWithLifecycle(emptyList())
+        val keysOn = app.penmoss.ui.plugins.rememberFeatureOn(graph, app.penmoss.engine.settings.PluginFeatures.NOTE_KEYS)
         CompositionLocalProvider(
             LocalNoteSelection provides selection,
-            app.penmoss.ui.common.LocalKeyConflicts provides conflictingKeys.toSet(),
+            app.penmoss.ui.common.LocalNoteKeys provides keysOn,
+            app.penmoss.ui.common.LocalKeyConflicts provides if (keysOn) conflictingKeys.toSet() else emptySet(),
             app.penmoss.ui.bases.LocalGuidedNewBase provides settings.settings.guidedNewBase,
         ) {
             // Icons on notes, folders and tags while the Icons plugin is on (PEN-371).
@@ -115,6 +117,8 @@ private fun Screens(graph: NotebookGraph, deepLinks: DeepLinkInbox) {
             feedback = { root.openFeedback("a keyboard shortcut", noteOpen(nav), null, null, 0) },
             newBase = { root.newBase(null) },
             newPage = { root.newPage(null) },
+            newFromTemplate = { root.templatePick = TemplatePick(null) },
+            randomNote = { root.openRandomNote() },
         ) {
             root.folderNaming = FolderNaming.Create(null)
         },
@@ -225,6 +229,14 @@ private fun rememberActionTargets(root: RootUi): ActionTargets {
             nav.popBackStack(SEARCH_ROUTE, true)
             root.folderNaming = FolderNaming.Create(null)
         },
+        newFromTemplate = {
+            nav.popBackStack(SEARCH_ROUTE, true)
+            root.templatePick = TemplatePick(null)
+        },
+        randomNote = {
+            nav.popBackStack(SEARCH_ROUTE, true)
+            root.openRandomNote()
+        },
         capture = {
             nav.popBackStack(SEARCH_ROUTE, true)
             context.startActivity(app.penmoss.capture.CaptureTileService.captureIntent(context))
@@ -248,14 +260,19 @@ private fun rememberActionTargets(root: RootUi): ActionTargets {
 }
 
 /** The route of a new note's screen (T38): its id, and the folder it goes in when there is one. */
-fun newNoteRoute(id: String, folder: String?): String =
-    if (folder == null) "note/$id?new=true" else "note/$id?new=true&folder=${Uri.encode(folder)}"
+fun newNoteRoute(id: String, folder: String?, template: String? = null): String =
+    buildString {
+        append("note/$id?new=true")
+        if (folder != null) append("&folder=${Uri.encode(folder)}")
+        // A note from a template (PEN-363): the page fills it in once the note is made.
+        if (template != null) append("&template=${Uri.encode(template)}")
+    }
 
 /**
  * A note's screen: `note/<id>` to open one, or a new note's route (T38); `heading` scrolls it to
  * a heading once it shows (T40 P7, LK3).
  */
-internal const val NOTE_ROUTE = "note/{id}?new={new}&folder={folder}&focusTitle={focusTitle}&heading={heading}"
+internal const val NOTE_ROUTE = "note/{id}?new={new}&folder={folder}&focusTitle={focusTitle}&heading={heading}&template={template}"
 
 /** The route opening a note at a heading (T40 P7, LK3), or at its top when [heading] is null. */
 fun noteRouteAt(id: String, heading: String?): String =
@@ -310,6 +327,11 @@ internal val noteArguments = listOf(
         nullable = true
         defaultValue = null
     },
+    navArgument("template") {
+        type = NavType.StringType
+        nullable = true
+        defaultValue = null
+    },
 )
 
 private const val NOTE_MADE = "noteMade"
@@ -336,10 +358,10 @@ internal fun NavController.leave(entry: NavBackStackEntry) {
  * Opens a new note's screen (T38), unless one is already in front: a second tap on New note
  * before the first screen shows makes no second note (A362).
  */
-internal fun NavController.startNewNote(folder: String?) {
+internal fun NavController.startNewNote(folder: String?, template: String? = null) {
     val front = currentBackStackEntry
     if (front?.destination?.route == NOTE_ROUTE && front.arguments?.getBoolean("new") == true) return
-    navigate(newNoteRoute(Ulid.next(), folder))
+    navigate(newNoteRoute(Ulid.next(), folder, template))
 }
 
 /**
@@ -350,7 +372,7 @@ internal fun NavController.startNewNote(folder: String?) {
 internal fun newNoteRequest(entry: NavBackStackEntry): NewNoteRequest? {
     val args = entry.arguments ?: return null
     if (!args.getBoolean("new") || entry.savedStateHandle.get<Boolean>(NOTE_MADE) == true) return null
-    return NewNoteRequest(args.getString("folder"))
+    return NewNoteRequest(args.getString("folder"), args.getString("template"))
 }
 
 /** The new note this entry asked for is stored. */

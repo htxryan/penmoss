@@ -48,6 +48,10 @@ import app.penmoss.engine.api.GraphMatchesReply
 import app.penmoss.engine.api.NewBaseSource
 import app.penmoss.engine.api.NoteSearchReply
 import app.penmoss.engine.api.DuplicatedNote
+import app.penmoss.engine.api.MergedNote
+import app.penmoss.engine.api.RandomNote
+import app.penmoss.engine.api.TemplateContent
+import app.penmoss.engine.api.TemplateList
 import app.penmoss.engine.api.FiledNote
 import app.penmoss.engine.api.FolderPatch
 import app.penmoss.engine.api.FolderRef
@@ -191,6 +195,25 @@ class GitNotebookApi(
 
     override suspend fun duplicateNote(noteId: String): DuplicatedNote =
         read("duplicateNote", DuplicatedNote.serializer()) { put("id", noteId) }
+
+    override suspend fun templates(): TemplateList = read("templates", TemplateList.serializer()) {}
+
+    override suspend fun templateContent(templateId: String): TemplateContent =
+        read("templateContent", TemplateContent.serializer()) { put("id", templateId) }
+
+    override suspend fun mergeNotes(noteId: String, intoId: String, start: Boolean): MergedNote =
+        read("mergeNotes", MergedNote.serializer()) {
+            put("id", noteId)
+            put("into", intoId)
+            put("place", if (start) "start" else "end")
+        }
+
+    override suspend fun randomNote(except: String?, folderId: String?, tag: String?): RandomNote =
+        read("randomNote", RandomNote.serializer()) {
+            except?.let { put("except", it) }
+            folderId?.let { put("folderId", it) }
+            tag?.let { put("tag", it) }
+        }
 
     override suspend fun createBase(folderId: String?, title: String?, choice: NewBaseChoice?): CreatedBase =
         read("createBase", CreatedBase.serializer()) {

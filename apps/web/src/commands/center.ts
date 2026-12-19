@@ -115,6 +115,9 @@ export class CommandCenter {
   /** Commands that come and go with plugins (Plugin API 2's editor actions, PEN-364). */
   private extra: ReadonlyMap<string, CommandDefinition> = new Map();
   private merged: ReadonlyMap<string, CommandDefinition> | null = null;
+  /** Commands of a feature whose plugin is off (PEN-389): kept for their handlers, never listed. */
+  private off: ReadonlySet<string> = new Set();
+  private listed: ReadonlyMap<string, CommandDefinition> | null = null;
   private readonly editorCommands = new Map(
     EDITOR_COMMANDS.map((command) => [command.id, command]),
   );
@@ -157,7 +160,7 @@ export class CommandCenter {
 
   /** The store's bindings this device can use (bad ones arrive by sync too, A90). */
   private readStore(): Readonly<Record<string, readonly string[]>> {
-    return usableBindings(this.store.read(), (id) => this.definitions.get(id)?.keys);
+    return usableBindings(this.store.read(), (id) => this.all.get(id)?.keys);
   }
 
   dispose(): void {
@@ -205,10 +208,32 @@ export class CommandCenter {
     return this.active;
   }
 
-  /** Every command, with the titles `setTitles` gives some of them, and plugins' commands. */
+  /**
+   * Every command, with the titles `setTitles` gives some of them, and plugins' commands; not
+   * those of a feature whose plugin is off (`setOff`), so no palette, menu, shortcut or key has them.
+   */
   get definitions(): ReadonlyMap<string, CommandDefinition> {
+    this.listed ??=
+      this.off.size > 0 ? new Map([...this.all].filter(([id]) => !this.off.has(id))) : this.all;
+    return this.listed;
+  }
+
+  /** Every command, those of a feature that is off among them. */
+  get all(): ReadonlyMap<string, CommandDefinition> {
     this.merged ??= this.extra.size > 0 ? new Map([...this.titled, ...this.extra]) : this.titled;
     return this.merged;
+  }
+
+  /**
+   * The commands of the app's features whose plugin is off now (PEN-389), such as the line
+   * symbols' toggles while Line Symbols is off: gone until the next call.
+   */
+  setOff(ids: Iterable<string>): void {
+    const next = new Set(ids);
+    if (next.size === this.off.size && [...next].every((id) => this.off.has(id))) return;
+    this.off = next;
+    this.listed = null;
+    this.changed();
   }
 
   /**
@@ -224,6 +249,7 @@ export class CommandCenter {
     if (JSON.stringify([...next.values()]) === JSON.stringify([...this.extra.values()])) return;
     this.extra = next;
     this.merged = null;
+    this.listed = null;
     this.bindings = this.readStore();
     this.changed();
   }
@@ -244,12 +270,13 @@ export class CommandCenter {
     if (!changed) return;
     this.titled = next;
     this.merged = null;
+    this.listed = null;
     this.changed();
   }
 
   /** Registers what runs a command; the latest registration wins until it is removed. */
   register(id: string, handler: CommandHandler): () => void {
-    if (!this.definitions.has(id)) throw new Error(`Unknown command ${id}`);
+    if (!this.all.has(id)) throw new Error(`Unknown command ${id}`);
     const stack = this.handlers.get(id) ?? [];
     stack.push(handler);
     this.handlers.set(id, stack);

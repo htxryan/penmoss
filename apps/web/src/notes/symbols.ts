@@ -18,6 +18,8 @@ import { isApplePlatform } from '@penmoss/editor/keys';
 import { useCallback, useEffect } from 'react';
 import type { SettingsSource } from '../commands/bindings';
 import type { CommandCenter } from '../commands/center';
+import { featureOnIn } from '../plugins/features';
+import { plugins } from '../plugins/service';
 import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
 
 const sources = new WeakMap<SettingsSource, SymbolSource>();
@@ -41,6 +43,36 @@ export function symbolSource(settings: SettingsSource): SymbolSource {
   sources.set(settings, source);
   return source;
 }
+
+/**
+ * The list for a note of the notebook `notebookId`: the person's while Line Symbols is on there,
+ * none while it is off (PEN-389), so a line's glyphs are its text and nothing offers a symbol.
+ * The setting itself is kept for when it's on again.
+ */
+export function noteSymbolSource(list: SymbolSource, notebookId: string | null): SymbolSource {
+  const on = () => featureOnIn('lineSymbols', notebookId);
+  const source: SymbolSource = {
+    get: () => (on() ? list.get() : NO_SYMBOLS),
+    subscribe: (listener) => {
+      let last = source.get();
+      const check = () => {
+        const next = source.get();
+        if (next === last) return;
+        last = next;
+        listener();
+      };
+      const offList = list.subscribe(check);
+      const offPlugins = plugins.subscribe(check);
+      return () => {
+        offList();
+        offPlugins();
+      };
+    },
+  };
+  return source;
+}
+
+const NO_SYMBOLS: readonly LineSymbol[] = [];
 
 /**
  * Keeps the symbol commands' titles on the person's glyphs (T51 item 12, A940): "Toggle

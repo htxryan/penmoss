@@ -4,6 +4,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useCommand } from '../commands/hooks';
+import { featureOnIn } from '../plugins/features';
 import { openPeriodic, today } from '../journal/journal';
 import { lastOpenedNote, openedNotes } from '../notes/recent';
 import { navigate, notePath, showPath } from '../router';
@@ -38,7 +39,10 @@ export function OnLaunch({ home }: { readonly home: boolean }) {
 
   useEffect(() => {
     if (done.current || !start.launched || !sources.loaded) return;
-    const step = launchStep(start.choice, {
+    // Without the Homepage plugin in the Primary Notebook, the last session (PEN-389); the
+    // choice is kept for when it's on again.
+    const choice = featureOnIn('homepage', sources.journal.id) ? start.choice : 'restore';
+    const step = launchStep(choice, {
       homepage: homepagePref.read(),
       launchNote: launchNotePref.read(),
       listed,

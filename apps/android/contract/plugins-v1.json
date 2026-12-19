@@ -60,7 +60,12 @@
       "settings": [],
       "icons": [],
       "inserts": [],
-      "layouts": []
+      "layouts": [],
+      "codeBlocks": [],
+      "noteFields": [],
+      "features": [],
+      "appWide": false,
+      "notOnAndroid": false
     },
     {
       "id": "app.penmoss.excalidraw",
@@ -90,7 +95,12 @@
       "settings": [],
       "icons": [],
       "inserts": [],
-      "layouts": []
+      "layouts": [],
+      "codeBlocks": [],
+      "noteFields": [],
+      "features": [],
+      "appWide": false,
+      "notOnAndroid": false
     },
     {
       "id": "app.penmoss.maps",
@@ -173,7 +183,12 @@
             }
           ]
         }
-      ]
+      ],
+      "codeBlocks": [],
+      "noteFields": [],
+      "features": [],
+      "appWide": false,
+      "notOnAndroid": false
     },
     {
       "id": "app.penmoss.dates",
@@ -240,7 +255,12 @@
       ],
       "icons": [],
       "inserts": [],
-      "layouts": []
+      "layouts": [],
+      "codeBlocks": [],
+      "noteFields": [],
+      "features": [],
+      "appWide": false,
+      "notOnAndroid": false
     },
     {
       "id": "app.penmoss.icons",
@@ -270,7 +290,12 @@
       "settings": [],
       "icons": ["note", "folder", "tag"],
       "inserts": [],
-      "layouts": []
+      "layouts": [],
+      "codeBlocks": [],
+      "noteFields": [],
+      "features": [],
+      "appWide": false,
+      "notOnAndroid": false
     },
     {
       "id": "app.penmoss.tables",
@@ -310,7 +335,12 @@
       "settings": [],
       "icons": [],
       "inserts": [],
-      "layouts": []
+      "layouts": [],
+      "codeBlocks": [],
+      "noteFields": [],
+      "features": [],
+      "appWide": false,
+      "notOnAndroid": false
     },
     {
       "id": "app.penmoss.outliner",
@@ -355,7 +385,376 @@
       "settings": [],
       "icons": [],
       "inserts": [],
-      "layouts": []
+      "layouts": [],
+      "codeBlocks": [],
+      "noteFields": [],
+      "features": [],
+      "appWide": false,
+      "notOnAndroid": false
+    },
+    {
+      "id": "app.penmoss.templater",
+      "name": "Templater",
+      "version": "1.0.0",
+      "author": "Penmoss",
+      "description": "More in templates: where the caret starts, questions to fill in and dates counted from today.",
+      "shipped": true,
+      "folder": null,
+      "origin": null,
+      "status": "off",
+      "adds": "Template fields",
+      "asks": [],
+      "addRows": [
+        {
+          "icon": "file",
+          "name": "Templates",
+          "detail": "Fills in templates as you use them"
+        }
+      ],
+      "askRows": [],
+      "permissions": [],
+      "network": [],
+      "kinds": [],
+      "blocks": [],
+      "service": true,
+      "settings": [],
+      "icons": [],
+      "inserts": [],
+      "layouts": [],
+      "codeBlocks": [],
+      "noteFields": [],
+      "features": [],
+      "appWide": false,
+      "notOnAndroid": false
+    },
+    {
+      "id": "app.penmoss.mermaid",
+      "name": "Mermaid",
+      "version": "1.0.0",
+      "author": "Penmoss",
+      "description": "Draw flowcharts, sequence diagrams and more from ```mermaid code blocks.",
+      "shipped": true,
+      "folder": null,
+      "origin": null,
+      "status": "on",
+      "adds": "Mermaid Diagrams",
+      "asks": [],
+      "addRows": [
+        {
+          "icon": "picture",
+          "name": "Mermaid Diagram",
+          "detail": "In a note, in place of a mermaid code block"
+        }
+      ],
+      "askRows": [],
+      "permissions": [],
+      "network": [],
+      "kinds": [],
+      "blocks": [],
+      "service": true,
+      "settings": [],
+      "icons": [],
+      "inserts": [],
+      "layouts": [],
+      "codeBlocks": [
+        {
+          "language": "mermaid",
+          "title": "Mermaid Diagram",
+          "insert": {
+            "title": "Diagram: Mermaid",
+            "keywords": ["flowchart", "chart", "graph", "sequence"]
+          }
+        }
+      ],
+      "noteFields": [],
+      "features": [],
+      "appWide": false,
+      "notOnAndroid": false
+    },
+    {
+      "id": "app.penmoss.token-count",
+      "name": "Token Count",
+      "version": "1.0.0",
+      "author": "Penmoss",
+      "description": "About how many tokens a language model reads for a note, shown with its word count.",
+      "shipped": true,
+      "folder": null,
+      "origin": null,
+      "status": "on",
+      "adds": "Token Count in a note’s facts",
+      "asks": [],
+      "addRows": [
+        {
+          "icon": "hash",
+          "name": "Token Count",
+          "detail": "With a note’s word count, in its facts"
+        }
+      ],
+      "askRows": [],
+      "permissions": [],
+      "network": [],
+      "kinds": [],
+      "blocks": [],
+      "service": true,
+      "settings": [],
+      "icons": [],
+      "inserts": [],
+      "layouts": [],
+      "codeBlocks": [],
+      "noteFields": [
+        {
+          "id": "tokens",
+          "title": "Token Count"
+        }
+      ],
+      "features": [],
+      "appWide": false,
+      "notOnAndroid": false
+    },
+    {
+      "id": "app.penmoss.line-symbols",
+      "name": "Line Symbols",
+      "version": "1.0.0",
+      "author": "Penmoss",
+      "description": "Mark a line with a symbol, such as ★ important or ? question, shown in its margin.",
+      "shipped": true,
+      "folder": null,
+      "origin": null,
+      "status": "on",
+      "adds": "Line Symbols",
+      "asks": [],
+      "addRows": [
+        {
+          "icon": "star",
+          "name": "Line Symbols",
+          "detail": "Symbols such as ★ and ? in the margin of a line"
+        }
+      ],
+      "askRows": [],
+      "permissions": [],
+      "network": [],
+      "kinds": [],
+      "blocks": [],
+      "service": false,
+      "settings": [],
+      "icons": [],
+      "inserts": [],
+      "layouts": [],
+      "codeBlocks": [],
+      "noteFields": [],
+      "features": ["lineSymbols"],
+      "appWide": false,
+      "notOnAndroid": false
+    },
+    {
+      "id": "app.penmoss.dad-jokes",
+      "name": "Dad Jokes",
+      "version": "1.0.0",
+      "author": "Penmoss",
+      "description": "A dad joke heads the window when no note is open.",
+      "shipped": true,
+      "folder": null,
+      "origin": null,
+      "status": "on",
+      "adds": "Dad Jokes",
+      "asks": [],
+      "addRows": [
+        {
+          "icon": "star",
+          "name": "Dad Jokes",
+          "detail": "A joke where no note is open"
+        }
+      ],
+      "askRows": [],
+      "permissions": [],
+      "network": [],
+      "kinds": [],
+      "blocks": [],
+      "service": false,
+      "settings": [],
+      "icons": [],
+      "inserts": [],
+      "layouts": [],
+      "codeBlocks": [],
+      "noteFields": [],
+      "features": ["dadJokes"],
+      "appWide": true,
+      "notOnAndroid": false
+    },
+    {
+      "id": "app.penmoss.hover-previews",
+      "name": "Hover Previews",
+      "version": "1.0.0",
+      "author": "Penmoss",
+      "description": "Hold ⌘ (Ctrl elsewhere) over a link to see the note it opens beside it.",
+      "shipped": true,
+      "folder": null,
+      "origin": null,
+      "status": "on",
+      "adds": "Hover Previews",
+      "asks": [],
+      "addRows": [
+        {
+          "icon": "star",
+          "name": "Hover Previews",
+          "detail": "A linked note beside the link while ⌘ (Ctrl elsewhere) is held"
+        }
+      ],
+      "askRows": [],
+      "permissions": [],
+      "network": [],
+      "kinds": [],
+      "blocks": [],
+      "service": false,
+      "settings": [],
+      "icons": [],
+      "inserts": [],
+      "layouts": [],
+      "codeBlocks": [],
+      "noteFields": [],
+      "features": ["linkPreviews"],
+      "appWide": true,
+      "notOnAndroid": true
+    },
+    {
+      "id": "app.penmoss.workspaces",
+      "name": "Saved Workspaces",
+      "version": "1.0.0",
+      "author": "Penmoss",
+      "description": "Save a layout of panes and tabs, and open it again later.",
+      "shipped": true,
+      "folder": null,
+      "origin": null,
+      "status": "on",
+      "adds": "Saved Workspaces",
+      "asks": [],
+      "addRows": [
+        {
+          "icon": "star",
+          "name": "Saved Workspaces",
+          "detail": "Layouts of panes and tabs to open again"
+        }
+      ],
+      "askRows": [],
+      "permissions": [],
+      "network": [],
+      "kinds": [],
+      "blocks": [],
+      "service": false,
+      "settings": [],
+      "icons": [],
+      "inserts": [],
+      "layouts": [],
+      "codeBlocks": [],
+      "noteFields": [],
+      "features": ["workspaces"],
+      "appWide": true,
+      "notOnAndroid": true
+    },
+    {
+      "id": "app.penmoss.homepage",
+      "name": "Homepage",
+      "version": "1.0.0",
+      "author": "Penmoss",
+      "description": "Choose what Penmoss opens with: your last session, today’s note, a homepage or a new note.",
+      "shipped": true,
+      "folder": null,
+      "origin": null,
+      "status": "on",
+      "adds": "Homepage",
+      "asks": [],
+      "addRows": [
+        {
+          "icon": "star",
+          "name": "Homepage",
+          "detail": "What Penmoss opens with, and a note to go back to"
+        }
+      ],
+      "askRows": [],
+      "permissions": [],
+      "network": [],
+      "kinds": [],
+      "blocks": [],
+      "service": false,
+      "settings": [],
+      "icons": [],
+      "inserts": [],
+      "layouts": [],
+      "codeBlocks": [],
+      "noteFields": [],
+      "features": ["homepage"],
+      "appWide": true,
+      "notOnAndroid": false
+    },
+    {
+      "id": "app.penmoss.footnotes-tab",
+      "name": "Footnotes Tab",
+      "version": "1.0.0",
+      "author": "Penmoss",
+      "description": "A note’s footnotes, listed in its side panel.",
+      "shipped": true,
+      "folder": null,
+      "origin": null,
+      "status": "on",
+      "adds": "Footnotes Tab",
+      "asks": [],
+      "addRows": [
+        {
+          "icon": "star",
+          "name": "Footnotes Tab",
+          "detail": "A note’s footnotes in its side panel"
+        }
+      ],
+      "askRows": [],
+      "permissions": [],
+      "network": [],
+      "kinds": [],
+      "blocks": [],
+      "service": false,
+      "settings": [],
+      "icons": [],
+      "inserts": [],
+      "layouts": [],
+      "codeBlocks": [],
+      "noteFields": [],
+      "features": ["footnotesTab"],
+      "appWide": false,
+      "notOnAndroid": false
+    },
+    {
+      "id": "app.penmoss.note-keys",
+      "name": "Note Keys",
+      "version": "1.0.0",
+      "author": "Penmoss",
+      "description": "Give a folder’s notes keys such as PEN-12, linked wherever they’re named.",
+      "shipped": true,
+      "folder": null,
+      "origin": null,
+      "status": "on",
+      "adds": "Note Keys",
+      "asks": [],
+      "addRows": [
+        {
+          "icon": "star",
+          "name": "Note Keys",
+          "detail": "Keys such as PEN-12 for a folder’s notes, linked wherever they’re named"
+        }
+      ],
+      "askRows": [],
+      "permissions": [],
+      "network": [],
+      "kinds": [],
+      "blocks": [],
+      "service": false,
+      "settings": [],
+      "icons": [],
+      "inserts": [],
+      "layouts": [],
+      "codeBlocks": [],
+      "noteFields": [],
+      "features": ["noteKeys"],
+      "appWide": false,
+      "notOnAndroid": false
     },
     {
       "id": "com.example.timeline",
@@ -407,7 +806,12 @@
       "settings": [],
       "icons": [],
       "inserts": [],
-      "layouts": []
+      "layouts": [],
+      "codeBlocks": [],
+      "noteFields": [],
+      "features": [],
+      "appWide": false,
+      "notOnAndroid": false
     }
   ],
   "broken": [
