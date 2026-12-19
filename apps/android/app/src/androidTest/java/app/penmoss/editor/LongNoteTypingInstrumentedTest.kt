@@ -103,7 +103,7 @@ class LongNoteTypingInstrumentedTest {
         val words = "garden river morning window lantern harvest meadow copper thistle orchard"
         val paragraph = (1..10).joinToString(" ") { words }
         js("penmossEditor.editor.editor.commands.setContent(Array.from({length: 100}, () => '<p>$paragraph</p>').join('')), true")
-        waitUntil("the 10,000 words", 20_000) { js("penmossEditor.editor.editor.state.doc.textContent.split(/\\s+/).filter(Boolean).length")?.toIntOrNull() == 10_000 }
+        waitUntil("the 10,000 words", 20_000) { js("(d => d.textBetween(0, d.content.size, ' ').split(/\\s+/).filter(Boolean).length)(penmossEditor.editor.editor.state.doc)")?.toIntOrNull() == 10_000 }
 
         instrumentation.runOnMainSync { webView.requestFocus() }
         js("penmossEditor.editor.editor.commands.focus('end'), true")

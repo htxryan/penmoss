@@ -2,9 +2,10 @@
 /**
  * A base's table over 5,000 notes in the browser app and on the Mac (PEN-268): the notes made
  * files, the view run over them, and its table drawn (the rows it shows, A1793's windowing) in
- * under 1.5 s the first time; with the view sorted another way, run and drawn again in under
- * 500 ms at the median. A wall-clock budget (A1244): `task budgets` runs it, never `task check`;
- * base-query.test.tsx covers what the view gives, git-notebook's base-query budget the engine.
+ * under 300 ms the first time (CI's runner: 106 ms); with the view sorted another way, run and
+ * drawn again in under 90 ms at the median (CI: 30 ms). A wall-clock budget (A1244): `task budgets`
+ * runs it, never `task check`; base-query.test.tsx covers what the view gives, git-notebook's
+ * base-query budget the engine.
  */
 import { type BaseDefinition, type BaseNote, baseProperties } from '@penmoss/core/bases';
 import type { WorkspaceSnapshot } from '@penmoss/model/workspace';
@@ -114,7 +115,7 @@ describe('a base table over 5,000 notes', () => {
     act(() => root.unmount());
     host.remove();
 
-    budget('web: base table over 5,000 notes, first draw', first, null);
-    budget('web: base table over 5,000 notes, sorted again, median', median(again), null);
+    budget('web: base table over 5,000 notes, first draw', first, 300);
+    budget('web: base table over 5,000 notes, sorted again, median', median(again), 90);
   }, 300_000);
 });

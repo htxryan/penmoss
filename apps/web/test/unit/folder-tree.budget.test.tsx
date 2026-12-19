@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 /**
- * The sidebar's folder tree over 5,000 notes (40 folders of 100, and 1,000 at the top level, so
- * the top level is drawn virtually, A1793): drawn the first time in under 1.5 s, and drawn again
- * after a note's title changes in under 100 ms at the median. A wall-clock budget (A1244):
- * `task budgets` runs it, never `task check`; sidebar-t52.test.tsx and the tree's other tests
- * cover what it shows.
+ * The sidebar's folder tree over 5,000 notes (40 folders of 100, and 1,000 at the top level, so the
+ * top level is drawn virtually, A1793): drawn the first time in under 150 ms (CI's runner: 44 ms),
+ * and drawn again after a note's title changes in under 15 ms at the median (CI: 4.6 ms). A
+ * wall-clock budget (A1244): `task budgets` runs it, never `task check`; sidebar-t52.test.tsx and
+ * the tree's other tests cover what it shows.
  */
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -94,7 +94,7 @@ describe('the folder tree over 5,000 notes', () => {
     }
     expect(host.querySelector('[role="treeitem"][aria-label="Renamed 8"]')).not.toBeNull();
 
-    budget('web: folder tree over 5,000 notes, first draw', first, null);
-    budget('web: folder tree over 5,000 notes, after a title change, median', median(again), null);
+    budget('web: folder tree over 5,000 notes, first draw', first, 150);
+    budget('web: folder tree over 5,000 notes, after a title change, median', median(again), 15);
   }, 300_000);
 });

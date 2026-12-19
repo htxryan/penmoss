@@ -1,11 +1,12 @@
 /**
  * Page data writes (PEN-342): what a page's `penmoss.data` calls and the MCP's write_page_data
  * land on, on a page already holding 5,000 records of six fields. Each write checks the page's
- * quota over everything it holds, so a write's cost grows with the page: one
- * record added or updated stays under 20 ms at the median, a batch of 100 records under 200 ms,
- * a filtered, sorted page of 50 under 100 ms,
- * and serialising the whole page's data for its file under 300 ms. A wall-clock budget (A1244):
- * `task budgets` runs it, never `task check`; page-data.test.ts covers what the writes do.
+ * quota over everything it holds, so a write's cost grows with the page. At the median, one
+ * record added stays under 150 ms and one updated under 200 ms (CI's runner: 56 and 74 ms, about
+ * three reads of the whole page each), a batch of 100 records under 200 ms (64), a filtered,
+ * sorted page of 50 under 60 ms (19), and serialising the page's data under 75 ms (23). A
+ * wall-clock budget (A1244): `task budgets` runs it, never `task check`; page-data.test.ts
+ * covers what the writes do.
  */
 import * as Y from '@y/y';
 import { describe, expect, it } from 'vitest';
@@ -101,10 +102,10 @@ describe('page data writes on a page of 5,000 records', () => {
       expect(json).toContain('"b4-99"');
     }
 
-    budget('model: page data, add a record to 5,000, median', median(add), null);
-    budget('model: page data, update a record of 5,000, median', median(update), null);
-    budget('model: page data, batch of 100 records, median', median(batch), null);
-    budget('model: page data, list 50 of 5,500 filtered and sorted, median', median(list), null);
-    budget('model: page data, serialise 5,500 records, median', median(serialise), null);
+    budget('model: page data, add a record to 5,000, median', median(add), 150);
+    budget('model: page data, update a record of 5,000, median', median(update), 200);
+    budget('model: page data, batch of 100 records, median', median(batch), 200);
+    budget('model: page data, list 50 of 5,500 filtered and sorted, median', median(list), 60);
+    budget('model: page data, serialise 5,500 records, median', median(serialise), 75);
   }, 300_000);
 });

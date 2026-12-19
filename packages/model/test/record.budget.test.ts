@@ -1,9 +1,9 @@
 /**
- * Building a note's stored record on save (`recordFromDoc`): what every save on this device
- * runs, the Yjs update and state vector, the plain text, the links, tags, headings and
- * properties, for a 10,000-word note of 200 sections with a link, a tag and a task in each.
- * Under 60 ms at the median. A wall-clock budget (A1244): `task budgets` runs it, never
- * `task check`; record-values.test.ts covers what the record holds.
+ * Building a note's stored record on save (`recordFromDoc`): what every save on this device runs,
+ * the Yjs update and state vector, the plain text, the links, tags, headings and properties, for a
+ * 10,000-word note of 200 sections with a link, a tag and a task in each. Under 40 ms at the median
+ * (CI's runner: 13 ms). A wall-clock budget (A1244): `task budgets` runs it, never `task check`;
+ * record-values.test.ts covers what the record holds.
  */
 import * as Y from '@y/y';
 import { describe, expect, it } from 'vitest';
@@ -46,6 +46,6 @@ describe('the record a save builds', () => {
     }
     expect(words).toBeGreaterThan(9000);
 
-    budget('model: record built on save, 10,000-word note, median', median(samples), null);
+    budget('model: record built on save, 10,000-word note, median', median(samples), 40);
   });
 });

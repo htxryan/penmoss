@@ -1,7 +1,8 @@
 /**
  * `[[` completion as the editor asks for it (`NoteDirectory.search`, T16): over 5,000 notes, a
  * fifth of them keyed (`PEN-n`), each keystroke of `[[meeting r` answers its eight suggestions in
- * under 8 ms at the median, half a frame; the first, which folds every title once, in under 50 ms.
+ * under 8 ms at the median, half a frame (CI's runner: 2.8 ms); the first, which folds every title
+ * once, in under 20 ms (CI: 5.6 ms).
  * core's fuzzy budget holds the matcher alone; this holds what the app adds around it (keys first,
  * bases left out, the note itself left out). A wall-clock budget (A1244): `task budgets` runs it,
  * never `task check`; links.test.ts covers what it suggests.
@@ -59,7 +60,7 @@ describe('[[ completion over 5,000 notes', () => {
     }
     expect(directory.search('PEN-1', 8)[0]?.key).toBe('PEN-1');
 
-    budget('web: [[ completion over 5,000 notes, first keystroke', first, null);
-    budget('web: [[ completion over 5,000 notes, per keystroke, median', median(keystrokes), null);
+    budget('web: [[ completion over 5,000 notes, first keystroke', first, 20);
+    budget('web: [[ completion over 5,000 notes, per keystroke, median', median(keystrokes), 8);
   });
 });

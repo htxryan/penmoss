@@ -1,9 +1,9 @@
 /**
  * The CLI's startup (`penmoss`, the bundle build.js ships): a process that loads it and answers
- * `--version`, and one that prints `help`, each under 400 ms at the median of seven, node's own
- * start included. Agents start it once per command, so this is what each of their calls costs
- * before any work. A wall-clock budget (A1244): `task budgets` runs it, never `task check`;
- * process.test.ts and help.test.ts cover what it prints.
+ * `--version`, and one that prints `help`, each under 300 ms at the median of seven, node's own
+ * start included (CI's runner: 98 ms). Agents start it once per command, so this is what each of
+ * their calls costs before any work. A wall-clock budget (A1244): `task budgets` runs it, never
+ * `task check`; process.test.ts and help.test.ts cover what it prints.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -52,7 +52,7 @@ describe('the CLI’s startup', () => {
     const help = timed(['help']);
     expect(help.out).toContain('penmoss');
 
-    budget('cli: startup, --version, median', version.ms, null);
-    budget('cli: startup, help, median', help.ms, null);
+    budget('cli: startup, --version, median', version.ms, 300);
+    budget('cli: startup, help, median', help.ms, 300);
   }, 300_000);
 });

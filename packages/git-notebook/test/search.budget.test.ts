@@ -1,8 +1,9 @@
 /**
  * Word search through the local notes API (`LocalSearch`, what `penmoss search`, the MCP's
  * search_notes and Android's engine page answer from) over 5,000 notes of about 120 words each.
- * The first search builds the word index (under 3 s); a search after that, with one note changed
- * since, refreshes that note alone and answers in under 50 ms at the median. A wall-clock budget
+ * The first search builds the word index (under 1.5 s; CI's runner took 0.57 s); a search after
+ * that, with one note changed since, refreshes that note alone and answers in under 10 ms at the
+ * median (CI: 3 ms). A wall-clock budget
  * (A1244): `task budgets` runs it, never `task check`; local-search.test.ts covers what it finds.
  */
 import { describe, expect, it } from 'vitest';
@@ -84,7 +85,7 @@ describe('word search over 5,000 notes', () => {
       expect(answer.results.map((hit) => hit.id)).toContain(ids[run]);
     }
 
-    budget('git-notebook: word search over 5,000 notes, index build', build, null);
-    budget('git-notebook: word search over 5,000 notes, median', median(samples), null);
+    budget('git-notebook: word search over 5,000 notes, index build', build, 1500);
+    budget('git-notebook: word search over 5,000 notes, median', median(samples), 10);
   }, 300_000);
 });
