@@ -402,12 +402,32 @@ function oauth(env: Env, request: Request): OAuthProvider<Env> {
   return provider;
 }
 
+/** The app stylesheets shared by the relay's pages, served from `app-dist/relay/app.css`. */
+async function relayCssResponse(request: Request, env: Env): Promise<Response> {
+  if (!env.ASSETS) return new Response('Relay stylesheet is not built.', { status: 503 });
+  const asset = await env.ASSETS.fetch(
+    new Request(new URL('/relay/app.css', request.url), { method: 'GET' }),
+  );
+  if (!asset.ok) return asset;
+  const headers = {
+    'content-type': 'text/css; charset=utf-8',
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+  };
+  if (request.method === 'HEAD') {
+    await asset.body?.cancel();
+    return new Response(null, { status: 200, headers });
+  }
+  return new Response(asset.body, { status: 200, headers });
+}
+
 export default {
   fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const pathname = new URL(request.url).pathname;
     if (request.method === 'GET' || request.method === 'HEAD') {
       const wellKnown = wellKnownResponse(pathname, env);
       if (wellKnown) return Promise.resolve(wellKnown);
+      if (pathname === '/relay/app.css') return relayCssResponse(request, env);
     }
     const icon = request.method === 'GET' ? iconResponse(pathname) : null;
     if (icon) return Promise.resolve(icon);

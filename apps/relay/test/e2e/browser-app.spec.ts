@@ -470,3 +470,16 @@ test('New Base asks for its notes, properties, layout and name, and fits a phone
   expect((await audit(page)).findings).toEqual([]);
   await page.screenshot({ path: info.outputPath('board.png') });
 });
+
+test('built relay stylesheet and Add Notebook flow are served from app-dist', async ({ page }) => {
+  await openApp(page);
+  const css = await page.request.get('/relay/app.css');
+  expect(css.status()).toBe(200);
+  expect(css.headers()['content-type']).toContain('text/css');
+  expect(await css.text()).toContain('.fr-screen');
+
+  const flow = await page.request.get('/notebooks/add/flow.js');
+  expect(flow.status()).toBe(200);
+  expect(flow.headers()['content-type']).toContain('text/javascript');
+  expect(await flow.text()).toContain('relay-add-root');
+});

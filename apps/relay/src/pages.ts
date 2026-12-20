@@ -1,12 +1,12 @@
 /**
  * The relay's own pages (PEN-193, R12): Setup, Sign In and Notebooks, in the app's look. Its
- * stylesheets are the app's (`app-css.gen.ts`), its colours the Penmoss theme's, light or dark as
- * the browser asks, and its words follow the app's conventions (Title Case for titles, buttons and
- * row labels). Every page forbids scripts, frames and forms posting anywhere unnamed.
+ * stylesheets are the app's (`/relay/app.css`, built into `app-dist` at deploy), its colours the
+ * Penmoss theme's, light or dark as the browser asks, and its words follow the app's conventions
+ * (Title Case for titles, buttons and row labels). Every page forbids scripts, frames and forms
+ * posting anywhere unnamed.
  */
 import { PENMOSS } from '@penmoss/ui/theme/builtins';
 import { themeVariables } from '@penmoss/ui/theme/css';
-import { APP_CSS } from './app-css.gen';
 import { ICON_LINKS } from './icon';
 import { relayVersion, UPDATE_DOCS } from './version';
 
@@ -78,8 +78,7 @@ export function page(status: number, title: string, body: string, options: PageO
     ? `${body}<div class="relay relay-app-foot">${FOOT}</div>`
     : `<main class="relay"><div class="relay-head"><h1 class="t-page-title">${escape(title)}</h1>${options.aside ? `<span class="relay-who">${options.aside}</span>` : ''}</div>${body}${FOOT}</main>`;
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer">${ICON_LINKS}<title>${escape(title)}</title>
-<style>${APP_CSS}
-${PAGE_CSS}</style>
+<link rel="stylesheet" href="/relay/app.css"><style>${PAGE_CSS}</style>
 </head><body>${content}</body></html>`;
   const formAction = ["'self'", ...(options.formAction ?? [])].join(' ');
   const scripts = options.app
@@ -91,7 +90,7 @@ ${PAGE_CSS}</style>
     status,
     headers: {
       'content-type': 'text/html; charset=utf-8',
-      'content-security-policy': `default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:;${scripts} form-action ${formAction}; frame-ancestors 'none'; base-uri 'none'`,
+      'content-security-policy': `default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;${scripts} form-action ${formAction}; frame-ancestors 'none'; base-uri 'none'`,
       'x-frame-options': 'DENY',
       'cache-control': 'no-store',
       ...options.headers,
