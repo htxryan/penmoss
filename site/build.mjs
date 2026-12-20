@@ -253,10 +253,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
   // PENMOSS_SITE_RELEASE: a tag to describe instead of the latest (a rehearsal), or `none` to
   // skip the API (offline, and the tests of the built site).
   const wanted = process.env['PENMOSS_SITE_RELEASE'];
-  const info = wanted === 'none' ? null : await latestRelease({ tag: wanted || undefined });
+  const info = wanted === 'none' ? null : await latestRelease(wanted ? { tag: wanted } : {});
   writeRelease(info);
   console.log(info ? `site: download cards show ${info.tag} (${info.date})` : 'site: no release');
-  const notes = wanted === 'none' ? null : await latestNotes({ tag: wanted || undefined });
+  const notes = wanted === 'none' ? null : await latestNotes(wanted ? { tag: wanted } : {});
   writeNotes(notes);
   console.log(
     notes ? `site: release notes for ${notes.releases.length} releases` : 'site: no release notes',

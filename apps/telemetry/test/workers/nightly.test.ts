@@ -7,15 +7,15 @@ import { CATALOGUE, type AnalyticsEvent } from '@penmoss/analytics';
 import { createScheduledController } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
-import worker from '../src/index';
-import { insertEvent } from '../src/ingest';
+import worker from '../../src/index';
+import { insertEvent } from '../../src/ingest';
 import {
   MAX_DETAIL_ROUNDS,
   NOTHING_LEFT_LOG,
   nightly,
   PRUNE_BATCH,
   PRUNE_TO_BYTES,
-} from '../src/nightly';
+} from '../../src/nightly';
 
 /** 02:15 UTC on 20 November 2026: "yesterday" is the 19th. */
 const CRON_AT = Date.UTC(2026, 10, 20, 2, 15);

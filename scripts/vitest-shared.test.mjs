@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
-import { realGitDir, testPath, workers } from './vitest-shared.mjs';
+import { realGitDir, sqlAsTextPlugin, testPath, workers } from './vitest-shared.mjs';
 
 test('four workers on CI, a quarter of the cores here, and the variable over both', () => {
   assert.equal(workers({ CI: 'true' }, 64), 4);
@@ -40,3 +40,12 @@ test(
     assert.equal(realGitDir('darwin', { PATH: `${dir}:/usr/bin` }), null);
   },
 );
+
+test('sqlAsTextPlugin transforms .sql files into default string exports and ignores others', () => {
+  const plugin = sqlAsTextPlugin();
+  assert.deepEqual(plugin.transform('SELECT 1;', '/a/q.sql'), {
+    code: 'export default "SELECT 1;";',
+    map: null,
+  });
+  assert.equal(plugin.transform('export const x = 1;', '/a/q.ts'), null);
+});

@@ -12,10 +12,11 @@
   },
   "scripts": {
     "dev": "wrangler dev --local --port $(node ../../scripts/ports.mjs telemetry) --inspector-port $(node ../../scripts/ports.mjs inspector)",
-    "types": "wrangler types --include-runtime=false --env-file /dev/null && wrangler types --include-env=false ../../types/workers-runtime.d.ts",
-    "types:check": "wrangler types --include-runtime=false --env-file /dev/null --check && wrangler types --include-env=false --check ../../types/workers-runtime.d.ts",
+    "types": "wrangler types --include-runtime=false --env-file /dev/null",
+    "types:check": "wrangler types --include-runtime=false --env-file /dev/null --check",
     "typecheck": "pnpm run types:check && tsc --noEmit -p .",
-    "test": "vitest run && node --test scripts/query.test.mjs",
+    "test": "vitest run --config vitest.workers.config.ts && node --test scripts/query.test.mjs",
+    "test:workers": "vitest run --config vitest.workers.config.ts",
     "query": "node scripts/query.mjs",
     "deploy": "wrangler d1 migrations apply penmoss-telemetry --remote && wrangler deploy"
   },

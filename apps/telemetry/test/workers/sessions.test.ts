@@ -7,10 +7,10 @@
 import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { AnalyticsEvent } from '@penmoss/analytics';
-import { addDays, dayOf } from '../src/day';
-import { insertEvent } from '../src/ingest';
-import { NAMED_QUERIES, parameterCount, runQuery, type QueryParams } from '../src/queries';
-import { fixtureInstalls, seedFixture } from './fixture';
+import { addDays, dayOf } from '../../src/day';
+import { insertEvent } from '../../src/ingest';
+import { NAMED_QUERIES, parameterCount, runQuery, type QueryParams } from '../../src/queries';
+import { fixtureInstalls, seedFixture } from '../fixture';
 
 const NOW = Date.UTC(2026, 10, 19, 18, 0);
 const TODAY = dayOf(NOW);
