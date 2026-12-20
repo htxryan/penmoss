@@ -13,6 +13,7 @@ import { parseRepo, type PluginOrigin } from '@penmoss/plugins/origin';
 export type { PluginOrigin };
 import { fromBase64, toBase64 } from '@penmoss/core/base64';
 import { gitHubAccount, type GitHubAccount } from './identity';
+import { encodeNotebookInfo, Layout, RENDER_VERSION } from './layout';
 import { unpackPlugin, type PluginArchiveKind, type UnpackedPlugin } from './plugin-archive';
 import { MAX_PLUGIN_BYTES } from './plugins';
 
@@ -783,5 +784,108 @@ export class GitHubBrowse {
     }
     const bytes = read;
     return unpackPlugin({ kind: offer.archive.kind, bytes }, offer.origin);
+  }
+
+  /**
+   * Reads `.penmoss/notebook.json` at `fullName` / `branch` / `root`. Returns `null` when the
+   * file is absent (404), `{ id, name }` when present, or a `BrowseError`.
+   */
+  async notebookFile(
+    token: string,
+    fullName: string,
+    branch: string,
+    root = '',
+  ): Promise<BrowseResult<{ readonly id: string; readonly name: string } | null>> {
+    const [owner, name, ...rest] = fullName.split('/');
+    if (!owner || !name || rest.length > 0 || !ownerOk(owner) || !repoNameOk(name)) {
+      return {
+        ok: false,
+        error: { reason: 'invalid', message: 'That is not a GitHub repository name.' },
+      };
+    }
+    if (!branchNameOk(branch)) {
+      return {
+        ok: false,
+        error: { reason: 'invalid', message: `“${branch}” is not a branch name git takes.` },
+      };
+    }
+    const normalizedRoot = root && !root.endsWith('/') ? `${root}/` : root;
+    const filePath = new Layout(normalizedRoot).notebook
+      .split('/')
+      .map(encodeURIComponent)
+      .join('/');
+    const answer = await this.call(
+      `${this.api}/repos/${owner}/${name}/contents/${filePath}?ref=${encodeURIComponent(branch)}`,
+      token,
+    );
+    if (!answer.ok) {
+      if (answer.status === 404) return { ok: true, value: null };
+      return answer;
+    }
+    const where = `${fullName} on ${branch}${root ? `, in ${root}` : ''}`;
+    const body = (await answer.response.json().catch(() => null)) as { content?: unknown } | null;
+    try {
+      const content = typeof body?.content === 'string' ? body.content : '';
+      const info = JSON.parse(new TextDecoder().decode(fromBase64(content))) as {
+        name?: unknown;
+        id?: unknown;
+      };
+      if (typeof info.name !== 'string' || typeof info.id !== 'string') throw new Error('fields');
+      return { ok: true, value: { id: info.id, name: info.name } };
+    } catch {
+      return {
+        ok: false,
+        error: {
+          reason: 'invalid',
+          message: `The .penmoss/notebook.json in ${where} can’t be read as a Penmoss notebook.`,
+        },
+      };
+    }
+  }
+
+  /**
+   * Commits `.penmoss/notebook.json` at `fullName` / `branch` / `root` through the contents API,
+   * which works on an empty repository too.
+   */
+  async createNotebookFile(
+    token: string,
+    fullName: string,
+    branch: string,
+    root: string,
+    notebook: { readonly id: string; readonly name: string },
+  ): Promise<BrowseResult<null>> {
+    const [owner, name, ...rest] = fullName.split('/');
+    if (!owner || !name || rest.length > 0 || !ownerOk(owner) || !repoNameOk(name)) {
+      return {
+        ok: false,
+        error: { reason: 'invalid', message: 'That is not a GitHub repository name.' },
+      };
+    }
+    if (!branchNameOk(branch)) {
+      return {
+        ok: false,
+        error: { reason: 'invalid', message: `“${branch}” is not a branch name git takes.` },
+      };
+    }
+    const normalizedRoot = root && !root.endsWith('/') ? `${root}/` : root;
+    const filePath = new Layout(normalizedRoot).notebook
+      .split('/')
+      .map(encodeURIComponent)
+      .join('/');
+    const bytes = encodeNotebookInfo({ ...notebook, format: 1, renderVersion: RENDER_VERSION });
+    const answer = await this.call(
+      `${this.api}/repos/${owner}/${name}/contents/${filePath}`,
+      token,
+      {
+        method: 'PUT',
+        body: {
+          message: `Make the notebook “${notebook.name}”`,
+          content: toBase64(bytes),
+          branch,
+        },
+      },
+    );
+    if (!answer.ok) return answer;
+    return { ok: true, value: null };
   }
 }

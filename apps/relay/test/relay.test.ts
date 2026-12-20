@@ -133,7 +133,7 @@ async function setup(
       },
       log: (text) => logs.push(text),
     },
-    { fetch: github.fetch, clock },
+    { fetch: github.fetch, clock, retryMs: [0, 0] },
   );
   let id = 0;
   const rpc = async (method: string, params: Record<string, unknown> = {}) => {
@@ -379,7 +379,7 @@ describe('the relay over MCP', () => {
     const again = new Relay(
       config(),
       { blobs, scheduleSync: () => Promise.resolve(), log: () => undefined },
-      { fetch: github.fetch, clock: () => Date.UTC(2026, 10, 4, 9, 1, 0) },
+      { fetch: github.fetch, clock: () => Date.UTC(2026, 10, 4, 9, 1, 0), retryMs: [0, 0] },
     );
     tick(60_000);
     await again.alarm();
@@ -418,7 +418,7 @@ describe('the relay over MCP', () => {
     const relay = new Relay(
       config(),
       { blobs, scheduleSync: () => Promise.resolve(), log: () => undefined },
-      { fetch: github.fetch },
+      { fetch: github.fetch, retryMs: [0, 0] },
     );
     await call(relay, 'list_recent', {});
     expect(copy.get('note:01JBSTALE0000000000000000A')).toBeNull();
@@ -438,7 +438,7 @@ describe('the relay over MCP', () => {
     const again = new Relay(
       config(),
       { blobs, scheduleSync: () => Promise.resolve(), log: (text) => logs.push(text) },
-      { fetch: github.fetch, clock: () => Date.UTC(2026, 10, 4, 9, 1, 0) },
+      { fetch: github.fetch, clock: () => Date.UTC(2026, 10, 4, 9, 1, 0), retryMs: [0, 0] },
     );
     expect(blobs.keys('note:')).toEqual([]);
     expect(blobs.get('config')).toBeNull();
@@ -456,7 +456,7 @@ describe('the relay over MCP', () => {
     const relay = new Relay(
       config(),
       { blobs, scheduleSync: () => Promise.resolve(), log: () => undefined },
-      { fetch: github.fetch },
+      { fetch: github.fetch, retryMs: [0, 0] },
     );
     await call(relay, 'list_recent', {});
     expect(blobs.get('note:01JBSTALE0000000000000000A')).toBeNull();
@@ -632,7 +632,7 @@ describe('several notebooks in one relay (PEN-192)', () => {
         log: (text) => logs.push(text),
         keepName: (key, id, name) => named.push([key, id, name]),
       },
-      { fetch: answer, clock },
+      { fetch: answer, clock, retryMs: [0, 0] },
     );
     let id = 0;
     const rpc = async (method: string, params: Record<string, unknown> = {}) => {
@@ -650,7 +650,7 @@ describe('several notebooks in one relay (PEN-192)', () => {
       new Relay(
         read,
         { blobs, scheduleSync: () => Promise.resolve(), log: (text) => logs.push(text) },
-        { fetch: fetcher, clock },
+        { fetch: fetcher, clock, retryMs: [0, 0] },
       );
     return {
       relay,

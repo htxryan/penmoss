@@ -10,7 +10,7 @@
  */
 import { toBase64 } from '@penmoss/core/base64';
 import { appJson, appRefusal } from './answers';
-import type { Answer } from './github-api';
+import type { Answer } from './notebook-list';
 import type { AppSummary } from './app';
 import {
   buttonForm,
@@ -282,6 +282,86 @@ const text = (form: FormData, name: string) => {
   return typeof value === 'string' ? value : '';
 };
 
+async function addFlowAsset(request: Request, assets?: Fetcher): Promise<Response> {
+  if (!assets) return new Response('Add Notebook script is not built.', { status: 503 });
+  const asset = await assets.fetch(
+    new Request(new URL('/notebooks/add/flow.js', request.url), { method: 'GET' }),
+  );
+  if (!asset.ok) return asset;
+  return new Response(asset.body, {
+    status: 200,
+    headers: {
+      'content-type': 'text/javascript; charset=utf-8',
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+    },
+  });
+}
+
+type NotebooksContext = {
+  readonly request: Request;
+  readonly url: URL;
+  readonly session: Session;
+  readonly store: NotebooksStore;
+  readonly now: number;
+  readonly assets?: Fetcher | undefined;
+};
+
+const NOTEBOOK_GET_ROUTES: Readonly<
+  Record<string, (ctx: NotebooksContext) => Promise<Response> | Response>
+> = {
+  '/notebooks': ({ url, session, store, now }) => listPage(url, session, store, now),
+  '/notebooks/add': ({ session, store }) => addPage(session, store),
+  '/notebooks/add/flow.js': ({ request, assets }) => addFlowAsset(request, assets),
+};
+
+const NOTEBOOK_SCOPED_GET: Readonly<
+  Record<
+    string,
+    (session: Session, store: NotebooksStore, notebook: NotebookRow) => Promise<Response> | Response
+  >
+> = {
+  '/notebooks/remove': (session, _store, notebook) => removePage(session, notebook),
+  '/notebooks/plugins': (session, store, notebook) => pluginsPage(session, store, notebook),
+  '/notebooks/token': (session, _store, notebook) =>
+    notebook.access === 'token' ? tokenPage(session, notebook) : missing(session),
+};
+
+const doneRedirect = () => new Response(null, { status: 303, headers: { location: '/notebooks' } });
+
+const NOTEBOOK_SCOPED_POST: Readonly<
+  Record<
+    string,
+    (
+      session: Session,
+      store: NotebooksStore,
+      notebook: NotebookRow,
+      form: FormData,
+    ) => Promise<Response>
+  >
+> = {
+  '/notebooks/plugins': async (session, store, notebook, form) => {
+    const set = await store.setPlugins(notebook.key, text(form, 'on') === 'yes');
+    if ('problem' in set) return pluginsPage(session, store, notebook);
+    return new Response(null, {
+      status: 303,
+      headers: { location: keyLink('/notebooks/plugins', notebook.key) },
+    });
+  },
+  '/notebooks/remove': async (session, store, notebook) => {
+    const removed = await store.remove(notebook.key);
+    return 'problem' in removed
+      ? removePage(session, notebook, 409, removed.problem)
+      : doneRedirect();
+  },
+  '/notebooks/token': async (session, store, notebook, form) => {
+    const replaced = await store.replaceToken(notebook.key, text(form, 'token').trim());
+    return 'problem' in replaced
+      ? tokenPage(session, notebook, 400, replaced.problem)
+      : doneRedirect();
+  },
+};
+
 /** The Notebooks page and its forms, for the signed-in owner; null for a path it doesn't serve. */
 export async function notebooksRoute(
   request: Request,
@@ -296,39 +376,16 @@ export async function notebooksRoute(
     return addCall(request, session, store);
   }
   if (request.method === 'GET') {
-    if (path === '/notebooks') return listPage(url, session, store, now);
-    if (path === '/notebooks/add') return addPage(session, store);
-    if (path === '/notebooks/add/flow.js') {
-      if (!assets) return new Response('Add Notebook script is not built.', { status: 503 });
-      const asset = await assets.fetch(
-        new Request(new URL('/notebooks/add/flow.js', request.url), { method: 'GET' }),
-      );
-      if (!asset.ok) return asset;
-      return new Response(asset.body, {
-        status: 200,
-        headers: {
-          'content-type': 'text/javascript; charset=utf-8',
-          'cache-control': 'no-store',
-          'x-content-type-options': 'nosniff',
-        },
-      });
-    }
-    if (
-      path === '/notebooks/remove' ||
-      path === '/notebooks/token' ||
-      path === '/notebooks/plugins'
-    ) {
-      const notebook = await named(store, url.searchParams.get('n'));
-      if (!notebook) return missing(session);
-      if (path === '/notebooks/remove') return removePage(session, notebook);
-      if (path === '/notebooks/plugins') return pluginsPage(session, store, notebook);
-      if (notebook.access !== 'token') return missing(session);
-      return tokenPage(session, notebook);
-    }
-    return null;
+    const exact = NOTEBOOK_GET_ROUTES[path];
+    if (exact) return exact({ request, url, session, store, now, assets });
+    const scoped = NOTEBOOK_SCOPED_GET[path];
+    if (!scoped) return null;
+    const notebook = await named(store, url.searchParams.get('n'));
+    return notebook ? scoped(session, store, notebook) : missing(session);
   }
   if (request.method !== 'POST') return null;
-  if (!['/notebooks/remove', '/notebooks/token', '/notebooks/plugins'].includes(path)) return null;
+  const scopedPost = NOTEBOOK_SCOPED_POST[path];
+  if (!scopedPost) return null;
   const form = await request.formData();
   if (!formIsOwn(request, form, session)) {
     return ownPage(
@@ -338,21 +395,6 @@ export async function notebooksRoute(
       para('Open the page again and try once more.') + linkButton('/notebooks', 'Notebooks'),
     );
   }
-  const done = () => new Response(null, { status: 303, headers: { location: '/notebooks' } });
   const notebook = await named(store, url.searchParams.get('n'));
-  if (!notebook) return missing(session);
-  if (path === '/notebooks/plugins') {
-    const set = await store.setPlugins(notebook.key, text(form, 'on') === 'yes');
-    if ('problem' in set) return pluginsPage(session, store, notebook);
-    return new Response(null, {
-      status: 303,
-      headers: { location: keyLink('/notebooks/plugins', notebook.key) },
-    });
-  }
-  if (path === '/notebooks/remove') {
-    const removed = await store.remove(notebook.key);
-    return 'problem' in removed ? removePage(session, notebook, 409, removed.problem) : done();
-  }
-  const replaced = await store.replaceToken(notebook.key, text(form, 'token').trim());
-  return 'problem' in replaced ? tokenPage(session, notebook, 400, replaced.problem) : done();
+  return notebook ? scopedPost(session, store, notebook, form) : missing(session);
 }
