@@ -18,7 +18,7 @@ export default defineConfig({
     outDir: fileURLToPath(new URL('../app/src/main/assets/editor', import.meta.url)),
     emptyOutDir: true,
     // Three pages (T40 P7, A478; T50 G7, A872): the editor, the graph and the git engine, each with a fixed entry name (the
-    // Gradle build checks for them); lazy chunks (Mermaid, KaTeX, the codec), the code both
+    // Gradle build checks for them); lazy chunks (KaTeX, the codec), the code both
     // share and stylesheets keep hashed names. The APK stores js, css and html uncompressed.
     rollupOptions: {
       input: {
@@ -36,7 +36,7 @@ export default defineConfig({
         assetFileNames: 'assets/[name]-[hash][extname]',
       },
     },
-    // Mermaid's layout engines are lazy chunks loaded only when a diagram shows.
+    // Excalidraw's and Mermaid's plugin frames are their own files under plugins/ (PEN-389).
     chunkSizeWarningLimit: 2000,
     // Android System WebView is evergreen Chromium (Android 17 and later update it through Play).
     target: 'es2023',

@@ -110,6 +110,13 @@
       "keys": []
     },
     {
+      "id": "note.random",
+      "title": "Open Random Note",
+      "area": "Navigation",
+      "scope": "global",
+      "keys": []
+    },
+    {
       "id": "app.toggleSidebar",
       "title": "Collapse or Expand the Sidebar",
       "area": "Navigation",
@@ -140,6 +147,34 @@
     {
       "id": "page.new",
       "title": "New Page…",
+      "area": "Note",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "note.newFromTemplate",
+      "title": "New Note from Template…",
+      "area": "Note",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "note.insertTemplate",
+      "title": "Insert Template…",
+      "area": "Note",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "note.extract",
+      "title": "Extract to New Note…",
+      "area": "Note",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "note.merge",
+      "title": "Merge into Note…",
       "area": "Note",
       "scope": "global",
       "keys": []
@@ -237,7 +272,7 @@
     },
     {
       "id": "note.backlinksPanel",
-      "title": "Show or Hide the Note’s Backlinks",
+      "title": "Show or Hide the Note’s Links",
       "area": "Navigation",
       "scope": "global",
       "keys": []
@@ -414,6 +449,13 @@
       "id": "journal.settings",
       "title": "Time Zone and Templates",
       "area": "Daily notes",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "app.templates",
+      "title": "Templates Settings",
+      "area": "General",
       "scope": "global",
       "keys": []
     },

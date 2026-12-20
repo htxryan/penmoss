@@ -168,6 +168,8 @@ export function visibleRows(
   tree: WorkspaceTree,
   expanded: ReadonlySet<string>,
   conflictKeys?: ReadonlySet<string>,
+  /** Whether rows show keys (the Note Keys plugin, PEN-389). */
+  keys = true,
 ): Row[] {
   const rows: Row[] = [];
   const walk = (
@@ -191,8 +193,8 @@ export function visibleRows(
           posInSet: ++posInSet,
           title: displayTitle(note.title),
           untitled: !note.title.trim(),
-          ...(note.key ? { noteKey: note.key } : {}),
-          ...(note.key && conflictKeys?.has(note.key) ? { keyConflict: true } : {}),
+          ...(keys && note.key ? { noteKey: note.key } : {}),
+          ...(keys && note.key && conflictKeys?.has(note.key) ? { keyConflict: true } : {}),
           ...(note.base ? { base: true as const } : {}),
           ...(note.item ? { item: note.item } : {}),
         });
@@ -212,7 +214,7 @@ export function visibleRows(
         expanded: isOpen,
         hasChildren: folder.folders.length + folder.notes.length > 0,
         sortMode: folder.sortMode,
-        ...(folder.keyPrefix ? { keyPrefix: folder.keyPrefix } : {}),
+        ...(keys && folder.keyPrefix ? { keyPrefix: folder.keyPrefix } : {}),
       });
       if (isOpen) walk(folder.folders, folder.notes, folder.id, level + 1);
     }

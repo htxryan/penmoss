@@ -80,6 +80,7 @@ import { EmptyFolderRow, FolderTreeRow, NewFolderRow, NoteTreeRow, type RowPlace
 import { revealNotebooks, useOnRevealNote } from '../shell/reveal-notebooks';
 import { showToast, type ToastTone } from '../toasts/toasts';
 import { useSource, useSourcesState } from '../sources/hooks';
+import { randomNoteOf } from '../composer/random-note';
 import type { Source } from '../sources/registry';
 import {
   ancestors,
@@ -95,6 +96,7 @@ import {
   type Row,
 } from './model';
 import { displayTitle } from '@penmoss/core/titles';
+import { useFeatureOn } from '../plugins/features';
 
 type Draft =
   | { readonly mode: 'create'; readonly parentId: string | null }
@@ -165,9 +167,11 @@ export function FolderTree({
     return map;
   }, [noteList]);
   const conflictKeys = useMemo(() => new Set(keyConflicts.keys()), [keyConflicts]);
+  // Keys, their conflicts and the folder menu's key items while Note Keys is on here (PEN-389).
+  const keysOn = useFeatureOn('noteKeys');
   const rows = useMemo(
-    () => visibleRows(tree, expanded, conflictKeys),
-    [tree, expanded, conflictKeys],
+    () => visibleRows(tree, expanded, conflictKeys, keysOn),
+    [tree, expanded, conflictKeys, keysOn],
   );
   const current = currentFolder !== null && tree.byId.has(currentFolder) ? currentFolder : null;
 
@@ -1093,7 +1097,7 @@ export function FolderTree({
 
   return (
     <div className="folders">
-      {keyConflicts.size > 0 ? (
+      {keysOn && keyConflicts.size > 0 ? (
         <div className="tree-key-conflicts-bar" role="status" data-testid="tree-key-conflicts">
           <div className="tree-key-conflicts-head">
             <Icon name="warning" size={13} />
@@ -1264,14 +1268,22 @@ export function FolderTree({
                 setMenu(null);
                 setDescribing(tree.byId.get(id) ?? null);
               }}
-              onKeys={(id) => {
-                setMenu(null);
-                setConfiguringKeys(tree.byId.get(id) ?? null);
-              }}
-              onMigrateKeys={(id) => {
-                setMenu(null);
-                setMigratingKeys(tree.byId.get(id) ?? null);
-              }}
+              onKeys={
+                keysOn
+                  ? (id) => {
+                      setMenu(null);
+                      setConfiguringKeys(tree.byId.get(id) ?? null);
+                    }
+                  : undefined
+              }
+              onMigrateKeys={
+                keysOn
+                  ? (id) => {
+                      setMenu(null);
+                      setMigratingKeys(tree.byId.get(id) ?? null);
+                    }
+                  : undefined
+              }
               onNewNote={newNoteIn}
               onNewBase={newBaseIn}
               onNewItem={newItemIn}
@@ -1313,6 +1325,7 @@ export function FolderTree({
             onNewBase={() => newBaseIn(newMenu.folderId)}
             onNewItem={(pluginId, kind) => newItemIn(newMenu.folderId, pluginId, kind)}
             onNewFolder={() => newFolderIn(newMenu.folderId)}
+            folderId={newMenu.folderId}
           />
         </ContextMenu>
       ) : null}
@@ -1624,8 +1637,9 @@ function FolderMenuItems({
   ai: 'inherit' | 'on' | 'off';
   onAi: (id: string, value: 'inherit' | 'on' | 'off') => void;
   onDescribeAll: (id: string) => void;
-  onKeys: (id: string) => void;
-  onMigrateKeys: (id: string) => void;
+  /** Key Counter… and Migrate Keys… (absent while Note Keys is off, PEN-389). */
+  onKeys?: ((id: string) => void) | undefined;
+  onMigrateKeys?: ((id: string) => void) | undefined;
   onNewNote: (id: string) => void;
   /** A base filtered to the folder (PEN-27, B2). */
   onNewBase: (id: string) => void;
@@ -1648,6 +1662,7 @@ function FolderMenuItems({
   /** Closes the menu (Set Icon… opens the icon picker after it, PEN-371). */
   onClose: () => void;
 }) {
+  const source = useSource();
   return (
     <>
       {/* One New, its flyout every kind of thing the folder can hold (PEN-341). */}
@@ -1660,6 +1675,7 @@ function FolderMenuItems({
           onNewBase={() => onNewBase(id)}
           onNewItem={(pluginId, kind) => onNewItem(id, pluginId, kind)}
           onNewFolder={() => onNewFolder(id)}
+          folderId={id}
         />
       </SubMenu>
       {onTransfer ? (
@@ -1679,6 +1695,24 @@ function FolderMenuItems({
         onClick={() => onBookmark(id)}
       >
         {bookmarked ? 'Remove from Quick Access' : 'Add to Quick Access'}
+      </MenuItem>
+      {/* Open Random Note in the folder and its subfolders (PEN-373). */}
+      <MenuItem
+        icon="file"
+        data-testid="folder-menu-random"
+        data-event="tree.folder-menu.random-note"
+        onClick={() => {
+          const note = source ? randomNoteOf(source, { folderId: id }) : null;
+          if (note) navigate(notePath(note));
+          else
+            showToast({
+              text: 'No note in this folder yet.',
+              tone: 'error',
+              testId: 'random-none',
+            });
+        }}
+      >
+        Open Random Note
       </MenuItem>
       <div className="menu-sep" role="separator" />
       {/* AI Descriptions for the folder and the folders in it (PEN-161), and Describe Notes Now. */}
@@ -1712,23 +1746,27 @@ function FolderMenuItems({
       >
         Describe Notes Now…
       </MenuItem>
-      <div className="menu-sep" role="separator" />
-      <MenuItem
-        icon="hash"
-        data-testid="folder-menu-keys"
-        data-event="tree.folder-menu.keys"
-        onClick={() => onKeys(id)}
-      >
-        Key Counter…
-      </MenuItem>
-      <MenuItem
-        icon="hash"
-        data-testid="folder-menu-migrate-keys"
-        data-event="tree.folder-menu.migrate-keys"
-        onClick={() => onMigrateKeys(id)}
-      >
-        Migrate Keys from Titles…
-      </MenuItem>
+      {onKeys && onMigrateKeys ? (
+        <>
+          <div className="menu-sep" role="separator" />
+          <MenuItem
+            icon="hash"
+            data-testid="folder-menu-keys"
+            data-event="tree.folder-menu.keys"
+            onClick={() => onKeys(id)}
+          >
+            Key Counter…
+          </MenuItem>
+          <MenuItem
+            icon="hash"
+            data-testid="folder-menu-migrate-keys"
+            data-event="tree.folder-menu.migrate-keys"
+            onClick={() => onMigrateKeys(id)}
+          >
+            Migrate Keys from Titles…
+          </MenuItem>
+        </>
+      ) : null}
       <div className="menu-sep" role="separator" />
       {/* The menu's own icon size, on its items' column; the row's 14px one sat 2px short (A988). */}
       <MenuItem icon="pencil" data-event="tree.folder-menu.rename" onClick={() => onRename(id)}>

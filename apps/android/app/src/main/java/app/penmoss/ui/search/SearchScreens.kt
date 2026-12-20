@@ -692,7 +692,7 @@ internal fun SearchRoute(
         onOpenResult = { result -> if (here(result)) onOpen(result.id) else onOpenElsewhere(result.notebookId!!, result.id) },
         actsOn = here,
         dateOf = { if (it > 0) dates.label(it) else "" },
-        actions = searchActionsFor(query, actionsFirst, rememberBlockActions(graph, overNote)),
+        actions = searchActionsFor(query, actionsFirst, rememberBlockActions(graph, overNote), app.penmoss.ui.plugins.rememberCommandsOff(graph)),
         onAction = onAction,
         matchCase = matchCase,
         onMatchCase = { matchCase = it },
@@ -723,8 +723,10 @@ internal fun searchActionsFor(
     query: String,
     actionsFirst: Boolean,
     extra: List<SearchAction> = emptyList(),
+    /** The commands of features whose plugin is off (PEN-389), such as Edit Line Symbols. */
+    off: Set<String> = emptySet(),
 ): List<SearchAction> {
-    val all = SearchActions.ALL + extra
+    val all = SearchActions.ALL.filter { it.id !in off } + extra
     return when {
         query.isBlank() -> if (actionsFirst) all else emptyList()
         actionsFirst -> SearchActions.matching(query, all)

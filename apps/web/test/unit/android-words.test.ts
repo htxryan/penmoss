@@ -238,6 +238,28 @@ const WORDS: Readonly<Record<string, readonly string[]>> = {
     'What agents changed, in every notebook, with Undo',
     'Files an issue in htxryan/penmoss with your GitHub account',
   ],
+  // Templates (PEN-363): the template picker, a plugin's questions and New's Note from Template….
+  Templates: [
+    'No Templates folder yet.',
+    'Choose Templates Folder…',
+    'No templates yet: add a note to the Templates folder.',
+    'No template matches “{}”',
+    'Fill in Template',
+    'Note from Template…',
+  ],
+  // Note Composer and Open Random Note (PEN-373): Extract, Merge into Note and a random note.
+  'Note Composer': [
+    'Extract to New Note',
+    'Leave Behind',
+    'Merge “{}” into “{}”?',
+    'Put It At',
+    'End of Note',
+    'Start of Note',
+    'Merge into note…',
+    'Open Random Note',
+    'No other note to open.',
+    'No note in this folder yet.',
+  ],
 };
 
 function filesIn(dir: string, extensions: readonly string[]): string[] {

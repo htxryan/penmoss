@@ -5,6 +5,8 @@ import { CaptureWindow } from './capture/CaptureWindow';
 import { desktop, onExtension, onRelay } from './desktop/bridge';
 import { startTitleBar } from './desktop/mac-window';
 import { NoteDirectory } from './notes/directory';
+import { plugins } from './plugins/service';
+import { featureOnIn } from './plugins/features';
 import { openPeriodic } from './journal/journal';
 import type { Notes } from './notes/service';
 import { FirstRunGate } from './sources/FirstRun';
@@ -97,9 +99,12 @@ const noteWindow = bridge?.window === 'note' || isNoteWindowPath(appPath());
 const windows = storeSync(bridge);
 
 // Wikilinks (T16): the registry as links see it, offline included; each source has its own.
-const makeDirectory = (notes: Notes, workspace: Workspace) =>
+const makeDirectory = (notes: Notes, workspace: Workspace, notebookId: string) =>
   new NoteDirectory({
     notes,
+    // Bare keys link while Note Keys is on in this notebook (PEN-389).
+    keysOn: () => featureOnIn('noteKeys', notebookId),
+    subscribeKeys: plugins.subscribe,
     folderOf: (id) =>
       workspace.getState().snapshot.notes.find((entry) => entry.id === id)?.folderId ?? null,
     folderName: (id) =>
@@ -147,6 +152,7 @@ const sources = new Sources({
   git: bridge?.git ?? null,
   gitDeps: {
     directory: makeDirectory,
+    bareKeys: (notebookId) => featureOnIn('noteKeys', notebookId),
     // The window that holds a notebook's lock runs its engine (A822): never the capture window.
     canHost: bridge?.window !== 'capture',
     notices: !noteWindow,

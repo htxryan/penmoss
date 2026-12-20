@@ -36,6 +36,12 @@ export interface DirectoryOptions {
   readonly openWindow?: (noteId: string, heading: string | null) => void;
   /** Opens a day's journal note, made from the template if need be (PEN-367). */
   readonly openDay?: (date: string, where: OpenWhere) => void;
+  /**
+   * Whether a bare key such as PEN-12 links (the Note Keys plugin, PEN-389), and what tells of a
+   * change; absent: always. A typed `[[PEN-12]]` resolves by its key either way.
+   */
+  readonly keysOn?: () => boolean;
+  readonly subscribeKeys?: (listener: () => void) => () => void;
 }
 
 /** The app path of a note, at a heading when given. */
@@ -92,20 +98,23 @@ export class NoteDirectory implements LinkServices {
       (entry) => entry.id !== this.source && entry.kind !== 'base',
     );
     const trimmed = query.trim().toUpperCase();
+    // Keys find and label notes only while the Note Keys plugin is on (PEN-389).
+    const keys = this.options.keysOn?.() ?? true;
     const toCandidate = (entry: NoteListEntry, alias?: string): NoteCandidate => {
       const folder = this.options.folderOf(entry.id);
       const name = folder ? this.options.folderName(folder) : null;
       return {
         id: entry.id,
         title: displayTitle(entry.title),
-        ...(entry.key ? { key: entry.key } : {}),
+        ...(keys && entry.key ? { key: entry.key } : {}),
         ...(name ? { detail: name } : {}),
         ...(alias ? { alias } : {}),
       };
     };
-    const keyMatches = trimmed
-      ? others.filter((entry) => entry.key && entry.key.startsWith(trimmed)).slice(0, limit)
-      : [];
+    const keyMatches =
+      trimmed && keys
+        ? others.filter((entry) => entry.key && entry.key.startsWith(trimmed)).slice(0, limit)
+        : [];
     const seen = new Set(keyMatches.map((entry) => entry.id));
     // A note's other names (PEN-365): a typed alias offers its note, showing the alias.
     const aliasMatches: { entry: NoteListEntry; alias: string }[] = [];
@@ -122,7 +131,7 @@ export class NoteDirectory implements LinkServices {
       others.filter((entry) => !seen.has(entry.id)),
       query,
       (entry) =>
-        entry.key ? `${entry.key} ${displayTitle(entry.title)}` : displayTitle(entry.title),
+        keys && entry.key ? `${entry.key} ${displayTitle(entry.title)}` : displayTitle(entry.title),
       Math.max(0, limit - keyMatches.length - aliasMatches.length),
     );
     return [
@@ -152,6 +161,7 @@ export class NoteDirectory implements LinkServices {
   }
 
   hasKeys(): boolean {
+    if (this.options.keysOn && !this.options.keysOn()) return false;
     this.list();
     return this.byKey.size > 0;
   }
@@ -159,6 +169,7 @@ export class NoteDirectory implements LinkServices {
   resolveKey(key: string): KeyMatch | null {
     const parsed = parseNoteKey(key);
     if (!parsed) return null;
+    if (this.options.keysOn && !this.options.keysOn()) return null;
     this.list();
     const matches = this.byKey.get(parsed.key);
     if (!matches || matches.length === 0) return null;
@@ -252,7 +263,13 @@ export class NoteDirectory implements LinkServices {
   }
 
   subscribe(listener: () => void): () => void {
-    return this.options.notes.subscribe(listener);
+    const offNotes = this.options.notes.subscribe(listener);
+    const offKeys = this.options.subscribeKeys?.(listener);
+    if (!offKeys) return offNotes;
+    return () => {
+      offNotes();
+      offKeys();
+    };
   }
 
   /** The note list by id, rebuilt only when the list changed. */

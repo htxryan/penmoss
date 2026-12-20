@@ -24,6 +24,7 @@ import {
   type NativeClipboardPayload,
 } from '@penmoss/editor';
 import { noteSourceMarkdown } from '@penmoss/model/note-fields';
+import { PageComposer } from './host-composer';
 import { PageFind } from './host-find';
 import type { LinkResolver } from '@penmoss/core';
 import type { Editor } from '@tiptap/core';
@@ -63,6 +64,21 @@ export abstract class HostEditing extends HostServices {
     () => this.elements.root.querySelector<HTMLElement>('.note-source pre'),
     (message) => this.post(message),
   );
+
+  /** Templates and Note Composer in the open note (PEN-363, PEN-373). */
+  protected readonly composer = new PageComposer({
+    current: () => this.current,
+    editable: (noteId) => this.editableEditor(noteId),
+    post: (message) => this.post(message),
+    notice: (noteId, message) => this.notice(noteId, message),
+    links: () => this.linkResolver(),
+    notes: () => this.notes,
+    templatePlugins: () => this.editorPlugins.templatePlugins(),
+    timeZone: () => this.editorPlugins.timeZone(),
+    now: () => this.now(),
+    createNote: (from, title) => this.createNote(from, title),
+    known: (entry) => this.setDirectory([entry, ...this.notes]),
+  });
 
   protected editableEditor(noteId: string): Editor | null {
     const editor = this.current?.noteId === noteId ? this.current.collab?.editor : null;

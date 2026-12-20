@@ -24,6 +24,10 @@ data class RootActions(
     val newBase: () -> Unit = {},
     /** New Page… (PEN-297): a page at the top level, opened, as the Mac's `page.new`. */
     val newPage: () -> Unit = {},
+    /** New Note from Template… (PEN-363): the template picker, then the note at the top level. */
+    val newFromTemplate: () -> Unit = {},
+    /** Open Random Note (PEN-373): a note of the notebook, never the one in front. */
+    val randomNote: () -> Unit = {},
     val sort: (mode: String) -> Unit,
     val capture: () -> Unit,
     val toggleDark: () -> Unit,
@@ -45,6 +49,9 @@ object CommandRoutes {
     const val DISPLAY = "settings/display"
     const val NOTE = "settings/note"
     const val SYMBOLS = "settings/symbols"
+
+    /** Settings → Templates (PEN-363): the notebook's Templates folder. */
+    const val TEMPLATES = "settings/templates"
 
     /** Settings → Git notebooks (T50 G7, A856). */
     const val GIT_NOTEBOOKS = "settings/git"
@@ -111,6 +118,10 @@ fun RootCommands(actions: RootActions, inbox: DeepLinkInbox) {
     RegisterCommand("app.graph") { actions.graph() }
     RegisterCommand("app.tags") { actions.open(CommandRoutes.TAGS) }
     RegisterCommand("app.properties") { actions.open(CommandRoutes.PROPERTIES) }
+    // Templates (PEN-363) and Open Random Note (PEN-373).
+    RegisterCommand("app.templates") { actions.open(CommandRoutes.TEMPLATES) }
+    RegisterCommand("note.newFromTemplate") { actions.newFromTemplate() }
+    RegisterCommand("note.random") { actions.randomNote() }
 
     val launched by inbox.action.collectAsStateWithLifecycle()
     LaunchedEffect(launched) {
@@ -136,8 +147,11 @@ fun FolderCommands(
     sort: (String) -> Unit,
     newBase: () -> Unit = {},
     newPage: () -> Unit = {},
+    /** New Note from Template… (PEN-363): the note goes in this folder. */
+    newFromTemplate: (() -> Unit)? = null,
 ) {
     RegisterCommand("note.new") { newNote() }
+    if (newFromTemplate != null) RegisterCommand("note.newFromTemplate") { newFromTemplate() }
     RegisterCommand("folder.new") { newFolder() }
     RegisterCommand("base.new") { newBase() }
     RegisterCommand("page.new") { newPage() }

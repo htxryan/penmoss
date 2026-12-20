@@ -305,8 +305,17 @@ class MainActivity : ComponentActivity() {
         if (present.isEmpty()) return
         val step = withContext(Dispatchers.IO) {
             val context = this@MainActivity
+            // Without the Homepage plugin in the Primary Notebook, the last session (PEN-389); the
+            // choice is kept for when it's on again.
+            val journal = graph.git.journal()
+            val homepageOn = journal != null && runCatching {
+                app.penmoss.engine.settings.PluginFeatures.on(
+                    graph.git.graph(journal).store.settings.pluginStatesNow(),
+                    app.penmoss.engine.settings.PluginFeatures.HOMEPAGE,
+                )
+            }.getOrDefault(false)
             launchStep(
-                LaunchPrefs.choice(context),
+                if (homepageOn) LaunchPrefs.choice(context) else app.penmoss.git.OnLaunch.RESTORE,
                 present,
                 graph.git.journal(),
                 LaunchPrefs.homepage(context),

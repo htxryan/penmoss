@@ -48,7 +48,7 @@ import { Icon } from '@penmoss/ui/icons';
 import type * as Y from '@y/y';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useCommand, useCommands } from '../commands/hooks';
+import { useCommand, useCommandShown, useCommands } from '../commands/hooks';
 import { EditOptionsDialog } from '../notes/EditOptions';
 import { COPIED_AGENT_REFERENCE, useCopyAgentReference } from '../notes/agent-reference';
 import { useNoteList, useNotes } from '../notes/hooks';
@@ -348,6 +348,8 @@ function BasePage({
 
   const commands = useCommands();
   const runCommand = (command: string) => commands.run(command);
+  // Set as Homepage while the Homepage plugin is on (PEN-389).
+  const homepageShown = useCommandShown('note.setHomepage');
   const stripEnd = useStripEnd();
   const phone = useNarrowWindow();
   const pinned = quickAccess.ids.includes(id);
@@ -408,13 +410,15 @@ function BasePage({
         >
           {pinned ? 'Unpin from Quick Access' : 'Pin to Quick Access'}
         </MenuItem>
-        <MenuItem
-          icon="home"
-          data-command="note.setHomepage"
-          onClick={() => runCommand('note.setHomepage')}
-        >
-          Set as Homepage
-        </MenuItem>
+        {homepageShown ? (
+          <MenuItem
+            icon="home"
+            data-command="note.setHomepage"
+            onClick={() => runCommand('note.setHomepage')}
+          >
+            Set as Homepage
+          </MenuItem>
+        ) : null}
         <MenuItem
           icon="windowNew"
           data-command="note.openInNewWindow"

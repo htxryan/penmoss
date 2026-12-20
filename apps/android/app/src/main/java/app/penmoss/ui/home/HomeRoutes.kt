@@ -90,10 +90,12 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
         // The drawer's Notebooks (A1604): every notebook on this phone, with its badge.
         val notebookViews by graph.device.git.list.collectAsStateWithLifecycle()
         val badges by graph.device.git.badges.collectAsStateWithLifecycle(emptyMap())
-        // A dad joke for Home's heading (PEN-10): dealt each time Home shows, whether or not the
-        // setting shows it, as the Mac deals one each time its empty window shows (A1598).
+        // A dad joke for Home's heading (PEN-10): dealt each time Home shows while the Dad Jokes
+        // plugin is on in the Primary Notebook (PEN-389), as the Mac deals one each time its
+        // empty window shows (A1598); none is used up while it's off.
         val context = androidx.compose.ui.platform.LocalContext.current
-        val joke = remember { JokeDeck(HomeJokes.store(context)).draw(DadJokes.ALL) }
+        val jokes = app.penmoss.ui.plugins.rememberFeatureOn(graph, app.penmoss.engine.settings.PluginFeatures.DAD_JOKES)
+        val joke = remember(jokes) { if (jokes) JokeDeck(HomeJokes.store(context)).draw(DadJokes.ALL) else "" }
         val keyConflictNotes by remember {
             graph.database.notes().observeConflictingNotes().map { rows ->
                 Items.notes(rows, System.currentTimeMillis())
@@ -129,7 +131,7 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
                 reordering = root.homeReordering,
                 shortcuts = HomeShortcuts.of(settingsNow.settings),
                 stopped = sync.stopped,
-                joke = joke.takeIf { DadJokes.on(settingsNow.settings) && it.isNotEmpty() },
+                joke = joke.takeIf { it.isNotEmpty() },
                 keyConflictNotes = keyConflictNotes,
             ),
             HomeActions(
@@ -180,6 +182,7 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
                 // Folders at the top level (T40 P4, NT2–NT7).
                 onNewFolder = { root.folderNaming = FolderNaming.Create(null) },
                 onNewBase = { root.newBase(null) },
+                onNewFromTemplate = { root.templatePick = app.penmoss.ui.TemplatePick(null) },
                 newItems = root.creatable,
                 onNewItem = { root.newItem(null, it) },
                 onSort = { root.sortFolder(null, it) },

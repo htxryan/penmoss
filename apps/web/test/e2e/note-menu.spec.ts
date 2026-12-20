@@ -59,6 +59,9 @@ test('the note’s actions are in one ⋯ menu; Full width and Copy Agent Refere
     'Set as Homepage',
     'Open in New Window',
     'Move to Folder…',
+    'Insert Template…',
+    'Extract to New Note…',
+    'Merge into Note…',
     'Move to Trash',
   ]);
   // Add a Tag (the Metadata tab has it) and Send Feedback (the sidebar has it) left the menu.

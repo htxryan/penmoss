@@ -15,6 +15,7 @@ import { Kbd } from './Kbd';
 import { useTrackedDialog } from '../analytics/dialog';
 import { recordCommand } from '../analytics/track';
 import { openFrames } from '../plugins/frame/open-frames';
+import { KeyChip } from '../notes/KeyChip';
 
 /**
  * The palette (⌘K), Quick Open (⌘P), New Tab's picker (⌘T, A1594): notes, New Note first; or
@@ -362,9 +363,7 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
                   />
                 </span>
                 <span className="ot">
-                  {item.kind === 'note' && item.note.key ? (
-                    <span className="pm-key-chip">{item.note.key}</span>
-                  ) : null}
+                  {item.kind === 'note' && item.note.key ? <KeyChip text={item.note.key} /> : null}
                   {highlightRuns(title, item.match.indices).map((run, i) =>
                     run.match ? <b key={i}>{run.text}</b> : <span key={i}>{run.text}</span>,
                   )}

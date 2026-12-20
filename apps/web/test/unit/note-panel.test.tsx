@@ -103,7 +103,7 @@ describe('the note’s panel as vertical tabs (T51, A936; T53 item 9)', () => {
     const tabs = [...tablist.querySelectorAll<HTMLElement>('[role="tab"]')];
     expect(tabs.map((tab) => tab.getAttribute('aria-label'))).toEqual([
       'Metadata',
-      'Backlinks',
+      'Links',
       'Footnotes',
       'Comments',
       'History',
@@ -260,6 +260,9 @@ describe('the note’s ⋯ menu (T51, A937)', () => {
         'Set as Homepage',
         'Open in New Window',
         'Move to Folder…',
+        'Insert Template…',
+        'Extract to New Note…',
+        'Merge into Note…',
         'Move to Trash',
       ],
     ]);

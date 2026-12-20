@@ -43,6 +43,7 @@ import {
 import { useTrackedDialog } from '../analytics/dialog';
 import { useTypedLength } from '../analytics/typed';
 import { counted, listDate } from '@penmoss/core/words';
+import { KeyChip } from '../notes/KeyChip';
 
 /** This device's words answer each keystroke at once (A111); Enter answers without waiting. */
 const TYPING_MS = 60;
@@ -570,7 +571,7 @@ export function SearchOverlay({
             onClick={(event) => choose(hit, tabIntentOf(event))}
           >
             <span className="search-hit-title">
-              {hit.key ? <span className="pm-key-chip">{hit.key}</span> : null}
+              {hit.key ? <KeyChip text={hit.key} /> : null}
               {hit.titleHighlighted ? (
                 <Marked text={hit.titleHighlighted} />
               ) : (

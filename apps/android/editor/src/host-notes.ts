@@ -8,6 +8,7 @@ import { capNoteText, MAX_NOTE_HEADINGS_BYTES } from '@penmoss/core/note-text';
 import { noteHeadings } from '@penmoss/core/search';
 import { findHeading } from '@penmoss/core/line-symbols';
 import {
+  EXTRACT_EVENT,
   attachNoteUsage,
   createCollabEditor,
   footnoteIndexOf,
@@ -251,6 +252,7 @@ export abstract class HostNotes extends HostEditing {
     this.pluginBlocks.finish('cancel');
     const open = this.current;
     this.finder.close();
+    this.composer.close();
     this.current = null;
     // A selection or a delete belongs to the note as it was shown (re-review).
     this.captured = null;
@@ -462,6 +464,10 @@ export abstract class HostNotes extends HostEditing {
           symbolShortcut: symbolShortcutOf((id) => this.keys.keysOf(id)),
           // Comment threads (T48): their highlights, and the editor's Comment command.
           comments: true,
+          // Templates and Note Composer (PEN-363, PEN-373): the + sheet's Template… opens the
+          // app's picker; Extract to New Note asks the app for its dialog.
+          pickTemplate: () => this.post({ v: BRIDGE_VERSION, type: 'pickTemplate', noteId }),
+          extract: true,
           // Copy as Markdown of a whole note carries its frontmatter, as on the web (T15).
           clipboard: {
             note: () => noteFields(noteId, replica),
@@ -479,6 +485,10 @@ export abstract class HostNotes extends HostEditing {
       editor.setEditable(message.editable);
       cleanups.push(this.prepareForTyping(open, editor));
       cleanups.push(this.countWords(open, editor));
+      // The selection toolbar's Extract to New Note (PEN-373): the app opens its dialog.
+      const extract = () => this.composer.handle({ v: BRIDGE_VERSION, type: 'extract', noteId });
+      editor.view.dom.addEventListener(EXTRACT_EVENT, extract);
+      cleanups.push(() => editor.view.dom.removeEventListener(EXTRACT_EVENT, extract));
       // A body selection kept for the selection menu follows edits made meanwhile (B2).
       const follow = ({
         transaction,

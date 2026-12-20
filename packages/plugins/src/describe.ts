@@ -2,11 +2,19 @@
  * The words Settings → Plugins and Turn On… say about a plugin (PEN-296), one source for the
  * Mac and Android (Android's screens read `describeRegistry` from the engine page).
  */
+import { PLUGIN_FEATURES } from '@penmoss/core/plugin-features';
 import { networkWords, permissionWords } from './state';
-import type { BaseViewManifest, Permission, SettingManifest } from './manifest';
+import type {
+  BaseViewManifest,
+  CodeBlockManifest,
+  NoteFieldManifest,
+  Permission,
+  SettingManifest,
+} from './manifest';
 import { blockTypes, DRAWING_ITEM } from './blocks';
 import { originVersion, type PluginOrigin } from './origin';
 import type { PluginRegistry, RegisteredPlugin } from './registry';
+import { appWide, notOnAndroid } from '@penmoss/core/plugin-features';
 
 /** What a plugin adds, in a few words: “Page items, 1 command”. */
 export function pluginAdds(plugin: RegisteredPlugin): string {
@@ -23,6 +31,11 @@ export function pluginAdds(plugin: RegisteredPlugin): string {
   if (m.actions.length) parts.push(count(m.actions.length, 'editor action', 'editor actions'));
   if (m.decorations)
     parts.push(`icons on ${listWords(m.decorations.icons.on.map((target) => `${target}s`))}`);
+  // PEN-363: a plugin that fills templates (`templates.fill`, the point's one job).
+  if (m.templates) parts.push('template fields');
+  for (const block of m.codeBlocks) parts.push(`${block.title}s`);
+  for (const field of m.noteFields) parts.push(`${field.title} in a note’s facts`);
+  for (const feature of m.features) parts.push(PLUGIN_FEATURES[feature].title);
   const text = parts.join(', ');
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
@@ -147,6 +160,32 @@ export function pluginAddRows(plugin: RegisteredPlugin): TurnOnRow[] {
           },
         ]
       : []),
+    ...(m.templates
+      ? [
+          {
+            icon: 'file',
+            name: 'Templates',
+            detail: m.templates.fill
+              ? 'Fills in templates as you use them'
+              : 'Picks the template for a new note in a folder',
+          },
+        ]
+      : []),
+    ...m.codeBlocks.map((block) => ({
+      icon: 'picture',
+      name: block.title,
+      detail: `In a note, in place of a ${block.language} code block`,
+    })),
+    ...m.noteFields.map((field) => ({
+      icon: 'hash',
+      name: field.title,
+      detail: 'With a note’s word count, in its facts',
+    })),
+    ...m.features.map((feature) => ({
+      icon: 'star',
+      name: PLUGIN_FEATURES[feature].title,
+      detail: PLUGIN_FEATURES[feature].detail,
+    })),
   ];
 }
 
@@ -256,6 +295,16 @@ interface PluginSummary {
   readonly inserts: readonly { readonly title: string; readonly item: string }[];
   /** Its layouts for bases (PEN-376): what New View offers, and View Settings' rows. */
   readonly layouts: readonly BaseViewManifest[];
+  /** PEN-389: the code blocks it draws, the note facts it works out and the app's features it turns on. */
+  readonly codeBlocks: readonly CodeBlockManifest[];
+  readonly noteFields: readonly NoteFieldManifest[];
+  readonly features: readonly string[];
+  /**
+   * Whether its features are all the whole app's (Settings → Plugins lists it under the Primary
+   * Notebook only), and whether Android has none of them (Android doesn't list it).
+   */
+  readonly appWide: boolean;
+  readonly notOnAndroid: boolean;
 }
 
 export interface RegistrySummary {
@@ -304,6 +353,11 @@ export function describeRegistry(registry: PluginRegistry): RegistrySummary {
         .filter((type) => type.plugin.id === plugin.id && type.item !== DRAWING_ITEM)
         .map((type) => ({ title: `Insert: ${type.insert.title}`, item: type.item })),
       layouts: plugin.manifest.baseViews,
+      codeBlocks: plugin.manifest.codeBlocks,
+      noteFields: plugin.manifest.noteFields,
+      features: plugin.manifest.features,
+      appWide: appWide(plugin.manifest.features),
+      notOnAndroid: notOnAndroid(plugin.manifest.features),
     })),
     broken: registry.broken.map((broken) => ({
       folder: broken.folder,

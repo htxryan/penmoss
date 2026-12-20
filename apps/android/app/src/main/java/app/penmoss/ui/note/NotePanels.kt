@@ -51,11 +51,15 @@ import kotlinx.coroutines.launch
 internal fun NotePanelHost(note: NoteScreenState, tab: PanelTab, openComments: Int, onOpenNote: (String) -> Unit, onLocalGraph: () -> Unit) {
     val graph = note.graph
     val noteId = note.noteId
+    // Footnotes while its plugin is on in this notebook (PEN-389); a remembered Footnotes tab
+    // shows Metadata meanwhile.
+    val footnotesOn = app.penmoss.ui.plugins.rememberFeatureOn(graph, app.penmoss.engine.settings.PluginFeatures.FOOTNOTES_TAB)
     NotePanel(
-        tab = tab,
+        tab = if (tab == PanelTab.FOOTNOTES && !footnotesOn) PanelTab.METADATA else tab,
         onTab = note::openPanel,
         onClose = note::closePanel,
         openComments = openComments,
+        hidden = if (footnotesOn) emptySet() else setOf(PanelTab.FOOTNOTES),
     ) { shown ->
         when (shown) {
             PanelTab.METADATA -> NoteInfoTab(note, onOpenNote)
@@ -104,7 +108,7 @@ internal fun NotePanelHost(note: NoteScreenState, tab: PanelTab, openComments: I
     }
 }
 
-/** The panel's Backlinks tab (PEN-311 item 14; LK5, LK6): linked, then unlinked, mentions. */
+/** The panel's Links tab (PEN-311 item 14, PEN-373; LK5, LK6): its backlinks, then its Outgoing Links. */
 @Composable
 internal fun NoteBacklinksTab(note: NoteScreenState, onOpenNote: (String) -> Unit) {
     val backlinksUi by note.backlinks.ui.collectAsStateWithLifecycle()
@@ -112,6 +116,9 @@ internal fun NoteBacklinksTab(note: NoteScreenState, onOpenNote: (String) -> Uni
     val titles = remember(directory) { directory.associate { it.id to it.title.ifBlank { Items.UNTITLED } } }
     // Read again each time the tab shows, with the title as the phone has it (LK6).
     LaunchedEffect(Unit) { note.backlinks.load(note.editor.title) }
+    // The page sends Outgoing Links once the note shows, and again as it changes (PEN-373).
+    val outgoing by note.composer.outgoing.collectAsStateWithLifecycle()
+    LaunchedEffect(note.ready) { if (note.ready) note.composer.askOutgoing() }
     androidx.compose.foundation.lazy.LazyColumn(
         Modifier.fillMaxWidth().navigationBarsPadding().testTag("backlinksList"),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -120,6 +127,20 @@ internal fun NoteBacklinksTab(note: NoteScreenState, onOpenNote: (String) -> Uni
             note.closePanel()
             onOpenNote(id)
         }, System.currentTimeMillis())
+        // Outgoing Links (PEN-373): what this note links to, and the notes it names unlinked.
+        outgoingItems(
+            outgoing,
+            editable = note.editable,
+            onOpen = { id ->
+                note.closePanel()
+                onOpenNote(id)
+            },
+            onCreate = { title ->
+                note.closePanel()
+                note.composer.createLinked(title)
+            },
+            onLink = note.composer::linkMention,
+        )
     }
 }
 
@@ -256,7 +277,9 @@ internal fun NoteInfoTab(note: NoteScreenState, onOpenNote: (String) -> Unit) {
         aiEffective = runCatching { graph.api.aiNote(noteId) }.getOrNull()
     }
     val noteRow by remember(noteId) { graph.database.notes().observe(noteId) }.collectAsStateWithLifecycle(null)
-    val noteKey = noteRow?.noteKey
+    // Info's Key row only while the Note Keys plugin is on (PEN-389).
+    val keysOn = app.penmoss.ui.common.LocalNoteKeys.current
+    val noteKey = noteRow?.noteKey?.takeIf { keysOn }
     val conflictingKeys by remember { graph.database.notes().observeConflictingKeys() }.collectAsStateWithLifecycle(emptyList())
     var editingKey by remember(noteId) { mutableStateOf(false) }
     var keyBusy by remember(noteId) { mutableStateOf(false) }
@@ -286,7 +309,7 @@ internal fun NoteInfoTab(note: NoteScreenState, onOpenNote: (String) -> Unit) {
         kind = infoKind(info),
         noteKey = noteKey,
         keyConflict = noteKey != null && noteKey in conflictingKeys,
-        onEditKey = if (note.ready && !note.editor.readOnly) ({ editingKey = true }) else null,
+        onEditKey = if (keysOn && note.ready && !note.editor.readOnly) ({ editingKey = true }) else null,
         tags = tags,
         inline = remember(allTags, tags) { inlineTags(allTags, tags) },
         canTag = note.ready,

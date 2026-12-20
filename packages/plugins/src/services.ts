@@ -6,9 +6,12 @@
  * Nothing here trusts a plugin: every answer is checked for shape and size before the app uses
  * it, and a wrong one is dropped, never half-used.
  */
+import type { PluginFeature } from '@penmoss/core/plugin-features';
 import type {
   ActionManifest,
+  CodeBlockManifest,
   DecorationTarget,
+  NoteFieldManifest,
   Manifest,
   SettingManifest,
   SuggesterManifest,
@@ -243,6 +246,87 @@ export function iconTargets(
   for (const plugin of on)
     for (const target of plugin.manifest.decorations?.icons.on ?? []) targets.add(target);
   return targets;
+}
+
+// ---------------------------------------------------------------------------
+// PEN-389: the app's features a plugin turns on, the code blocks it draws and the note facts it
+// works out.
+
+/** The app's features the plugins that are on turn on: none while no such plugin is on. */
+export function featuresOn(
+  on: readonly { readonly manifest: Pick<Manifest, 'features'> }[],
+): ReadonlySet<PluginFeature> {
+  const features = new Set<PluginFeature>();
+  for (const plugin of on) for (const feature of plugin.manifest.features) features.add(feature);
+  return features;
+}
+
+/** The code blocks the plugins on draw, by language: the first plugin to claim one wins. */
+export function codeBlockPlugins<Plugin extends ServicePlugin>(
+  on: readonly Plugin[],
+): ReadonlyMap<string, { readonly plugin: Plugin; readonly block: CodeBlockManifest }> {
+  const out = new Map<string, { plugin: Plugin; block: CodeBlockManifest }>();
+  for (const plugin of on) {
+    if (!plugin.manifest.service) continue;
+    for (const block of plugin.manifest.codeBlocks)
+      if (!out.has(block.language)) out.set(block.language, { plugin, block });
+  }
+  return out;
+}
+
+/** What a code block's plugin is asked to draw (`codeblock:render`). */
+export interface CodeBlockRequest {
+  readonly language: string;
+  readonly source: string;
+  /** The theme's colours by token name (`bg`, `fg`, `accent`…), so the picture matches. */
+  readonly colours: Readonly<Record<string, string>>;
+  readonly dark: boolean;
+  readonly settings: Readonly<Record<string, string | boolean>>;
+}
+
+/** The most a code block's picture may weigh. */
+export const MAX_CODE_BLOCK_SVG = 2_000_000;
+
+/**
+ * A code block's answer, checked: `{ svg }`, an SVG document under 2 MB, or `{ error }`, a line
+ * that says what's wrong with the block's text. Anything else is null, so nothing is drawn.
+ */
+export function checkCodeBlockAnswer(
+  answer: unknown,
+): { readonly svg: string } | { readonly error: string } | null {
+  if (!answer || typeof answer !== 'object') return null;
+  const { svg, error } = answer as Record<string, unknown>;
+  if (typeof error === 'string' && error.trim()) return { error: error.trim().slice(0, 300) };
+  if (typeof svg !== 'string' || svg.length > MAX_CODE_BLOCK_SVG) return null;
+  if (!/^\s*(?:<\?xml[^>]*>\s*)?<svg[\s>]/i.test(svg)) return null;
+  return { svg };
+}
+
+/** The note facts the plugins on work out, each with its plugin, in the plugins' order. */
+export function noteFieldPlugins<Plugin extends ServicePlugin>(
+  on: readonly Plugin[],
+): { readonly plugin: Plugin; readonly field: NoteFieldManifest; readonly key: string }[] {
+  return on.flatMap((plugin) =>
+    plugin.manifest.service
+      ? plugin.manifest.noteFields.map((field) => ({
+          plugin,
+          field,
+          key: noteFieldKey(plugin.manifest.id, field.id),
+        }))
+      : [],
+  );
+}
+
+/** A plugin's note fact as the note's fields name it, `plugin:app.penmoss.token-count/tokens`. */
+export const noteFieldKey = (pluginId: string, fieldId: string) => `plugin:${pluginId}/${fieldId}`;
+
+/** A note fact's answer, checked: `{ text }` of one short line, or null. */
+export function checkNoteFieldAnswer(answer: unknown): string | null {
+  if (!answer || typeof answer !== 'object') return null;
+  const { text } = answer as Record<string, unknown>;
+  if (typeof text !== 'string') return null;
+  const line = text.trim();
+  return line && line.length <= 60 && !/[\n\r]/.test(line) ? line : null;
 }
 
 // ---------------------------------------------------------------------------

@@ -762,7 +762,7 @@
   display: none;
 }
 
-/* An invalid diagram always shows its source, with Mermaid's message. */
+/* An invalid diagram always shows its source, with its plugin's message. */
 .pm-code-block[data-diagram='error'] pre {
   display: block;
 }
@@ -788,10 +788,10 @@
   cursor: pointer;
 }
 
-.pm-diagram-output svg {
+.pm-diagram-picture {
+  display: block;
   max-width: 100%;
   height: auto;
-  font-style: normal;
 }
 
 .pm-diagram-error {
@@ -952,6 +952,7 @@
 .pm-toolbar[data-mode='link'] .pm-toolbar-turn,
 .pm-toolbar[data-mode='link'] .pm-toolbar-copy,
 .pm-toolbar[data-mode='link'] .pm-toolbar-comment,
+.pm-toolbar[data-mode='link'] .pm-toolbar-extract,
 .pm-toolbar[data-mode='link'] .pm-toolbar-separator {
   display: none;
 }

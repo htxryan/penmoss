@@ -196,6 +196,15 @@ fun HomeScreen(ui: HomeUi, actions: HomeActions) {
                                     },
                                     modifier = Modifier.testTag("homeNewBase"),
                                 )
+                                // New Note from Template… (PEN-363), at the top level, as the Mac's New menu.
+                                DropdownMenuItem(
+                                    text = { Text("New Note from Template…") },
+                                    onClick = trackedClick("tree.new-from-template") {
+                                        more = false
+                                        actions.onNewFromTemplate()
+                                    },
+                                    modifier = Modifier.testTag("homeNewFromTemplate"),
+                                )
                                 // New <Kind>… (PEN-296): New Page…, and another maker's kinds.
                                 for (kind in actions.newItems) {
                                     val pages = kind.kind == PAGES_KIND
@@ -313,7 +322,7 @@ fun HomeScreen(ui: HomeUi, actions: HomeActions) {
                             item(key = "joke", contentType = "joke") { HomeJoke(joke) }
                         }
                         item(key = "actions", contentType = "actions") {
-                            if (ui.keyConflictNotes.isNotEmpty()) {
+                            if (ui.keyConflictNotes.isNotEmpty() && app.penmoss.ui.common.LocalNoteKeys.current) {
                                 val distinctKeys = ui.keyConflictNotes.mapNotNull { it.key }.distinct().size
                                 Column(
                                     Modifier

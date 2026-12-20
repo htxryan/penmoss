@@ -5,7 +5,6 @@ import { CellSelection } from '@tiptap/pm/tables';
 import { TextSelection } from '@tiptap/pm/state';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadCodec, looksLikeMarkdown, escapeCurrency } from '../src/clipboard/markdown';
-import { loadMermaid } from '../src/extensions/mermaid';
 import { safeHref, sanitizeClipboardHTML } from '../src/clipboard/sanitize';
 import { pastePlainText, vscodeLanguage } from '../src/clipboard/paste';
 import { CLIPBOARD_COMMANDS } from '../src/clipboard';
@@ -20,10 +19,10 @@ const PATH = `attachments/${HASH}.png`;
 const PNG_BASE64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABpfZFQAAAAABJRU5ErkJggg==';
 
-// The copying tests' note has a mermaid block, whose diagram loads Mermaid (a large lazy
-// import) in the background; loading it here keeps that time out of whichever test runs next (#323).
+// The markdown codec is a lazy import; loading it here keeps that time out of whichever test
+// runs next (#323).
 beforeAll(async () => {
-  await Promise.all([loadCodec(), loadMermaid()]);
+  await loadCodec();
 }, 60_000);
 
 /** An editor holding `markdown` (parsed by the core codec, as a note loads). */

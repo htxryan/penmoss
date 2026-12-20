@@ -7,6 +7,12 @@
  * can't restyle the app (D14): a kind's icon is one of the app's icons, by name.
  */
 import { ICON_TARGETS, type IconTarget } from '@penmoss/core/item-icons';
+import {
+  FEATURE_PLUGIN_PREFIX,
+  PLUGIN_FEATURE_NAMES,
+  isPluginFeature,
+  type PluginFeature,
+} from '@penmoss/core/plugin-features';
 import { titleCaseProblem } from '@penmoss/core/title-case';
 import { KIND_ID, PLUGIN_ID, validItemExt, validItemPath } from '@penmoss/model/item';
 import { validNetworkHost } from '@penmoss/plugin-runner/hosts';
@@ -200,6 +206,29 @@ export interface ActionManifest {
   readonly key?: string;
 }
 
+/**
+ * A code block a plugin draws (API 2, PEN-389): a fenced block of `language` shows the picture
+ * the plugin's service answers (`codeblock:render`) in place of its text, with Edit and Preview,
+ * while the plugin is on. Off, it's an ordinary code block.
+ */
+export interface CodeBlockManifest {
+  /** The fence's language, `mermaid`. */
+  readonly language: string;
+  /** Its name in the code block's language list, `Mermaid Diagram`. */
+  readonly title: string;
+  /** The slash menu's item that inserts one. */
+  readonly insert?: { readonly title: string; readonly keywords?: readonly string[] };
+}
+/**
+ * A fact about a note a plugin works out (API 2, PEN-389): its service answers `field:<id>` with
+ * the note's text, and the app shows the answer with the note's own facts (Metadata, Under the
+ * Title, In the Status Bar, Android's Info).
+ */
+export interface NoteFieldManifest {
+  readonly id: string;
+  /** Its label, `Token Count`. */
+  readonly title: string;
+}
 /** A plugin's setting (API 2), shown under it in Settings → Plugins, kept per device. */
 export type SettingManifest =
   | {
@@ -217,6 +246,15 @@ export type SettingManifest =
       readonly type: 'toggle';
       readonly default: boolean;
     };
+
+/**
+ * Templates (API 2, PEN-363): the plugin's service fills a template after core has
+ * (`template:fill`, given the markdown and answering with it, or with questions to ask first).
+ * A folder's template is core's (Settings → Templates), not a plugin's.
+ */
+interface TemplatesManifest {
+  readonly fill: boolean;
+}
 
 /**
  * Decorations (API 2): the app offers Set Icon… and Remove Icon on these, keeps the choice in
@@ -287,8 +325,16 @@ export interface Manifest {
   readonly actions: readonly ActionManifest[];
   readonly settings: readonly SettingManifest[];
   readonly decorations?: DecorationsManifest;
+  /** What it does with templates (PEN-363); absent is nothing. */
+  readonly templates?: TemplatesManifest;
   /** Layouts for bases (PEN-376); absent in a manifest is none. */
   readonly baseViews: readonly BaseViewManifest[];
+  /** Fenced code blocks it draws (PEN-389). */
+  readonly codeBlocks: readonly CodeBlockManifest[];
+  /** Facts about a note it works out (PEN-389). */
+  readonly noteFields: readonly NoteFieldManifest[];
+  /** The app's features it turns on, `@penmoss/core/plugin-features` (PEN-389): Penmoss's own only. */
+  readonly features: readonly PluginFeature[];
   readonly permissions: readonly Permission[];
   /** Hosts the plugin's own frames may reach (`api.example.com`), each allowed when turned on. */
   readonly network: readonly string[];
@@ -306,6 +352,8 @@ export type ManifestResult =
 
 const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 const ITEM_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+/** A fenced code block's language as a plugin may claim it. */
+const CODE_LANGUAGE = /^[a-z][a-z0-9+#.-]*$/;
 const TOOL_NAME = /^[a-z][a-z0-9_]{2,47}$/;
 /** A host name (no scheme, port or path), optionally `*.` for its subdomains. */
 const HOST = /^(?:\*\.)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
@@ -1055,14 +1103,21 @@ export function parseManifest(json: unknown): ManifestResult {
       extra.suggesters.length +
       extra.actions.length +
       (extra.decorations ? 1 : 0) +
+      (extra.templates ? 1 : 0) +
+      extra.codeBlocks.length +
+      extra.noteFields.length +
+      extra.features.length +
       baseViews.length ===
       0 &&
     check.problems.length === 0
   ) {
     check.fail(
       '(manifest)',
-      'adds nothing: give it kinds, commands, panels, tools, blocks, suggesters, actions, decorations or base layouts',
+      'adds nothing: give it kinds, commands, panels, tools, blocks, suggesters, actions, decorations, templates, code blocks, note fields or base layouts',
     );
+  }
+  if (extra.features.length > 0 && id && !id.startsWith(FEATURE_PLUGIN_PREFIX)) {
+    check.fail('features', 'is for Penmoss’s own plugins: it turns on the app’s own code');
   }
   if (check.problems.length > 0 || !id || !name || !version || !description || !author) {
     return { ok: false, problems: check.problems };
@@ -1087,7 +1142,11 @@ export function parseManifest(json: unknown): ManifestResult {
       actions: extra.actions,
       settings: extra.settings,
       ...(extra.decorations ? { decorations: extra.decorations } : {}),
+      ...(extra.templates ? { templates: extra.templates } : {}),
       baseViews,
+      codeBlocks: extra.codeBlocks,
+      noteFields: extra.noteFields,
+      features: extra.features,
       permissions,
       network,
     },
@@ -1109,10 +1168,22 @@ function parseApi2(
   actions: ActionManifest[];
   settings: SettingManifest[];
   decorations?: DecorationsManifest;
+  templates?: TemplatesManifest;
+  codeBlocks: CodeBlockManifest[];
+  noteFields: NoteFieldManifest[];
+  features: PluginFeature[];
 } {
-  const used = ['service', 'suggesters', 'actions', 'settings', 'decorations'].filter(
-    (key) => root[key] !== undefined,
-  );
+  const used = [
+    'service',
+    'suggesters',
+    'actions',
+    'settings',
+    'decorations',
+    'templates',
+    'codeBlocks',
+    'noteFields',
+    'features',
+  ].filter((key) => root[key] !== undefined);
   const service =
     root['service'] === undefined ? undefined : check.file(root, 'service', '(manifest)');
   if (service && !/\.html?$/i.test(service)) check.fail('service', 'must be an .html file');
@@ -1250,8 +1321,87 @@ function parseApi2(
     }
   }
 
-  if ((suggesters.length > 0 || actions.length > 0) && !service) {
-    check.fail('service', 'is needed for suggesters and actions: the file that answers them');
+  let templates: TemplatesManifest | undefined;
+  if (root['templates'] !== undefined) {
+    const record = check.object(root['templates'], 'templates');
+    if (record) {
+      const value = record['fill'];
+      if (value !== undefined && typeof value !== 'boolean')
+        check.fail('templates.fill', 'must be true or false');
+      const fill = value === true;
+      const unknown = Object.keys(record).filter((key) => key !== 'fill');
+      if (unknown.length > 0) check.fail('templates', `has no ${unknown.join(', ')}`);
+      if (!fill) check.fail('templates', 'must turn on fill');
+      else templates = { fill };
+    }
+  }
+
+  const codeBlocks: CodeBlockManifest[] = [];
+  check.array(root, 'codeBlocks').forEach((value, i) => {
+    const field = `codeBlocks[${i}]`;
+    const record = check.object(value, field);
+    if (!record) return;
+    const language = check.string(record, 'language', field, {
+      max: 30,
+      pattern: CODE_LANGUAGE,
+      patternText: 'must be a fence’s language in lower case, such as mermaid',
+    });
+    const title = check.title(record, 'title', field, 40);
+    let insert: CodeBlockManifest['insert'];
+    if (record['insert'] !== undefined) {
+      const at = `${field}.insert`;
+      const each = check.object(record['insert'], at);
+      const insertTitle = each ? check.title(each, 'title', at, 40) : undefined;
+      const keywords = each ? check.strings(each['keywords'], `${at}.keywords`) : undefined;
+      if (insertTitle) insert = { title: insertTitle, ...(keywords ? { keywords } : {}) };
+    }
+    if (language && title) codeBlocks.push({ language, title, ...(insert ? { insert } : {}) });
+  });
+  check.unique(
+    codeBlocks.map((b) => b.language),
+    'codeBlocks',
+    'language',
+  );
+
+  const noteFields: NoteFieldManifest[] = [];
+  check.array(root, 'noteFields').forEach((value, i) => {
+    const field = `noteFields[${i}]`;
+    const record = check.object(value, field);
+    if (!record) return;
+    const id = check.string(record, 'id', field, {
+      max: 40,
+      pattern: ITEM_ID,
+      patternText: 'must be lower case, such as tokens',
+    });
+    const title = check.title(record, 'title', field, 30);
+    if (id && title) noteFields.push({ id, title });
+  });
+  check.unique(
+    noteFields.map((f) => f.id),
+    'noteFields',
+  );
+
+  const features: PluginFeature[] = [];
+  check.array(root, 'features').forEach((value, i) => {
+    if (!isPluginFeature(value)) {
+      check.fail(`features[${i}]`, `must be one of ${PLUGIN_FEATURE_NAMES.join(', ')}`);
+    } else if (!features.includes(value)) {
+      features.push(value);
+    }
+  });
+
+  if (
+    (suggesters.length > 0 ||
+      actions.length > 0 ||
+      templates ||
+      codeBlocks.length > 0 ||
+      noteFields.length > 0) &&
+    !service
+  ) {
+    check.fail(
+      'service',
+      'is needed for suggesters, actions, templates, code blocks and note fields: the file that answers them',
+    );
   }
   return {
     used,
@@ -1260,6 +1410,10 @@ function parseApi2(
     actions,
     settings,
     ...(decorations ? { decorations } : {}),
+    ...(templates ? { templates } : {}),
+    codeBlocks,
+    noteFields,
+    features,
   };
 }
 

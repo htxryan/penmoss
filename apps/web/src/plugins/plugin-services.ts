@@ -7,6 +7,11 @@ import type { CollabEditor, PluginEditorServices } from '@penmoss/editor';
 import { runPluginAction } from '@penmoss/editor';
 import { pluginSettingKey, timeZoneOf } from '@penmoss/core/settings';
 import {
+  checkCodeBlockAnswer,
+  type CodeBlockRequest,
+  checkNoteFieldAnswer,
+  codeBlockPlugins,
+  noteFieldPlugins,
   notebookPluginValues,
   pluginClock,
   serviceSuggesters,
@@ -104,9 +109,29 @@ function servicePool(source: GitSource): ServicePool {
 /** Today and now in the notebook's time zone, as a plugin is told them. */
 const clockOf = (source: GitSource) => pluginClock(timeZoneOf(source.workspace.settings()));
 
-/** What the note editor asks: the suggesters of the notebook's plugins that are on. */
+/** What the note editor asks: the suggesters and code blocks of the notebook's plugins that are on. */
 export function editorPluginServices(source: GitSource): PluginEditorServices {
+  const drawing = () => codeBlockPlugins(plugins.registryFor(source.id).on());
   return {
+    codeBlocks: () => [...drawing().values()].map(({ block }) => block),
+    // PEN-389: the plugin that draws the language answers with its picture, checked.
+    renderCodeBlock: async (language, text, theme) => {
+      const found = drawing().get(language);
+      if (!found) return { error: 'Its plugin is off' };
+      const answer = await servicePool(source).request(
+        found.plugin,
+        'codeblock:render',
+        {
+          language,
+          source: text,
+          colours: theme.colours,
+          dark: theme.dark,
+          settings: pluginValues(source, found.plugin),
+        } satisfies CodeBlockRequest,
+        CODE_BLOCK_TIMEOUT_MS,
+      );
+      return checkCodeBlockAnswer(answer) ?? { error: 'Its plugin gave no picture' };
+    },
     suggesters: () => {
       const on = plugins.registryFor(source.id).on();
       return serviceSuggesters(on, {
@@ -122,6 +147,43 @@ export function editorPluginServices(source: GitSource): PluginEditorServices {
     },
     subscribe: plugins.subscribe,
   };
+}
+
+/** How long a plugin may take to draw a code block (Mermaid's first diagram loads Mermaid). */
+const CODE_BLOCK_TIMEOUT_MS = 30_000;
+
+/** One of a note's facts a plugin works out (PEN-389): its key, label and plugin. */
+export interface PluginNoteField {
+  readonly key: string;
+  readonly title: string;
+  readonly plugin: RegisteredPlugin;
+  readonly id: string;
+}
+
+/** The note facts of the notebook's plugins that are on (Token Count's), in the plugins' order. */
+export function pluginNoteFields(source: GitSource): PluginNoteField[] {
+  return noteFieldPlugins(plugins.registryFor(source.id).on()).map(({ plugin, field, key }) => ({
+    key,
+    title: field.title,
+    plugin,
+    id: field.id,
+  }));
+}
+
+/** Asks a plugin for one of a note's facts from its text; null when it can't say. */
+export async function askNoteField(
+  source: GitSource,
+  field: PluginNoteField,
+  text: string,
+): Promise<string | null> {
+  const answer = await servicePool(source)
+    .request(field.plugin, `field:${field.id}`, {
+      text,
+      ...clockOf(source),
+      settings: pluginValues(source, field.plugin),
+    })
+    .catch(() => null);
+  return checkNoteFieldAnswer(answer);
 }
 
 /**
@@ -151,4 +213,23 @@ export async function runEditorAction(
     return;
   }
   if (!editor.isDestroyed) editor.view.focus();
+}
+
+/**
+ * Asks a plugin's service frame something by name (Templates, PEN-363: `template:fill` and
+ * `template:folder`), with the clock and its settings, as the editor's requests are told them.
+ */
+export function askPluginService(
+  source: GitSource,
+  plugin: RegisteredPlugin,
+  name: string,
+  data: Readonly<Record<string, unknown>>,
+  timeoutMs?: number,
+): Promise<unknown> {
+  return servicePool(source).request(
+    plugin,
+    name,
+    { ...data, ...clockOf(source), settings: pluginValues(source, plugin) },
+    timeoutMs,
+  );
 }

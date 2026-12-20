@@ -17,13 +17,17 @@ Search covers every notebook. Links, embeds, tags and the graph stay inside one.
 
 Your **Primary Notebook** holds your daily and weekly notes, captures and app settings. Each device chooses its own in **Settings → All Notebooks**.
 
+### Split and Merge Notes
+
+**Extract to New Note…**, in a note's ⋯ menu (⋮ on Android), moves the selection, or the section under the cursor's heading, to a new note. **Merge into Note…** adds the note to another, points its links there and puts it in Trash.
+
 ## Folders
 
 Right-click a folder or note (⋮ on Android) to make, move, rename or delete folders. **Sort Order…**, in the notebook's ⋯ menu, sorts a folder **Manual**, **A–Z** or **Modified**.
 
 ### Note Keys
 
-Choose **Key Counter…** on a folder to assign sequential keys (`PEN-1`, `PEN-2`, …) to new notes in that folder and its subfolders. Moving a note keeps its key; copying or duplicating omits it; Trash never lowers the counter.
+With **Note Keys** on in **Settings → Plugins**, choose **Key Counter…** on a folder to assign sequential keys (`PEN-1`, `PEN-2`, …) to new notes in that folder and its subfolders. Moving a note keeps its key; copying or duplicating omits it; Trash never lowers the counter.
 
 - **Migrate Keys from Titles…** moves leading `<PREFIX>-<number>` prefixes from titles into each note's key.
 

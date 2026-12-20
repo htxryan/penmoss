@@ -196,6 +196,30 @@ internal class RootUi(
     /** New note (T38): named here, made by the editor as its screen opens, offline too. */
     fun newNote(folder: String?) = nav.startNewNote(folder)
 
+    /** A note from a template (PEN-363), made like New note and filled in by its page. */
+    fun newNoteFromTemplate(folder: String?, templateId: String) = nav.startNewNote(folder, templateId)
+
+    /** New Note from Template…'s picker (PEN-363), for a note in [TemplatePick.folderId], while open. */
+    var templatePick by mutableStateOf<TemplatePick?>(null)
+
+    /**
+     * Open Random Note (PEN-373): a note of the notebook, or of [folderId] and its subfolders,
+     * picked by its engine, never the one in front.
+     */
+    fun openRandomNote(folderId: String? = null) {
+        val front = nav.currentBackStackEntry?.takeIf { it.destination.route == NOTE_ROUTE }?.arguments?.getString("id")
+        keep {
+            val picked = runCatching { graph.api.randomNote(except = front, folderId = folderId) }.getOrElse {
+                if (it is kotlinx.coroutines.CancellationException) throw it
+                say(Said("Couldn’t pick a note: the notebook didn’t answer.", SnackbarTone.Error))
+                return@keep
+            }
+            val id = picked.id
+            if (id != null) openNote(id)
+            else say(Said(if (folderId == null) "No other note to open." else "No note in this folder yet.", SnackbarTone.Error))
+        }
+    }
+
     /** Opens Today, a calendar day or a week's note: made by the editor page, offline too (T40 P5). */
     fun openPeriodic(kind: PeriodKind, day: String?) {
         // Today and This week go to the Journal notebook (T50 G7, A827): a git one opens there.
@@ -568,6 +592,9 @@ internal fun rememberRootUi(graph: NotebookGraph, nav: NavHostController): RootU
 }
 
 /** What the folder picker over the screens is choosing (T38). */
+/** New Note from Template…'s picker (PEN-363): the note goes in [folderId] (null: the top level). */
+internal data class TemplatePick(val folderId: String?)
+
 internal sealed interface Choosing {
     /** A folder for a new note, starting from [current] (null: the top level). */
     data class NewNote(val current: String?) : Choosing
@@ -707,6 +734,22 @@ internal fun transferOffer(root: RootUi): List<app.penmoss.engine.git.GitNoteboo
 internal fun RootDialogs(root: RootUi) {
     val graph = root.graph
     val others = transferOffer(root)
+    // New Note from Template… (PEN-363): a template, then the note, filled in by its page.
+    root.templatePick?.let { pick ->
+        app.penmoss.ui.note.TemplatePickerSheet(
+            graph,
+            app.penmoss.ui.note.TemplatePickerMode.NEW,
+            onPick = { template ->
+                root.templatePick = null
+                root.newNoteFromTemplate(pick.folderId, template.id)
+            },
+            onChooseFolder = {
+                root.templatePick = null
+                root.nav.open(app.penmoss.ui.settings.SettingsRoutes.TEMPLATES)
+            },
+            onDismiss = { root.templatePick = null },
+        )
+    }
     // A folder moved beside one of its name (PEN-311 item 10): merge, or rename one, first.
     root.folderClash?.let { clash ->
         app.penmoss.ui.folders.FolderClashDialog(clash, onChoose = { root.resolveClash(clash, it) }, onDismiss = { root.folderClash = null })
@@ -768,9 +811,20 @@ internal fun RootDialogs(root: RootUi) {
     }
 
     root.folderActing?.let { folder ->
+        // Key Counter… and Migrate Keys… only while the Note Keys plugin is on (PEN-389).
+        val keysOn = app.penmoss.ui.common.LocalNoteKeys.current
         FolderSheet(
             name = folder.name,
             folderId = folder.id,
+            // Note from Template… and Open Random Note (PEN-363, PEN-373), as the Mac's folder menu.
+            onNewFromTemplateHere = {
+                root.folderActing = null
+                root.templatePick = TemplatePick(folder.id)
+            },
+            onRandomNote = {
+                root.folderActing = null
+                root.openRandomNote(folder.id)
+            },
             onRename = {
                 root.folderNaming = FolderNaming.Rename(folder.id, folder.name)
                 root.folderActing = null
@@ -790,11 +844,11 @@ internal fun RootDialogs(root: RootUi) {
             onKeyCounter = {
                 root.folderActing = null
                 root.folderKeyCounter = folder
-            },
+            }.takeIf { keysOn },
             onMigrateKeys = {
                 root.folderActing = null
                 root.folderMigratingKeys = folder
-            },
+            }.takeIf { keysOn },
             onDelete = {
                 root.folderDeleting = folder
                 root.folderActing = null
