@@ -10,6 +10,7 @@ import { gitSaveStatus, type SaveStatus } from './save-status';
 import type { OpenNote } from './open-note';
 import { docText, textStats, type TextStats } from '@penmoss/model/stats';
 import type { NoteFieldAsker } from '../plugins';
+import { createStore } from '../store';
 
 type Editor = CollabEditor['editor'];
 
@@ -45,15 +46,15 @@ const same = (a: TextStats | null, b: TextStats | null) =>
 
 /** The open note's counts, taken after typing pauses; the bar and the panel subscribe. */
 export class NoteStats {
-  private counts: NoteCounts = { doc: null, selection: null, fields: NO_FIELDS };
-  private readonly listeners = new Set<() => void>();
+  private readonly store = createStore<NoteCounts>(
+    { doc: null, selection: null, fields: NO_FIELDS },
+    (a, b) =>
+      same(a.doc, b.doc) && same(a.selection, b.selection) && sameFields(a.fields, b.fields),
+  );
 
-  readonly subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  };
+  readonly subscribe = (listener: () => void): (() => void) => this.store.subscribe(listener);
 
-  readonly get = (): NoteCounts => this.counts;
+  readonly get = (): NoteCounts => this.store.get();
 
   /** Follows `editor` until the returned function is called; `plugins` work out its fields. */
   attach(editor: Editor, plugins?: NoteFieldAsker): () => void {
@@ -70,11 +71,11 @@ export class NoteStats {
         idle = null;
         if (editor.isDestroyed) return;
         const text = docText(editor.state.doc);
-        this.set({ ...this.counts, doc: textStats(text) });
+        this.set({ ...this.store.get(), doc: textStats(text) });
         const doc = editor.state.doc;
         const wanted = plugins?.fields() ?? [];
-        if (wanted.length === 0 && this.counts.fields !== NO_FIELDS)
-          this.set({ ...this.counts, fields: NO_FIELDS });
+        if (wanted.length === 0 && this.store.get().fields !== NO_FIELDS)
+          this.set({ ...this.store.get(), fields: NO_FIELDS });
         void Promise.all(
           wanted.map(async ({ id }) => [id, await plugins!.ask(id, text)] as const),
         ).then(
@@ -83,7 +84,7 @@ export class NoteStats {
             if (detached || editor.isDestroyed || editor.state.doc !== doc) return;
             const fields: Record<string, string> = {};
             for (const [id, value] of answers) if (value !== null) fields[id] = value;
-            this.set({ ...this.counts, fields });
+            this.set({ ...this.store.get(), fields });
           },
           () => undefined,
         );
@@ -98,7 +99,7 @@ export class NoteStats {
       const { from, to } = editor.state.selection;
       const selection = from === to ? null : textStats(docText(editor.state.doc, from, to));
       this.set({
-        ...this.counts,
+        ...this.store.get(),
         selection: selection && selection.characters > 0 ? selection : null,
       });
     };
@@ -127,14 +128,7 @@ export class NoteStats {
   }
 
   private set(next: NoteCounts): void {
-    if (
-      same(next.doc, this.counts.doc) &&
-      same(next.selection, this.counts.selection) &&
-      sameFields(next.fields, this.counts.fields)
-    )
-      return;
-    this.counts = next;
-    for (const listener of this.listeners) listener();
+    this.store.set(next);
   }
 }
 

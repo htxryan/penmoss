@@ -60,7 +60,7 @@ import {
 import { OpenInAppButton } from '../relay';
 import { useQuickAccess } from '../sidebar';
 import { navigate, notePath } from '../router';
-import { AppBar, Menu, MenuItem, useNarrowWindow } from '../shell';
+import { AppBar, InlineNameField, Menu, MenuItem, useNarrowWindow } from '../shell';
 import { useSource } from '../sources';
 import { closeTabsOfTrashed, useStripEnd, useTabs } from '../tabs';
 import { showToast } from '../toasts';
@@ -762,34 +762,15 @@ function BaseNameField({
   readonly title: string;
   readonly onDone: (title: string | null) => void;
 }) {
-  const [name, setName] = useState(title);
-  const done = useRef(false);
-  const finish = (save: boolean) => {
-    if (done.current) return;
-    done.current = true;
-    onDone(save && name.trim() !== '' ? name.trim() : null);
-  };
   return (
-    <input
+    <InlineNameField
       className="input bx-titleinput t-group-head"
-      aria-label="Base Name"
-      data-event="base.rename-field"
-      autoFocus
+      label="Base Name"
+      event="base.rename-field"
+      initial={title}
       maxLength={200}
-      value={name}
-      onChange={(event) => setName(event.target.value)}
-      onFocus={(event) => event.currentTarget.select()}
-      onBlur={() => finish(true)}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') {
-          event.preventDefault();
-          finish(true);
-        } else if (event.key === 'Escape') {
-          event.preventDefault();
-          event.stopPropagation();
-          finish(false);
-        }
-      }}
+      onCommit={(name) => onDone(name)}
+      onCancel={() => onDone(null)}
     />
   );
 }

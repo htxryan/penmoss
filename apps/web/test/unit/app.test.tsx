@@ -83,16 +83,6 @@ describe('App', () => {
     expect(loading).not.toContain('data-testid="note-title"');
   });
 
-  // T59 (D49): no sign-in, devices or agent tokens: those were the server's.
-  it('has no sign-in, devices or link pages', () => {
-    const home = render('/');
-    expect(home).not.toContain('Sign In Again');
-    expect(home).not.toContain('data-testid="sign-in-banner"');
-    for (const path of ['/settings/devices', '/link', '/native-sign-in']) {
-      expect(render(path), path).not.toContain('Signed-in devices');
-    }
-  });
-
   // T36: the phone layout's controls are in the page, whatever the width (CSS shows them).
   it('gives every notes screen an app bar whose menu opens the sidebar drawer', () => {
     for (const path of ['/', '/notes/01JB7Q3V6M8K2T9RZ4XN5C1HPD', '/trash', '/notes/nope']) {

@@ -5,13 +5,13 @@ import {
   NORD,
   resolveThemeSettings,
 } from '@penmoss/ui/theme';
+import { SourceServices } from './support/source-scope';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../../src/App';
 import { ThemeController } from '../../src/theme/controller';
 import { ThemeEditor } from '../../src/theme/ThemeEditor';
 import { ThemeProvider } from '../../src/theme/ThemeProvider';
-import { WorkspaceContext } from '../../src/workspace/hooks';
 import { InSources, oneSource, type OneSource } from './support/one-source';
 
 let one: OneSource;
@@ -44,9 +44,9 @@ function setup() {
     return renderToString(
       <InSources sources={one.sources}>
         <ThemeProvider controller={controller}>
-          <WorkspaceContext.Provider value={workspace}>
+          <SourceServices workspace={workspace}>
             <ThemeEditor theme={resolved.theme} themes={resolved.all} onDone={() => undefined} />
-          </WorkspaceContext.Provider>
+          </SourceServices>
         </ThemeProvider>
       </InSources>,
     );

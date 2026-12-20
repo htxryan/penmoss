@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
+import { SourceServices } from './support/source-scope';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CaptureForm } from '../../src/capture/CaptureForm';
-import { NotesProvider } from '../../src/notes/context';
 import type { Notes } from '../../src/notes/service';
 import { SourcesContext } from '../../src/sources/hooks';
-import type { Source, Sources, SourcesState } from '../../src/sources/registry';
-import { WorkspaceContext } from '../../src/workspace/hooks';
+import type { GitSource } from '../../src/sources/git-source';
+import type { Sources, SourcesState } from '../../src/sources/registry';
 import type { Workspace } from '../../src/workspace/service';
 
 // T39 pass 3 delta review (A914): the quick capture's notebook, once picked, holds while the
@@ -19,10 +19,9 @@ const place = (id: string, name: string) =>
   ({
     id,
     name,
-    kind: 'git',
     notes: {},
     workspace,
-  }) as unknown as Source;
+  }) as unknown as GitSource;
 const journal = place('git-journal', 'Journal');
 const work = place('git-work', 'Work notebook');
 const state = {
@@ -42,16 +41,14 @@ function render(focusKey: number, settingsKey: number) {
   act(() =>
     root!.render(
       <SourcesContext.Provider value={sources}>
-        <NotesProvider notes={{} as Notes}>
-          <WorkspaceContext.Provider value={workspace}>
-            <CaptureForm
-              onSaved={() => undefined}
-              onCancel={() => undefined}
-              focusKey={focusKey}
-              settingsKey={settingsKey}
-            />
-          </WorkspaceContext.Provider>
-        </NotesProvider>
+        <SourceServices notes={{} as Notes} workspace={workspace}>
+          <CaptureForm
+            onSaved={() => undefined}
+            onCancel={() => undefined}
+            focusKey={focusKey}
+            settingsKey={settingsKey}
+          />
+        </SourceServices>
       </SourcesContext.Provider>,
     ),
   );

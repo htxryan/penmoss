@@ -23,7 +23,8 @@ import { AddNotebook, FirstRunGate } from '../../src/first-run/FirstRun';
 import { nameFromRepo, repoNameOf } from '@penmoss/core/repo-names';
 import { SourcesProvider } from '../../src/sources/context';
 import { useSourcesState } from '../../src/sources/hooks';
-import { Sources, type Source } from '../../src/sources/registry';
+import { Sources } from '../../src/sources/registry';
+import type { GitSource } from '../../src/sources/git-source';
 import { addSampleNotes } from '../../src/first-run/sample-notes';
 
 // The sample notes, watched: the first run writes them, Add Notebook (A1562) never does.
@@ -199,7 +200,6 @@ const fakeSource =
   (sync?: ReturnType<typeof feed>, syncNow = vi.fn()) =>
   (each: GitNotebookInfo) =>
     ({
-      kind: 'git',
       id: each.notebookId,
       name: each.name,
       info: each,
@@ -210,7 +210,7 @@ const fakeSource =
       stop: () => undefined,
       setInfo: () => undefined,
       storedElsewhere: () => Promise.resolve(),
-    }) as unknown as Source;
+    }) as unknown as GitSource;
 
 /** What the app shows once open: its Journal notebook, never missing. */
 function TheApp() {

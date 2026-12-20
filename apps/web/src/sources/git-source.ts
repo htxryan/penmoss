@@ -13,7 +13,7 @@ import {
   type UndoResult,
   type WriterRecord,
 } from '@penmoss/git-notebook';
-import { type AttachmentsElsewhere, NoteStore } from '../store';
+import { createEmitter, type AttachmentsElsewhere, NoteStore } from '../store';
 import { WORKSPACE_RECORD_KEY } from '@penmoss/model/workspace';
 import type { DesktopGit, GitNotebookInfo, GitPendingPurge } from '@penmoss/host-api';
 import {
@@ -98,7 +98,7 @@ export class GitStatusFeed {
   private current: GitSyncStatus = STARTING;
   private shownNow: GitSyncStatus = STARTING;
   private localState: LocalSyncState = { phase: 'syncing', detail: null, pending: new Set() };
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = createEmitter();
   private host: GitEngineHost | null = null;
   /** Asked of the engine's window: what is not pushed once it took in every stored change. */
   private readonly settling = new Map<string, (status: GitSyncStatus) => void>();
@@ -136,10 +136,7 @@ export class GitStatusFeed {
   /** As the notes service shows it (a stable reference between changes). */
   local = (): LocalSyncState => this.localState;
 
-  subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  };
+  subscribe = (listener: () => void): (() => void) => this.listeners.subscribe(listener);
 
   /** This window runs the engine now. */
   attach(host: GitEngineHost): () => void {
@@ -346,7 +343,7 @@ export class GitStatusFeed {
       detail: shown.detail,
       pending: new Set(shown.pending),
     };
-    for (const listener of this.listeners) listener();
+    this.listeners.emit();
   }
 }
 
@@ -378,7 +375,6 @@ export interface GitSourceDeps {
 }
 
 export class GitSource {
-  readonly kind = 'git' as const;
   readonly id: string;
   readonly notes: Notes;
   readonly workspace: Workspace;
@@ -391,7 +387,7 @@ export class GitSource {
   private release: (() => void) | null = null;
   private readonly abort = new AbortController();
   private readonly offs: Array<() => void> = [];
-  private readonly infoListeners = new Set<() => void>();
+  private readonly infoListeners = createEmitter();
   /** The engine's store, open in this window for the attachments it is handed (A1032). */
   private attachmentKv: Promise<EngineKv> | null = null;
 
@@ -552,12 +548,11 @@ export class GitSource {
     // The running engine follows a new Push after or Pull every at once, and a Rename.
     this.host?.setCadence(info.pushDelayS, info.pullEveryMin);
     if (info.pendingName) this.host?.rename(info.pendingName);
-    for (const listener of this.infoListeners) listener();
+    this.infoListeners.emit();
   }
 
   onInfo(listener: () => void): () => void {
-    this.infoListeners.add(listener);
-    return () => this.infoListeners.delete(listener);
+    return this.infoListeners.subscribe(listener);
   }
 
   /**

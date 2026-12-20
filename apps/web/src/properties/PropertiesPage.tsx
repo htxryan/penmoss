@@ -27,7 +27,7 @@ import { displayTitle, useNoteList, useNotes } from '../notes';
 import { OptionChip } from './OptionPicker';
 import { linkHandler, notePath } from '../router';
 import { ConfirmDialog } from '../shell';
-import { type Source, SourceScope, useSource, useSourcesState } from '../sources';
+import { type GitSource, SourceScope, useSource, useSourcesState } from '../sources';
 import { type TagDone, TagDoneToast } from '../tags';
 import { showToast } from '../toasts';
 import { useWorkspace, useWorkspaceState } from '../workspace';
@@ -98,7 +98,7 @@ export function PropertiesPage() {
 }
 
 /** Whether any notebook's notes have a property, or its schema names one. */
-function useAnyProperties(sources: readonly Source[]): boolean {
+function useAnyProperties(sources: readonly GitSource[]): boolean {
   const subscribe = useMemo(
     () => (listener: () => void) => {
       const offs = sources.map((source) => source.notes.subscribe(listener));

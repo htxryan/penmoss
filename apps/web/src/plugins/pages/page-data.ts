@@ -10,11 +10,11 @@ import { createYjs14Replica } from '@penmoss/model/yjs14';
 import { pageBaseOf, type PageData, type PageNoteHit } from '@penmoss/plugins';
 import { FrameError } from '@penmoss/plugin-runner/host';
 import { baseFiles } from '../../bases';
-import type { Source } from '../../sources';
+import type { GitSource } from '../../sources';
 
 /** A note's document as this device holds it, for one read, then thrown away. */
 async function withDoc<T>(
-  source: Source,
+  source: GitSource,
   id: string,
   read: (doc: ReturnType<typeof createYjs14Replica>['doc']) => T,
 ): Promise<T> {
@@ -30,7 +30,7 @@ async function withDoc<T>(
 }
 
 /** Each Select's options in order, for sorting and grouping as a base's page does. */
-function optionOrder(source: Source): Record<string, readonly string[]> {
+function optionOrder(source: GitSource): Record<string, readonly string[]> {
   const out: Record<string, readonly string[]> = {};
   const schema = source.workspace.getState().snapshot.propertySchema ?? {};
   for (const [name, entry] of Object.entries(schema)) {
@@ -46,7 +46,7 @@ function words(query: string): string[] {
   return query.toLowerCase().split(/\s+/).filter(Boolean);
 }
 
-export function webPageData(source: Source): PageData {
+export function webPageData(source: GitSource): PageData {
   return {
     queryBase: async (id, view) => {
       if (source.notes.kindOf(id) !== 'base') {

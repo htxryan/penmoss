@@ -5,7 +5,7 @@ import { QuickAccessSection, RecentSection } from '../sidebar';
 import {
   JournalScope,
   NotebooksSection,
-  type Source,
+  type GitSource,
   SourceScope,
   SourceSection,
   useSourcesState,
@@ -31,9 +31,9 @@ export interface SidebarPlace {
 /** The notebooks' sections: which notebook leads, and the folder new notes go to. */
 export interface SidebarNotebooks {
   /** Every notebook, a section each (A828). */
-  readonly shown: readonly Source[];
+  readonly shown: readonly GitSource[];
   /** The notebook that takes new notes and answers the tree commands (A862). */
-  readonly active: Source;
+  readonly active: GitSource;
   /** The notebook last used in the sidebar, and its folder (null: the top level). */
   readonly current: string | null;
   readonly currentFolder: string | null;

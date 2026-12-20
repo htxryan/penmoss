@@ -11,7 +11,13 @@ import {
 } from 'react';
 import { windowDescriber } from '../ai-descriptions';
 import { useNoteList } from '../notes';
-import { type Source, SourceScope, useAppWorkspace, useSource, useSourcesState } from '../sources';
+import {
+  type GitSource,
+  SourceScope,
+  useAppWorkspace,
+  useSource,
+  useSourcesState,
+} from '../sources';
 import { showToast } from '../toasts';
 import { useWorkspace, useWorkspaceState, type Workspace } from '../workspace';
 import { filterKey, mergeChanges, notesText, rowMatches, tagList, tagRows } from './manage';
@@ -48,7 +54,7 @@ export function TagsPage({ onShowTag }: { readonly onShowTag: ShowTag }) {
   // The provider is this device's setting: re-read when the app's settings change.
   useSyncExternalStore(app.subscribe, app.getState, app.getState);
   const provider = aiProviderOf(app.settings());
-  const section = (source: Source) => (
+  const section = (source: GitSource) => (
     <NotebookTags
       name={source.name}
       sourceId={source.id}
@@ -139,7 +145,7 @@ function describedDone(workspace: Workspace, tag: string, text: string, before: 
 }
 
 /** Whether any notebook has a tag. */
-function useAnyTags(sources: readonly Source[]): boolean {
+function useAnyTags(sources: readonly GitSource[]): boolean {
   const subscribe = useMemo(
     () => (listener: () => void) => {
       const offs = sources.map((source) => source.notes.subscribe(listener));

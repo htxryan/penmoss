@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
+import { SourceServices } from './support/source-scope';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CommandCenter, memoryBindings, type BindingStore } from '../../src/commands/center';
@@ -7,7 +8,6 @@ import type { CommandDefinition } from '../../src/commands/definitions';
 import { CommandsContext } from '../../src/commands/hooks';
 import { searchesByKeys } from '../../src/commands/recorder';
 import { ShortcutsSettings } from '../../src/commands/ShortcutsSettings';
-import { WorkspaceContext } from '../../src/workspace/hooks';
 import type { Workspace } from '../../src/workspace/service';
 
 // PEN-146 (option B): Settings → Keyboard Shortcuts groups the commands by area, filters to
@@ -44,11 +44,11 @@ let commands: CommandCenter;
 function render() {
   act(() =>
     root!.render(
-      <WorkspaceContext.Provider value={workspace}>
+      <SourceServices workspace={workspace}>
         <CommandsContext.Provider value={commands}>
           <ShortcutsSettings />
         </CommandsContext.Provider>
-      </WorkspaceContext.Provider>,
+      </SourceServices>,
     ),
   );
 }

@@ -1,6 +1,6 @@
 import { renderToString } from 'react-dom/server';
+import { SourceServices } from './support/source-scope';
 import { describe, expect, it } from 'vitest';
-import { NotesProvider } from '../../src/notes/context';
 import type { AppSyncState } from '../../src/notes/service-types';
 import type { Notes } from '../../src/notes/service';
 import { SyncAnnouncer } from '../../src/notes/SyncAnnouncer';
@@ -12,9 +12,9 @@ function render(state: AppSyncState): string {
     syncState: () => state,
   } as unknown as Notes;
   return renderToString(
-    <NotesProvider notes={notes}>
+    <SourceServices notes={notes}>
       <SyncAnnouncer />
-    </NotesProvider>,
+    </SourceServices>,
   );
 }
 

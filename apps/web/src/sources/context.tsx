@@ -1,30 +1,31 @@
 /**
  * Sources in React (T50 G3, A862): `SourceScope` puts a source's notes, folders and links in
- * context, so every view under it (a note, a folder tree, Trash, the graph, history) works in
+ * one context, so every view under it (a note, a folder tree, Trash, the graph, history) works in
  * that source alone: what `useNotes`, `useWorkspace` and `useDirectory` give there is the
  * source's own. Nothing crosses between sources (A826).
  */
-import { useContext, type ReactNode } from 'react';
-import { DirectoryContext, DirectoryProvider, NotesContext, NotesProvider } from '../notes';
-import { WorkspaceContext, WorkspaceProvider } from '../workspace';
-import { SourceContext, SourcesContext } from './hooks';
-import type { Source, Sources } from './registry';
+import { useContext, useMemo, type ReactNode } from 'react';
+import type { GitSource } from './git-source';
+import { SourceContext, SourcesContext, type SourceScopeValue } from './hooks';
+import type { Sources } from './registry';
+
+function scopeOf(source: GitSource): SourceScopeValue {
+  return {
+    source,
+    notes: source.notes,
+    workspace: source.workspace,
+    directory: source.directory,
+  };
+}
 
 export function SourcesProvider({ sources, children }: { sources: Sources; children: ReactNode }) {
   return <SourcesContext.Provider value={sources}>{children}</SourcesContext.Provider>;
 }
 
 /** A source's services, for everything under it. */
-export function SourceScope({ source, children }: { source: Source; children: ReactNode }) {
-  return (
-    <SourceContext.Provider value={source}>
-      <NotesProvider notes={source.notes}>
-        <WorkspaceProvider workspace={source.workspace}>
-          <DirectoryProvider directory={source.directory}>{children}</DirectoryProvider>
-        </WorkspaceProvider>
-      </NotesProvider>
-    </SourceContext.Provider>
-  );
+export function SourceScope({ source, children }: { source: GitSource; children: ReactNode }) {
+  const value = useMemo(() => scopeOf(source), [source]);
+  return <SourceContext.Provider value={value}>{children}</SourceContext.Provider>;
 }
 
 /**
@@ -36,22 +37,10 @@ export function SourceScopeOr({
   source,
   children,
 }: {
-  source: Source | null;
+  source: GitSource | null;
   children: ReactNode;
 }) {
   const outer = useContext(SourceContext);
-  const notes = useContext(NotesContext);
-  const workspace = useContext(WorkspaceContext);
-  const directory = useContext(DirectoryContext);
-  return (
-    <SourceContext.Provider value={source ?? outer}>
-      <NotesContext.Provider value={source?.notes ?? notes}>
-        <WorkspaceContext.Provider value={source?.workspace ?? workspace}>
-          <DirectoryContext.Provider value={source?.directory ?? directory}>
-            {children}
-          </DirectoryContext.Provider>
-        </WorkspaceContext.Provider>
-      </NotesContext.Provider>
-    </SourceContext.Provider>
-  );
+  const value = useMemo(() => (source ? scopeOf(source) : outer), [source, outer]);
+  return <SourceContext.Provider value={value}>{children}</SourceContext.Provider>;
 }

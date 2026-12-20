@@ -9,7 +9,7 @@ import type { DrawingFiles, DrawingServices } from '@penmoss/editor';
 import { blockTypes } from '@penmoss/plugins';
 import { createRoot } from 'react-dom/client';
 import { drawingMissing, DRAWING_EDITOR_UNLOADED } from '@penmoss/core/drawing';
-import type { Source } from '../sources';
+import type { GitSource } from '../sources';
 import { frameHost, frameTheme, pluginFiles, plugins, signFrame } from '../plugins';
 import { renderBlockInPage } from '@penmoss/plugins/frame';
 import { trackBlockSave } from './saves';
@@ -39,7 +39,7 @@ export interface BlockServicesOptions {
 }
 
 export function blockServices(
-  source: Source,
+  source: GitSource,
   store: BlockStore,
   { onError, suspendShortcuts, commands }: BlockServicesOptions,
 ): DrawingServices {

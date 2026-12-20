@@ -21,7 +21,6 @@ import { AuthorMark, DiffLines } from './parts';
 import { revertible } from './revertible';
 import {
   gitHistory,
-  noHistory,
   HistoryError,
   type HistoryChange,
   type HistoryConflict,
@@ -76,8 +75,32 @@ function loadFailure(caught: unknown, source: HistorySource): string {
  * shows the version beside the note as it is now, in a modal over the rest of the window
  * (`VersionView`); the list stays beside it and picks what it shows.
  */
-export function HistoryPanel({ noteId }: { noteId: string }) {
+export function HistoryPanel({
+  noteId,
+  source: explicit,
+}: {
+  noteId: string;
+  source?: HistorySource;
+}) {
   const notes = useNotes();
+  const scope = useSource();
+  // A note is always a git notebook's (D49); without one in scope (or an injected test source)
+  // there is no history to read.
+  const source = useMemo<HistorySource | null>(
+    () => explicit ?? (scope ? gitHistory(scope, notes, noteId) : null),
+    [explicit, scope, notes, noteId],
+  );
+  if (!source) return null;
+  return <HistoryPanelBody notes={notes} source={source} />;
+}
+
+function HistoryPanelBody({
+  notes,
+  source,
+}: {
+  notes: ReturnType<typeof useNotes>;
+  source: HistorySource;
+}) {
   /** View's images, from this device's attachments, as the editor's (A1032). */
   const images = useMemo<ViewImages>(
     () => ({
@@ -85,13 +108,6 @@ export function HistoryPanel({ noteId }: { noteId: string }) {
       release: (src) => notes.attachments.release(src),
     }),
     [notes],
-  );
-  const scope = useSource();
-  // A note is always a git notebook's (D49); without one in scope (a test's lone source) there
-  // is no history to read.
-  const source = useMemo<HistorySource>(
-    () => (scope ? gitHistory(scope, notes, noteId) : noHistory()),
-    [scope, notes, noteId],
   );
   const commands = useCommands();
   const [history, setHistory] = useState<History | null>(null);
@@ -546,7 +562,13 @@ export function HistoryPanel({ noteId }: { noteId: string }) {
                       .join(' · ')}
                   </span>
                 </div>
-                <div className="history-diff" data-testid="history-diff">
+                <div
+                  className="history-diff"
+                  role="region"
+                  aria-label="Version Changes"
+                  tabIndex={0}
+                  data-testid="history-diff"
+                >
                   {shown ? (
                     <DiffLines diff={shown.diff} />
                   ) : (

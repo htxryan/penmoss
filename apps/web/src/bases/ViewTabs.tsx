@@ -19,7 +19,7 @@ import { removeView, setView } from '@penmoss/model/base';
 import { Icon } from '@penmoss/ui/icons';
 import type * as Y from '@y/y';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
-import { ConfirmDialog, Menu, MenuItem, Segmented } from '../shell';
+import { ConfirmDialog, InlineNameField, Menu, MenuItem, Segmented } from '../shell';
 import { showToast } from '../toasts';
 import { useWindowMenu } from './model';
 import { BasePopover } from './Popover';
@@ -332,22 +332,6 @@ function RenameField({
   readonly view: BaseView;
   readonly onDone: (name: string | null) => void;
 }) {
-  const [name, setName] = useState(view.name);
-  const done = useRef(false);
-  const problem = viewNameProblem(base.views, name, view.id);
-  const finish = (save: boolean) => {
-    if (done.current) return;
-    if (save && problem) {
-      showToast({ text: problem, tone: 'error', testId: 'base-view-name-problem' });
-      if (name.trim() === '') {
-        done.current = true;
-        onDone(null);
-      }
-      return;
-    }
-    done.current = true;
-    onDone(save ? name.trim() : null);
-  };
   return (
     <span
       className="bx-view bx-renaming"
@@ -355,32 +339,18 @@ function RenameField({
       role="tab"
       data-untracked="holds the name field"
     >
-      <input
+      <InlineNameField
         className="input bx-rename"
-        aria-label="View Name"
-        aria-invalid={problem ? true : undefined}
-        data-event="base.view.rename-field"
-        autoFocus
+        label="View Name"
+        event="base.view.rename-field"
+        initial={view.name}
         maxLength={80}
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-        onFocus={(event) => event.currentTarget.select()}
-        onBlur={() => {
-          if (problem) {
-            done.current = true;
-            onDone(null);
-          } else finish(true);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') {
-            event.preventDefault();
-            finish(true);
-          } else if (event.key === 'Escape') {
-            event.preventDefault();
-            event.stopPropagation();
-            finish(false);
-          }
-        }}
+        validate={(trimmed) => viewNameProblem(base.views, trimmed, view.id)}
+        onProblem={(problem) =>
+          showToast({ text: problem, tone: 'error', testId: 'base-view-name-problem' })
+        }
+        onCommit={(name) => onDone(name)}
+        onCancel={() => onDone(null)}
       />
     </span>
   );

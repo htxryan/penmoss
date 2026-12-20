@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act, useRef } from 'react';
+import { SourceServices } from './support/source-scope';
 import { createRoot, type Root } from 'react-dom/client';
 import { SCROLL_MIN_GAP_MS, SCROLL_NAMES, SCROLL_SETTLE_MS } from '@penmoss/analytics';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,7 +22,6 @@ import { useSidebarLayout } from '../../src/shell/sidebar-layout-state';
 import { SourcesProvider } from '../../src/sources/context';
 import { useSourcesState } from '../../src/sources/hooks';
 import { NoteSourceScope } from '../../src/sources/NoteSourceScope';
-import { WorkspaceContext } from '../../src/workspace/hooks';
 import { InSources, oneSource, type OneSource } from './support/one-source';
 
 // PEN-175: `scroll <area>` from the page. Each scroller records how far down it is once it has
@@ -251,9 +251,7 @@ describe('the app’s scrollers (PEN-175)', () => {
     render(
       <CommandsContext.Provider value={center}>
         <SourcesProvider sources={one.sources}>
-          <WorkspaceContext.Provider value={one.source.workspace}>
-            {children}
-          </WorkspaceContext.Provider>
+          <SourceServices workspace={one.source.workspace}>{children}</SourceServices>
         </SourcesProvider>
       </CommandsContext.Provider>,
     );
@@ -268,11 +266,11 @@ describe('the app’s scrollers (PEN-175)', () => {
       root!.render(
         <CommandsContext.Provider value={center}>
           <InSources sources={one.sources}>
-            <WorkspaceContext.Provider value={one.source.workspace}>
+            <SourceServices workspace={one.source.workspace}>
               <NoteSourceScope id={id}>
                 <NoteView key={id} id={id} preview={preview} />
               </NoteSourceScope>
-            </WorkspaceContext.Provider>
+            </SourceServices>
           </InSources>
         </CommandsContext.Provider>,
       );

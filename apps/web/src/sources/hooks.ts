@@ -1,22 +1,25 @@
 /**
- * The sources in React (T50 G3, A862): the contexts and the hooks that read them. The providers
- * are in `context.tsx`.
+ * The sources in React (T50 G3, A862): one `SourceContext` holding the source and its services
+ * (notes, workspace, directory) instead of four nested contexts, plus the hooks that read them.
+ * The providers are in `context.tsx`.
  */
-import { createContext, useContext, useMemo, useSyncExternalStore } from 'react';
-import {
-  isOpen,
-  type OpenSourcesState,
-  type Source,
-  type Sources,
-  type SourcesState,
-} from './registry';
 import type { GitNotebookInfo } from '@penmoss/host-api';
+import { createContext, useContext, useMemo, useSyncExternalStore } from 'react';
+import type { NoteDirectory, Notes } from '../notes';
+import type { Workspace } from '../workspace';
 import type { GitSyncStatus } from './engine-host';
 import type { GitSource } from './git-source';
-import type { Workspace } from '../workspace';
+import { isOpen, type OpenSourcesState, type Sources, type SourcesState } from './registry';
+
+export interface SourceScopeValue {
+  readonly source: GitSource | null;
+  readonly notes: Notes | null;
+  readonly workspace: Workspace | null;
+  readonly directory: NoteDirectory | null;
+}
 
 export const SourcesContext = createContext<Sources | null>(null);
-export const SourceContext = createContext<Source | null>(null);
+export const SourceContext = createContext<SourceScopeValue | null>(null);
 
 /** The window's sources (`main.tsx` provides them around everything it renders). */
 export function useSourcesRegistry(): Sources {
@@ -72,15 +75,15 @@ export function useAppSettings(): {
 }
 
 /** The source of the view in context (null outside any scope: `main.tsx` puts the app in one). */
-export function useSource(): Source | null {
-  return useContext(SourceContext);
+export function useSource(): GitSource | null {
+  return useContext(SourceContext)?.source ?? null;
 }
 
 /**
  * The source a note is in, kept current as the sources' lists load and change (A820); null
  * while it can't be told yet.
  */
-export function useNoteSource(noteId: string): Source | null {
+export function useNoteSource(noteId: string): GitSource | null {
   const sources = useSourcesRegistry();
   const { all } = useAllSources();
   const subscribe = useMemo(

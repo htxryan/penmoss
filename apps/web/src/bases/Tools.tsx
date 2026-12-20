@@ -30,8 +30,8 @@ import { setFormula, setPropertyConfig } from '@penmoss/model/base';
 import { Select } from '@penmoss/ui/controls/Select';
 import { Icon } from '@penmoss/ui/icons';
 import type * as Y from '@y/y';
-import { useId, useRef, useState, type RefObject } from 'react';
-import { Menu, MenuItem, useReorder } from '../shell';
+import { useId, useState, type RefObject } from 'react';
+import { InlineNameField, Menu, MenuItem, useReorder } from '../shell';
 import { showToast } from '../toasts';
 import { GroupEditor } from './FilterBuilder';
 import { type BuilderContext, type FilterScope, saveTree, saveView, treeOf } from './model';
@@ -692,35 +692,18 @@ function DisplayNameField({
   /** The new name ('' puts back the one made from its id), or null to keep it. */
   readonly onDone: (name: string | null) => void;
 }) {
-  const [name, setName] = useState(property.label);
-  const done = useRef(false);
-  const finish = (value: string | null) => {
-    if (done.current) return;
-    done.current = true;
-    onDone(value);
-  };
   return (
-    <input
+    <InlineNameField
       className="input bx-rename"
-      aria-label={`Display Name of ${property.label}`}
-      data-event="base.properties.display-name"
-      data-typed="baseProperties"
-      data-typed-field="name"
-      autoFocus
+      label={`Display Name of ${property.label}`}
+      event="base.properties.display-name"
+      typed="baseProperties"
+      typedField="name"
+      initial={property.label}
       maxLength={80}
-      value={name}
-      onChange={(event) => setName(event.target.value)}
-      onBlur={() => finish(name.trim())}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') {
-          event.preventDefault();
-          finish(name.trim());
-        } else if (event.key === 'Escape') {
-          event.preventDefault();
-          event.stopPropagation();
-          finish(null);
-        }
-      }}
+      allowEmpty
+      onCommit={(name) => onDone(name)}
+      onCancel={() => onDone(null)}
     />
   );
 }

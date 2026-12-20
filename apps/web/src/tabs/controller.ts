@@ -21,6 +21,7 @@ import {
   type HistoryPlace,
 } from '../router';
 import type { KeyValueStore } from '../key-value';
+import { createEmitter } from '../store';
 import { loadLayout, saveLayout } from './persist';
 import {
   closeGroup,
@@ -106,7 +107,7 @@ type Listener = () => void;
 
 export class TabsController implements HistoryDriver, TabsApi {
   private layout: LayoutState;
-  private readonly listeners = new Set<Listener>();
+  private readonly listeners = createEmitter();
   private readonly ids: IdMaker;
   private readonly storage: KeyValueStore | null;
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -164,10 +165,7 @@ export class TabsController implements HistoryDriver, TabsApi {
     return focusedTabs(this.layout);
   }
 
-  subscribe = (listener: Listener): (() => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  };
+  subscribe = (listener: Listener): (() => void) => this.listeners.subscribe(listener);
 
   /** Starts following the window: its address, `popstate`, and saving as the page goes. */
   attach(): () => void {
@@ -258,7 +256,7 @@ export class TabsController implements HistoryDriver, TabsApi {
         this.browserIndex,
       );
     }
-    for (const listener of [...this.listeners]) listener();
+    this.listeners.emit();
     this.scheduleSave();
   }
 
@@ -350,7 +348,7 @@ export class TabsController implements HistoryDriver, TabsApi {
         this.ids,
       );
       writeAddress(activePath(this.state), 'replace', this.browserIndex);
-      for (const listener of [...this.listeners]) listener();
+      this.listeners.emit();
       this.scheduleSave();
       return;
     }
@@ -367,7 +365,7 @@ export class TabsController implements HistoryDriver, TabsApi {
       this.ids,
     );
     writeAddress(activePath(this.state), 'replace', this.browserIndex);
-    for (const listener of [...this.listeners]) listener();
+    this.listeners.emit();
     this.scheduleSave();
   }
 
@@ -396,7 +394,7 @@ export class TabsController implements HistoryDriver, TabsApi {
 
   askNewTab(): void {
     this.newTabAsked = true;
-    for (const listener of [...this.listeners]) listener();
+    this.listeners.emit();
   }
 
   takeNewTabAsk(): boolean {

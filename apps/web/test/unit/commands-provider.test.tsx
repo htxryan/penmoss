@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 import { openLightbox, openLightboxNow } from '@penmoss/editor';
+import { SourceServices } from './support/source-scope';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CommandsProvider } from '../../src/commands/CommandsRoot';
 import { navigate } from '../../src/router';
 import { useCommand } from '../../src/commands/hooks';
-import { WorkspaceContext } from '../../src/workspace/hooks';
 import type { Workspace } from '../../src/workspace/service';
 
 // A697: the Mac app's test pressed Alt+N as soon as the New note button showed and, 2
@@ -73,11 +73,11 @@ describe('CommandsProvider', () => {
       observer.observe(container, { childList: true, subtree: true });
     });
     root.render(
-      <WorkspaceContext.Provider value={workspace}>
+      <SourceServices workspace={workspace}>
         <CommandsProvider>
           <NewNote made={made} />
         </CommandsProvider>
-      </WorkspaceContext.Provider>,
+      </SourceServices>,
     );
     const key = await pressed;
     expect(made).toEqual(['note']);
@@ -95,11 +95,11 @@ describe('CommandsProvider', () => {
     const made: string[] = [];
     act(() =>
       root.render(
-        <WorkspaceContext.Provider value={workspace}>
+        <SourceServices workspace={workspace}>
           <CommandsProvider>
             <NewNote made={made} />
           </CommandsProvider>
-        </WorkspaceContext.Provider>,
+        </SourceServices>,
       ),
     );
     const box = openLightbox({ images: [{ src: 'blob:one', alt: '' }], index: 0 });

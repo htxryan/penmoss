@@ -17,6 +17,7 @@ import {
 import { REVEAL, hasTabs, linkAuxHandler, linkHandler, openPath } from '../router';
 import {
   ContextMenu,
+  InlineNameField,
   MenuItem,
   OpenNoteItems,
   SectionHead,
@@ -220,27 +221,21 @@ export function QuickAccessSection({
       bookmark.kind === 'note' ? bookmark.id : bookmark.kind === 'heading' ? bookmark.noteId : null;
     const label =
       renaming === bookmark.id ? (
-        <input
+        <InlineNameField
           className="sb-quick-rename"
-          aria-label={isGroup ? 'Group Name' : 'Search Name'}
-          data-testid="quick-access-rename"
-          defaultValue={row.label}
-          autoFocus
-          onClick={(event) => event.preventDefault()}
-          onKeyDown={(event) => {
-            event.stopPropagation();
-            if (event.key === 'Enter') {
-              bookmarks.rename(bookmark.id, event.currentTarget.value);
-              setRenaming(null);
-              focusPin(bookmark.id);
-            } else if (event.key === 'Escape') {
-              setRenaming(null);
-              focusPin(bookmark.id);
-            }
-          }}
-          onBlur={(event) => {
-            bookmarks.rename(bookmark.id, event.currentTarget.value);
+          label={isGroup ? 'Group Name' : 'Search Name'}
+          testId="quick-access-rename"
+          initial={row.label}
+          allowEmpty
+          stopClick
+          onCommit={(name, via) => {
+            bookmarks.rename(bookmark.id, name);
             setRenaming(null);
+            if (via === 'enter') focusPin(bookmark.id);
+          }}
+          onCancel={(via) => {
+            setRenaming(null);
+            if (via === 'escape') focusPin(bookmark.id);
           }}
         />
       ) : (

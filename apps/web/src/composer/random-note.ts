@@ -4,10 +4,10 @@
  * items are no notes here; daily and weekly notes are.
  */
 import { folderAndBelow, pickRandomNote } from '@penmoss/core/random-note';
-import type { Source } from '../sources';
+import type { GitSource } from '../sources';
 
 export function randomNoteOf(
-  source: Source,
+  source: GitSource,
   filter: {
     readonly except?: string | null;
     readonly folderId?: string | null;

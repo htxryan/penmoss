@@ -5,7 +5,6 @@
  * at it. Enter pressed in the title before the body opens waits for it. A note holding node types
  * a later version wrote shows read-only, as text (A158).
  */
-import { templateRequest } from '../templates';
 import { editorPluginServices } from '../plugins';
 import {
   createCollabEditor,
@@ -21,7 +20,7 @@ import { noteFields } from '@penmoss/model/note-fields';
 import { bindTitleField } from '@penmoss/editor/title';
 import type { Yjs14Replica } from '@penmoss/model/yjs14';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import { useCommands } from '../commands';
+import { openOverlay, useCommands } from '../commands';
 import { blockServices } from '../blocks';
 import { useSource } from '../sources';
 import { deviceStorage } from '../device-pref';
@@ -326,7 +325,8 @@ export function useNoteEditor({
               comments: true,
               onEditSymbols: () => commands.run('app.symbols', { source: 'menu' }),
               // The slash menu's Template… (PEN-363): the picker, then the template at the caret.
-              pickTemplate: () => templateRequest.set({ mode: 'insert', noteId: id }),
+              pickTemplate: () =>
+                openOverlay({ kind: 'template', ask: { mode: 'insert', noteId: id } }),
               // The selection toolbar's Extract to New Note (PEN-373): the command's dialog.
               extract: true,
               symbolShortcut: symbolShortcutOf((id) => commands.keysOf(id)),

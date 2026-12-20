@@ -7,14 +7,14 @@
 import { ulid } from '@penmoss/core/ids';
 import { isoWithOffset } from '@penmoss/model/note';
 import { recordFromUpdates } from '@penmoss/model/records';
-import type { Source } from '../sources';
+import type { GitSource } from '../sources';
 
 /**
  * Writes the sample notes at the top of `source`, once its notes and folders are loaded, and
  * returns the guide's id (null when the notebook already has notes: it was not new after all).
  */
 export async function addSampleNotes(
-  source: Source,
+  source: GitSource,
   now: Date = new Date(),
 ): Promise<string | null> {
   await Promise.all([source.notes.start(), source.workspace.start()]);

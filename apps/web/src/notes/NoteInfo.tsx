@@ -46,7 +46,7 @@ function SaveStatusLabel({ status }: { status: SaveStatus | null }) {
   if (!status) return <span className="save-status">Opening…</span>;
   // Sync stopped: a red pill, to the notebook's page in Settings, which says why and has Sync Now
   // (finding 12 of Ryan's review of #192; the sidebar's dot leads there too, A1098).
-  if (status.state === 'stopped' && source?.kind === 'git') {
+  if (status.state === 'stopped' && source) {
     const path = gitNotebookPath(source.id);
     return (
       <a

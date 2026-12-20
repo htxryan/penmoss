@@ -5,10 +5,10 @@
  */
 import type { MergePlace } from '@penmoss/model/note-composer';
 import { createYjs14Replica } from '@penmoss/model/yjs14';
-import type { Source } from '../sources';
+import type { GitSource } from '../sources';
 
 export async function mergeNotes(
-  source: Source,
+  source: GitSource,
   fromId: string,
   toId: string,
   place: MergePlace,

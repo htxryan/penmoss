@@ -1,9 +1,9 @@
 import { createContext, useContext, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
-import type { CommandCenter, RunContext } from './center';
+import type { CommandScope, RunContext } from './center';
 
-export const CommandsContext = createContext<CommandCenter | null>(null);
+export const CommandsContext = createContext<CommandScope | null>(null);
 
-export function useCommands(): CommandCenter {
+export function useCommands(): CommandScope {
   const commands = useContext(CommandsContext);
   if (!commands) throw new Error('useCommands outside CommandsProvider');
   return commands;

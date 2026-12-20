@@ -28,6 +28,7 @@ export { ContextMenu } from './ContextMenu';
 export { DialogClose } from './DialogClose';
 export { HistoryCommands, HistoryNav } from './HistoryNav';
 export { Home } from './Home';
+export { InlineNameField } from './InlineNameField';
 export { Menu, MenuItem, SubMenu } from './Menu';
 export { ModalOverlay } from './ModalOverlay';
 export { NoteWindow } from './NoteWindow';

@@ -13,7 +13,7 @@ import {
 } from '@penmoss/core/item-icons';
 import { iconTargets } from '@penmoss/plugins';
 import { useSyncExternalStore } from 'react';
-import { type Source, useSource } from '../sources';
+import { type GitSource, useSource } from '../sources';
 import { plugins } from '../plugins';
 
 interface Snapshot {
@@ -31,7 +31,7 @@ class IconStore {
   private readonly listeners = new Set<() => void>();
   private off: (() => void) | null = null;
 
-  constructor(private readonly source: Source) {}
+  constructor(private readonly source: GitSource) {}
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -89,8 +89,8 @@ function same(a: Snapshot, b: Snapshot): boolean {
   return true;
 }
 
-const stores = new WeakMap<Source, IconStore>();
-function storeOf(source: Source): IconStore {
+const stores = new WeakMap<GitSource, IconStore>();
+function storeOf(source: GitSource): IconStore {
   let store = stores.get(source);
   if (!store) {
     store = new IconStore(source);
@@ -103,7 +103,7 @@ const nothing = () => () => undefined;
 const none = () => NONE;
 
 /** The notebook's icons as they change: the notebook in scope unless one is given. */
-function useIcons(given?: Source | null): Snapshot {
+function useIcons(given?: GitSource | null): Snapshot {
   const scope = useSource();
   const source = given === undefined ? scope : given;
   const store = source ? storeOf(source) : null;
@@ -111,18 +111,22 @@ function useIcons(given?: Source | null): Snapshot {
 }
 
 /** A note's, folder's or tag's icon, or null for none (or while no plugin adds icons). */
-export function useItemIcon(target: IconTarget, id: string, source?: Source | null): string | null {
+export function useItemIcon(
+  target: IconTarget,
+  id: string,
+  source?: GitSource | null,
+): string | null {
   return useIcons(source).icons.get(`${target}.${id}`) ?? null;
 }
 
 /** Whether Set Icon… is offered for `target` in the notebook: a plugin that adds icons is on. */
-export function useCanSetIcon(target: IconTarget, source?: Source | null): boolean {
+export function useCanSetIcon(target: IconTarget, source?: GitSource | null): boolean {
   return useIcons(source).targets.has(target);
 }
 
 /** Sets an icon (`lucide:<name>` or a character) on a note, folder or tag; null removes it. */
 export function setItemIcon(
-  source: Source,
+  source: GitSource,
   target: IconTarget,
   id: string,
   value: string | null,
@@ -134,7 +138,7 @@ export function setItemIcon(
 // Set Icon…: one picker for the whole window, opened from any menu.
 
 interface Asked {
-  readonly source: Source;
+  readonly source: GitSource;
   readonly target: IconTarget;
   readonly id: string;
   readonly current: string | null;
@@ -147,7 +151,7 @@ const askChanged = () => {
 };
 
 /** Opens the icon picker for a note, folder or tag. */
-export function askForIcon(source: Source, target: IconTarget, id: string): void {
+export function askForIcon(source: GitSource, target: IconTarget, id: string): void {
   asked = {
     source,
     target,

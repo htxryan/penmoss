@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
+import { SourceServices } from './support/source-scope';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { PenmossDesktop } from '@penmoss/host-api';
 import { QuickCaptureSettings } from '../../src/journal/QuickCaptureSettings';
 import { SourcesContext } from '../../src/sources/hooks';
 import type { Sources, SourcesState } from '../../src/sources/registry';
-import { WorkspaceContext } from '../../src/workspace/hooks';
 import type { Workspace } from '../../src/workspace/service';
 
 // PEN-146 (option B): Quick Capture has its own page in the Writing group, as on Android: where
@@ -53,9 +53,9 @@ const render = () =>
   act(async () => {
     root!.render(
       <SourcesContext.Provider value={sources}>
-        <WorkspaceContext.Provider value={workspace}>
+        <SourceServices workspace={workspace}>
           <QuickCaptureSettings />
-        </WorkspaceContext.Provider>
+        </SourceServices>
       </SourcesContext.Provider>,
     );
     await new Promise((resolve) => setTimeout(resolve, 0));

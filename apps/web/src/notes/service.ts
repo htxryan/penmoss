@@ -21,7 +21,13 @@ import {
 } from '@penmoss/core/keys';
 import type { DocJson, KeyRef, NoteLink } from '@penmoss/core/links';
 import type { ExtractedTask } from '@penmoss/core/tasks';
-import { Attachments, type NoteText, ReplicaKeeper, type ReplicaSnapshot } from '../store';
+import {
+  Attachments,
+  createEmitter,
+  type NoteText,
+  ReplicaKeeper,
+  type ReplicaSnapshot,
+} from '../store';
 import { type NoteMeta, type NoteRecord, valuesField } from '@penmoss/model/record';
 import { createdOf, toMeta } from '@penmoss/model/records';
 import type { BaseDefinition, BaseNote } from '@penmoss/core/bases';
@@ -129,9 +135,9 @@ export class Notes {
   private readonly writes = new Map<string, Promise<void>>();
   /** The latest state of each note with a write in flight (see OpenNote's snapshot). */
   private readonly inMemory = new Map<string, ReplicaSnapshot>();
-  private readonly listeners = new Set<() => void>();
-  private readonly syncListeners = new Set<() => void>();
-  private readonly pulledListeners = new Set<(ids: readonly string[]) => void>();
+  private readonly listeners = createEmitter();
+  private readonly syncListeners = createEmitter();
+  private readonly pulledListeners = createEmitter<readonly string[]>();
   /** Notes shown in embeds (T13), opened live while any embed shows them. */
   private readonly embedded = new Map<string, EmbeddedNote>();
   /** Follows notes for embeds (embed-watcher.ts). */
@@ -294,7 +300,7 @@ export class Notes {
    */
   async pullStored(ids: readonly string[] | null = null): Promise<void> {
     const wanted = ids ? new Set(ids) : null;
-    if (ids) for (const listener of this.pulledListeners) listener(ids);
+    if (ids) this.pulledListeners.emit(ids);
     // Open notes only: the page pulls the workspace itself.
     await Promise.all(
       [...this.open]
@@ -339,8 +345,7 @@ export class Notes {
    * engine after a pull), as they are read in. AI Descriptions (PEN-161) describes them too.
    */
   onPulled(listener: (ids: readonly string[]) => void): () => void {
-    this.pulledListeners.add(listener);
-    return () => this.pulledListeners.delete(listener);
+    return this.pulledListeners.subscribe(listener);
   }
 
   /** Tells `listener` which records this window stored, as it stores them (T45, A711). */
@@ -364,18 +369,12 @@ export class Notes {
     return this.loaded;
   }
 
-  subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  };
+  subscribe = (listener: () => void): (() => void) => this.listeners.subscribe(listener);
 
   /** The list, newest first (a stable reference between changes). */
   list = (): NoteListEntry[] => this.entries;
 
-  subscribeSync = (listener: () => void): (() => void) => {
-    this.syncListeners.add(listener);
-    return () => this.syncListeners.delete(listener);
-  };
+  subscribeSync = (listener: () => void): (() => void) => this.syncListeners.subscribe(listener);
 
   /** The source's sync state (a stable reference between changes). */
   syncState = (): AppSyncState => this.sync;
@@ -1231,7 +1230,7 @@ export class Notes {
       return;
     }
     this.sync = next;
-    for (const listener of this.syncListeners) listener();
+    this.syncListeners.emit();
   }
 
   /** @internal Storage hooks for NoteStore.open (blocked upgrades, newer versions). */
@@ -1303,6 +1302,6 @@ export class Notes {
   }
 
   private notify(): void {
-    for (const listener of this.listeners) listener();
+    this.listeners.emit();
   }
 }

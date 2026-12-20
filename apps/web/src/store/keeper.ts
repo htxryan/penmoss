@@ -22,6 +22,7 @@ import {
   type ReplicaStore,
 } from '@penmoss/model/record';
 import type { Replica, UpdateInfo } from '@penmoss/model/replica';
+import { createEmitter } from './observable';
 
 /** A note's state held in memory, e.g. while its last write is still in flight. */
 export interface ReplicaSnapshot {
@@ -148,7 +149,7 @@ export class ReplicaKeeper {
   /** The last write reused an old text, so a refresh write is due. */
   private describeStale = false;
   private closing: Promise<void> | null = null;
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = createEmitter();
   private readonly offUpdate: () => void;
 
   constructor(private readonly options: ReplicaKeeperOptions) {
@@ -207,8 +208,7 @@ export class ReplicaKeeper {
 
   /** Called whenever `persistError` or `savedLocally` changes. */
   onChange(listener: () => void): () => void {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+    return this.listeners.subscribe(listener);
   }
 
   /** Writes the replica to IndexedDB now. Rejects if that write fails (it is retried with backoff). */
@@ -544,6 +544,6 @@ export class ReplicaKeeper {
   }
 
   private notify(): void {
-    for (const listener of this.listeners) listener();
+    this.listeners.emit();
   }
 }

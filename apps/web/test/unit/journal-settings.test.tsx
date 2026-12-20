@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 import { fillTemplate, longDate, todayIn } from '@penmoss/core/periodic';
+import { SourceServices } from './support/source-scope';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JournalSettings } from '../../src/journal/JournalSettings';
 import { previewLines } from '../../src/journal/template-preview';
 import { utcOffset, zoneName } from '../../src/journal/time-zones';
-import { WorkspaceContext } from '../../src/workspace/hooks';
 import type { Workspace } from '../../src/workspace/service';
 
 // PEN-146 (option B): Settings → Daily Notes' time zone is a searchable picker, and the
@@ -41,9 +41,9 @@ let state = {};
 function render() {
   act(() =>
     root!.render(
-      <WorkspaceContext.Provider value={workspace}>
+      <SourceServices workspace={workspace}>
         <JournalSettings />
-      </WorkspaceContext.Provider>,
+      </SourceServices>,
     ),
   );
 }

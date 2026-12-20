@@ -23,7 +23,7 @@ import { record } from '../analytics';
 import { openPeriodic, thisWeek, today } from '../journal';
 import { type NoteListEntry, NoteView, syncHint, useNotes, useSyncState } from '../notes';
 import { useQuickAccessNotes } from '../sidebar';
-import { type Source, SourceScope, useSourcesState } from '../sources';
+import { type GitSource, SourceScope, useSourcesState } from '../sources';
 import { useWorkspace } from '../workspace';
 import {
   openExtensionPage,
@@ -43,7 +43,7 @@ interface PickerEntry {
   readonly updatedAt: number;
 }
 
-function useAllSourceNotes(sources: readonly Source[]): readonly PickerEntry[] {
+function useAllSourceNotes(sources: readonly GitSource[]): readonly PickerEntry[] {
   const subscribe = useCallback(
     (listener: () => void) => {
       const offs = sources.map((source) => source.notes.subscribe(listener));

@@ -4,8 +4,9 @@
  * events once, on itself (FolderTree.tsx), and finds them with tree-dom.ts.
  */
 import { Icon } from '@penmoss/ui/icons';
-import { memo, useRef, type CSSProperties } from 'react';
+import { memo, type CSSProperties } from 'react';
 import { notePath } from '../router';
+import { InlineNameField } from '../shell';
 import { SORT_LABELS, type DropZone, type FolderRow, type NoteRow, type Row } from './model';
 import { addressOf } from '../address';
 import { kindIcon, plugins, usePluginRegistry } from '../plugins';
@@ -327,33 +328,16 @@ function NameInput({
   onCommit: (name: string) => void;
   onCancel: () => void;
 }) {
-  const done = useRef(false);
   return (
-    <input
+    <InlineNameField
       className="tree-input"
-      aria-label={label}
-      defaultValue={initial}
+      label={label}
+      initial={initial}
       placeholder={placeholder}
-      autoFocus
       maxLength={200}
-      onFocus={(event) => event.currentTarget.select()}
-      onKeyDown={(event) => {
-        event.stopPropagation();
-        if (event.key === 'Enter') {
-          event.preventDefault();
-          done.current = true;
-          onCommit(event.currentTarget.value);
-        } else if (event.key === 'Escape') {
-          event.preventDefault();
-          done.current = true;
-          onCancel();
-        }
-      }}
-      onBlur={(event) => {
-        if (done.current) return;
-        done.current = true;
-        onCommit(event.currentTarget.value);
-      }}
+      allowEmpty
+      onCommit={(name) => onCommit(name)}
+      onCancel={() => onCancel()}
     />
   );
 }

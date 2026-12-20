@@ -1,11 +1,10 @@
-import { createContext, useContext, useSyncExternalStore } from 'react';
+import { useContext, useSyncExternalStore } from 'react';
+import { SourceContext } from '../sources';
 import type { Workspace, WorkspaceState } from './service';
 
-export const WorkspaceContext = createContext<Workspace | null>(null);
-
 export function useWorkspace(): Workspace {
-  const workspace = useContext(WorkspaceContext);
-  if (!workspace) throw new Error('useWorkspace outside WorkspaceProvider');
+  const workspace = useContext(SourceContext)?.workspace ?? null;
+  if (!workspace) throw new Error('useWorkspace outside SourceScope');
   return workspace;
 }
 
