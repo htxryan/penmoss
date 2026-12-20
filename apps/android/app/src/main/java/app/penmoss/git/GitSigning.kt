@@ -1,17 +1,16 @@
 package app.penmoss.git
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
-import app.penmoss.ui.common.Button
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import app.penmoss.ui.common.OutlinedTextField
 import androidx.compose.material3.Text
-import app.penmoss.ui.common.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,17 +18,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.semantics.Role
-import app.penmoss.ui.common.roles
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.trackedClick
+import app.penmoss.engine.git.CommitKeyType
+import app.penmoss.ui.common.Button
+import app.penmoss.ui.common.ConfirmDialog
+import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.TextButton
+import app.penmoss.ui.common.roles
 import app.penmoss.ui.settings.GroupTitle
 import app.penmoss.ui.settings.settingRow
-import app.penmoss.ui.common.ConfirmDialog
 
 /* The commit identity and the signing key the phone signs its commits with; split from GitNotebooksScreen.kt (PEN-186). */
 
@@ -41,13 +42,13 @@ import app.penmoss.ui.common.ConfirmDialog
  */
 @Composable
 internal fun NewSigningKey(
-    type: app.penmoss.engine.git.CommitKeyType?,
+    type: CommitKeyType?,
     ui: GitNotebooksUi,
     onDismiss: () -> Unit,
-    onConfirm: (app.penmoss.engine.git.CommitKeyType) -> Unit,
+    onConfirm: (CommitKeyType) -> Unit,
 ) {
     if (type == null) return
-    val ed25519 = type == app.penmoss.engine.git.CommitKeyType.ED25519
+    val ed25519 = type == CommitKeyType.ED25519
     val kind = if (ed25519) "an Ed25519" else "a new P-256"
     val signing = ui.rows.filter { it.view.signCommits }.map { it.view.name }
     val who = when (signing.size) {
@@ -104,7 +105,7 @@ internal fun CommitIdentity(ui: GitNotebooksUi, actions: GitNotebooksActions) {
 internal fun SigningKey(ui: GitNotebooksUi, actions: GitNotebooksActions) {
     val key = ui.signingKey ?: return
     /** The kind of key a tap on Make… asks to make, while its confirmation shows. */
-    var making by remember { mutableStateOf<app.penmoss.engine.git.CommitKeyType?>(null) }
+    var making by remember { mutableStateOf<CommitKeyType?>(null) }
     NewSigningKey(making, ui, onDismiss = { making = null }) { type ->
         making = null
         actions.onNewSigningKey(type)
@@ -118,8 +119,8 @@ internal fun SigningKey(ui: GitNotebooksUi, actions: GitNotebooksActions) {
         Text(key, Modifier.fillMaxWidth().testTag("gitSigningKey"), style = MaterialTheme.roles.code)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = trackedClick("settings.git-notebooks.signing-key.copy") { actions.onCopySigningKey(key) }, Modifier.testTag("gitSigningKeyCopy")) { Text("Copy") }
-            TextButton(onClick = trackedClick("settings.git-notebooks.signing-key.new") { making = app.penmoss.engine.git.CommitKeyType.P256 }, Modifier.testTag("gitSigningKeyNew")) { Text("Make a New Key") }
-            TextButton(onClick = trackedClick("settings.git-notebooks.signing-key.new-ed25519") { making = app.penmoss.engine.git.CommitKeyType.ED25519 }, Modifier.testTag("gitSigningKeyNewEd25519")) { Text("Make an Ed25519 Key") }
+            TextButton(onClick = trackedClick("settings.git-notebooks.signing-key.new") { making = CommitKeyType.P256 }, Modifier.testTag("gitSigningKeyNew")) { Text("Make a New Key") }
+            TextButton(onClick = trackedClick("settings.git-notebooks.signing-key.new-ed25519") { making = CommitKeyType.ED25519 }, Modifier.testTag("gitSigningKeyNewEd25519")) { Text("Make an Ed25519 Key") }
         }
         Text(
             "Make a New Key is P-256, which every phone's Keystore has; Ed25519 works where this phone's Keystore has it, and your key stays as it is where it does not.",

@@ -44,6 +44,9 @@ import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.typedLength
+import app.penmoss.engine.keys.Bindings
+import app.penmoss.engine.keys.Combos
+import app.penmoss.engine.keys.ShortcutCatalogue
 import app.penmoss.engine.settings.ColourLock
 import app.penmoss.engine.settings.LineSymbol
 import app.penmoss.engine.settings.LineSymbols
@@ -57,11 +60,12 @@ import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.Tip
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.common.symbolColour
+import kotlinx.serialization.json.JsonObject
 
 /** A slot's key as the phone shows it (A747): its binding, or Alt+Shift+N; null with none. */
-fun symbolKeys(settings: kotlinx.serialization.json.JsonObject): List<String?> {
-    val bindings = app.penmoss.engine.keys.Bindings.of(app.penmoss.engine.keys.ShortcutCatalogue.bundled, settings)
-    return (1..LineSymbols.MAX).map { slot -> bindings.keysOf("editor.symbol$slot").firstOrNull()?.let(app.penmoss.engine.keys.Combos::format) }
+fun symbolKeys(settings: JsonObject): List<String?> {
+    val bindings = Bindings.of(ShortcutCatalogue.bundled, settings)
+    return (1..LineSymbols.MAX).map { slot -> bindings.keysOf("editor.symbol$slot").firstOrNull()?.let(Combos::format) }
 }
 
 /**

@@ -9,8 +9,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import app.penmoss.ui.common.roles
-import app.penmoss.ui.common.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -19,9 +17,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -33,17 +31,25 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
+import app.penmoss.engine.git.GitNotebookView
+import app.penmoss.engine.notes.DeepLinks
 import app.penmoss.ui.common.Button
 import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.FilledTonalButton
+import app.penmoss.ui.common.NotebookBadgeView
+import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.TextButton
-import app.penmoss.ui.settings.GroupTitle
-import app.penmoss.ui.settings.Help
-import app.penmoss.ui.settings.SectionScreen
 import app.penmoss.ui.common.Toggle
 import app.penmoss.ui.common.noteCount
 import app.penmoss.ui.common.rememberNow
+import app.penmoss.ui.common.roles
+import app.penmoss.ui.settings.BadgeSettings
+import app.penmoss.ui.settings.GroupTitle
+import app.penmoss.ui.settings.Help
+import app.penmoss.ui.settings.SectionScreen
+import app.penmoss.ui.settings.Segments
+import kotlinx.coroutines.launch
 
 /** A notebook page's tabs (PEN-146), as its route names them. */
 object NotebookTab {
@@ -61,7 +67,7 @@ internal fun noteCountWords(count: Int?): String = when (count) {
 }
 
 /** The repository as a line: `github.com/me/notes · branch · dir/`. */
-internal fun repositoryLine(view: app.penmoss.engine.git.GitNotebookView): String =
+internal fun repositoryLine(view: GitNotebookView): String =
     view.repository + (if (view.branch != "main") " · ${view.branch}" else "") + (if (view.dir.isNotEmpty()) " · ${view.dir}/" else "")
 
 /**
@@ -92,7 +98,7 @@ fun NotebookPage(
         row.view.name,
         onBack,
         // Its badge before its name, as the Mac's page heading has it (A1579).
-        titleLead = { app.penmoss.ui.common.NotebookBadgeView(row.badge, row.view.name, size = 26.dp, decorative = true) },
+        titleLead = { NotebookBadgeView(row.badge, row.view.name, size = 26.dp, decorative = true) },
     ) {
         if (ui.message != null) {
             Text(
@@ -172,14 +178,14 @@ private fun StatusRow(row: GitRow, ui: GitNotebooksUi, actions: GitNotebooksActi
 private fun NotebookAiRow(id: String, name: String, actions: GitNotebooksActions) {
     var value by remember(id) { mutableStateOf<String?>(null) }
     var said by remember(id) { mutableStateOf<String?>(null) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val scope = rememberCoroutineScope()
     LaunchedEffect(id) { value = actions.aiSetting(id) ?: "inherit" }
     ListItem(
         headlineContent = { Text("AI Descriptions") },
         supportingContent = said?.let { { Text(it, Modifier.testTag("gitAiSaid-$id")) } },
         modifier = Modifier.testTag("gitAi-$id"),
     )
-    app.penmoss.ui.settings.Segments(
+    Segments(
         listOf("inherit" to "Inherit", "on" to "On", "off" to "Off"),
         value ?: "",
         value != null,
@@ -237,7 +243,7 @@ private fun NotebookRelayRow(id: String, actions: GitNotebooksActions) {
                                 draft = ""
                                 error = null
                             } else {
-                                val normalized = app.penmoss.engine.notes.DeepLinks.normalizeRelayUrl(trimmed)
+                                val normalized = DeepLinks.normalizeRelayUrl(trimmed)
                                 if (normalized == null) {
                                     error = "Enter an https:// relay address, such as https://app.penmoss.app."
                                 } else {
@@ -270,7 +276,7 @@ private fun OverviewTab(row: GitRow, ui: GitNotebooksUi, actions: GitNotebooksAc
         supportingContent = { Text(view.name) },
     )
     // Its badge, right after its name, as the Mac's Overview has it (A1504, A1579).
-    app.penmoss.ui.settings.BadgeSettings(row.badge, view.notebookId, view.name) { key, value -> actions.onBadge(id, key, value) }
+    BadgeSettings(row.badge, view.notebookId, view.name) { key, value -> actions.onBadge(id, key, value) }
     val primary = ui.journal == id
     // Its notes and Copy Settings…, as the Mac's Overview has them (PEN-148).
     ListItem(

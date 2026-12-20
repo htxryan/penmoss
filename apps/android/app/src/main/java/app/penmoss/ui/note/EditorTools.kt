@@ -1,6 +1,5 @@
 package app.penmoss.ui.note
 
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,19 +15,20 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import app.penmoss.ui.common.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import app.penmoss.ui.common.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -46,11 +46,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -64,25 +66,24 @@ import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.typedLength
 import app.penmoss.editor.BlockChoices
-import app.penmoss.editor.FormatState
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.LocalContentColor
-import app.penmoss.ui.common.TextButton
 import app.penmoss.editor.FindOptions
 import app.penmoss.editor.FindState
-import app.penmoss.editor.NoteTools
-import app.penmoss.engine.bridge.FindPattern
-import app.penmoss.ui.bases.SlidersIcon
+import app.penmoss.editor.FormatState
 import app.penmoss.editor.NoteCounts
+import app.penmoss.editor.NoteTools
 import app.penmoss.engine.bridge.BlockAction
-import app.penmoss.engine.bridge.PluginActionOffer
 import app.penmoss.engine.bridge.BlockEntry
 import app.penmoss.engine.bridge.BlockPurpose
+import app.penmoss.engine.bridge.FindPattern
+import app.penmoss.engine.bridge.PluginActionOffer
+import app.penmoss.ui.bases.SlidersIcon
 import app.penmoss.ui.common.ConfirmDialog
 import app.penmoss.ui.common.DialogButton
+import app.penmoss.ui.common.IconButton
+import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.SheetTitle
+import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.open
 
@@ -478,7 +479,7 @@ private fun BlockMenuItem(label: String, tag: String, enabled: Boolean, close: (
 @Composable
 internal fun BarTool(
     label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     tag: String,
     enabled: Boolean = true,
     /** The button's tracked id (PEN-137). */

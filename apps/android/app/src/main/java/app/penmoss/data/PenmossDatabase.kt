@@ -8,10 +8,12 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.AutoMigrationSpec
 import androidx.sqlite.db.SupportSQLiteDatabase
+import app.penmoss.feedback.FeedbackDao
+import app.penmoss.feedback.FeedbackOutboxEntity
 
 /** The device's cache (T32): note metadata, the folder tree, and each note's opaque updates. */
 @Database(
-    entities = [NoteEntity::class, FolderEntity::class, FolderOpEntity::class, UpdateEntity::class, SettingEntity::class, AttachmentEntity::class, CaptureEntity::class, PendingSettingEntity::class, HistoryCacheEntity::class, FoldsEntity::class, NoteLinkEntity::class, BacklinksCacheEntity::class, NoteTextEntity::class, NoteTextFts::class, NoteTagEntity::class, NotePropertyEntity::class, NoteWordFts::class, app.penmoss.feedback.FeedbackOutboxEntity::class],
+    entities = [NoteEntity::class, FolderEntity::class, FolderOpEntity::class, UpdateEntity::class, SettingEntity::class, AttachmentEntity::class, CaptureEntity::class, PendingSettingEntity::class, HistoryCacheEntity::class, FoldsEntity::class, NoteLinkEntity::class, BacklinksCacheEntity::class, NoteTextEntity::class, NoteTextFts::class, NoteTagEntity::class, NotePropertyEntity::class, NoteWordFts::class, FeedbackOutboxEntity::class],
     version = 23,
     exportSchema = true,
     // 2: each pending edit's epoch (A291). 3: pictures (A304) and notes made on the phone to file (A303).
@@ -199,7 +201,7 @@ abstract class PenmossDatabase : RoomDatabase() {
     abstract fun backlinksCache(): BacklinksCacheDao
 
     /** Feedback's outbox (T49, A796) and the counts its captured context reads. */
-    abstract fun feedback(): app.penmoss.feedback.FeedbackDao
+    abstract fun feedback(): FeedbackDao
 
     companion object {
         /**

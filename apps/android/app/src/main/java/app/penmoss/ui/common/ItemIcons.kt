@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -41,6 +42,7 @@ import app.penmoss.NotebookGraph
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
 import app.penmoss.engine.api.stringOrNull
+import app.penmoss.engine.settings.NotebookBadges
 import app.penmoss.ui.plugins.rememberPlugins
 import app.penmoss.ui.settings.CharacterPicker
 import app.penmoss.ui.settings.ColourPicker
@@ -77,7 +79,7 @@ class ItemIcons(
         private val HEX = Regex("^#[0-9a-f]{6}$")
 
         /** Core's `ICON_COLOUR_PRESETS`: the notebook badge's presets. */
-        val COLOURS: List<String> = app.penmoss.engine.settings.NotebookBadges.PRESETS.map { it.id }
+        val COLOURS: List<String> = NotebookBadges.PRESETS.map { it.id }
 
         /** A stored value's icon and colour (null: the text's own), as core's `iconParts`. */
         fun parts(value: String): Pair<String, String?> {
@@ -103,7 +105,7 @@ class ItemIcons(
 
         /** An icon's colour as the screen draws it: a preset's or its hex; null for the text's own. */
         fun colourHex(colour: String?): String? =
-            colour?.let { name -> app.penmoss.engine.settings.NotebookBadges.PRESETS.firstOrNull { it.id == name }?.hex ?: name }
+            colour?.let { name -> NotebookBadges.PRESETS.firstOrNull { it.id == name }?.hex ?: name }
     }
 }
 
@@ -196,7 +198,7 @@ private fun IconColourRow(colour: String?, onChoose: (String?) -> Unit) {
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             ColourSwatch("Default", null, colour == null, "itemIconColour-default") { onChoose(null) }
-            for (preset in app.penmoss.engine.settings.NotebookBadges.PRESETS) {
+            for (preset in NotebookBadges.PRESETS) {
                 ColourSwatch(preset.label, preset.hex, colour == preset.id, "itemIconColour-${preset.id}") { onChoose(preset.id) }
             }
             TextButton(onClick = trackedClick("colour-picker.open") { custom = true }, modifier = Modifier.testTag("itemIconColour-custom")) {
@@ -250,7 +252,7 @@ fun ItemIconView(value: String, modifier: Modifier = Modifier, size: Dp = 20.dp)
     } else {
         val text = with(LocalDensity.current) { (size * 0.9f).toSp() }
         Box(modifier.size(size).testTag("item-icon").semantics { stateDescription = value }, contentAlignment = Alignment.Center) {
-            Text(glyph, fontSize = text, lineHeight = text, textAlign = TextAlign.Center, maxLines = 1, color = tint ?: androidx.compose.ui.graphics.Color.Unspecified)
+            Text(glyph, fontSize = text, lineHeight = text, textAlign = TextAlign.Center, maxLines = 1, color = tint ?: Color.Unspecified)
         }
     }
 }

@@ -8,11 +8,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -54,13 +54,14 @@ import app.penmoss.engine.settings.SettingKeys
 import app.penmoss.engine.settings.SettingLimits
 import app.penmoss.feedback.MarkdownPreviewView
 import app.penmoss.ui.common.LucideAssets
-import app.penmoss.ui.common.rememberLucideIcons
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.SQUARE
 import app.penmoss.ui.common.TextButton
+import app.penmoss.ui.common.rememberLucideIcons
 import app.penmoss.ui.common.roles
-import kotlinx.coroutines.delay
+import app.penmoss.ui.journal.journalLongDate
 import java.time.LocalDate
+import kotlinx.coroutines.delay
 
 // --- Daily Notes (ST6; PEN-146 option B) ---
 
@@ -93,7 +94,7 @@ fun fillTemplate(template: String, weekly: Boolean, date: LocalDate): String {
     val day = if (weekly) date.with(java.time.DayOfWeek.MONDAY) else date
     val values = mapOf(
         "date" to day.toString(),
-        "longDate" to app.penmoss.ui.journal.journalLongDate(day),
+        "longDate" to journalLongDate(day),
         "weekday" to WEEKDAY_NAMES[day.dayOfWeek.value - 1],
         "week" to "%d-W%02d".format(weekYear, weekNumber),
         "year" to (if (weekly) weekYear else day.year).toString(),

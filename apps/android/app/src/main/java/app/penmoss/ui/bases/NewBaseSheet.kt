@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -403,7 +404,7 @@ private fun TagList(facts: NewBaseGuide, chosen: String?, onChoose: (String) -> 
 
 /** A radio row: the whole row chooses. */
 @Composable
-private fun ChoiceRow(selected: Boolean, tag: String, event: String, onChoose: () -> Unit, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+private fun ChoiceRow(selected: Boolean, tag: String, event: String, onChoose: () -> Unit, content: @Composable RowScope.() -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()

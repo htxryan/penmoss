@@ -2,18 +2,15 @@ package app.penmoss.ui.plugins
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.ui.text.font.FontWeight
-import app.penmoss.engine.api.TurnOnRow
-import app.penmoss.ui.common.KindIcons
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,14 +22,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.NotebookGraph
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.engine.api.PenmossJson
+import app.penmoss.engine.api.PluginKindSummary
 import app.penmoss.engine.api.PluginSummary
 import app.penmoss.engine.api.PluginsSummary
+import app.penmoss.engine.api.TurnOnRow
 import app.penmoss.ui.common.DialogButton
+import app.penmoss.ui.common.KindIcons
 import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.PluginKinds
 import app.penmoss.ui.common.roles
@@ -45,7 +46,7 @@ import kotlinx.serialization.json.jsonObject
 internal const val PAGES_KIND = "app.penmoss.pages/page"
 
 /** <Kind>…: a kind in a folder's New (PEN-341), as the Mac's folder menu. */
-internal fun newItemHere(kind: app.penmoss.engine.api.PluginKindSummary): String = "${kind.name}…"
+internal fun newItemHere(kind: PluginKindSummary): String = "${kind.name}…"
 
 /**
  * A notebook's plugins on this phone (PEN-296, A1810): read from its engine page, which applies

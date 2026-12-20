@@ -2,12 +2,15 @@ package app.penmoss.git
 
 import app.penmoss.NotebookGraph
 import app.penmoss.data.PenmossDatabase
+import app.penmoss.engine.git.FramePort
 import app.penmoss.engine.git.GitEngine
 import app.penmoss.engine.git.GitEngineStatus
+import app.penmoss.engine.git.GitNotebookApi
 import app.penmoss.engine.git.GitRecovery
 import app.penmoss.engine.git.GitRefusal
-import app.penmoss.engine.git.GitNotebookApi
 import app.penmoss.engine.git.OwnerAsks
+import app.penmoss.engine.sync.SyncEngine
+import app.penmoss.log.PenmossLog
 import app.penmoss.sync.PassOutcome
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,7 +29,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 class GitSource internal constructor(private val hub: GitNotebookHub, val localId: String) {
     private val lock = Mutex()
     @Volatile
-    private var current: Pair<GitEngine, app.penmoss.engine.git.FramePort>? = null
+    private var current: Pair<GitEngine, FramePort>? = null
     private val shown = MutableStateFlow(GitEngineStatus())
     private val asks = OwnerAsks()
     @Volatile
@@ -42,7 +45,7 @@ class GitSource internal constructor(private val hub: GitNotebookHub, val localI
         pass = {
             opened()?.let { engine ->
                 try {
-                    GitRecovery(engine, RoomOldCopies(graph.database), log = { app.penmoss.log.PenmossLog.warn("PenmossGit", it) })
+                    GitRecovery(engine, RoomOldCopies(graph.database), log = { PenmossLog.warn("PenmossGit", it) })
                         .run { note -> hub.recovered(localId, note.title) }
                         .also { pass -> if (pass == null || !pass.later) recoveryDue = false }
                 } finally {
@@ -52,7 +55,7 @@ class GitSource internal constructor(private val hub: GitNotebookHub, val localI
             }
         },
         onPass = { pass -> if (!pass.later) hub.unrecovered(localId, pass.unrecovered.map { it.title }) },
-        log = { app.penmoss.log.PenmossLog.warn("PenmossGit", it) },
+        log = { PenmossLog.warn("PenmossGit", it) },
     )
 
     /** The page's sync status, through page restarts. */
@@ -169,7 +172,7 @@ class GitSource internal constructor(private val hub: GitNotebookHub, val localI
     }
 
     suspend fun background(metered: Boolean, limitMs: Long): String {
-        val batches = if (metered) 2 else app.penmoss.engine.sync.SyncEngine.MAX_BATCHES
+        val batches = if (metered) 2 else SyncEngine.MAX_BATCHES
         val first = graph.sync.backgroundPass(prefetch = !metered, maxBatches = batches)
         val status = engine().sync(limitMs, background = true)
         val second = graph.sync.backgroundPass(prefetch = !metered, maxBatches = batches)

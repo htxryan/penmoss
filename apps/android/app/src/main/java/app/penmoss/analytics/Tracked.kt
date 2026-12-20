@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -113,5 +114,5 @@ fun rememberTrackedDialog(name: String, open: Boolean = true): TrackedDialog {
  */
 @Composable
 fun TrackedScreen(kind: String) {
-    androidx.compose.runtime.LaunchedEffect(kind) { Analytics.screen(kind) }
+    LaunchedEffect(kind) { Analytics.screen(kind) }
 }

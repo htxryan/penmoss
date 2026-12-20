@@ -11,17 +11,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -29,6 +33,7 @@ import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemKey
 import app.penmoss.analytics.AnalyticsCopy
@@ -38,18 +43,16 @@ import app.penmoss.analytics.EventState
 import app.penmoss.analytics.SessionDetail
 import app.penmoss.analytics.TrackScroll
 import app.penmoss.analytics.TrackedScreen
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.trackedId
-import app.penmoss.ui.common.TextButton
-import app.penmoss.ui.common.roles
-import java.time.ZoneId
 import app.penmoss.ui.common.BackButton
+import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.exactWhen
 import app.penmoss.ui.common.fullDay
+import app.penmoss.ui.common.roles
+import java.time.ZoneId
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 
 /** When an event happened, in the phone's time zone, to the second (core's `exactWhen`). */
 fun eventTime(at: Long, zone: ZoneId = ZoneId.systemDefault()): String = exactWhen(at, zone)
@@ -132,7 +135,7 @@ fun AnalyticsDataScreen(
                     }
                 }
             }
-            if (events.itemCount == 0 && events.loadState.refresh !is androidx.paging.LoadState.Loading) {
+            if (events.itemCount == 0 && events.loadState.refresh !is LoadState.Loading) {
                 item(key = "empty") { Help(AnalyticsCopy.text("viewer.empty.title"), Modifier.testTag("viewerEmpty")) }
             }
             items(events.itemCount, key = events.itemKey { it.id }) { index ->
@@ -174,7 +177,7 @@ internal fun EventName(kind: String, name: String) {
 
 /** An event's stored props as one line ([SessionDetail.propsLine]); what isn't JSON, as it is. */
 internal fun propsText(props: String): String =
-    runCatching { SessionDetail.propsLine(kotlinx.serialization.json.Json.parseToJsonElement(props) as kotlinx.serialization.json.JsonObject) }
+    runCatching { SessionDetail.propsLine(Json.parseToJsonElement(props) as JsonObject) }
         .getOrDefault(props)
 
 /** Penmoss's `warnBg` and `success` tokens (packages/ui/src/theme/builtins.ts), light and dark. */

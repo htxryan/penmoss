@@ -1,5 +1,6 @@
 package app.penmoss.analytics
 
+import app.penmoss.updates.alphaBuildOf
 import java.util.Locale
 
 /*
@@ -144,7 +145,7 @@ object AnalyticsFormat {
     /** Which channel a build is on: dev for a debug build, alpha for an Alpha build, else stable. */
     fun channelOf(version: String, debug: Boolean): String = when {
         debug -> "dev"
-        app.penmoss.updates.alphaBuildOf(version) != null -> "alpha"
+        alphaBuildOf(version) != null -> "alpha"
         else -> "stable"
     }
 

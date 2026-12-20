@@ -11,11 +11,14 @@ import app.penmoss.NotebookGraph
 import app.penmoss.data.NoteStore
 import app.penmoss.engine.api.ApiException
 import app.penmoss.engine.api.DiffOp
+import app.penmoss.engine.api.HistoryAuthor
 import app.penmoss.engine.api.NoteHistory
 import app.penmoss.engine.api.NoteVersion
 import app.penmoss.engine.api.PenmossApi
 import app.penmoss.engine.api.PenmossJson
 import app.penmoss.engine.api.RevertConflict
+import app.penmoss.engine.api.VersionDetail
+import app.penmoss.engine.attempt
 import app.penmoss.engine.sync.ExchangeResult
 import app.penmoss.ui.common.Said
 import app.penmoss.ui.common.SnackbarTone
@@ -120,7 +123,7 @@ fun rowWords(version: NoteVersion): String =
         .filter { it.isNotBlank() }.joinToString(" · ")
 
 /** A writer's name as the Mac's History says it: `Agent · Claude Code`, `Pixel 9`. */
-fun authorName(author: app.penmoss.engine.api.HistoryAuthor): String {
+fun authorName(author: HistoryAuthor): String {
     val label = author.label.ifBlank { if (author.kind == "agent") "Agent" else "Device" }
     return if (author.kind == "agent" && !label.equals("Agent", ignoreCase = true)) "Agent · $label" else label
 }
@@ -150,7 +153,7 @@ data class HistoryUi(
     val problem: String? = null,
     val history: NoteHistory? = null,
     val selected: Long? = null,
-    val detail: app.penmoss.engine.api.VersionDetail? = null,
+    val detail: VersionDetail? = null,
     val detailLoading: Boolean = false,
     /** The selected version's whole markdown instead of its diff (NT17). */
     val showWhole: Boolean = false,
@@ -192,7 +195,7 @@ class HistoryModel(
     fun load() {
         work.launch {
             state.update { it.copy(loading = true) }
-            val cached = app.penmoss.engine.attempt { store.editor.cachedHistory(noteId)?.let { decode(it.json) to it.fetchedAt } }.getOrNull()
+            val cached = attempt { store.editor.cachedHistory(noteId)?.let { decode(it.json) to it.fetchedAt } }.getOrNull()
             try {
                 // The list from the log at once, with the summaries read before (kept with the
                 // list in Room, by commit); the rest are read after, a few at a time (PEN-292).
@@ -259,7 +262,7 @@ class HistoryModel(
     private fun commitOf(version: Long): String = state.value.history?.versions?.firstOrNull { it.id == version }?.commit.orEmpty()
 
     private suspend fun keep(history: NoteHistory) {
-        app.penmoss.engine.attempt { store.editor.cacheHistory(noteId, PenmossJson.encodeToString(NoteHistory.serializer(), history)) }
+        attempt { store.editor.cacheHistory(noteId, PenmossJson.encodeToString(NoteHistory.serializer(), history)) }
     }
 
     /**

@@ -57,12 +57,22 @@ import app.penmoss.editor.SelectionHooks
 import app.penmoss.engine.bridge.BlockPurpose
 import app.penmoss.engine.bridge.CopyFormat
 import app.penmoss.engine.bridge.CopyScope
+import app.penmoss.engine.bridge.DraftSource
+import app.penmoss.engine.bridge.FormatCommand
 import app.penmoss.engine.bridge.FromEditor
+import app.penmoss.engine.bridge.FromPlugin
 import app.penmoss.engine.bridge.PageNote
 import app.penmoss.engine.bridge.ToEditor
+import app.penmoss.engine.search.SearchNavCore
+import app.penmoss.engine.settings.Bookmark
+import app.penmoss.engine.settings.Bookmarks
+import app.penmoss.engine.settings.FontSettings
 import app.penmoss.engine.settings.LineSymbol
+import app.penmoss.engine.settings.PluginFeatures
 import app.penmoss.engine.settings.QuickAccess
+import app.penmoss.git.setAsHomepage
 import app.penmoss.sync.SyncStatus
+import app.penmoss.ui.bases.NoteBaseLayouts
 import app.penmoss.ui.common.FolderItem
 import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.SnackbarTone
@@ -71,10 +81,14 @@ import app.penmoss.ui.common.say
 import app.penmoss.ui.folders.moveNoteAndSay
 import app.penmoss.ui.history.HISTORY_FAILURE
 import app.penmoss.ui.keys.saveVersionNow
+import app.penmoss.ui.settings.descriptionUnderTitle
+import app.penmoss.ui.settings.folderTemplateIdFor
 import app.penmoss.ui.trash.trashAfterClosing
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -115,7 +129,7 @@ internal class NoteScreenState(
     val linkedBases: LinkedBases,
     /** Templates and Note Composer (PEN-363, PEN-373): the page's questions, Extract and Outgoing Links. */
     val composer: NoteComposer,
-    internal val baseLayouts: app.penmoss.ui.bases.NoteBaseLayouts,
+    internal val baseLayouts: NoteBaseLayouts,
     /** The notes linking here, offline from Room and then the index (LK5): the Info tab's list. */
     val backlinks: BacklinksModel,
     /** The note's WebView, once made. */
@@ -276,7 +290,7 @@ internal class NoteScreenState(
     var drawingSaving by mutableStateOf(false)
 
     /** The link a block's editor asked to open, while Open Link? asks (A1820). */
-    var blockLink by mutableStateOf<app.penmoss.engine.bridge.FromPlugin.OpenLink?>(null)
+    var blockLink by mutableStateOf<FromPlugin.OpenLink?>(null)
 
     fun openPanel(tab: PanelTab) {
         panelName = tab.name
@@ -356,7 +370,7 @@ internal class NoteScreenState(
     fun pin() = controller.notify(toggleQuickAccess(graph, noteId))
 
     /** Set as Homepage (PEN-372): this note is what On Launch's Homepage opens, on this phone. */
-    fun setHomepage() = controller.notify(app.penmoss.git.setAsHomepage(context, graph.localId, noteId))
+    fun setHomepage() = controller.notify(setAsHomepage(context, graph.localId, noteId))
 
     /** Insert Template…'s picker (PEN-363), from the ⋮ menu or the + sheet's Template…, while open. */
     var pickingTemplate by mutableStateOf(false)
@@ -389,7 +403,7 @@ internal class NoteScreenState(
                 graph.sync.syncNote(into)
                 graph.api.mergeNotes(noteId, into, start)
             } catch (error: Exception) {
-                if (error is kotlinx.coroutines.CancellationException) throw error
+                if (error is CancellationException) throw error
                 merging = false
                 mergeInto = null
                 controller.notify("Couldn’t merge: ${error.message?.trimEnd('.') ?: "the notebook didn’t answer"}.")
@@ -414,13 +428,13 @@ internal class NoteScreenState(
 internal fun toggleQuickAccess(graph: NotebookGraph, noteId: String): String {
     val now = graph.device.settings.value
     // Among Quick Access's bookmarks (PEN-370): unpinning removes the note's, pinning adds one.
-    val next = app.penmoss.engine.settings.Bookmarks.toggledNote(now.settings.bookmarks, noteId)
+    val next = Bookmarks.toggledNote(now.settings.bookmarks, noteId)
     return when {
         !now.known -> "Quick Access can be changed once the phone has synced with Penmoss."
         next == null -> "Quick Access is full: it holds ${QuickAccess.MAX} bookmarks. Remove one to pin this note."
         else -> {
-            graph.device.changeSettings(app.penmoss.engine.settings.Bookmarks.settings(next))
-            if (noteId in app.penmoss.engine.settings.Bookmarks.notes(next)) "Pinned to Quick Access." else "Unpinned from Quick Access."
+            graph.device.changeSettings(Bookmarks.settings(next))
+            if (noteId in Bookmarks.notes(next)) "Pinned to Quick Access." else "Unpinned from Quick Access."
         }
     }
 }
@@ -434,9 +448,9 @@ internal fun bookmarkHeading(graph: NotebookGraph, noteId: String, heading: Stri
     if (!now.known) return "Quick Access can be changed once the phone has synced with Penmoss."
     val text = heading?.trim().orEmpty()
     if (text.isEmpty()) return "Put the cursor under a heading to add it to Quick Access."
-    val item = app.penmoss.engine.settings.Bookmark.Heading(app.penmoss.engine.settings.Bookmarks.newId("heading"), noteId, text.take(app.penmoss.engine.search.SearchNavCore.MAX_BOOKMARK_NAME))
-    if (app.penmoss.engine.settings.Bookmarks.find(now.settings.bookmarks, item) != null) return "“$text” is already in Quick Access."
-    val ok = graph.device.changeBookmarks { app.penmoss.engine.settings.Bookmarks.added(it, item) }
+    val item = Bookmark.Heading(Bookmarks.newId("heading"), noteId, text.take(SearchNavCore.MAX_BOOKMARK_NAME))
+    if (Bookmarks.find(now.settings.bookmarks, item) != null) return "“$text” is already in Quick Access."
+    val ok = graph.device.changeBookmarks { Bookmarks.added(it, item) }
     return if (ok) "Added “$text” to Quick Access." else "Quick Access is full: it holds ${QuickAccess.MAX} bookmarks. Remove one to add this heading."
 }
 
@@ -500,7 +514,7 @@ internal fun rememberNoteScreenState(
     val holder = remember(noteId) { arrayOfNulls<View>(1) }
     /** A plugin's layout of a base the note shows, such as a Map, laid over its embed (PEN-375 B6). */
     val baseLayouts = remember(noteId) {
-        app.penmoss.ui.bases.NoteBaseLayouts(graph, noteId, graph.device.scope, { holder[0] }, channel::send, onOpenNote, controller::notify)
+        NoteBaseLayouts(graph, noteId, graph.device.scope, { holder[0] }, channel::send, onOpenNote, controller::notify)
     }
     val linkedBases = remember(noteId) {
         LinkedBases(graph.store, { graph.api }, graph.device.scope, noteId, channel::send, layouts = baseLayouts::layouts)
@@ -567,7 +581,7 @@ internal fun rememberNoteScreenState(
     LaunchedEffect(services, fullWidth) { services.setWidth(ToEditor.Width(fullWidth)) }
     // The description under the title (PEN-161), when Settings → Note says so.
     val underTitle by remember {
-        graph.device.settings.map { app.penmoss.ui.settings.descriptionUnderTitle(it.settings.values) }.distinctUntilChanged()
+        graph.device.settings.map { descriptionUnderTitle(it.settings.values) }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(false)
     LaunchedEffect(services, underTitle) { services.setUnderTitle(ToEditor.UnderTitle(underTitle)) }
     // The person's fonts (T51, A944): the note's font and size over the theme's, and the page's own interface font.
@@ -578,9 +592,9 @@ internal fun rememberNoteScreenState(
     // The person's line symbols (T44, A747): the note's margin and the bar's symbol sheet; none
     // while Line Symbols is off in this notebook (PEN-389), so a line's glyphs are its text.
     val symbols = remember {
-        kotlinx.coroutines.flow.combine(
+        combine(
             graph.device.settings.map { it.settings.symbols },
-            graph.featureOn(app.penmoss.engine.settings.PluginFeatures.LINE_SYMBOLS),
+            graph.featureOn(PluginFeatures.LINE_SYMBOLS),
         ) { list, on -> if (on) list else emptyList() }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(emptyList())
     LaunchedEffect(services, symbols.value) { services.setSymbols(ToEditor.Symbols(symbols.value)) }
@@ -680,7 +694,7 @@ internal fun rememberNoteScreenState(
         graph.device.scope.launch {
             val settings = withTimeoutOrNull(SETTINGS_WAIT_MS) { graph.settings.first { it.known } } ?: return@launch
             val byId = folders.value.associateBy { it.id }
-            val id = app.penmoss.ui.settings.folderTemplateIdFor(settings.settings.values, asked.folderId) { byId[it]?.parentId }
+            val id = folderTemplateIdFor(settings.settings.values, asked.folderId) { byId[it]?.parentId }
                 ?: return@launch
             val listed = runCatching { graph.api.templates() }.getOrNull() ?: return@launch
             if (listed.templates.any { it.id == id }) composer.insertTemplate(id, fresh = true)
@@ -725,8 +739,8 @@ internal fun rememberNoteScreenState(
             }
 
             override fun menuShown() = tools.capture()
-            override fun comment() = controller.comments.startDraft(app.penmoss.engine.bridge.DraftSource.SELECTION)
-            override fun hiddenComment() = controller.format(app.penmoss.engine.bridge.FormatCommand.HIDDEN_COMMENT)
+            override fun comment() = controller.comments.startDraft(DraftSource.SELECTION)
+            override fun hiddenComment() = controller.format(FormatCommand.HIDDEN_COMMENT)
             override val canComment: Boolean get() = canPaste
             override fun find() {
                 finding.value = true
@@ -792,7 +806,7 @@ internal fun rememberNoteScreenState(
 
 /** The fonts until the settings are read: the theme's own, at the default size (A944). */
 private val DEFAULT_FONTS = ToEditor.Fonts(
-    app.penmoss.engine.settings.FontSettings.THEME,
-    app.penmoss.engine.settings.FontSettings.THEME,
-    app.penmoss.engine.settings.FontSettings.PHONE_SIZE_DEFAULT,
+    FontSettings.THEME,
+    FontSettings.THEME,
+    FontSettings.PHONE_SIZE_DEFAULT,
 )

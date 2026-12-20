@@ -1,5 +1,7 @@
 package app.penmoss.git
 
+import app.penmoss.engine.search.SearchNavCore
+import app.penmoss.engine.settings.LocalSettings
 import app.penmoss.engine.settings.SettingKeys
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
@@ -35,7 +37,7 @@ object SettingsCopy {
      */
     fun notCopied(key: String): Boolean =
         key == SettingKeys.QUICK_ACCESS || key == SettingKeys.BOOKMARKS || key.startsWith("badge.") || key.startsWith(ICON_PREFIX) ||
-            key == GRAPH_VIEW || key.startsWith(PLUGIN_PREFIX) || app.penmoss.engine.settings.LocalSettings.isLocal(key)
+            key == GRAPH_VIEW || key.startsWith(PLUGIN_PREFIX) || LocalSettings.isLocal(key)
 
     /** The notebook's own keys (core's `isNotebookSetting`): its time zone, templates, badge, icons, graph view and plugins' settings. */
     fun isOwn(key: String): Boolean =
@@ -43,7 +45,7 @@ object SettingsCopy {
             key.startsWith(ICON_PREFIX) || key == GRAPH_VIEW || key.startsWith(PLUGIN_PREFIX)
 
     /** The graph's Filter and colour groups (core's `GRAPH_VIEW_SETTING`, PEN-379). */
-    private const val GRAPH_VIEW = app.penmoss.engine.search.SearchNavCore.GRAPH_VIEW_SETTING
+    private const val GRAPH_VIEW = SearchNavCore.GRAPH_VIEW_SETTING
 
     /** A plugin's own settings in the notebook (core's `PLUGIN_SETTING_PREFIX`): `plugin.<id>`, JSON text. */
     const val PLUGIN_PREFIX = "plugin."

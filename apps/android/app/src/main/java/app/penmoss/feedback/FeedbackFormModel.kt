@@ -2,6 +2,8 @@ package app.penmoss.feedback
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.penmoss.analytics.Analytics
+import app.penmoss.analytics.AnalyticsFormat
 import app.penmoss.github.GitHubTokenMessages
 import java.io.File
 import java.io.IOException
@@ -188,15 +190,15 @@ class FeedbackFormModel(
     /** Usage analytics (PEN-137): that a report was sent, by kind and counts only, never its words. */
     private fun recordSent(draft: FeedbackDraft, context: FeedbackContextData) {
         val type = FeedbackType.of(draft.type) ?: return
-        app.penmoss.analytics.Analytics.record(
+        Analytics.record(
             "feedback",
             "sent",
             mapOf(
                 "type" to type.wire,
                 "priority" to draft.priority,
-                "screenshots" to app.penmoss.analytics.AnalyticsFormat.countBucket(draft.screenshots.size.toLong()),
+                "screenshots" to AnalyticsFormat.countBucket(draft.screenshots.size.toLong()),
                 "logs" to draft.attachesLogs,
-                "groupsLeftOut" to app.penmoss.analytics.AnalyticsFormat.countBucket(context.groups.count { it.id in draft.omitted }.toLong()),
+                "groupsLeftOut" to AnalyticsFormat.countBucket(context.groups.count { it.id in draft.omitted }.toLong()),
             ),
         )
     }

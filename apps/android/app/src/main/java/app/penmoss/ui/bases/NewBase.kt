@@ -2,6 +2,7 @@ package app.penmoss.ui.bases
 
 import app.penmoss.NotebookGraph
 import app.penmoss.data.FolderEntity
+import app.penmoss.data.folderPath
 import app.penmoss.engine.api.NewBaseChoice
 
 /**
@@ -21,4 +22,4 @@ internal fun newBaseFailed(error: Throwable): String =
 
 /** A folder's path as the engine page names it (its folders' names from the top, by `/`); null at the top level. */
 internal fun folderPathOf(folders: List<FolderEntity>, folderId: String?): String? =
-    app.penmoss.data.folderPath(folders.associateBy { it.id }, folderId)
+    folderPath(folders.associateBy { it.id }, folderId)

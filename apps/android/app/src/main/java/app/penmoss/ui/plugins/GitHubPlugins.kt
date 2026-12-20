@@ -1,7 +1,9 @@
 package app.penmoss.ui.plugins
 
+import app.penmoss.engine.api.PenmossJson
 import app.penmoss.engine.api.PluginOriginSummary
 import app.penmoss.git.firstrun.GitHubBrowse
+import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -16,7 +18,6 @@ import kotlinx.serialization.json.longOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
-import java.io.ByteArrayOutputStream
 
 /**
  * Install from GitHub on the phone (PEN-296 T9): the twin of `GitHubBrowse.pluginOffer` and
@@ -92,14 +93,14 @@ class GitHubPlugins(http: OkHttpClient, api: String = GitHubBrowse.GITHUB_API) {
         val got = get(request(url, token))
         if (got.status !in ok) throw Refused(got.status, refusal(got))
         val text = got.body.decodeToString()
-        return got.status to runCatching { app.penmoss.engine.api.PenmossJson.parseToJsonElement(text).jsonObject }.getOrNull()
+        return got.status to runCatching { PenmossJson.parseToJsonElement(text).jsonObject }.getOrNull()
     }
 
     private class Refused(val status: Int, override val message: String) : Exception(message)
 
     private fun refusal(got: Got): String {
         val said = runCatching {
-            app.penmoss.engine.api.PenmossJson.parseToJsonElement(got.body.decodeToString()).jsonObject["message"]?.jsonPrimitive?.contentOrNull
+            PenmossJson.parseToJsonElement(got.body.decodeToString()).jsonObject["message"]?.jsonPrimitive?.contentOrNull
         }.getOrNull()
         return when {
             (got.status == 403 || got.status == 429) && said?.contains("rate limit", ignoreCase = true) == true ->

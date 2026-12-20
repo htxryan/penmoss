@@ -2,15 +2,16 @@ package app.penmoss.ui.note
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -24,26 +25,36 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.penmoss.ai.AiKeys
 import app.penmoss.analytics.trackedClick
 import app.penmoss.editor.EditorUiState
 import app.penmoss.editor.FormatState
+import app.penmoss.engine.api.AiNoteStatus
+import app.penmoss.engine.api.PropertyOption
+import app.penmoss.engine.api.PropertySchemaEntry
 import app.penmoss.engine.bridge.InfoFootnote
+import app.penmoss.engine.settings.PluginFeatures
 import app.penmoss.ui.common.Items
+import app.penmoss.ui.common.LocalNoteKeys
 import app.penmoss.ui.common.roles
+import app.penmoss.ui.folders.EditNoteKeyDialog
 import app.penmoss.ui.graph.GRAPH_BATCH_MS
 import app.penmoss.ui.graph.GraphInput
 import app.penmoss.ui.graph.atMostEvery
 import app.penmoss.ui.history.HistoryRoute
 import app.penmoss.ui.home.CenteredMessage
+import app.penmoss.ui.plugins.rememberFeatureOn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonPrimitive
 
 // The note's panel and Info tab, and the note's body under the bars.
 /** The note panel over the note (T51, A936): its Metadata (the Info sheet), Comments, Version History and Local Graph. */
@@ -53,7 +64,7 @@ internal fun NotePanelHost(note: NoteScreenState, tab: PanelTab, openComments: I
     val noteId = note.noteId
     // Footnotes while its plugin is on in this notebook (PEN-389); a remembered Footnotes tab
     // shows Metadata meanwhile.
-    val footnotesOn = app.penmoss.ui.plugins.rememberFeatureOn(graph, app.penmoss.engine.settings.PluginFeatures.FOOTNOTES_TAB)
+    val footnotesOn = rememberFeatureOn(graph, PluginFeatures.FOOTNOTES_TAB)
     NotePanel(
         tab = if (tab == PanelTab.FOOTNOTES && !footnotesOn) PanelTab.METADATA else tab,
         onTab = note::openPanel,
@@ -119,7 +130,7 @@ internal fun NoteBacklinksTab(note: NoteScreenState, onOpenNote: (String) -> Uni
     // The page sends Outgoing Links once the note shows, and again as it changes (PEN-373).
     val outgoing by note.composer.outgoing.collectAsStateWithLifecycle()
     LaunchedEffect(note.ready) { if (note.ready) note.composer.askOutgoing() }
-    androidx.compose.foundation.lazy.LazyColumn(
+    LazyColumn(
         Modifier.fillMaxWidth().navigationBarsPadding().testTag("backlinksList"),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -161,7 +172,7 @@ internal fun NoteFootnotesTab(note: NoteScreenState) {
         )
         return
     }
-    androidx.compose.foundation.lazy.LazyColumn(
+    LazyColumn(
         Modifier.fillMaxWidth().navigationBarsPadding().testTag("footnotesList"),
     ) {
         footnotes.forEachIndexed { index, footnote ->
@@ -239,12 +250,12 @@ internal fun NoteInfoTab(note: NoteScreenState, onOpenNote: (String) -> Unit) {
     val schema by remember { graph.store.settings.observePropertySchema() }.collectAsStateWithLifecycle(emptyMap())
     val propertyScope = rememberCoroutineScope()
     // A schema change on the engine page, shown at once (the next tree brings the same).
-    val setSchema: suspend (String, String?, List<app.penmoss.engine.api.PropertyOption>?, Map<String, String>) -> Unit =
+    val setSchema: suspend (String, String?, List<PropertyOption>?, Map<String, String>) -> Unit =
         { name, type, options, renames ->
             val set = graph.api.setPropertySchema(name, type, options, renames)
             graph.store.settings.setPropertySchemaLocally(
                 name,
-                set.type?.let { app.penmoss.engine.api.PropertySchemaEntry(it, set.options) },
+                set.type?.let { PropertySchemaEntry(it, set.options) },
             )
         }
     // Values set in a Select or Multi-select that aren't options yet become ones (B6); a name the
@@ -258,7 +269,7 @@ internal fun NoteInfoTab(note: NoteScreenState, onOpenNote: (String) -> Unit) {
                     graph.api.propertySchema().firstOrNull { it.name == name }?.let { now ->
                         graph.store.settings.setPropertySchemaLocally(
                             name,
-                            app.penmoss.engine.api.PropertySchemaEntry(now.type, now.options.map { app.penmoss.engine.api.PropertyOption(it.value, it.colour) }),
+                            PropertySchemaEntry(now.type, now.options.map { PropertyOption(it.value, it.colour) }),
                         )
                     }
                 }
@@ -266,26 +277,26 @@ internal fun NoteInfoTab(note: NoteScreenState, onOpenNote: (String) -> Unit) {
         }
     }
     // AI Descriptions (PEN-161): where the note's setting comes from, read again as it changes.
-    var aiEffective by remember(noteId) { mutableStateOf<app.penmoss.engine.api.AiNoteStatus?>(null) }
+    var aiEffective by remember(noteId) { mutableStateOf<AiNoteStatus?>(null) }
     var describing by remember(noteId) { mutableStateOf(false) }
     var describeSaid by remember(noteId) { mutableStateOf<String?>(null) }
     val describeScope = rememberCoroutineScope()
     // Closed until opened, and remembered on this phone (PEN-311 item 15).
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     var aiOpen by remember { mutableStateOf(PanelMemory.aiOpen(context)) }
     LaunchedEffect(noteId, info?.ai, info?.description) {
         aiEffective = runCatching { graph.api.aiNote(noteId) }.getOrNull()
     }
     val noteRow by remember(noteId) { graph.database.notes().observe(noteId) }.collectAsStateWithLifecycle(null)
     // Info's Key row only while the Note Keys plugin is on (PEN-389).
-    val keysOn = app.penmoss.ui.common.LocalNoteKeys.current
+    val keysOn = LocalNoteKeys.current
     val noteKey = noteRow?.noteKey?.takeIf { keysOn }
     val conflictingKeys by remember { graph.database.notes().observeConflictingKeys() }.collectAsStateWithLifecycle(emptyList())
     var editingKey by remember(noteId) { mutableStateOf(false) }
     var keyBusy by remember(noteId) { mutableStateOf(false) }
     val keyScope = rememberCoroutineScope()
     if (editingKey) {
-        app.penmoss.ui.folders.EditNoteKeyDialog(
+        EditNoteKeyDialog(
             currentKey = noteKey,
             busy = keyBusy,
             onSave = { next ->
@@ -322,8 +333,8 @@ internal fun NoteInfoTab(note: NoteScreenState, onOpenNote: (String) -> Unit) {
                 by = known.descriptionBy,
                 ai = known.ai,
                 asks = known.descriptionAsks,
-                ready = key.saved && !key.refused && graph.device.aiDescriptions.provider == app.penmoss.ai.AiKeys.ANTHROPIC,
-                global = (settings.settings.values[app.penmoss.ai.AiKeys.GLOBAL] as? kotlinx.serialization.json.JsonPrimitive)?.content == "true",
+                ready = key.saved && !key.refused && graph.device.aiDescriptions.provider == AiKeys.ANTHROPIC,
+                global = (settings.settings.values[AiKeys.GLOBAL] as? JsonPrimitive)?.content == "true",
                 editable = note.ready && !note.editor.readOnly,
                 onText = { note.controller.setDescription(it) },
                 onAi = { note.controller.setAiDescription(it) },

@@ -63,6 +63,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -561,7 +562,7 @@ private fun SaturationValueSquare(hue: Float, saturation: Float, value: Float, o
         drawRect(Brush.horizontalGradient(listOf(Color.White, pure)))
         drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
         val at = Offset(saturation * size.width, (1f - value) * size.height)
-        drawCircle(Color.White, radius = 10.dp.toPx(), center = at, style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
-        drawCircle(Color.Black, radius = 12.dp.toPx(), center = at, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+        drawCircle(Color.White, radius = 10.dp.toPx(), center = at, style = Stroke(3.dp.toPx()))
+        drawCircle(Color.Black, radius = 12.dp.toPx(), center = at, style = Stroke(1.dp.toPx()))
     }
 }

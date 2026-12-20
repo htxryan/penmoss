@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,13 +29,8 @@ import androidx.compose.material3.InputChip
 import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import app.penmoss.analytics.rememberTrackedDialog
-import app.penmoss.analytics.trackedClick
-import app.penmoss.analytics.typedLength
-import app.penmoss.ui.common.OutlinedTextField
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
-import app.penmoss.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -55,10 +51,15 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.penmoss.analytics.rememberTrackedDialog
+import app.penmoss.analytics.trackedClick
+import app.penmoss.analytics.typedLength
 import app.penmoss.engine.notes.Tags
 import app.penmoss.ui.common.FolderChoice
 import app.penmoss.ui.common.FolderIcon
+import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.SheetTitle
+import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.roles
 
 /**
@@ -81,7 +82,7 @@ fun FolderPickerSheet(
     val tracked = rememberTrackedDialog("folderPicker")
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         SheetTitle(title)
-        LazyColumn(Modifier.fillMaxWidth().testTag("folderPicker"), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
+        LazyColumn(Modifier.fillMaxWidth().testTag("folderPicker"), contentPadding = PaddingValues(bottom = 24.dp)) {
             for (choice in choices) {
                 item(key = choice.id ?: "", contentType = "choice") {
                     FolderChoiceRow(choice, chosen = choice.id == current, onPick = { tracked.done(); onPick(it) }, top = isTop(choice))

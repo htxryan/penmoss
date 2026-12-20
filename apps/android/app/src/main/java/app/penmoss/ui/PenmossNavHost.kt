@@ -1,18 +1,21 @@
 package app.penmoss.ui
 
-import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
 import android.content.Context
 import android.provider.Settings
+import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
+import app.penmoss.analytics.Analytics
+import app.penmoss.analytics.ScreenKinds
 
 /** How long a screen takes to slide in or out (A351). */
 internal const val NAV_MS = 300
@@ -25,9 +28,9 @@ internal const val NAV_MS = 300
 @Composable
 internal fun PenmossNavHost(nav: NavHostController, startDestination: String, builder: NavGraphBuilder.() -> Unit) {
     // Each screen shown is recorded by its kind, never its route or an id (PEN-137).
-    androidx.compose.runtime.DisposableEffect(nav) {
+    DisposableEffect(nav) {
         val listener = NavController.OnDestinationChangedListener { _, destination, _ ->
-            app.penmoss.analytics.Analytics.screen(app.penmoss.analytics.ScreenKinds.of(destination.route))
+            Analytics.screen(ScreenKinds.of(destination.route))
         }
         nav.addOnDestinationChangedListener(listener)
         onDispose { nav.removeOnDestinationChangedListener(listener) }

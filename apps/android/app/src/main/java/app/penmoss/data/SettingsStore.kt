@@ -1,12 +1,13 @@
 package app.penmoss.data
 
+import androidx.annotation.VisibleForTesting
 import androidx.room.withTransaction
 import app.penmoss.engine.api.CaptureRequest
 import app.penmoss.engine.api.PenmossJson
 import app.penmoss.engine.api.PropertySchemaEntry
-import app.penmoss.engine.bridge.PropertiesCore
 import app.penmoss.engine.api.SyncTree
 import app.penmoss.engine.api.stringOrNull
+import app.penmoss.engine.bridge.PropertiesCore
 import app.penmoss.engine.settings.SettingDefaults
 import app.penmoss.engine.settings.SettingKeys
 import app.penmoss.engine.settings.SettingLimits
@@ -282,7 +283,7 @@ class SettingsStore(private val db: PenmossDatabase) {
     /** The settings changed here and not sent yet, by key. */
     suspend fun pendingSettings(): List<PendingSettingEntity> = pendingSettings.all()
 
-    @androidx.annotation.VisibleForTesting
+    @VisibleForTesting
     suspend fun pendingSettingsCount(): Int = pendingSettings.count()
 
     /**
@@ -335,7 +336,7 @@ class SettingsStore(private val db: PenmossDatabase) {
     suspend fun dismissSettingsRefusal() = db.withTransaction { settings.delete(SETTINGS_REFUSED) }
 
     /** Drops these changes without a word. */
-    @androidx.annotation.VisibleForTesting
+    @VisibleForTesting
     suspend fun dropSettings(keys: Collection<String>) = db.withTransaction {
         for (key in keys) pendingSettings.delete(key)
     }

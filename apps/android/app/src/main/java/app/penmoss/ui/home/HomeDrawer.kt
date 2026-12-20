@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.TrackScroll
 import app.penmoss.analytics.trackedClick
+import app.penmoss.engine.settings.NotebookBadge
 import app.penmoss.engine.settings.SidebarLayout
 import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.LucideAssets
@@ -31,7 +32,7 @@ import app.penmoss.ui.common.rememberLucideIcons
 import app.penmoss.ui.common.roles
 
 /** A notebook on this phone, as the drawer lists it. */
-data class DrawerNotebook(val localId: String, val name: String, val badge: app.penmoss.engine.settings.NotebookBadge? = null)
+data class DrawerNotebook(val localId: String, val name: String, val badge: NotebookBadge? = null)
 
 /**
  * The notebook screen's drawer (Ryan's Android feedback, 15 Nov 2026; A1604, A1607, A1608):
@@ -114,7 +115,7 @@ private fun Heading(text: String) {
 private fun Item(label: String, icon: String, tag: String, event: String, selected: Boolean = false, onClick: () -> Unit) {
     val glyph = rememberLucideIcons()?.icon(icon)
     NavigationDrawerItem(
-        label = { Text(label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         selected = selected,
         onClick = trackedClick(event, onClick),
         icon = { if (glyph != null) Icon(LucideAssets.vector(glyph), contentDescription = null, Modifier.size(22.dp)) else Spacer(Modifier.size(22.dp)) },

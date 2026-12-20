@@ -2,16 +2,19 @@ package app.penmoss.ui.plugins
 
 import android.net.Uri
 import android.webkit.WebView
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.Stable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -22,6 +25,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.NotebookGraph
 import app.penmoss.analytics.Analytics
+import app.penmoss.data.throttled
 import app.penmoss.editor.EditorWebView
 import app.penmoss.editor.NoteEditorController
 import app.penmoss.editor.PluginPage
@@ -29,6 +33,7 @@ import app.penmoss.engine.api.PluginSummary
 import app.penmoss.engine.bridge.BridgeProtocol
 import app.penmoss.engine.bridge.DraftSource
 import app.penmoss.engine.bridge.FromPlugin
+import app.penmoss.engine.bridge.PageAccessEntry
 import app.penmoss.engine.bridge.PluginPanel
 import app.penmoss.engine.bridge.PluginProtocol
 import app.penmoss.engine.bridge.ToEditor
@@ -37,9 +42,6 @@ import app.penmoss.ui.common.ConfirmDialog
 import app.penmoss.ui.common.Said
 import app.penmoss.ui.common.SnackbarTone
 import app.penmoss.ui.common.readableTheme
-import app.penmoss.data.throttled
-import app.penmoss.engine.bridge.PageAccessEntry
-import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.drop
@@ -158,8 +160,8 @@ internal fun PluginItemView(
     }
     // A page's file input (PEN-297 T6): the document picker, its answer back to the waiting frame.
     var waiting by remember { mutableStateOf<android.webkit.ValueCallback<Array<Uri>>?>(null) }
-    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments(),
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments(),
     ) { uris ->
         waiting?.onReceiveValue(uris.toTypedArray())
         waiting = null

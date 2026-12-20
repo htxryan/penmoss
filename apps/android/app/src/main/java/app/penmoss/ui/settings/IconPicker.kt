@@ -56,6 +56,7 @@ import app.penmoss.engine.settings.NotebookBadges
 import app.penmoss.ui.common.IconButton
 import app.penmoss.ui.common.LucideAssets
 import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.rememberLucideIcons
 import app.penmoss.ui.common.roles
 import kotlinx.serialization.builtins.ListSerializer
@@ -174,7 +175,7 @@ fun IconPicker(
                 )
                 header?.invoke()
                 onCharacters?.let { characters ->
-                    androidx.compose.material3.TextButton(
+                    TextButton(
                         onClick = trackedClick("icon-picker.tab", characters),
                         modifier = Modifier.testTag("icon-picker-characters"),
                     ) { Text("Use a Character Instead…") }

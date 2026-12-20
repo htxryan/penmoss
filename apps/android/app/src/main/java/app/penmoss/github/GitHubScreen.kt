@@ -9,7 +9,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -36,9 +39,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.analytics.trackedClick
 import app.penmoss.feedback.FeedbackOutboxRoute
 import app.penmoss.ui.common.BackButton
+import app.penmoss.ui.common.Button
 import app.penmoss.ui.common.ConfirmDialog
 import app.penmoss.ui.common.IconAndText
+import app.penmoss.ui.common.OutlinedButton
 import app.penmoss.ui.common.TextButton
+import app.penmoss.ui.common.TipIconButton
 import app.penmoss.ui.common.copyText
 import app.penmoss.ui.common.openUrl
 import app.penmoss.ui.common.roles
@@ -96,21 +102,21 @@ fun GitHubScreen(
                     },
                     trailingContent = {
                         Box {
-                            app.penmoss.ui.common.TipIconButton(
-                                androidx.compose.material.icons.Icons.Default.MoreVert,
+                            TipIconButton(
+                                Icons.Default.MoreVert,
                                 "Options for ${named(account.login)}",
                                 onClick = trackedClick("settings.github.account-menu") { menu = true },
                                 modifier = Modifier.testTag("githubAccountMenu-$key"),
                             )
-                            androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                 if (!account.primary) {
-                                    androidx.compose.material3.DropdownMenuItem(
+                                    DropdownMenuItem(
                                         text = { Text("Use for Send Feedback") },
                                         onClick = trackedClick("settings.github.make-primary") { menu = false; onMakePrimary(account.login) },
                                         modifier = Modifier.testTag("githubMakePrimary"),
                                     )
                                 }
-                                androidx.compose.material3.DropdownMenuItem(
+                                DropdownMenuItem(
                                     text = { Text("Sign Out") },
                                     onClick = trackedClick("settings.github.sign-out") { menu = false; signingOut = key },
                                     modifier = Modifier.testTag("githubSignOut"),
@@ -133,7 +139,7 @@ fun GitHubScreen(
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         // The code first, then GitHub's page (Ryan's Android feedback, 15 Nov 2026).
-                        app.penmoss.ui.common.Button(onClick = trackedClick("settings.github.sign-in.copy-code") { onOpenGitHub(signIn.userCode, signIn.verificationUri) }, Modifier.testTag("githubSignInOpen")) { IconAndText("external-link", "Copy Code and Open GitHub") }
+                        Button(onClick = trackedClick("settings.github.sign-in.copy-code") { onOpenGitHub(signIn.userCode, signIn.verificationUri) }, Modifier.testTag("githubSignInOpen")) { IconAndText("external-link", "Copy Code and Open GitHub") }
                         TextButton(onClick = trackedClick("settings.github.sign-in.cancel", onCancelSignIn), Modifier.testTag("githubSignInCancel")) { IconAndText("x", "Cancel") }
                     }
                 }
@@ -148,11 +154,11 @@ fun GitHubScreen(
                     }
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (canSignIn) {
-                            app.penmoss.ui.common.Button(onClick = trackedClick("settings.github.sign-in.start", onSignIn), Modifier.testTag("githubSignIn")) {
+                            Button(onClick = trackedClick("settings.github.sign-in.start", onSignIn), Modifier.testTag("githubSignIn")) {
                                 if (accounts.isEmpty()) IconAndText("log-in", "Sign In with GitHub") else IconAndText("user-plus", "Add Account")
                             }
                         }
-                        app.penmoss.ui.common.OutlinedButton(onClick = trackedClick("settings.github.token.open", onToken), Modifier.settingRow("github-token").testTag("githubUseToken")) { IconAndText("key-round", if (accounts.isEmpty()) "Use a Token Instead…" else "Add with a Token…") }
+                        OutlinedButton(onClick = trackedClick("settings.github.token.open", onToken), Modifier.settingRow("github-token").testTag("githubUseToken")) { IconAndText("key-round", if (accounts.isEmpty()) "Use a Token Instead…" else "Add with a Token…") }
                     }
                 }
             }

@@ -1,8 +1,6 @@
 package app.penmoss.capture
 
 import android.content.Intent
-import app.penmoss.engine.notes.DeepLink
-import app.penmoss.engine.notes.DeepLinks
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -13,23 +11,26 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import app.penmoss.NotebookGraph
+import app.penmoss.analytics.WindowEvents
 import app.penmoss.editor.PickedPictures
 import app.penmoss.engine.api.CaptureRequest
-import app.penmoss.NotebookGraph
+import app.penmoss.engine.notes.DeepLink
+import app.penmoss.engine.notes.DeepLinks
 import app.penmoss.graph
-import androidx.compose.runtime.snapshotFlow
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import app.penmoss.ui.MainActivity
 import app.penmoss.ui.common.PenmossTheme
 import app.penmoss.ui.common.followShownVariant
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.UUID
 
 /**
  * Quick capture on Android (T34, A339–A341): the share sheet's target for
@@ -145,7 +146,7 @@ class CaptureActivity : ComponentActivity() {
             }
         }
         // Its size, once laid out (PEN-174); a rotation makes the sheet again, and its new size records once.
-        app.penmoss.analytics.WindowEvents.attach(this, "capture")
+        WindowEvents.attach(this, "capture")
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

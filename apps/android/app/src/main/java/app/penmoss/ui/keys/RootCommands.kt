@@ -3,8 +3,11 @@ package app.penmoss.ui.keys
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.penmoss.git.LaunchPrefs
 import app.penmoss.ui.DeepLinkInbox
+import app.penmoss.ui.MainActivity
 
 /**
  * What the app's commands do on any screen (T40 P9, PL9, A494): each opens its screen or does its
@@ -99,11 +102,11 @@ fun RootCommands(actions: RootActions, inbox: DeepLinkInbox) {
     RegisterCommand("app.trash") { actions.open(CommandRoutes.TRASH) }
     RegisterCommand("app.home") { actions.home() }
     // Go to Homepage (PEN-372): the note Set as Homepage chose on this phone, in its notebook.
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     // With none chosen yet, Settings → Note, where Launch says how to choose one.
     RegisterCommand("app.homepage") {
-        val home = app.penmoss.git.LaunchPrefs.homepage(context)
-        if (home == null) actions.open(CommandRoutes.NOTE) else app.penmoss.ui.MainActivity.openNotebook(context, home.localId, note = home.noteId)
+        val home = LaunchPrefs.homepage(context)
+        if (home == null) actions.open(CommandRoutes.NOTE) else MainActivity.openNotebook(context, home.localId, note = home.noteId)
     }
     RegisterCommand("journal.today") { actions.today() }
     RegisterCommand("journal.thisWeek") { actions.thisWeek() }

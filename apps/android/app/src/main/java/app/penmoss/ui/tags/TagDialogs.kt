@@ -36,6 +36,7 @@ import app.penmoss.engine.api.TagsToDescribe
 import app.penmoss.engine.notes.Tags
 import app.penmoss.ui.common.ConfirmDialog
 import app.penmoss.ui.common.DialogButton
+import app.penmoss.ui.common.ItemIconSheetActions
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.SheetAction
@@ -72,7 +73,7 @@ fun TagMenuSheet(
         SheetTitle("#$tag")
         Column(Modifier.fillMaxWidth().padding(bottom = 24.dp).testTag("tagMenu")) {
             SheetAction("Rename…", "tagAction-rename", "tags.pane.rename", tracked.done(onRename))
-            app.penmoss.ui.common.ItemIconSheetActions("tag", tag, "#$tag", "tagAction", done = { tracked.done(it) })
+            ItemIconSheetActions("tag", tag, "#$tag", "tagAction", done = { tracked.done(it) })
             onMerge?.let { SheetAction("Merge Into…", "tagAction-merge", "tags.row.merge", tracked.done(it)) }
             SheetAction(if (described) "Edit Description…" else "Add Description…", "tagAction-describe", "tags.description.edit", tracked.done(onEditDescription))
             SheetAction("Generate AI Description", "tagAction-generate", "tags.row.generate", tracked.done(onGenerate))

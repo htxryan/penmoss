@@ -39,9 +39,12 @@ import app.penmoss.ui.common.SheetTitle
 import app.penmoss.ui.common.SnackbarTone
 import app.penmoss.ui.common.counted
 import app.penmoss.ui.common.roles
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.serialization.json.JsonObject
@@ -185,7 +188,7 @@ internal fun TransferPickerSheet(
 }
 
 /** The picker over the other notebooks on this phone, read from each one's Room, offline too. */
-@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class)
 @Composable
 internal fun TransferPickerFor(
     others: List<GitNotebookView>,
@@ -202,7 +205,7 @@ internal fun TransferPickerFor(
             combine(
                 others.map { view ->
                     // Opening another notebook's graph reads its database: never on the main thread.
-                    kotlinx.coroutines.flow.flow { emit(graphOf(view.localId)) }.flowOn(Dispatchers.IO).flatMapLatest { graph ->
+                    flow { emit(graphOf(view.localId)) }.flowOn(Dispatchers.IO).flatMapLatest { graph ->
                         combine(graph.store.folders.observeFolders(), graph.store.folders.observeRootSortMode()) { folders, mode ->
                             transferChoices(view.localId, view.name, Items.folderChoices(mode, folders))
                         }
@@ -249,7 +252,7 @@ internal suspend fun transferAndSay(
     }
     Said(TransferWords.done(job.move, taken.notes.size, taken.folders.size, toName, taken.missingFiles), SnackbarTone.Done)
 } catch (error: Exception) {
-    if (error is kotlinx.coroutines.CancellationException) throw error
+    if (error is CancellationException) throw error
     Said(TransferWords.failed(job.move, error), SnackbarTone.Error)
 }
 

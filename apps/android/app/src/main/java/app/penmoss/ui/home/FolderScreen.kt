@@ -1,7 +1,5 @@
 package app.penmoss.ui.home
 
-import app.penmoss.ui.plugins.PAGES_KIND
-import app.penmoss.ui.plugins.newItemHere
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,12 +34,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.trackedClick
+import app.penmoss.engine.api.PluginKindSummary
+import app.penmoss.ui.bases.newBaseWords
 import app.penmoss.ui.common.BackButton
+import app.penmoss.ui.common.DropdownIconItem
+import app.penmoss.ui.common.DropdownSubmenu
 import app.penmoss.ui.common.EmptyMessage
 import app.penmoss.ui.common.FilledTonalButton
 import app.penmoss.ui.common.FolderItem
 import app.penmoss.ui.common.IconButton
 import app.penmoss.ui.common.KeepSelectionShown
+import app.penmoss.ui.common.KindIcons
 import app.penmoss.ui.common.NoteItem
 import app.penmoss.ui.common.NoteList
 import app.penmoss.ui.common.TextButton
@@ -49,6 +52,8 @@ import app.penmoss.ui.common.roles
 import app.penmoss.ui.common.underSelectionBar
 import app.penmoss.ui.folders.ReorderList
 import app.penmoss.ui.folders.SortMenu
+import app.penmoss.ui.plugins.PAGES_KIND
+import app.penmoss.ui.plugins.newItemHere
 import app.penmoss.ui.settings.SettingsIcons
 
 // A folder's screen, opened from Home's list.
@@ -81,8 +86,8 @@ fun FolderScreen(
     /** New's Note from Template… here (PEN-363); none offered when null. */
     onNewFromTemplate: (() -> Unit)? = null,
     /** New’s <Kind>… for each kind a plugin on here makes (PEN-296, PEN-341). */
-    newItems: List<app.penmoss.engine.api.PluginKindSummary> = emptyList(),
-    onNewItem: (app.penmoss.engine.api.PluginKindSummary) -> Unit = {},
+    newItems: List<PluginKindSummary> = emptyList(),
+    onNewItem: (PluginKindSummary) -> Unit = {},
     /** Open Random Note in this folder and its subfolders (PEN-373); none offered when null. */
     onRandomNote: (() -> Unit)? = null,
     /** Renames, moves or deletes this folder (T40 P4, NT3–NT5). */
@@ -150,26 +155,26 @@ fun FolderScreen(
                                     )
                                 }
                                 // One New, its items every kind of thing the folder can hold, as the Mac's (PEN-341).
-                                app.penmoss.ui.common.DropdownSubmenu("New", "folderNewMenu", event = "tree.folder-menu.new") {
+                                DropdownSubmenu("New", "folderNewMenu", event = "tree.folder-menu.new") {
                                     onNewNote?.let { new ->
-                                        app.penmoss.ui.common.DropdownIconItem(app.penmoss.ui.settings.SettingsIcons.Note, "Note", "folderNewNote", event = "tree.folder-menu.new-note") {
+                                        DropdownIconItem(SettingsIcons.Note, "Note", "folderNewNote", event = "tree.folder-menu.new-note") {
                                             menu = false
                                             new()
                                         }
                                     }
                                     onNewFromTemplate?.let { new ->
-                                        app.penmoss.ui.common.DropdownIconItem(app.penmoss.ui.settings.SettingsIcons.Note, "Note from Template…", "folderNewFromTemplate", event = "tree.folder-menu.new-from-template") {
+                                        DropdownIconItem(SettingsIcons.Note, "Note from Template…", "folderNewFromTemplate", event = "tree.folder-menu.new-from-template") {
                                             menu = false
                                             new()
                                         }
                                     }
-                                    app.penmoss.ui.common.DropdownIconItem(app.penmoss.ui.settings.SettingsIcons.Base, app.penmoss.ui.bases.newBaseWords(here = true), "folderNewBase", event = "tree.folder-menu.new-base") {
+                                    DropdownIconItem(SettingsIcons.Base, newBaseWords(here = true), "folderNewBase", event = "tree.folder-menu.new-base") {
                                         menu = false
                                         onNewBase()
                                     }
                                     for (kind in newItems) {
-                                        app.penmoss.ui.common.DropdownIconItem(
-                                            app.penmoss.ui.common.KindIcons.of(kind.icon),
+                                        DropdownIconItem(
+                                            KindIcons.of(kind.icon),
                                             newItemHere(kind),
                                             "folderNew-${kind.id}",
                                             event = if (kind.kind == PAGES_KIND) "tree.folder-menu.new-item.page" else "tree.folder-menu.new-item",
@@ -178,7 +183,7 @@ fun FolderScreen(
                                             onNewItem(kind)
                                         }
                                     }
-                                    app.penmoss.ui.common.DropdownIconItem(app.penmoss.ui.settings.SettingsIcons.FolderPlus, "Folder", "folderNew", event = "tree.folder-menu.new-folder") {
+                                    DropdownIconItem(SettingsIcons.FolderPlus, "Folder", "folderNew", event = "tree.folder-menu.new-folder") {
                                         menu = false
                                         onNewFolder()
                                     }

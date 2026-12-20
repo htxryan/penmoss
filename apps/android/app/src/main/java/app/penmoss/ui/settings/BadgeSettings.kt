@@ -50,6 +50,7 @@ import app.penmoss.ui.common.badgeColour
 import app.penmoss.ui.common.rememberLucideIcons
 import app.penmoss.ui.common.roles
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
 
 
 private val KINDS = listOf(BadgeGlyph.LETTER to "Letter", BadgeGlyph.NUMBER to "Number", BadgeGlyph.ICON to "Icon")
@@ -80,7 +81,7 @@ fun BadgeSettings(
     }
     fun setColour(color: String) {
         val value = NotebookBadges.colorValue(color) ?: return
-        onChange(NotebookBadges.COLOR, if ((value as? kotlinx.serialization.json.JsonPrimitive)?.content == fallback.preset) null else value)
+        onChange(NotebookBadges.COLOR, if ((value as? JsonPrimitive)?.content == fallback.preset) null else value)
     }
     fun chooseKind(kind: String) {
         if (kind == glyph.kind) return

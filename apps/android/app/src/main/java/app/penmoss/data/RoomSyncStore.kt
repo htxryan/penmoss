@@ -2,6 +2,7 @@ package app.penmoss.data
 
 import androidx.room.withTransaction
 import app.penmoss.engine.api.ChangesPage
+import app.penmoss.engine.api.InFolder
 import app.penmoss.engine.api.SyncTree
 import app.penmoss.engine.sync.ExchangeResult
 import app.penmoss.engine.sync.NoteContent
@@ -185,7 +186,7 @@ class RoomSyncStore(
             textHash = note?.textHash,
             // Made here, never uploaded nor filed (T43, fix c): its first upload names its folder.
             fileOnUpload = note?.takeIf { it.toFile && !it.checkFrom && it.fileKind == null && it.epoch == null && !it.deleted }
-                ?.let { app.penmoss.engine.api.InFolder(it.fileIn) },
+                ?.let { InFolder(it.fileIn) },
         )
     }
 

@@ -1,16 +1,19 @@
 package app.penmoss.ui.settings
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.NotebookGraph
-import androidx.compose.runtime.Immutable
+import app.penmoss.engine.git.GitNotebookView
 import app.penmoss.engine.settings.DisplayKeys
-import app.penmoss.engine.settings.SidebarLayout
+import app.penmoss.engine.settings.NotebookBadge
 import app.penmoss.engine.settings.SettingKeys
 import app.penmoss.engine.settings.Settings
+import app.penmoss.engine.settings.SidebarLayout
 import app.penmoss.ui.common.Items
+import app.penmoss.ui.common.NoteItem
 import app.penmoss.ui.home.DrawerNotebook
 import app.penmoss.ui.home.HomeUi
 import kotlinx.coroutines.Dispatchers
@@ -105,14 +108,14 @@ internal fun DisplayRoute(graph: app.penmoss.DeviceGraph, onBack: () -> Unit, no
     // The Preview tab's sidebar (A1633): the notebooks on this phone, and the Quick Access notes
     // of the notebook Settings opened over, as its Home's sidebar lists them.
     val hub = graph.gitIfAny
-    val notebooks by remember(hub) { hub?.list ?: MutableStateFlow(emptyList<app.penmoss.engine.git.GitNotebookView>()) }.collectAsStateWithLifecycle()
-    val badges by remember(hub) { hub?.badges ?: flowOf(emptyMap<String, app.penmoss.engine.settings.NotebookBadge>()) }.collectAsStateWithLifecycle(emptyMap())
+    val notebooks by remember(hub) { hub?.list ?: MutableStateFlow(emptyList<GitNotebookView>()) }.collectAsStateWithLifecycle()
+    val badges by remember(hub) { hub?.badges ?: flowOf(emptyMap<String, NotebookBadge>()) }.collectAsStateWithLifecycle(emptyMap())
     val quickAccess by remember(notebook) {
         notebook?.store?.editor?.observeQuickAccess(graph.settings.map { it.settings.quickAccess })
             ?.map { Items.notes(it, System.currentTimeMillis()) }
             ?.distinctUntilChanged()
             ?.flowOn(Dispatchers.Default)
-            ?: flowOf(emptyList<app.penmoss.ui.common.NoteItem>())
+            ?: flowOf(emptyList<NoteItem>())
     }.collectAsStateWithLifecycle(emptyList())
     DisplayScreen(
         choices = displayChoices(state.settings),

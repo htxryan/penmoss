@@ -9,11 +9,11 @@ import app.penmoss.data.BASE_KIND
 import app.penmoss.data.isPluginKind
 import app.penmoss.editor.PeriodicNoteRequest
 import app.penmoss.engine.bridge.PeriodKind
+import app.penmoss.git.NotebookTab
 import app.penmoss.ui.NOTE_ROUTE
 import app.penmoss.ui.PERIODIC_ROUTE
 import app.penmoss.ui.RootUi
 import app.penmoss.ui.bases.BaseRoute
-import app.penmoss.ui.plugins.PluginItemRoute
 import app.penmoss.ui.graph.graphRoute
 import app.penmoss.ui.leave
 import app.penmoss.ui.markNoteMade
@@ -22,6 +22,7 @@ import app.penmoss.ui.noteArguments
 import app.penmoss.ui.open
 import app.penmoss.ui.periodicArguments
 import app.penmoss.ui.periodicScreenId
+import app.penmoss.ui.plugins.PluginItemRoute
 import app.penmoss.ui.replaceWithNote
 import app.penmoss.ui.settings.SettingsRoutes
 import kotlinx.coroutines.flow.map
@@ -86,7 +87,7 @@ internal fun NavGraphBuilder.noteRoutes(root: RootUi) {
             onOpenTag = root::openTag,
             create = create,
             onMade = entry::markNoteMade,
-            onSyncStorage = { nav.open(SettingsRoutes.notebook(graph.localId, app.penmoss.git.NotebookTab.SYNC)) },
+            onSyncStorage = { nav.open(SettingsRoutes.notebook(graph.localId, NotebookTab.SYNC)) },
             // Leaves the note (its last edits are stored as it goes), then moves it to Trash.
             onTrash = {
                 nav.leave(entry)
@@ -114,7 +115,7 @@ internal fun NavGraphBuilder.noteRoutes(root: RootUi) {
                 if (nav.replaceWithNote(entry, id)) graph.sync.requestSync()
             },
             onOpenPeriodic = { next, date -> root.openPeriodic(next, date) },
-            onSyncStorage = { nav.open(SettingsRoutes.notebook(graph.localId, app.penmoss.git.NotebookTab.SYNC)) },
+            onSyncStorage = { nav.open(SettingsRoutes.notebook(graph.localId, NotebookTab.SYNC)) },
             onOpenFolder = root::openFolderFromNote,
         )
     }

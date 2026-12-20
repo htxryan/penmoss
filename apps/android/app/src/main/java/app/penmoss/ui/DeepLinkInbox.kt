@@ -1,5 +1,6 @@
 package app.penmoss.ui
 
+import app.penmoss.git.LastPlace
 import app.penmoss.ui.keys.LauncherAction
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,17 +31,17 @@ class DeepLinkInbox {
         launched.compareAndSet(action, null)
     }
 
-    private val returning = MutableStateFlow<app.penmoss.git.LastPlace?>(null)
+    private val returning = MutableStateFlow<LastPlace?>(null)
 
     /** Where the app was left, to open at launch (A1624), until the screens go there. */
-    val restore: StateFlow<app.penmoss.git.LastPlace?> = returning.asStateFlow()
+    val restore: StateFlow<LastPlace?> = returning.asStateFlow()
 
-    fun offer(place: app.penmoss.git.LastPlace) {
+    fun offer(place: LastPlace) {
         returning.value = place
     }
 
     /** The screens went back to [place]. */
-    fun restored(place: app.penmoss.git.LastPlace) {
+    fun restored(place: LastPlace) {
         returning.compareAndSet(place, null)
     }
 

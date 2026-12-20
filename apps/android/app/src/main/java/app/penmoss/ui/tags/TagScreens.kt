@@ -45,7 +45,9 @@ import app.penmoss.engine.notes.TagNode
 import app.penmoss.ui.common.BackButton
 import app.penmoss.ui.common.EmptyMessage
 import app.penmoss.ui.common.IconButton
+import app.penmoss.ui.common.ItemIconView
 import app.penmoss.ui.common.KeepSelectionShown
+import app.penmoss.ui.common.LocalItemIcons
 import app.penmoss.ui.common.NoteItem
 import app.penmoss.ui.common.NoteList
 import app.penmoss.ui.common.PenmossSnackbar
@@ -154,9 +156,9 @@ fun TagsScreen(
                         ) {
                             Column(Modifier.weight(1f)) {
                                 // The tag's own icon in place of its # (PEN-371), as the Mac's Tags page.
-                                val tagIcon = app.penmoss.ui.common.LocalItemIcons.current.of("tag", node.tag)
+                                val tagIcon = LocalItemIcons.current.of("tag", node.tag)
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (tagIcon != null) app.penmoss.ui.common.ItemIconView(tagIcon, Modifier.padding(end = 6.dp), size = 18.dp)
+                                    if (tagIcon != null) ItemIconView(tagIcon, Modifier.padding(end = 6.dp), size = 18.dp)
                                     Text(if (tagIcon != null) node.name else "#${node.name}", style = MaterialTheme.roles.rowLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 if (busy) {

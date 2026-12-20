@@ -3,13 +3,14 @@ package app.penmoss.git
 import app.penmoss.data.SettingsStore
 import app.penmoss.engine.settings.LocalSettings
 import app.penmoss.engine.settings.SettingKeys
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The device's settings in the Journal notebook's device map, with no account (A1014; A827):
@@ -77,7 +78,7 @@ class JournalDeviceSettings(
             if (local.isNotEmpty()) device.keepLocally(local.associate { it.key to it.value })
             if (synced.isEmpty()) return true
             val answer = runCatching { write(JsonObject(synced.associate { (key, value) -> key to (value ?: JsonNull) })) }
-            answer.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it }
+            answer.exceptionOrNull()?.let { if (it is CancellationException) throw it }
             answer.getOrNull()?.let { journal.putDeviceMap(it) }
             return answer.isSuccess
         } finally {

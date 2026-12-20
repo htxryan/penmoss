@@ -15,8 +15,10 @@ import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 
 /** One event as it is recorded and sent (core's `AnalyticsEvent`). */
@@ -52,9 +54,9 @@ data class AnalyticsEvent(
         put("props", props)
     }
 
-    private fun jsonOf(value: String): JsonElement = kotlinx.serialization.json.JsonPrimitive(value)
+    private fun jsonOf(value: String): JsonElement = JsonPrimitive(value)
 
-    private fun jsonOf(value: Long): JsonElement = kotlinx.serialization.json.JsonPrimitive(value)
+    private fun jsonOf(value: Long): JsonElement = JsonPrimitive(value)
 }
 
 /**
@@ -96,7 +98,7 @@ data class EventEntity(
 
     fun event(): AnalyticsEvent = AnalyticsEvent(
         session, seq, at, client, actor, version, channel, os, osVersion, sizeClass, kind, name,
-        runCatching { kotlinx.serialization.json.Json.parseToJsonElement(props) as JsonObject }.getOrDefault(JsonObject(emptyMap())),
+        runCatching { Json.parseToJsonElement(props) as JsonObject }.getOrDefault(JsonObject(emptyMap())),
     )
 
     companion object {

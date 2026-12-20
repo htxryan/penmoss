@@ -19,6 +19,7 @@ import app.penmoss.ui.note.InfoSheet
 import app.penmoss.ui.note.NoteCommentsSheet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -52,7 +53,7 @@ private fun baseComments(graph: NotebookGraph, baseId: String, scope: CoroutineS
             put("noteId", baseId)
             put("open", reply["open"] ?: JsonPrimitive(0))
             put("active", active?.let(::JsonPrimitive) ?: JsonNull)
-            put("threads", reply["threads"] ?: kotlinx.serialization.json.JsonArray(emptyList()))
+            put("threads", reply["threads"] ?: JsonArray(emptyList()))
         }
         (BridgeProtocol.decodeFromEditor(message.toString()) as? CommentFromEditor)?.let(sheet::onMessage)
         Unit
