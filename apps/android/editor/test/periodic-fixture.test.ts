@@ -16,7 +16,7 @@
  * write the file again:
  * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/android-editor test periodic-fixture`.
  */
-import { writeFileSync } from 'node:fs';
+import { writeContract } from '@penmoss/test-kit/contracts';
 import { resolve } from 'node:path';
 import * as core from '@penmoss/core';
 import {
@@ -63,8 +63,6 @@ function fixtureCases(): Array<{ kind: PeriodKind; period: string; template: str
   ];
 }
 
-const WRITE = process.env.PENMOSS_WRITE_CONTRACTS === '1';
-
 describe('periodic note bytes (T40 P5)', () => {
   it('pins the bytes every app builds for the same period and template', () => {
     const cases: FixtureCase[] = fixtureCases().map(({ kind, period, template }) => {
@@ -78,12 +76,10 @@ describe('periodic note bytes (T40 P5)', () => {
         update: toBase64(note.update),
       };
     });
-    if (WRITE) {
-      writeFileSync(
-        resolve(process.cwd(), '../contract/periodic-fixture.json'),
-        `${JSON.stringify({ version: 1, cases }, null, 2)}\n`,
-      );
-    }
+    writeContract(resolve(process.cwd(), '../contract/periodic-fixture.json'), {
+      version: 1,
+      cases,
+    });
     expect(contract.version).toBe(1);
     expect(contract.cases).toEqual(cases);
   });

@@ -42,13 +42,13 @@ import { DeviceSignIn, type SignInState } from '../../../../desktop/src/github-d
 import { GitHubToken } from '../../../../desktop/src/github-token';
 import { keptLoginPath } from '../../../../desktop/src/local-agents';
 import { Updates, type Updater, type UpdateState } from '../../../../desktop/src/updater';
-import { FakeFeedbackGitHub } from '../../../../../packages/core/test/support/fake-github-feedback';
+import { FakeFeedbackGitHub } from '@penmoss/test-kit/fake-github-feedback';
 import {
   FakeGitHubBrowse,
   type FakeBrowseRepo,
-} from '../../../../../packages/git-notebook/test/support/fake-github-browse';
-import type { DesktopGit, DesktopReleaseNotes, GitNotebookInfo } from '../../../src/desktop/bridge';
-import { IpcGitTransport } from '../../../src/sources/ipc-transport';
+} from '@penmoss/git-notebook/testing/fake-github-browse';
+import type { DesktopGit, DesktopReleaseNotes, GitNotebookInfo } from '@penmoss/host-api';
+import { IpcGitTransport } from '@penmoss/host-api/ipc-transport';
 import { MeaningHost } from './meaning-host';
 
 /** Who commits from the stand-in Mac, and no signing (CI has no signer). */

@@ -13,7 +13,8 @@
  * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/web test feedback-contract`, then
  * `pnpm exec prettier --write apps/android/contract/feedback-v1.json`.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { writeContract } from '@penmoss/test-kit/contracts';
 import { fileURLToPath } from 'node:url';
 import {
   contextMarkdown,
@@ -237,9 +238,7 @@ function build(): Contract {
 }
 
 describe('the feedback contract (feedback-v1.json)', () => {
-  if (process.env['PENMOSS_WRITE_CONTRACTS'] === '1') {
-    writeFileSync(FILE, `${JSON.stringify(build(), null, 2)}\n`);
-  }
+  writeContract(FILE, build());
   const stored = JSON.parse(readFileSync(FILE, 'utf8')) as Contract;
 
   it('matches what core renders now', () => {

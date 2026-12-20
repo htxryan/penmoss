@@ -5,8 +5,8 @@
  * APIs: only `node-io.ts` and `node-notebooks.ts` use them.
  */
 
-import type { AnalyticsOs, Channel, ConsentFile } from '@penmoss/core/analytics';
-import type { AnalyticsStore } from '@penmoss/core/analytics/node';
+import type { AnalyticsOs, Channel, ConsentFile } from '@penmoss/analytics';
+import type { AnalyticsStore } from '@penmoss/analytics/node';
 import type { Embedder, VectorCache } from '@penmoss/core/search';
 import type { LocalNotebook, ToolCallRecord } from '@penmoss/git-notebook/local';
 

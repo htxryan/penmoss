@@ -29,8 +29,8 @@ import {
   type MouseEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { DialogClose } from '../shell/DialogClose';
-import { devicePref, useDevicePref } from '../shell/device-pref';
+import { DialogClose } from '../shell';
+import { devicePref, useDevicePref } from '../device-pref';
 import {
   blocksOf,
   compareRows,
@@ -47,7 +47,7 @@ import { useFit } from './fit';
 import { authorName } from './format';
 import { AuthorMark } from './parts';
 import type { HistoryDetail, HistorySource, HistoryVersion } from './source';
-import { useTrackedDialog } from '../analytics/dialog';
+import { useTrackedDialog } from '../analytics';
 import { pluralise, shortWhen } from '@penmoss/core/words';
 
 type Side = 'left' | 'right';

@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 // The page's `window.penmossDesktop` (types only).
-import type {} from '../../../web/src/desktop/bridge';
+import type {} from '@penmoss/host-api';
 import {
   body,
   gitNotebook,

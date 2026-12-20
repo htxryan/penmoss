@@ -22,7 +22,7 @@
  * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/android-editor test search-contract`,
  * then `pnpm exec prettier --write apps/android/contract/search-*-v1.json`.
  */
-import { writeFileSync } from 'node:fs';
+import { writeContract } from '@penmoss/test-kit/contracts';
 import { generated, kotlinFile, kotlinString } from '@penmoss/core/node/kotlin-source';
 import { resolve } from 'node:path';
 import {
@@ -635,14 +635,6 @@ function rankingContractNow() {
   };
 }
 
-function write(name: string, value: unknown) {
-  // Run from the package, as `pnpm --filter` does.
-  writeFileSync(
-    resolve(process.cwd(), `../contract/${name}`),
-    `${JSON.stringify(value, null, 2)}\n`,
-  );
-}
-
 const KOTLIN = resolve(
   import.meta.dirname,
   '../../app/src/main/java/app/penmoss/data/SearchFoldCore.kt',
@@ -689,13 +681,13 @@ describe('SearchFoldCore.kt', () => {
 describe('search contracts v1', () => {
   it('fold: core’s tables and the words tokenize makes, exactly', () => {
     const expected = foldContractNow();
-    if (process.env['PENMOSS_WRITE_CONTRACTS']) write('search-fold-v1.json', expected);
+    writeContract(resolve(process.cwd(), '../contract/search-fold-v1.json'), expected);
     expect(foldContract).toEqual(expected);
   });
 
   it('ranking: LocalSearchIndex’s order and scores over the notes, exactly', () => {
     const expected = rankingContractNow();
-    if (process.env['PENMOSS_WRITE_CONTRACTS']) write('search-ranking-v1.json', expected);
+    writeContract(resolve(process.cwd(), '../contract/search-ranking-v1.json'), expected);
     expect(rankingContract).toEqual(expected);
   });
 

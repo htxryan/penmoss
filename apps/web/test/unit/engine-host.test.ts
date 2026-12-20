@@ -20,7 +20,7 @@ import { initNote, readTitle, setTitle } from '@penmoss/model/note';
 import { recordFromDoc } from '@penmoss/model/records';
 import { createYjs14Replica } from '@penmoss/model/yjs14';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { testNotebook } from '../../../../packages/git-notebook/test/support/notebooks';
+import { testNotebook } from '@penmoss/git-notebook/testing/notebooks';
 import { FRONT_PULL_GAP_MS, memoryEngineKv } from '@penmoss/git-notebook/host';
 import {
   describeMacFailure as describeFailure,

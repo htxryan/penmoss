@@ -20,12 +20,8 @@ import { notebookTag, shortNoteRef } from '@penmoss/core/note-ref';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { memoryTokenStore } from '../src/memory-store';
 import { nodeNotebooks } from '../src/node-notebooks';
-import {
-  deliveryOn,
-  readAgentSessions,
-  sendFromMac,
-} from '../../git-notebook/test/support/comments';
-import { markUndoneInStore } from '../../git-notebook/test/support/marks';
+import { deliveryOn, readAgentSessions, sendFromMac } from '@penmoss/git-notebook/testing/comments';
+import { markUndoneInStore } from '@penmoss/git-notebook/testing/marks';
 import {
   GIT_ENV,
   HANDSHAKE,

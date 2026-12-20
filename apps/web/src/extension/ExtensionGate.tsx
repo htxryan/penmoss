@@ -5,15 +5,11 @@
  * notebook is open.
  */
 import type { ReactNode } from 'react';
-import { CommandsProvider } from '../commands/CommandsRoot';
-import { TooltipLayer } from '../shell/Tooltip';
-import { JournalScope } from '../sources/JournalScope';
-import { useAllSources } from '../sources/hooks';
-import { isOpen } from '../sources/registry';
-import type { ThemeController } from '../theme/controller';
-import { ThemeContext } from '../theme/hooks';
-import { ThemeProvider } from '../theme/ThemeProvider';
-import { ToastStack } from '../toasts/ToastStack';
+import { CommandsProvider } from '../commands';
+import { TooltipLayer } from '../shell';
+import { isOpen, JournalScope, useAllSources } from '../sources';
+import { ThemeContext, type ThemeController, ThemeProvider } from '../theme';
+import { ToastStack } from '../toasts';
 import { openExtensionPage } from './prefs';
 import './extension-panel.css';
 

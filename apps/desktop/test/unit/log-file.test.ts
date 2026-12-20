@@ -16,7 +16,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DEFAULT_LIMITS, type Limits } from '@penmoss/core/analytics';
+import { DEFAULT_LIMITS, type Limits } from '@penmoss/analytics';
 import {
   LineBudget,
   linesBackwards,

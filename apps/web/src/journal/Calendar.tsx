@@ -9,11 +9,11 @@ import {
   type PlainDate,
 } from '@penmoss/core/periodic';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { useCommand, useCommands } from '../commands/hooks';
-import { useNoteList, useNotes } from '../notes/hooks';
-import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
-import { devicePref, useDevicePref } from '../shell/device-pref';
-import { SectionHead } from '../shell/SectionHead';
+import { useCommand, useCommands } from '../commands';
+import { useNoteList, useNotes } from '../notes';
+import { useWorkspace, useWorkspaceState } from '../workspace';
+import { SectionHead } from '../shell';
+import { devicePref, useDevicePref } from '../device-pref';
 import { openPeriodic, today as todayOf } from './journal';
 import {
   cellKey,

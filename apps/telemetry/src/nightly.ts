@@ -16,7 +16,7 @@
  * file, so new rows reuse them and the file stops growing). No other kind is pruned early: with
  * no session detail left, the night logs it, so it needs a decision.
  */
-import { CATALOGUE } from '@penmoss/core/analytics';
+import { CATALOGUE } from '@penmoss/analytics';
 import { addDays, dayOf, monthsBefore } from './day';
 
 /** How many days before today are rebuilt each night. */

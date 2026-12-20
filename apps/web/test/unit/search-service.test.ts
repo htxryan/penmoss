@@ -1,7 +1,7 @@
 import { MATCH_END, MATCH_START } from '@penmoss/core/search';
 import type { NoteRecord } from '@penmoss/model/record';
 import { describe, expect, it, vi } from 'vitest';
-import { vaultDocuments } from '../../../../packages/core/test/support/search-vault-docs';
+import { vaultDocuments } from '@penmoss/core/testing/search-vault-docs';
 import {
   MEANING_ELSEWHERE,
   type MeaningNotes,

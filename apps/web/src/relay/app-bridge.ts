@@ -34,7 +34,7 @@ import type {
   GitNotebookInfo,
   PageEvent,
   PenmossDesktop,
-} from '../desktop/bridge';
+} from '@penmoss/host-api';
 import { relayCall, relayDesktop, type RelayCall, type RelayNotebook } from './bridge';
 import { analyticsOs, browserLabel } from './browser-label';
 import { keepSaving } from './this-browser';

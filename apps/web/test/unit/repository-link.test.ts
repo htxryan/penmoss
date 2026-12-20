@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { repositoryLink } from '../../src/sources/repository-link';
+import { repositoryLink } from '../../src/sources/settings/repository-link';
 
 // Quanta feedback 3, item 12 (A1128): a git notebook's repository is a link.
 describe('repositoryLink', () => {

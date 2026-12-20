@@ -7,7 +7,7 @@
  * Version 2 (PEN-368) keeps the panes: the split tree, each pane's tabs as version 1 kept the
  * window's, the focused pane and the stacked ones. A version 1 value reads as one pane.
  */
-import type { KeyValueStore } from '../shell/key-value';
+import type { KeyValueStore } from '../key-value';
 import {
   MAX_CLOSED,
   MAX_ENTRIES,

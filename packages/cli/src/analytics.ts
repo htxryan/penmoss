@@ -20,8 +20,8 @@ import {
   type Actor,
   type AnalyticsEvent,
   type AnalyticsClient,
-} from '@penmoss/core/analytics';
-import type { AnalyticsStore } from '@penmoss/core/analytics/node';
+} from '@penmoss/analytics';
+import type { AnalyticsStore } from '@penmoss/analytics/node';
 import type { ToolCallRecord } from '@penmoss/git-notebook/local';
 import { EXIT } from './errors';
 import type { AnalyticsIo, Io } from './io';

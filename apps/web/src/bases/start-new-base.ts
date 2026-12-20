@@ -5,11 +5,9 @@
  */
 import { guidedNewBaseOf } from '@penmoss/core/settings';
 import { useCallback } from 'react';
-import { newBase } from '../notes/new-base';
-import type { Notes } from '../notes/service';
-import { useAppSettings } from '../sources/hooks';
-import type { Source } from '../sources/registry';
-import type { Workspace } from '../workspace/service';
+import { newBase, type Notes } from '../notes';
+import { type Source, useAppSettings } from '../sources';
+import type { Workspace } from '../workspace';
 import { newBaseRequest } from './new-base-request';
 
 export interface StartNewBase {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { loadCharacters } from '../src/characters';
-import { findGlyphs, normaliseQuery, type Findable } from '../src/glyph-search';
+import { loadCharacters } from '../src/ui-data/characters';
+import { findGlyphs, normaliseQuery, type Findable } from '../src/ui-data/glyph-search';
 import { SYMBOL_GLYPH_PRESETS, glyphKey, glyphProblem } from '../src/line-symbols';
 
 // A few of Lucide's icons as the picker holds them: kebab-case names, tags and aliases.

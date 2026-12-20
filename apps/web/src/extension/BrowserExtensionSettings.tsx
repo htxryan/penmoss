@@ -5,10 +5,9 @@
  * provides links to install the extension.
  */
 import { useEffect, useId, useState } from 'react';
-import { desktop, type ExtensionHostStatus } from '../desktop/bridge';
-import { SettingsHeader } from '../pages/SettingsHeader';
-import { GroupHead, SettingRow } from '../pages/settings-rows';
-import { ConfirmDialog } from '../shell/ConfirmDialog';
+import { desktop, type ExtensionHostStatus } from '@penmoss/host-api';
+import { GroupHead, SettingRow, SettingsHeader } from '../settings/kit';
+import { ConfirmDialog } from '../shell';
 
 const CHROME_STORE_URL = 'https://penmoss.app/docs/extension/#install';
 const FIREFOX_STORE_URL = 'https://penmoss.app/docs/extension/#install';

@@ -2,16 +2,15 @@ import { fillTemplate, longDate, type PeriodKind } from '@penmoss/core/periodic'
 import { templateOf, templateSetting, TIME_ZONE_SETTING, timeZoneOf } from '@penmoss/core/settings';
 import { Icon } from '@penmoss/ui/icons';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { onMac } from '../desktop/bridge';
-import { Menu, MenuItem } from '../shell/Menu';
-import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
+import { onMac } from '@penmoss/host-api';
+import { Menu, MenuItem } from '../shell';
+import { useWorkspace, useWorkspaceState } from '../workspace';
 import { thisWeek, today } from './journal';
 import { PLACEHOLDERS, previewLines } from './template-preview';
 import { utcOffset, zoneName } from './time-zones';
 import { TimeZonePicker } from './TimeZonePicker';
-import { SettingRow } from '../pages/settings-rows';
+import { SettingRow, SettingsHeader } from '../settings/kit';
 import './writing.css';
-import { SettingsHeader } from '../pages/SettingsHeader';
 
 /** Half a second after the last key, as the theme editor saves (A417). */
 const SAVE_DELAY_MS = 500;

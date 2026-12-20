@@ -20,7 +20,7 @@ import {
   type HistoryDriver,
   type HistoryPlace,
 } from '../router';
-import type { KeyValueStore } from '../shell/key-value';
+import type { KeyValueStore } from '../key-value';
 import { loadLayout, saveLayout } from './persist';
 import {
   closeGroup,

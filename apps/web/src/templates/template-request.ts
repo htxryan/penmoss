@@ -3,7 +3,7 @@
  * the New menus, the slash menu and the note's menu ask for it, and the command overlays, which
  * own the picker, open it (as New Page…'s `new-item-request.ts`).
  */
-import type { Source } from '../sources/registry';
+import type { Source } from '../sources';
 
 export type TemplateAsk =
   | {

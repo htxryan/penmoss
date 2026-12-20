@@ -8,11 +8,11 @@
 import { Icon } from '@penmoss/ui/icons';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { useStripEnd } from '../tabs/hooks';
+import { useStripEnd } from '../tabs';
 import { NoteActions, type NotePanelTab } from './NoteActions';
 import { NoteBarButtonView } from './NoteBarButton';
 import { useNoteBar } from './note-bar';
-import { OpenInAppButton } from '../relay/OpenInAppButton';
+import { OpenInAppButton } from '../relay';
 import { displayTitle } from '@penmoss/core/titles';
 
 export function NoteTopBar({

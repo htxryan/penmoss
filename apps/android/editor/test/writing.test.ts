@@ -16,7 +16,7 @@ import { fromBase64, toBase64 } from 'lib0/buffer';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { press, select, type } from '../../../../packages/editor/test/support/editor';
+import { press, select, type } from '@penmoss/editor/testing';
 import { normaliseHref } from '@penmoss/editor';
 import { ATTACHMENT_URL_PREFIX, EditorHost, HOLD_MAX_MS } from '../src/host';
 import { parseToEditor, type FormatCommand, type FromEditor, type ToEditor } from '../src/protocol';

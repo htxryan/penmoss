@@ -11,7 +11,7 @@ import type {
   MacWindowState,
   MenuCommandEvent,
   PenmossDesktop,
-} from '../../src/desktop/bridge';
+} from '@penmoss/host-api';
 import { DesktopIntegration } from '../../src/desktop/DesktopIntegration';
 import { KeepOnTopButton } from '../../src/desktop/KeepOnTopButton';
 import { macWindowStore, startTitleBar } from '../../src/desktop/mac-window';
@@ -23,7 +23,7 @@ import {
   PICTURES,
   TITLE_BAR_ROWS,
   UNDER_ROWS,
-} from '../../src/desktop/no-drag';
+} from '@penmoss/host-api/no-drag';
 
 // T46 (D38, A720) and T47 (D39, A722, A723) in the page: keep on top's menu tick, pin button
 // and command kept in step by the main process's state event, and the compact title bar's

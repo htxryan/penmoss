@@ -8,12 +8,9 @@ import type { JsonValue, LayoutState } from '@penmoss/core/bases';
 import type { BaseViewManifest, RegisteredPlugin } from '@penmoss/plugins';
 import { startBaseViewFrame, type FramePlatform } from '@penmoss/plugins/frame';
 import { useEffect, useRef, useState } from 'react';
-import { useSource } from '../sources/hooks';
-import { plugins } from '../plugins/service';
-import { frameHost, frameTheme, signFrame } from '../plugins/frame/frames';
-import { pluginFiles } from '../plugins/frame/bundle';
-import { OpenLinkDialog } from '../plugins/frame/PluginFrame';
-import { showToast } from '../toasts/toasts';
+import { useSource } from '../sources';
+import { frameHost, frameTheme, OpenLinkDialog, pluginFiles, plugins, signFrame } from '../plugins';
+import { showToast } from '../toasts';
 
 type Shown =
   | { readonly at: 'opening' }

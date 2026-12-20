@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { WriterRecord } from '@penmoss/git-notebook';
-import { extensionContentSecurityPolicy } from '../../csp';
-import { onExtension, onMac, onRelay, type GitNotebookInfo } from '../../src/desktop/bridge';
+import { extensionContentSecurityPolicy } from '@penmoss/host-api/csp';
+import { onExtension, onMac, onRelay, type GitNotebookInfo } from '@penmoss/host-api';
 import { emptyExtensionBackend, type ExtensionBackend } from '../../src/extension/backend';
 import { extensionDesktop } from '../../src/extension/bridge';
 

@@ -34,7 +34,7 @@ import {
   type ThemeTarget,
   type ThemeVariant,
 } from '@penmoss/ui/theme';
-import type { KeyValueStore } from '../shell/key-value';
+import type { KeyValueStore } from '../key-value';
 
 /** The localStorage key for the last theme shown on this device. */
 export const THEME_CACHE_KEY = 'penmoss.theme';

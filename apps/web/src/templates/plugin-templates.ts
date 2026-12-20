@@ -9,10 +9,9 @@ import {
   type TemplateFillInput,
   type TemplatePlugin,
 } from '@penmoss/plugins';
-import { askPluginService } from '../plugins/plugin-services';
-import { plugins } from '../plugins/service';
-import type { Source } from '../sources/registry';
-import { showToast } from '../toasts/toasts';
+import { askPluginService, plugins } from '../plugins';
+import type { Source } from '../sources';
+import { showToast } from '../toasts';
 
 export interface FilledTemplate {
   readonly markdown: string;

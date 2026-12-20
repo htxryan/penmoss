@@ -3,7 +3,7 @@ import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { ActivityList } from '../../src/agents/AgentActivity';
 import { gitUndoMessage, type ActivityEntry } from '../../src/agents/activity';
-import type { NotebookActivity } from '../../src/sources/agent-activity-list';
+import type { NotebookActivity } from '../../src/sources/settings/agent-activity-list';
 import { DeletedFolderList } from '../../src/trash/DeletedFolders';
 import { folderContents, restoredMessage } from '../../src/trash/deleted-folders';
 

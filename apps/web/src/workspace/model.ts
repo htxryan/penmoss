@@ -17,7 +17,7 @@ import {
   type WorkspaceTree,
 } from '@penmoss/core/workspace';
 import type { WorkspaceSnapshot } from '@penmoss/model/workspace';
-import { displayTitle, type NoteListEntry } from '../notes/list';
+import { displayTitle, type NoteListEntry } from '../notes';
 
 /**
  * Order key for notes the registry does not know yet. It is not a valid key

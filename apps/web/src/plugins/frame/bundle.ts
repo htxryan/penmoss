@@ -4,7 +4,7 @@
  * load by URL; a notebook's are read from its folder in `.penmoss/plugins/` at the synced head.
  */
 import type { RegisteredPlugin } from '@penmoss/plugins';
-import type { GitSource } from '../../sources/git-source';
+import type { GitSource } from '../../sources';
 
 /** Each shipped plugin's manifest id, by its folder in `plugins/`. */
 const MANIFESTS = import.meta.glob<{ readonly id: string }>(

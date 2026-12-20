@@ -27,8 +27,8 @@ import type {
   MenuCommandEvent,
   PageEvent,
   PenmossDesktop,
-} from '../../../src/desktop/bridge';
-import type { Page, PageQuery, StateName, StoredEvent } from '@penmoss/core/analytics';
+} from '@penmoss/host-api';
+import type { Page, PageQuery, StateName, StoredEvent } from '@penmoss/analytics';
 
 export const GIT_BINDING = '__penmossGit';
 /** The page's hook the host calls when the notebook list changed. */

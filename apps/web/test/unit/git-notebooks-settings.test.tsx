@@ -2,8 +2,8 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { DesktopGit, GitNotebookInfo } from '../../src/desktop/bridge';
-import { GitNotebooksSettings } from '../../src/sources/GitNotebooksSettings';
+import type { DesktopGit, GitNotebookInfo } from '@penmoss/host-api';
+import { GitNotebooksSettings } from '../../src/sources/settings/GitNotebooksSettings';
 import { requestGitControl } from '../../src/sources/git-commands';
 import { SourcesContext } from '../../src/sources/hooks';
 import type { Source, Sources, SourcesState } from '../../src/sources/registry';

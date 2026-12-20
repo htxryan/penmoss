@@ -21,14 +21,12 @@ import {
 import { formatCombo } from '@penmoss/editor/keys';
 import { Icon, type IconName } from '@penmoss/ui/icons';
 import { useId, useState } from 'react';
-import { useCommands, useCommandsVersion, useKeys } from '../commands/hooks';
-import { ColourPicker, type ColourSwatch } from '../shell/ColourPicker';
-import { Menu, MenuItem } from '../shell/Menu';
-import { useReorder } from '../shell/reorder';
+import { useCommands, useCommandsVersion, useKeys } from '../commands';
+import { ColourPicker, type ColourSwatch, Menu, MenuItem, useReorder } from '../shell';
 import '../theme/look-settings.css';
-import { GlyphPicker } from './GlyphPicker';
+import { GlyphPicker } from '../icons';
 import { SPACES_CLASH, symbolKeysMayClash, useLineSymbols } from './symbols';
-import { SettingsHeader } from '../pages/SettingsHeader';
+import { SettingsHeader } from '../settings/kit';
 import { symbolCommandId, symbolShortcutOf } from '@penmoss/editor/commands';
 import { asSentence } from '@penmoss/core/words';
 

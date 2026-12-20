@@ -8,9 +8,8 @@ import { memo, useRef, type CSSProperties } from 'react';
 import { notePath } from '../router';
 import { SORT_LABELS, type DropZone, type FolderRow, type NoteRow, type Row } from './model';
 import { addressOf } from '../address';
-import { plugins } from '../plugins/service';
-import { ItemIcon } from '../plugins/ItemIcons';
-import { kindIcon, usePluginRegistry } from '../plugins/use-plugins';
+import { kindIcon, plugins, usePluginRegistry } from '../plugins';
+import { ItemIcon } from '../icons';
 
 const depth = (level: number) => ({ '--depth': level - 1 }) as CSSProperties;
 

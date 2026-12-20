@@ -1,14 +1,18 @@
 import { isApplePlatform } from '@penmoss/editor/keys';
 import { Icon } from '@penmoss/ui/icons';
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { PickerField, PickerListbox } from '../shell/picker';
-import { usePickerList } from '../shell/picker-list';
+import {
+  anchoredStyle,
+  PickerField,
+  PickerListbox,
+  useAnchoredPlace,
+  useOutsidePress,
+  usePickerList,
+} from '../shell';
 import { facePath, type TabFace } from './describe';
 import { useTabs } from './hooks';
 import { TabMark } from './TabStrip';
-import { useTrackedDialog } from '../analytics/dialog';
-import { useOutsidePress } from '../shell/popover';
-import { anchoredStyle, useAnchoredPlace } from '../shell/anchored';
+import { useTrackedDialog } from '../analytics';
 
 /**
  * All Tabs (AC12): every open tab in a list that filters as you type, each with its ⌘ number;

@@ -1,7 +1,7 @@
 // A session's replay state (PEN-178): the Frame at any moment of a recorded session, from its
 // events alone, over the recorded fixtures (test/fixtures). Seeking to a moment and playing up to
 // it give the same frame; a note's shape follows core's rules (replayShape).
-import { eventProblem, replayShape } from '@penmoss/core/analytics';
+import { eventProblem, replayShape } from '@penmoss/analytics';
 import { describe, expect, it } from 'vitest';
 import { duration } from '../../src/client/names';
 import {

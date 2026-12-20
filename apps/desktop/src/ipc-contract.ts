@@ -9,13 +9,7 @@
  *
  * Plain data only: the preload bundles this file, and no Electron is imported here.
  */
-import type {
-  ConsentAnswer,
-  ForgetResult,
-  LimitKey,
-  Page,
-  PageQuery,
-} from '@penmoss/core/analytics';
+import type { ConsentAnswer, ForgetResult, LimitKey, Page, PageQuery } from '@penmoss/analytics';
 import type {
   CaptureHotkey,
   CliInfo,
@@ -58,7 +52,7 @@ import type {
   RepoFolders,
   RepoList,
   ReportLogs,
-} from '../../web/src/desktop/bridge';
+} from '@penmoss/host-api';
 import type { ClipPageAnswer, ClipPictureAnswer, ClipRenderAnswer } from '@penmoss/core/clip';
 import type { StoreReply, StoreRequest } from './store-requests';
 

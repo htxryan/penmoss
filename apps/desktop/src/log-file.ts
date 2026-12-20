@@ -31,7 +31,7 @@ import {
   type Limits,
   type ScrubKnown,
   type Scrubber,
-} from '@penmoss/core/analytics';
+} from '@penmoss/analytics';
 import { dropHead, lineAfter, linesBackwards, offsetFrom, sizeOf } from './log-lines';
 
 export { linesBackwards, offsetFrom } from './log-lines';

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { eventProblem, type Props, type SizeClass } from '@penmoss/core/analytics';
+import { eventProblem, type Props, type SizeClass } from '@penmoss/analytics';
 import {
   WINDOW_SETTLE_MS,
   watchWindowEvents,

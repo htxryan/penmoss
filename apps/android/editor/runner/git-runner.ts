@@ -20,9 +20,13 @@ import { join } from 'node:path';
 import type { EngineKv } from '@penmoss/git-notebook/host';
 import { serveEngine, serveGuard } from '../src/git/page';
 import type { FramePort } from '../src/git/channel';
-import { run } from '../../../../packages/cli/src/main';
-import { nodeNotebooks } from '../../../../packages/cli/src/node-notebooks';
-import type { Io, TokenLocation, TokenStore } from '../../../../packages/cli/src/io';
+import {
+  nodeNotebooks,
+  run,
+  type Io,
+  type TokenLocation,
+  type TokenStore,
+} from '@penmoss/cli/node';
 import { parseMarkdown } from '@penmoss/core';
 import { initNote, setTitle } from '@penmoss/model/note';
 import { NOTE_ROOT } from '@penmoss/model/replica';

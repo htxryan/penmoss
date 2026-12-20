@@ -5,8 +5,7 @@
  * window), it is the note's and the device's memory alone, as before.
  */
 import { useCallback, useState } from 'react';
-import { useTabPage, useTabPanel, type TabPage } from '../tabs/page';
-import { useClosesOnSplit } from '../tabs/split-close';
+import { type TabPage, useClosesOnSplit, useTabPage, useTabPanel } from '../tabs';
 import type { NotePanelTab } from './NoteActions';
 import { readNotePanelMode, useNotePanelMode, type NotePanelMode } from './panel-mode';
 import { PANEL_TABS, panelTabPref } from './panel-tabs';

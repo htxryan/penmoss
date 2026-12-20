@@ -13,11 +13,10 @@ import { Select } from '@penmoss/ui/controls/Select';
 import { Icon } from '@penmoss/ui/icons';
 import { useEffect, useMemo, useState } from 'react';
 import { addressOf } from '../address';
-import type { NoteListEntry } from '../notes/list';
+import type { NoteListEntry } from '../notes';
 import { linkHandler } from '../router';
-import { useSourcesState } from '../sources/hooks';
-import type { Source } from '../sources/registry';
-import { showToast } from '../toasts/toasts';
+import { type Source, useSourcesState } from '../sources';
+import { showToast } from '../toasts';
 import './tasks.css';
 
 interface NoteTaskGroup {

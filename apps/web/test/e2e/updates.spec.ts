@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, type Page, test } from './fixtures';
 import { collectErrors } from './support/app';
-import { type DesktopReleaseNotes } from '../../src/desktop/bridge';
+import { type DesktopReleaseNotes } from '@penmoss/host-api';
 
 const SHOTS = process.env['PENMOSS_EVIDENCE'];
 test.describe('in Quanta, with notes of links, lists and headings', () => {

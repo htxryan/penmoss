@@ -3,8 +3,8 @@ import type { PropertyOption } from '@penmoss/core/properties';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EditOptionsDialog } from '../../src/notes/EditOptions';
-import { optionsEdit, type OptionsEdit } from '../../src/notes/options';
+import { EditOptionsDialog } from '../../src/properties/EditOptions';
+import { optionsEdit, type OptionsEdit } from '../../src/properties/options';
 
 const BEFORE: PropertyOption[] = [
   { value: 'To Read', colour: 'slate' },

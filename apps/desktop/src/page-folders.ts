@@ -16,7 +16,7 @@ import { boundedExec } from './bounded-exec';
 import { EVENT } from './ipc-contract';
 import { asideName, reconcile } from './page-folder-sync';
 
-import type { PageFolderApp, PageFolderApps, PageFolderChange } from '../../web/src/desktop/bridge';
+import type { PageFolderApp, PageFolderApps, PageFolderChange } from '@penmoss/host-api';
 
 export type { PageFolderChange };
 

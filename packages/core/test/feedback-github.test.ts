@@ -4,7 +4,7 @@
  * submission however often it is sent, and a plain refusal for a token that cannot open issues.
  */
 import { describe, expect, it } from 'vitest';
-import { fieldGroup } from '../src/feedback';
+import { fieldGroup } from '../src/github/feedback';
 import {
   FEEDBACK_REPO,
   FEEDBACK_SETTLE_MS,
@@ -14,8 +14,8 @@ import {
   TOKEN_MESSAGES,
   tokenIsWhole,
   type FeedbackAnswer,
-} from '../src/feedback-github';
-import { FakeFeedbackGitHub } from './support/fake-github-feedback';
+} from '../src/github/feedback-github';
+import { FakeFeedbackGitHub } from '@penmoss/test-kit/fake-github-feedback';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 1, 2, 3]);
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 9]);

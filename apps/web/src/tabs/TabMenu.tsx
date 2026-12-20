@@ -1,14 +1,10 @@
 import { ariaKeyShortcuts } from '@penmoss/editor/keys';
 import type { IconName } from '@penmoss/ui/icons';
-import { useKeys } from '../commands/hooks';
-import { Kbd } from '../commands/Kbd';
-import { useQuickAccess } from '../notes/quick-access';
-import { ContextMenu } from '../shell/ContextMenu';
-import { MenuItem } from '../shell/Menu';
-import { revealNote } from '../shell/reveal-notebooks';
-import { openNoteWindow } from '../window/open';
+import { Kbd, useKeys } from '../commands';
+import { useQuickAccess } from '../sidebar';
+import { ContextMenu, MenuItem, revealNote, useNarrowWindow } from '../shell';
+import { openNoteWindow } from '../window';
 import { useLayoutState, useTabs, useTabsState, useWindowTabs } from './hooks';
-import { useNarrowWindow } from '../shell/media';
 import { groupCount, groupOfTab, isStacked, MAX_GROUPS } from './layout';
 import { currentEntry, noteIdOfPath } from './state';
 

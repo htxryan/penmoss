@@ -1,8 +1,8 @@
 import { Icon } from '@penmoss/ui/icons';
 import type { KindManifest } from '@penmoss/plugins';
 import { NewMenuItems } from './NewMenuItems';
-import { newItemRequest } from '../plugins/new-item-request';
-import { useStartNewBase } from '../bases/start-new-base';
+import { newItemRequest, useFeatureOn } from '../plugins';
+import { useStartNewBase } from '../bases';
 import type { FolderNode } from '@penmoss/core/workspace';
 import { FOLDER_TRASH_DAYS, WorkspaceError } from '@penmoss/model/workspace';
 import {
@@ -18,15 +18,14 @@ import {
   type ReactNode,
 } from 'react';
 import { ariaKeyShortcuts, isApplePlatform } from '@penmoss/editor/keys';
-import { useKeys } from '../commands/hooks';
+import { useKeys } from '../commands';
 import { setTitle } from '@penmoss/model/note';
-import { useNotes } from '../notes/hooks';
+import { COPIED_AGENT_REFERENCE, useCopyAgentReference, useNoteList, useNotes } from '../notes';
 import { oneLineTitle } from '@penmoss/model/title';
 import { REVEAL, hasTabs, navigate, notePath, openPath } from '../router';
-import { closeTabsOfTrashed } from '../tabs/trash';
-import { openNoteWindow } from '../window/open';
-import { COPIED_AGENT_REFERENCE, useCopyAgentReference } from '../notes/agent-reference';
-import { useBookmarks, useQuickAccess } from '../notes/quick-access';
+import { closeTabsOfTrashed } from '../tabs';
+import { openNoteWindow } from '../window';
+import { useBookmarks, useQuickAccess } from '../sidebar';
 import {
   MAX_BOOKMARKS,
   findBookmark,
@@ -40,17 +39,22 @@ const folderBookmark = (folderId: string): Bookmark => ({
   id: newBookmarkId('folder'),
   folderId,
 });
-import { ConfirmDialog } from '../shell/ConfirmDialog';
-import { DescribeAllDialog } from '../notes/DescribeAllDialog';
-import { ContextMenu } from '../shell/ContextMenu';
-import { IconMenuItems } from '../plugins/ItemIcons';
-import { OpenNoteItems } from '../shell/OpenNoteItems';
-import { MenuItem, SubMenu } from '../shell/Menu';
-import { trashAll, trashedNote } from '../trash/trashed';
+import {
+  ConfirmDialog,
+  ContextMenu,
+  MenuItem,
+  OpenNoteItems,
+  revealNotebooks,
+  SubMenu,
+  useOnRevealNote,
+} from '../shell';
+import { DescribeAllDialog } from '../ai-descriptions';
+import { IconMenuItems } from '../icons';
+import { trashAll, trashedNote } from '../trash';
 import { counted } from '@penmoss/core/words';
 import { findKeyConflicts } from '@penmoss/core/keys';
 import { changeTagInDoc, setFrontmatterTag } from '@penmoss/model/tags';
-import { TagNotesDialog, type TagNotesTarget } from '../tags/TagNotesDialog';
+import { TagNotesDialog, type TagNotesTarget } from '../tags';
 import { FolderClashDialog, type ClashChoice } from './FolderClashDialog';
 import { FolderKeysDialog } from './FolderKeysDialog';
 import { MigrateKeysDialog } from './MigrateKeysDialog';
@@ -68,7 +72,6 @@ import {
 } from './TreeTransfer';
 import { useWorkspace, useWorkspaceState } from './hooks';
 import { folderTreeOf, useFolderTree } from './tree';
-import { useNoteList } from '../notes/hooks';
 import { useTreeCommands } from './tree-commands';
 import { type DragSession } from './drag-session';
 import { useTreeDrop } from './tree-drop';
@@ -77,11 +80,9 @@ import { useTreeSelection } from './tree-selection';
 import { useDrawnRows } from './virtual-rows';
 import { findRow, rowElement } from './tree-dom';
 import { EmptyFolderRow, FolderTreeRow, NewFolderRow, NoteTreeRow, type RowPlace } from './TreeRow';
-import { revealNotebooks, useOnRevealNote } from '../shell/reveal-notebooks';
-import { showToast, type ToastTone } from '../toasts/toasts';
-import { useSource, useSourcesState } from '../sources/hooks';
-import { randomNoteOf } from '../composer/random-note';
-import type { Source } from '../sources/registry';
+import { showToast, type ToastTone } from '../toasts';
+import { type Source, useSource, useSourcesState } from '../sources';
+import { randomNoteOf } from '../composer';
 import {
   ancestors,
   planDrop,
@@ -96,7 +97,6 @@ import {
   type Row,
 } from './model';
 import { displayTitle } from '@penmoss/core/titles';
-import { useFeatureOn } from '../plugins/features';
 
 type Draft =
   | { readonly mode: 'create'; readonly parentId: string | null }

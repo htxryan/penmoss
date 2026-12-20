@@ -26,7 +26,7 @@ import {
   isAltGraph,
   normaliseCombo,
 } from '@penmoss/editor/keys';
-import { recordCommand } from '../analytics/track';
+import { recordCommand } from '../analytics';
 import { usableBindings } from './bindings';
 import type { CommandDefinition, CommandScope } from './definitions';
 

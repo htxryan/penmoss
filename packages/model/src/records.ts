@@ -37,12 +37,12 @@ import {
   type NoteRecord,
   type PropertyTypes,
   type PropertyValues,
-} from './record';
+} from './record-types';
 import type { NoteKind } from './note';
 import { copyItemFiles, isItem, itemSearchText, readItemFiles } from './item';
 import { isPluginKind } from './plugin-kind';
 
-export { LINKS_VERSION, linksField, needsLinks, needsValues, withoutLinks } from './record';
+export { LINKS_VERSION, linksField, needsLinks, needsValues, withoutLinks } from './record-types';
 import { isBaseAttr } from './base';
 import { NOTE_META } from './note';
 import { NOTE_ROOT } from './replica';

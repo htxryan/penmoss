@@ -7,7 +7,7 @@
  * Writes come several a second while typing: they are gathered for a moment, and a window
  * reads at most one batch at a time (`StorePuller`).
  */
-import type { PenmossDesktop } from '../desktop/bridge';
+import type { PenmossDesktop } from '@penmoss/host-api';
 
 /** How long announcements gather before they go: one message for a burst of writes. */
 export const ANNOUNCE_DELAY_MS = 30;

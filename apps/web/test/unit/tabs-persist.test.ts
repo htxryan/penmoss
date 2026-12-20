@@ -15,7 +15,7 @@ import {
   updateEntry,
   type TabsState,
 } from '../../src/tabs/state';
-import type { KeyValueStore } from '../../src/shell/key-value';
+import type { KeyValueStore } from '../../src/key-value';
 
 // PEN-140 (A1496, A1497): the main window's tabs across restarts, and the address that
 // follows the active tab.

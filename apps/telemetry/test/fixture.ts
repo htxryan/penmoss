@@ -5,7 +5,7 @@
  * where the sidebar and the note came to rest (PEN-175) after the palette and the note. The named-query tests, the dashboard's tests and its Playwright spec
  * all read it. Every event passes core's checks, so nothing here could not have been sent.
  */
-import { isValidEvent, type AnalyticsEvent } from '@penmoss/core/analytics';
+import { isValidEvent, type AnalyticsEvent } from '@penmoss/analytics';
 import { addDays, dayOf } from '../src/day';
 import { insertEvent } from '../src/ingest';
 import { refreshCatalogue, rollUp } from '../src/nightly';

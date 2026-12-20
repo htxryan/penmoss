@@ -15,7 +15,7 @@ tasks:
     # The CLI bundles core, git-notebook and embed, so their sources count too.
     sources:
       - packages/cli/src/**/*.ts
-      - packages/{core,git-notebook,embed,model}/src/**/*.ts
+      - packages/{analytics,core,git-notebook,embed,model}/src/**/*.ts
       - packages/cli/build.js
       - packages/cli/package.json
     generates:

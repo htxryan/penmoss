@@ -7,7 +7,7 @@ import {
   penmossDeepLink,
   relayNoteUrl,
 } from '../src/penmoss-links';
-import { isNotebookSetting, RELAY_URL_SETTING, relayUrlOf } from '../src/settings';
+import { isNotebookSetting, RELAY_URL_SETTING, relayUrlOf } from '../src/settings/settings';
 
 const ID = '01JD2Z7Q8R4T6Y8W0E2R4T6YB1';
 

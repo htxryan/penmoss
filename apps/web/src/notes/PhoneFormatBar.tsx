@@ -1,8 +1,7 @@
-import { CommandButton } from '../shell/CommandButton';
+import { CommandButton, Menu, MenuItem } from '../shell';
 import { formatBarState, TURN_INTO_ITEMS, turnInto, type FormatBarState } from '@penmoss/editor';
 import { useEffect, useState, type PointerEvent } from 'react';
-import { useCommands, useCommandsVersion } from '../commands/hooks';
-import { Menu, MenuItem } from '../shell/Menu';
+import { useCommands, useCommandsVersion } from '../commands';
 import {
   PHONE_BLOCK_ACTIONS,
   PHONE_FORMAT_BUTTONS,

@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { writeContract } from '@penmoss/test-kit/contracts';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -155,10 +156,7 @@ describe('the kinds agents get tools for', () => {
     const files = { 'guide.md': `${PAGE_GUIDE}\n`, 'tools/check.js': CHECK_PAGE };
     for (const [path, text] of Object.entries(files)) {
       const file = join(app, path);
-      if (process.env['PENMOSS_WRITE_CONTRACTS'] === '1') {
-        mkdirSync(dirname(file), { recursive: true });
-        writeFileSync(file, text);
-      }
+      writeContract(file, text);
       expect(existsSync(file) && readFileSync(file, 'utf8')).toBe(text);
     }
   });

@@ -1,8 +1,7 @@
 import { CommandButton } from './CommandButton';
 import { useHistoryPlace } from '../router';
-import { useEveryOpenNoteList } from '../sources/lists';
-import { pageTitle } from '../tabs/describe';
-import { useTabs, useTabsState } from '../tabs/hooks';
+import { useEveryOpenNoteList } from '../sources';
+import { pageTitle, useTabs, useTabsState } from '../tabs';
 
 import { useHistoryCommands } from './history';
 

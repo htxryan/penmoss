@@ -8,10 +8,10 @@
  * choice made while signed out is sent as the synced setting once it can be.
  */
 import { FULL_WIDTH_SETTING, fullWidthOf } from '@penmoss/core/settings';
-import { devicePref } from '../shell/device-pref';
+import { devicePref } from '../device-pref';
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
-import { useCommand } from '../commands/hooks';
-import { useAppSettings } from '../sources/hooks';
+import { useCommand } from '../commands';
+import { useAppSettings } from '../sources';
 
 const FULL_WIDTH_KEY = 'penmoss.fullWidth';
 /** Set while a choice made here has not reached the synced setting yet (signed out). */

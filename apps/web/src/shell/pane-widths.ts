@@ -6,7 +6,7 @@
  * Kept in rem, so a larger text size widens them with everything else; every window on this Mac
  * follows a change made in another.
  */
-import { devicePref, useDevicePref, type DevicePref } from './device-pref';
+import { devicePref, useDevicePref, type DevicePref } from '../device-pref';
 
 /**
  * `historyPreview` is a height: History's docked changes under its list of versions (Ryan's

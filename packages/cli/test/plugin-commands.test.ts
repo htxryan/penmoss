@@ -3,8 +3,8 @@
  * notebook's plugins on this computer's CLI, a device of its own.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { zipOf } from '../../git-notebook/test/support/archives';
-import { FakeGitHubBrowse } from '../../git-notebook/test/support/fake-github-browse';
+import { zipOf } from '@penmoss/git-notebook/testing/archives';
+import { FakeGitHubBrowse } from '@penmoss/git-notebook/testing/fake-github-browse';
 import {
   machine as machineAt,
   MemoryHosts,

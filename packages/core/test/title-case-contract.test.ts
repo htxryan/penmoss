@@ -8,11 +8,12 @@
  * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/core exec vitest run test/title-case-contract`,
  * then `pnpm exec prettier --write apps/android/contract/title-case-v1.json`.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { writeContract } from '@penmoss/test-kit/contracts';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { generated, kotlinFile, kotlinLiteral } from '../src/node/kotlin-source';
-import { PARTICLE_VERBS, PARTICLES, SHORT_WORDS, titleCase } from '../src/title-case';
+import { PARTICLE_VERBS, PARTICLES, SHORT_WORDS, titleCase } from '../src/ui-data/title-case';
 
 const FILE = fileURLToPath(
   new URL('../../../apps/android/contract/title-case-v1.json', import.meta.url),
@@ -116,7 +117,7 @@ function contract() {
 
 const text = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
 
-if (process.env['PENMOSS_WRITE_CONTRACTS'] === '1') writeFileSync(FILE, text(contract()));
+writeContract(FILE, text(contract()));
 
 describe('title-case-v1.json', () => {
   it('holds what titleCase() makes of each text', () => {

@@ -14,9 +14,8 @@ import { folderPath } from '@penmoss/core/workspace';
 import { storedNotePath } from '@penmoss/git-notebook';
 import type * as Y from '@y/y';
 import type { WorkspaceSnapshot } from '@penmoss/model/workspace';
-import { useNoteList, useNotes } from '../notes/hooks';
-import type { Notes } from '../notes/service';
-import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
+import { type Notes, useNoteList, useNotes } from '../notes';
+import { useWorkspace, useWorkspaceState } from '../workspace';
 
 /** The notes as a base's files: each in its folder, by its rendered path once it has one. */
 export function baseFiles(notes: Notes, snapshot: WorkspaceSnapshot, workspace: Y.Doc): BaseFile[] {

@@ -1,12 +1,9 @@
 import { Icon } from '@penmoss/ui/icons';
 import { useEffect, useId, useRef, useState, type DragEvent, type MouseEvent } from 'react';
 import { gitNotebookPath, linkHandler, navigate, useLocation } from '../router';
-import { ContextMenu } from '../shell/ContextMenu';
-import { MenuItem } from '../shell/Menu';
-import { devicePref, useDevicePref } from '../shell/device-pref';
-import { getDragSession } from '../workspace/drag-session';
-import { FolderTree } from '../workspace/FolderTree';
-import { TreeActions } from '../workspace/TreeActions';
+import { ContextMenu, MenuItem } from '../shell';
+import { devicePref, useDevicePref } from '../device-pref';
+import { FolderTree, getDragSession, TreeActions } from '../workspace';
 import type { GitSyncStatus } from './engine-host';
 import { NotebookBadge } from './NotebookBadge';
 import type { GitSource } from './git-source';

@@ -4,8 +4,8 @@
  * it, takes focus, and closes on Escape (focus back to its opener) or a press outside it.
  */
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
-import { useTrackedDialog } from '../analytics/dialog';
-import { useOutsidePress } from '../shell/popover';
+import { useTrackedDialog } from '../analytics';
+import { useOutsidePress } from '../shell';
 
 export function BasePopover({
   label,

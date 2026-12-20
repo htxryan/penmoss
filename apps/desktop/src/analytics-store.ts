@@ -5,13 +5,8 @@
  * (no `node:sqlite`, a database it cannot open), every question answers as if the record were
  * empty and nothing is kept: recording never takes the app down.
  */
-import { NO_COUNTS, type StoreApi } from '@penmoss/core/analytics/host';
-import {
-  type Page,
-  type PageQuery,
-  type StateName,
-  type StoredEvent,
-} from '@penmoss/core/analytics';
+import { NO_COUNTS, type StoreApi } from '@penmoss/analytics/host';
+import { type Page, type PageQuery, type StateName, type StoredEvent } from '@penmoss/analytics';
 import type { EventLimits, HostCall, HostMessage, HostReply, Inserted } from './analytics-host';
 
 /** A worker, or one end of a MessageChannel in the tests. */

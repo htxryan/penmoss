@@ -35,8 +35,8 @@ import type { BaseViewManifest, BaseViewOption } from '@penmoss/plugins';
 import { Select } from '@penmoss/ui/controls/Select';
 import type * as Y from '@y/y';
 import { useId } from 'react';
-import { Switch } from '../pages/settings-rows';
-import { Segmented } from '../shell/Segmented';
+import { Switch } from '../settings/kit';
+import { Segmented } from '../shell';
 import { saveView } from './model';
 import { BasePopover, PopRow } from './Popover';
 

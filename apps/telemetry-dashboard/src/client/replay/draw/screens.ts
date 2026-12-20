@@ -6,7 +6,7 @@ import {
   SETTINGS_GROUPS,
   SETTINGS_INDEX,
   SETTINGS_PAGES,
-} from '@penmoss/web/src/pages/settings-index';
+} from '@penmoss/web/src/settings/settings-index';
 import { SETTINGS_GROUP_SPECS, groupLabelOn } from '@penmoss/core/settings-pages';
 import { displayName } from '../../names';
 import { loremOf } from '../lorem';

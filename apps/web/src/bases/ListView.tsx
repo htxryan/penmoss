@@ -20,9 +20,9 @@ import {
   propertyLabel,
 } from '@penmoss/core/bases';
 import { isChoiceType, type PropertySchema } from '@penmoss/core/properties';
-import { OptionChip } from '../notes/OptionPicker';
+import { OptionChip } from '../properties';
 import { linkHandler, notePath } from '../router';
-import { KeyChip } from '../notes/KeyChip';
+import { KeyChip } from '../notes';
 
 type QueryRow = QueryResult['rows'][number];
 

@@ -1,6 +1,6 @@
 import { titleCaseProblem } from '@penmoss/core/title-case';
 import { BUILT_IN_THEMES } from '@penmoss/ui/theme';
-import { SETTINGS_PAGES } from '../../src/pages/settings-index';
+import { SETTINGS_PAGES } from '../../src/settings/settings-index';
 import { expect, seeded, test, type Page } from './fixtures';
 
 // PEN-137 ac42 (A938 amended): every Settings section names its labels, legends, headings,

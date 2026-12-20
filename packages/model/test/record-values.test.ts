@@ -2,7 +2,7 @@ import * as Y from '@y/y';
 import { describe, expect, it } from 'vitest';
 import { initNote } from '../src/note';
 import { setProperty } from '../src/properties';
-import { needsValues, VALUES_VERSION, type NoteRecord } from '../src/record';
+import { needsValues, VALUES_VERSION, type NoteRecord } from '../src/record-types';
 import { fillRecord, recordFromDoc, toMeta } from '../src/records';
 
 function note(kind: 'note' | 'daily' = 'note'): Y.Doc {

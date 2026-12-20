@@ -1,7 +1,7 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { writeContract } from '@penmoss/test-kit/contracts';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { INTAKE_BODY_LIMIT } from '../src/analytics/log-block';
 import {
   contextJson,
   contextMarkdown,
@@ -14,6 +14,7 @@ import {
   fieldGroup,
   footerVersion,
   inertReferences,
+  INTAKE_BODY_LIMIT,
   parseFeedbackContext,
   quotesNoteText,
   redactSecrets,
@@ -21,7 +22,7 @@ import {
   REDACTED,
   withoutGroups,
   type FeedbackContext,
-} from '../src/feedback';
+} from '../src/github/feedback';
 
 const context: FeedbackContext = {
   groups: [
@@ -187,7 +188,7 @@ describe('a bug report’s anonymised logs (PEN-137)', () => {
 
   it('is the body the intake test reads', () => {
     const body = feedbackIssueBody({ ...base, logs: logLines(2000) });
-    if (process.env['PENMOSS_WRITE_CONTRACTS'] === '1') writeFileSync(INTAKE_FIXTURE, body);
+    writeContract(INTAKE_FIXTURE, body);
     expect(readFileSync(INTAKE_FIXTURE, 'utf8')).toBe(body);
   });
 });

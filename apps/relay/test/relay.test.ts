@@ -26,7 +26,7 @@ import {
   FAKE_REPO,
   FAKE_TOKEN,
   fakeGitHub,
-} from '../../../packages/git-notebook/test/support/fake-github';
+} from '@penmoss/git-notebook/testing/fake-github';
 import { placeKey, readConfig, type RelayConfig } from '../src/config';
 import { namedIn } from '../src/notebook-list';
 import {

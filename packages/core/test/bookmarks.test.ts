@@ -15,7 +15,7 @@ import {
   removedBookmark,
   renamedBookmark,
   type Bookmark,
-} from '../src/quick-access';
+} from '../src/settings/quick-access';
 
 type Group = Extract<Bookmark, { kind: 'group' }>;
 type Grouped = Group['items'][number];

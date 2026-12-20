@@ -152,12 +152,18 @@ Dependencies point one way: `core` at the bottom, the apps on top.
 | Package                    | Holds                                                                                                        |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `packages/core`            | The markdown codec at its root; schema, ids, links, tags, periodic notes and the rest by subpath (pure)      |
+| `packages/analytics`       | Usage analytics event format, catalogue (per area), validation, consent, scrubber, store, sender and host    |
+| `packages/host-api`        | Shared host bridge contract (`PenmossDesktop`), CSP builders, drag-region selectors and IPC git transport    |
 | `packages/editor`          | TipTap extensions, clipboard, slash menu, the editor's collaboration binding                                 |
 | `packages/model`           | Yjs documents, records, comments, tags, history, search index, a note as markdown and its edits (subpaths)   |
 | `packages/git-notebook`    | The git-notebook engine, History, the local notes API and MCP tools, the transports                          |
-| `packages/ui`              | Shared React components and themes, the app's stylesheets (`src/app`) and the drawing editor                 |
+| `packages/plugins`         | Plugin manifests, registries, shipped plugin bundles and agent plugin helpers                                |
+| `packages/plugin-runner`   | Sandboxed iframe runner for plugin views and Pages                                                           |
+| `plugins/*`                | First-party plugins shipped with the app (Pages, Excalidraw, Mermaid, Tables, Dates, Outliner, Templater, …) |
+| `packages/ui`              | Shared React components and themes, and the app's stylesheets (`src/app`)                                    |
 | `packages/embed`           | Search by meaning on the Mac: the model store, the ONNX embedder, the vector cache and the embedding service |
 | `packages/cli`             | The penmoss CLI                                                                                              |
+| `packages/test-kit`        | Private shared test helpers, contract writer (`writeContract`), fakes and canary fixtures                    |
 | `apps/web`                 | The React app, loaded by the Mac app and the test harness; its IndexedDB store (`src/store`)                 |
 | `apps/desktop`             | The Mac app's main process, preload, capture window and packaging                                            |
 | `apps/android`             | The Android app                                                                                              |

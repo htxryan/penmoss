@@ -6,7 +6,7 @@
  * seed (test/e2e/server.ts) share them; replay-state.test.ts checks every event passes
  * eventProblem.
  */
-import type { AnalyticsEvent } from '@penmoss/core/analytics';
+import type { AnalyticsEvent } from '@penmoss/analytics';
 import type { TimelineEvent } from '../../src/client/timeline';
 import android from './android-session.json' with { type: 'json' };
 import cli from './cli-session.json' with { type: 'json' };

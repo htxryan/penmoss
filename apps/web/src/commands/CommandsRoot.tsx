@@ -1,9 +1,25 @@
 import { buildTree } from '@penmoss/core/workspace';
-import { useSettingsInStep } from '../sources/settings-in-step';
-import { useSamePlugins } from '../plugins/same-plugins';
+import {
+  JournalScope,
+  NoteSourceScopeOr,
+  SourceScopeOr,
+  useEveryOpenNoteList,
+  useGitNotebookCommands,
+  useNoteSource,
+  useSettingsInStep,
+  useSourcesState,
+} from '../sources';
+import {
+  FeatureCommands,
+  type NewItemAsk,
+  NewItemDialog,
+  newItemRequest,
+  PluginActionCommands,
+  useSamePlugins,
+} from '../plugins';
 import { openLightboxNow, setLightboxHooks } from '@penmoss/editor';
-import { TrashedToast } from '../trash/TrashedToast';
-import { showToast } from '../toasts/toasts';
+import { TrashedToast } from '../trash';
+import { showToast } from '../toasts';
 import { chooseTheme, resolveThemeSettings, toggleDarkMode } from '@penmoss/ui/theme';
 import { WorkspaceError } from '@penmoss/model/workspace';
 import {
@@ -15,25 +31,25 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { CaptureDialog } from '../capture/CaptureDialog';
-import { FeedbackDialog, type FeedbackSnapshot } from '../feedback/FeedbackDialog';
-import { NewBaseDialog } from '../bases/NewBaseDialog';
-import { type NewBaseAsk, newBaseRequest } from '../bases/new-base-request';
-import { type NewItemAsk, newItemRequest } from '../plugins/new-item-request';
-import { NewItemDialog } from '../plugins/NewItemDialog';
+import { CaptureDialog } from '../capture';
+import {
+  captureWindow,
+  FeedbackDialog,
+  type FeedbackSnapshot,
+  FeedbackToasts,
+  openedFromLabel,
+  openingFacts,
+  useFeedback,
+} from '../feedback';
+import { type NewBaseAsk, NewBaseDialog, newBaseRequest } from '../bases';
 import { EXTRACT_EVENT, extractTarget } from '@penmoss/editor';
-import { ExtractDialog } from '../composer/ExtractDialog';
-import { MergeOverlay } from '../composer/MergeOverlay';
-import { templateRequest, type TemplateAsk } from '../templates/template-request';
-import { TemplateOverlay } from '../templates/TemplateOverlay';
-import { FeedbackToasts } from '../feedback/FeedbackToasts';
-import { captureWindow, openedFromLabel, openingFacts } from '../feedback/open';
-import { useFeedback } from '../feedback/service';
-import { useNoteList, useNotes } from '../notes/hooks';
-import { openedNotes, recentNotes } from '../notes/recent';
-import { NoScrollRecording } from '../analytics/scroll';
-import { desktop } from '../desktop/bridge';
-import { useSourcesSearch } from '../search/use-sources-search';
+import { ExtractDialog, MergeOverlay } from '../composer';
+import { type TemplateAsk, TemplateOverlay, templateRequest } from '../templates';
+import { displayTitle, useNoteList, useNotes, useSymbolCommandTitles } from '../notes';
+import { openedNotes, recentNotes } from '../sidebar';
+import { NoScrollRecording } from '../analytics';
+import { desktop } from '@penmoss/host-api';
+import { SearchOverlay, tagSearch, type TagSearch, useSourcesSearch } from '../search';
 import {
   REVEAL,
   hasTabs,
@@ -44,33 +60,25 @@ import {
   useLocation,
   type SettingsSection,
 } from '../router';
-import { SettingsCommands } from '../pages/SettingsCommands';
-import { ItemIconPicker } from '../plugins/ItemIcons';
-import { FeatureCommands } from '../plugins/FeatureCommands';
-import { PluginActionCommands } from '../plugins/PluginActionCommands';
-import { SearchOverlay } from '../search/SearchOverlay';
-import { tagSearch, type TagSearch } from '../search/show-tag';
-import { NoteSourceScopeOr } from '../sources/NoteSourceScope';
-import { SourceScopeOr } from '../sources/context';
-import { useNoteSource, useSourcesState } from '../sources/hooks';
-import { JournalScope } from '../sources/JournalScope';
-import { useGitNotebookCommands } from '../sources/git-commands';
-import { useEveryOpenNoteList } from '../sources/lists';
-import { displayTitle } from '../notes/list';
-import { useSymbolCommandTitles } from '../notes/symbols';
-import { FolderPicker } from '../workspace/FolderPicker';
-import { moveRequest } from '../workspace/move-request';
-import { moveSummary } from '../workspace/selection';
-import { folderTreeOf, useFolderTree } from '../workspace/tree';
-import { useWorkspace, WorkspaceContext } from '../workspace/hooks';
-import { folderChoices, planMoveTo } from '../workspace/model';
-import { useThemeController } from '../theme/hooks';
-import { ThemePicker } from '../theme/ThemePicker';
+import { SettingsCommands } from '../settings';
+import { ItemIconPicker } from '../icons';
+import {
+  folderChoices,
+  FolderPicker,
+  folderTreeOf,
+  ImportObsidianDialog,
+  moveRequest,
+  moveSummary,
+  planMoveTo,
+  useFolderTree,
+  useWorkspace,
+  WorkspaceContext,
+} from '../workspace';
+import { ThemePicker, useThemeController } from '../theme';
 import { settingsBindings } from './bindings';
 import { CommandCenter, memoryBindings } from './center';
 import { Cheatsheet } from './Cheatsheet';
-import { ImportObsidianDialog } from '../workspace/ImportObsidianDialog';
-import { revealNote } from '../shell/reveal-notebooks';
+import { revealNote } from '../shell';
 import { COMMANDS } from './definitions';
 import { CommandsContext, useCommand, useCommands } from './hooks';
 import { Palette, type PaletteMode } from './Palette';

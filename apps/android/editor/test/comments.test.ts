@@ -13,7 +13,7 @@ import type { JSONContent } from '@tiptap/core';
 import * as Y from '@y/y';
 import { fromBase64, toBase64 } from 'lib0/buffer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { select } from '../../../../packages/editor/test/support/editor';
+import { select } from '@penmoss/editor/testing';
 import {
   BODY_SETTLE_MS,
   COMMENT_GONE,

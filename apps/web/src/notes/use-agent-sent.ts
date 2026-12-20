@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { useSource } from '../sources/hooks';
+import { useSource } from '../sources';
 
 /**
  * After a Send to, or Ryan's comment in a thread sent to a session (A1061, A1072): the notebook

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { desktop } from '../desktop/bridge';
-import { useNotes } from '../notes/hooks';
-import { useWorkspace } from '../workspace/hooks';
+import { desktop } from '@penmoss/host-api';
+import { useNotes } from '../notes';
+import { useWorkspace } from '../workspace';
 import { CaptureForm } from './CaptureForm';
 
 /**

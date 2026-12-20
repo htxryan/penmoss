@@ -11,7 +11,7 @@ import { isLocalSetting } from '@penmoss/core/settings';
 import { effectiveFolderKeyConfig, type FolderKeyConfig } from '@penmoss/core/keys';
 import { type SortMode } from '@penmoss/core/workspace';
 import type { ReplicaStore } from '@penmoss/model/record';
-import { ReplicaKeeper } from '../store/keeper';
+import { ReplicaKeeper } from '../store';
 import { mergeRecords } from '@penmoss/model/records';
 import {
   createFolder,
@@ -48,7 +48,7 @@ import type { PropertySchemaEntry } from '@penmoss/core/properties';
 import { isPurged, markPurged, unmarkPurged } from '@penmoss/git-notebook';
 import { createYjs14Replica, type Yjs14Replica } from '@penmoss/model/yjs14';
 import { LocalSettings } from './local-settings';
-import { recordSetting } from '../analytics/track';
+import { recordSetting } from '../analytics';
 import type { MovePlan } from './model';
 
 /** Where captures filed as new notes go (T30). */

@@ -9,7 +9,7 @@
  */
 import type { ContextPart } from '@penmoss/core/links';
 import type { SnippetPart } from '@penmoss/core/search';
-import type { NoteText } from '../store/idb';
+import type { NoteText } from '../store';
 import type { LocalLinks } from './service-types';
 import type { Notes } from './service';
 import type { NoteListEntry } from './list';

@@ -1,9 +1,9 @@
 import { ariaKeyShortcuts, formatCombo } from '@penmoss/editor/keys';
 import { Select } from '@penmoss/ui/controls/Select';
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { useNotes } from '../notes/hooks';
-import { useSourcesState } from '../sources/hooks';
-import { useWorkspace } from '../workspace/hooks';
+import { useNotes } from '../notes';
+import { useSourcesState } from '../sources';
+import { useWorkspace } from '../workspace';
 import { captureStart } from './into';
 import {
   captureDestinationOf,
@@ -13,8 +13,8 @@ import {
 } from '@penmoss/core/settings';
 import { ClipError, clipProblem, linkIn, type ClipHost } from '@penmoss/core/clip';
 import { saveCapture, type SavedCapture } from './save';
-import { useTypedLength } from '../analytics/typed';
-import { desktop } from '../desktop/bridge';
+import { useTypedLength } from '../analytics';
+import { desktop } from '@penmoss/host-api';
 import { clipCapture, recordLinkOnly } from './clip';
 
 const SAVE_KEYS = 'Mod+Enter';

@@ -3,7 +3,7 @@
  * notebook opens, in the app's own confirm dialog. The two answers are equal: neither is the
  * default, and Escape leaves the question open.
  */
-import { ConfirmDialog } from '../shell/ConfirmDialog';
+import { ConfirmDialog } from '../shell';
 import type { BrowserMode } from './this-browser';
 
 export function ThisComputerQuestion({ answer }: { readonly answer: (mode: BrowserMode) => void }) {

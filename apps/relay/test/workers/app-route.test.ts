@@ -4,7 +4,7 @@
  * policy, and its built files are kept for good. `/app/session` gives the page its call token.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { contentSecurityPolicy } from '../../../web/csp';
+import { contentSecurityPolicy } from '@penmoss/host-api/csp';
 import { appFiles, isInstallFile } from '../../src/app-route';
 import { call, forgetApp, keepTestApp, signInToPages } from './support';
 import { fakeSignIn, ownHeaders, signedIn, type PageSession } from './browser-support';

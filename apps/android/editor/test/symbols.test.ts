@@ -13,7 +13,7 @@ import { undoCommand } from '@y/prosemirror';
 import * as Y from '@y/y';
 import { toBase64 } from 'lib0/buffer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { select } from '../../../../packages/editor/test/support/editor';
+import { select } from '@penmoss/editor/testing';
 import { EditorHost } from '../src/host';
 import type { FromEditor, ToEditor } from '../src/protocol';
 

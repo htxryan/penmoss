@@ -7,11 +7,11 @@
  * computer's bridge has no record at all.
  */
 import { DatabaseSync } from 'node:sqlite';
-import type { AnalyticsBatch } from '@penmoss/core/analytics';
+import type { AnalyticsBatch } from '@penmoss/analytics';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { analyticsCall, BrowserAnalytics, osNamed } from '../../../relay/src/browser-analytics';
 import { MemoryBlobs, type SqlStorageLike } from '../../../relay/src/storage';
-import type { DesktopAnalyticsStatus } from '../../src/desktop/bridge';
+import type { DesktopAnalyticsStatus } from '@penmoss/host-api';
 import { appDesktop, type AppSession } from '../../src/relay/app-bridge';
 
 const BROWSER = 'e5'.repeat(16);

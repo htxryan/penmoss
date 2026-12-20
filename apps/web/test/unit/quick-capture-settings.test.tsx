@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { PenmossDesktop } from '../../src/desktop/bridge';
+import type { PenmossDesktop } from '@penmoss/host-api';
 import { QuickCaptureSettings } from '../../src/journal/QuickCaptureSettings';
 import { SourcesContext } from '../../src/sources/hooks';
 import type { Sources, SourcesState } from '../../src/sources/registry';

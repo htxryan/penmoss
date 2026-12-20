@@ -16,7 +16,7 @@
  * notebook's WorkspaceDoc, the web checking it with `symbolListProblem` and Android with its
  * `LineSymbols`, held to these rules by `contract/settings-v1.json`.
  */
-import { isColourLocked } from './colour-lock.js';
+import { isColourLocked } from './ui-data/colour-lock.js';
 import { isRecord } from './guards.js';
 
 /** The synced setting that holds the list (A743). */

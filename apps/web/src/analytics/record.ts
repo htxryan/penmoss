@@ -13,9 +13,9 @@
  * them for refs before it checks and stores the event. The memory sink keeps `refs` apart from
  * the props too, and never sends anything, so the web suite can check no prop holds an id.
  */
-import { eventProblem, sizeClassOf, type EventKind, type Props } from '@penmoss/core/analytics';
-import { desktop } from '../desktop/bridge';
-import type { PageEvent, PageEventRefs } from '../desktop/bridge';
+import { eventProblem, sizeClassOf, type EventKind, type Props } from '@penmoss/analytics';
+import { desktop } from '@penmoss/host-api';
+import type { PageEvent, PageEventRefs } from '@penmoss/host-api';
 
 declare global {
   interface Window {

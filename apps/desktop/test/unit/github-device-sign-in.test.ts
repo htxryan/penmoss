@@ -9,7 +9,7 @@ import {
   type SignInFetch,
   type SignInState,
 } from '../../src/github-device-sign-in';
-import { FakeGitHubBrowse } from '../../../../packages/git-notebook/test/support/fake-github-browse';
+import { FakeGitHubBrowse } from '@penmoss/git-notebook/testing/fake-github-browse';
 
 const WEB = 'https://github.test';
 const TOKEN = 'gho_unit0device0token000000000000000';

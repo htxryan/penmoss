@@ -2,7 +2,7 @@
  * The editor host's open note (PEN-186, split from `host.ts`): comments, headings, the Info
  * sheet's details, and opening and closing a note.
  */
-import { type Props } from '@penmoss/core/analytics';
+import { type Props } from '@penmoss/analytics';
 import { extractLinks } from '@penmoss/core/links';
 import { capNoteText, MAX_NOTE_HEADINGS_BYTES } from '@penmoss/core/note-text';
 import { noteHeadings } from '@penmoss/core/search';

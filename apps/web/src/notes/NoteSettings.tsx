@@ -5,22 +5,15 @@ import {
 } from '@penmoss/core/note-metadata';
 import { Icon } from '@penmoss/ui/icons';
 import { useId } from 'react';
-import { useKeys } from '../commands/hooks';
-import { Kbd } from '../commands/Kbd';
-import { AppPreview } from '../theme/AppPreview';
-import { PreviewTabs } from '../theme/PreviewTabs';
-import { TypeSpecimen } from '../theme/TypeSpecimen';
-import { GroupHead, SettingRow, Switch } from '../pages/settings-rows';
-import { useThemeState } from '../theme/hooks';
+import { Kbd, useKeys } from '../commands';
+import { AppPreview, PreviewTabs, TypeSpecimen, useThemeState } from '../theme';
+import { GroupHead, settingId, SettingRow, SettingsHeader, Switch } from '../settings/kit';
 import { useNoteMetadataSettings } from './metadata-state';
 import { NOTE_BAR_BUTTON_INFO, NOTE_BAR_BUTTONS, useNoteBar } from './note-bar';
 import { NOTE_PANEL_MODES, useDefaultPanelMode } from './panel-mode';
 import { useFullWidth } from './width';
-import { SettingsHeader } from '../pages/SettingsHeader';
-import { settingId } from '../pages/settings-index';
-import { Segmented } from '../shell/Segmented';
-import { GuidedNewBaseSetting } from '../bases/GuidedNewBaseSetting';
-import { OnLaunchSettings } from '../shell/OnLaunchSetting';
+import { OnLaunchSettings, Segmented } from '../shell';
+import { GuidedNewBaseSetting } from '../bases';
 
 /**
  * Settings → Note (PEN-146, the other half of Display, with Note Width and Note Panel from

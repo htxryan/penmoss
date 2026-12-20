@@ -5,7 +5,7 @@
  */
 import { penmossDeepLink } from '@penmoss/core/penmoss-links';
 import { Icon } from '@penmoss/ui/icons';
-import { onRelay } from '../desktop/bridge';
+import { onRelay } from '@penmoss/host-api';
 import { useLocation } from '../router';
 
 export function OpenInAppButton({ id }: { readonly id: string }) {

@@ -6,8 +6,8 @@
  * person finishes them (Remove still says what would be lost first). Sync now, Sign commits and
  * Forget token act at once, as their Settings controls do.
  */
-import { useCommand } from '../commands/hooks';
-import { desktop } from '../desktop/bridge';
+import { useCommand } from '../commands';
+import { desktop } from '@penmoss/host-api';
 import { gitNotebookPath, navigate } from '../router';
 import type { GitSource } from './git-source';
 import { useSourcesRegistry, useSourcesState } from './hooks';

@@ -20,18 +20,15 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { useKeys } from '../commands/hooks';
-import { AboutVersions } from '../history/AboutVersions';
-import { HistoryPanel } from '../history/HistoryPanel';
-import { NOTE_MIN_REM, PANE_LIMITS } from '../shell/pane-widths';
-import { PaneResizer } from '../shell/PaneResizer';
+import { useKeys } from '../commands';
+import { AboutVersions, HistoryPanel } from '../history';
+import { DialogClose, NOTE_MIN_REM, PANE_LIMITS, PaneResizer } from '../shell';
 import { CommentsPanel, type CommentsDraft } from './CommentsPanel';
 import type { NotePanelTab, SidePanelTab } from './NoteActions';
 import { InfoPanel } from './NoteInfo';
 import type { NoteStats } from './note-stats';
-import { useFeatureOn } from '../plugins/features';
+import { useFeatureOn } from '../plugins';
 import { PANEL_TABS } from './panel-tabs';
-import { DialogClose } from '../shell/DialogClose';
 
 /** The Local Graph tab draws with d3-force: loaded the first time it shows (T51, as GraphPage). */
 const NoteGraph = lazy(() =>

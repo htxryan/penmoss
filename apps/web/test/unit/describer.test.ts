@@ -14,7 +14,11 @@ import {
 } from '@penmoss/model/workspace';
 import * as Y from '@y/y';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Describer, type AiBridge, type DescriberSource } from '../../src/notes/describer';
+import {
+  Describer,
+  type AiBridge,
+  type DescriberSource,
+} from '../../src/ai-descriptions/describer';
 
 function noteDoc(id: string, title: string, body: string): Y.Doc {
   const doc = new Y.Doc();

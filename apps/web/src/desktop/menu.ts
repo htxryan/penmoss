@@ -5,8 +5,8 @@
  * system's own items (About, Services, Hide, Quit, Cut, Copy, Paste, Select
  * All, the Window menu), which are not app commands (A222).
  */
-import type { CommandArea, CommandDefinition } from '../commands/definitions';
-import type { DesktopMenu, DesktopMenuItem } from './bridge';
+import type { CommandArea, CommandDefinition } from '../commands';
+import type { DesktopMenu, DesktopMenuItem } from '@penmoss/host-api';
 
 /** The menus in order. `Penmoss` is the application menu on a Mac. */
 const MENU_ORDER = [

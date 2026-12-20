@@ -2,7 +2,7 @@
 // the shortcut contract or the app's own names, never the raw id alone, with the id kept beside it.
 import { describe, expect, it } from 'vitest';
 import shortcutsContract from '../../android/contract/shortcuts-v1.json';
-import { NAME_PROP_SPECS, PROP_SPECS, SCREEN_NAMES, SCROLL_NAMES } from '@penmoss/core/analytics';
+import { NAME_PROP_SPECS, PROP_SPECS, SCREEN_NAMES, SCROLL_NAMES } from '@penmoss/analytics';
 import {
   NAME_PROP_WORDS,
   PROP_WORDS,

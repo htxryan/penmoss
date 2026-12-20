@@ -1,6 +1,6 @@
 /** Counts in the apps' own words: one is singular, every other count plural. */
 import { describe, expect, it } from 'vitest';
-import { counted, formatBytes, pluralise, timeAgo } from '../src/words';
+import { counted, formatBytes, pluralise, timeAgo } from '../src/ui-data/words';
 
 describe('formatBytes', () => {
   it('writes sizes in decimal units, one decimal under 10', () => {

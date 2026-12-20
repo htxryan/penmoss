@@ -1,15 +1,16 @@
 import { useRef } from 'react';
-import { useScrollArea } from '../analytics/scroll';
-import { Calendar } from '../journal/Calendar';
-import { QuickAccessSection } from '../notes/QuickAccessSection';
-import { RecentSection } from '../notes/RecentSection';
-import { SourceScope } from '../sources/context';
-import { useSourcesState } from '../sources/hooks';
-import { JournalScope } from '../sources/JournalScope';
-import { NotebooksSection } from '../sources/NotebooksSection';
-import type { Source } from '../sources/registry';
-import { SourceSection } from '../sources/SourceSection';
-import { TagPane, TagsPageLink } from '../tags/TagPane';
+import { useScrollArea } from '../analytics';
+import { Calendar } from '../journal';
+import { QuickAccessSection, RecentSection } from '../sidebar';
+import {
+  JournalScope,
+  NotebooksSection,
+  type Source,
+  SourceScope,
+  SourceSection,
+  useSourcesState,
+} from '../sources';
+import { TagPane, TagsPageLink } from '../tags';
 import { SidebarSections } from './sidebar-layout';
 import type { SidebarLayout } from './sidebar-layout-state';
 import { SidebarShortcuts } from './SidebarShortcuts';

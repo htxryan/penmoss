@@ -7,14 +7,13 @@ import {
   type ComponentProps,
 } from 'react';
 import { linkHandler } from '../router';
-import { AppBar } from '../shell/AppBar';
-import { TitleBarLead } from '../shell/title-lead';
-import { useAllSources } from '../sources/hooks';
+import { AppBar, TitleBarLead } from '../shell';
+import { useAllSources } from '../sources';
 import { useNotes } from './hooks';
-import { BaseRoute } from '../bases/BaseRoute';
+import { BaseRoute } from '../bases';
 import { NoteView } from './NoteView';
 import { isPluginKind } from '@penmoss/model/item';
-import { PluginItemRoute } from '../plugins/PluginItemRoute';
+import { PluginItemRoute } from '../plugins';
 
 /** Tracks whether any open git notebook is currently starting or syncing (PEN-351). */
 function useAnySyncing(): boolean {

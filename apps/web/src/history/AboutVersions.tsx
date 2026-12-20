@@ -1,6 +1,6 @@
 import { Icon } from '@penmoss/ui/icons';
 import { useId } from 'react';
-import { usePopover } from '../shell/popover';
+import { usePopover } from '../shell';
 import { GIT_VERSIONS } from './source';
 
 /** The user docs' page on History, for the ⓘ's Learn More. */

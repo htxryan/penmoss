@@ -23,12 +23,12 @@ import {
 import { type PropertySchema, isChoiceType } from '@penmoss/core/properties';
 import { Icon } from '@penmoss/ui/icons';
 import { useState, type CSSProperties, type DragEvent, type ReactNode } from 'react';
-import { OptionChip } from '../notes/OptionPicker';
+import { OptionChip } from '../properties';
 import { linkHandler, notePath } from '../router';
-import { Menu, MenuItem } from '../shell/Menu';
+import { Menu, MenuItem } from '../shell';
 import { useWindowMenu } from './model';
 import type { BaseSelection } from './selection';
-import { KeyChip } from '../notes/KeyChip';
+import { KeyChip } from '../notes';
 
 type QueryRow = QueryResult['rows'][number];
 

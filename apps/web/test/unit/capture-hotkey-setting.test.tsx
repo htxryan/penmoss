@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CaptureHotkey, PenmossDesktop } from '../../src/desktop/bridge';
+import type { CaptureHotkey, PenmossDesktop } from '@penmoss/host-api';
 import { CaptureHotkeySetting } from '../../src/desktop/CaptureHotkeySetting';
 import { acceleratorToCombo, comboToAccelerator } from '../../src/desktop/hotkey-keys';
 

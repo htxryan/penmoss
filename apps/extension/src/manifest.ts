@@ -4,7 +4,7 @@
  * Chrome/Chromium uses `side_panel`, a module service worker and a pinned `key`.
  * Firefox uses `sidebar_action`, a module background script and `browser_specific_settings.gecko`.
  */
-import { extensionContentSecurityPolicy } from '../../web/csp.ts';
+import { extensionContentSecurityPolicy } from '@penmoss/host-api/csp';
 import { CHROME_EXTENSION_PUBLIC_KEY, FIREFOX_EXTENSION_ID } from './extension-id.ts';
 
 export type BrowserTarget = 'chrome' | 'firefox';

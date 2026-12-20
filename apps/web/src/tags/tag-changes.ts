@@ -6,8 +6,8 @@
  */
 import type { TagChange } from '@penmoss/model/tags';
 import { useCallback } from 'react';
-import { useNotes } from '../notes/hooks';
-import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
+import { useNotes } from '../notes';
+import { useWorkspace, useWorkspaceState } from '../workspace';
 import { describedAfter } from './manage';
 import type { TagDone } from './TagDoneToast';
 

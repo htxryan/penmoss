@@ -11,7 +11,7 @@
 import { fnv1a } from '@penmoss/core/fnv';
 import { NOTEBOOK_BADGE_COLOURS, NOTEBOOK_BADGE_INK, contrast } from '@penmoss/ui/theme';
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
-import { LUCIDE_PREFIX, lucideName } from '../shell/lucide';
+import { LUCIDE_PREFIX, lucideName } from '../icons';
 import type { Source } from './registry';
 
 /** The badge's colour: a preset's name (`moss`) or `#rrggbb`. */

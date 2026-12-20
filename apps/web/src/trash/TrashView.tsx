@@ -1,19 +1,21 @@
 import { Icon } from '@penmoss/ui/icons';
 import { useCallback, useEffect, useState } from 'react';
-import { useNoteList, useNotes } from '../notes/hooks';
-import { RestoreNeedsFolder, type TrashEntry } from '../notes/trash';
+import { RestoreNeedsFolder, type TrashEntry, useNoteList, useNotes } from '../notes';
 import { FOLDER_TRASH_DAYS } from '@penmoss/model/workspace';
 import { navigate, notePath } from '../router';
-import { ConfirmBlock } from '../shell/ConfirmBlock';
-import { FolderPicker } from '../workspace/FolderPicker';
-import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
-import { folderChoices } from '../workspace/model';
-import { useFolderTree } from '../workspace/tree';
+import { ConfirmBlock } from '../shell';
+import {
+  folderChoices,
+  FolderPicker,
+  useFolderTree,
+  useWorkspace,
+  useWorkspaceState,
+} from '../workspace';
 import { DeletedFolders } from './DeletedFolders';
 import { deletedForGoodText } from './trashed';
 import { displayTitle } from '@penmoss/core/titles';
 import { shortWhen } from '@penmoss/core/words';
-import { kindIcon, usePluginRegistry } from '../plugins/use-plugins';
+import { kindIcon, usePluginRegistry } from '../plugins';
 
 /**
  * Trash (T21): deleted notes, newest first, from this device's copies, kept until deleted for

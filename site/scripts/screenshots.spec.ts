@@ -14,9 +14,9 @@ import {
   MemoryStorage,
   NotebookOps,
   type WriterKind,
-} from '../../packages/git-notebook/src/index';
-import { LocalNotebook } from '../../packages/git-notebook/src/local/index';
-import { NodeGitTransport } from '../../packages/git-notebook/src/node/index';
+} from '@penmoss/git-notebook';
+import { LocalNotebook } from '@penmoss/git-notebook/local';
+import { NodeGitTransport } from '@penmoss/git-notebook/node';
 import { test, type GitHost } from '../../apps/web/test/e2e/fixtures';
 
 const DEMO = fileURLToPath(new URL('../demo/', import.meta.url));

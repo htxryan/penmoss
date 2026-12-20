@@ -1,19 +1,15 @@
 import { useCallback, useRef } from 'react';
 import { appPath } from '../address';
-import { useCommand, useCommands } from '../commands/hooks';
-import { useNotes } from '../notes/hooks';
-import { useStartNewBase } from '../bases/start-new-base';
-import { isKeyRepeat, isRepeatedNewNote, type LastCreated } from '../notes/new-note';
+import { useCommand, useCommands } from '../commands';
+import { isKeyRepeat, isRepeatedNewNote, type LastCreated, useNotes } from '../notes';
+import { useStartNewBase } from '../bases';
 import { navigate, notePath, openPath, parseRoute } from '../router';
-import { useSourcesRegistry } from '../sources/hooks';
-import type { Source } from '../sources/registry';
+import { type Source, useSourcesRegistry } from '../sources';
 import { PAGES_ID } from '@penmoss/plugins';
-import { newItemRequest } from '../plugins/new-item-request';
-import { usePluginRegistry } from '../plugins/use-plugins';
-import { randomNoteOf } from '../composer/random-note';
-import { templateRequest } from '../templates/template-request';
-import { folderTemplateFor } from '../templates/templates';
-import { showToast } from '../toasts/toasts';
+import { newItemRequest, usePluginRegistry } from '../plugins';
+import { randomNoteOf } from '../composer';
+import { folderTemplateFor, templateRequest } from '../templates';
+import { showToast } from '../toasts';
 
 /**
  * New Note (`note.new`: ⌘⌥N on a Mac, Alt+N elsewhere, by default; T20 registry, A90): a note in

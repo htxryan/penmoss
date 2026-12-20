@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { devicePref, useDevicePref, type DevicePref } from './device-pref';
+import { devicePref, useDevicePref, type DevicePref } from '../device-pref';
 
 const panels = new Map<string, DevicePref<boolean>>();
 

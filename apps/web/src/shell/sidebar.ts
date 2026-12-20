@@ -5,7 +5,7 @@
  * on this device, like the Info panel: how much room the sidebar gets depends
  * on the window, not on the person. A phone has its drawer instead.
  */
-import { devicePref, useDevicePref } from './device-pref';
+import { devicePref, useDevicePref } from '../device-pref';
 
 const SIDEBAR_KEY = 'penmoss.sidebar';
 

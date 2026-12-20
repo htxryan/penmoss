@@ -17,17 +17,17 @@ import type {
   PenmossDesktop,
   RepoFolders,
   RepoList,
-} from '../../src/desktop/bridge';
+} from '@penmoss/host-api';
 import type { GitSyncStatus } from '../../src/sources/engine-host';
-import { AddNotebook, FirstRunGate } from '../../src/sources/FirstRun';
+import { AddNotebook, FirstRunGate } from '../../src/first-run/FirstRun';
 import { nameFromRepo, repoNameOf } from '@penmoss/core/repo-names';
 import { SourcesProvider } from '../../src/sources/context';
 import { useSourcesState } from '../../src/sources/hooks';
 import { Sources, type Source } from '../../src/sources/registry';
-import { addSampleNotes } from '../../src/sources/sample-notes';
+import { addSampleNotes } from '../../src/first-run/sample-notes';
 
 // The sample notes, watched: the first run writes them, Add Notebook (A1562) never does.
-vi.mock(import('../../src/sources/sample-notes'), async (original) => {
+vi.mock(import('../../src/first-run/sample-notes'), async (original) => {
   const real = await original();
   return { ...real, addSampleNotes: vi.fn(real.addSampleNotes) };
 });

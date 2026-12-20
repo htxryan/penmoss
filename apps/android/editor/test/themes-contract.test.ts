@@ -8,7 +8,7 @@
  * After changing a built-in, write the file again:
  * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/android-editor test themes-contract`.
  */
-import { writeFileSync } from 'node:fs';
+import { writeContract } from '@penmoss/test-kit/contracts';
 import { resolve } from 'node:path';
 import {
   BUILT_IN_THEMES,
@@ -38,11 +38,8 @@ function themesContract() {
 describe('themes contract v1', () => {
   it('is the built-in themes and their tokens, exactly', () => {
     const expected = themesContract();
-    if (process.env['PENMOSS_WRITE_CONTRACTS']) {
-      // Run from the package, as `pnpm --filter` does.
-      const file = resolve(process.cwd(), '../contract/themes-v1.json');
-      writeFileSync(file, `${JSON.stringify(expected, null, 2)}\n`);
-    }
+    // Run from the package, as `pnpm --filter` does.
+    writeContract(resolve(process.cwd(), '../contract/themes-v1.json'), expected);
     expect(contract).toEqual(expected);
   });
 

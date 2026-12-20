@@ -1,4 +1,4 @@
-import { timeAgo } from '../words';
+import { timeAgo } from '../ui-data/words';
 import { conditionCount, filterTree } from './conditions';
 import type { BaseDefinition, BaseView } from './definition';
 import { propertyLabel, type QueryResult } from './query';

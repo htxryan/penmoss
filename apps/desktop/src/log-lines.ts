@@ -5,7 +5,7 @@
 import { createReadStream, createWriteStream } from 'node:fs';
 import { open, rename, stat, unlink, utimes, type FileHandle } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
-import { lineTime } from '@penmoss/core/analytics';
+import { lineTime } from '@penmoss/analytics';
 
 /** Bytes read at a time, backwards or forwards. */
 const CHUNK = 64 * 1024;

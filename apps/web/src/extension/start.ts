@@ -6,9 +6,9 @@
  */
 import { isClipReason, type ClipHost, type ClipPictureAnswer } from '@penmoss/core/clip';
 import { decodeWire, encodeWire, type WriterRecord } from '@penmoss/git-notebook';
-import type { DesktopAnalyticsStatus, GitAnswer, GitNotebookInfo } from '../desktop/bridge';
-import { browserAnalytics } from '../relay/app-bridge';
-import { EXTENSION_WORDS, setHostWords } from '../sources/host-words';
+import type { DesktopAnalyticsStatus, GitAnswer, GitNotebookInfo } from '@penmoss/host-api';
+import { browserAnalytics } from '../relay';
+import { EXTENSION_WORDS, setHostWords } from '../sources';
 import {
   emptyExtensionBackend,
   type ExtensionBackend,

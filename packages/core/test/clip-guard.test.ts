@@ -1,6 +1,6 @@
 /** Web clips (PEN-213): which addresses the Mac's clip session and the relay's calls may reach. */
 import { describe, expect, it } from 'vitest';
-import { ClipGuard, Collected } from '../src/clip-guard';
+import { ClipGuard, Collected } from '../src/import/clip-guard';
 
 const dns: Record<string, readonly string[]> = {
   'example.com': ['93.184.216.34'],

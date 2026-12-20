@@ -9,10 +9,9 @@
     "./replica": "./src/replica.ts",
     "./yjs14": "./src/yjs14.ts",
     "./note": "./src/note.ts",
-    "./workspace": "./src/workspace.ts",
+    "./workspace": "./src/workspace/index.ts",
     "./records": "./src/records.ts",
     "./tags": "./src/tags.ts",
-    "./code-blocks": "./src/code-blocks.ts",
     "./property-bases": "./src/property-bases.ts",
     "./tasks": "./src/tasks.ts",
     "./properties": "./src/properties.ts",
@@ -22,11 +21,11 @@
     "./plugin-kind": "./src/plugin-kind.ts",
     "./base-edit": "./src/base-edit.ts",
     "./history": "./src/history.ts",
-    "./comments": "./src/comments.ts",
-    "./agent-sessions": "./src/agent-sessions.ts",
-    "./comment-delivery": "./src/comment-delivery.ts",
+    "./comments": "./src/comments/index.ts",
+    "./agent-sessions": "./src/comments/agent-sessions.ts",
+    "./comment-delivery": "./src/comments/delivery.ts",
     "./local-index": "./src/local-index.ts",
-    "./record": "./src/record.ts",
+    "./record": "./src/record-types.ts",
     "./markdown": "./src/markdown.ts",
     "./edit-engine": "./src/edit-engine.ts",
     "./revert": "./src/revert.ts",
@@ -41,7 +40,8 @@
     "./bundle": "./src/bundle.ts",
     "./obsidian": "./src/obsidian.ts",
     "./templates": "./src/templates.ts",
-    "./note-composer": "./src/note-composer.ts"
+    "./note-composer": "./src/note-composer.ts",
+    "./testing": "./test/support/editing.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
@@ -50,6 +50,7 @@
     "perf": "vitest run --config vitest.perf.config.ts"
   },
   "devDependencies": {
+    "@penmoss/test-kit": "workspace:*",
     "vitest": "5.0.5"
   },
   "dependencies": {

@@ -2,8 +2,7 @@ import { Icon } from '@penmoss/ui/icons';
 import { useState } from 'react';
 import { useWorkspaceState } from './hooks';
 import { recoveredText } from './recovered';
-import { ActionToast } from '../toasts/ActionToast';
-import { ToastSlot } from '../toasts/ToastSlot';
+import { ActionToast, ToastSlot } from '../toasts';
 
 /**
  * Says how many folder changes a closed window could not keep (#116, A676). It reports lost

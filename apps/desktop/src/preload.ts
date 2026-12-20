@@ -11,7 +11,7 @@
  * where a page script cannot change it; the main process decides with it.
  */
 import { contextBridge, ipcRenderer } from 'electron';
-import type { DesktopGit, MenuBarPin, PenmossDesktop } from '../../web/src/desktop/bridge';
+import type { DesktopGit, MenuBarPin, PenmossDesktop } from '@penmoss/host-api';
 import {
   EVENT,
   INVOKE,

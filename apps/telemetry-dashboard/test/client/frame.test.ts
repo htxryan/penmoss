@@ -3,7 +3,7 @@
 // shows, including those the mockups don't draw: stacked dialogs, Search with and without a query,
 // the titled dialog, Confirmation with its field, Android's This Phone and Settings pages outside
 // the index.
-import { SETTINGS_INDEX, SETTINGS_PAGES } from '@penmoss/web/src/pages/settings-index';
+import { SETTINGS_INDEX, SETTINGS_PAGES } from '@penmoss/web/src/settings/settings-index';
 import { SHORTCUTS } from '@penmoss/web/src/shell/sidebar-shortcuts';
 import { BUILT_IN_THEMES } from '@penmoss/ui/theme';
 import { beforeAll, describe, expect, it } from 'vitest';

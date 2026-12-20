@@ -8,9 +8,7 @@
  */
 import { buildTree } from '@penmoss/core/workspace';
 import { useMemo } from 'react';
-import { folderTrail } from '../notes/crumbs';
-import { useNoteList } from '../notes/hooks';
-import type { NoteListEntry } from '../notes/list';
+import { folderTrail, type NoteListEntry, useNoteList } from '../notes';
 import { useWorkspaceState } from './hooks';
 import { mergeRegistry, type MergedNotes } from './model';
 import type { WorkspaceSnapshot } from '@penmoss/model/workspace';

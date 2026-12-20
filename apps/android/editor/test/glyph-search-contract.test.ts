@@ -8,7 +8,7 @@
  * After changing `packages/core/src/glyph-search.ts` or the Characters, write the file again:
  * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/android-editor test glyph-search-contract`.
  */
-import { writeFileSync } from 'node:fs';
+import { writeContract } from '@penmoss/test-kit/contracts';
 import { resolve } from 'node:path';
 import { loadCharacters } from '@penmoss/core/characters';
 import { findGlyphs } from '@penmoss/core/glyph-search';
@@ -54,11 +54,8 @@ describe('glyph search contract v1', () => {
         };
       }),
     };
-    if (process.env['PENMOSS_WRITE_CONTRACTS']) {
-      // Run from the package, as `pnpm --filter` does.
-      const file = resolve(process.cwd(), '../contract/glyph-search-v1.json');
-      writeFileSync(file, `${JSON.stringify(expected, null, 2)}\n`);
-    }
+    // Run from the package, as `pnpm --filter` does.
+    writeContract(resolve(process.cwd(), '../contract/glyph-search-v1.json'), expected);
     expect(contract).toEqual(expected);
   });
 });

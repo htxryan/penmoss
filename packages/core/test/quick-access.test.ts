@@ -5,7 +5,7 @@ import {
   quickAccessOf,
   quickAccessProblem,
   toggledQuickAccess,
-} from '../src/quick-access';
+} from '../src/settings/quick-access';
 
 describe('Quick Access (T51, A946)', () => {
   it('takes up to a hundred distinct note ids', () => {

@@ -1,4 +1,4 @@
-import { CommandButton } from '../shell/CommandButton';
+import { CommandButton } from '../shell';
 import { macWindowStore, useMacWindowState } from './mac-window';
 
 /**

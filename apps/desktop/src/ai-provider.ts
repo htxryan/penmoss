@@ -24,11 +24,7 @@ import {
   type AiProviderId,
 } from '@penmoss/core/ai-description';
 import type { BoundedExecOptions, BoundedResult } from './bounded-exec';
-import type {
-  DesktopAiAnswer,
-  DesktopAiProvider,
-  DesktopAiStatus,
-} from '../../web/src/desktop/bridge';
+import type { DesktopAiAnswer, DesktopAiProvider, DesktopAiStatus } from '@penmoss/host-api';
 import { writeFileAtomic } from './atomic-file';
 
 type Fetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;

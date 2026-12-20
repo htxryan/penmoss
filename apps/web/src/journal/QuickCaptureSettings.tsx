@@ -9,16 +9,13 @@ import {
 } from '@penmoss/core/settings';
 import { Icon } from '@penmoss/ui/icons';
 import { useContext, useId, useSyncExternalStore } from 'react';
-import { onMac } from '../desktop/bridge';
-import { CaptureHotkeySetting } from '../desktop/CaptureHotkeySetting';
-import { MenuBarIconSetting } from '../desktop/MenuBarIconSetting';
+import { onMac } from '@penmoss/host-api';
+import { CaptureHotkeySetting, MenuBarIconSetting } from '../desktop';
 import { gitNotebookPath, linkHandler } from '../router';
-import { SourcesContext } from '../sources/hooks';
-import type { SourcesState } from '../sources/registry';
-import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
-import { GroupHead, SettingRow, Switch } from '../pages/settings-rows';
+import { SourcesContext, type SourcesState } from '../sources';
+import { useWorkspace, useWorkspaceState } from '../workspace';
+import { GroupHead, SettingRow, SettingsHeader, Switch } from '../settings/kit';
 import './writing.css';
-import { SettingsHeader } from '../pages/SettingsHeader';
 import { addressOf } from '../address';
 
 /** Where Quick Capture saves (T51 item 19, A947), in the order Settings offers them. */

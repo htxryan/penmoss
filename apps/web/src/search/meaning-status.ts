@@ -3,7 +3,7 @@
  * Settings → Semantic Search (MeaningSettings.tsx) shows it.
  */
 import { useEffect, useState } from 'react';
-import { desktop, type DesktopMeaning, type DesktopMeaningStatus } from '../desktop/bridge';
+import { desktop, type DesktopMeaning, type DesktopMeaningStatus } from '@penmoss/host-api';
 import { counted, formatBytes } from '@penmoss/core/words';
 
 /** The service's status, kept current; null until read. Absent outside the Mac app. */

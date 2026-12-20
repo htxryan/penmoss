@@ -20,19 +20,20 @@ import { WorkspaceError } from '@penmoss/model/workspace';
 import { Select } from '@penmoss/ui/controls/Select';
 import { Icon } from '@penmoss/ui/icons';
 import { useMemo, useState } from 'react';
-import { useNoteList, useNotes } from '../notes/hooks';
-import { ConfirmDialog } from '../shell/ConfirmDialog';
-import { Menu, MenuItem } from '../shell/Menu';
-import { TagNotesDialog, type TagNotesTarget } from '../tags/TagNotesDialog';
-import { closeTabsOfTrashed } from '../tabs/trash';
-import { ActionToast } from '../toasts/ActionToast';
-import { ToastSlot } from '../toasts/ToastSlot';
-import { showToast, useHeldTimeout } from '../toasts/toasts';
-import { trashAll, trashedNote } from '../trash/trashed';
-import { FolderPicker } from '../workspace/FolderPicker';
-import { useWorkspace } from '../workspace/hooks';
-import { folderChoices, planMoveTo } from '../workspace/model';
-import { folderTreeOf, useFolderTree } from '../workspace/tree';
+import { useNoteList, useNotes } from '../notes';
+import { ConfirmDialog, Menu, MenuItem } from '../shell';
+import { TagNotesDialog, type TagNotesTarget } from '../tags';
+import { closeTabsOfTrashed } from '../tabs';
+import { ActionToast, showToast, ToastSlot, useHeldTimeout } from '../toasts';
+import { trashAll, trashedNote } from '../trash';
+import {
+  folderChoices,
+  FolderPicker,
+  folderTreeOf,
+  planMoveTo,
+  useFolderTree,
+  useWorkspace,
+} from '../workspace';
 import { type BulkPropertyOp, computeBulkPropertyValue } from './selection';
 
 interface BulkUndoRecord {

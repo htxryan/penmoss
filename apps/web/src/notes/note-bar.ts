@@ -1,5 +1,5 @@
 import { noteBarSetting } from '@penmoss/core/settings';
-import { useAppSettings } from '../sources/hooks';
+import { useAppSettings } from '../sources';
 import { NOTE_BAR_BUTTONS, noteBarShows, type NoteBarButton } from './note-bar-buttons';
 
 // The buttons' data lives in note-bar-buttons.ts; it is exported here again, so nothing changes

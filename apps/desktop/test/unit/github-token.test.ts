@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fieldGroup } from '@penmoss/core/feedback';
 import { TOKEN_MESSAGES } from '@penmoss/core/feedback-github';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FakeFeedbackGitHub } from '../../../../packages/core/test/support/fake-github-feedback';
+import { FakeFeedbackGitHub } from '@penmoss/test-kit/fake-github-feedback';
 import { chromiumInit } from '../../src/chromium-init';
 import { screenshotsOf } from '../../src/feedback-screenshots';
 import { GitHubToken } from '../../src/github-token';

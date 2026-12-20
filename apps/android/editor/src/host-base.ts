@@ -4,7 +4,7 @@
  * last of the layers `HostBase` → `HostServices` → `HostEditing` → `HostNotes` →
  * `HostNoteActions`, each a part of the one class, moved apart unchanged.
  */
-import { fractionOf, realScrollClock, ScrollGate, type ScrollClock } from '@penmoss/core/analytics';
+import { fractionOf, realScrollClock, ScrollGate, type ScrollClock } from '@penmoss/analytics';
 import { FuzzyMatcher } from '@penmoss/core/fuzzy';
 import { DEFAULT_SYMBOLS, type LineSymbol } from '@penmoss/core/line-symbols';
 import { type CollabEditor, type SymbolSource, openLightboxNow } from '@penmoss/editor';

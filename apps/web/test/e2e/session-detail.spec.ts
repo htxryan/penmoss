@@ -5,7 +5,7 @@
 // Each step's events are read from the page's memory sink (window.__penmossAnalytics), which
 // keeps the real ids in `refs` apart from the props: only the Mac's main process makes refs, so
 // no prop may hold the note's id, title or folder. The events go in the report as JSON.
-import { replayShape, type Props } from '@penmoss/core/analytics';
+import { replayShape, type Props } from '@penmoss/analytics';
 import type { Page } from '@playwright/test';
 import { expect, seeded, test } from './fixtures';
 import { body, collectErrors, holdForProof } from './support/app';

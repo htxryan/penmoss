@@ -15,9 +15,8 @@ import {
   useSyncExternalStore,
   type KeyboardEvent,
 } from 'react';
-import { useKeys } from '../commands/hooks';
-import { ConfirmDialog } from '../shell/ConfirmDialog';
-import { Menu } from '../shell/Menu';
+import { useKeys } from '../commands';
+import { ConfirmDialog, Menu } from '../shell';
 import type { FindTarget } from '@penmoss/editor';
 
 /** The last query and options, for the next time the bar opens (this page only). */

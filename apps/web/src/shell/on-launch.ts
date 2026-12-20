@@ -7,7 +7,7 @@
  * and the Mac can want different starts.
  */
 import { isUlid } from '@penmoss/core/ids';
-import { devicePref } from './device-pref';
+import { devicePref } from '../device-pref';
 
 export type OnLaunch = 'restore' | 'today' | 'homepage' | 'new';
 

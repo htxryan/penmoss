@@ -13,7 +13,7 @@
  * the tab's own memory of its place (`useTabScroll`), which it does not replace.
  */
 import { createContext, createElement, useContext, useEffect, useRef, type ReactNode } from 'react';
-import { fractionOf, realScrollClock, ScrollGate, type ScrollClock } from '@penmoss/core/analytics';
+import { fractionOf, realScrollClock, ScrollGate, type ScrollClock } from '@penmoss/analytics';
 import { record } from './record';
 
 /** The areas the page records, as core's SCROLL_NAMES names them. */

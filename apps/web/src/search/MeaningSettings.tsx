@@ -10,9 +10,9 @@
  * setting (`~/.penmoss/meaning.json`). The Mac app only.
  */
 import { useId, useState } from 'react';
-import type { DesktopMeaningStatus } from '../desktop/bridge';
-import { ConfirmDialog } from '../shell/ConfirmDialog';
-import { SettingRow, Switch } from '../pages/settings-rows';
+import type { DesktopMeaningStatus } from '@penmoss/host-api';
+import { ConfirmDialog } from '../shell';
+import { SettingRow, SettingsHeader, Switch } from '../settings/kit';
 import { formatBytes } from '@penmoss/core/words';
 import {
   meaningProgress,
@@ -21,7 +21,6 @@ import {
   useMeaningStatus,
   waitingText,
 } from './meaning-status';
-import { SettingsHeader } from '../pages/SettingsHeader';
 
 /** The model's size as its rows and the question say it. */
 const sizeOf = (status: DesktopMeaningStatus | null) =>

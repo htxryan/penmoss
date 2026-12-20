@@ -5,11 +5,11 @@
 // Mac's main process turns into refs: no prop holds an id.
 import { act, useEffect, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { INPUT_SETTLE_MS } from '@penmoss/core/analytics';
+import { INPUT_SETTLE_MS } from '@penmoss/analytics';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushRecorded, record } from '../../src/analytics/record';
 import { installTypedTracking, useTypedChars, useTypedLength } from '../../src/analytics/typed';
-import type { PageEvent } from '../../src/desktop/bridge';
+import type { PageEvent } from '@penmoss/host-api';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

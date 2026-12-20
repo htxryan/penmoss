@@ -14,7 +14,8 @@
  * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/web test android-badge-contract`.
  */
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeContract } from '@penmoss/test-kit/contracts';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { lucideDynamicIconImports } from '@lucide/icons/dynamic';
 import { findGlyphs } from '@penmoss/core/glyph-search';
@@ -25,7 +26,7 @@ import {
   kotlinString,
 } from '@penmoss/core/node/kotlin-source';
 import { describe, expect, it } from 'vitest';
-import { ICONS } from '../../src/shell/lucide-catalog';
+import { ICONS } from '../../src/icons/lucide-catalog';
 import {
   APP_ICON_IN_LUCIDE,
   BADGE_COLOR_SETTING,
@@ -40,7 +41,7 @@ import {
   glyphInk,
   parseBadgeGlyph,
 } from '../../src/sources/badge';
-import { LUCIDE_PREFIX } from '../../src/shell/lucide';
+import { LUCIDE_PREFIX } from '../../src/icons/lucide';
 
 const FILE = fileURLToPath(new URL('../../../android/contract/badge-v1.json', import.meta.url));
 const KOTLIN = fileURLToPath(
@@ -254,8 +255,7 @@ describe('BadgeCore.kt', () => {
 describe('badge contract v1', () => {
   it('is the web’s badge model and Lucide, as the phone must show them', async () => {
     const now = await expected();
-    if (process.env['PENMOSS_WRITE_CONTRACTS'])
-      writeFileSync(FILE, `${JSON.stringify(now, null, 2)}\n`);
+    writeContract(FILE, now);
     const written = JSON.parse(readFileSync(FILE, 'utf8')) as unknown;
     expect(written).toEqual(now);
   });

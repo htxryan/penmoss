@@ -1,4 +1,4 @@
-import { CommandButton } from '../shell/CommandButton';
+import { CommandButton } from '../shell';
 import { isApplePlatform, withKeys } from '@penmoss/editor/keys';
 import { BrandMark, Icon } from '@penmoss/ui/icons';
 import {
@@ -11,11 +11,11 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { useKeys } from '../commands/hooks';
-import { NOTE_DRAG_TYPE } from '../notes/note-drag';
+import { useKeys } from '../commands';
+import { NOTE_DRAG_TYPE } from '../notes';
 import { notePath } from '../router';
-import { ItemIcon } from '../plugins/ItemIcons';
-import { NotebookBadge } from '../sources/NotebookBadge';
+import { ItemIcon } from '../icons';
+import { NotebookBadge } from '../sources';
 import { AllTabs } from './AllTabs';
 import { badgeLook, TAB_DRAG_TYPE } from './look';
 import { tabTip, useTabFaces, type TabFace } from './describe';

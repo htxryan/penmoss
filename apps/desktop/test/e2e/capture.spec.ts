@@ -13,7 +13,7 @@ import {
   type Launched,
 } from './support';
 // The page's `window.penmossDesktop` (types only).
-import type {} from '../../../web/src/desktop/bridge';
+import type {} from '@penmoss/host-api';
 
 // T30: quick capture. The system-wide hotkey shows a small capture window over any app;
 // ⌘Enter (Ctrl+Enter here) saves to today's note under ## Captures, or to a new note in

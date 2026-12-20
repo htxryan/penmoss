@@ -1,8 +1,8 @@
 import { normaliseTag, tagMatches } from '@penmoss/core/tags';
 import { Icon } from '@penmoss/ui/icons';
 import { useId, useMemo, useState } from 'react';
-import { ConfirmDialog } from '../shell/ConfirmDialog';
-import { useTypedLength } from '../analytics/typed';
+import { ConfirmDialog } from '../shell';
+import { useTypedLength } from '../analytics';
 import {
   deleteCount,
   filterKey,

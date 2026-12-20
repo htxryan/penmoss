@@ -3,15 +3,12 @@
  * note, and its ⌘ number, for the strip, the All Tabs list and the narrow tab sheet.
  */
 import { useMemo, useSyncExternalStore } from 'react';
-import { folderTrail } from '../notes/crumbs';
+import { folderTrail } from '../notes';
 import { parseRoute } from '../router';
-import { useSourcesRegistry } from '../sources/hooks';
-import { useEveryOpenNoteList } from '../sources/lists';
-import type { Source } from '../sources/registry';
+import { type Source, useEveryOpenNoteList, useSourcesRegistry } from '../sources';
 import { currentEntry, isBareHome, noteIdOfPath, type TabsState } from './state';
 import { displayTitle } from '@penmoss/core/titles';
-import { featureOnIn } from '../plugins/features';
-import { plugins } from '../plugins/service';
+import { featureOnIn, plugins } from '../plugins';
 
 type PageKind =
   'note' | 'home' | 'graph' | 'trash' | 'tags' | 'properties' | 'tasks' | 'settings' | 'other';

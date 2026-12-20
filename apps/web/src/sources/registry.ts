@@ -11,10 +11,10 @@
  *   removed one falls back to that default. The app's own services (settings, the palette, the
  *   theme) are the Journal notebook's too.
  */
-import type { DesktopGit, GitNotebookInfo } from '../desktop/bridge';
-import type { ChangedRecords, StoreSync } from '../window/store-sync';
+import type { DesktopGit, GitNotebookInfo } from '@penmoss/host-api';
+import type { ChangedRecords, StoreSync } from '../window';
 import { GitSource, type GitSourceDeps } from './git-source';
-import { plugins } from '../plugins/service';
+import { plugins } from '../plugins';
 
 export type Source = GitSource;
 

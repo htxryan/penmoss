@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, useRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { SCROLL_MIN_GAP_MS, SCROLL_NAMES, SCROLL_SETTLE_MS } from '@penmoss/core/analytics';
+import { SCROLL_MIN_GAP_MS, SCROLL_NAMES, SCROLL_SETTLE_MS } from '@penmoss/analytics';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushRecorded } from '../../src/analytics/record';
 import {
@@ -14,7 +14,7 @@ import { CommandCenter, memoryBindings } from '../../src/commands/center';
 import { COMMANDS } from '../../src/commands/definitions';
 import { CommandsContext } from '../../src/commands/hooks';
 import { NoteView } from '../../src/notes/NoteView';
-import { SettingsPage } from '../../src/pages/SettingsPage';
+import { SettingsPage } from '../../src/settings/SettingsPage';
 import { SidebarBody } from '../../src/shell/SidebarBody';
 import { SidebarSettings } from '../../src/shell/SidebarSettings';
 import { useSidebarLayout } from '../../src/shell/sidebar-layout-state';

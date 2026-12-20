@@ -3,7 +3,7 @@ import { normaliseTag } from '@penmoss/core/tags';
 import { counted } from '@penmoss/core/words';
 import { useMemo, useState } from 'react';
 
-import { ConfirmDialog } from '../shell/ConfirmDialog';
+import { ConfirmDialog } from '../shell';
 import { filterKey, notesText } from './manage';
 
 /** What the sidebar's Add Tag… and Remove Tag… act on (PEN-311 item 1). */

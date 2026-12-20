@@ -4,12 +4,10 @@
  */
 import { Icon } from '@penmoss/ui/icons';
 import { useEffect, useState } from 'react';
-import { useHeldTimeout } from '../toasts/toasts';
+import { ActionToast, ToastSlot, useHeldTimeout } from '../toasts';
 import type { FiledIssue } from './outbox';
 import { issueLink } from './send';
 import { useFeedback } from './service';
-import { ActionToast } from '../toasts/ActionToast';
-import { ToastSlot } from '../toasts/ToastSlot';
 
 /** How long the toast shows. */
 const SHOWN_MS = 10_000;

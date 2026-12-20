@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { bareRepository, httpHost } from '../../git-notebook/test/support/git';
+import { bareRepository, httpHost } from '@penmoss/git-notebook/testing/git';
 import { bare as bareAt, git, machine as machineAt, testRoot } from './support/machine';
 
 // Each test runs many git processes; the Mac CI runners take over 5 s for the longest

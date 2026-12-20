@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COPY_TAGS_SETTING, copiesTags } from '../src/copy-to-notebook';
+import { COPY_TAGS_SETTING, copiesTags } from '../src/settings/copy-to-notebook';
 
 // A1353: Copy to Notebook's Copy Tags checkbox starts from the synced `copyToNotebook.tags`.
 

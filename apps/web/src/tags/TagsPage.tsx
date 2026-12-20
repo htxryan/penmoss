@@ -9,14 +9,11 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { windowDescriber } from '../notes/describer';
-import { useNoteList } from '../notes/hooks';
-import { SourceScope } from '../sources/context';
-import { useAppWorkspace, useSource, useSourcesState } from '../sources/hooks';
-import { showToast } from '../toasts/toasts';
-import type { Source } from '../sources/registry';
-import type { Workspace } from '../workspace/service';
-import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
+import { windowDescriber } from '../ai-descriptions';
+import { useNoteList } from '../notes';
+import { type Source, SourceScope, useAppWorkspace, useSource, useSourcesState } from '../sources';
+import { showToast } from '../toasts';
+import { useWorkspace, useWorkspaceState, type Workspace } from '../workspace';
 import { filterKey, mergeChanges, notesText, rowMatches, tagList, tagRows } from './manage';
 import { ChooseAiProviderDialog, GenerateTagsDialog } from './GenerateTagsDialog';
 import { DeleteDialog, MergeDialog } from './TagDialogs';

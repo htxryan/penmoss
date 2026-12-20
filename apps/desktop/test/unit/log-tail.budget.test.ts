@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { budget, p95 } from '../../../../scripts/budget.mjs';
-import { DEFAULT_LIMITS, LIMITS, type Limits } from '@penmoss/core/analytics';
+import { DEFAULT_LIMITS, LIMITS, type Limits } from '@penmoss/analytics';
 import { LogFile, logFileName } from '../../src/log-file';
 
 const SLACK = process.env['CI'] ? 2 : 1;

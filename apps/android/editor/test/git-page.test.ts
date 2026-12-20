@@ -15,12 +15,12 @@ import {
   type GitTransport,
 } from '@penmoss/git-notebook';
 import { readTitle, initNote, setTitle } from '@penmoss/model/note';
+import { writeContract } from '@penmoss/test-kit/contracts';
 import { setProperty } from '@penmoss/model/properties';
 import { readThreads } from '@penmoss/model/comments';
 import { mergedSettings, readSettings, readWorkspace, setSetting } from '@penmoss/model/workspace';
 import { recordAgentSession, sessionKey } from '@penmoss/model/agent-sessions';
 import { fromBase64, toBase64 } from 'lib0/buffer';
-import { writeFileSync } from 'node:fs';
 import { resolve as resolvePath } from 'node:path';
 import * as Y from '@y/y';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -39,7 +39,7 @@ import { commitPurges } from '@penmoss/git-notebook/purge-check';
 import { setBody } from '@penmoss/model/history';
 import { NOTE_ROOT } from '@penmoss/model/replica';
 import { keepOnceOn, SHIPPED } from '@penmoss/plugins';
-import { zipOf } from '../../../../packages/git-notebook/test/support/archives';
+import { zipOf } from '@penmoss/git-notebook/testing/archives';
 import { parseMarkdown } from '@penmoss/core';
 import { docToDelta } from '@y/prosemirror';
 import {
@@ -1259,12 +1259,7 @@ describe('plugins and their items (PEN-296)', () => {
     });
     const summary = (await phone.call('plugins', { states })).json!;
     // As Settings → Plugins and Turn On… draw it (PluginsSettingsTest): a contract Kotlin reads.
-    if (process.env['PENMOSS_WRITE_CONTRACTS']) {
-      writeFileSync(
-        resolvePath(process.cwd(), '../contract/plugins-v1.json'),
-        `${JSON.stringify(summary, null, 2)}\n`,
-      );
-    }
+    writeContract(resolvePath(process.cwd(), '../contract/plugins-v1.json'), summary);
     expect(summary).toEqual(pluginsContract);
     const paused = (summary['plugins'] as Array<{ id: string; status: string }>).find(
       (plugin) => plugin.id === 'com.example.timeline',
@@ -2674,12 +2669,7 @@ describe('Guided New Base on the engine page (PEN-274)', () => {
     expect(words.json?.['layoutWords']).toBe('Board, lanes from status');
     // The answers as the phone decodes and draws them (NewBaseSheetTest): a contract.
     const guides = { folder: guide.json, words: words.json };
-    if (process.env['PENMOSS_WRITE_CONTRACTS']) {
-      writeFileSync(
-        resolvePath(process.cwd(), '../contract/new-base-v1.json'),
-        `${JSON.stringify(guides, null, 2)}\n`,
-      );
-    }
+    writeContract(resolvePath(process.cwd(), '../contract/new-base-v1.json'), guides);
     expect(guides).toEqual(newBaseContract);
 
     const bad = await phone.call('createBase', { folderId: FOLDER, choice: { layout: 'kanban' } });
@@ -2865,12 +2855,7 @@ describe('a base’s screen and its changes on the engine page (PEN-271)', () =>
       text = text.split(from).join(to);
     }
     const screens = JSON.parse(text) as unknown;
-    if (process.env['PENMOSS_WRITE_CONTRACTS']) {
-      writeFileSync(
-        resolvePath(process.cwd(), '../contract/base-screen-v1.json'),
-        `${JSON.stringify(screens, null, 2)}\n`,
-      );
-    }
+    writeContract(resolvePath(process.cwd(), '../contract/base-screen-v1.json'), screens);
     expect(screens).toEqual(baseScreenContract);
 
     // Results, Add Formula's check, views renamed, duplicated and deleted, the base renamed.

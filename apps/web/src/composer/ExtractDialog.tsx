@@ -7,16 +7,13 @@ import {
 } from '@penmoss/editor';
 import { Select } from '@penmoss/ui/controls/Select';
 import { useId, useRef, useState } from 'react';
-import { useCommands } from '../commands/hooks';
-import { useNotes } from '../notes/hooks';
-import { ConfirmDialog } from '../shell/ConfirmDialog';
-import { devicePref, useDevicePref } from '../shell/device-pref';
-import { Segmented } from '../shell/Segmented';
-import { showToast } from '../toasts/toasts';
-import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
-import { folderChoices } from '../workspace/model';
+import { useCommands } from '../commands';
+import { useNotes } from '../notes';
+import { ConfirmDialog, Segmented } from '../shell';
+import { devicePref, useDevicePref } from '../device-pref';
+import { showToast } from '../toasts';
+import { folderChoices, useFolderTree, useWorkspace, useWorkspaceState } from '../workspace';
 import { fillExtracted } from './extract';
-import { useFolderTree } from '../workspace/tree';
 
 const LEAVE: ReadonlyArray<{ readonly value: LeaveBehind; readonly label: string }> = [
   { value: 'link', label: 'Link' },

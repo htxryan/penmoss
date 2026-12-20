@@ -10,9 +10,8 @@ import {
   type GraphSettings,
 } from '@penmoss/ui/graph/model';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { NO_FILTERS } from '../search/service';
-import { useSharedSearch } from '../search/shared';
-import type { Source } from '../sources/registry';
+import { NO_FILTERS, useSharedSearch } from '../search';
+import type { Source } from '../sources';
 
 /** The most notes one search gives the graph. */
 const MAX_MATCHES = 20_000;

@@ -3,10 +3,10 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ActivityEntry } from '../../src/agents/activity';
-import type { CliInfo, DesktopGit, LocalAgentInfo } from '../../src/desktop/bridge';
-import { AgentActivitySettings } from '../../src/sources/AgentActivitySettings';
-import { AgentsSettings } from '../../src/sources/AgentsSettings';
-import { NotebookNavEntries } from '../../src/sources/NotebookNavEntries';
+import type { CliInfo, DesktopGit, LocalAgentInfo } from '@penmoss/host-api';
+import { AgentActivitySettings } from '../../src/sources/settings/AgentActivitySettings';
+import { AgentsSettings } from '../../src/sources/settings/AgentsSettings';
+import { NotebookNavEntries } from '../../src/sources/settings/NotebookNavEntries';
 import { SourcesContext } from '../../src/sources/hooks';
 import type { Source, Sources, SourcesState } from '../../src/sources/registry';
 

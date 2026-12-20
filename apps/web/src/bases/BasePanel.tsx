@@ -12,18 +12,21 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
-import { useLayoutPart } from '../analytics/layout';
-import { useCommand } from '../commands/hooks';
-import { useGoneDeliveries, useThreads } from '../notes/comments';
-import type { NotePanelTab } from '../notes/NoteActions';
-import { NoteSidePanel } from '../notes/NoteSidePanel';
-import { NoteStats } from '../notes/note-stats';
-import { useNotePanelInTab } from '../notes/panel-in-tab';
-import { usePaneWidth } from '../notes/panel-mode';
-import { panelTabPref } from '../notes/panel-tabs';
-import { usePaneSize } from '../shell/pane-widths';
-import { useSource } from '../sources/hooks';
-import { useNoteFolders } from '../workspace/tree';
+import { useLayoutPart } from '../analytics';
+import { useCommand } from '../commands';
+import {
+  type NotePanelTab,
+  NoteSidePanel,
+  NoteStats,
+  panelTabPref,
+  useGoneDeliveries,
+  useNotePanelInTab,
+  usePaneWidth,
+  useThreads,
+} from '../notes';
+import { usePaneSize } from '../shell';
+import { useSource } from '../sources';
+import { useNoteFolders } from '../workspace';
 
 /** The tabs a base has: no text, so no Backlinks or Local Graph of its own. */
 const BASE_TABS: readonly NotePanelTab[] = ['info', 'comments', 'history'];

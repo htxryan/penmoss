@@ -7,7 +7,7 @@
  */
 import type { ClipHost } from '@penmoss/core/clip';
 import type { WriterRecord } from '@penmoss/git-notebook';
-import type { DesktopAnalytics, GitAnswer, GitNotebookInfo } from '../desktop/bridge';
+import type { DesktopAnalytics, GitAnswer, GitNotebookInfo } from '@penmoss/host-api';
 
 export type ExtensionBackendKind = 'mac' | 'relay' | 'fake' | 'none';
 

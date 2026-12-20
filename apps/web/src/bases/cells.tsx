@@ -14,7 +14,7 @@ import {
 } from '@penmoss/core/properties';
 import { Icon } from '@penmoss/ui/icons';
 import { useRef, useState, type KeyboardEvent } from 'react';
-import { OptionChip, OptionPicker } from '../notes/OptionPicker';
+import { OptionChip, OptionPicker } from '../properties';
 
 /** Gives focus back to the cell an editor sits in (the keyboard grid's place). */
 function backToCell(element: Element | null): void {

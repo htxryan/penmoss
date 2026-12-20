@@ -1,16 +1,12 @@
 import { Icon } from '@penmoss/ui/icons';
-import { tabIntentOf, type TabIntent } from '../commands/tab-intent';
-import { DialogClose } from '../shell/DialogClose';
+import { type TabIntent, tabIntentOf } from '../commands';
+import { DialogClose, ModalOverlay, PickerField, PickerListbox, usePickerList } from '../shell';
 import { Select } from '@penmoss/ui/controls/Select';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { PickerField, PickerListbox } from '../shell/picker';
-import { ModalOverlay } from '../shell/ModalOverlay';
-import { usePickerList } from '../shell/picker-list';
-import { useNoteList } from '../notes/hooks';
+import { displayTitle, KeyChip, useNoteList } from '../notes';
 import { snippetParts } from '@penmoss/core/search';
-import { displayTitle } from '../notes/list';
-import { useSourcesState } from '../sources/hooks';
-import { useWorkspaceState } from '../workspace/hooks';
+import { type Source, useSourcesState } from '../sources';
+import { useWorkspaceState } from '../workspace';
 import {
   APP_SEARCH_MODE,
   NO_FILTERS,
@@ -29,9 +25,8 @@ import {
   tagOptions,
   type FilterNotebook,
 } from './filter-options';
-import type { Source } from '../sources/registry';
 import type { TagSearch } from './show-tag';
-import { useBookmarks } from '../notes/quick-access';
+import { useBookmarks } from '../sidebar';
 import {
   findBookmark,
   flatBookmarks,
@@ -40,10 +35,8 @@ import {
   type Bookmark,
   type SavedSearchFilters,
 } from '@penmoss/core/quick-access';
-import { useTrackedDialog } from '../analytics/dialog';
-import { useTypedLength } from '../analytics/typed';
+import { useTrackedDialog, useTypedLength } from '../analytics';
 import { counted, listDate } from '@penmoss/core/words';
-import { KeyChip } from '../notes/KeyChip';
 
 /** This device's words answer each keystroke at once (A111); Enter answers without waiting. */
 const TYPING_MS = 60;

@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from 'react';
-import { useQuickAccessNotes } from '../notes/quick-access';
-import { desktop, type MenuBarPin } from './bridge';
+import { useQuickAccessNotes } from '../sidebar';
+import { desktop, type MenuBarPin } from '@penmoss/host-api';
 
 function Sender({ send }: { readonly send: (pins: readonly MenuBarPin[]) => void }) {
   // In pin order, titles from whichever source holds each; a trashed or unknown pin is left out.

@@ -3,7 +3,7 @@ import { SYMBOL_GLYPH_PRESETS, glyphProblem } from '@penmoss/core/line-symbols';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GlyphPicker } from '../../src/notes/GlyphPicker';
+import { GlyphPicker } from '../../src/icons/GlyphPicker';
 import { ColourPicker, type ColourSwatch } from '../../src/shell/ColourPicker';
 import { hsvToHex } from '../../src/shell/colour';
 

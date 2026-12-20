@@ -10,7 +10,7 @@
  * After changing `packages/core/src/ai-description.ts`, write both again:
  * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/android-editor exec vitest run test/ai-descriptions-contract.test.ts`.
  */
-import { writeFileSync } from 'node:fs';
+import { writeContract } from '@penmoss/test-kit/contracts';
 import { resolve } from 'node:path';
 import {
   AI_DESCRIPTION_COPY,
@@ -101,10 +101,7 @@ describe('AI Descriptions', () => {
         })),
       ),
     };
-    if (process.env['PENMOSS_WRITE_CONTRACTS']) {
-      const file = resolve(import.meta.dirname, '../../contract/ai-descriptions-v1.json');
-      writeFileSync(file, `${JSON.stringify(expected, null, 2)}\n`);
-    }
+    writeContract(resolve(import.meta.dirname, '../../contract/ai-descriptions-v1.json'), expected);
     expect(contract).toEqual(expected);
   });
 });

@@ -19,7 +19,7 @@ import {
   type TagPromptInput,
   type TagPromptNote,
 } from '../src/ai-description';
-import { isLocalSetting } from '../src/settings';
+import { isLocalSetting } from '../src/settings/settings';
 
 // A tag's AI description (A1677): its prompt, its tokens and what each says.
 

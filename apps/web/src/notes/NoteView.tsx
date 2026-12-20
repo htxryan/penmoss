@@ -30,8 +30,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { useCommand, useKeys } from '../commands/hooks';
-import { Kbd } from '../commands/Kbd';
+import { Kbd, useCommand, useKeys } from '../commands';
 import { navigate, notePath, openIntent, openPath } from '../router';
 import { resolveInAppLink } from './in-app-link';
 import { useOpenInBrowser } from './open-in-browser';
@@ -41,54 +40,45 @@ import { CommentPopover, type FloatingComment } from './CommentPopover';
 import { shownInNote } from '@penmoss/model/comments';
 import { floats, useGoneDeliveries, useThreads } from './comments';
 import { COPIED_AGENT_REFERENCE, useCopyAgentReference } from './agent-reference';
-import { showToast } from '../toasts/toasts';
+import { showToast } from '../toasts';
 import { NoteStats } from './note-stats';
 import { useNoteList, useNotes } from './hooks';
 import { useDirectory } from './directory-hooks';
-import { WebBaseEmbeds } from '../bases/embeds';
+import { WebBaseEmbeds } from '../bases';
 import { markdownDoc, noteMarkdown } from './markdown';
 import { MarkdownSource } from './MarkdownSource';
 import { FindBar, type FindBarRequest } from './FindBar';
-import { noteOpened } from './recent';
+import { noteOpened, useBookmarks, useQuickAccess } from '../sidebar';
 import { pastedTitle } from '@penmoss/model/title';
 import { caretOnLastLine, fitHeight, isLineBreak } from './title-field';
 import { useNoteEditor } from './note-editor';
-import { PeriodNav } from '../journal/PeriodNav';
+import { PeriodNav } from '../journal';
 import { UnsupportedNote } from './UnsupportedNote';
-import { AppBar } from '../shell/AppBar';
-import { useNarrowWindow } from '../shell/media';
-import { TitleBarLead } from '../shell/title-lead';
-import { useNoteUsage } from '../analytics/note-usage';
+import { AppBar, TitleBarLead, useNarrowWindow, usePaneSize } from '../shell';
+import { useLayoutPart, useNoteUsage, useScrollArea } from '../analytics';
 import { NoteActions, type NotePanelTab } from './NoteActions';
 import { NoteTopBar } from './NoteTopBar';
 import { NoteSidePanel } from './NoteSidePanel';
 import { panelTabPref } from './panel-tabs';
 import { useNotePanelInTab } from './panel-in-tab';
 import { useDefaultPanelMode, usePaneWidth } from './panel-mode';
-import { usePaneSize } from '../shell/pane-widths';
-import { useBookmarks, useQuickAccess } from './quick-access';
 import {
   MAX_BOOKMARKS,
   findBookmark,
   newBookmarkId,
   type Bookmark,
 } from '@penmoss/core/quick-access';
-import { useNoteFolders } from '../workspace/tree';
-import { useSource, useSourcesState } from '../sources/hooks';
-import { noteFieldAsker } from '../plugins/note-fields';
+import { useNoteFolders, useWorkspace } from '../workspace';
+import { useSource, useSourcesState } from '../sources';
+import { noteFieldAsker, useFeatureOn } from '../plugins';
 import { PhoneFormatBar } from './PhoneFormatBar';
-import { useShowTag } from '../search/show-tag';
+import { useShowTag } from '../search';
 import { useFullWidth } from './width';
-import { trashedNote } from '../trash/trashed';
-import { useTabScroll } from '../tabs/page';
-import { closeTabsOfTrashed } from '../tabs/trash';
-import { openNoteWindow } from '../window/open';
+import { trashedNote } from '../trash';
+import { closeTabsOfTrashed, useTabScroll } from '../tabs';
+import { openNoteWindow } from '../window';
 import { noteSymbolSource, symbolSource } from './symbols';
-import { useWorkspace } from '../workspace/hooks';
-import { useLayoutPart } from '../analytics/layout';
-import { useScrollArea } from '../analytics/scroll';
 import { displayTitle } from '@penmoss/core/titles';
-import { useFeatureOn } from '../plugins/features';
 
 /** "Copied as Markdown" after an explicit copy (T15), in the window's toast stack (PEN-63). */
 function showCopied(text: string, ok: boolean): void {

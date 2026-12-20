@@ -1,7 +1,7 @@
 /** The logs a bug report attaches in Send Feedback (PEN-137; FeedbackDialog.tsx). */
-import type { Limits } from '@penmoss/core/analytics';
+import type { Limits } from '@penmoss/analytics';
 import { useEffect, useState } from 'react';
-import { desktop } from '../desktop/bridge';
+import { desktop } from '@penmoss/host-api';
 
 /** A bug report's logs as the form shows and attaches them (PEN-137). */
 export interface ShownLogs {

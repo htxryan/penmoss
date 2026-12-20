@@ -4,7 +4,7 @@ import { expect, test, type ElectronApplication } from '@playwright/test';
 import { budget, median } from '../../../../scripts/budget.mjs';
 import { NORD } from '@penmoss/ui/theme';
 // The page's `window.penmossDesktop` (types only).
-import type {} from '../../../web/src/desktop/bridge';
+import type {} from '@penmoss/host-api';
 import {
   body,
   gitNotebook,

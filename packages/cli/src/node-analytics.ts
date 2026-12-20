@@ -4,7 +4,7 @@
  * what every event says of this process: its version, channel and system.
  */
 import { release } from 'node:os';
-import { channelOf, majorMinor, osOf, type Channel } from '@penmoss/core/analytics';
+import { channelOf, majorMinor, osOf, type Channel } from '@penmoss/analytics';
 import {
   AnalyticsStore,
   analyticsBase,
@@ -15,7 +15,7 @@ import {
   renewRefKey,
   sqliteModule,
   writeConsentFile,
-} from '@penmoss/core/analytics/node';
+} from '@penmoss/analytics/node';
 import type { AnalyticsIo } from './io';
 import { VERSION } from './version';
 

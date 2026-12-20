@@ -4,10 +4,9 @@
  * meaning too (T77).
  */
 import { useEffect, useMemo, useState } from 'react';
-import { desktop } from '../desktop/bridge';
-import { RESERVED_KEYS } from '../notes/service-types';
-import { useSourcesRegistry } from '../sources/hooks';
-import type { Source, SourcesState } from '../sources/registry';
+import { desktop } from '@penmoss/host-api';
+import { RESERVED_KEYS } from '../notes';
+import { type Source, type SourcesState, useSourcesRegistry } from '../sources';
 import { NotebookMeaning } from './meaning';
 import { SearchService } from './service';
 import { shareSearch } from './shared';

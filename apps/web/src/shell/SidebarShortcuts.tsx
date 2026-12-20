@@ -1,12 +1,12 @@
 import { CommandButton } from './CommandButton';
 import { ariaKeyShortcuts, withKeys } from '@penmoss/editor/keys';
 import { Icon } from '@penmoss/ui/icons';
-import { useCommands, useKeys } from '../commands/hooks';
-import { graphPath } from '../graph/path';
-import { thisWeek, today } from '../journal/journal';
+import { useCommands, useKeys } from '../commands';
+import { graphPath } from '../graph';
+import { thisWeek, today } from '../journal';
 import { hasTabs, linkHandler, openIntent } from '../router';
-import { QuickAccessFlyout } from '../notes/QuickAccessFlyout';
-import { useSourcesState } from '../sources/hooks';
+import { QuickAccessFlyout } from '../sidebar';
+import { useSourcesState } from '../sources';
 import { useSidebarDisplay } from './display';
 
 import { useSidebarLayout } from './sidebar-layout-state';

@@ -16,6 +16,7 @@
     "deploy": "node build.mjs && wrangler deploy"
   },
   "dependencies": {
+    "@penmoss/analytics": "workspace:*",
     "@penmoss/core": "workspace:*",
     "@penmoss/telemetry": "workspace:*"
   },

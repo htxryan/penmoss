@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { EXCALIDRAW_ID, KIND_ICONS, PAGES_ID, SHIPPED } from '@penmoss/plugins';
 import { ICON_NAMES } from '@penmoss/ui/icons';
-import { BEGAN_OFF_KEY, PluginService, pluginStateKey } from '../../src/plugins/service';
-import { kindIcon } from '../../src/plugins/use-plugins';
+import { BEGAN_OFF_KEY, PluginService, pluginStateKey } from '../../src/plugins/host/service';
+import { kindIcon } from '../../src/plugins/host/use-plugins';
 
 function memory(): Storage {
   const map = new Map<string, string>();

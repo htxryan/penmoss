@@ -1,8 +1,8 @@
 /** One tag's row on the Tags page (TagsPage.tsx), and the checkbox its rows and head share. */
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import { IconMenuItems, ItemIcon } from '../plugins/ItemIcons';
-import { Menu, MenuItem } from '../shell/Menu';
-import type { Workspace } from '../workspace/service';
+import { IconMenuItems, ItemIcon } from '../icons';
+import { Menu, MenuItem } from '../shell';
+import type { Workspace } from '../workspace';
 import { type TagRow } from './manage';
 import { DescriptionField } from './TagDescriptionField';
 import { RenameRow } from './TagRenameRow';

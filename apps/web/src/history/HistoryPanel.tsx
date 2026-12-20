@@ -11,12 +11,10 @@ import {
   type CSSProperties,
   type KeyboardEvent,
 } from 'react';
-import { useCommand, useCommands } from '../commands/hooks';
-import { useNotes } from '../notes/hooks';
-import { PaneResizer } from '../shell/PaneResizer';
-import { useNarrowWindow } from '../shell/media';
-import { PANE_LIMITS, usePaneSize } from '../shell/pane-widths';
-import { useSource } from '../sources/hooks';
+import { useCommand, useCommands } from '../commands';
+import { useNotes } from '../notes';
+import { PANE_LIMITS, PaneResizer, useNarrowWindow, usePaneSize } from '../shell';
+import { useSource } from '../sources';
 import { useFit } from './fit';
 import { authorName, bodyOf, lineCounts, startOfDay } from './format';
 import { AuthorMark, DiffLines } from './parts';

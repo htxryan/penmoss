@@ -11,12 +11,11 @@ import { Icon } from '@penmoss/ui/icons';
 import type { PluginBlockType, PluginGrant } from '@penmoss/plugins';
 import { startBlockFrame, type BlockResult, type FramePlatform } from '@penmoss/plugins/frame';
 import { useEffect, useRef, useState } from 'react';
-import { macWindowStore, useMacWindowState } from '../desktop/mac-window';
+import { macWindowStore, useMacWindowState } from '../desktop';
 import { historyPlace } from '../router';
-import { useTrackedDialog } from '../analytics/dialog';
-import { showToast } from '../toasts/toasts';
-import { frameHost, frameTheme, signFrame } from '../plugins/frame/frames';
-import { OpenLinkDialog } from '../plugins/frame/PluginFrame';
+import { useTrackedDialog } from '../analytics';
+import { showToast } from '../toasts';
+import { frameHost, frameTheme, OpenLinkDialog, signFrame } from '../plugins';
 
 /** Where the window goes once the block is kept: the bar's Back or Forward. */
 export type BlockStep = 'back' | 'forward';

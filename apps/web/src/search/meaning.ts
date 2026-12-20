@@ -8,7 +8,7 @@
 import { coverageNotice, noteSections, type NoteSection } from '@penmoss/core/search';
 import type { NoteRecord } from '@penmoss/model/record';
 import { bodyJson, createYjs14Replica } from '@penmoss/model/yjs14';
-import type { DesktopMeaning, DesktopMeaningHit, DesktopMeaningStatus } from '../desktop/bridge';
+import type { DesktopMeaning, DesktopMeaningHit, DesktopMeaningStatus } from '@penmoss/host-api';
 
 /** Notes changed: the service hears of it this long after they settle. */
 const MEANING_SYNC_DELAY_MS = 1_000;

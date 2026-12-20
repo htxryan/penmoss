@@ -1,15 +1,10 @@
 import { openLightboxNow, setNativeClipboard } from '@penmoss/editor';
 import { useEffect } from 'react';
-import {
-  useCommand,
-  useCommands,
-  useCommandsAvailability,
-  useCommandsVersion,
-} from '../commands/hooks';
+import { useCommand, useCommands, useCommandsAvailability, useCommandsVersion } from '../commands';
 import { hasTabs, useLocation } from '../router';
-import { openFromOutside } from '../tabs/outside';
-import { useThemeState } from '../theme/hooks';
-import { desktop } from './bridge';
+import { openFromOutside } from '../tabs';
+import { useThemeState } from '../theme';
+import { desktop } from '@penmoss/host-api';
 import { macWindowStore, useMacWindowState } from './mac-window';
 import { menuModel } from './menu';
 import { QuickAccessMenuBar } from './QuickAccessMenuBar';

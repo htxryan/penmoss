@@ -16,15 +16,19 @@ import {
 import { capturePageTextOf, captureScreenshotOf } from '@penmoss/core/settings';
 import { Select } from '@penmoss/ui/controls/Select';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { record } from '../analytics/record';
-import { clipCapture, recordLinkOnly } from '../capture/clip';
-import { captureStart } from '../capture/into';
-import { saveCapture, type SavedCapture } from '../capture/save';
-import { desktop } from '../desktop/bridge';
-import { openPeriodic, today } from '../journal/journal';
-import { useNotes } from '../notes/hooks';
-import { useSourcesRegistry, useSourcesState } from '../sources/hooks';
-import { useWorkspace } from '../workspace/hooks';
+import { record } from '../analytics';
+import {
+  captureStart,
+  clipCapture,
+  recordLinkOnly,
+  saveCapture,
+  type SavedCapture,
+} from '../capture';
+import { desktop } from '@penmoss/host-api';
+import { openPeriodic, today } from '../journal';
+import { useNotes } from '../notes';
+import { useSourcesRegistry, useSourcesState } from '../sources';
+import { useWorkspace } from '../workspace';
 import { currentExtensionBackend } from './start';
 
 type ClipActionKind =

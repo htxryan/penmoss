@@ -1,14 +1,14 @@
 import { Icon } from '@penmoss/ui/icons';
 import { useEffect, useRef, useSyncExternalStore, type KeyboardEvent } from 'react';
-import { useCommands } from '../commands/hooks';
+import { useCommands } from '../commands';
 import { badgeLook } from './look';
 import { TabMark } from './TabStrip';
 import { facePath, useTabFaces, type TabFace } from './describe';
 import { useTabs, useTabsState } from './hooks';
 import { sheet } from './sheet';
 import { shownTabCount } from './state';
-import { useTrackedDialog } from '../analytics/dialog';
-import { DialogClose } from '../shell/DialogClose';
+import { useTrackedDialog } from '../analytics';
+import { DialogClose } from '../shell';
 import { counted } from '@penmoss/core/words';
 
 /**

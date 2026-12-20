@@ -9,23 +9,22 @@
  */
 import { FEEDBACK_REPO } from '@penmoss/core/feedback-github';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { useCommands } from '../commands/hooks';
+import { useCommands } from '../commands';
 import {
   desktop,
   onRelay,
   type DesktopGitHubSignIn,
   type DesktopGitHubToken,
   type DesktopGitHubTokenStatus,
-} from '../desktop/bridge';
+} from '@penmoss/host-api';
 import { Icon } from '@penmoss/ui/icons';
-import { GitHubSignIn } from '../sources/GitHubSignIn';
+import { GitHubSignIn } from '../sources/settings';
 import { accountsOf } from './github-accounts';
-import { GroupHead, SettingRow } from '../pages/settings-rows';
+import { GroupHead, SettingRow, SettingsHeader } from '../settings/kit';
 import { useFeedback, useOutbox } from './hooks';
 import type { FeedbackService } from './service';
-import { SettingsHeader } from '../pages/SettingsHeader';
 import { counted } from '@penmoss/core/words';
-import { hostWords } from '../sources/host-words';
+import { hostWords } from '../sources';
 
 const REPO = `${FEEDBACK_REPO.owner}/${FEEDBACK_REPO.repo}`;
 

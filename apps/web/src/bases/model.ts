@@ -26,8 +26,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { useNotes } from '../notes/hooks';
-import type { OpenNote } from '../notes/open-note';
+import { type OpenNote, useNotes } from '../notes';
 
 /** The base's document, open while the page shows, and its title and definition as they are. */
 export function useOpenBase(id: string): {

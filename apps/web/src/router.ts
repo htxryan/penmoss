@@ -11,7 +11,7 @@
 import { isUlid } from '@penmoss/core/ids';
 import { isShortNoteRef } from '@penmoss/core/note-ref';
 import { useLayoutEffect, useReducer, useSyncExternalStore, type MouseEvent } from 'react';
-import { noteWindowPath, openInMain, openNoteWindow } from './window/open';
+import { noteWindowPath, openInMain, openNoteWindow } from './window';
 import { addressOf, appLocation, appPath } from './address';
 
 export type Route =

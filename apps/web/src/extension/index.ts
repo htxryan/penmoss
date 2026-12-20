@@ -1,0 +1,1 @@
+export { BrowserExtensionSettings } from './BrowserExtensionSettings';

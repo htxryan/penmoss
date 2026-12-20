@@ -7,8 +7,8 @@ import {
   PHONE_SHORTCUT_SETTING_KEYS,
   SIDEBAR_ITEMS,
   sidebarShows,
-} from '../src/display';
-import { isLocalSetting } from '../src/settings';
+} from '../src/settings/display';
+import { isLocalSetting } from '../src/settings/settings';
 
 describe('Display settings (T42, A576)', () => {
   it('names a setting for each shortcut that may be hidden, never Search', () => {

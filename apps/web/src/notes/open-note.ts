@@ -1,6 +1,6 @@
 /** One note open in this window (service.ts opens it): its replica, its keeper and its live list updates. */
 import { type ReplicaStore } from '@penmoss/model/record';
-import { ReplicaKeeper, type ReplicaSnapshot } from '../store/keeper';
+import { ReplicaKeeper, type ReplicaSnapshot } from '../store';
 import { isDeleted, readKey, readTrashInfo, readTitle } from '@penmoss/model/note';
 import { createdOf, kindOf, mergeRecords } from '@penmoss/model/records';
 import { noteTags } from '@penmoss/model/tags';

@@ -3,7 +3,7 @@
  * headings, only the rows in view drawn, and the arrow keys moving as the cells are laid out.
  */
 import { describe, expect, it } from 'vitest';
-import { cellLabel, gridLayout, gridStep, rowsInView } from '../../src/shell/icon-grid';
+import { cellLabel, gridLayout, gridStep, rowsInView } from '../../src/icons/icon-grid';
 
 const METRICS = { cell: 40, head: 30 };
 const letters = (count: number, from = 'a') =>

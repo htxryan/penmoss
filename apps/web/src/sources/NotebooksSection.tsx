@@ -1,8 +1,6 @@
 import { useId, useRef, type ReactNode } from 'react';
-import { useScrollArea } from '../analytics/scroll';
-import { useStoredCollapse } from '../shell/collapsed';
-import { useOnRevealNotebooks } from '../shell/reveal-notebooks';
-import { SectionHead } from '../shell/SectionHead';
+import { useScrollArea } from '../analytics';
+import { SectionHead, useOnRevealNotebooks, useStoredCollapse } from '../shell';
 
 /** Whether Notebooks is collapsed on this device (T53 item 8). */
 const NOTEBOOKS_COLLAPSED_KEY = 'penmoss.sidebar.notebooks';

@@ -3,7 +3,7 @@
  * own, a quote, a callout and a table as one block each, the caps, and nothing of the note's
  * words in any token. Runs in the web and Android editor builds (both run this package).
  */
-import { BLOCK_PATTERN, capShape, eventProblem, isShape } from '@penmoss/core/analytics';
+import { BLOCK_PATTERN, capShape, eventProblem, isShape } from '@penmoss/analytics';
 import type { JSONContent } from '@tiptap/core';
 import { describe, expect, it } from 'vitest';
 import { blockTokens } from '../src/usage';

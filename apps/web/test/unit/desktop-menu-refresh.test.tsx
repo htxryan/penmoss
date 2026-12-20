@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CommandCenter, memoryBindings } from '../../src/commands/center';
 import { COMMANDS } from '../../src/commands/definitions';
 import { CommandsContext, useCommand } from '../../src/commands/hooks';
-import type { DesktopMenu, PenmossDesktop } from '../../src/desktop/bridge';
+import type { DesktopMenu, PenmossDesktop } from '@penmoss/host-api';
 import { DesktopIntegration } from '../../src/desktop/DesktopIntegration';
 
 // A526 after review: a menu item whose availability follows a screen's own state (a git

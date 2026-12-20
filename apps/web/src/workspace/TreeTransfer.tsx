@@ -3,8 +3,8 @@
  * for one item or several, and the picker of the other notebooks' folders.
  */
 import { useMemo, useState } from 'react';
-import { MenuItem } from '../shell/Menu';
-import type { Source } from '../sources/registry';
+import { MenuItem } from '../shell';
+import type { Source } from '../sources';
 import { useCopyTagsDefault } from './copy-tags-state';
 import { FolderPicker } from './FolderPicker';
 import { folderChoices, type ItemRef } from './model';

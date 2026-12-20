@@ -17,7 +17,7 @@ import {
   FIRSTRUN_STEPS,
   KINDS,
   isCatalogued,
-} from '@penmoss/core/analytics';
+} from '@penmoss/analytics';
 import { dayOf } from '@penmoss/telemetry/day';
 import { DAYS, INSTALL_HEX, SESSION_HEX, isDays, type Days } from '@penmoss/telemetry/params';
 import { runQuery, type QueryName, type QueryParams } from '@penmoss/telemetry/queries';

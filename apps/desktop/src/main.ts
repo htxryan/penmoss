@@ -43,7 +43,7 @@ import {
   type IpcMainInvokeEvent,
 } from 'electron';
 import { killLiveGit, watchGitProcesses } from '@penmoss/git-notebook/system-git';
-import { countBucket, durationBucket } from '@penmoss/core/analytics';
+import { countBucket, durationBucket } from '@penmoss/analytics';
 import { setMenus } from './app-menu';
 import { killBoundedGroups } from './bounded-exec';
 import { currentHotkey, startHotkey } from './capture-hotkey';

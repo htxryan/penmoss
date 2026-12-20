@@ -29,22 +29,21 @@ import { folderPath } from '@penmoss/core/workspace';
 import { Select } from '@penmoss/ui/controls/Select';
 import { Icon, type IconName } from '@penmoss/ui/icons';
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useTrackedDialog } from '../analytics/dialog';
-import { useNotes } from '../notes/hooks';
-import { newBase } from '../notes/new-base';
-import { DialogClose } from '../shell/DialogClose';
-import { ModalOverlay } from '../shell/ModalOverlay';
-import { Segmented } from '../shell/Segmented';
-import { useSource } from '../sources/hooks';
+import { useTrackedDialog } from '../analytics';
+import { newBase, useNotes } from '../notes';
+import { DialogClose, ModalOverlay, Segmented } from '../shell';
+import { useSource } from '../sources';
 import {
   ancestors,
   folderFilter,
+  FolderRow,
+  FolderTreeBar,
+  type FolderTreeIds,
   folderTreeShape,
   parents,
   treeRows,
-} from '../sources/folder-tree';
-import { FolderRow, FolderTreeBar, type FolderTreeIds } from '../sources/FolderTreeRows';
-import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
+} from '../first-run';
+import { useWorkspace, useWorkspaceState } from '../workspace';
 import { useBaseFiles } from './query';
 import '../sources/sources.css';
 import './new-base.css';

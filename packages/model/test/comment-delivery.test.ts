@@ -28,7 +28,7 @@ import {
   type CommentChange,
   type CommentFailure,
   type CommentPlan,
-} from '../src/comment-delivery';
+} from '../src/comments/delivery';
 import { initNote, setDeleted } from '../src/note';
 import { NOTE_ROOT } from '../src/replica';
 

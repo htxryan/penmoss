@@ -15,9 +15,9 @@ import { revertChange } from '@penmoss/model/revert';
 import { restoreContent } from '@penmoss/model/history';
 import { versionMarkdown } from '@penmoss/model/markdown';
 import { createYjs14Replica } from '@penmoss/model/yjs14';
-import type { Notes } from '../notes/service';
-import type { GitSource } from '../sources/git-source';
-import { IpcGitTransport } from '../sources/ipc-transport';
+import type { Notes } from '../notes';
+import type { GitSource } from '../sources';
+import { IpcGitTransport } from '@penmoss/host-api/ipc-transport';
 
 export interface HistoryAuthor {
   readonly id: string;

@@ -5,10 +5,8 @@
 import { displayTitle } from '@penmoss/core/titles';
 import { readTitle } from '@penmoss/model/note';
 import { useEffect, useState } from 'react';
-import { PluginFrame } from '../../plugins/frame/PluginFrame';
-import { usePluginRegistry } from '../../plugins/use-plugins';
-import { SourceContext } from '../../sources/hooks';
-import type { Source } from '../../sources/registry';
+import { PluginFrame, usePluginRegistry } from '../../plugins';
+import { type Source, SourceContext } from '../../sources';
 import type { OpenNote } from '../open-note';
 import '../../plugins/plugins.css';
 

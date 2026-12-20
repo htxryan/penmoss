@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { eventProblem, type Props } from '@penmoss/core/analytics';
+import { eventProblem, type Props } from '@penmoss/analytics';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // PEN-175 ac13: the nine settings the Mac's main process writes itself are recorded by main,
@@ -70,7 +70,7 @@ const { setHotkey } = await import('../../src/capture-hotkey');
 const { registerGitIpc } = await import('../../src/ipc/git');
 const { registerMeaningIpc } = await import('../../src/ipc/meaning');
 const { Updates } = await import('../../src/updater');
-const { settingValueProps } = await import('@penmoss/core/analytics');
+const { settingValueProps } = await import('@penmoss/analytics');
 
 type Handler = (call: { event: unknown; gesture: boolean }, ...args: unknown[]) => unknown;
 

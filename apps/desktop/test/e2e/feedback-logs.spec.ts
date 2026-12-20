@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { logBlock } from '@penmoss/core/analytics';
+import { logBlock } from '@penmoss/analytics';
 import { desktopFakeGitHubPort } from '../../../../scripts/checkout-ports.mjs';
 import { canaryHits, CANARIES, logFilePath } from './fake-analytics';
 import {

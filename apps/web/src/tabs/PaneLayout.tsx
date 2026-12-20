@@ -19,13 +19,12 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react';
-import { useEveryOpenNoteList } from '../sources/lists';
-import { CommandsContext, useCommands } from '../commands/hooks';
-import { paneScope } from '../commands/pane-scope';
-import { record } from '../analytics/record';
+import { useEveryOpenNoteList } from '../sources';
+import { CommandsContext, paneScope, useCommands } from '../commands';
+import { record } from '../analytics';
 import { parseRoute } from '../router';
 import { routeOf } from './route-of';
-import { ShellPage } from '../shell/ShellPage';
+import { ShellPage } from '../shell';
 import type { GroupTabs } from './controller';
 import { pageTitle } from './describe';
 import { TabStripEnd, TabsContext, useLayoutState, useWindowTabs } from './hooks';

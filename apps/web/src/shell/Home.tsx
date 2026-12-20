@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
 import { DAD_JOKES } from '@penmoss/core/dad-jokes';
-import { useFeatureOn } from '../plugins/features';
-import { deviceStorage } from './device-pref';
+import { useFeatureOn } from '../plugins';
+import { deviceStorage } from '../device-pref';
 import { drawJoke } from './joke-deck';
 import { formatCombo } from '@penmoss/editor/keys';
-import { useKeys } from '../commands/hooks';
+import { useKeys } from '../commands';
 
 /**
  * With no note open, at every width and on every client: a dad joke (or, with the Dad Jokes

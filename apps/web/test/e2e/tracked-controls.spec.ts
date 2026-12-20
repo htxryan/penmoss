@@ -9,7 +9,7 @@
 // must record its typed length (`data-typed`, PEN-177) or carry such a reason. Every miss is collected over the whole tour,
 // and the test fails once at its end, naming each as screen | selector | accessible name. The
 // proof ends on the fixture note with its widgets in view.
-import { CLICK_NAMES, COMMAND_NAMES, RETIRED_CLICK_NAMES } from '@penmoss/core/analytics';
+import { CLICK_NAMES, COMMAND_NAMES, RETIRED_CLICK_NAMES } from '@penmoss/analytics';
 import { connectContext, expect, GitHost, seeded, test, type Page } from './fixtures';
 import { body, holdForProof } from './support/app';
 import { SYMBOL_PICKER } from './keys';

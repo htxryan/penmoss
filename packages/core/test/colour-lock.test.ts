@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { loadCharacters } from '../src/characters';
-import { isColourLocked } from '../src/colour-lock';
+import { loadCharacters } from '../src/ui-data/characters';
+import { isColourLocked } from '../src/ui-data/colour-lock';
 import { DEFAULT_SYMBOLS, SYMBOL_GLYPH_PRESETS } from '../src/line-symbols';
 
 describe('isColourLocked', () => {

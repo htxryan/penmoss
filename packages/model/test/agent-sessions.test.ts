@@ -13,7 +13,7 @@ import {
   readAgentSessions,
   recordAgentSession,
   sessionKey,
-} from '../src/agent-sessions';
+} from '../src/comments/agent-sessions';
 
 const WRITER = '01JBWRITER0000000000000001';
 const NOW = Date.UTC(2026, 10, 4, 12, 0, 0);

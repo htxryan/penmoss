@@ -10,13 +10,8 @@ import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { app, net, safeStorage, shell, systemPreferences, utilityProcess } from 'electron';
 import { nodeNotebooks } from '@penmoss/cli/node';
-import { limitsOf } from '@penmoss/core/analytics';
-import {
-  analyticsBase,
-  consentPath,
-  eventsPath,
-  readConsentFile,
-} from '@penmoss/core/analytics/node';
+import { limitsOf } from '@penmoss/analytics';
+import { analyticsBase, consentPath, eventsPath, readConsentFile } from '@penmoss/analytics/node';
 import { penmossHome as resolvePenmossHome } from '@penmoss/core/node/home';
 import { setMeaningEnabled } from '@penmoss/embed';
 import { AdminCheck, runHelper } from './admin-check';

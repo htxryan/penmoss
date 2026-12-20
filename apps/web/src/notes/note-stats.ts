@@ -9,7 +9,7 @@ import { useNotes, useSyncState } from './hooks';
 import { gitSaveStatus, type SaveStatus } from './save-status';
 import type { OpenNote } from './open-note';
 import { docText, textStats, type TextStats } from '@penmoss/model/stats';
-import type { NoteFieldAsker } from '../plugins/note-fields';
+import type { NoteFieldAsker } from '../plugins';
 
 type Editor = CollabEditor['editor'];
 

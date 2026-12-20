@@ -17,9 +17,9 @@ import {
   type RefObject,
   type SetStateAction,
 } from 'react';
-import { NOTE_DRAG_TYPE, NOTES_DRAG_TYPE } from '../notes/note-drag';
-import type { Source } from '../sources/registry';
-import type { ToastTone } from '../toasts/toasts';
+import { NOTE_DRAG_TYPE, NOTES_DRAG_TYPE } from '../notes';
+import type { Source } from '../sources';
+import type { ToastTone } from '../toasts';
 import {
   endDragSession,
   getDragSession,
