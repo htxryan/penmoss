@@ -7,7 +7,7 @@ import { FrameHost } from '@penmoss/plugin-runner/host';
 import type { FrameTheme } from '@penmoss/plugin-runner/protocol';
 import { followTheme, frameTheme as sharedTheme } from '@penmoss/plugins/frame';
 import { COLOUR_TOKENS } from '@penmoss/ui/theme';
-import type { DesktopFrameRequest } from '../../desktop/bridge';
+import type { DesktopFrameRequest } from '@penmoss/host-api';
 
 let host: FrameHost | null = null;
 

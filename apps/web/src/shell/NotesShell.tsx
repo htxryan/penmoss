@@ -1,17 +1,21 @@
 import { useRef, type CSSProperties } from 'react';
-import { useLayoutPart } from '../analytics/layout';
-import { useCommand } from '../commands/hooks';
-import { graphPath } from '../graph/path';
-import { JournalCommands } from '../journal/PeriodNav';
+import { useLayoutPart } from '../analytics';
+import { useCommand } from '../commands';
+import { graphPath } from '../graph';
+import { JournalCommands } from '../journal';
 import { navigate } from '../router';
-import { JournalScope } from '../sources/JournalScope';
-import { TabStripEnd, useLayoutState, useTabs, useTabsState } from '../tabs/hooks';
-import { groupCount } from '../tabs/layout';
-import { PaneLayout } from '../tabs/PaneLayout';
-import { TabsSheetHost } from '../tabs/TabsSheet';
-import { UpdateNotice } from '../updates/UpdatesSettings';
-import { useUpdateNotice } from '../updates/notice';
-import { RecoveredNotice } from '../workspace/RecoveredNotice';
+import { JournalScope } from '../sources';
+import {
+  groupCount,
+  PaneLayout,
+  TabsSheetHost,
+  TabStripEnd,
+  useLayoutState,
+  useTabs,
+  useTabsState,
+} from '../tabs';
+import { UpdateNotice, useUpdateNotice } from '../updates';
+import { RecoveredNotice } from '../workspace';
 import { DrawerContext } from './drawer';
 import { useNarrowWindow } from './media';
 import { usePaneSize } from './pane-widths';

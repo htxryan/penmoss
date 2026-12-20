@@ -8,6 +8,123 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 import { penmossLintPlugin } from './packages/ui/lint/no-literal-colours.js';
 
+/** Node built-ins forbidden in pure/portable packages outside `src/node/`. */
+const NODE_BUILTINS = [
+  'node:*',
+  'assert',
+  'buffer',
+  'child_process',
+  'crypto',
+  'fs',
+  'http',
+  'https',
+  'module',
+  'net',
+  'os',
+  'path',
+  'sqlite',
+  'stream',
+  'url',
+  'util',
+  'worker_threads',
+  'zlib',
+];
+
+/** No file may reach into another package's `src/` or `test/` by path (PEN-403, A1970). */
+const NO_PACKAGE_INTERNALS = [
+  {
+    group: [
+      '../**/packages/*/src',
+      '../**/packages/*/src/**',
+      '../**/packages/*/test',
+      '../**/packages/*/test/**',
+      '@penmoss/*/src',
+      '@penmoss/*/src/**',
+      '@penmoss/*/test',
+      '@penmoss/*/test/**',
+    ],
+    message:
+      'Import from a package subpath export (@penmoss/<pkg>, @penmoss/test-kit/* or @penmoss/<pkg>/testing/*), never its src/ or test/ by path (A1970).',
+  },
+];
+
+/** No app's source may import another app (PEN-403, A1970). */
+const APP_PACKAGES = [
+  '@penmoss/web',
+  '@penmoss/web/*',
+  '@penmoss/desktop',
+  '@penmoss/desktop/*',
+  '@penmoss/extension',
+  '@penmoss/extension/*',
+  '@penmoss/relay',
+  '@penmoss/relay/*',
+  '@penmoss/telemetry',
+  '@penmoss/telemetry/*',
+  '@penmoss/telemetry-dashboard',
+  '@penmoss/telemetry-dashboard/*',
+  '@penmoss/android-editor',
+  '@penmoss/android-editor/*',
+  '@penmoss/site',
+  '@penmoss/site/*',
+];
+
+const RELATIVE_APPS = [
+  '../**/apps/*',
+  '../**/apps/**',
+  '../../../web',
+  '../../../web/**',
+  '../../../desktop',
+  '../../../desktop/**',
+  '../../../relay',
+  '../../../relay/**',
+  '../../../extension',
+  '../../../extension/**',
+  '../../../telemetry',
+  '../../../telemetry/**',
+  '../../../telemetry-dashboard',
+  '../../../telemetry-dashboard/**',
+  '../../../android',
+  '../../../android/**',
+  '../../android/**',
+  '../../desktop/**',
+  '../../extension/**',
+  '../../telemetry/**',
+  '../../telemetry-dashboard/**',
+  '../../web/**',
+];
+
+const NO_APP_TO_APP = [
+  {
+    group: [...APP_PACKAGES, ...RELATIVE_APPS],
+    message:
+      'Apps must not import another app; move shared code into a package under packages/ (A1970).',
+  },
+];
+
+/** The dashboard Worker shares D1 query modules with @penmoss/telemetry until PEN-411 (T9). */
+const NO_APP_TO_APP_EXCEPT_TELEMETRY = [
+  {
+    group: [
+      ...APP_PACKAGES.filter((p) => p !== '@penmoss/telemetry' && p !== '@penmoss/telemetry/*'),
+      ...RELATIVE_APPS,
+    ],
+    message:
+      'Apps must not import another app; move shared code into a package under packages/ (A1970).',
+  },
+];
+
+/** Eight dashboard files that still read apps/web/src/* or apps/android/contract/*; removed in PEN-411 (T9). */
+const T9_DASHBOARD_LEGACY_FILES = [
+  'apps/telemetry-dashboard/src/api.ts',
+  'apps/telemetry-dashboard/src/client/names.ts',
+  'apps/telemetry-dashboard/src/client/replay/draw/bars.ts',
+  'apps/telemetry-dashboard/src/client/replay/draw/note.ts',
+  'apps/telemetry-dashboard/src/client/replay/draw/screens.ts',
+  'apps/telemetry-dashboard/src/client/replay/draw/sidebar.ts',
+  'apps/telemetry-dashboard/src/client/replay/frame-data.ts',
+  'apps/telemetry-dashboard/test/client/frame.test.ts',
+];
+
 export default defineConfig(
   globalIgnores([
     // A shipped plug-in's build, copied into each app (A1850).
@@ -147,6 +264,272 @@ export default defineConfig(
             { name: 'Action', props: ['data-event'] },
             { name: 'LinkButton', props: ['data-event'] },
             { name: 'Options', props: ['event'], items: 'items' },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // PEN-403 (A1970): package and app module boundaries.
+    files: [
+      'apps/**/*.{ts,tsx,js,mjs,cjs}',
+      'packages/**/*.{ts,tsx,js,mjs,cjs}',
+      'plugins/**/*.{ts,tsx,js,mjs,cjs}',
+      'site/**/*.{ts,tsx,js,mjs,cjs}',
+    ],
+    ignores: [...T9_DASHBOARD_LEGACY_FILES, 'apps/telemetry-dashboard/test/api.test.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: NO_PACKAGE_INTERNALS }],
+    },
+  },
+  {
+    // No app source imports another app (A1970).
+    files: [
+      'apps/*/src/**/*.{ts,tsx,js,mjs}',
+      'apps/android/editor/src/**/*.{ts,tsx,js,mjs}',
+      'site/src/**/*.{ts,tsx,js,mjs}',
+    ],
+    ignores: ['apps/telemetry-dashboard/src/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [...NO_PACKAGE_INTERNALS, ...NO_APP_TO_APP] }],
+    },
+  },
+  {
+    // The dashboard shares D1 query helpers with @penmoss/telemetry; its legacy web/contract imports move in PEN-411 (T9).
+    files: ['apps/telemetry-dashboard/src/**/*.{ts,tsx,js,mjs}'],
+    ignores: T9_DASHBOARD_LEGACY_FILES,
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [...NO_PACKAGE_INTERNALS, ...NO_APP_TO_APP_EXCEPT_TELEMETRY] },
+      ],
+    },
+  },
+  {
+    // packages/core: pure bottom of the graph; no @penmoss/* and no Node built-ins outside src/node/ (A1970).
+    files: ['packages/core/src/**/*.{ts,tsx}'],
+    ignores: ['packages/core/src/node/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...NO_PACKAGE_INTERNALS,
+            {
+              group: ['@penmoss/*'],
+              message: 'packages/core must not depend on any other @penmoss/* package (A1970).',
+            },
+            {
+              group: NODE_BUILTINS,
+              message:
+                'packages/core/src must stay portable; Node-only modules belong under packages/core/src/node/ (A1970).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['packages/core/src/node/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...NO_PACKAGE_INTERNALS,
+            {
+              group: ['@penmoss/*'],
+              message: 'packages/core must not depend on any other @penmoss/* package (A1970).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // packages/analytics: depends only on @penmoss/core; no Node built-ins outside src/node/ (A1970).
+    files: ['packages/analytics/src/**/*.{ts,tsx}'],
+    ignores: ['packages/analytics/src/node/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...NO_PACKAGE_INTERNALS,
+            {
+              group: ['@penmoss/*', '!@penmoss/core', '!@penmoss/core/*'],
+              message: 'packages/analytics may depend only on @penmoss/core (A1970).',
+            },
+            {
+              group: NODE_BUILTINS,
+              message:
+                'packages/analytics/src must stay portable; Node-only modules belong under packages/analytics/src/node/ (A1970).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['packages/analytics/src/node/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...NO_PACKAGE_INTERNALS,
+            {
+              group: ['@penmoss/*', '!@penmoss/core', '!@penmoss/core/*'],
+              message: 'packages/analytics may depend only on @penmoss/core (A1970).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // packages/model: depends only on @penmoss/core; portable (A1970).
+    files: ['packages/model/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...NO_PACKAGE_INTERNALS,
+            {
+              group: ['@penmoss/*', '!@penmoss/core', '!@penmoss/core/*'],
+              message: 'packages/model may depend only on @penmoss/core (A1970).',
+            },
+            {
+              group: NODE_BUILTINS,
+              message: 'packages/model/src must stay platform-free (A1970).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // apps/web/src/store: storage layer imports nothing from the rest of apps/web/src (A1971).
+    files: ['apps/web/src/store/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...NO_PACKAGE_INTERNALS,
+            ...NO_APP_TO_APP,
+            {
+              group: ['../*', '../**'],
+              message:
+                'apps/web/src/store/ must not import from the rest of apps/web/src/ (A1971).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // apps/web/src top-level files import feature folders only through their index.ts (A1971).
+    files: ['apps/web/src/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...NO_PACKAGE_INTERNALS,
+            ...NO_APP_TO_APP,
+            {
+              group: ['./*/*', '!./*/*.css', '!./settings/kit', '!./sources/settings'],
+              message:
+                'Import another web feature folder through its index.ts barrel (or settings/kit, sources/settings) (A1971).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // apps/web/src feature folders (depth 1) import other feature folders only through index.ts (A1971).
+    files: ['apps/web/src/*/*.{ts,tsx}'],
+    ignores: ['apps/web/src/store/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...NO_PACKAGE_INTERNALS,
+            ...NO_APP_TO_APP,
+            {
+              group: ['../*/*', '!../*/*.css', '!../settings/kit', '!../sources/settings'],
+              message:
+                'Import another web feature folder through its index.ts barrel (or settings/kit, sources/settings) (A1971).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // settings/ imports settings/kit only through settings/kit/index.ts (A1971).
+    files: ['apps/web/src/settings/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...NO_PACKAGE_INTERNALS,
+            ...NO_APP_TO_APP,
+            {
+              group: ['../*/*', '!../*/*.css', '!../sources/settings', './kit/*'],
+              message:
+                'Import another web feature folder or settings/kit through its index.ts barrel (A1971).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // sources/ imports sources/settings only through sources/settings/index.ts (A1971).
+    files: ['apps/web/src/sources/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...NO_PACKAGE_INTERNALS,
+            ...NO_APP_TO_APP,
+            {
+              group: ['../*/*', '!../*/*.css', '!../settings/kit', './settings/*'],
+              message:
+                'Import another web feature folder or sources/settings through its index.ts barrel (A1971).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // apps/web/src feature subfolders (depth 2: settings/kit, sources/settings, plugins/*, notes/link-preview) (A1971).
+    files: ['apps/web/src/*/*/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...NO_PACKAGE_INTERNALS,
+            ...NO_APP_TO_APP,
+            {
+              group: [
+                '../../*/*',
+                '!../../*/*.css',
+                '!../../settings/kit',
+                '!../../sources/settings',
+              ],
+              message:
+                'Import another web feature folder through its index.ts barrel (or settings/kit, sources/settings) (A1971).',
+            },
           ],
         },
       ],

@@ -7,10 +7,7 @@
 import { readIdentity, isDeleted } from '@penmoss/model/note';
 import type { WorkspaceSnapshot } from '@penmoss/model/workspace';
 import { docText, textStats } from '@penmoss/model/stats';
-import type { LocalLinks } from '../notes/service-types';
-import type { OpenNote } from '../notes/open-note';
-import type { NoteListEntry } from '../notes/list';
-import { localLinked } from '../notes/backlinks';
+import { localLinked, type LocalLinks, type NoteListEntry, type OpenNote } from '../notes';
 import { parseRoute } from '../router';
 import type { ContextFacts, NoteFacts, SyncFacts } from './context';
 import type { RecentError } from './errors';

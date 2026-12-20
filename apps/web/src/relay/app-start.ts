@@ -5,7 +5,7 @@
  * (app-bridge.ts) as `window.penmossDesktop` and the relay's words for where notebooks are.
  * Signed out, it goes to the relay's sign-in, which comes back here.
  */
-import { RELAY_WORDS, setHostWords } from '../sources/host-words';
+import { RELAY_WORDS, setHostWords } from '../sources';
 import { appDesktop, type AppSession } from './app-bridge';
 import { answeredMode, keptBrowserId, startIn, tellRelay } from './this-browser';
 

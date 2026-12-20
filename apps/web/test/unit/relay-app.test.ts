@@ -9,8 +9,8 @@
 import { readTitle } from '@penmoss/model/note';
 import { memoryEngineKv } from '@penmoss/git-notebook/host';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fakeGitHub } from '../../../../packages/git-notebook/test/support/fake-github';
-import { testNotebook } from '../../../../packages/git-notebook/test/support/notebooks';
+import { fakeGitHub } from '@penmoss/git-notebook/testing/fake-github';
+import { testNotebook } from '@penmoss/git-notebook/testing/notebooks';
 import { BrowserGit } from '../../../relay/src/browser-git';
 import { BrowserWriters, writerCall, type Borrower } from '../../../relay/src/browser-writers';
 import { MemoryBlobs } from '../../../relay/src/storage';

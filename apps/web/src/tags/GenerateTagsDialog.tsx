@@ -7,11 +7,10 @@
 import { AI_DESCRIPTION_COPY } from '@penmoss/core/ai-description';
 import { Icon } from '@penmoss/ui/icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BatchDialog } from '../notes/BatchDialog';
-import { windowDescriber, type TagDescriberSource, type TagGroup } from '../notes/describer';
+import { BatchDialog, ConfirmDialog } from '../shell';
+import { type TagDescriberSource, type TagGroup, windowDescriber } from '../ai-descriptions';
 import { generateAllWords, generateGroups } from './generate';
 import { linkHandler, settingsPath } from '../router';
-import { ConfirmDialog } from '../shell/ConfirmDialog';
 import { counted } from '@penmoss/core/words';
 import { addressOf } from '../address';
 

@@ -22,8 +22,10 @@
     "@cloudflare/puppeteer": "1.4.0",
     "@cloudflare/workers-oauth-provider": "1.2.4",
     "@jitl/quickjs-wasmfile-release-sync": "0.32.0",
+    "@penmoss/analytics": "workspace:*",
     "@penmoss/core": "workspace:*",
     "@penmoss/git-notebook": "workspace:*",
+    "@penmoss/host-api": "workspace:*",
     "@penmoss/plugin-runner": "workspace:*",
     "@penmoss/plugins": "workspace:*",
     "@penmoss/ui": "workspace:*"

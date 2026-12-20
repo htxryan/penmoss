@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { ConfirmDialog } from '../shell/ConfirmDialog';
+import { ConfirmDialog } from '../shell';
 import { freeName } from './folder-clash';
 
 export type ClashChoice =

@@ -5,7 +5,7 @@
  * sidebar's Notes section is left as it is. The command overlays, which own Search, open it.
  */
 import { useCallback } from 'react';
-import { useSource, useSourcesState } from '../sources/hooks';
+import { useSource, useSourcesState } from '../sources';
 
 export interface TagSearch {
   readonly tag: string | null;

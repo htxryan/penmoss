@@ -19,11 +19,10 @@ import {
 } from '@penmoss/core/bases';
 import type { PropertySchema } from '@penmoss/core/properties';
 import { useEffect, useState, type CSSProperties } from 'react';
-import { useNotes } from '../notes/hooks';
+import { KeyChip, useNotes } from '../notes';
 import { linkHandler, notePath } from '../router';
 import { CardFields } from './BoardView';
 import type { BaseSelection } from './selection';
-import { KeyChip } from '../notes/KeyChip';
 
 type QueryRow = QueryResult['rows'][number];
 

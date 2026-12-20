@@ -1,5 +1,6 @@
 /** Web clips (PEN-213): limits, reasons, the link in a capture, and decoding a page. */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { writeContract } from '@penmoss/test-kit/contracts';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -11,7 +12,7 @@ import {
   isClipReason,
   isPageType,
   linkIn,
-} from '../src/clip';
+} from '../src/import/clip';
 
 /** Texts and the link in each, for both clients (`clip-v1.json`'s `links`). */
 const LINK_CASES: readonly (readonly [string, string | null])[] = [
@@ -73,9 +74,7 @@ describe('reasons', () => {
   it('writes the limits and reasons for Android (clip-v1.json)', () => {
     const file = join(import.meta.dirname, '../../../apps/android/contract/clip-v1.json');
     const contract = { version: 1, limits: CLIP_LIMITS, reasons: CLIP_REASONS, links: LINK_CASES };
-    if (process.env['PENMOSS_WRITE_CONTRACTS'] === '1') {
-      writeFileSync(file, `${JSON.stringify(contract, null, 2)}\n`);
-    }
+    writeContract(file, contract);
     // Compared as data: Prettier lays the file out.
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(JSON.parse(JSON.stringify(contract)));
   });

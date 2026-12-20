@@ -4,7 +4,7 @@
  * (A820), so opening one from the merged list opens it in its own source.
  */
 import { useEffect, useMemo, useState } from 'react';
-import type { NoteListEntry } from '../notes/list';
+import type { NoteListEntry } from '../notes';
 import { useSourcesState } from './hooks';
 import type { Source } from './registry';
 

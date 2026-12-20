@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { countsLine, DEFAULT_LIMITS, type LimitKey } from '@penmoss/core/analytics';
+import { countsLine, DEFAULT_LIMITS, type LimitKey } from '@penmoss/analytics';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -8,10 +8,10 @@ import type {
   DesktopAnalyticsStatus,
   LimitsPreview,
   PenmossDesktop,
-} from '../../src/desktop/bridge';
-import { PrivacySettings } from '../../src/analytics/PrivacySettings';
-import { shortId } from '../../src/analytics/status';
-import { SETTINGS_INDEX } from '../../src/pages/settings-index';
+} from '@penmoss/host-api';
+import { PrivacySettings } from '../../src/privacy/PrivacySettings';
+import { shortId } from '../../src/privacy/status';
+import { SETTINGS_INDEX } from '../../src/settings/settings-index';
 
 // PEN-137: Settings → Privacy. Its rows in order, each one Search Settings can open (and every
 // Privacy entry in the index a row on the page); a limit out of range refused, a lowering that

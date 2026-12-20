@@ -17,7 +17,7 @@ import {
   type PlannedNote,
   type Vault,
   type VaultEntry,
-} from '../src/obsidian';
+} from '../src/import/obsidian';
 import { MAX_ATTACHMENT_BYTES } from '../src/attachments';
 import { serializeMarkdown } from '../src/markdown/serialize';
 

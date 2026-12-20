@@ -23,8 +23,8 @@ import {
   type AnalyticsEvent,
   type ConsentFile,
   type StoredEvent,
-} from '@penmoss/core/analytics';
-import { AnalyticsStore, readRefKey, refOf, wireEvent } from '@penmoss/core/analytics/node';
+} from '@penmoss/analytics';
+import { AnalyticsStore, readRefKey, refOf, wireEvent } from '@penmoss/analytics/node';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToolRecorder } from '../src/analytics';
 import type { FlagSpec } from '../src/args';

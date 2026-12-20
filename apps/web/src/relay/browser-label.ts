@@ -1,4 +1,4 @@
-import type { AnalyticsOs } from '@penmoss/core/analytics';
+import type { AnalyticsOs } from '@penmoss/analytics';
 
 /**
  * A browser's writer label (PEN-201, A1709): the browser and the system it runs on, as History

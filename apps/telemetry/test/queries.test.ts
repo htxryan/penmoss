@@ -5,7 +5,7 @@
  */
 import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { INSTALL_PATTERN, SESSION_PATTERN } from '@penmoss/core/analytics';
+import { INSTALL_PATTERN, SESSION_PATTERN } from '@penmoss/analytics';
 import { dayOf } from '../src/day';
 import { INSTALL_HEX, SESSION_HEX, isDays, queryValues } from '../src/params';
 import {

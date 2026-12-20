@@ -6,7 +6,7 @@
 import type { SendResult } from './outbox';
 import { retryable } from './outbox';
 import type { OutboxEntry } from './store';
-import type { PenmossDesktop } from '../desktop/bridge';
+import type { PenmossDesktop } from '@penmoss/host-api';
 
 /** Only an issue on github.com is linked: the answer is not trusted to name a page. */
 export const issueLink = (url: string): string | null =>

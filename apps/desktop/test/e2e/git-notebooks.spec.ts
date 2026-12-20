@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { httpHost } from '../../../../packages/git-notebook/test/support/git';
-import { FakeGitHubBrowse } from '../../../../packages/git-notebook/test/support/fake-github-browse';
+import { httpHost } from '@penmoss/git-notebook/testing/git';
+import { FakeGitHubBrowse } from '@penmoss/git-notebook/testing/fake-github-browse';
 import {
   addNotebookPasteUrl,
   answerChecks,

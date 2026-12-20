@@ -14,7 +14,8 @@
  * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/web test android-commands-contract`, then
  * `pnpm exec prettier --write apps/android/contract/commands-v1.json`.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { writeContract } from '@penmoss/test-kit/contracts';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { COMMANDS } from '../../src/commands/definitions';
@@ -121,7 +122,7 @@ function kotlin(stored: Contract): string {
 
 const text = (value: Contract) => `${JSON.stringify(value, null, 2)}\n`;
 
-if (process.env['PENMOSS_WRITE_CONTRACTS'] === '1') writeFileSync(FILE, text(contract(read())));
+writeContract(FILE, text(contract(read())));
 
 describe('apps/android/contract/commands-v1.json (FD6)', () => {
   const stored = read();

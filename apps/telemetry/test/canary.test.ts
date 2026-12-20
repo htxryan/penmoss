@@ -5,7 +5,7 @@
  */
 import { env, exports } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
-import canaries from '../../../packages/core/test/fixtures/canary-notebook/canaries.json';
+import { CANARIES as canaries } from '@penmoss/test-kit/canaries';
 
 const variants = (text: string) => [
   text,

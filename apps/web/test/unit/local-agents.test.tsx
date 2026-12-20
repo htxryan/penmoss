@@ -2,8 +2,8 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { CliInfo, DesktopGit, GitAnswer, LocalAgentInfo } from '../../src/desktop/bridge';
-import { AgentServer, CommandLine, GitLocalAgents } from '../../src/sources/LocalAgents';
+import type { CliInfo, DesktopGit, GitAnswer, LocalAgentInfo } from '@penmoss/host-api';
+import { AgentServer, CommandLine, GitLocalAgents } from '../../src/sources/settings/LocalAgents';
 
 // T54 (A992, A993; PEN-155): Settings → Agents gives every agent the one local MCP server, lists
 // each notebook's agent copies, and installs the penmoss command, with no account and no token.

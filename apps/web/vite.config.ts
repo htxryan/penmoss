@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { ports } from '../../scripts/ports.mjs';
-import { contentSecurityPolicy } from './csp';
+import { contentSecurityPolicy } from '@penmoss/host-api/csp';
 import { shippedPlugins } from '@penmoss/plugins/vite';
 import { frameDevServer } from './frame-dev-server';
 

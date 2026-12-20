@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { zipOf } from '../../../../packages/git-notebook/test/support/archives';
-import { FakeGitHubBrowse } from '../../../../packages/git-notebook/test/support/fake-github-browse';
+import { zipOf } from '@penmoss/git-notebook/testing/archives';
+import { FakeGitHubBrowse } from '@penmoss/git-notebook/testing/fake-github-browse';
 import {
   gitNotebook,
   go,

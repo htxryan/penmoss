@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
-import { useTrackedDialog } from '../analytics/dialog';
+import { useTrackedDialog } from '../analytics';
 
 /**
  * A modal confirm (`dialog.confirm`), open while mounted: a native `<dialog>` shown with

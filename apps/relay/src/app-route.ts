@@ -12,7 +12,7 @@
  */
 import { appJson, appRefusal, refusal } from './answers';
 import { encodeWire } from '@penmoss/git-notebook';
-import { contentSecurityPolicy } from '../../web/csp';
+import { contentSecurityPolicy } from '@penmoss/host-api/csp';
 import { FRAME_PATH, frameGrant, frameRoute, GRANT_PATH } from './frames';
 import { analyticsCall, osNamed } from './browser-analytics';
 import { MAX_CALL_BYTES } from './browser-git';

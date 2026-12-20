@@ -6,7 +6,7 @@
  */
 import { isRecord } from '@penmoss/core/guards';
 import { useSyncExternalStore } from 'react';
-import { devicePref } from '../shell/device-pref';
+import { devicePref } from '../device-pref';
 import { groupCount, type LayoutState } from './layout';
 import { layoutValue, readLayoutValue } from './persist';
 

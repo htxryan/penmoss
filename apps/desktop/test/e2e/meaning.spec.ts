@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { EMBEDDING_GEMMA, fetchModel, modelId, modelPaths, vectorsDir } from '@penmoss/embed';
 import { readdirSync } from 'node:fs';
 import { expect, test, type ElectronApplication } from '@playwright/test';
-import type { DesktopMeaningNote, DesktopMeaningStatus } from '../../../web/src/desktop/bridge';
+import type { DesktopMeaningNote, DesktopMeaningStatus } from '@penmoss/host-api';
 import {
   answerChecks,
   dataDir,

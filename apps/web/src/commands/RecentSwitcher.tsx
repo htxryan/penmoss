@@ -1,11 +1,9 @@
 import { useId, useLayoutEffect, useRef } from 'react';
 import { timeAgo } from '@penmoss/core/words';
-import { PickerListbox } from '../shell/picker';
-import { ModalOverlay } from '../shell/ModalOverlay';
-import { usePickerList } from '../shell/picker-list';
-import { displayTitle, type NoteListEntry } from '../notes/list';
+import { ModalOverlay, PickerListbox, usePickerList } from '../shell';
+import { displayTitle, type NoteListEntry } from '../notes';
 import { Kbd } from './Kbd';
-import { useTrackedDialog } from '../analytics/dialog';
+import { useTrackedDialog } from '../analytics';
 
 export interface RecentSwitcherProps {
   /** Most recently used first; the open note (if any) first of all. */

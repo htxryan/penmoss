@@ -5,12 +5,8 @@
  * source's own. Nothing crosses between sources (A826).
  */
 import { useContext, type ReactNode } from 'react';
-import { DirectoryContext } from '../notes/directory-hooks';
-import { NotesContext } from '../notes/hooks';
-import { NotesProvider } from '../notes/context';
-import { DirectoryProvider } from '../notes/links-context';
-import { WorkspaceContext } from '../workspace/hooks';
-import { WorkspaceProvider } from '../workspace/context';
+import { DirectoryContext, DirectoryProvider, NotesContext, NotesProvider } from '../notes';
+import { WorkspaceContext, WorkspaceProvider } from '../workspace';
 import { SourceContext, SourcesContext } from './hooks';
 import type { Source, Sources } from './registry';
 

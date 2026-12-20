@@ -4,7 +4,7 @@
  * items are no notes here; daily and weekly notes are.
  */
 import { folderAndBelow, pickRandomNote } from '@penmoss/core/random-note';
-import type { Source } from '../sources/registry';
+import type { Source } from '../sources';
 
 export function randomNoteOf(
   source: Source,

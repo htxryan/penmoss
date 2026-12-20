@@ -9,7 +9,7 @@ import {
   type DesktopReleaseNotes,
   type DesktopUpdates,
   type DesktopUpdateState,
-} from '../desktop/bridge';
+} from '@penmoss/host-api';
 
 /** Every release, stable and Alpha (apps/desktop/src/updater.ts has the same). */
 export const RELEASES_URL = 'https://github.com/htxryan/penmoss/releases';

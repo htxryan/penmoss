@@ -5,7 +5,7 @@
  */
 import { setProperty } from '@penmoss/model/properties';
 import { setPropertySchemaEntry } from '@penmoss/model/workspace';
-import type { NotebookOps } from '../../../../packages/git-notebook/src';
+import type { NotebookOps } from '@penmoss/git-notebook';
 
 export const TITLES = {
   long: 'Long Note',

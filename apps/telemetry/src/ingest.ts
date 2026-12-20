@@ -13,7 +13,7 @@ import {
   MAX_BATCH_BYTES,
   validateBatch,
   type AnalyticsEvent,
-} from '@penmoss/core/analytics';
+} from '@penmoss/analytics';
 import { dayOf } from './day';
 
 export interface TelemetryEnv {

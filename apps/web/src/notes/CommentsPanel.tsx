@@ -29,10 +29,10 @@ import {
   useSyncExternalStore,
   type KeyboardEvent,
 } from 'react';
-import { useCommands } from '../commands/hooks';
-import { useSource } from '../sources/hooks';
+import { useCommands } from '../commands';
+import { useSource } from '../sources';
 import { useAgentSent } from './use-agent-sent';
-import { ConfirmBlock } from '../shell/ConfirmBlock';
+import { ConfirmBlock } from '../shell';
 import { shortWhen } from '@penmoss/core/words';
 import {
   canEdit,

@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { LucideSvg, useLucideIcon } from '../shell/lucide';
+import { LucideSvg, useLucideIcon } from '../icons';
 import {
   badgeIconInLucide,
   defaultGlyph,

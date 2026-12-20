@@ -15,7 +15,7 @@ import {
   decodeWire,
   encodeWire,
 } from '@penmoss/git-notebook';
-import { testNotebook, titles } from '../../../../packages/git-notebook/test/support/notebooks';
+import { testNotebook, titles } from '@penmoss/git-notebook/testing/notebooks';
 import {
   NOTEBOOK_KEY,
   TOKEN,

@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderMath } from '../src/extensions/math';
 import { availableBlockItems } from '../src/extensions/block-items';
 import { codeBlock, openEditor, paragraph, press, select, type } from './support/editor';
-import { reportVisibleAtOnce, showAll } from './support/intersection';
+import { reportVisibleAtOnce, showAll } from '@penmoss/test-kit/intersection';
 import { fakeDiagrams } from './support/diagrams';
 
 /** An editor with the Mermaid plugin on (PEN-389), unless `plugins` says otherwise. */

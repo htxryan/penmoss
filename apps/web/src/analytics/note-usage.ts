@@ -11,7 +11,7 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import { attachNoteUsage, type NoteUsage } from '@penmoss/editor';
 import type { CollabEditor } from '@penmoss/editor/collab';
 import { readTitle } from '@penmoss/model/note';
-import { useWorkspaceState } from '../workspace/hooks';
+import { useWorkspaceState } from '../workspace';
 import { flushRecorded, record } from './record';
 
 /** Editors that have recorded a `note open`: showing one again (a tab switched to) is `switch`. */

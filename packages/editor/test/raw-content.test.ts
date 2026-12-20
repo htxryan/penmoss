@@ -9,7 +9,7 @@ import { TextSelection } from '@tiptap/pm/state';
 import { pmnodeToDelta } from '@y/prosemirror';
 import fc from 'fast-check';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { agentMarkdown } from '../../core/test/support/agent-markdown';
+import { agentMarkdown } from '@penmoss/test-kit/agent-markdown';
 import { createCollabEditor, UnsupportedContentError, type CollabEditor } from '../src/collab';
 import { noteExtensions } from '../src/extensions';
 

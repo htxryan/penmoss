@@ -5,8 +5,8 @@
  * at it. Enter pressed in the title before the body opens waits for it. A note holding node types
  * a later version wrote shows read-only, as text (A158).
  */
-import { templateRequest } from '../templates/template-request';
-import { editorPluginServices } from '../plugins/plugin-services';
+import { templateRequest } from '../templates';
+import { editorPluginServices } from '../plugins';
 import {
   createCollabEditor,
   noteExtensions,
@@ -21,11 +21,11 @@ import { noteFields } from '@penmoss/model/note-fields';
 import { bindTitleField } from '@penmoss/model/title';
 import type { Yjs14Replica } from '@penmoss/model/yjs14';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import { useCommands } from '../commands/hooks';
-import { blockServices } from '../blocks/blocks';
-import { useSource } from '../sources/hooks';
-import { deviceStorage } from '../shell/device-pref';
-import { assertFileSize } from '../store/attachments';
+import { useCommands } from '../commands';
+import { blockServices } from '../blocks';
+import { useSource } from '../sources';
+import { deviceStorage } from '../device-pref';
+import { assertFileSize } from '../store';
 import type { NoteDirectory } from './directory';
 import { useDirectory } from './directory-hooks';
 import { localFoldState } from './folds';

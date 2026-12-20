@@ -20,10 +20,12 @@
     "deploy": "wrangler d1 migrations apply penmoss-telemetry --remote && wrangler deploy"
   },
   "dependencies": {
+    "@penmoss/analytics": "workspace:*",
     "@penmoss/core": "workspace:*"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.4.6",
+    "@penmoss/test-kit": "workspace:*",
     "@types/node": "24.19.2",
     "vitest": "5.0.5",
     "wrangler": "4.151.3"

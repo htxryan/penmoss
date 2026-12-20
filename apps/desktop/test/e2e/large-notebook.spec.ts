@@ -5,9 +5,9 @@ import {
   MemorySecrets,
   MemoryStorage,
   NotebookOps,
-} from '../../../../packages/git-notebook/src';
-import { NodeGitTransport } from '../../../../packages/git-notebook/src/node/transport';
-import { ISOLATED } from '../../../../packages/git-notebook/test/support/git';
+} from '@penmoss/git-notebook';
+import { NodeGitTransport } from '@penmoss/git-notebook/node';
+import { ISOLATED } from '@penmoss/git-notebook/testing/git';
 import {
   bareRepository,
   collectErrors,

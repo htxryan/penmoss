@@ -40,9 +40,9 @@ import {
   UNRELATED,
   UNRELATED_HELD_OUT,
   type LabelledQuery,
-} from '../../core/test/support/search-eval';
-import { SEARCH_VAULT } from '../../core/test/support/search-vault';
-import { vaultDocuments } from '../../core/test/support/search-vault-docs';
+} from '@penmoss/test-kit/search-eval';
+import { SEARCH_VAULT } from '@penmoss/test-kit/search-vault';
+import { vaultDocuments } from '@penmoss/core/testing/search-vault-docs';
 
 const TOP = 5;
 /** The bar on the 50 tuning queries (A1159): hybrid's top 5 for at least 48, MRR at least 0.88. */

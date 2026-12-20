@@ -12,7 +12,7 @@ import type { JSONContent } from '@tiptap/core';
 import * as Y from '@y/y';
 import { toBase64 } from 'lib0/buffer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { select } from '../../../../packages/editor/test/support/editor';
+import { select } from '@penmoss/editor/testing';
 import {
   COUNT_DELAY_MS,
   EDITED_SINCE,

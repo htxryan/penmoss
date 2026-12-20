@@ -11,7 +11,12 @@
  *   the page no mouse events on a Mac.
  */
 import { useSyncExternalStore } from 'react';
-import { desktop, type MacWindow, type MacWindowState, type PenmossDesktop } from './bridge';
+import {
+  desktop,
+  type MacWindow,
+  type MacWindowState,
+  type PenmossDesktop,
+} from '@penmoss/host-api';
 
 const UNPINNED: MacWindowState = { keepOnTop: false, fullScreen: false };
 

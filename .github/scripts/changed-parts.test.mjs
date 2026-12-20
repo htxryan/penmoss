@@ -79,6 +79,7 @@ describe('what ships', () => {
       'apps/relay/src/index.ts',
       'scripts/vm/desktop-test.sh',
       'apps/android/play/upload.mjs',
+      'packages/test-kit/src/contracts.ts',
       '.claude/skills/penmoss-review/SKILL.md',
     ]) {
       assert.equal(parts([file]).ships, false, file);
@@ -92,6 +93,8 @@ describe('what ships', () => {
       'apps/desktop/scripts/cli-bundle.mjs',
       'apps/web/src/App.tsx',
       'apps/web/package.json',
+      'packages/analytics/src/events.ts',
+      'packages/host-api/src/index.ts',
       'packages/editor/src/lists.ts',
       'packages/model/src/note.ts',
       'packages/ui/src/toast.css',

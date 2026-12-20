@@ -24,6 +24,7 @@
   },
   "devDependencies": {
     "@codemirror/state": "6.7.6",
+    "@penmoss/test-kit": "workspace:*",
     "@types/node": "24.19.2",
     "vite": "8.3.5",
     "vitest": "5.0.5"

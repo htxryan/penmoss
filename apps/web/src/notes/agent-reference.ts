@@ -11,8 +11,8 @@ import { agentReference, type AgentReferenceInput } from '@penmoss/core/agent-re
 import { copyText } from '@penmoss/editor';
 import type { WorkspaceSnapshot } from '@penmoss/model/workspace';
 import { useCallback } from 'react';
-import { useSource } from '../sources/hooks';
-import { useWorkspaceState } from '../workspace/hooks';
+import { useSource } from '../sources';
+import { useWorkspaceState } from '../workspace';
 import { useNoteList } from './hooks';
 
 /** What the status says once it is copied. */

@@ -3,17 +3,15 @@
  * Go to Homepage (the Go menu, the palette) and Set as Homepage (a note's ⋯ menu, the palette).
  */
 import { useEffect, useRef, useState } from 'react';
-import { useCommand } from '../commands/hooks';
-import { featureOnIn } from '../plugins/features';
-import { openPeriodic, today } from '../journal/journal';
-import { lastOpenedNote, openedNotes } from '../notes/recent';
+import { useCommand } from '../commands';
+import { featureOnIn } from '../plugins';
+import { openPeriodic, today } from '../journal';
+import { lastOpenedNote, openedNotes } from '../sidebar';
 import { navigate, notePath, showPath } from '../router';
-import { useSourcesState } from '../sources/hooks';
-import { useListed } from '../sources/listed';
-import { useEveryOpenNoteList } from '../sources/lists';
-import { showToast } from '../toasts/toasts';
-import { mainTabs } from '../tabs/controller';
-import { useDevicePref } from './device-pref';
+import { useEveryOpenNoteList, useListed, useSourcesState } from '../sources';
+import { showToast } from '../toasts';
+import { mainTabs } from '../tabs';
+import { useDevicePref } from '../device-pref';
 import { homepagePref, launchNotePref, launchStep, onLaunchPref } from './on-launch';
 
 /**

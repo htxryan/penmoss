@@ -15,7 +15,7 @@ import {
   NO_PROVIDER,
   type AiBridge,
   type TagDescriberSource,
-} from '../../src/notes/describer';
+} from '../../src/ai-descriptions/describer';
 import { generateAllWords, generateGroups } from '../../src/tags/generate';
 
 interface Listed {

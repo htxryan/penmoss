@@ -50,7 +50,7 @@ vi.mock('../../src/workspace/hooks', () => ({
   },
 }));
 
-const { PropertiesSection } = await import('../../src/notes/PropertiesSection');
+const { PropertiesSection } = await import('../../src/properties/PropertiesSection');
 
 let root: Root | null = null;
 beforeEach(() => {

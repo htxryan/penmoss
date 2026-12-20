@@ -4,7 +4,7 @@
  * active row scrolls into view.
  */
 import { useLayoutEffect, useRef, type InputHTMLAttributes, type ReactNode } from 'react';
-import { useTypedLength } from '../analytics/typed';
+import { useTypedLength } from '../analytics';
 import type { PickerList } from './picker-list';
 
 /**

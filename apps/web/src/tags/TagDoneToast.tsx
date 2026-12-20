@@ -1,8 +1,6 @@
 import { Icon } from '@penmoss/ui/icons';
 import { useState } from 'react';
-import { showToast, useHeldTimeout } from '../toasts/toasts';
-import { ActionToast } from '../toasts/ActionToast';
-import { ToastSlot } from '../toasts/ToastSlot';
+import { ActionToast, showToast, ToastSlot, useHeldTimeout } from '../toasts';
 import { counted } from '@penmoss/core/words';
 
 /** What a rename, merge or delete did (the Tags page, the sidebar's Tags, Properties), with its Undo. */

@@ -7,7 +7,7 @@ import {
   NOTE_FONT_SETTING,
   NOTE_FONT_SIZE_SETTING,
   noteFontSizeOf,
-} from '../src/fonts';
+} from '../src/settings/fonts';
 
 describe('font settings (T51, A944)', () => {
   it('takes presets, safe custom families and sizes from 12 to 28', () => {

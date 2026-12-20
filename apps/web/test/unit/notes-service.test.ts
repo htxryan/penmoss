@@ -9,7 +9,7 @@ import { Notes } from '../../src/notes/service';
 import { RestoreNeedsFolder } from '../../src/notes/trash';
 import type { LocalSyncBackend, LocalSyncState, NoteRegistry } from '../../src/notes/service-types';
 import type { UnloadWrite } from '@penmoss/model/record';
-import { appendParagraph } from '../../../../packages/model/test/support/editing';
+import { appendParagraph } from '@penmoss/model/testing';
 import { TEST_NOTEBOOK } from './support/local-sources';
 import { memoryNotes } from './support/memory-notes';
 

@@ -16,7 +16,7 @@ import {
   SETTINGS_PAGE_SPECS,
   groupLabelOn,
   settingsPagesOn,
-} from '../src/settings-pages';
+} from '../src/settings/settings-pages';
 
 const ANDROID = resolve(import.meta.dirname, '../../../apps/android');
 const PAGES = resolve(ANDROID, 'app/src/main/java/app/penmoss/ui/settings/SettingsCore.kt');

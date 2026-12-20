@@ -19,7 +19,7 @@ import {
   type Page,
 } from '@playwright/test';
 // The page's `window.penmossDesktop` (types only).
-import type {} from '../../../web/src/desktop/bridge';
+import type {} from '@penmoss/host-api';
 import { refuseOnMacHost } from './host-guard';
 
 export const DESKTOP = fileURLToPath(new URL('../..', import.meta.url));

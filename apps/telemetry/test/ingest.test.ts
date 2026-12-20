@@ -4,7 +4,7 @@
  * the answers are 202, 400, 404, 413, 429 and 503 as the clients expect. Forget deletes an
  * install's rows.
  */
-import { capShape, MAX_BATCH_BYTES, type AnalyticsEvent } from '@penmoss/core/analytics';
+import { capShape, MAX_BATCH_BYTES, type AnalyticsEvent } from '@penmoss/analytics';
 import { env, exports } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import { handle } from '../src/ingest';

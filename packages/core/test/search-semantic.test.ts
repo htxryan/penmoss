@@ -14,7 +14,7 @@ import {
   type MeaningNote,
   type NoteSection,
 } from '../src/search';
-import { UNRELATED } from './support/search-eval';
+import { UNRELATED } from '@penmoss/test-kit/search-eval';
 import { vaultDocuments } from './support/search-vault-docs';
 
 const section = (heading: string | null, text: string, path: string[] = heading ? [heading] : []) =>

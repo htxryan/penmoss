@@ -52,16 +52,15 @@ import {
   type PointerEvent,
   type RefObject,
 } from 'react';
-import { optionHex } from '../notes/options';
+import { optionHex } from '../properties';
 import { linkHandler, notePath } from '../router';
-import { ContextMenu } from '../shell/ContextMenu';
-import { Menu, MenuItem } from '../shell/Menu';
+import { ContextMenu, Menu, MenuItem } from '../shell';
 import { ConditionRow } from './FilterBuilder';
 import { PropertyCell, TextCell } from './cells';
 import { type BuilderContext, kindOf, saveView, useWindowMenu } from './model';
 import { BasePopover } from './Popover';
 import type { BaseSelection } from './selection';
-import { KeyChip } from '../notes/KeyChip';
+import { KeyChip } from '../notes';
 
 const GROUP_HEIGHT = 32;
 const OVERSCAN = 12;

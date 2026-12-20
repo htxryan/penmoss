@@ -7,10 +7,8 @@
  */
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { SourcesProvider } from '../sources/context';
-import { AddNotebook } from '../sources/FirstRun';
-import { RELAY_WORDS, setHostWords } from '../sources/host-words';
-import { Sources } from '../sources/registry';
+import { RELAY_WORDS, setHostWords, Sources, SourcesProvider } from '../sources';
+import { AddNotebook } from '../first-run';
 import { relayCall, relayDesktop, relaySource } from './bridge';
 
 /** What the relay's page gives the script, in `<script type="application/json" id="relay-add">`. */

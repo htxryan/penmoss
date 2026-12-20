@@ -9,9 +9,9 @@ import {
   weekDays,
 } from '@penmoss/core/periodic';
 import type { Yjs14Replica } from '@penmoss/model/yjs14';
-import { useCommand, useCommands } from '../commands/hooks';
-import { useNoteList, useNotes } from '../notes/hooks';
-import { useWorkspace } from '../workspace/hooks';
+import { useCommand, useCommands } from '../commands';
+import { useNoteList, useNotes } from '../notes';
+import { useWorkspace } from '../workspace';
 import { openPeriodic, thisWeek, today } from './journal';
 import { usePeriod } from './period';
 

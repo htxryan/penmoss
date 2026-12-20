@@ -10,7 +10,7 @@
  */
 import type { WorkspaceTree } from '@penmoss/core/workspace';
 import { useSyncExternalStore } from 'react';
-import type { Source } from '../sources/registry';
+import type { Source } from '../sources';
 import type { ItemRef } from './model';
 
 export interface DragSession {

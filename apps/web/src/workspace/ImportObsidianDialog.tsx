@@ -7,8 +7,8 @@ import { baseViewsText, leftOutWhy, notAVault, type Vault } from '@penmoss/core/
 import { counted } from '@penmoss/core/words';
 import { Select } from '@penmoss/ui/controls/Select';
 import { useId, useRef, useState } from 'react';
-import { ConfirmDialog } from '../shell/ConfirmDialog';
-import { useAllSources } from '../sources/hooks';
+import { ConfirmDialog } from '../shell';
+import { useAllSources } from '../sources';
 import {
   importObsidian,
   vaultCounts,

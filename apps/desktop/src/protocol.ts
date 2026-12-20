@@ -10,7 +10,7 @@
 import { readFile, stat } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, sep } from 'node:path';
 import { APP_HOST } from './config';
-import { contentSecurityPolicy } from '../../web/csp';
+import { contentSecurityPolicy } from '@penmoss/host-api/csp';
 import { FRAME_ORIGIN } from './frames';
 
 const TYPES: Readonly<Record<string, string>> = {

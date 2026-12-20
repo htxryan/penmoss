@@ -10,7 +10,7 @@ import type {
   DesktopGit,
   GitAnswer,
   PenmossDesktop,
-} from '../desktop/bridge';
+} from '@penmoss/host-api';
 import type { ExtensionBackend } from './backend';
 
 const CHANNEL_NAME = 'penmoss-extension';

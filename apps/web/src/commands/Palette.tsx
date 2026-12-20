@@ -1,21 +1,15 @@
 import { tabIntentOf, type TabIntent } from './tab-intent';
-import { kindIcon, usePluginRegistry } from '../plugins/use-plugins';
+import { kindIcon, openFrames, usePluginRegistry } from '../plugins';
 import { Icon } from '@penmoss/ui/icons';
-import { DialogClose } from '../shell/DialogClose';
-import { PickerField, PickerListbox } from '../shell/picker';
-import { ModalOverlay } from '../shell/ModalOverlay';
-import { usePickerList } from '../shell/picker-list';
+import { DialogClose, ModalOverlay, PickerField, PickerListbox, usePickerList } from '../shell';
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import { displayTitle, type NoteListEntry } from '../notes/list';
+import { displayTitle, KeyChip, type NoteListEntry } from '../notes';
 import type { CommandDefinition } from './definitions';
 import { aliasesOf } from '@penmoss/core/aliases';
 import { fuzzyMatch, highlightRuns, type FuzzyMatch } from '@penmoss/core/fuzzy';
 import { useCommands, useCommandsVersion } from './hooks';
 import { Kbd } from './Kbd';
-import { useTrackedDialog } from '../analytics/dialog';
-import { recordCommand } from '../analytics/track';
-import { openFrames } from '../plugins/frame/open-frames';
-import { KeyChip } from '../notes/KeyChip';
+import { recordCommand, useTrackedDialog } from '../analytics';
 
 /**
  * The palette (⌘K), Quick Open (⌘P), New Tab's picker (⌘T, A1594): notes, New Note first; or

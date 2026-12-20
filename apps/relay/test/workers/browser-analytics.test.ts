@@ -5,7 +5,7 @@
  * computer keeps none; Global Privacy Control keeps them here; Sign Out forgets the record.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnalyticsBatch } from '@penmoss/core/analytics';
+import type { AnalyticsBatch } from '@penmoss/analytics';
 import { call, keepTestApp } from './support';
 import { fakeSignIn, ownHeaders, signedIn, type PageSession } from './browser-support';
 

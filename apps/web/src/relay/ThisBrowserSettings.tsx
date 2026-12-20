@@ -5,9 +5,8 @@
  * the app's own.
  */
 import { useEffect, useId, useState } from 'react';
-import { SettingsHeader } from '../pages/SettingsHeader';
-import { ConfirmDialog } from '../shell/ConfirmDialog';
-import { GroupHead, SettingRow, Switch } from '../pages/settings-rows';
+import { GroupHead, SettingRow, SettingsHeader, Switch } from '../settings/kit';
+import { ConfirmDialog } from '../shell';
 import { browserLabel } from './browser-label';
 import { signOut, startKeeping, stopKeeping, thisBrowser } from './this-browser';
 

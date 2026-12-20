@@ -10,7 +10,7 @@ import {
   settingValueProps,
   themeForEvent,
   type PropValue,
-} from '@penmoss/core/analytics';
+} from '@penmoss/analytics';
 import { CUSTOM_FONT_PREFIX } from '@penmoss/core/fonts';
 import { installClickListener } from '@penmoss/ui/analytics/clicks';
 import type { Route } from '../router';

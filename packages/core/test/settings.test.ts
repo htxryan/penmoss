@@ -11,7 +11,7 @@ import {
   templateOf,
   templateSetting,
   timeZoneOf,
-} from '../src/settings';
+} from '../src/settings/settings';
 
 describe('the synced settings with no feature module of their own', () => {
   it('uses America/Chicago until a time zone is set, and ignores one it does not know (T19)', () => {

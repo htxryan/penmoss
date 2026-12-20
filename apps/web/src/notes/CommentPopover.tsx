@@ -17,9 +17,7 @@ import {
 } from '@penmoss/editor';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { CommentDraft, CommentThread } from './CommentsPanel';
-import { placeAnchored, type AnchoredPlace } from '../shell/anchored';
-import { DialogClose } from '../shell/DialogClose';
-import { useOutsidePress } from '../shell/popover';
+import { type AnchoredPlace, DialogClose, placeAnchored, useOutsidePress } from '../shell';
 
 /** What floats: a new thread's composer, or a thread (`focus`: its reply takes focus). */
 export type FloatingComment =

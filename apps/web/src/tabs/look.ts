@@ -1,5 +1,4 @@
-import { badgeOfSource } from '../sources/badge';
-import type { Source } from '../sources/registry';
+import { badgeOfSource, type Source } from '../sources';
 
 /** What a tab carries while dragged along the strip (its id), beside its note's. */
 export const TAB_DRAG_TYPE = 'application/x-penmoss-tab';

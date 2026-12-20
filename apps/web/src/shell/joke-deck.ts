@@ -4,7 +4,7 @@
  * `localStorage`; where that cannot be read or written (a private window, blocked storage) a deck
  * in memory does the same for this page.
  */
-import type { KeyValueStore } from './key-value';
+import type { KeyValueStore } from '../key-value';
 
 export const JOKE_DECK_KEY = 'penmoss.jokeDeck';
 

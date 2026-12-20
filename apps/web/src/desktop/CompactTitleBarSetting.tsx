@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
-import { SettingRow, Switch } from '../pages/settings-rows';
-import { desktop } from './bridge';
+import { SettingRow, Switch } from '../settings/kit';
+import { desktop } from '@penmoss/host-api';
 
 /**
  * Settings → Appearance → Window → Compact Title Bar (T47, D39, A724; a row since PEN-146): the traffic lights in the app's

@@ -8,7 +8,7 @@ import type {
   DesktopGitHubTokenStatus,
   DesktopUpdateState,
   PenmossDesktop,
-} from '../../src/desktop/bridge';
+} from '@penmoss/host-api';
 import { GitHubSettings } from '../../src/feedback/GitHubSettings';
 import { checkedLine, updateChip } from '../../src/updates/updates';
 

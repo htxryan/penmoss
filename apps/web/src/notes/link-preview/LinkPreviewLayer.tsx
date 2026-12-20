@@ -23,10 +23,9 @@ import {
   type PreviewHoverDetail,
 } from '@penmoss/ui/link-preview-events';
 import { createPortal } from 'react-dom';
-import { useTrackedDialog } from '../../analytics/dialog';
-import { useFeatureOn } from '../../plugins/features';
-import { SourcesContext } from '../../sources/hooks';
-import type { Source, Sources } from '../../sources/registry';
+import { useTrackedDialog } from '../../analytics';
+import { useFeatureOn } from '../../plugins';
+import { type Source, type Sources, SourcesContext } from '../../sources';
 import { HoverIntent } from './hover-intent';
 import { PagePreview } from './ItemPreview';
 import { placePreview, type Placement } from './place';

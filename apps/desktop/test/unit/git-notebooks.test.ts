@@ -32,8 +32,8 @@ import {
   NotebookOps,
   unmarkPurged,
 } from '@penmoss/git-notebook';
-import type { DesktopGit } from '../../../web/src/desktop/bridge';
-import { IpcGitTransport } from '../../../web/src/sources/ipc-transport';
+import type { DesktopGit } from '@penmoss/host-api';
+import { IpcGitTransport } from '@penmoss/host-api/ipc-transport';
 
 const GIT_ENV = { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
 

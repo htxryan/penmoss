@@ -5,7 +5,7 @@
  * announcements, and show the engine's status from a BroadcastChannel; when the engine's window
  * closes, the next window in line takes the lock and runs it, picking up everything stored.
  */
-import { plugins } from '../plugins/service';
+import { plugins } from '../plugins';
 import {
   AgentActivity,
   Layout,
@@ -13,14 +13,17 @@ import {
   type UndoResult,
   type WriterRecord,
 } from '@penmoss/git-notebook';
-import type { AttachmentsElsewhere } from '../store/attachments';
-import { NoteStore } from '../store/idb';
+import { type AttachmentsElsewhere, NoteStore } from '../store';
 import { WORKSPACE_RECORD_KEY } from '@penmoss/model/workspace';
-import type { DesktopGit, GitNotebookInfo, GitPendingPurge } from '../desktop/bridge';
-import type { NoteDirectory } from '../notes/directory';
-import { Notes } from '../notes/service';
-import type { LocalNotes, LocalSyncBackend, LocalSyncState } from '../notes/service-types';
-import { Workspace, type RestorePlace } from '../workspace/service';
+import type { DesktopGit, GitNotebookInfo, GitPendingPurge } from '@penmoss/host-api';
+import {
+  type LocalNotes,
+  type LocalSyncBackend,
+  type LocalSyncState,
+  type NoteDirectory,
+  Notes,
+} from '../notes';
+import { localSettings, type RestorePlace, Workspace } from '../workspace';
 import {
   EngineStorage,
   engineDbName,
@@ -34,8 +37,7 @@ import {
   shownStatus,
   type GitSyncStatus,
 } from './engine-host';
-import { IpcGitTransport } from './ipc-transport';
-import { localSettings } from '../workspace/local-settings';
+import { IpcGitTransport } from '@penmoss/host-api/ipc-transport';
 
 /** The notes store of a git notebook (A860). */
 export const gitStoreName = (notebookId: string) => `penmoss-git-${notebookId}`;

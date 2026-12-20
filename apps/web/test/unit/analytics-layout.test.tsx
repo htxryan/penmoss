@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { eventProblem, type Props } from '@penmoss/core/analytics';
+import { eventProblem, type Props } from '@penmoss/analytics';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushRecorded } from '../../src/analytics/record';
 import {

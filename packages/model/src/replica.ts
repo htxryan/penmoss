@@ -1,5 +1,5 @@
 import type { KeyRef, NoteLink } from '@penmoss/core/links';
-import type { BodyExtras, EngineName } from './record';
+import type { BodyExtras, EngineName } from './record-types';
 
 /**
  * Name of the shared root type that holds a note's ProseMirror document.

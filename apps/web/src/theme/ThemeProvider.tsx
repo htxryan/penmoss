@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { useWorkspace } from '../workspace/hooks';
+import { useWorkspace } from '../workspace';
 import type { ThemeController } from './controller';
 import { ThemeContext } from './hooks';
 

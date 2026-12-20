@@ -48,27 +48,33 @@ import { Icon } from '@penmoss/ui/icons';
 import type * as Y from '@y/y';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useCommand, useCommandShown, useCommands } from '../commands/hooks';
-import { EditOptionsDialog } from '../notes/EditOptions';
-import { COPIED_AGENT_REFERENCE, useCopyAgentReference } from '../notes/agent-reference';
-import { useOpenInBrowser } from '../notes/open-in-browser';
-import { OpenInAppButton } from '../relay/OpenInAppButton';
-import { useNoteList, useNotes } from '../notes/hooks';
-import { useQuickAccess } from '../notes/quick-access';
+import { useCommand, useCommands, useCommandShown } from '../commands';
+import { EditOptionsDialog } from '../properties';
+import {
+  COPIED_AGENT_REFERENCE,
+  useCopyAgentReference,
+  useNoteList,
+  useNotes,
+  useOpenInBrowser,
+} from '../notes';
+import { OpenInAppButton } from '../relay';
+import { useQuickAccess } from '../sidebar';
 import { navigate, notePath } from '../router';
-import { AppBar } from '../shell/AppBar';
-import { useNarrowWindow } from '../shell/media';
-import { Menu, MenuItem } from '../shell/Menu';
-import { useSource } from '../sources/hooks';
-import { useStripEnd, useTabs } from '../tabs/hooks';
-import { closeTabsOfTrashed } from '../tabs/trash';
-import { showToast } from '../toasts/toasts';
-import { trashedNote } from '../trash/trashed';
-import { openNoteWindow } from '../window/open';
-import { FolderPicker } from '../workspace/FolderPicker';
-import { folderChoices, planMoveTo } from '../workspace/model';
-import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
-import { folderTreeOf, useFolderTree } from '../workspace/tree';
+import { AppBar, Menu, MenuItem, useNarrowWindow } from '../shell';
+import { useSource } from '../sources';
+import { closeTabsOfTrashed, useStripEnd, useTabs } from '../tabs';
+import { showToast } from '../toasts';
+import { trashedNote } from '../trash';
+import { openNoteWindow } from '../window';
+import {
+  folderChoices,
+  FolderPicker,
+  folderTreeOf,
+  planMoveTo,
+  useFolderTree,
+  useWorkspace,
+  useWorkspaceState,
+} from '../workspace';
 import { BaseColumns } from './BasePanel';
 import { BoardView } from './BoardView';
 import { BulkBar } from './BulkBar';
@@ -76,7 +82,7 @@ import { CardsView } from './CardsView';
 import { useBaseSelection } from './selection';
 import { ListView } from './ListView';
 import { PluginLayoutView } from './PluginLayoutView';
-import { usePluginRegistry } from '../plugins/use-plugins';
+import { usePluginRegistry } from '../plugins';
 import { type BuilderContext, saveView, useOpenBase } from './model';
 import { fillNewNote } from './new-note';
 import { BasePopover, PopRow } from './Popover';

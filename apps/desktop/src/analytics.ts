@@ -1,5 +1,5 @@
 /**
- * Usage analytics in the Mac app's main process (PEN-137): core's host (`@penmoss/core/analytics/
+ * Usage analytics in the Mac app's main process (PEN-137): core's host (`@penmoss/analytics/
  * host`, shared with a browser's record on its relay, A1713), keeping the answer in
  * `~/.penmoss/analytics.json` (shared with the CLI and the MCP server) and the ref key beside it in
  * `~/.penmoss/analytics-key`, never in it. Main stamps each event from the page and its own (the
@@ -8,26 +8,26 @@
  * No Electron here: `services.ts` wires it to the app, and the tests run it as it is.
  */
 import { unwatchFile, watchFile, type Stats } from 'node:fs';
-import { channelOf, majorMinor, osOf, type ClientFields } from '@penmoss/core/analytics';
+import { channelOf, majorMinor, osOf, type ClientFields } from '@penmoss/analytics';
 import {
   Analytics as HostAnalytics,
   type AnalyticsKeeping,
   type AnalyticsOptions as HostOptions,
-} from '@penmoss/core/analytics/host';
+} from '@penmoss/analytics/host';
 import {
   readConsentFile,
   readRefKey,
   refKeyPathFor,
   renewRefKey,
   updateConsentFile,
-} from '@penmoss/core/analytics/node';
+} from '@penmoss/analytics/node';
 
 export {
   parseLimitChanges,
   parsePageEvents,
   parsePageQuery,
   type AnalyticsStatus,
-} from '@penmoss/core/analytics/host';
+} from '@penmoss/analytics/host';
 
 /** The answer and the ref key in `~/.penmoss`, beside each other. */
 function fileKeeping(consentPath: string): AnalyticsKeeping {

@@ -1,0 +1,22 @@
+{
+  "name": "@penmoss/host-api",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Shared host bridge types (PenmossDesktop), CSP builders, drag-region selectors and IPC git transport",
+  "exports": {
+    ".": "./src/index.ts",
+    "./csp": "./src/csp.ts",
+    "./no-drag": "./src/no-drag.ts",
+    "./ipc-transport": "./src/ipc-transport.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@penmoss/analytics": "workspace:*",
+    "@penmoss/core": "workspace:*",
+    "@penmoss/git-notebook": "workspace:*"
+  }
+}

@@ -3,7 +3,7 @@
  * the `base.new` command ask for Guided New Base in their notebook and folder, and the command
  * overlays, which own the dialog, open it (as Move to Folder's `move-request.ts`).
  */
-import type { Source } from '../sources/registry';
+import type { Source } from '../sources';
 
 export interface NewBaseAsk {
   /** The notebook the base goes in (null: the scope the overlays are in). */

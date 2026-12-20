@@ -15,7 +15,7 @@ import {
   type RelayNotebook,
 } from '../../src/relay/bridge';
 import { SourcesProvider } from '../../src/sources/context';
-import { AddNotebook } from '../../src/sources/FirstRun';
+import { AddNotebook } from '../../src/first-run/FirstRun';
 import { MAC_WORDS, RELAY_WORDS, setHostWords } from '../../src/sources/host-words';
 import { Sources } from '../../src/sources/registry';
 

@@ -1,6 +1,6 @@
 /** The capture hotkey (T30, A226): registered for the whole system, kept in preferences. */
 import { globalShortcut } from 'electron';
-import { KEYS_PATTERN } from '@penmoss/core/analytics';
+import { KEYS_PATTERN } from '@penmoss/analytics';
 import { log, preferencesFile, state } from './app-state';
 import {
   defaultCaptureHotkey,

@@ -4,15 +4,13 @@
  * notes.
  */
 import type { NoteLink } from '@penmoss/core/links';
-import { type AttachmentStore } from '../store/attachment-store';
-import { type NoteText } from '../store/idb';
+import type { AttachmentsElsewhere, AttachmentStore, NoteText } from '../store';
 import {
   type NoteMeta,
   type NoteRecord,
   type RecordUpdater,
   type ReplicaStore,
 } from '@penmoss/model/record';
-import { type AttachmentsElsewhere } from '../store/attachments';
 import { WORKSPACE_RECORD_KEY } from '@penmoss/model/workspace';
 
 /** What the app needs from local storage; NoteStore (IndexedDB) implements it. */

@@ -5,7 +5,7 @@
  * the windows' offline refresh through the Mac app's main process.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PenmossDesktop } from '../../src/desktop/bridge';
+import type { PenmossDesktop } from '@penmoss/host-api';
 import {
   inWindowPath,
   isNoteWindowPath,

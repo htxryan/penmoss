@@ -15,7 +15,7 @@ import { run } from '../../src/main';
 import { memoryTokenStore } from '../../src/memory-store';
 import { nodeNotebooks } from '../../src/node-notebooks';
 import type { CloneTarget, CloneTransport } from '../../src/notebooks/clone';
-import { bareRepository, GIT_ENV, git } from '../../../git-notebook/test/support/git';
+import { bareRepository, GIT_ENV, git } from '@penmoss/git-notebook/testing/git';
 
 export { GIT_ENV, git };
 

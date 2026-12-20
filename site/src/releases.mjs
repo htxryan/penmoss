@@ -2,11 +2,7 @@
 // the apps read it (.github/scripts/release-notes.mjs writes it). Plain JavaScript so build.mjs's
 // tests (node --test) and the Astro page share it.
 
-import {
-  NOTE_KIND_LABELS,
-  NOTE_KINDS,
-  NOTE_PLATFORM_LABELS,
-} from '../../packages/core/src/release-notes.ts';
+import { NOTE_KIND_LABELS, NOTE_KINDS, NOTE_PLATFORM_LABELS } from '@penmoss/core/release-notes';
 
 /** The kinds a note can be, in the order the page lists them, with their words (core's, PEN-227). */
 const KINDS = NOTE_KINDS.map((kind) => /** @type {const} */ ([kind, NOTE_KIND_LABELS[kind]]));

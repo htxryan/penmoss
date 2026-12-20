@@ -13,7 +13,7 @@ import {
   type Props,
   type SizeClass,
   type WindowName,
-} from '@penmoss/core/analytics';
+} from '@penmoss/analytics';
 
 /** How long a window's size must hold before it is recorded. */
 export const WINDOW_SETTLE_MS = 500;

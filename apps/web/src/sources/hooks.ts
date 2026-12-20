@@ -10,10 +10,10 @@ import {
   type Sources,
   type SourcesState,
 } from './registry';
-import type { GitNotebookInfo } from '../desktop/bridge';
+import type { GitNotebookInfo } from '@penmoss/host-api';
 import type { GitSyncStatus } from './engine-host';
 import type { GitSource } from './git-source';
-import type { Workspace } from '../workspace/service';
+import type { Workspace } from '../workspace';
 
 export const SourcesContext = createContext<Sources | null>(null);
 export const SourceContext = createContext<Source | null>(null);

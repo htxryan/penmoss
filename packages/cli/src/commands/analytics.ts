@@ -27,8 +27,8 @@ import {
   type LimitKey,
   type Limits,
   type StateName,
-} from '@penmoss/core/analytics';
-import { forgetShared, type AnalyticsStore } from '@penmoss/core/analytics/node';
+} from '@penmoss/analytics';
+import { forgetShared, type AnalyticsStore } from '@penmoss/analytics/node';
 import { UsageError } from '../args';
 import type { Command, Context } from '../command';
 import { CliError, EXIT } from '../errors';

@@ -6,9 +6,9 @@
 import { relayNoteUrl } from '@penmoss/core/penmoss-links';
 import { relayUrlOf } from '@penmoss/core/settings';
 import { useSyncExternalStore } from 'react';
-import { useCommand } from '../commands/hooks';
-import { onRelay } from '../desktop/bridge';
-import { useSource } from '../sources/hooks';
+import { useCommand } from '../commands';
+import { onRelay } from '@penmoss/host-api';
+import { useSource } from '../sources';
 
 export function useOpenInBrowser(id: string): boolean {
   const source = useSource();

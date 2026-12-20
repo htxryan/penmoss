@@ -8,7 +8,8 @@
  * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/core exec vitest run test/properties-kotlin`,
  * then `pnpm exec prettier --write apps/android/contract/property-names-v1.json`.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { writeContract } from '@penmoss/test-kit/contracts';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { generated, kotlinFile, kotlinLiteral, kotlinString } from '../src/node/kotlin-source';
@@ -67,9 +68,7 @@ function contract() {
 
 describe('property-names-v1.json', () => {
   it('holds what propertyNameProblem() says of each name', () => {
-    if (process.env.PENMOSS_WRITE_CONTRACTS) {
-      writeFileSync(FILE, `${JSON.stringify(contract(), null, 2)}\n`);
-    }
+    writeContract(FILE, contract());
     expect(JSON.parse(readFileSync(FILE, 'utf8')) as unknown).toEqual(contract());
   });
 });

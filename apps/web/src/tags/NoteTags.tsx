@@ -3,9 +3,9 @@ import { normaliseTag } from '@penmoss/core/tags';
 import { frontmatterTags, setFrontmatterTag } from '@penmoss/model/tags';
 import type { Yjs14Replica } from '@penmoss/model/yjs14';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { useCommands } from '../commands/hooks';
-import { useNoteList } from '../notes/hooks';
-import { useShowTag } from '../search/show-tag';
+import { useCommands } from '../commands';
+import { useNoteList } from '../notes';
+import { useShowTag } from '../search';
 import { tagSuggestions } from './suggest';
 
 /**

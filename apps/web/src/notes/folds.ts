@@ -6,7 +6,7 @@
  * state and remember changes until the page closes.
  */
 import type { FoldState } from '@penmoss/editor';
-import { devicePref } from '../shell/device-pref';
+import { devicePref } from '../device-pref';
 
 export const FOLDS_PREFIX = 'penmoss.folds.';
 /** Toggles remembered per note; older ones are dropped first (a toggle renamed often adds keys). */

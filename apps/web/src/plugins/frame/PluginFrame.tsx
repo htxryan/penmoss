@@ -11,11 +11,11 @@ import {
 } from '@penmoss/plugins';
 import { useEffect, useRef, useState } from 'react';
 import type * as Y from '@y/y';
-import { useAllSources, useSource } from '../../sources/hooks';
-import { resolveInAppLink } from '../../notes/in-app-link';
-import { PageAccessPrompt } from '../PageAccessDialog';
-import { webPageData } from '../page-data';
-import { plugins } from '../service';
+import { useAllSources, useSource } from '../../sources';
+import { resolveInAppLink } from '../../notes';
+import { PageAccessPrompt } from '../pages/PageAccessDialog';
+import { webPageData } from '../pages/page-data';
+import { plugins } from '../host/service';
 import {
   FRAME_ALLOW,
   FRAME_SANDBOX,
@@ -25,12 +25,12 @@ import {
 } from '@penmoss/plugins/frame';
 import type { StartedFrame } from '@penmoss/plugin-runner/host';
 import { notePath, navigate } from '../../router';
-import { showToast } from '../../toasts/toasts';
+import { showToast } from '../../toasts';
 import { frameHost, frameTheme, signFrame } from './frames';
 import { pluginFiles } from './bundle';
-import type { ItemPanelControl } from '../ItemPanel';
+import type { ItemPanelControl } from '../host/ItemPanel';
 import { frameOpened } from './open-frames';
-import { ConfirmDialog } from '../../shell/ConfirmDialog';
+import { ConfirmDialog } from '../../shell';
 
 type State = { readonly key: string } & (
   | { readonly at: 'opening' }

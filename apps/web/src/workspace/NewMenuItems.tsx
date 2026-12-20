@@ -1,8 +1,8 @@
 import type { KindManifest } from '@penmoss/plugins';
-import { NewItemMenuItems } from '../plugins/NewItemMenuItems';
-import { MenuItem } from '../shell/Menu';
-import { useSource } from '../sources/hooks';
-import { templateRequest } from '../templates/template-request';
+import { NewItemMenuItems } from '../plugins';
+import { MenuItem } from '../shell';
+import { useSource } from '../sources';
+import { templateRequest } from '../templates';
 
 /**
  * The "New" menu's items (Note, Base, every creatable plugin kind such as Page, and Folder),

@@ -8,7 +8,8 @@
  * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/core exec vitest run test/tree-sort-contract`,
  * then `pnpm exec prettier --write apps/android/contract/tree-sort-v1.json`.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { writeContract } from '@penmoss/test-kit/contracts';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { compareNames } from '../src/workspace';
@@ -72,7 +73,7 @@ function contract() {
 
 const text = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
 
-if (process.env['PENMOSS_WRITE_CONTRACTS'] === '1') writeFileSync(FILE, text(contract()));
+writeContract(FILE, text(contract()));
 
 describe('tree-sort-v1.json', () => {
   it('holds the sign of compareNames() for each pair', () => {

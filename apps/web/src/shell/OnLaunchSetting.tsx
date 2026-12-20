@@ -3,15 +3,14 @@
  * Homepage, chosen from Quick Open's list (Choose…) or a note's ⋯ menu (Set as Homepage).
  */
 import { useId, useState } from 'react';
-import { Palette } from '../commands/Palette';
-import { displayTitle } from '../notes/list';
-import { openedNotes, recentNotes } from '../notes/recent';
-import { GroupHead, SettingRow } from '../pages/settings-rows';
-import { useEveryOpenNoteList } from '../sources/lists';
-import { useListed } from '../sources/listed';
-import { useDevicePref } from './device-pref';
+import { Palette } from '../commands';
+import { displayTitle } from '../notes';
+import { openedNotes, recentNotes } from '../sidebar';
+import { GroupHead, SettingRow } from '../settings/kit';
+import { useEveryOpenNoteList, useListed } from '../sources';
+import { useDevicePref } from '../device-pref';
 import { homepagePref, ON_LAUNCH_CHOICES, onLaunchPref } from './on-launch';
-import { useFeatureOn } from '../plugins/features';
+import { useFeatureOn } from '../plugins';
 import { Segmented } from './Segmented';
 
 export function OnLaunchSettings({ id }: { readonly id: string }) {

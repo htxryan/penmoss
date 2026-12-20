@@ -14,7 +14,7 @@ import {
   type RefObject,
 } from 'react';
 
-import { gridLayout, gridStep } from './icon-grid';
+import { gridLayout, gridStep } from '../icons';
 
 /** A grid laid out only to step through it: where its rows sit does not matter. */
 const NO_METRICS = { head: 0, cell: 0 } as const;

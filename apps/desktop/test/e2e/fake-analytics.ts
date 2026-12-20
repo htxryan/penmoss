@@ -9,9 +9,9 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import type { ElectronApplication, Page } from '@playwright/test';
-import type { DesktopAnalyticsStatus, PageEvent } from '../../../web/src/desktop/bridge';
+import { CANARIES } from '@penmoss/test-kit/canaries';
+import type { DesktopAnalyticsStatus, PageEvent } from '@penmoss/host-api';
 
 /** An event as a batch carries it (core's AnalyticsEvent, as JSON). */
 export interface WireEvent {
@@ -170,29 +170,7 @@ export async function seedEvents(page: Page, count: number): Promise<void> {
 
 // --- the canary notebook (AC14) ---
 
-interface Canaries {
-  readonly pattern: string;
-  readonly notebook: string;
-  readonly search: string;
-  readonly notes: readonly { readonly path: string; readonly title: string }[];
-  readonly folders: readonly string[];
-  readonly tags: readonly string[];
-  readonly links: readonly string[];
-  readonly body: readonly string[];
-  readonly strings: readonly string[];
-}
-
-export const CANARIES = JSON.parse(
-  readFileSync(
-    fileURLToPath(
-      new URL(
-        '../../../../packages/core/test/fixtures/canary-notebook/canaries.json',
-        import.meta.url,
-      ),
-    ),
-    'utf8',
-  ),
-) as Canaries;
+export { CANARIES };
 
 /**
  * Which canary strings `text` holds: exact, in any case, or URL-encoded (`%20` or `+` for a

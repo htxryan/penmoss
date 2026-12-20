@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { NOTE_BAR_BUTTONS, NOTE_BAR_BUTTON_INFO, noteBarShows } from '../../src/notes/note-bar';
 import { PHONE_FORMAT_BUTTONS } from '../../src/notes/phone-format-buttons';
-import { PRIVACY_DATA_ICON, SETTINGS_PAGES } from '../../src/pages/settings-index';
+import { PRIVACY_DATA_ICON, SETTINGS_PAGES } from '../../src/settings/settings-index';
 import { SHORTCUTS } from '../../src/shell/sidebar-shortcuts';
 import { PREVIEW_TABS } from '../../src/theme/preview-tabs';
 

@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { deviceStorage } from '../shell/device-pref';
-import { withoutRecording } from '../analytics/track';
+import { deviceStorage } from '../device-pref';
+import { withoutRecording } from '../analytics';
 import { copySettings, readInStep, writeInStep } from './copy-settings';
 import type { OpenSourcesState } from './registry';
 

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { titleCaseProblem } from '@penmoss/core/title-case';
 import { BUILT_IN_THEMES } from '@penmoss/ui/theme';
-import { SETTINGS_PAGES } from '../../../web/src/pages/settings-index';
+import { settingsPagesOn } from '@penmoss/core/settings-pages';
 import {
   gitNotebook,
   go,
@@ -173,9 +173,9 @@ test('every Settings section on the Mac names its controls in Title Case (ac42)'
   // Enough was read: every page's title, Privacy's rows and limits, and labels this change cased.
   const all = new Set(found.map((each) => each.name));
   for (const name of [
-    ...SETTINGS_PAGES.filter((each) => paths.includes(`/settings/${each.id}`)).map(
-      (each) => each.label,
-    ),
+    ...settingsPagesOn('mac')
+      .filter((each) => paths.includes(`/settings/${each.id}`))
+      .map((each) => each.label),
     'Share Usage Data',
     'Reset My Analytics ID',
     'Delete My Shared Data',

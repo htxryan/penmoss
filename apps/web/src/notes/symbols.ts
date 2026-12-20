@@ -16,11 +16,9 @@ import type { SymbolSource } from '@penmoss/editor';
 import { symbolCommandId, symbolCommandTitle } from '@penmoss/editor/commands';
 import { isApplePlatform } from '@penmoss/editor/keys';
 import { useCallback, useEffect } from 'react';
-import type { SettingsSource } from '../commands/bindings';
-import type { CommandCenter } from '../commands/center';
-import { featureOnIn } from '../plugins/features';
-import { plugins } from '../plugins/service';
-import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
+import type { CommandCenter, SettingsSource } from '../commands';
+import { featureOnIn, plugins } from '../plugins';
+import { useWorkspace, useWorkspaceState } from '../workspace';
 
 const sources = new WeakMap<SettingsSource, SymbolSource>();
 

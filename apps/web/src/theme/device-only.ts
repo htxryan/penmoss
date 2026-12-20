@@ -1,4 +1,4 @@
-import { onExtension, onMac, onRelay } from '../desktop/bridge';
+import { onExtension, onMac, onRelay } from '@penmoss/host-api';
 
 /** The device a setting kept here alone is kept on, as a sentence says it. */
 export const thisDevice = (): string =>

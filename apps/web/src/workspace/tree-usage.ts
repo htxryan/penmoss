@@ -6,8 +6,8 @@
  * `click tree.open` stay: they say which control was used; these say what changed.
  */
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
-import { clampUsage } from '@penmoss/core/analytics';
-import { record } from '../analytics/record';
+import { clampUsage } from '@penmoss/analytics';
+import { record } from '../analytics';
 import type { WorkspaceTree } from '@penmoss/core/workspace';
 import { ancestors, type NoteRow } from './model';
 

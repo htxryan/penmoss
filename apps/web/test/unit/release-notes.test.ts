@@ -1,6 +1,6 @@
 // Which release notes Settings → Updates shows (PEN-108): apps/web/src/updates/notes.ts.
 import { describe, expect, it } from 'vitest';
-import type { DesktopReleaseNote, DesktopReleaseNotes } from '../../src/desktop/bridge';
+import type { DesktopReleaseNote, DesktopReleaseNotes } from '@penmoss/host-api';
 import {
   alphaBuildOf,
   buildFor,

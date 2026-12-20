@@ -3,13 +3,13 @@
  * facts the context reports (when sync last finished, its last error), which windows show which
  * note, and the recent-errors ring. One per window, made in main.tsx.
  */
-import type { AppSyncState } from '../notes/service-types';
+import type { AppSyncState } from '../notes';
 import { parseFeedbackContext, type FeedbackContext as IssueContext } from '@penmoss/core/feedback';
 import { isEmptyDescription, loadFeedbackMarkdown } from '@penmoss/editor/feedback';
 import { errorRing, type ErrorRing } from './errors';
 import { FeedbackOutbox, webLock, webLockWait } from './outbox';
 import { Presence } from './presence';
-import { desktop } from '../desktop/bridge';
+import { desktop } from '@penmoss/host-api';
 import { sendFeedbackOnMac } from './send';
 import {
   indexedDbFeedbackStore,

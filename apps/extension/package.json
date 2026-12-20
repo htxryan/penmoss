@@ -12,8 +12,10 @@
     "e2e": "playwright test --config test/e2e/playwright.config.ts"
   },
   "dependencies": {
+    "@penmoss/analytics": "workspace:*",
     "@penmoss/core": "workspace:*",
     "@penmoss/git-notebook": "workspace:*",
+    "@penmoss/host-api": "workspace:*",
     "@penmoss/model": "workspace:*"
   },
   "devDependencies": {

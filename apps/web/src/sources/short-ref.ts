@@ -4,7 +4,7 @@
  * last 8 of its id. The git notebook those 4 characters name, among this Mac's, holds the note.
  */
 import { matchNoteRef, notebookTag, parseNoteRef } from '@penmoss/core/note-ref';
-import type { Workspace } from '../workspace/service';
+import type { Workspace } from '../workspace';
 
 /** What a reference names: a note's id, no notebook here, or no note in that notebook (yet). */
 export type ShortRefTarget =

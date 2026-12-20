@@ -1,11 +1,8 @@
 import { Icon } from '@penmoss/ui/icons';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { useHeldTimeout } from '../toasts/toasts';
-import { trashedTitle } from '../trash/trashed';
-import { useSourcesState } from '../sources/hooks';
-import type { Source } from '../sources/registry';
-import { ActionToast } from '../toasts/ActionToast';
-import { ToastSlot } from '../toasts/ToastSlot';
+import { ActionToast, ToastSlot, useHeldTimeout } from '../toasts';
+import { trashedTitle } from '../trash';
+import { type Source, useSourcesState } from '../sources';
 import { useLayoutState, useWindowTabs } from './hooks';
 import { currentEntry, noteIdOfPath } from './state';
 import type { LayoutState } from './layout';

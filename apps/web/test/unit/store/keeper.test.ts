@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NoteStore } from '../../../src/store/idb';
 import { ReplicaKeeper } from '../../../src/store/keeper';
 import { recordFromDoc } from '@penmoss/model/records';
-import { appendParagraph, createReplica } from '../../../../../packages/model/test/support/editing';
+import { appendParagraph, createReplica } from '@penmoss/model/testing';
 import { MemoryStorage } from './support/storage';
 
 let dbCount = 0;

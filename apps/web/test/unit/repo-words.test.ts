@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { folderNameProblem } from '@penmoss/core/repo-names';
-import { pushedWords } from '../../src/sources/repo-words';
+import { pushedWords } from '../../src/first-run/repo-words';
 
 // The words the notebook steps' repository and folder screens use (T81, #229, A1562).
 

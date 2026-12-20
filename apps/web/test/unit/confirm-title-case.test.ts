@@ -8,7 +8,7 @@
  * elsewhere fails, so none goes without a title. The Mac's native message boxes
  * (`dialog.showMessageBox`) are read the same way.
  */
-import { ANALYTICS_COPY, analyticsCopy, type CopyKey } from '@penmoss/core/analytics';
+import { ANALYTICS_COPY, analyticsCopy, type CopyKey } from '@penmoss/analytics';
 import { isTitleCase, titleCaseProblem } from '@penmoss/core/title-case';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -25,7 +25,7 @@ const CONFIRMS = new Set(['ConfirmBlock', 'ConfirmDialog', 'BatchDialog']);
  * Frames built on one of those that pass their own `title` prop through (A1677's BatchDialog):
  * their callers' titles are read; their buttons are read here.
  */
-const FRAMES = new Set(['notes/BatchDialog.tsx']);
+const FRAMES = new Set(['shell/BatchDialog.tsx']);
 /** Where `role="alertdialog"` may be written: inside those components. */
 const ALERT_DIALOG_HOMES = new Set(['shell/ConfirmBlock.tsx']);
 
@@ -308,7 +308,7 @@ describe('confirmations ask in Title Case (PEN-137 ac44)', () => {
     expect(problems(found.titles)).toEqual([]);
     expect(problems(found.buttons)).toEqual([]);
     // Privacy's buttons are read too: Cancel, then Delete.
-    const privacy = found.buttons.filter((each) => each.where.startsWith('analytics/'));
+    const privacy = found.buttons.filter((each) => each.where.startsWith('privacy/'));
     expect(new Set(privacy.map((each) => each.text))).toEqual(new Set(['Cancel', 'Delete']));
   });
 

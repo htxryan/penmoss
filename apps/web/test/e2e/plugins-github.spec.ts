@@ -7,7 +7,7 @@
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { zipOf } from '../../../../packages/git-notebook/test/support/archives';
+import { zipOf } from '@penmoss/git-notebook/testing/archives';
 import { expect, seeded, test, type Page } from './fixtures';
 import { collectErrors } from './support/app';
 import { remoteFiles, remoteText } from './support/remote';

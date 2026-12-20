@@ -4,8 +4,10 @@
  * (T17). The last one shown is
  * remembered per device.
  */
-import { devicePref } from '../shell/device-pref';
-import type { NotePanelTab } from './NoteActions';
+import { devicePref } from '../device-pref';
+
+/** What the note's side panel shows (T51, A936), or null while it is closed. */
+export type NotePanelTab = 'info' | 'backlinks' | 'footnotes' | 'comments' | 'history' | 'graph';
 
 const PANEL_TAB_KEY = 'penmoss.notePanelTab';
 

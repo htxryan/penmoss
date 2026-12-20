@@ -13,7 +13,7 @@ import {
   RETIRED_CLICK_NAMES,
   SCREEN_NAMES,
   SETTING_NAMES,
-} from '@penmoss/core/analytics';
+} from '@penmoss/analytics';
 import { DISPLAY_SETTING_KEYS } from '@penmoss/core/display';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';

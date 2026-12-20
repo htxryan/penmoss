@@ -1,0 +1,27 @@
+{
+  "name": "@penmoss/analytics",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Usage analytics event format, catalogue, validation, consent, log scrubber, store, sender and host",
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node/index.ts",
+    "./store": "./src/store-entry.ts",
+    "./host": "./src/host.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run",
+    "budgets": "PENMOSS_BUDGETS=1 vitest run"
+  },
+  "dependencies": {
+    "@penmoss/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@penmoss/test-kit": "workspace:*",
+    "@types/node": "24.19.2",
+    "vitest": "5.0.5"
+  }
+}

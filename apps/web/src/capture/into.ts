@@ -4,7 +4,7 @@
  * several it starts on the Journal notebook this device picked; with none picked it starts on
  * none, and Save waits: never the first one, silently.
  */
-import type { OpenSourcesState } from '../sources/registry';
+import type { OpenSourcesState } from '../sources';
 
 export function captureStart(
   state: Pick<OpenSourcesState, 'all' | 'journal' | 'journalPicked'>,

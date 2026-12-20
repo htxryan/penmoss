@@ -5,7 +5,7 @@ import { initNote } from '@penmoss/model/note';
 import { readProperty, setProperty } from '@penmoss/model/properties';
 import { createYjs14Replica } from '@penmoss/model/yjs14';
 import { describe, expect, it } from 'vitest';
-import { changeOptions, type OptionChangesHost } from '../../src/notes/option-changes';
+import { changeOptions, type OptionChangesHost } from '../../src/properties/option-changes';
 import type { LocalNotes } from '../../src/notes/service-types';
 
 /** An open note holding `status`, and a host whose store and list have not seen it yet. */

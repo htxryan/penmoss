@@ -7,9 +7,9 @@
  */
 import { Select } from '@penmoss/ui/controls/Select';
 import { useEffect, useId, useState, type FormEvent } from 'react';
-import { record } from '../analytics/record';
-import { GroupHead, SettingRow, Switch } from '../pages/settings-rows';
-import { ConfirmDialog } from '../shell/ConfirmDialog';
+import { record } from '../analytics';
+import { GroupHead, SettingRow, Switch } from '../settings/kit';
+import { ConfirmDialog } from '../shell';
 import { OPEN_NOTES_IN_OPTIONS, useJournalNewTab, useOpenNotesIn, type OpenNotesIn } from './prefs';
 import { currentExtensionBackend } from './start';
 import './extension-options.css';

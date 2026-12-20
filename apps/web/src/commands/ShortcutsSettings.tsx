@@ -7,20 +7,16 @@ import {
 } from '@penmoss/editor/keys';
 import { Icon } from '@penmoss/ui/icons';
 import { useId, useRef, useState, useSyncExternalStore } from 'react';
-import { onMac } from '../desktop/bridge';
-import { GroupHead } from '../pages/settings-rows';
+import { onMac } from '@penmoss/host-api';
+import { GroupHead, settingId, SettingsHeader } from '../settings/kit';
 import '../journal/writing.css';
-import { settingId } from '../pages/settings-index';
 import { linkHandler, settingsPath } from '../router';
-import { ConfirmBlock } from '../shell/ConfirmBlock';
-import { ConfirmDialog } from '../shell/ConfirmDialog';
-import { useWorkspace } from '../workspace/hooks';
+import { ConfirmBlock, ConfirmDialog, Segmented } from '../shell';
+import { useWorkspace } from '../workspace';
 import type { CommandArea, CommandDefinition } from './definitions';
 import { useCommands, useCommandsVersion } from './hooks';
 import { Kbd } from './Kbd';
 import { searchesByKeys, useKeyRecorder } from './recorder';
-import { SettingsHeader } from '../pages/SettingsHeader';
-import { Segmented } from '../shell/Segmented';
 import { addressOf } from '../address';
 
 type Notice =

@@ -16,13 +16,13 @@ import {
   type AnalyticsBatch,
   type ConsentFile,
   type StateName,
-} from '@penmoss/core/analytics';
+} from '@penmoss/analytics';
 import {
   AnalyticsStore,
   readConsentFile,
   updateConsentFile,
   writeConsentFile,
-} from '@penmoss/core/analytics/node';
+} from '@penmoss/analytics/node';
 import {
   Analytics,
   macFields,

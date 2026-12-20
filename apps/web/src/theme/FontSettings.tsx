@@ -25,9 +25,9 @@ import {
 import { Select } from '@penmoss/ui/controls/Select';
 import { Icon } from '@penmoss/ui/icons';
 import { useId, useState } from 'react';
-import { useWorkspace } from '../workspace/hooks';
+import { useWorkspace } from '../workspace';
 import { useThemeState } from './hooks';
-import { SettingRow } from '../pages/settings-rows';
+import { SettingRow } from '../settings/kit';
 import { asSentence } from '@penmoss/core/words';
 
 /** The select's value for a family typed in. */

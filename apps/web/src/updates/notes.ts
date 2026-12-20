@@ -19,7 +19,7 @@ import type {
   DesktopReleaseNote,
   DesktopReleaseNotes,
   DesktopReleaseNotesRelease,
-} from '../desktop/bridge';
+} from '@penmoss/host-api';
 import {
   NOTE_KIND_LABELS,
   NOTE_KINDS,

@@ -13,7 +13,7 @@ import {
   NotebookOps,
   type WriterSecrets,
 } from '@penmoss/git-notebook';
-import { testNotebook } from '../../../../packages/git-notebook/test/support/notebooks';
+import { testNotebook } from '@penmoss/git-notebook/testing/notebooks';
 import {
   NOTEBOOK_KEY,
   ownHeaders,

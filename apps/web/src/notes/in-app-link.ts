@@ -7,8 +7,7 @@
 import { isShortNoteRef } from '@penmoss/core/note-ref';
 import { noteRoutePath, parseAnyRelayNoteUrl, parseDeepLinkUrl } from '@penmoss/core/penmoss-links';
 import { relayUrlOf } from '@penmoss/core/settings';
-import type { Source } from '../sources/registry';
-import { noteOfShortRef } from '../sources/short-ref';
+import { noteOfShortRef, type Source } from '../sources';
 
 export function resolveInAppLink(href: string, sources: readonly Source[]): string | null {
   const extraOrigins = sources

@@ -1,0 +1,241 @@
+import { describe, expect, it } from 'vitest';
+import { menuTemplate, toAccelerator, type MenuModel } from '../../src/menu';
+
+describe('menu accelerators', () => {
+  it('turns registry combinations into Electron accelerators', () => {
+    expect(toAccelerator('Mod+Alt+N')).toBe('CommandOrControl+Alt+N');
+    expect(toAccelerator('Mod+Ctrl+Shift+7')).toBe('CommandOrControl+Control+Shift+7');
+    expect(toAccelerator('Mod+/')).toBe('CommandOrControl+/');
+    expect(toAccelerator('Mod++')).toBe('CommandOrControl+Plus');
+    expect(toAccelerator('Alt+Up')).toBe('Alt+Up');
+    expect(toAccelerator('F2')).toBe('F2');
+    expect(toAccelerator('Mod+Enter')).toBe('CommandOrControl+Return');
+    expect(toAccelerator('Meta+K')).toBeNull();
+    expect(toAccelerator('Mod+Ä')).toBeNull();
+  });
+
+  const menus: MenuModel[] = [
+    { label: 'Penmoss', groups: [[{ id: 'app.settings', title: 'Settings', keys: ['Mod+,'] }]] },
+    {
+      label: 'File',
+      groups: [
+        [{ id: 'note.new', title: 'New note', keys: ['Mod+Alt+N'] }],
+        [{ id: 'note.delete', title: 'Move to Trash', keys: [] }],
+      ],
+    },
+    {
+      label: 'Edit',
+      groups: [
+        [{ id: 'editor.undo', title: 'Undo', keys: ['Mod+Z'] }],
+        [{ id: 'copy-markdown', title: 'Copy as Markdown', keys: ['Mod+Shift+C'] }],
+      ],
+    },
+  ];
+
+  it('surrounds the page’s command menus with the system’s own items on a Mac', () => {
+    const chosen: Array<[string, string | null]> = [];
+    const template = menuTemplate(menus, {
+      platform: 'darwin',
+      appName: 'Penmoss',
+      devTools: false,
+      onCommand: (id, accelerator) => chosen.push([id, accelerator]),
+    });
+    expect(template.map((menu) => menu.label ?? menu.role)).toEqual([
+      'Penmoss',
+      'File',
+      'Edit',
+      'View',
+      'Window',
+      'Help',
+    ]);
+    // The system's Window menu, which lists the open windows (role `window`).
+    expect(template[4]!.role).toBe('window');
+    const app = template[0]!.submenu as Electron.MenuItemConstructorOptions[];
+    expect(app.map((item) => item.role ?? item.id ?? item.type)).toEqual([
+      'about',
+      'separator',
+      'app.settings',
+      'separator',
+      'services',
+      'separator',
+      'hide',
+      'hideOthers',
+      'unhide',
+      'separator',
+      'quit',
+    ]);
+    const edit = template[2]!.submenu as Electron.MenuItemConstructorOptions[];
+    expect(edit.map((item) => item.role ?? item.id ?? item.type)).toEqual([
+      'editor.undo',
+      'separator',
+      'cut',
+      'copy',
+      'paste',
+      'pasteAndMatchStyle',
+      'selectAll',
+      'separator',
+      'copy-markdown',
+    ]);
+    const file = template[1]!.submenu as Electron.MenuItemConstructorOptions[];
+    expect(file[0]).toMatchObject({
+      id: 'note.new',
+      label: 'New note',
+      accelerator: 'CommandOrControl+Alt+N',
+    });
+    expect(file[2]).not.toHaveProperty('accelerator');
+    // A click runs the command; a shortcut the menu took says so.
+    type Click = (
+      item: unknown,
+      window: unknown,
+      event?: { triggeredByAccelerator?: boolean },
+    ) => void;
+    (file[0]!.click as unknown as Click)(null, null, { triggeredByAccelerator: false });
+    (file[0]!.click as unknown as Click)(null, null, { triggeredByAccelerator: true });
+    (file[0]!.click as unknown as Click)(null, null);
+    expect(chosen).toEqual([
+      ['note.new', null],
+      ['note.new', 'CommandOrControl+Alt+N'],
+      ['note.new', null],
+    ]);
+  });
+
+  // T45 (A712): Window → Penmoss shows the main window, also when only note windows are open.
+  it('puts Penmoss in the Window menu, for the main window', () => {
+    let shown = 0;
+    for (const platform of ['darwin', 'linux'] as const) {
+      const template = menuTemplate(menus, {
+        platform,
+        appName: 'Penmoss',
+        devTools: false,
+        onCommand: () => undefined,
+        onShowMain: () => shown++,
+      });
+      const window = template.find((menu) => menu.label === 'Window')!
+        .submenu as Electron.MenuItemConstructorOptions[];
+      expect(window.map((item) => item.role ?? item.id ?? item.type)).toEqual(
+        platform === 'darwin'
+          ? ['minimize', 'zoom', 'separator', 'window.main', 'separator', 'front']
+          : ['minimize', 'close', 'separator', 'window.main'],
+      );
+      const main = window.find((item) => item.id === 'window.main')!;
+      expect(main.label).toBe('Penmoss');
+      (main.click as unknown as () => void)();
+    }
+    expect(shown).toBe(2);
+  });
+
+  // PEN-140 (A1503): a window with tabs closes a tab on ⌘W; Close Window takes ⇧⌘W.
+  it('makes ⇧⌘W Close Window, and adds the tab items to Window, in a window with tabs', () => {
+    const tabbed = menuTemplate(
+      [
+        {
+          label: 'File',
+          groups: [
+            [
+              { id: 'tab.new', title: 'New Tab', keys: ['Mod+T'] },
+              { id: 'tab.close', title: 'Close Tab', keys: ['Mod+W'] },
+            ],
+          ],
+        },
+        {
+          label: 'Window',
+          groups: [[{ id: 'tab.next', title: 'Show Next Tab', keys: ['Ctrl+Tab'] }]],
+        },
+      ],
+      { platform: 'darwin', appName: 'Penmoss', devTools: false, onCommand: () => undefined },
+    );
+    const file = tabbed.find((menu) => menu.label === 'File')!
+      .submenu as Electron.MenuItemConstructorOptions[];
+    expect(file.find((item) => item.id === 'tab.close')?.accelerator).toBe('CommandOrControl+W');
+    const close = file.find((item) => item.role === 'close')!;
+    expect(close.label).toBe('Close Window');
+    expect(close.accelerator).toBe('Shift+CommandOrControl+W');
+    const window = tabbed.find((menu) => menu.label === 'Window')!
+      .submenu as Electron.MenuItemConstructorOptions[];
+    expect(window.find((item) => item.id === 'tab.next')?.accelerator).toBe('Control+Tab');
+
+    // A note window's page sends no Close Tab: ⌘W closes the window, as before.
+    const plain = menuTemplate(
+      [{ label: 'File', groups: [[{ id: 'tab.new', title: 'New Tab', keys: ['Mod+T'] }]] }],
+      { platform: 'darwin', appName: 'Penmoss', devTools: false, onCommand: () => undefined },
+    );
+    const plainFile = plain.find((menu) => menu.label === 'File')!
+      .submenu as Electron.MenuItemConstructorOptions[];
+    expect(plainFile.find((item) => item.role === 'close')).toEqual({ role: 'close' });
+  });
+
+  // PEN-140 (A1503): Close Tab, Close Other Tabs and Close Window are one closing group.
+  it('ends the group Close Tab is in with Close Window, after the File menu’s other groups', () => {
+    const template = menuTemplate(
+      [
+        {
+          label: 'File',
+          groups: [
+            [
+              { id: 'note.new', title: 'New Note', keys: [] },
+              { id: 'tab.new', title: 'New Tab', keys: ['Mod+T'] },
+            ],
+            [{ id: 'note.delete', title: 'Move to Trash', keys: [] }],
+            [
+              { id: 'tab.close', title: 'Close Tab', keys: ['Mod+W'] },
+              { id: 'tab.closeOthers', title: 'Close Other Tabs', keys: [] },
+            ],
+          ],
+        },
+      ],
+      { platform: 'darwin', appName: 'Penmoss', devTools: false, onCommand: () => undefined },
+    );
+    const file = template[1]!.submenu as Electron.MenuItemConstructorOptions[];
+    expect(file.map((item) => item.label ?? item.type)).toEqual([
+      'New Note',
+      'New Tab',
+      'separator',
+      'Move to Trash',
+      'separator',
+      'Close Tab',
+      'Close Other Tabs',
+      'Close Window',
+    ]);
+  });
+
+  // T39 pass 2 (A526): what cannot run now is greyed out, as in any Mac app.
+  it('greys out an item the page says cannot run now', () => {
+    const template = menuTemplate(
+      [
+        {
+          label: 'File',
+          groups: [
+            [
+              { id: 'note.new', title: 'New note', keys: ['Mod+Alt+N'] },
+              { id: 'note.delete', title: 'Move to Trash', keys: [], enabled: false },
+            ],
+          ],
+        },
+      ],
+      { platform: 'darwin', appName: 'Penmoss', devTools: false, onCommand: () => undefined },
+    );
+    const file = template[1]!.submenu as Electron.MenuItemConstructorOptions[];
+    expect(file.slice(0, 2).map((item) => [item.id, item.enabled])).toEqual([
+      ['note.new', true],
+      ['note.delete', false],
+    ]);
+  });
+
+  it('puts Settings and Quit in File elsewhere, and development tools only in development', () => {
+    const template = menuTemplate(menus, {
+      platform: 'linux',
+      appName: 'Penmoss',
+      devTools: true,
+      onCommand: () => undefined,
+    });
+    expect(template[0]!.label).toBe('File');
+    const file = template[0]!.submenu as Electron.MenuItemConstructorOptions[];
+    expect(file.map((item) => item.role ?? item.id ?? item.type).slice(-2)).toEqual([
+      'app.settings',
+      'quit',
+    ]);
+    const view = template.find((menu) => menu.label === 'View')!
+      .submenu as Electron.MenuItemConstructorOptions[];
+    expect(view.map((item) => item.role)).toContain('toggleDevTools');
+  });
+});

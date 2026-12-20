@@ -1,13 +1,10 @@
 import { Icon } from '@penmoss/ui/icons';
-import { DialogClose } from '../shell/DialogClose';
-import { PickerField, PickerListbox } from '../shell/picker';
-import { ModalOverlay } from '../shell/ModalOverlay';
-import { usePickerList } from '../shell/picker-list';
+import { DialogClose, ModalOverlay, PickerField, PickerListbox, usePickerList } from '../shell';
 import type { Theme } from '@penmoss/ui/theme';
 import { useEffect, useMemo, useState } from 'react';
 import { fuzzyMatch, highlightRuns } from '@penmoss/core/fuzzy';
 import { useThemeController } from './hooks';
-import { useTrackedDialog } from '../analytics/dialog';
+import { useTrackedDialog } from '../analytics';
 
 export interface ThemePickerProps {
   readonly themes: readonly Theme[];

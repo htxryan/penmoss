@@ -7,9 +7,9 @@
  * panel (60rem), the open panel lies over the note's text instead of pushing it.
  */
 import { useCallback, useLayoutEffect, useState, type RefObject } from 'react';
-import { devicePref, deviceStorage, useDevicePref } from '../shell/device-pref';
-import type { KeyValueStore } from '../shell/key-value';
-import { useNarrowWindow } from '../shell/media';
+import { useNarrowWindow } from '../shell';
+import { devicePref, deviceStorage, useDevicePref } from '../device-pref';
+import type { KeyValueStore } from '../key-value';
 
 export type NotePanelMode = 'closed' | 'open';
 

@@ -16,7 +16,7 @@ import {
   stateFor,
   type AnalyticsEvent,
   type EventKind,
-} from '@penmoss/core/analytics';
+} from '@penmoss/analytics';
 import { CLIP_LIMITS, type ClipReason } from '@penmoss/core/clip';
 import { ClipGuard, Collected, type Resolve } from '@penmoss/core/clip-guard';
 import {

@@ -1,7 +1,7 @@
 import { SIDEBAR_SECTION_NAMES, type SidebarSection } from '@penmoss/core/sidebar-layout';
 import { Icon } from '@penmoss/ui/icons';
 import { useRef, type ReactNode } from 'react';
-import { useScrollArea } from '../analytics/scroll';
+import { useScrollArea } from '../analytics';
 import { useReorder, type Reorder } from './reorder';
 import { useOnRevealNotebooks } from './reveal-notebooks';
 import type { SidebarLayout } from './sidebar-layout-state';

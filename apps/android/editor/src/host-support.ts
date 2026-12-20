@@ -4,7 +4,7 @@
  * page import.
  */
 import type { FromPlugin } from './plugin-protocol';
-import { type ScrollClock } from '@penmoss/core/analytics';
+import { type ScrollClock } from '@penmoss/analytics';
 import {
   type BlockItem,
   type CollabEditor,

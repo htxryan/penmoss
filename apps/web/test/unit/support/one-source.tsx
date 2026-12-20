@@ -5,7 +5,7 @@
  * notebook's scope). The views then take the paths users get, not a single-source stand-in.
  */
 import type { ReactNode } from 'react';
-import type { DesktopGit, GitNotebookInfo } from '../../../src/desktop/bridge';
+import type { DesktopGit, GitNotebookInfo } from '@penmoss/host-api';
 import { NotesProvider } from '../../../src/notes/context';
 import { NoteDirectory } from '../../../src/notes/directory';
 import type { LocalNotes } from '../../../src/notes/service-types';

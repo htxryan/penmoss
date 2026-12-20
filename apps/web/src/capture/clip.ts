@@ -8,11 +8,11 @@
  * A page that can't be saved throws a `ClipError`: the form says why and offers Save Link Only
  * and Try Again, so the capture is never lost.
  */
-import { countBucket, durationBucket } from '@penmoss/core/analytics';
+import { countBucket, durationBucket } from '@penmoss/analytics';
 import { ClipError, decodePage, type ClipHost, type ClipReason } from '@penmoss/core/clip';
-import { record } from '../analytics/record';
-import type { Notes } from '../notes/service';
-import type { Workspace } from '../workspace/service';
+import { record } from '../analytics';
+import type { Notes } from '../notes';
+import type { Workspace } from '../workspace';
 import type { SavedCapture } from './save';
 
 /** What the form asks for: the capture, its link, and the boxes ticked. */

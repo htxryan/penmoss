@@ -2,7 +2,7 @@
 import { TAG_DESCRIPTION_MAX } from '@penmoss/core/tags';
 import { Icon } from '@penmoss/ui/icons';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { Workspace } from '../workspace/service';
+import type { Workspace } from '../workspace';
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'failed';
 

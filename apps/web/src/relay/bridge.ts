@@ -20,10 +20,9 @@ import type {
   PluginOrigin,
   RepoFolders,
   RepoList,
-} from '../desktop/bridge';
+} from '@penmoss/host-api';
 import { pluginFromWire, type WirePlugin } from '@penmoss/git-notebook/github-browse';
-import type { GitSyncStatus } from '../sources/engine-host';
-import type { GitSource } from '../sources/git-source';
+import type { GitSource, GitSyncStatus } from '../sources';
 
 /** A served notebook as the relay lists it. */
 export interface RelayNotebook {

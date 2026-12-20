@@ -12,16 +12,18 @@ import { BADGE_SETTINGS } from './badge';
  * nor the graph's view (PEN-379): its searches and folder are about the notebook's own notes;
  * nor a plugin's settings (`plugin.<id>`), which follow their own notebook.
  */
-const NOT_COPIED: ReadonlySet<string> = new Set([
-  QUICK_ACCESS_SETTING,
-  BOOKMARKS_SETTING,
-  GRAPH_VIEW_SETTING,
-  ...BADGE_SETTINGS,
-]);
+let cachedNotCopied: ReadonlySet<string> | null = null;
+const notCopiedSet = (): ReadonlySet<string> =>
+  (cachedNotCopied ??= new Set([
+    QUICK_ACCESS_SETTING,
+    BOOKMARKS_SETTING,
+    GRAPH_VIEW_SETTING,
+    ...BADGE_SETTINGS,
+  ]));
 
 /** Not copied: Quick Access, the badge, the icons, the graph's view, plugins' settings, and the look and layout, which stay on each device (A1626). */
 const notCopied = (key: string): boolean =>
-  NOT_COPIED.has(key) ||
+  notCopiedSet().has(key) ||
   isLocalSetting(key) ||
   key.startsWith(ICON_SETTING_PREFIX) ||
   key.startsWith(PLUGIN_SETTING_PREFIX);

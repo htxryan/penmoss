@@ -17,9 +17,9 @@ import {
   withCompletions,
 } from '@penmoss/core/search';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { RANKING_CASES } from '../../core/test/support/search-ranking';
-import { ftsMatch, searchWords, wordRange } from '../../core/test/support/sqlite-fts';
-import { vaultDocuments } from '../../core/test/support/search-vault-docs';
+import { RANKING_CASES } from '@penmoss/test-kit/search-ranking';
+import { ftsMatch, searchWords, wordRange } from '@penmoss/core/testing/sqlite-fts';
+import { vaultDocuments } from '@penmoss/core/testing/search-vault-docs';
 import { LocalSearchIndex, type LocalSearchDocument } from '../src/local-index';
 
 const docs: LocalSearchDocument[] = vaultDocuments().map((doc) => ({

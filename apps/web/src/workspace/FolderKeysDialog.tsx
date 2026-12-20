@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { keyPrefixProblem, normaliseKeyPrefix } from '@penmoss/core/keys';
-import { useTypedLength } from '../analytics/typed';
-import { ConfirmDialog } from '../shell/ConfirmDialog';
+import { useTypedLength } from '../analytics';
+import { ConfirmDialog } from '../shell';
 
 export interface FolderKeysDialogProps {
   readonly folderName: string;

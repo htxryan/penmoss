@@ -13,7 +13,7 @@ import {
   repositoryFiles,
   type Launched,
 } from './support';
-import type {} from '../../../web/src/desktop/bridge';
+import type {} from '@penmoss/host-api';
 
 // PEN-213: Quick Capture clips a web page. A capture holding a link shows Save Page Text and
 // Save Screenshot; saved, the page's text, its pictures and a full-length screenshot go in a new

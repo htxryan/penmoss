@@ -21,11 +21,9 @@ import {
 } from '@penmoss/core/keys';
 import type { DocJson, KeyRef, NoteLink } from '@penmoss/core/links';
 import type { ExtractedTask } from '@penmoss/core/tasks';
-import { type NoteText } from '../store/idb';
+import { Attachments, type NoteText, ReplicaKeeper, type ReplicaSnapshot } from '../store';
 import { type NoteMeta, type NoteRecord, valuesField } from '@penmoss/model/record';
 import { createdOf, toMeta } from '@penmoss/model/records';
-import { Attachments } from '../store/attachments';
-import { ReplicaKeeper, type ReplicaSnapshot } from '../store/keeper';
 import type { BaseDefinition, BaseNote } from '@penmoss/core/bases';
 import { writeBase } from '@penmoss/model/base';
 import { itemSearchText, setItemExt, writeItemText, type PluginKind } from '@penmoss/model/item';
@@ -51,14 +49,14 @@ import {
 import { type TagChange } from '@penmoss/model/tags';
 import { bodyJson, createYjs14Replica } from '@penmoss/model/yjs14';
 import { applyLive, mergeNotes, sameListing, type LiveNote, type NoteListEntry } from './list';
-import { changeOptions } from './option-changes';
 import {
+  changeOptions,
   deletePropertyEverywhere,
-  renamePropertyEverywhere,
   type PropertyDeleted,
   type PropertyRenamed,
-} from './property-changes';
-import { TagChanges } from './tag-changes';
+  renamePropertyEverywhere,
+} from '../properties';
+import { TagChanges } from './tag-journal';
 import {
   type AppSyncState,
   type LocalLinks,

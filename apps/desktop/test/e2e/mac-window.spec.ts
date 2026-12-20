@@ -7,7 +7,7 @@ import {
   PICTURES,
   TITLE_BAR_ROWS,
   UNDER_ROWS,
-} from '../../../web/src/desktop/no-drag';
+} from '@penmoss/host-api/no-drag';
 import { TITLE_BAR_INSET, TITLE_BAR_ROW, TRAFFIC_LIGHTS } from '../../src/mac-window';
 import {
   body,

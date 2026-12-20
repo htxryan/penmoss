@@ -11,7 +11,7 @@
  * After changing core's calendar functions or words, write the file again:
  * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/android-editor test journal-calendar-contract`.
  */
-import { writeFileSync } from 'node:fs';
+import { writeContract } from '@penmoss/test-kit/contracts';
 import { resolve } from 'node:path';
 import { addDays, isoWeek, isoWeekday, longDate, plainDate, todayIn } from '@penmoss/core/periodic';
 import { describe, expect, it } from 'vitest';
@@ -72,11 +72,8 @@ function journalCalendarContract() {
 describe('journal calendar contract v1', () => {
   it('is what core says for each month, week and instant, exactly', () => {
     const expected = journalCalendarContract();
-    if (process.env['PENMOSS_WRITE_CONTRACTS']) {
-      // Run from the package, as `pnpm --filter` does.
-      const file = resolve(process.cwd(), '../contract/journal-calendar-v1.json');
-      writeFileSync(file, `${JSON.stringify(expected, null, 2)}\n`);
-    }
+    // Run from the package, as `pnpm --filter` does.
+    writeContract(resolve(process.cwd(), '../contract/journal-calendar-v1.json'), expected);
     expect(contract).toEqual(expected);
   });
 });

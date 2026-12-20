@@ -1,6 +1,6 @@
 /**
  * A kept browser's usage record (PEN-203, A1713), on its relay: the Mac's own analytics, core's
- * host (`@penmoss/core/analytics/host`) and store (`AnalyticsStore`), in a Durable Object of its
+ * host (`@penmoss/analytics/host`) and store (`AnalyticsStore`), in a Durable Object of its
  * own per browser (`analytics:<browser id>`), over that object's SQLite. The answer and the ref
  * key are kept beside the events in its blobs, as a Mac keeps them in `~/.penmoss`. The page's
  * `analytics` bridge (apps/web/src/relay/app-bridge.ts) calls it through `/app/analytics`.
@@ -21,7 +21,7 @@ import {
   type AnalyticsOs,
   type ConsentFile,
   type StoredEvent,
-} from '@penmoss/core/analytics';
+} from '@penmoss/analytics';
 import {
   Analytics,
   parseLimitChanges,
@@ -30,8 +30,8 @@ import {
   type EventLimits,
   type Inserted,
   type StoreApi,
-} from '@penmoss/core/analytics/host';
-import { analyticsBase, AnalyticsStore, type StoreDatabase } from '@penmoss/core/analytics/store';
+} from '@penmoss/analytics/host';
+import { analyticsBase, AnalyticsStore, type StoreDatabase } from '@penmoss/analytics/store';
 import type { Blobs, SqlStorageLike } from './storage';
 
 /** What a browser's page asks of its record. */

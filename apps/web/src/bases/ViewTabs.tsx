@@ -19,13 +19,11 @@ import { removeView, setView } from '@penmoss/model/base';
 import { Icon } from '@penmoss/ui/icons';
 import type * as Y from '@y/y';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
-import { ConfirmDialog } from '../shell/ConfirmDialog';
-import { Menu, MenuItem } from '../shell/Menu';
-import { Segmented } from '../shell/Segmented';
-import { showToast } from '../toasts/toasts';
+import { ConfirmDialog, Menu, MenuItem, Segmented } from '../shell';
+import { showToast } from '../toasts';
 import { useWindowMenu } from './model';
 import { BasePopover } from './Popover';
-import { usePluginRegistry } from '../plugins/use-plugins';
+import { usePluginRegistry } from '../plugins';
 
 export function ViewTabs({
   doc,

@@ -5,7 +5,7 @@
  * analytics catalogue.
  */
 import { notebookTag } from '@penmoss/core/note-ref';
-import { AGENT_CLIENTS, isCatalogued, TOOL_NAMES } from '@penmoss/core/analytics';
+import { AGENT_CLIENTS, isCatalogued, TOOL_NAMES } from '@penmoss/analytics';
 import { describe, expect, it } from 'vitest';
 import {
   LocalMcpServer,

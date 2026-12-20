@@ -193,9 +193,9 @@ export const trackedControl = {
     },
     messages: {
       untracked:
-        '<{{ tag }}> is a control without data-command or data-event: give it its own data-event="<area>.<thing>" (and add the id to CLICK_NAMES in packages/core/src/analytics/catalogue.ts), data-command="<command id>" if it runs one, or data-untracked="<why it is not a control, in three words or more>".',
+        '<{{ tag }}> is a control without data-command or data-event: give it its own data-event="<area>.<thing>" (and add the id to CLICK_NAMES in packages/analytics/src/catalogue/), data-command="<command id>" if it runs one, or data-untracked="<why it is not a control, in three words or more>".',
       wrapper:
-        '<{{ name }}> draws a control and has no id of its own: give it {{ props }} (and add the id to CLICK_NAMES in packages/core/src/analytics/catalogue.ts).',
+        '<{{ name }}> draws a control and has no id of its own: give it {{ props }} (and add the id to CLICK_NAMES in packages/analytics/src/catalogue/).',
       item: "Each of <{{ name }}>'s {{ items }} draws a control: give it its own {{ props }} (and add the id to CLICK_NAMES).",
       reason:
         'data-untracked needs a reason written out, three words or more: why this is not a control a person uses.',

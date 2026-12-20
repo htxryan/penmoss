@@ -3,7 +3,7 @@ import { FEEDBACK_FORMATS, setFeedbackLink, type FeedbackEditor } from '@penmoss
 import { ariaKeyShortcuts, comboFromKeymapName, withKeys } from '@penmoss/editor/keys';
 import { Icon, type IconName } from '@penmoss/ui/icons';
 import type { RefObject } from 'react';
-import type { TypedLengthMarks } from '../analytics/typed';
+import type { TypedLengthMarks } from '../analytics';
 
 /** The toolbar's icons, and glyphs where the icon set has none. */
 const ICONS: Readonly<Record<string, IconName>> = {

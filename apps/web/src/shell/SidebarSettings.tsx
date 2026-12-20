@@ -6,17 +6,15 @@ import {
 } from '@penmoss/core/sidebar-layout';
 import { Icon } from '@penmoss/ui/icons';
 import { useId, type CSSProperties } from 'react';
-import { PreviewCommands } from '../commands/CommandsRoot';
-import { GroupHead, SettingRow, Switch } from '../pages/settings-rows';
-import { PreviewTabs } from '../theme/PreviewTabs';
+import { PreviewCommands } from '../commands';
+import { GroupHead, settingId, SettingRow, SettingsHeader, Switch } from '../settings/kit';
+import { PreviewTabs } from '../theme';
 import { useSidebarDisplay } from './display';
 import { usePaneSize } from './pane-widths';
 import { useReorder } from './reorder';
 import { PreviewSidebarBody } from './SidebarBody';
 import { useSidebarLayout, type SidebarLayout } from './sidebar-layout-state';
 import { SHORTCUTS } from './sidebar-shortcuts';
-import { SettingsHeader } from '../pages/SettingsHeader';
-import { settingId } from '../pages/settings-index';
 import { counted } from '@penmoss/core/words';
 
 /** The shortcuts a switch hides: all but Search, which always shows (A576). */

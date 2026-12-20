@@ -9,7 +9,7 @@
  * After changing `packages/core/src/invisible.ts`, write the file again:
  * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/android-editor test invisible-contract`.
  */
-import { writeFileSync } from 'node:fs';
+import { writeContract } from '@penmoss/test-kit/contracts';
 import { resolve } from 'node:path';
 import { stripInvisible } from '@penmoss/core/invisible';
 import { describe, expect, it } from 'vitest';
@@ -42,11 +42,8 @@ describe('invisible characters contract v1', () => {
       version: 1,
       vectors: NAMES.map((text) => ({ text, visible: stripInvisible(text, ' ') })),
     };
-    if (process.env['PENMOSS_WRITE_CONTRACTS']) {
-      // Run from the package, as `pnpm --filter` does.
-      const file = resolve(process.cwd(), '../contract/invisible-v1.json');
-      writeFileSync(file, `${JSON.stringify(expected, null, 2)}\n`);
-    }
+    // Run from the package, as `pnpm --filter` does.
+    writeContract(resolve(process.cwd(), '../contract/invisible-v1.json'), expected);
     expect(contract).toEqual(expected);
   });
 });

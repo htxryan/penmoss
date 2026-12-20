@@ -4,7 +4,7 @@
  */
 import { cleanTitle, isolatedTitle, UNTITLED } from '@penmoss/core/titles';
 import { useSyncExternalStore } from 'react';
-import type { Notes } from '../notes/service';
+import type { Notes } from '../notes';
 
 export interface Trashed {
   /** The notes moved, one or several (the tree's context menu, T42, A570). */

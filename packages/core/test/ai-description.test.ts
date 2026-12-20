@@ -18,7 +18,7 @@ import {
   resolveAiDescription,
   type AiLevels,
 } from '../src/ai-description';
-import { isLocalSetting, isNotebookSetting } from '../src/settings';
+import { isLocalSetting, isNotebookSetting } from '../src/settings/settings';
 import type { FolderRecord } from '../src/workspace';
 
 const levels = (over: Partial<AiLevels> = {}): AiLevels => ({

@@ -5,6 +5,7 @@
  * words.
  */
 import { describe, expect, it } from 'vitest';
+import { writeContract } from '@penmoss/test-kit/contracts';
 import {
   adviceFor,
   checkArguments,
@@ -13,7 +14,6 @@ import {
   describeRefusal,
   toolDefinitions,
 } from '../src/local/tools';
-import { writeFileSync } from 'node:fs';
 import fixture from './fixtures/mcp-tool-list.json';
 
 describe('shared MCP tool definitions', () => {
@@ -26,12 +26,7 @@ describe('shared MCP tool definitions', () => {
       annotations: tool.annotations,
     }));
     // After changing a tool: PENMOSS_WRITE_CONTRACTS=1 … vitest run mcp-tools router, then Prettier.
-    if (process.env['PENMOSS_WRITE_CONTRACTS'] === '1') {
-      writeFileSync(
-        new URL('./fixtures/mcp-tool-list.json', import.meta.url),
-        JSON.stringify(listed, null, 2),
-      );
-    }
+    writeContract(new URL('./fixtures/mcp-tool-list.json', import.meta.url), listed);
     expect(JSON.stringify(listed)).toBe(JSON.stringify(fixture));
   });
 

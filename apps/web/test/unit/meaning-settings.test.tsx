@@ -2,11 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type {
-  DesktopMeaning,
-  DesktopMeaningStatus,
-  PenmossDesktop,
-} from '../../src/desktop/bridge';
+import type { DesktopMeaning, DesktopMeaningStatus, PenmossDesktop } from '@penmoss/host-api';
 import { MeaningSettings } from '../../src/search/MeaningSettings';
 import { meaningStatusText } from '../../src/search/meaning-status';
 

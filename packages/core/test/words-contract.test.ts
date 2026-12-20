@@ -9,7 +9,8 @@
  * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/core exec vitest run test/words-contract`,
  * then `pnpm exec prettier --write apps/android/contract/words-v1.json`.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { writeContract } from '@penmoss/test-kit/contracts';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
@@ -21,7 +22,7 @@ import {
   listDate,
   shortWhen,
   timeAgo,
-} from '../src/words';
+} from '../src/ui-data/words';
 
 const FILE = fileURLToPath(
   new URL('../../../apps/android/contract/words-v1.json', import.meta.url),
@@ -82,7 +83,7 @@ function contract() {
 
 const text = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
 
-if (process.env['PENMOSS_WRITE_CONTRACTS'] === '1') writeFileSync(FILE, text(contract()));
+writeContract(FILE, text(contract()));
 
 describe('words-v1.json', () => {
   it('holds what formatBytes() and timeAgo() write for each case', () => {

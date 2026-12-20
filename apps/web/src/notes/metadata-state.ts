@@ -7,8 +7,8 @@ import {
   withField,
   type MetadataField,
 } from '@penmoss/core/note-metadata';
-import { useAppSettings } from '../sources/hooks';
-import { usePluginNoteFields } from '../plugins/note-fields';
+import { useAppSettings } from '../sources';
+import { usePluginNoteFields } from '../plugins';
 
 export interface NoteMetadataSettings {
   /** The fields under a note's title, in order. */

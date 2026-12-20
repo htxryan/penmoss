@@ -6,17 +6,16 @@ import {
 } from '@penmoss/core/templates';
 import { Icon } from '@penmoss/ui/icons';
 import { useId, useRef, useState } from 'react';
-import { GroupHead, SettingRow } from '../pages/settings-rows';
-import { SettingsHeader } from '../pages/SettingsHeader';
-import { SourceScopeOr } from '../sources/context';
-import { useSourcesState } from '../sources/hooks';
-import { NotebookBadge } from '../sources/NotebookBadge';
-import type { Source } from '../sources/registry';
-import { FolderPicker } from '../workspace/FolderPicker';
-import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
-import { folderChoices } from '../workspace/model';
-import { useFolderTree } from '../workspace/tree';
-import { thisDevice } from '../theme/device-only';
+import { GroupHead, SettingRow, SettingsHeader } from '../settings/kit';
+import { NotebookBadge, type Source, SourceScopeOr, useSourcesState } from '../sources';
+import {
+  folderChoices,
+  FolderPicker,
+  useFolderTree,
+  useWorkspace,
+  useWorkspaceState,
+} from '../workspace';
+import { thisDevice } from '../theme';
 import { TemplatePicker } from './TemplatePicker';
 import { listTemplates, templateFolderOf } from './templates';
 

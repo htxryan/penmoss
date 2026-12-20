@@ -5,7 +5,7 @@
  */
 import type { MergePlace } from '@penmoss/model/note-composer';
 import { createYjs14Replica } from '@penmoss/model/yjs14';
-import type { Source } from '../sources/registry';
+import type { Source } from '../sources';
 
 export async function mergeNotes(
   source: Source,

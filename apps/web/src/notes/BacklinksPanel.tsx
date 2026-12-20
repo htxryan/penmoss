@@ -19,7 +19,7 @@ import {
   openIntent,
   openPath,
 } from '../router';
-import { openNoteWindow } from '../window/open';
+import { openNoteWindow } from '../window';
 import {
   cachedBacklinks,
   listKey,
@@ -30,7 +30,7 @@ import {
 } from './backlinks';
 import { noteHref } from './directory';
 import { useNoteList, useNotes } from './hooks';
-import { showToast } from '../toasts/toasts';
+import { showToast } from '../toasts';
 import { useDirectory } from './directory-hooks';
 import { displayTitle } from './list';
 

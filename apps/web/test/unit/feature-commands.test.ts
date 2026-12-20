@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COMMANDS } from '../../src/commands/definitions';
-import { codeBlockOfCommand, featureOfCommand } from '../../src/plugins/feature-commands';
+import { codeBlockOfCommand, featureOfCommand } from '../../src/plugins/host/feature-commands';
 
 // PEN-389: the commands each built-in plugin's feature brings.
 describe('featureOfCommand', () => {

@@ -1,9 +1,8 @@
 import { formatCombo } from '@penmoss/editor/keys';
 import { useEffect, useId, useState } from 'react';
-import { Kbd } from '../commands/Kbd';
-import { useKeyRecorder } from '../commands/recorder';
-import { SettingRow } from '../pages/settings-rows';
-import { desktop, type CaptureHotkey } from './bridge';
+import { Kbd, useKeyRecorder } from '../commands';
+import { SettingRow } from '../settings/kit';
+import { desktop, type CaptureHotkey } from '@penmoss/host-api';
 import { acceleratorToCombo, comboToAccelerator } from './hotkey-keys';
 
 /**

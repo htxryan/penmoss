@@ -1,8 +1,10 @@
 import { ariaKeyShortcuts } from '@penmoss/editor/keys';
 import { Icon, type IconName } from '@penmoss/ui/icons';
-import { useCommands, useKeys } from '../commands/hooks';
-import { Kbd } from '../commands/Kbd';
-import { Menu } from '../shell/Menu';
+import { Kbd, useCommands, useKeys } from '../commands';
+import { Menu } from '../shell';
+import type { NotePanelTab } from './panel-tabs';
+
+export type { NotePanelTab };
 
 /** One item: the command it runs, and its checked state for a toggle. */
 function Item({
@@ -47,9 +49,6 @@ function Item({
     </button>
   );
 }
-
-/** What the note's side panel shows (T51, A936), or null while it is closed. */
-export type NotePanelTab = 'info' | 'backlinks' | 'footnotes' | 'comments' | 'history' | 'graph';
 
 /** A side panel's tab: a note's, or a plugin's panel on a plugin item (PEN-296 T3). */
 export type SidePanelTab = NotePanelTab | `panel:${string}`;

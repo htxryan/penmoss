@@ -9,19 +9,17 @@ import {
   type ThemeMode,
 } from '@penmoss/ui/theme';
 import { useId, useState, type CSSProperties } from 'react';
-import { CompactTitleBarSetting } from '../desktop/CompactTitleBarSetting';
-import { desktop } from '../desktop/bridge';
-import { TooltipDelaySetting } from '../shell/TooltipDelaySetting';
-import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
+import { CompactTitleBarSetting } from '../desktop';
+import { desktop } from '@penmoss/host-api';
+import { Segmented, TooltipDelaySetting } from '../shell';
+import { useWorkspace, useWorkspaceState } from '../workspace';
 import { AppPreview } from './AppPreview';
 import { useThemeState } from './hooks';
 import { FontSettings } from './FontSettings';
 import { PreviewTabs } from './PreviewTabs';
 import { TypeSpecimen } from './TypeSpecimen';
-import { GroupHead, SettingRow } from '../pages/settings-rows';
+import { GroupHead, SettingRow, SettingsHeader } from '../settings/kit';
 import { ThemeEditor } from './ThemeEditor';
-import { SettingsHeader } from '../pages/SettingsHeader';
-import { Segmented } from '../shell/Segmented';
 
 const MODES: ReadonlyArray<{ mode: ThemeMode; label: string; icon: IconName }> = [
   { mode: 'light', label: 'Light', icon: 'sun' },

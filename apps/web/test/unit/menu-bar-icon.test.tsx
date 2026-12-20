@@ -2,17 +2,17 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MenuBar, MenuBarPin, PenmossDesktop } from '../../src/desktop/bridge';
+import type { MenuBar, MenuBarPin, PenmossDesktop } from '@penmoss/host-api';
 import { MenuBarIconSetting } from '../../src/desktop/MenuBarIconSetting';
 import { QuickAccessMenuBar } from '../../src/desktop/QuickAccessMenuBar';
-import type { QuickAccessNote } from '../../src/notes/quick-access';
+import type { QuickAccessNote } from '../../src/sidebar/quick-access';
 
 // T51 item 17 (A945, A946) in the page: the main window tells the Mac app the Quick Access
 // notes and their titles as they change, and Settings → Quick Capture shows the per-Mac switch. The
 // Electron suite (apps/desktop/test/e2e/menu-bar.spec.ts) checks the menu in the app.
 
 let pinned: readonly Omit<QuickAccessNote, 'notebook'>[] = [];
-vi.mock('../../src/notes/quick-access', () => ({
+vi.mock('../../src/sidebar/quick-access', () => ({
   useQuickAccessNotes: (): readonly QuickAccessNote[] =>
     pinned.map((pin) => ({ notebook: null, ...pin })),
 }));

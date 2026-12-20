@@ -6,7 +6,7 @@
  */
 import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { AnalyticsEvent } from '@penmoss/core/analytics';
+import type { AnalyticsEvent } from '@penmoss/analytics';
 import { addDays, dayOf } from '../src/day';
 import { insertEvent } from '../src/ingest';
 import { NAMED_QUERIES, parameterCount, runQuery, type QueryParams } from '../src/queries';

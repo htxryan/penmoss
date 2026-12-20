@@ -7,11 +7,7 @@ import { loadBacklinks, localUnlinked, distinct, othersKey } from '../../src/not
 import { NoteDirectory, noteHref } from '../../src/notes/directory';
 import { MAX_LIVE_EMBEDS } from '../../src/notes/embed-watcher';
 import type { Notes } from '../../src/notes/service';
-import {
-  appendHeading,
-  appendLinkParagraph,
-  appendParagraph,
-} from '../../../../packages/model/test/support/editing';
+import { appendHeading, appendLinkParagraph, appendParagraph } from '@penmoss/model/testing';
 import { testNotes } from './support/local-sources';
 import { memoryNotes } from './support/memory-notes';
 

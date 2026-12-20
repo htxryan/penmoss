@@ -5,7 +5,7 @@
  * core's `settingValueProps` lets an event say: a switch's on or off, a whole number, a listed
  * word, or `changed: true` (the capture hotkey's keys).
  */
-import { settingValueProps } from '@penmoss/core/analytics';
+import { settingValueProps } from '@penmoss/analytics';
 import { analytics } from './services';
 
 /** The settings main records, each written where its comment says. */

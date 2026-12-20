@@ -3,7 +3,7 @@
  * the days before today into daily_counts and daily_installs, rebuilds them the same each time,
  * deletes events past 13 months and rollups past 25 months in batches, and fills the catalogue.
  */
-import { CATALOGUE, type AnalyticsEvent } from '@penmoss/core/analytics';
+import { CATALOGUE, type AnalyticsEvent } from '@penmoss/analytics';
 import { createScheduledController } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';

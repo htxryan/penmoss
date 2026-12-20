@@ -18,7 +18,7 @@ import {
 import type { TemplateContent } from '@penmoss/model/templates';
 import { createYjs14Replica } from '@penmoss/model/yjs14';
 import type { AskQuestions } from '@penmoss/plugins';
-import type { Source } from '../sources/registry';
+import type { Source } from '../sources';
 import { fillWithPlugins, type FilledTemplate } from './plugin-templates';
 
 export type { TemplateEntry };

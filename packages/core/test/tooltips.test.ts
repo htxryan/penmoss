@@ -5,7 +5,7 @@ import {
   TOOLTIP_DELAY_SETTING,
   tooltipDelay,
   tooltipDelayChoice,
-} from '../src/tooltips';
+} from '../src/settings/tooltips';
 
 // PEN-70 (A1247): Settings → Display → Show Tooltips After, the synced `tooltip.delay`.
 

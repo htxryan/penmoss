@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
-import { useCommand, useCommands } from '../commands/hooks';
-import { useSourcesRegistry } from '../sources/hooks';
-import { openInMain, openNoteWindow } from '../window/open';
+import { useCommand, useCommands } from '../commands';
+import { useSourcesRegistry } from '../sources';
+import { openInMain, openNoteWindow } from '../window';
 import { useLayoutState, useTabsState, useWindowTabs } from './hooks';
-import { useNarrowWindow } from '../shell/media';
+import { useNarrowWindow } from '../shell';
 import { isStacked } from './layout';
 import { activeTab, currentEntry, isBareHome, noteIdOfPath, NEW_TAB_PATH } from './state';
 
