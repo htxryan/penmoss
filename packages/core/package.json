@@ -20,6 +20,7 @@
     "./keys": "./src/keys.ts",
     "./fnv": "./src/fnv.ts",
     "./links": "./src/links.ts",
+    "./find": "./src/find.ts",
     "./line-symbols": "./src/line-symbols.ts",
     "./characters": "./src/characters.ts",
     "./glyph-search": "./src/glyph-search.ts",

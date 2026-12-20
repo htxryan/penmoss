@@ -166,6 +166,34 @@
       "keys": ["Mod+Shift+M"]
     },
     {
+      "id": "note.find",
+      "title": "Find in Note",
+      "area": "Note",
+      "scope": "global",
+      "keys": ["Mod+F"]
+    },
+    {
+      "id": "note.findReplace",
+      "title": "Find and Replace",
+      "area": "Note",
+      "scope": "global",
+      "keys": ["Mod+H"]
+    },
+    {
+      "id": "note.findNext",
+      "title": "Find Next",
+      "area": "Note",
+      "scope": "global",
+      "keys": ["F3"]
+    },
+    {
+      "id": "note.findPrevious",
+      "title": "Find Previous",
+      "area": "Note",
+      "scope": "global",
+      "keys": ["Shift+F3"]
+    },
+    {
       "id": "note.delete",
       "title": "Move to Trash",
       "area": "Note",
@@ -988,6 +1016,34 @@
     {
       "id": "editor.addColumn",
       "title": "Add Column",
+      "area": "Editor",
+      "scope": "editor",
+      "keys": []
+    },
+    {
+      "id": "editor.fold",
+      "title": "Fold",
+      "area": "Editor",
+      "scope": "editor",
+      "keys": ["Mod+Shift+["]
+    },
+    {
+      "id": "editor.unfold",
+      "title": "Unfold",
+      "area": "Editor",
+      "scope": "editor",
+      "keys": ["Mod+Shift+]"]
+    },
+    {
+      "id": "editor.foldAll",
+      "title": "Fold All",
+      "area": "Editor",
+      "scope": "editor",
+      "keys": []
+    },
+    {
+      "id": "editor.unfoldAll",
+      "title": "Unfold All",
       "area": "Editor",
       "scope": "editor",
       "keys": []

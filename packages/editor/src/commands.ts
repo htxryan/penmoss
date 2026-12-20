@@ -31,6 +31,7 @@ import { comboFromKeymapName, formatCombo } from './keys';
 import type { LineSymbol } from '@penmoss/core/line-symbols';
 import { isApplePlatform } from './keys';
 import { codeBlockInListItem, inListItemLine } from './extensions/code-block';
+import { foldAtSelection, setAllFolded, unfoldAtSelection } from './extensions/fold';
 
 export interface EditorCommandContext {
   readonly editor: Editor;
@@ -303,6 +304,41 @@ const FORMATTING: readonly EditorCommand[] = [
 ];
 
 /**
+ * Folding (PEN-361, A1924): the heading or list item around the caret, or every one in the note.
+ * ⌘⌥[ and ⌘⌥], as VS Code's; elsewhere Ctrl+Alt is AltGr (A90), so Ctrl+Shift+[ and ].
+ */
+const FOLDING: readonly EditorCommand[] = [
+  {
+    id: 'editor.fold',
+    title: 'Fold',
+    keys: [isApplePlatform() ? 'Mod+Alt+[' : 'Mod+Shift+['],
+    area: 'Editor',
+    run: ({ editor }) => foldAtSelection(editor),
+  },
+  {
+    id: 'editor.unfold',
+    title: 'Unfold',
+    keys: [isApplePlatform() ? 'Mod+Alt+]' : 'Mod+Shift+]'],
+    area: 'Editor',
+    run: ({ editor }) => unfoldAtSelection(editor),
+  },
+  {
+    id: 'editor.foldAll',
+    title: 'Fold All',
+    keys: [],
+    area: 'Editor',
+    run: ({ editor }) => setAllFolded(editor, true),
+  },
+  {
+    id: 'editor.unfoldAll',
+    title: 'Unfold All',
+    keys: [],
+    area: 'Editor',
+    run: ({ editor }) => setAllFolded(editor, false),
+  },
+];
+
+/**
  * Indent or outdent (A301, A483): in code, Tab's and Shift+Tab's two spaces; in a list, the item
  * sinks into the one above or lifts out of its list.
  */
@@ -452,6 +488,7 @@ const CLIPBOARD: readonly EditorCommand[] = CLIPBOARD_COMMANDS.map((command) => 
 
 export const EDITOR_COMMANDS: readonly EditorCommand[] = [
   ...FORMATTING,
+  ...FOLDING,
   ...SYMBOL_COMMANDS,
   ...CLIPBOARD,
   INSERT_BLOCK,

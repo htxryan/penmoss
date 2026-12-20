@@ -291,6 +291,31 @@ export type ToEditor =
       readonly purpose: BlockPurpose;
       readonly query: string;
     }
+  /**
+   * Find in the note (PEN-360, ED18): the find bar's query and options, over the editor or the
+   * Markdown source while it shows; an empty query clears the matches. Answered by `found`.
+   */
+  | {
+      readonly v: 1;
+      readonly type: 'find';
+      readonly noteId: string;
+      readonly query: string;
+      readonly matchCase: boolean;
+      readonly wholeWord: boolean;
+      readonly regex: boolean;
+    }
+  /** Find's next match (`forward`) or previous one, wrapping. */
+  | { readonly v: 1; readonly type: 'findStep'; readonly noteId: string; readonly forward: boolean }
+  /** Replace the current match, or every one (`all`, one undo step), with `replacement`. */
+  | {
+      readonly v: 1;
+      readonly type: 'findReplace';
+      readonly noteId: string;
+      readonly replacement: string;
+      readonly all: boolean;
+    }
+  /** The find bar closed: the matches clear. */
+  | { readonly v: 1; readonly type: 'findClose'; readonly noteId: string }
   /** Insert a block of the catalogue at the caret, as its slash-menu item does (T40 P8, ED4). */
   | { readonly v: 1; readonly type: 'insert'; readonly noteId: string; readonly item: string }
   /** Turn the selected blocks into a kind of the catalogue (T40 P8, ED5). */

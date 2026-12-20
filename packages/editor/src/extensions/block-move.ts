@@ -26,6 +26,7 @@ import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { ySyncPluginKey, yUndoPluginKey } from '@y/prosemirror';
 import type * as Y from '@y/y';
 import { BLOCK_MOVE_META, type BlockMoveMeta } from './comments';
+import { foldedSectionEnd, isFoldHidden } from './fold';
 
 export interface TopLevelBlock {
   readonly pos: number;
@@ -53,10 +54,19 @@ export function selectedTopLevelBlock(state: EditorState): number | null {
 }
 
 /**
+ * Where the block starting at `from` ends as a unit that moves: a folded heading takes its
+ * hidden section with it (PEN-361), as what shows of it is one line.
+ */
+function movingEnd(state: EditorState, from: number, node: PMNode): number {
+  return foldedSectionEnd(state, from) ?? from + node.nodeSize;
+}
+
+/**
  * Moves the top-level block starting at `from` to the boundary `to` (both
  * positions in the current document): a delete and an insert in one
  * transaction. A selection inside the block moves with it. Null when either
- * position is not a top-level boundary or the block would not move.
+ * position is not a top-level boundary or the block would not move. A folded
+ * heading moves with its hidden section.
  */
 export function moveBlockTransaction(
   state: EditorState,
@@ -67,12 +77,13 @@ export function moveBlockTransaction(
   if (!isTopLevelBoundary(doc, from) || !isTopLevelBoundary(doc, to)) return null;
   const node = doc.nodeAt(from);
   if (!node) return null;
-  const end = from + node.nodeSize;
-  if (to === from || to === end) return null;
+  const end = movingEnd(state, from, node);
+  if (to >= from && to <= end) return null;
 
+  const content = doc.slice(from, end).content;
   const tr = state.tr.delete(from, end);
   const at = tr.mapping.map(to);
-  tr.insert(at, node);
+  tr.insert(at, content);
   // Comment threads in the block go with it (T48): Yjs sees a delete and a copy.
   tr.setMeta(BLOCK_MOVE_META, { from, end, at } satisfies BlockMoveMeta);
 
@@ -142,12 +153,8 @@ export function moveSelectedBlock(dir: -1 | 1): Command {
   return (state, dispatch, view) => {
     const from = selectedTopLevelBlock(state);
     if (from === null || hasPendingUpdates(state)) return false;
-    const $from = state.doc.resolve(from);
-    const index = $from.index(0);
-    const neighbour = state.doc.maybeChild(index + dir);
-    if (!neighbour) return false;
-    const node = state.doc.child(index);
-    const to = dir < 0 ? from - neighbour.nodeSize : from + node.nodeSize + neighbour.nodeSize;
+    const to = dir < 0 ? visibleBlockBefore(state, from) : visibleBlockAfter(state, from);
+    if (to === null) return false;
     const tr = moveBlockTransaction(state, from, to);
     if (!tr) return false;
     if (!dispatch) return true;
@@ -155,6 +162,38 @@ export function moveSelectedBlock(dir: -1 | 1): Command {
     else dispatch(tr);
     return true;
   };
+}
+
+/**
+ * The boundary a block moving up goes to: before the visible block above it (a folded heading
+ * and its hidden section count as one). Null at the top.
+ */
+function visibleBlockBefore(state: EditorState, from: number): number | null {
+  const { doc } = state;
+  let pos = from;
+  while (pos > 0) {
+    const $pos = doc.resolve(pos);
+    const above = $pos.nodeBefore;
+    if (!above) return null;
+    pos -= above.nodeSize;
+    // A block in a folded section is hidden: keep going up to the fold's heading.
+    if (!isFoldHidden(state, pos + 1)) return pos;
+  }
+  return null;
+}
+
+/**
+ * The boundary a block moving down goes to: after the visible block below it (with a folded
+ * heading's hidden section). Null at the bottom.
+ */
+function visibleBlockAfter(state: EditorState, from: number): number | null {
+  const { doc } = state;
+  const node = doc.nodeAt(from);
+  if (!node) return null;
+  const next = movingEnd(state, from, node);
+  const below = doc.nodeAt(next);
+  if (!below || next >= doc.content.size) return null;
+  return movingEnd(state, next, below);
 }
 
 /**

@@ -1,7 +1,7 @@
 /**
  * The editor host's editing (PEN-186, split from `host.ts`): the native formatting bar and its
  * state, links and symbols, Copy as and paste as plain text, the Markdown source, the + sheet and
- * the Block menu, Delete block's Undo and the toggles kept per note.
+ * the Block menu, Delete block's Undo, the toggles kept per note, and Find and Replace.
  */
 import {
   availableBlockItems,
@@ -24,6 +24,7 @@ import {
   type NativeClipboardPayload,
 } from '@penmoss/editor';
 import { noteSourceMarkdown } from '@penmoss/model/note-fields';
+import { PageFind } from './host-find';
 import type { LinkResolver } from '@penmoss/core';
 import type { Editor } from '@tiptap/core';
 import {
@@ -56,6 +57,13 @@ import {
 import { HostServices } from './host-services';
 
 export abstract class HostEditing extends HostServices {
+  /** Find and Replace in the open note (PEN-360, ED18). */
+  protected readonly finder = new PageFind(
+    () => this.current,
+    () => this.elements.root.querySelector<HTMLElement>('.note-source pre'),
+    (message) => this.post(message),
+  );
+
   protected editableEditor(noteId: string): Editor | null {
     const editor = this.current?.noteId === noteId ? this.current.collab?.editor : null;
     return editor && !editor.isDestroyed && editor.isEditable ? editor : null;
@@ -64,6 +72,12 @@ export abstract class HostEditing extends HostServices {
   /** A button of the native formatting bar (A301). */
   protected format(command: FormatCommand, href: string | undefined): void {
     const open = this.current;
+    // Folding changes only what this phone shows, so it works in a note that can't be edited too.
+    const shown = open?.collab?.editor;
+    if ((command === 'foldAll' || command === 'unfoldAll') && shown && !shown.isDestroyed) {
+      EDITOR_COMMANDS.find((each) => each.id === SHARED_COMMANDS[command])?.run({ editor: shown });
+      return;
+    }
     const editor = open ? this.editableEditor(open.noteId) : null;
     if (!editor) return;
     const shared = SHARED_COMMANDS[command];

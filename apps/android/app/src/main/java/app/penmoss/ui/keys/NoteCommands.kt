@@ -40,6 +40,8 @@ data class NoteActions(
     val setHomepage: (() -> Unit)? = null,
     /** Add Note Comment (T52 item 5): the Comments tab, with a thread on the note as a whole. */
     val addNoteComment: () -> Unit = {},
+    /** Find and Replace (PEN-360): open the bar, with Replace, or go to the next or previous match ([step]). */
+    val find: (replace: Boolean, step: Int) -> Unit = { _, _ -> },
 )
 
 /**
@@ -111,6 +113,10 @@ internal fun NoteCommandSet(
     RegisterCommand("note.copyMarkdown", enabled = { isReady }) { actions.copyMarkdown() }
     RegisterCommand("note.copyRich", enabled = { isReady }) { actions.copyRich() }
     RegisterCommand("note.toggleSource", enabled = { isReady }) { actions.toggleSource() }
+    RegisterCommand("note.find", enabled = { isReady }) { actions.find(false, 0) }
+    RegisterCommand("note.findReplace", enabled = { isReady && canEdit }) { actions.find(true, 0) }
+    RegisterCommand("note.findNext", enabled = { isReady }) { actions.find(false, 1) }
+    RegisterCommand("note.findPrevious", enabled = { isReady }) { actions.find(false, -1) }
     RegisterCommand("note.backlinks", enabled = { isReady }) { actions.info() }
     RegisterCommand("note.backlinksPanel", enabled = { isReady }) { actions.backlinks() }
     RegisterCommand("note.localGraph", enabled = { isReady }) { actions.localGraph() }

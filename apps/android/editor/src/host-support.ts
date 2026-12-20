@@ -213,6 +213,8 @@ export const SHARED_COMMANDS: Partial<Record<FormatCommand, string>> = {
   nextCell: 'editor.nextCell',
   addRow: 'editor.addRow',
   addColumn: 'editor.addColumn',
+  foldAll: 'editor.foldAll',
+  unfoldAll: 'editor.unfoldAll',
 };
 
 /** The bar's commands by the shared command's id, for the state's `active` list (A301). */

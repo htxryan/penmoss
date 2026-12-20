@@ -1,6 +1,5 @@
 package app.penmoss.ui.note
 
-import android.webkit.WebView
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,7 +37,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -67,11 +65,21 @@ import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.typedLength
 import app.penmoss.editor.BlockChoices
 import app.penmoss.editor.FormatState
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.LocalContentColor
+import app.penmoss.ui.common.TextButton
+import app.penmoss.editor.FindOptions
+import app.penmoss.editor.FindState
+import app.penmoss.editor.NoteTools
+import app.penmoss.engine.bridge.FindPattern
+import app.penmoss.ui.bases.SlidersIcon
 import app.penmoss.editor.NoteCounts
 import app.penmoss.engine.bridge.BlockAction
 import app.penmoss.engine.bridge.PluginActionOffer
 import app.penmoss.engine.bridge.BlockEntry
 import app.penmoss.engine.bridge.BlockPurpose
+import app.penmoss.ui.common.ConfirmDialog
 import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.SheetTitle
@@ -105,110 +113,217 @@ internal fun WordCountDialog(counts: NoteCounts?, onDismiss: () -> Unit) {
     }
 }
 
-/** What the find bar searches (ED18): the editor's WebView, or a fake in tests. */
+/** What the find bar searches (ED18, PEN-360): the editor page's find, or a fake in tests. */
 interface FindTarget {
-    fun find(query: String)
+    /** Searches for [query] with [options]; an empty query clears the matches. */
+    fun find(query: String, options: FindOptions)
 
-    fun next(forward: Boolean)
+    fun step(forward: Boolean)
+
+    /** Replaces the current match, or every one ([all]). */
+    fun replace(replacement: String, all: Boolean)
 
     fun clear()
-
-    /** The matches as they are counted: the active one (from 0), how many, and whether counting is done. */
-    fun listen(listener: ((active: Int, count: Int, done: Boolean) -> Unit)?)
-}
-
-/** The WebView's own find-in-page, which the editor page leaves to it (A90). */
-class WebViewFind(private val view: () -> WebView?) : FindTarget {
-    override fun find(query: String) {
-        val web = view() ?: return
-        if (query.isEmpty()) web.clearMatches() else web.findAllAsync(query)
-    }
-
-    override fun next(forward: Boolean) {
-        view()?.findNext(forward)
-    }
-
-    override fun clear() {
-        view()?.clearMatches()
-    }
-
-    override fun listen(listener: ((active: Int, count: Int, done: Boolean) -> Unit)?) {
-        view()?.setFindListener(listener?.let { report -> WebView.FindListener { active, count, done -> report(active, count, done) } })
-    }
-}
-
-/** "3 of 12", "No matches", or nothing while the query is empty. */
-internal fun findLabel(query: String, active: Int, count: Int): String = when {
-    query.isEmpty() -> ""
-    count == 0 -> "No matches"
-    else -> "${active + 1} of $count"
 }
 
 /**
- * Find in note (ED18): a bar under the top bar with the query, "3 of 12", previous and next,
- * and Close. Enter goes to the next match; closing clears the highlights.
+ * The editor page's own find (PEN-360), through [NoteTools]: the search the Mac and the web run,
+ * with their options and Replace, over the note or its Markdown source (A481 is replaced).
+ */
+class EditorFind(private val tools: NoteTools) : FindTarget {
+    override fun find(query: String, options: FindOptions) = tools.find(query, options)
+
+    override fun step(forward: Boolean) = tools.findStep(forward)
+
+    override fun replace(replacement: String, all: Boolean) = tools.findReplace(replacement, all)
+
+    override fun clear() = tools.findClose()
+}
+
+/**
+ * What opened the bar, or asked it again: Find (⋮, Ctrl+F), Find and Replace (Ctrl+H), or the
+ * next or previous match (F3, Shift+F3; [step] 1 or -1). Each request is new by [seq].
+ */
+data class FindRequest(val replace: Boolean = false, val step: Int = 0, val seq: Int = 0)
+
+/** "3 of 12", "No Matches", "Not a Valid Pattern", or nothing yet: core's `findCountLabel`. */
+internal fun findLabel(query: String, state: FindState): String {
+    if (query.isEmpty() || state.pattern == FindPattern.EMPTY) return ""
+    if (state.pattern == FindPattern.INVALID) return "Not a Valid Pattern"
+    if (state.count == 0) return "No Matches"
+    val total = if (state.count >= MAX_FIND_MATCHES) "1,000+" else state.count.toString()
+    if (state.current >= 0) return "${state.current + 1} of $total"
+    return if (state.count == 1) "1 Match" else "$total Matches"
+}
+
+private const val MAX_FIND_MATCHES = 1000
+
+/** Find Options' toggles: the web's, in its order, each counted by its own name. */
+private val FIND_OPTIONS = listOf(
+    Triple("Match Case", "editor.find.match-case") { o: FindOptions -> o.matchCase } to { o: FindOptions -> o.copy(matchCase = !o.matchCase) },
+    Triple("Whole Word", "editor.find.whole-word") { o: FindOptions -> o.wholeWord } to { o: FindOptions -> o.copy(wholeWord = !o.wholeWord) },
+    Triple("Regular Expression", "editor.find.regex") { o: FindOptions -> o.regex } to { o: FindOptions -> o.copy(regex = !o.regex) },
+)
+
+/**
+ * Find and Replace in the note (ED18, PEN-360), as on the Mac and the web: a bar under the top bar
+ * with Show Replace, the query, "3 of 12", Previous and Next, Find Options (Match Case, Whole Word,
+ * Regular Expression) and Close; Replace's row has the replacement, Replace and Replace All…, which
+ * asks first. Enter goes to the next match; closing clears the highlights.
  */
 @Composable
 internal fun FindBar(
     target: FindTarget,
+    state: FindState,
     onClose: () -> Unit,
-    /** Changes as the note does (its counts): the matches are found again, so the count holds. */
+    request: FindRequest = FindRequest(),
+    /** Changes with what shows (the note or its source): the matches are found again. */
     refresh: Any? = null,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    var active by remember { mutableIntStateOf(0) }
-    var count by remember { mutableIntStateOf(0) }
+    var replacement by rememberSaveable { mutableStateOf("") }
+    var matchCase by rememberSaveable { mutableStateOf(false) }
+    var wholeWord by rememberSaveable { mutableStateOf(false) }
+    var regex by rememberSaveable { mutableStateOf(false) }
+    val options = FindOptions(matchCase, wholeWord, regex)
+    var showReplace by rememberSaveable { mutableStateOf(request.replace) }
+    var optionsOpen by remember { mutableStateOf(false) }
+    var confirming by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
-    DisposableEffect(target) {
-        target.listen { at, total, _ ->
-            active = at
-            count = total
-        }
-        onDispose {
-            target.listen(null)
-            target.clear()
+    val replaceFocus = remember { FocusRequester() }
+    DisposableEffect(target) { onDispose { target.clear() } }
+    LaunchedEffect(request.seq) {
+        if (request.replace) showReplace = true
+        when {
+            request.step != 0 && query.isNotEmpty() -> target.step(request.step > 0)
+            request.replace && state.editable -> replaceFocus.requestFocus()
+            else -> focus.requestFocus()
         }
     }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    LaunchedEffect(query, refresh) {
-        if (query.isEmpty()) count = 0
-        target.find(query)
-    }
+    LaunchedEffect(query, options, refresh) { target.find(query, options) }
+    val canStep = state.count > 0 && query.isNotEmpty()
+    val canReplace = canStep && state.editable
+    val fieldColors = TextFieldDefaults.colors(
+        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+    )
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth().testTag("findBar")) {
-        Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.padding(start = 8.dp))
-            TextField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = { Text("Find in note") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { if (count > 0) target.next(true) }),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                ),
-                modifier = Modifier.weight(1f).focusRequester(focus).testTag("findQuery")
-                    // Named once text is typed too, when the placeholder is gone (review nit).
-                    .semantics { contentDescription = "Find in note" },
-            )
-            Text(
-                findLabel(query, active, count),
-                style = MaterialTheme.roles.meta,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .padding(horizontal = 4.dp)
-                    .testTag("findCount")
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-            )
-            IconButton(onClick = trackedClick("editor.find.previous") { target.next(false) }, enabled = count > 0, modifier = Modifier.testTag("findPrevious")) {
-                Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Previous Match")
+        Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = trackedClick("editor.find.toggle-replace") { showReplace = !showReplace },
+                    enabled = state.editable,
+                    modifier = Modifier.testTag("findToggleReplace"),
+                ) {
+                    Icon(
+                        if (showReplace) Icons.Default.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = if (showReplace) "Hide Replace" else "Show Replace",
+                    )
+                }
+                TextField(
+                    value = query,
+                    onValueChange = { query = it.take(NoteTools.MAX_FIND_QUERY) },
+                    placeholder = { Text("Find in Note") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { if (canStep) target.step(true) }),
+                    colors = fieldColors,
+                    modifier = Modifier.weight(1f).focusRequester(focus).testTag("findQuery")
+                        // Named once text is typed too, when the placeholder is gone (review nit).
+                        .semantics { contentDescription = "Find in Note" },
+                )
+                Text(
+                    findLabel(query, state),
+                    style = MaterialTheme.roles.meta,
+                    color = if (state.pattern == FindPattern.INVALID) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .padding(horizontal = 4.dp)
+                        .testTag("findCount")
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                )
+                IconButton(onClick = trackedClick("editor.find.previous") { target.step(false) }, enabled = canStep, modifier = Modifier.testTag("findPrevious")) {
+                    Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Previous Match")
+                }
+                IconButton(onClick = trackedClick("editor.find.next") { target.step(true) }, enabled = canStep, modifier = Modifier.testTag("findNext")) {
+                    Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Next Match")
+                }
+                Box {
+                    IconButton(
+                        onClick = trackedClick("editor.find.options") { optionsOpen = true },
+                        modifier = Modifier.testTag("findOptions"),
+                    ) {
+                        Icon(
+                            SlidersIcon,
+                            contentDescription = "Find Options",
+                            tint = if (matchCase || wholeWord || regex) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                        )
+                    }
+                    DropdownMenu(expanded = optionsOpen, onDismissRequest = { optionsOpen = false }) {
+                        for ((named, toggle) in FIND_OPTIONS) {
+                            val (label, event, on) = named
+                            val checked = on(options)
+                            DropdownMenuItem(
+                                text = { Text(label) },
+                                trailingIcon = { if (checked) Icon(Icons.Default.Check, contentDescription = null) },
+                                onClick = trackedClick(event) {
+                                    optionsOpen = false
+                                    val next = toggle(options)
+                                    matchCase = next.matchCase
+                                    wholeWord = next.wholeWord
+                                    regex = next.regex
+                                },
+                                modifier = Modifier.testTag("findOption:$event").semantics {
+                                    role = Role.Checkbox
+                                    selected = checked
+                                },
+                            )
+                        }
+                    }
+                }
+                IconButton(onClick = trackedClick("editor.find.close", onClose), modifier = Modifier.testTag("findClose")) {
+                    Icon(Icons.Default.Close, contentDescription = "Close Find")
+                }
             }
-            IconButton(onClick = trackedClick("editor.find.next") { target.next(true) }, enabled = count > 0, modifier = Modifier.testTag("findNext")) {
-                Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Next Match")
+            if (showReplace && state.editable) {
+                Row(Modifier.fillMaxWidth().padding(start = 48.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextField(
+                        value = replacement,
+                        onValueChange = { replacement = it.take(NoteTools.MAX_FIND_QUERY) },
+                        placeholder = { Text("Replace With") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { if (canReplace) target.replace(replacement, all = false) }),
+                        colors = fieldColors,
+                        modifier = Modifier.weight(1f).focusRequester(replaceFocus).testTag("findReplacement")
+                            .semantics { contentDescription = "Replace With" },
+                    )
+                    TextButton(
+                        onClick = trackedClick("editor.find.replace") { target.replace(replacement, all = false) },
+                        enabled = canReplace,
+                        modifier = Modifier.testTag("findReplace"),
+                    ) { Text("Replace") }
+                    TextButton(
+                        onClick = trackedClick("editor.find.replace-all") { confirming = true },
+                        enabled = canReplace,
+                        modifier = Modifier.testTag("findReplaceAll"),
+                    ) { Text("Replace All…") }
+                }
             }
-            IconButton(onClick = trackedClick("editor.find.close", onClose), modifier = Modifier.testTag("findClose")) {
-                Icon(Icons.Default.Close, contentDescription = "Close Find")
+            if (confirming && canReplace) {
+                ConfirmDialog(
+                    title = if (state.count == 1) "Replace 1 Match?" else "Replace All ${state.count} Matches?",
+                    body = "Each becomes “$replacement”. Undo takes them all back.",
+                    confirmLabel = "Replace All",
+                    confirmEvent = "editor.find.replace-all-confirm",
+                    cancelEvent = "editor.find.replace-all-cancel",
+                    onConfirm = {
+                        confirming = false
+                        target.replace(replacement, all = true)
+                    },
+                    onDismiss = { confirming = false },
+                    confirmTag = "findReplaceAllConfirm",
+                    dialog = "findReplaceAll",
+                )
             }
         }
     }

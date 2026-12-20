@@ -12,9 +12,20 @@ import {
   createCollabEditor,
   noteExtensions,
   openLightboxNow,
+  revealPosition,
   setNativeClipboard,
+  storedTableWidths,
   UnsupportedContentError,
 } from '@penmoss/editor';
+
+/** The page's own storage (the WebView keeps it), or null where there is none or it throws. */
+function pageStorage(): Storage | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
 import { noteFields } from '@penmoss/model/note-fields';
 import { bindTitleField } from '@penmoss/model/title';
 import { readIdentity, readTitle } from '@penmoss/model/note';
@@ -123,6 +134,8 @@ export abstract class HostNotes extends HostEditing {
       heading,
     );
     if (index < 0) return;
+    // A heading in a folded section shows first (PEN-361): its folds open.
+    revealPosition(editor.view, headings[index]!.offset + 1);
     const dom = editor.view.nodeDOM(headings[index]!.offset);
     if (!(dom instanceof HTMLElement)) return;
     dom.scrollIntoView({ block: 'start' });
@@ -210,6 +223,7 @@ export abstract class HostNotes extends HostEditing {
     // closing (`close`, or the note opened again).
     this.pluginBlocks.finish('cancel');
     const open = this.current;
+    this.finder.close();
     this.current = null;
     // A selection or a delete belongs to the note as it was shown (re-review).
     this.captured = null;
@@ -411,6 +425,8 @@ export abstract class HostNotes extends HostEditing {
           plugins: this.editorPlugins.services,
           // Toggles open as this phone left them (T40 P8, ED8), kept by the app per note.
           foldState: this.foldState(noteId),
+          // Column widths (PEN-364): this phone's, in the page's own storage.
+          tableWidths: storedTableWidths(noteId, pageStorage()),
           // Line symbols (T44, A747): the synced list, the picker's Edit symbols… opening
           // Settings → Symbols, and a hardware keyboard's shortcut for each.
           symbols: this.symbolSource,

@@ -31,3 +31,13 @@ export const SYMBOL_PICKER = SYMBOL(0);
 /** T48: Comment on the selection (or at the caret), and the Comments panel. */
 export const COMMENT = mac ? 'Meta+Alt+Shift+KeyM' : 'Alt+Shift+KeyM';
 export const COMMENTS_PANEL = mac ? 'Meta+Alt+Shift+KeyA' : 'Alt+Shift+KeyC';
+/** PEN-360: Find in Note, Find and Replace, Find Next and Previous. */
+export const FIND = 'ControlOrMeta+KeyF';
+export const FIND_REPLACE = mac ? 'Meta+Alt+KeyF' : 'Control+KeyH';
+export const FIND_NEXT = mac ? 'Meta+KeyG' : 'F3';
+export const FIND_PREVIOUS = mac ? 'Meta+Shift+KeyG' : 'Shift+F3';
+/** T17: Graph, ⌥⌘G on a Mac since Find Previous took ⇧⌘G (PEN-360). */
+export const GRAPH = mac ? 'Meta+Alt+KeyG' : 'Control+Shift+KeyG';
+/** PEN-361: Fold and Unfold the heading or item around the caret. */
+export const FOLD = mac ? 'Meta+Alt+BracketLeft' : 'Control+Shift+BracketLeft';
+export const UNFOLD = mac ? 'Meta+Alt+BracketRight' : 'Control+Shift+BracketRight';

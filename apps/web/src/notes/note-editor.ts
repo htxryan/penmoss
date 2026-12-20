@@ -9,6 +9,7 @@ import { editorPluginServices } from '../plugins/plugin-services';
 import {
   createCollabEditor,
   noteExtensions,
+  storedTableWidths,
   UnsupportedContentError,
   type BaseEmbedServices,
   type CollabEditor,
@@ -311,6 +312,8 @@ export function useNoteEditor({
               // Plugins' suggesters, `@` dates among them (Plugin API 2, PEN-367).
               ...(source ? { plugins: editorPluginServices(source) } : {}),
               foldState: localFoldState(id, deviceStorage()),
+              // Column widths (PEN-364): this device's, never the note's.
+              tableWidths: storedTableWidths(id, deviceStorage()),
               links,
               ...(bases ? { bases } : {}),
               // Line symbols (T44): the synced list, Settings → Symbols, and each slot's keys.

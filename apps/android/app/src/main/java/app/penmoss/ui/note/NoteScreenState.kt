@@ -42,6 +42,7 @@ import app.penmoss.editor.BlockChoices
 import app.penmoss.editor.EditorPageServices
 import app.penmoss.editor.EditorUiState
 import app.penmoss.editor.EditorWebView
+import app.penmoss.editor.FindState
 import app.penmoss.editor.FormatState
 import app.penmoss.editor.LinkedBases
 import app.penmoss.editor.LinkedNotes
@@ -129,6 +130,7 @@ internal class NoteScreenState(
     private val sourceState: State<Boolean>,
     private val countsState: State<NoteCounts?>,
     private val choicesState: State<BlockChoices?>,
+    private val foundState: State<FindState>,
     private val syncStatus: State<SyncStatus>,
     private val unsent: State<Int>,
     private val picturesWaiting: State<Int>,
@@ -160,6 +162,9 @@ internal class NoteScreenState(
     val source: Boolean get() = sourceState.value
     val counts: NoteCounts? get() = countsState.value
     val choices: BlockChoices? get() = choicesState.value
+
+    /** What find has now (PEN-360), as the page last said. */
+    val found: FindState get() = foundState.value
 
     /** Comment threads (T48): the Comments tab, from the ⋮ menu, a tapped highlight or Comment. */
     val comments get() = controller.comments
@@ -211,6 +216,20 @@ internal class NoteScreenState(
     var moving by mutableStateOf<MovePick?>(null)
     var tagging by tagging
     var finding by finding
+
+    /** What last opened the find bar, or asked it again (PEN-360). */
+    var findRequest by mutableStateOf(FindRequest())
+
+    /** Opens the find bar, or asks it again: Replace shown, or the next or previous match ([step]). */
+    fun openFind(replace: Boolean = false, step: Int = 0) {
+        val again = finding
+        findRequest = FindRequest(
+            replace = replace || (step != 0 && findRequest.replace),
+            step = if (again) step else 0,
+            seq = findRequest.seq + 1,
+        )
+        finding = true
+    }
     var counting by counting
     var sheet by mutableStateOf<BlockPurpose?>(null)
 
@@ -589,6 +608,7 @@ internal fun rememberNoteScreenState(
     val source = tools.source.collectAsStateWithLifecycle()
     val counts = tools.counts.collectAsStateWithLifecycle()
     val choices = tools.choices.collectAsStateWithLifecycle()
+    val found = tools.found.collectAsStateWithLifecycle()
     val finding = rememberSaveable(noteId) { mutableStateOf(false) }
     val counting = rememberSaveable(noteId) { mutableStateOf(false) }
     val quickAccess = remember { graph.device.settings.map { it.settings.quickAccess }.distinctUntilChanged() }
@@ -653,6 +673,7 @@ internal fun rememberNoteScreenState(
             sourceState = source,
             countsState = counts,
             choicesState = choices,
+            foundState = found,
             syncStatus = syncStatus,
             unsent = unsent,
             picturesWaiting = picturesWaiting,

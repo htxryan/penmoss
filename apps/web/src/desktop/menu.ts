@@ -55,6 +55,11 @@ const PLACED: Readonly<Record<string, MenuLabel>> = {
   'note.copyRich': 'Edit',
   'note.copyAgentReference': 'Edit',
   'app.search': 'Edit',
+  // PEN-360: with Search Notes, in Edit's find group.
+  'note.find': 'Edit',
+  'note.findReplace': 'Edit',
+  'note.findNext': 'Edit',
+  'note.findPrevious': 'Edit',
   'app.cheatsheet': 'Help',
   'app.shortcuts': 'Help',
   // T49 (A798): Help → Send feedback, as Mac apps put it.
@@ -70,6 +75,11 @@ const PLACED: Readonly<Record<string, MenuLabel>> = {
   'app.toggleSidebar': 'View',
   // T46 (A720): a checkbox for the window in front.
   'window.keepOnTop': 'View',
+  // PEN-361: how much of the note shows, as Mac editors put folding.
+  'editor.fold': 'View',
+  'editor.unfold': 'View',
+  'editor.foldAll': 'View',
+  'editor.unfoldAll': 'View',
   // PEN-140 (A1503): moving between tabs, and the tab's own commands.
   'tab.next': 'Window',
   'tab.previous': 'Window',
@@ -140,6 +150,15 @@ function placeFollowers(groups: DesktopMenuItem[][]): DesktopMenuItem[][] {
   return out;
 }
 
+/** Edit's find group: finding in the note (PEN-360), then Search Notes. */
+const FIND_COMMANDS = new Set([
+  'note.find',
+  'note.findReplace',
+  'note.findNext',
+  'note.findPrevious',
+  'app.search',
+]);
+
 /** Edit: undo and redo, then the copy commands, then find (the system's Cut, Copy and Paste sit between). */
 const EDIT_GROUPS = ['history', 'copy', 'find'] as const;
 
@@ -198,7 +217,7 @@ export function menuModel(
       label === 'Edit'
         ? definition.id.startsWith('editor.')
           ? 'history'
-          : definition.id === 'app.search'
+          : FIND_COMMANDS.has(definition.id)
             ? 'find'
             : 'copy'
         : definition.area;

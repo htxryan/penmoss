@@ -15,13 +15,17 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.penmoss.editor.BlockChoices
+import app.penmoss.editor.FindOptions
+import app.penmoss.editor.FindState
 import app.penmoss.editor.FormatState
 import app.penmoss.editor.NoteCounts
 import app.penmoss.engine.bridge.BlockAction
 import app.penmoss.engine.bridge.BlockEntry
 import app.penmoss.engine.bridge.BlockPurpose
+import app.penmoss.engine.bridge.FindPattern
 import app.penmoss.engine.bridge.FormatCommand
 import app.penmoss.engine.bridge.TextCounts
 import app.penmoss.ui.common.PenmossTheme
@@ -38,29 +42,35 @@ class EditorToolsTest {
     @get:Rule
     val compose = createComposeRule()
 
-    /** The WebView's find, played by the test: it counts 12 matches of anything. */
+    /** The editor page's find, played by the test: it counts 12 matches of anything, 3 with Match Case. */
     private class FakeFind : FindTarget {
-        val queries = mutableListOf<String>()
+        val queries = mutableListOf<Pair<String, FindOptions>>()
         val moves = mutableListOf<Boolean>()
+        val replaced = mutableListOf<Pair<String, Boolean>>()
         var cleared = 0
-        var listener: ((Int, Int, Boolean) -> Unit)? = null
+        var state by androidx.compose.runtime.mutableStateOf(FindState.NONE)
 
-        override fun find(query: String) {
-            queries += query
-            listener?.invoke(0, if (query.isEmpty()) 0 else 12, true)
+        override fun find(query: String, options: FindOptions) {
+            queries += query to options
+            state = when {
+                query.isEmpty() -> FindState.NONE
+                options.regex && query == "(" -> FindState(FindPattern.INVALID, 0, -1, true)
+                else -> FindState(FindPattern.PATTERN, if (options.matchCase) 3 else 12, 0, true)
+            }
         }
 
-        override fun next(forward: Boolean) {
+        override fun step(forward: Boolean) {
             moves += forward
-            listener?.invoke(if (forward) 1 else 0, 12, true)
+            state = state.copy(current = (state.current + if (forward) 1 else state.count - 1) % state.count)
+        }
+
+        override fun replace(replacement: String, all: Boolean) {
+            replaced += replacement to all
+            state = if (all) state.copy(count = 0, current = -1) else state.copy(count = state.count - 1)
         }
 
         override fun clear() {
             cleared++
-        }
-
-        override fun listen(listener: ((Int, Int, Boolean) -> Unit)?) {
-            this.listener = listener
         }
     }
 
@@ -68,12 +78,12 @@ class EditorToolsTest {
     fun findsInTheNoteAndMovesBetweenMatches() {
         val find = FakeFind()
         var closed = 0
-        compose.setContent { PenmossTheme { FindBar(find, onClose = { closed++ }) } }
+        compose.setContent { PenmossTheme { FindBar(find, find.state, onClose = { closed++ }) } }
         compose.onNodeWithTag("findNext").assertIsNotEnabled()
-        compose.onNodeWithContentDescription("Find in note").assertExists()
+        compose.onNodeWithContentDescription("Find in Note").assertExists()
         compose.onNodeWithTag("findQuery").performTextInput("bed")
         compose.waitForIdle()
-        assertEquals("bed", find.queries.last())
+        assertEquals("bed", find.queries.last().first)
         compose.onNodeWithTag("findCount").assertTextEquals("1 of 12")
         compose.onNodeWithTag("findNext").assertIsEnabled().performClick()
         compose.onNodeWithTag("findCount").assertTextEquals("2 of 12")
@@ -84,38 +94,92 @@ class EditorToolsTest {
     }
 
     @Test
+    fun findOptionsSearchAgainAndAreTickedWhileOn() {
+        val find = FakeFind()
+        compose.setContent { PenmossTheme { FindBar(find, find.state, onClose = {}) } }
+        compose.onNodeWithTag("findQuery").performTextInput("bed")
+        compose.onNodeWithTag("findOptions").performClick()
+        compose.onNodeWithTag("findOption:editor.find.match-case").performClick()
+        compose.waitForIdle()
+        assertEquals(FindOptions(matchCase = true), find.queries.last().second)
+        compose.onNodeWithTag("findCount").assertTextEquals("1 of 3")
+        compose.onNodeWithTag("findOptions").performClick()
+        compose.onNodeWithTag("findOption:editor.find.match-case")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
+        compose.onNodeWithTag("findOption:editor.find.regex").performClick()
+        compose.onNodeWithTag("findQuery").performTextReplacement("(")
+        compose.waitForIdle()
+        compose.onNodeWithTag("findCount").assertTextEquals("Not a Valid Pattern")
+    }
+
+    @Test
+    fun replacesTheCurrentMatchOrEveryOne() {
+        val find = FakeFind()
+        compose.setContent { PenmossTheme { FindBar(find, find.state, onClose = {}, request = FindRequest(replace = true, seq = 1)) } }
+        compose.onNodeWithTag("findQuery").performTextInput("bed")
+        compose.onNodeWithTag("findReplacement").performTextInput("plot")
+        compose.onNodeWithTag("findReplace").performClick()
+        compose.onNodeWithTag("findCount").assertTextEquals("1 of 11")
+        // Replace All… asks first, naming how many; Cancel changes nothing.
+        compose.onNodeWithTag("findReplaceAll").performClick()
+        compose.onNodeWithText("Replace All 11 Matches?").assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals(listOf("plot" to false), find.replaced)
+        compose.onNodeWithTag("findReplaceAll").performClick()
+        compose.onNodeWithTag("findReplaceAllConfirm").performClick()
+        assertEquals(listOf("plot" to false, "plot" to true), find.replaced)
+        compose.onNodeWithTag("findCount").assertTextEquals("No Matches")
+        compose.onNodeWithTag("findReplace").assertIsNotEnabled()
+        // Hide Replace takes the row away.
+        compose.onNodeWithTag("findToggleReplace").performClick()
+        compose.onNodeWithTag("findReplacement").assertDoesNotExist()
+    }
+
+    @Test
+    fun hasNoReplaceWhereTheNoteCannotChange() {
+        val find = FakeFind()
+        compose.setContent {
+            PenmossTheme { FindBar(find, find.state.copy(editable = false), onClose = {}, request = FindRequest(replace = true, seq = 1)) }
+        }
+        compose.onNodeWithTag("findReplacement").assertDoesNotExist()
+        compose.onNodeWithTag("findToggleReplace").assertIsNotEnabled()
+    }
+
+    @Test
     fun clearsTheHighlightsWhenTheBarGoes() {
         val find = FakeFind()
         var shown by androidx.compose.runtime.mutableStateOf(true)
-        compose.setContent { PenmossTheme { if (shown) FindBar(find, onClose = {}) } }
+        compose.setContent { PenmossTheme { if (shown) FindBar(find, find.state, onClose = {}) } }
         compose.onNodeWithTag("findQuery").performTextInput("x")
         compose.waitForIdle()
         shown = false
         compose.waitForIdle()
         assertEquals(1, find.cleared)
-        assertEquals(null, find.listener)
     }
 
     @Test
-    fun findsAgainWhenTheNoteChanges() {
-        // Edits arriving from elsewhere: the count is taken again (review nit).
+    fun findsAgainWhenWhatShowsChanges() {
+        // The note or its Markdown source: the matches are found again in what shows.
         val find = FakeFind()
-        var refresh by androidx.compose.runtime.mutableStateOf(0)
-        compose.setContent { PenmossTheme { FindBar(find, onClose = {}, refresh = refresh) } }
+        var refresh by androidx.compose.runtime.mutableStateOf(false)
+        compose.setContent { PenmossTheme { FindBar(find, find.state, onClose = {}, refresh = refresh) } }
         compose.onNodeWithTag("findQuery").performTextInput("bed")
         compose.waitForIdle()
         val before = find.queries.size
-        refresh = 1
+        refresh = true
         compose.waitForIdle()
         assertEquals(before + 1, find.queries.size)
-        assertEquals("bed", find.queries.last())
+        assertEquals("bed", find.queries.last().first)
     }
 
     @Test
     fun labelsMatchesAsTheWebsFindDoes() {
-        assertEquals("", findLabel("", 0, 0))
-        assertEquals("No matches", findLabel("zz", 0, 0))
-        assertEquals("3 of 12", findLabel("a", 2, 12))
+        assertEquals("", findLabel("", FindState.NONE))
+        assertEquals("No Matches", findLabel("zz", FindState(FindPattern.PATTERN, 0, -1, true)))
+        assertEquals("3 of 12", findLabel("a", FindState(FindPattern.PATTERN, 12, 2, true)))
+        assertEquals("1 of 1,000+", findLabel("a", FindState(FindPattern.PATTERN, 1000, 0, true)))
+        assertEquals("1 Match", findLabel("a", FindState(FindPattern.PATTERN, 1, -1, true)))
+        assertEquals("Not a Valid Pattern", findLabel("(", FindState(FindPattern.INVALID, 0, -1, true)))
     }
 
     @Test
