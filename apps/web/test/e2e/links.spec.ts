@@ -150,3 +150,29 @@ test('links notes by id through [[ completion, follows renames, and lists backli
 
   expect(errors).toEqual([]);
 });
+
+test('unlinked mentions treat underscores as word characters (A1975)', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('empty-state')).toBeVisible();
+
+  await createNote(page, 'Plan');
+  await page.keyboard.type('Root plan note.');
+  await createNote(page, 'my_Plan');
+  await page.keyboard.type('Underscore-titled note.');
+  await createNote(page, 'Identifier Only');
+  await page.keyboard.type('Uses my_Plan and Plan_v2 in prose.');
+  await createNote(page, 'Whole Word');
+  await page.keyboard.type('Review Plan, then ship.');
+
+  await openNote(page, 'Plan');
+  await page.getByTestId('note-tab-backlinks').click();
+  const unlinked = page.getByTestId('unlinked-mentions');
+  await expect(unlinked.getByRole('link', { name: 'Whole Word' })).toBeVisible({ timeout: 20_000 });
+  await expect(unlinked.getByRole('link', { name: 'Identifier Only' })).toHaveCount(0);
+
+  await openNote(page, 'my_Plan');
+  await expect(unlinked.getByRole('link', { name: 'Identifier Only' })).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(unlinked.getByRole('link', { name: 'Whole Word' })).toHaveCount(0);
+});

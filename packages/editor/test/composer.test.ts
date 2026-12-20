@@ -166,6 +166,18 @@ describe('Outgoing Links: Link (PEN-373)', () => {
     collab.undo();
     expect(countMentions(collab.editor.state.doc, sync)).toBe(3);
   });
+
+  it('does not match note titles inside underscore-joined identifiers (A1975)', () => {
+    const plan = { id: '01PLAN', title: 'Plan', names: ['my_Plan'] };
+    const collab = open('Check my_Plan and Plan_v2 and other_my_Plan, then Plan.');
+    expect(countMentions(collab.editor.state.doc, plan)).toBe(2);
+    const out = outgoingOf(collab.editor.state.doc, 'self', mentionMatcher([plan]));
+    expect(out.mentions).toEqual([{ id: '01PLAN', title: 'Plan', count: 2 }]);
+    expect(linkMentions(collab.editor, plan)).toBe(2);
+    expect(markdownOf(collab)).toBe(
+      canon('Check [[Plan|my_Plan]] and Plan_v2 and other_my_Plan, then [[Plan]].'),
+    );
+  });
 });
 
 describe('Outgoing Links (PEN-373)', () => {

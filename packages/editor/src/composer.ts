@@ -4,6 +4,7 @@
  * Note takes, leaving a link or embed in its place, and turning unlinked mentions into links.
  * Each change is one transaction, so one undo step.
  */
+import { mentionPattern } from '@penmoss/core/whole-word';
 import type { Editor } from '@tiptap/core';
 import { Fragment, Slice, type Node as PMNode, type Schema } from '@tiptap/pm/model';
 import { TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
@@ -215,16 +216,8 @@ const LETTER = /[\p{L}\p{N}]/u;
 
 /** Whole-word, case-ignoring matches of any of `names` in a text node's text. */
 function matchesIn(text: string, names: readonly string[]): Array<{ from: number; to: number }> {
-  const wanted = names
-    .map((name) => name.trim())
-    .filter((name) => LETTER.test(name))
-    .sort((a, b) => b.length - a.length);
-  if (wanted.length === 0) return [];
-  const escaped = wanted.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  const pattern = new RegExp(
-    `(?<![\\p{L}\\p{N}])(?:${escaped.join('|')})(?![\\p{L}\\p{N}])`,
-    'giu',
-  );
+  const pattern = mentionPattern(names, 'giu');
+  if (!pattern) return [];
   const out: Array<{ from: number; to: number }> = [];
   for (const match of text.matchAll(pattern)) {
     out.push({ from: match.index, to: match.index + match[0].length });
@@ -335,14 +328,7 @@ export function mentionMatcher(targets: readonly MentionTarget[]): MentionMatche
     }
   }
   if (byName.size === 0) return { pattern: null, byName };
-  const escaped = [...byName.keys()]
-    .sort((a, b) => b.length - a.length)
-    .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  const pattern = new RegExp(
-    `(?<![\\p{L}\\p{N}])(?:${escaped.join('|')})(?![\\p{L}\\p{N}])`,
-    'giu',
-  );
-  return { pattern, byName };
+  return { pattern: mentionPattern([...byName.keys()], 'giu'), byName };
 }
 
 /**

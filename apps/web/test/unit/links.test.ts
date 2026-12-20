@@ -291,6 +291,16 @@ describe('backlinks', () => {
     ]);
     expect(localUnlinked([{ noteId: 'a', title: 'A', text: 'x' }], 't', '  ', [])).toEqual([]);
   });
+
+  it('treats underscores as word characters when matching unlinked mentions (A1975)', () => {
+    const texts = [
+      { noteId: 'a', title: 'A', text: 'Use my_Plan and Plan_v2 in code.' },
+      { noteId: 'b', title: 'B', text: 'Review Plan, then ship.' },
+      { noteId: 'c', title: 'C', text: 'Refer to my_Plan directly.' },
+    ];
+    expect(localUnlinked(texts, 't', 'Plan', []).map((note) => note.id)).toEqual(['b']);
+    expect(localUnlinked(texts, 't', 'my_Plan', []).map((note) => note.id)).toEqual(['a', 'c']);
+  });
 });
 
 describe('when the Backlinks panel reloads', () => {
