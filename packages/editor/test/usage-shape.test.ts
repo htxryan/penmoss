@@ -182,17 +182,19 @@ describe('the shape’s caps (AC7)', () => {
     expect(eventProblem({ ...BASE, kind: 'note', name: 'open', props: open.props })).toBeNull();
   });
 
-  it('stops a note of long tables at 32 KB', () => {
+  it('stops a note of many tables at 32 KB', () => {
+    // A row a table keeps the editor quick to build (a busy machine took over 30 s with twelve),
+    // and 3000 tables' tokens are still some 45 KB, under the 5000-token cap: the bytes stop it.
     const row = {
       type: 'tableRow',
       content: [{ type: 'tableCell', content: [text('x'.repeat(50))] }],
     };
-    const table = { type: 'table', content: Array.from({ length: 12 }, () => row) };
-    const blocks = Array.from({ length: 3000 }, () => table);
+    const blocks = Array.from({ length: 3000 }, () => ({ type: 'table', content: [row] }));
     const tokens = blockTokens(openEditor(blocks).editor.state.doc);
-    expect(tokens[0]).toBe('table.12x1:600');
+    expect(tokens[0]).toBe('table.1x1:50');
     const { shape, more } = capShape(tokens);
     expect(more).toBe(true);
+    expect(shape.length).toBeLessThan(tokens.length);
     expect(JSON.stringify(shape).length).toBeLessThanOrEqual(32 * 1024);
   });
 });
