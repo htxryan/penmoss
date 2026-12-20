@@ -8,6 +8,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RENDER_VERSION } from '@penmoss/git-notebook';
+import worker, { type Env as RelayEnv } from '../../src/index';
+import { notebooksRoute } from '../../src/notebooks';
 import { call, forgetApp, keepTestApp, keepTestNotebooks, ORIGIN, signInToPages } from './support';
 
 const ID = '01JBNOTEBOOK0000000000000X';
@@ -237,24 +239,69 @@ describe('the Notebooks page', () => {
     );
   });
 
-  it('serves the app’s Add Notebook, with the form token, and its styles', async () => {
+  it('serves the app’s Add Notebook, with the form token, and links its built stylesheet and script', async () => {
     const { get, csrf } = await owner();
     const response = await get('/notebooks/add');
     const html = await response.text();
     expect(html).toContain('id="relay-add-root"');
     expect(html).toContain('<script src="/notebooks/add/flow.js"></script>');
+    expect(html).toContain('<link rel="stylesheet" href="/relay/app.css">');
     const start = JSON.parse(
       /<script type="application\/json" id="relay-add">([^<]*)<\/script>/.exec(html)![1]!,
     ) as { csrf: string; login: string };
     expect([start.csrf, start.login]).toEqual([csrf, 'htxryan']);
-    // The first run's own styles are on the page.
-    expect(html).toContain('.fr-screen');
-    expect(response.headers.get('content-security-policy')).toContain(
-      "script-src 'self'; connect-src 'self';",
+    const csp = response.headers.get('content-security-policy') ?? '';
+    expect(csp).toContain("style-src 'self' 'unsafe-inline';");
+    expect(csp).toContain("script-src 'self'; connect-src 'self';");
+
+    // Signed-out visits to /notebooks/add/flow.js get the Sign In page, never the script.
+    const signedOut = await call('/notebooks/add/flow.js');
+    expect(signedOut.headers.get('content-type')).toBe('text/html; charset=utf-8');
+    expect(await signedOut.text()).toContain('Sign In with GitHub');
+
+    // When ASSETS serves the built deploy files, both endpoints return them with strict headers.
+    const fakeAssets = {
+      fetch: (input: RequestInfo | URL) => {
+        const path = new URL(input instanceof Request ? input.url : String(input)).pathname;
+        if (path === '/relay/app.css') {
+          return Promise.resolve(new Response('.fr-screen { display: grid; }'));
+        }
+        if (path === '/notebooks/add/flow.js') {
+          return Promise.resolve(new Response('/* relay-add-root */'));
+        }
+        return Promise.resolve(new Response('Not Found', { status: 404 }));
+      },
+    } as unknown as Fetcher;
+
+    const cssRes = await worker.fetch(
+      new Request(`${ORIGIN}/relay/app.css`),
+      { ASSETS: fakeAssets } as unknown as RelayEnv,
+      {} as ExecutionContext,
     );
-    const script = await get('/notebooks/add/flow.js');
-    expect(script.headers.get('content-type')).toBe('text/javascript; charset=utf-8');
-    expect(await script.text()).toContain('relay-add-root');
+    expect(cssRes.status).toBe(200);
+    expect(cssRes.headers.get('content-type')).toBe('text/css; charset=utf-8');
+    expect(cssRes.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(await cssRes.text()).toContain('.fr-screen');
+
+    const cssHead = await worker.fetch(
+      new Request(`${ORIGIN}/relay/app.css`, { method: 'HEAD' }),
+      { ASSETS: fakeAssets } as unknown as RelayEnv,
+      {} as ExecutionContext,
+    );
+    expect(cssHead.status).toBe(200);
+    expect(cssHead.headers.get('content-type')).toBe('text/css; charset=utf-8');
+
+    const flowRes = await notebooksRoute(
+      new Request(`${ORIGIN}/notebooks/add/flow.js`),
+      { id: 's', login: 'htxryan', csrf, mode: null },
+      {} as never,
+      Date.now(),
+      fakeAssets,
+    );
+    expect(flowRes?.status).toBe(200);
+    expect(flowRes?.headers.get('content-type')).toBe('text/javascript; charset=utf-8');
+    expect(flowRes?.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(await flowRes?.text()).toContain('relay-add-root');
   });
 
   it('opens a notebook through the App, as the Mac opens one through its git sign-in', async () => {

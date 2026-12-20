@@ -2,8 +2,8 @@
  * The relay's Add Notebook page (A1701): the app's own Add Notebook (`AddNotebook`, the sheet
  * Settings → All Notebooks… opens), unchanged, over the relay's bridge (bridge.ts). The words that
  * name where it runs say "this relay" (host-words.ts). Setting Up's first sync is the relay's.
- * Bundled into the relay by apps/relay/scripts/add-flow.mjs; the styles are the app's
- * (apps/relay/scripts/app-css.mjs).
+ * Built into `app-dist/notebooks/add/flow.js` at deploy time by `apps/relay/scripts/build.mjs`
+ * beside `app-dist/relay/app.css`.
  */
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

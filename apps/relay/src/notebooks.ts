@@ -1,15 +1,15 @@
 /**
  * The Notebooks page (PEN-194, R2): the notebooks this relay serves, and the owner's ways to
  * change them. Add Notebook… is the app's own Add Notebook flow, unchanged (A1701): its page runs
- * `NotebookSteps` from apps/web, bundled into `add-flow.gen.ts`, over a bridge whose calls come
- * here (`/notebooks/add/call`) and are answered by `AddBridge` in the Mac bridge's shapes.
+ * `NotebookSteps` from apps/web, built into `app-dist/notebooks/add/flow.js` at deploy, over a
+ * bridge whose calls come here (`/notebooks/add/call`) and are answered by `AddBridge` in the Mac
+ * bridge's shapes.
  * Remove… asks first, and pushes the notebook's unpushed edits before it goes. Replace Token…
  * takes a new token. A token shows only its last four characters. Only the owner, signed in,
  * reaches any of it.
  */
 import { toBase64 } from '@penmoss/core/base64';
 import { appJson, appRefusal } from './answers';
-import { ADD_FLOW_JS } from './add-flow.gen';
 import type { Answer } from './github-api';
 import type { AppSummary } from './app';
 import {
@@ -288,6 +288,7 @@ export async function notebooksRoute(
   session: Session,
   store: NotebooksStore,
   now: number,
+  assets?: Fetcher,
 ): Promise<Response | null> {
   const url = new URL(request.url);
   const path = url.pathname;
@@ -298,7 +299,13 @@ export async function notebooksRoute(
     if (path === '/notebooks') return listPage(url, session, store, now);
     if (path === '/notebooks/add') return addPage(session, store);
     if (path === '/notebooks/add/flow.js') {
-      return new Response(ADD_FLOW_JS, {
+      if (!assets) return new Response('Add Notebook script is not built.', { status: 503 });
+      const asset = await assets.fetch(
+        new Request(new URL('/notebooks/add/flow.js', request.url), { method: 'GET' }),
+      );
+      if (!asset.ok) return asset;
+      return new Response(asset.body, {
+        status: 200,
         headers: {
           'content-type': 'text/javascript; charset=utf-8',
           'cache-control': 'no-store',

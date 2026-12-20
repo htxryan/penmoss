@@ -27,20 +27,34 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse } from 'jsonc-parser';
 import { appVersion } from '../../../.github/scripts/release-versions.mjs';
 import { appId, wantedId } from './fetch-app.mjs';
 
 const here = dirname(dirname(fileURLToPath(import.meta.url)));
 const root = resolve(here, '../..');
+const web = join(root, 'apps/web');
 const wrangler = join(here, 'node_modules/.bin/wrangler');
 /** What the relay bundles from the monorepo: a change here changes the template. */
 const SOURCES = ['apps/relay', 'apps/web', 'packages', 'plugins'];
 /** The app the relay serves at /app (PEN-200, A1710), built into its static assets. */
 const APP_DIST = join(here, 'app-dist');
+/** The app stylesheets shared by the relay's pages, concatenated into app-dist/relay/app.css. */
+const RELAY_CSS_SOURCES = [
+  'packages/ui/src/app/shell/base.css',
+  'packages/ui/src/app/shell/sr-only.css',
+  'packages/ui/src/app/shell/type.css',
+  'packages/ui/src/app/shell/shell.css',
+  'packages/ui/src/app/shell/controls.css',
+  'apps/web/src/theme/look-settings.css',
+  'packages/ui/src/app/pages/settings.css',
+  // Add Notebook's screens are the app's (A1701).
+  'apps/web/src/sources/sources.css',
+];
 
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
 
@@ -75,11 +89,136 @@ function run(cmd, args, cwd, env = {}) {
   if (done.status !== 0) process.exit(done.status ?? 1);
 }
 
+/** Read every pure `index.ts` barrel under `apps/web/src` → Map<barrelFile, Map<export, subpath>>. */
+function loadBarrels(dir, out = new Map()) {
+  for (const ent of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, ent.name);
+    if (ent.isDirectory()) loadBarrels(p, out);
+    else if (ent.name === 'index.ts') {
+      const map = new Map();
+      const src = readFileSync(p, 'utf8');
+      for (const m of src.matchAll(/export\s+(?:type\s+)?\{([^}]+)\}\s+from\s+'([^']+)';/g)) {
+        for (const raw of m[1].split(',')) {
+          const clean = raw.trim().replace(/^type\s+/, '');
+          if (!clean) continue;
+          const [, , alias] = /^(\w+)(?:\s+as\s+(\w+))?$/.exec(clean) ?? [];
+          const name = alias ?? clean.split(/\s+/)[0];
+          if (name) map.set(name, m[2]);
+        }
+      }
+      if (map.size > 0) out.set(p, map);
+    }
+  }
+  return out;
+}
+
 /**
- * Builds the whole Penmoss app for a relay into app-dist/app (A1710): the web app under the base
- * `/app/`, its host the relay. Returns the id of its files, which the Worker is built with.
+ * Expand barrel imports (`../sources`, `../shell`, …) to their direct submodules while bundling
+ * the standalone Add Notebook IIFE, so unused feature components aren't pulled in.
  */
-function buildApp() {
+function expandWebBarrels() {
+  const barrelMap = loadBarrels(join(web, 'src'));
+  return {
+    name: 'expand-web-barrels',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!id.includes('/apps/web/src/') || !/\.(ts|tsx)$/.test(id)) return null;
+      const dir = dirname(id);
+      let changed = false;
+      const out = code.replace(
+        /^import(\s+type)?\s*\{([^}]+)\}\s*from\s*(['"])(\.[^'"]+)\3;/gm,
+        (full, typeKw, body, _q, spec) => {
+          const cand = resolve(dir, spec, 'index.ts');
+          const map = barrelMap.get(cand);
+          if (!map) return full;
+          const grouped = new Map();
+          for (const raw of body.split(',')) {
+            const item = raw.trim();
+            if (!item) continue;
+            const m = /^(type\s+)?(\w+)(\s+as\s+\w+)?$/.exec(item);
+            if (!m) return full;
+            const target = map.get(m[2]);
+            if (!target) return full;
+            if (!grouped.has(target)) grouped.set(target, []);
+            grouped.get(target).push(item);
+          }
+          changed = true;
+          const barrelDir = dirname(cand);
+          return [...grouped.entries()]
+            .map(([sub, items]) => {
+              let rel = relative(dir, resolve(barrelDir, sub)).replace(/\\/g, '/');
+              if (!rel.startsWith('.')) rel = './' + rel;
+              return `import${typeKw ?? ''} { ${items.join(', ')} } from '${rel}';`;
+            })
+            .join('\n');
+        },
+      );
+      return changed ? { code: out, map: null } : null;
+    },
+  };
+}
+
+/** Bundles the Add Notebook flow into `app-dist/notebooks/add/flow.js` (A1701). */
+async function buildAddFlow() {
+  const require = createRequire(join(web, 'package.json'));
+  const load = (name) => import(pathToFileURL(require.resolve(name)).href);
+  const [vite, react] = await Promise.all([load('vite'), load('@vitejs/plugin-react')]);
+  const was = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  const result = await vite
+    .build({
+      configFile: false,
+      root: web,
+      logLevel: 'error',
+      mode: 'production',
+      plugins: [expandWebBarrels(), react.default()],
+      define: {
+        'process.env.NODE_ENV': '"production"',
+        'import.meta.url': 'document.baseURI',
+      },
+      build: {
+        write: false,
+        minify: true,
+        sourcemap: false,
+        target: 'es2022',
+        cssCodeSplit: false,
+        lib: {
+          entry: join(web, 'src/relay/main.tsx'),
+          formats: ['iife'],
+          name: 'PenmossRelayAdd',
+          fileName: () => 'flow.js',
+        },
+      },
+    })
+    .finally(() => {
+      if (was === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = was;
+    });
+  const chunk = (Array.isArray(result) ? result : [result])
+    .flatMap((out) => out.output)
+    .find((each) => each.type === 'chunk');
+  if (!chunk) throw new Error('Could not build the relay Add Notebook script.');
+  const dir = join(APP_DIST, 'notebooks', 'add');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'flow.js'), chunk.code);
+}
+
+/** Concatenates the app's shared stylesheets into `app-dist/relay/app.css`. */
+function buildRelayCss() {
+  const css = RELAY_CSS_SOURCES.map(
+    (file) => `/* ${file} */\n${readFileSync(join(root, file), 'utf8')}`,
+  ).join('\n');
+  const dir = join(APP_DIST, 'relay');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'app.css'), css);
+}
+
+/**
+ * Builds the whole Penmoss app for a relay into `app-dist/app` (A1710), plus the Add Notebook
+ * flow (`app-dist/notebooks/add/flow.js`) and relay stylesheets (`app-dist/relay/app.css`).
+ * Returns the id of its files, which the Worker is built with.
+ */
+async function buildApp() {
   run(
     'pnpm',
     [
@@ -94,9 +233,11 @@ function buildApp() {
       '--logLevel',
       'warn',
     ],
-    join(root, 'apps/web'),
+    web,
     { VITE_PENMOSS_HOST: 'relay' },
   );
+  await buildAddFlow();
+  buildRelayCss();
   return appId(APP_DIST);
 }
 
@@ -154,10 +295,10 @@ This is version ${v}. It is built from [\`apps/relay\`](https://github.com/htxry
 `;
 }
 
-function template(out) {
+async function template(out) {
   const config = parse(readFileSync(join(here, 'wrangler.jsonc'), 'utf8'));
   const v = version();
-  const app = buildApp();
+  const app = await buildApp();
   const bundle = mkdtempSync(join(tmpdir(), 'penmoss-relay-'));
   try {
     run(wrangler, ['deploy', '--dry-run', '--outdir', bundle, ...define(app)], here);
@@ -167,8 +308,13 @@ function template(out) {
   } finally {
     rmSync(bundle, { recursive: true, force: true });
   }
-  // The app, and what fetches it again when only index.js is uploaded to a copy (fetch-app.mjs).
-  cpSync(join(APP_DIST, 'app'), join(out, 'app-dist', 'app'), { recursive: true });
+  // The built static assets (app/, notebooks/add/flow.js, relay/app.css), and what fetches them
+  // again when only index.js is uploaded to a copy (fetch-app.mjs).
+  mkdirSync(join(out, 'app-dist'), { recursive: true });
+  for (const entry of readdirSync(APP_DIST)) {
+    if (entry.startsWith('.')) continue;
+    cpSync(join(APP_DIST, entry), join(out, 'app-dist', entry), { recursive: true });
+  }
   cpSync(join(here, 'scripts', 'fetch-app.mjs'), join(out, 'fetch-app.mjs'));
   writeFileSync(join(out, 'app-id'), `${app}\n`);
   const generic = { ...config };
@@ -246,13 +392,13 @@ function check(dir) {
 
 const [command, ...rest] = process.argv.slice(2);
 if (command === 'deploy') {
-  const app = buildApp();
+  const app = await buildApp();
   run(wrangler, ['deploy', '--env', 'penmoss', ...define(app), ...rest], here);
 } else if (command === 'app') {
   // The app alone, for the browser app's end-to-end suite under `wrangler dev` (PEN-20).
-  buildApp();
+  await buildApp();
 } else if (command === 'template' && rest[0]) {
-  template(resolve(rest[0]));
+  await template(resolve(rest[0]));
 } else if (command === 'check' && rest[0]) {
   check(rest[0]);
 } else {

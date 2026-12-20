@@ -411,7 +411,7 @@ export const loginHandler = {
           headers: { location: '/notebooks', 'set-cookie': clearSessionCookie() },
         });
       }
-      const answered = await notebooksRoute(request, session, store, Date.now());
+      const answered = await notebooksRoute(request, session, store, Date.now(), env.ASSETS);
       if (answered) return answered;
     }
 
