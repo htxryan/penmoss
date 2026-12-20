@@ -661,4 +661,35 @@ class ScreensTest {
         compose.onNodeWithTag("quickAccessRemoveGroup").assertTextEquals("Remove Group").performClick()
         assertEquals(listOf(folder, heading, search, app.penmoss.engine.settings.Bookmark.Note("p1")), changed)
     }
+
+    @Test
+    fun headingBookmarksFromUnpinnedNotesShowWithoutEmptyHint() {
+        val heading = app.penmoss.engine.settings.Bookmark.Heading("heading-1", "p1", "Watering")
+        val groupedHeading = app.penmoss.engine.settings.Bookmark.Heading("heading-2", "p2", "Notes")
+        val group = app.penmoss.engine.settings.Bookmark.Group("group-1", "Garden", listOf(groupedHeading))
+        val list = listOf(heading, group)
+        assertEquals(listOf("p1", "p2"), bookmarkNoteIds(list, emptyList()))
+
+        val notes = listOf(note("p1", "Garden Plan"), note("p2", "Seed Order"))
+        compose.setContent {
+            PenmossTheme {
+                HomeScreen(
+                    HomeUi(
+                        page = HomePage.QUICK_ACCESS,
+                        recent = emptyList(),
+                        folders = emptyList(),
+                        status = "Synced",
+                        syncing = false,
+                        quickAccess = emptyList(),
+                        bookmarks = homeBookmarks(list, notes, emptyMap(), null),
+                    ),
+                    HomeActions(),
+                )
+            }
+        }
+        compose.onNodeWithTag("homeQuickAccessEmpty").assertDoesNotExist()
+        compose.onNodeWithTag("homeBookmark-heading-1").onChild().assertTextContains("Watering")
+        compose.onNodeWithTag("homeBookmark-heading-1").onChild().assertTextContains("Garden Plan")
+        compose.onNodeWithTag("homeBookmark-heading-2").onChild().assertTextContains("Notes")
+    }
 }

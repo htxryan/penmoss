@@ -76,15 +76,21 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
             // The device's pins (A1014), this notebook's notes.
             graph.store.editor.observeQuickAccess(graph.device.settings.map { it.settings.quickAccess }).map { Items.notes(it, System.currentTimeMillis()) }.distinctUntilChanged().flowOn(Dispatchers.Default)
         }.collectAsStateWithLifecycle(emptyList())
-        // Quick Access's bookmarks (PEN-370): every folder's name, for a folder's bookmark.
+        // Quick Access's bookmarks (PEN-370): every folder's name, and every note referenced by
+        // either a Note pin or a Heading bookmark (even when the note itself isn't pinned).
+        val bookmarkNotes by remember {
+            graph.store.editor.observeQuickAccess(
+                graph.device.settings.map { bookmarkNoteIds(it.settings.bookmarks, it.settings.quickAccess) },
+            ).map { Items.notes(it, System.currentTimeMillis()) }.distinctUntilChanged().flowOn(Dispatchers.Default)
+        }.collectAsStateWithLifecycle(emptyList())
         val folderNames by remember {
             graph.store.folders.observeFolders().map { folders -> folders.associate { it.id to it.name } }.distinctUntilChanged().flowOn(Dispatchers.Default)
         }.collectAsStateWithLifecycle(emptyMap())
         val bookmarkList = settingsNow.settings.bookmarks
-        val bookmarks = remember(bookmarkList, quickAccess, folderNames) {
+        val bookmarks = remember(bookmarkList, bookmarkNotes, folderNames) {
             // Only notes, none in a group: the rows Quick Access always had.
             if (bookmarkList.all { it is app.penmoss.engine.settings.Bookmark.Note }) emptyList()
-            else homeBookmarks(bookmarkList, quickAccess, folderNames, graph.name)
+            else homeBookmarks(bookmarkList, bookmarkNotes, folderNames, graph.name)
         }
         val layout = HomeLayout.of(settingsNow.settings)
         // The drawer's Notebooks (A1604): every notebook on this phone, with its badge.
