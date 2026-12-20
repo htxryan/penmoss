@@ -8,6 +8,8 @@
  * by the team, and not expired. Anything else, or a Worker without its team and AUD, is refused.
  */
 
+import { fromBase64Url } from '@penmoss/core/base64';
+
 export interface AccessEnv {
   /** The Zero Trust team: its name, or its whole <team>.cloudflareaccess.com domain. */
   readonly ACCESS_TEAM?: string;
@@ -57,11 +59,8 @@ export function teamHost(team: string | undefined): string | null {
 
 function base64UrlBytes(text: string): Uint8Array<ArrayBuffer> | null {
   if (!/^[A-Za-z0-9_-]*$/.test(text)) return null;
-  const base64 = text.replace(/-/g, '+').replace(/_/g, '/');
   try {
-    return Uint8Array.from(atob(base64 + '='.repeat((4 - (base64.length % 4)) % 4)), (c) =>
-      c.charCodeAt(0),
-    );
+    return fromBase64Url(text);
   } catch {
     return null;
   }

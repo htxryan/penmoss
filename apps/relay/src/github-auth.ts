@@ -4,19 +4,14 @@
  * that notebook's repository. Installation tokens last an hour; one is kept until five minutes
  * before it ends.
  */
+import { fromBase64, toBase64Url } from '@penmoss/core/base64';
 import { githubInit, githubRefusal } from '@penmoss/core/github-rest';
 import { readJson } from './read-json';
 import type { AppCredentials, GitHubAccess } from './config';
 
 const REFRESH_BEFORE_MS = 5 * 60_000;
 
-const base64url = (bytes: Uint8Array) =>
-  btoa(String.fromCharCode(...bytes))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
-
-const textUrl = (text: string) => base64url(new TextEncoder().encode(text));
+const textUrl = (text: string) => toBase64Url(new TextEncoder().encode(text));
 
 function derLength(length: number): number[] {
   if (length < 0x80) return [length];
@@ -49,7 +44,7 @@ export async function importPrivateKey(pem: string): Promise<CryptoKey> {
     .replace(/-----(BEGIN|END) (RSA )?PRIVATE KEY-----/g, '')
     .replace(/\\n/g, '')
     .replace(/\s/g, '');
-  const raw = Uint8Array.from(atob(body), (c) => c.charCodeAt(0));
+  const raw = fromBase64(body);
   return crypto.subtle.importKey(
     'pkcs8',
     pkcs1 ? pkcs1ToPkcs8(raw) : raw,
@@ -69,7 +64,7 @@ export async function appJwt(appId: string, key: CryptoKey, nowMs: number): Prom
     key,
     new TextEncoder().encode(`${head}.${body}`),
   );
-  return `${head}.${body}.${base64url(new Uint8Array(signature))}`;
+  return `${head}.${body}.${toBase64Url(new Uint8Array(signature))}`;
 }
 
 /** A call as the App, with its JWT. */

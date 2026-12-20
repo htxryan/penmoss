@@ -22,12 +22,7 @@ import {
   updateConsentFile,
 } from '@penmoss/analytics/node';
 
-export {
-  parseLimitChanges,
-  parsePageEvents,
-  parsePageQuery,
-  type AnalyticsStatus,
-} from '@penmoss/analytics/host';
+export { parseLimitChanges, parsePageQuery } from '@penmoss/analytics/host';
 
 /** The answer and the ref key in `~/.penmoss`, beside each other. */
 function fileKeeping(consentPath: string): AnalyticsKeeping {

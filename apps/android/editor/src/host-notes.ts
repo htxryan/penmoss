@@ -30,7 +30,7 @@ function pageStorage(): Storage | null {
   }
 }
 import { noteFields } from '@penmoss/model/note-fields';
-import { bindTitleField } from '@penmoss/model/title';
+import { bindTitleField } from '@penmoss/editor/title';
 import { readIdentity, readTitle } from '@penmoss/model/note';
 import { frontmatterTags, noteTags } from '@penmoss/model/tags';
 import {

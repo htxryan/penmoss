@@ -5,7 +5,7 @@
  */
 import { findCheckboxSymbol, type TaskKind } from '@penmoss/core/tasks';
 import type * as Y from '@y/y';
-import type { DeltaJson } from './delta';
+import { childNodes, nodeDeltaJson, nodeName } from './delta';
 import { NOTE_ROOT } from './replica';
 
 export interface ToggleTaskTarget {
@@ -39,32 +39,6 @@ interface Candidate {
 const TEXT_BLOCKS = new Set(['paragraph', 'heading']);
 const SKIP_BLOCKS = new Set(['codeBlock']);
 
-function nodeName(node: Y.Node): string | undefined {
-  const name: unknown = (node as { name?: unknown }).name;
-  return typeof name === 'string' ? name : undefined;
-}
-
-function childNodes(node: Y.Node): Y.Node[] {
-  const ops = (node.toDelta().toJSON() as DeltaJson).children ?? [];
-  const out: Y.Node[] = [];
-  let offset = 0;
-  for (const op of ops) {
-    if (typeof op.insert === 'string') {
-      offset += op.insert.length;
-      continue;
-    }
-    const count = Array.isArray(op.insert) ? op.insert.length : 1;
-    for (let i = 0; i < count; i++) {
-      const child: unknown = node.get(offset + i);
-      if (child && typeof child === 'object' && 'toDelta' in child) {
-        out.push(child as Y.Node);
-      }
-    }
-    offset += count;
-  }
-  return out;
-}
-
 /**
  * Reads a textblock's plain text and the exact Y.Node child-index offset for each text character
  * (skipping inline non-string embeds cleanly), plus the formatting at each run.
@@ -78,7 +52,7 @@ function readBlockText(node: Y.Node): {
     readonly format: Readonly<Record<string, Readonly<Record<string, unknown>> | null>>;
   }[];
 } {
-  const ops = (node.toDelta().toJSON() as DeltaJson).children ?? [];
+  const ops = nodeDeltaJson(node).children ?? [];
   let plain = '';
   let nodeOffset = 0;
   const leadingRuns: Array<{

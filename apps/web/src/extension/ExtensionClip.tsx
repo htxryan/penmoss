@@ -6,6 +6,7 @@
  * defaults (A1762), `Selection Only`, Chrome optional `debugger` permission request, all 6
  * right-click menu actions, and failure recovery with `Save Link Only` and `Try Again` (A1763).
  */
+import { fromBase64 as base64ToBytes } from '@penmoss/core/base64';
 import {
   ClipError,
   clipProblem,
@@ -82,13 +83,6 @@ function getPermissions(): ExtensionPermissionsApi | null {
 function isChromeHost(): boolean {
   const g = globalThis as { browser?: unknown; chrome?: unknown };
   return Boolean(g.chrome) && !g.browser;
-}
-
-function base64ToBytes(text: string): Uint8Array {
-  const binary = atob(text);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-  return bytes;
 }
 
 function formatBlockquote(selection: string): string {

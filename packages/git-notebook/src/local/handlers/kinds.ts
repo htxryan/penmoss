@@ -1,7 +1,7 @@
 /** What a plugin kind's tools do (PEN-296 T5): an item's files, read and changed. */
 import { LocalError } from '../notebook';
 import type { KindTool } from '../tools/kinds';
-import { toBase64 } from '../../base64';
+import { toBase64 } from '@penmoss/core/base64';
 import { referenceScanText } from './reference-scan';
 import { iso, type Handler } from './shared';
 

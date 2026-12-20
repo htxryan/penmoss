@@ -17,6 +17,7 @@
  * - What needs the Mac is left off: Send Feedback, search by meaning, AI Descriptions, agents and
  *   the CLI, updates, the menu bar, the capture window (A1037). `menu` and `capture` answer nothing.
  */
+import { fromBase64 } from '@penmoss/core/base64';
 import {
   isClipReason,
   type ClipHost,
@@ -36,7 +37,7 @@ import type {
   PenmossDesktop,
 } from '@penmoss/host-api';
 import { relayCall, relayDesktop, type RelayCall, type RelayNotebook } from './bridge';
-import { analyticsOs, browserLabel } from './browser-label';
+import { analyticsOs, browserLabel } from '@penmoss/core/browser-label';
 import { keepSaving } from './this-browser';
 
 /** What `/app/session` tells the page. */
@@ -517,7 +518,7 @@ export function clipHost(
         html: typeof answer.html === 'string' ? answer.html : null,
         shot: jpeg
           ? {
-              bytes: Uint8Array.from(atob(jpeg), (c) => c.charCodeAt(0)),
+              bytes: fromBase64(jpeg),
               cut: answer.shot?.cut === true,
             }
           : null,

@@ -4,7 +4,7 @@ import { NOTE_ROOT } from '../replica';
 import { linkLabel, type LinkRef } from '@penmoss/core/links';
 import { formatWikiReference } from '@penmoss/core/wikilinks';
 import { diffWithin } from '@penmoss/core/diff';
-import type { DeltaJson } from '../delta';
+import { bodyDeltaJson, deltaAttr, type DeltaJson } from '../delta';
 import { readThreads } from './read';
 import { type CommentAnchor, type RelativePositionJson, type ThreadData } from './types';
 import { isNoteThread, keptQuote, setThreadAnchor } from './write';
@@ -35,8 +35,7 @@ export interface BodyText {
 }
 
 function attrText(node: DeltaJson, name: string): string | null {
-  const raw = node.attrs?.[name];
-  const value = raw && typeof raw === 'object' && 'value' in raw ? raw.value : raw;
+  const value = deltaAttr(node, name);
   return typeof value === 'string' && value.trim() !== '' ? value : null;
 }
 
@@ -93,7 +92,7 @@ export function bodyText(doc: Y.Doc, links: 'label' | 'markdown' = 'label'): Bod
       }
     }
   };
-  walk(doc.get(NOTE_ROOT).toDeltaDeep().toJSON() as DeltaJson, []);
+  walk(bodyDeltaJson(doc), []);
   return collapseBlankLines({ text, chars });
 }
 

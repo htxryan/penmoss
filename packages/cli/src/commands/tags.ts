@@ -1,4 +1,5 @@
 /** tag: listing, adding, removing, renaming, deleting and describing tags. */
+import { counted } from '@penmoss/core/words';
 import { UsageError } from '../args';
 import { group, type Command, type Context } from '../command';
 import { dim, editJson, editTail, iso, named } from '../format';
@@ -8,7 +9,7 @@ import { NOTE_ROW } from './notes-read';
 const NOTE_HELP =
   'A note is its id or its exact title, ignoring the case of A–Z only; a title several notes share is an error listing their ids.';
 const tagName = (tag: string) => tag.trim().replace(/^#/, '');
-const notesWord = (n: number) => `${n} ${n === 1 ? 'note' : 'notes'}`;
+const notesWord = (n: number) => counted(n, 'note');
 
 async function tagNote(context: Context, removing: boolean): Promise<void> {
   const [ref, ...given] = context.positionals;

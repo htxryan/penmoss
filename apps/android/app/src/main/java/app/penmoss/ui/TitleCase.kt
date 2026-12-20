@@ -29,7 +29,7 @@ object TitleCase {
     private val UPPER = Regex("\\p{Lu}")
     private val PATH_LIKE = Regex("[./_~]")
     private val TRAILING_PUNCTUATION = Regex("[.…:,;!?)]+$")
-    private val OWN_SPELLINGS = setOf("penmoss", "iOS", "macOS", "npm", "git", "pnpm")
+    private val OWN_SPELLINGS = setOf("penmoss", "iOS", "macOS", "npm", "git", "pnpm", "gh", "adb")
     private val LEAD = Regex("^[^\\p{L}]*")
     private val EDGES = Regex("^[^\\p{L}\\p{N}]+|[^\\p{L}\\p{N}]+$")
     private val AFTER_COLON = Regex("[:—–]$")

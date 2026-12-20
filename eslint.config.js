@@ -324,6 +324,10 @@ export default defineConfig(
               message:
                 'packages/core/src must stay portable; Node-only modules belong under packages/core/src/node/ (A1970).',
             },
+            {
+              group: ['./node', './node/*', '../node', '../node/*', '../../node', '../../node/*'],
+              message: 'packages/core/src must not import from packages/core/src/node/ (A1970).',
+            },
           ],
         },
       ],
@@ -364,6 +368,11 @@ export default defineConfig(
               group: NODE_BUILTINS,
               message:
                 'packages/analytics/src must stay portable; Node-only modules belong under packages/analytics/src/node/ (A1970).',
+            },
+            {
+              group: ['./node', './node/*', '../node', '../node/*', '../../node', '../../node/*'],
+              message:
+                'packages/analytics/src must not import from packages/analytics/src/node/ (A1970).',
             },
           ],
         },

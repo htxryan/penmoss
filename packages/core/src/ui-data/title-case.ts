@@ -51,19 +51,25 @@ export const PARTICLE_VERBS: ReadonlySet<string> = new Set([
 /** The particles such a verb takes. */
 export const PARTICLES: ReadonlySet<string> = new Set(['in', 'on', 'off', 'up', 'out']);
 
+const OWN_SPELLINGS: ReadonlySet<string> = new Set([
+  'penmoss',
+  'iOS',
+  'macOS',
+  'npm',
+  'git',
+  'pnpm',
+  'gh',
+  'adb',
+]);
+
 /** A word written its own way: code, a command, a name with inner capitals, a shortcut. */
 function keepsSpelling(raw: string): boolean {
   const word = raw.replace(/^[(“"‘'[]+/u, '');
   return (
     /^[^\p{L}]/u.test(word) || // a number, a symbol (⌘K, ~/.codex), a placeholder ({device}, $x)
     /\p{Lu}/u.test(word.slice(1)) || // GitHub, macOS, MCP, iOS
-    /[./_~]/.test(word.replace(/[.…:,;!?)]+$/, '')) || // config.toml, ~/.penmoss
-    word === 'penmoss' ||
-    word === 'iOS' ||
-    word === 'macOS' ||
-    word === 'npm' ||
-    word === 'git' ||
-    word === 'pnpm'
+    /[./_~]/.test(word.replace(/[.…:,;!?)]+$/, '')) || // config.toml, ~/.penmoss, e.g., i.e.
+    OWN_SPELLINGS.has(word)
   );
 }
 
@@ -123,4 +129,77 @@ export function titleCaseProblem(text: string): string | null {
   return `"${have[index]}" should be "${should[index]}" in "${text}"`;
 }
 
-// Re-exported for the checks that read a word's case.
+export interface TitleCaseAuditFinding {
+  readonly text: string;
+  readonly words: readonly string[];
+  readonly suggestion: string;
+}
+
+/**
+ * Whether a rendered UI label is a title (and so should be in Title Case): short, and not a
+ * sentence. Labels ending in a full stop, colon or semicolon, or with more than nine words, are
+ * prose and stay in sentence case.
+ */
+export function isTitleLike(text: string): boolean {
+  const trimmed = String(text).replace(/\s+/g, ' ').trim();
+  if (trimmed.length < 2 || !/[A-Za-z]/.test(trimmed)) return false;
+  if (/[.:;]$/.test(trimmed) && !/\.\.\.$|…$/.test(trimmed)) return false;
+  if (/[.!?]\s+\S/.test(trimmed)) return false;
+  return trimmed.split(' ').length <= 9;
+}
+
+function auditWords(text: string): string[] {
+  return (
+    String(text)
+      // A template's token ("{{title}}") and a measure's unit ("52 rem") are data, not words.
+      .replace(/\{\{[^}]*\}\}/g, ' ')
+      .replace(/\d(?:[\d.,]*)\s*(?:px|rem|em|pt|dp|ms|kb|mb|gb)\b/gi, ' ')
+      .replace(/[“”"()[\]{}]/g, ' ')
+      .split(/\s+/)
+      .map((w) => w.replace(/^[‘'¿¡]+|[’'?!,…]+$|\.{3}$/g, ''))
+      .filter(Boolean)
+  );
+}
+
+function isAuditCodeWord(word: string): boolean {
+  return (
+    /\d/.test(word) || /[#@/\\~_=<>`$%&*+|]/.test(word) || /\.\w/.test(word) || keepsSpelling(word)
+  );
+}
+
+/**
+ * Audits a rendered DOM label against Penmoss's Title Case rule (used by `scripts/ui-audit.cjs`):
+ * skips non-title prose, template tokens and measurements, reports lowercase words that should be
+ * capitalised (and "Id" for "ID"), and returns a suggested fix.
+ */
+export function auditTitleCase(text: string): TitleCaseAuditFinding | null {
+  if (!isTitleLike(text)) return null;
+  const all = auditWords(text);
+  if (all.length === 0) return null;
+  const wrong: string[] = [];
+  const fixed = String(text).replace(/\s+/g, ' ').trim();
+  let suggestion = fixed;
+  all.forEach((word, i) => {
+    if (isAuditCodeWord(word)) return;
+    const parts = word.split('-');
+    parts.forEach((part, j) => {
+      if (!part || !/^[A-Za-z]/.test(part)) return;
+      const edge = (i === 0 && j === 0) || (i === all.length - 1 && j === parts.length - 1);
+      if (part === 'Id' || part === 'id') {
+        wrong.push(part);
+        suggestion = suggestion.replace(new RegExp(`\\b${part}\\b`), 'ID');
+        return;
+      }
+      const lower = part[0] === part[0]!.toLowerCase();
+      if (!lower) return;
+      if (!edge && SHORT_WORDS.has(part.toLowerCase())) return;
+      wrong.push(part);
+      suggestion = suggestion.replace(
+        new RegExp(`(^|[^A-Za-z])${part}(?![A-Za-z])`),
+        (_m, pre: string) => `${pre}${part[0]!.toUpperCase()}${part.slice(1)}`,
+      );
+    });
+  });
+  if (wrong.length === 0) return null;
+  return { text: fixed, words: wrong, suggestion };
+}

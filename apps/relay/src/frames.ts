@@ -5,6 +5,7 @@
  * never verifies here. The runner holds nothing of the owner's: it is served signed out, since a
  * sandboxed frame sends no cookies.
  */
+import { fromBase64, toBase64 } from '@penmoss/core/base64';
 import { frameKey, signRequest } from '@penmoss/plugin-runner/grant';
 import { serveRunner } from '@penmoss/plugin-runner/serve';
 
@@ -19,13 +20,13 @@ async function relayFrameKey(kv: KVNamespace): Promise<CryptoKey> {
   let raw = await kv.get(KEY_NAME);
   if (!raw) {
     const made = crypto.getRandomValues(new Uint8Array(32));
-    raw = btoa(String.fromCharCode(...made));
+    raw = toBase64(made);
     await kv.put(KEY_NAME, raw);
     // Two first frames at once may each make one: the key the KV keeps is the key.
     raw = (await kv.get(KEY_NAME)) ?? raw;
   }
   if (cached?.raw !== raw) {
-    const bytes = Uint8Array.from(atob(raw), (char) => char.charCodeAt(0));
+    const bytes = fromBase64(raw);
     cached = { raw, key: frameKey(bytes) };
   }
   return cached.key;

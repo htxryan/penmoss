@@ -5,6 +5,7 @@
  */
 import {
   addDays,
+  addMonths,
   isoWeekday,
   longDate,
   parsePlainDate,
@@ -58,21 +59,6 @@ function monthOf(word: string): number | null {
   if (word === 'sept') return 9;
   const at = MONTHS.findIndex((month) => month.startsWith(word));
   return at >= 0 ? at + 1 : null;
-}
-
-function addMonths(date: PlainDate, months: number): PlainDate {
-  const total = date.year * 12 + (date.month - 1) + months;
-  const year = Math.floor(total / 12);
-  const month = (total % 12) + 1;
-  // The same day, or the month's last when it has fewer (31 Jan + 1 month is 28 or 29 Feb).
-  for (let day = date.day; day >= 28; day--) {
-    try {
-      return plainDate(year, month, day);
-    } catch {
-      continue;
-    }
-  }
-  return plainDate(year, month, Math.min(date.day, 28));
 }
 
 const UNITS: Record<string, 'day' | 'week' | 'month' | 'year'> = {

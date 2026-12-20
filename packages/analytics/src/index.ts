@@ -19,3 +19,4 @@ export * from './viewer';
 export * from './scroll';
 export * from './setting';
 export * from './detail';
+export * from './ref';

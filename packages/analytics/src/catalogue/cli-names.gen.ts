@@ -1,4 +1,7 @@
-/** The CLI's commands (COMMANDS in packages/cli/src/main.ts), and help and version. */
+// Written by packages/cli/test/cli-names.test.ts from the CLI’s command definitions. After
+// adding a command or flag: PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/cli exec vitest run test/cli-names.test.ts
+
+/** The CLI’s commands (COMMANDS in packages/cli/src/main.ts), plus help, version and retired names. */
 export const CLI_NAMES: readonly string[] = [
   'search',
   'cat',
@@ -13,8 +16,11 @@ export const CLI_NAMES: readonly string[] = [
   'template',
   'trash',
   'restore',
-  'tag',
   'rename',
+  'attach',
+  'open',
+  'history',
+  'tag',
   'prop',
   'folder',
   'base',
@@ -22,12 +28,7 @@ export const CLI_NAMES: readonly string[] = [
   'keys',
   'page',
   'plugin',
-  'attach',
   'import',
-  'open',
-  'history',
-  'text',
-  'unchecked',
   'settings',
   'notebook',
   'mcp',
@@ -36,13 +37,11 @@ export const CLI_NAMES: readonly string[] = [
   'analytics',
   'help',
   'version',
+  'text',
+  'unchecked',
 ];
 
-/**
- * The CLI's flag names (packages/cli/src: every command's flags, the notebook commands' and the
- * global ones). A `cli` event's `flags` names only these, never a value or a word typed after
- * `--`; `packages/cli/test/analytics.test.ts` checks every flag a command takes is here.
- */
+/** The CLI’s flag names: every command’s flags, the notebook flags and the global flags. */
 export const CLI_FLAGS: readonly string[] = [
   'after',
   'agent',
@@ -113,11 +112,11 @@ export const CLI_FLAGS: readonly string[] = [
   'tag',
   'template',
   'text',
-  'unchecked',
   'title',
   'token',
   'token-user',
   'type',
+  'unchecked',
   'unset',
   'version',
   'view',

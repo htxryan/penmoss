@@ -14,14 +14,14 @@
  * (Reset My Analytics ID, Delete My Shared Data, `penmoss analytics reset` and `forget`) makes a
  * new key in the same step (`resetInstall`), so the same note gets a different ref from then on.
  */
-import { createHmac, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { resetId, type ConsentFile } from '../consent';
+import { REF_KEY_PATTERN, refOf } from '../ref';
 import { consentPath, penmossHome, updateConsentFile } from './consent-file';
 
-/** A ref key as it is kept: 64 lower-case hex characters. */
-export const REF_KEY_PATTERN = /^[0-9a-f]{64}$/;
+export { REF_KEY_PATTERN, refOf };
 
 /** Where the key lives: `PENMOSS_HOME` (tests) or `~/.penmoss`. */
 function refKeyPath(env?: Readonly<Record<string, string | undefined>>): string {
@@ -93,14 +93,6 @@ export function renewRefKey(path: string = refKeyPath()): string {
     // A read-only home: the key lives for this process only.
   }
   return key;
-}
-
-/** A note's or folder's ref under `key`: 16 hex characters. */
-export function refOf(key: string, type: 'note' | 'folder', id: string): string {
-  return createHmac('sha256', Buffer.from(key, 'hex'))
-    .update(`${type}:${id}`, 'utf8')
-    .digest('hex')
-    .slice(0, 16);
 }
 
 /**

@@ -31,6 +31,7 @@ import {
   type FileType,
   type ImageType,
 } from '@penmoss/core/attachments';
+import { toBase64 } from '@penmoss/core/base64';
 import type { AttachmentStore } from './attachment-store';
 
 /**
@@ -290,10 +291,5 @@ export class Attachments {
 
 /** An SVG's bytes as a `data:` URL an `<img>` shows (PEN-28). */
 function svgDataUrl(bytes: Uint8Array): string {
-  let binary = '';
-  const CHUNK = 0x8000;
-  for (let at = 0; at < bytes.length; at += CHUNK) {
-    binary += String.fromCharCode(...bytes.subarray(at, at + CHUNK));
-  }
-  return `data:image/svg+xml;base64,${btoa(binary)}`;
+  return `data:image/svg+xml;base64,${toBase64(bytes)}`;
 }

@@ -3,14 +3,15 @@
  * which claude.ai shows beside the connector. Without them claude.ai draws a letter (PEN-195's
  * trial). The images are in `icon.gen.ts` (scripts/icon.mjs).
  */
+import { fromBase64, toBase64 } from '@penmoss/core/base64';
 import { ICON_PNG_BASE64, ICON_PNG_SIZE, ICON_SVG } from './icon.gen';
 
-const png = () => Uint8Array.from(atob(ICON_PNG_BASE64), (char) => char.charCodeAt(0));
+const png = () => fromBase64(ICON_PNG_BASE64);
 
 /** The icons `initialize` names, as data URIs: they need no address of the relay's. */
 export const SERVER_ICONS = [
   {
-    src: `data:image/svg+xml;base64,${btoa(ICON_SVG)}`,
+    src: `data:image/svg+xml;base64,${toBase64(new TextEncoder().encode(ICON_SVG))}`,
     mimeType: 'image/svg+xml',
     sizes: ['any'],
   },

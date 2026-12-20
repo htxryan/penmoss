@@ -89,7 +89,7 @@ interface Listed {
   readonly files: ReadonlyMap<string, { readonly sha: string; readonly size: number }>;
 }
 
-import { fromBase64, toBase64 } from './base64';
+import { fromBase64, toBase64 } from '@penmoss/core/base64';
 
 export { fromBase64, toBase64 };
 

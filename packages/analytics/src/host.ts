@@ -51,7 +51,7 @@ import {
   type StateName,
   type StoredEvent,
 } from './index';
-import { refOf } from './node/ref-key';
+import { refOf } from './ref';
 import { Backoff, forgetShared, sendNext, type SendOutcome } from './sender';
 
 /** An event to insert, with the state it was recorded in. */

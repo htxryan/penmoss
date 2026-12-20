@@ -99,7 +99,7 @@ tasks:
       - sh scripts/check-changed.sh {{.CLI_ARGS}}
 
   ports:test:
-    desc: "Port blocks (#260): scripts/ports.mjs, which PENMOSS_PORT_BLOCK=n moves every dev and test port with; `task decision:next`'s numbers (A1253); and the UI audit's Title Case rule (scripts/title-case.cjs)"
+    desc: "Port blocks (#260): scripts/ports.mjs, which PENMOSS_PORT_BLOCK=n moves every dev and test port with; `task decision:next`'s numbers (A1253); and the UI audit's Title Case rule (@penmoss/core/title-case)"
     cmds:
       - node --test scripts/ports.test.mjs scripts/decision-next.test.mjs scripts/title-case.test.mjs
 

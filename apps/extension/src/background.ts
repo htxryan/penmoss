@@ -9,6 +9,7 @@
  * 3. Owner's Penmoss relay over a 30-day rolling bearer token (T2, `relay-backend.ts`),
  * 4. Offline/unconnected state.
  */
+import { fromBase64 as base64ToBytes, toBase64 as bytesToBase64 } from '@penmoss/core/base64';
 import {
   decodeWire,
   encodeWire,
@@ -150,21 +151,6 @@ let lastMacHello: NativeHelloResult | null = null;
 let lastProbeAt = 0;
 let pendingClipAction: PendingClipAction | null = null;
 let testScreenshotBase64: string | null = null;
-
-function bytesToBase64(bytes: Uint8Array): string {
-  let binary = '';
-  for (let i = 0; i < bytes.byteLength; i += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  }
-  return btoa(binary);
-}
-
-function base64ToBytes(text: string): Uint8Array {
-  const binary = atob(text);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-  return bytes;
-}
 
 interface SeedMessage {
   readonly type: 'penmoss:test:seed';

@@ -1,7 +1,13 @@
 import { readTitle, setTitle } from '@penmoss/model/note';
 import { createYjs14Replica } from '@penmoss/model/yjs14';
 import { describe, expect, it } from 'vitest';
-import { bindTitleField, mapPosition, pastedTitle, type TitleField } from '@penmoss/model/title';
+import {
+  bindTitleField,
+  mapPosition,
+  oneLineTitle,
+  pastedTitle,
+  type TitleField,
+} from '../src/title';
 
 /** An <input> stand-in: value, selection and input listeners. */
 function fakeField(): TitleField & { type(value: string, caret?: number): void } {
@@ -113,5 +119,10 @@ describe('pastedTitle', () => {
     expect(pastedTitle('Next\u0085line\u009b')).toBe('Nextline');
     expect(pastedTitle('\u202eevil\u202c and \u2066isolated\u2069')).toBe('evil and isolated');
     expect(pastedTitle('One\u2028two\u2029three')).toBe('One two three');
+  });
+
+  it('collapses typed line breaks and controls in oneLineTitle', () => {
+    expect(oneLineTitle('Plain title')).toBe('Plain title');
+    expect(oneLineTitle('First\r\n\nSecond\u0007')).toBe('First Second');
   });
 });

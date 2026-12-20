@@ -8,7 +8,7 @@ import { fractionOf, realScrollClock, ScrollGate, type ScrollClock } from '@penm
 import { FuzzyMatcher } from '@penmoss/core/fuzzy';
 import { DEFAULT_SYMBOLS, type LineSymbol } from '@penmoss/core/line-symbols';
 import { type CollabEditor, type SymbolSource, openLightboxNow } from '@penmoss/editor';
-import { oneLineTitle } from '@penmoss/model/title';
+import { oneLineTitle } from '@penmoss/editor/title';
 import { bodyJson } from '@penmoss/model/yjs14';
 import { type Theme } from '@penmoss/ui/theme';
 import { installClickListener } from '@penmoss/ui/analytics/clicks';

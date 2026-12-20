@@ -49,7 +49,7 @@ import { markdownDoc, noteMarkdown } from './markdown';
 import { MarkdownSource } from './MarkdownSource';
 import { FindBar, type FindBarRequest } from './FindBar';
 import { noteOpened, useBookmarks, useQuickAccess } from '../sidebar';
-import { pastedTitle } from '@penmoss/model/title';
+import { pastedTitle } from '@penmoss/editor/title';
 import { caretOnLastLine, fitHeight, isLineBreak } from './title-field';
 import { useNoteEditor } from './note-editor';
 import { PeriodNav } from '../journal';

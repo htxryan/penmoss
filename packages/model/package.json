@@ -17,7 +17,8 @@
     "./properties": "./src/properties.ts",
     "./base": "./src/base.ts",
     "./item": "./src/item.ts",
-    "./page-data": "./src/page-data.ts",
+    "./errors": "./src/errors.ts",
+    "./page-data": "./src/page-data/index.ts",
     "./plugin-kind": "./src/plugin-kind.ts",
     "./base-edit": "./src/base-edit.ts",
     "./history": "./src/history.ts",
@@ -32,7 +33,6 @@
     "./capture": "./src/capture.ts",
     "./periodic": "./src/periodic.ts",
     "./sample-notes": "./src/sample-notes.ts",
-    "./title": "./src/title.ts",
     "./stats": "./src/stats.ts",
     "./note-fields": "./src/note-fields.ts",
     "./unsupported": "./src/unsupported.ts",
@@ -51,6 +51,7 @@
   },
   "devDependencies": {
     "@penmoss/test-kit": "workspace:*",
+    "fast-check": "4.10.2",
     "vitest": "5.0.5"
   },
   "dependencies": {

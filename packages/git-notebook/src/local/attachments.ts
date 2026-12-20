@@ -10,6 +10,7 @@ import {
   sha256Hex,
   sniffFileType,
 } from '@penmoss/core/attachments';
+import { fromBase64 } from '@penmoss/core/base64';
 import { formatBytes } from '@penmoss/core/words';
 import { planEdit, type EditOp } from '@penmoss/model/edit-engine';
 import { versionMarkdown } from '@penmoss/model/markdown';
@@ -54,10 +55,9 @@ export class LocalAttachments {
     readonly heading?: string;
   }) {
     const { doc } = this.notes.writableNote(input.id);
-    let bytes: Uint8Array;
+    let bytes: Uint8Array<ArrayBuffer>;
     try {
-      const binary = atob(input.data.replace(/\s+/g, ''));
-      bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+      bytes = fromBase64(input.data);
     } catch {
       throw new LocalError(400, 'invalid_request', 'data must be the file in base64');
     }
@@ -70,7 +70,7 @@ export class LocalAttachments {
       );
     }
     const contentType = sniffFileType(bytes.subarray(0, 64));
-    const sha256 = await sha256Hex(bytes as Uint8Array<ArrayBuffer>);
+    const sha256 = await sha256Hex(bytes);
     const path = isImageType(contentType)
       ? attachmentPath(sha256, contentType)
       : filePath(sha256, contentType, input.name);

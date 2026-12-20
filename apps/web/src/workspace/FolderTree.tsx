@@ -21,7 +21,7 @@ import { ariaKeyShortcuts, isApplePlatform } from '@penmoss/editor/keys';
 import { useKeys } from '../commands';
 import { setTitle } from '@penmoss/model/note';
 import { COPIED_AGENT_REFERENCE, useCopyAgentReference, useNoteList, useNotes } from '../notes';
-import { oneLineTitle } from '@penmoss/model/title';
+import { oneLineTitle } from '@penmoss/editor/title';
 import { REVEAL, hasTabs, navigate, notePath, openPath } from '../router';
 import { closeTabsOfTrashed } from '../tabs';
 import { openNoteWindow } from '../window';

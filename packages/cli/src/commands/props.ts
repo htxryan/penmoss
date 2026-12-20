@@ -6,6 +6,7 @@ import {
   type PropertyType,
   type PropertyValue,
 } from '@penmoss/core/properties';
+import { counted } from '@penmoss/core/words';
 import { propertiesOp, withoutUndo } from '@penmoss/git-notebook/local';
 import { UsageError } from '../args';
 import { group, type Command, type Context } from '../command';
@@ -110,7 +111,7 @@ function schemaLine(entry: {
   return `${entry.name}  ${entry.type}${options ? `: ${options}` : ''}`;
 }
 
-const notesWord = (n: number) => `${n} ${n === 1 ? 'note' : 'notes'}`;
+const notesWord = (n: number) => counted(n, 'note');
 
 /** The type the notebook gives a property, shown or set (`prop type`). */
 async function propertyType(context: Context): Promise<void> {
@@ -137,8 +138,7 @@ async function propertyType(context: Context): Promise<void> {
         ? [
             entry.type,
             ...(entry.options ?? []).map(
-              (option) =>
-                `  ${option.value}  ${option.notes} ${option.notes === 1 ? 'note' : 'notes'}`,
+              (option) => `  ${option.value}  ${counted(option.notes ?? 0, 'note')}`,
             ),
           ]
         : `${name} has no type of its own: each note’s value says its type.`,
@@ -295,7 +295,7 @@ export const prop: Command = group({
           await context.write((notebook) => notebook.renameProperty({ from: from!, to: to! })),
         );
         context.emit(reply, () => [
-          `Renamed ${reply.from} to ${reply.to} in ${notesWord(reply.notes.length)}${reply.bases.length > 0 ? ` and ${reply.bases.length} ${reply.bases.length === 1 ? 'base' : 'bases'}` : ''}.`,
+          `Renamed ${reply.from} to ${reply.to} in ${notesWord(reply.notes.length)}${reply.bases.length > 0 ? ` and ${counted(reply.bases.length, 'base')}` : ''}.`,
           ...(reply.kept.length > 0
             ? [`${notesWord(reply.kept.length)} already had a different ${reply.to}, and kept it.`]
             : []),

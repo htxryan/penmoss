@@ -48,6 +48,7 @@ import { parseAiSetting } from '@penmoss/core/ai-description';
 import { MAX_KEY_NUMBER, normaliseKeyPrefix } from '@penmoss/core/keys';
 import { AI_DESCRIPTION_ATTR } from '../note';
 import * as Y from '@y/y';
+import { ModelError } from '../errors';
 import { stringOrNull } from '@penmoss/core/guards';
 
 export const WORKSPACE_FOLDERS = 'folders';
@@ -80,10 +81,9 @@ export interface WorkspaceSnapshot {
   readonly propertySchema?: PropertySchema;
 }
 
-export class WorkspaceError extends Error {
+export class WorkspaceError extends ModelError<'invalid_workspace'> {
   constructor(message: string) {
-    super(message);
-    this.name = 'WorkspaceError';
+    super('invalid_workspace', message, 'WorkspaceError');
   }
 }
 

@@ -13,6 +13,7 @@
  * request. A session clips at most 60 pages an hour (a page asked for twice counts once), and a
  * picture only while it has clipped a page that hour. A refusal is JSON, `{ ok: false, reason }`.
  */
+import { toBase64 } from '@penmoss/core/base64';
 import { CLIP_LIMITS, isPageType, type ClipReason, type ClipRefusal } from '@penmoss/core/clip';
 import { ClipGuard, Collected, type Resolve } from '@penmoss/core/clip-guard';
 import { appJson, appRefusal } from './answers';
@@ -284,12 +285,4 @@ function browserRendering(binding: BrowserRun): Launch {
     const { default: puppeteer } = await import('@cloudflare/puppeteer');
     return puppeteer.launch(binding);
   };
-}
-
-function toBase64(bytes: Uint8Array): string {
-  let binary = '';
-  for (let at = 0; at < bytes.length; at += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
-  }
-  return btoa(binary);
 }

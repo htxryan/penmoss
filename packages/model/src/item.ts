@@ -15,6 +15,7 @@
 import * as Y from '@y/y';
 import { NOTE_META, readIdentity } from './note';
 import { isPluginKind, type PluginKind } from './plugin-kind';
+import { ModelError } from './errors';
 import { copyPageData, PAGE_DATA_FILE, restorePageData, serializePageData } from './page-data';
 
 export { isPluginKind, KIND_ID, PLUGIN_ID, type PluginKind } from './plugin-kind';
@@ -132,14 +133,13 @@ export function readItemText(doc: Y.Doc, path: string): string | null {
   return itemTextNode(doc, path)?.toString() ?? null;
 }
 
+export type ItemFileErrorCode =
+  'bad_path' | 'too_many_files' | 'too_much_text' | 'not_found' | 'exists';
+
 /** Why a change to an item's files is refused. */
-export class ItemFileError extends Error {
-  constructor(
-    message: string,
-    readonly code: 'bad_path' | 'too_many_files' | 'too_much_text' | 'not_found' | 'exists',
-  ) {
-    super(message);
-    this.name = 'ItemFileError';
+export class ItemFileError extends ModelError<ItemFileErrorCode> {
+  constructor(message: string, code: ItemFileErrorCode) {
+    super(code, message, 'ItemFileError');
   }
 }
 

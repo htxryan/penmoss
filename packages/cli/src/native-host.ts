@@ -15,6 +15,7 @@
  * - `open`: opens a validated `penmoss://note/<id>` or `penmoss://capture` deep link;
  * - `analytics`: records usage events in local `~/.penmoss` analytics as `client: 'extension'`.
  */
+import { toBase64 } from '@penmoss/core/base64';
 import { isShortNoteRef } from '@penmoss/core/note-ref';
 
 /** Outgoing JSON frame limit (bytes), leaving generous headroom below the 1 MiB browser cap. */
@@ -86,14 +87,6 @@ export function encodeNativeFrame(payload: unknown): Uint8Array {
   return frame;
 }
 
-function bytesToBase64(bytes: Uint8Array): string {
-  let binary = '';
-  for (let i = 0; i < bytes.byteLength; i += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  }
-  return btoa(binary);
-}
-
 /**
  * Encodes a response for `id` into one or more length-prefixed frames, chunking into base64
  * slices whenever the direct JSON payload exceeds `maxFrameBytes`.
@@ -111,7 +104,7 @@ export function encodeNativeResponseFrames(
     frame.set(directJson, 4);
     return [frame];
   }
-  const encodedBody = bytesToBase64(encoder.encode(JSON.stringify(body)));
+  const encodedBody = toBase64(encoder.encode(JSON.stringify(body)));
   // Reserve 256 bytes for `{ id, chunkIndex, chunkTotal, chunk: "" }` envelope overhead.
   const sliceSize = Math.max(1024, maxFrameBytes - 256);
   const chunkTotal = Math.ceil(encodedBody.length / sliceSize);

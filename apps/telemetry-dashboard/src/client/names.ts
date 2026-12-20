@@ -5,10 +5,10 @@
  * for it, and anything else by its id in Title Case. The id stays beside it, muted, in a table's
  * cell, a chart's tooltip and a path's node.
  */
-import { SHORT_WORDS } from '@penmoss/core/title-case';
+import { titleCase } from '@penmoss/core/title-case';
 import shortcutsContract from '../../../android/contract/shortcuts-v1.json';
 
-/** Words that keep their own case. */
+/** Words that keep their own case (including ids whose word is the English name, not a CLI). */
 const OWN_CASE: Record<string, string> = {
   id: 'ID',
   ok: 'OK',
@@ -19,23 +19,22 @@ const OWN_CASE: Record<string, string> = {
   json: 'JSON',
   pdf: 'PDF',
   ai: 'AI',
+  git: 'Git',
+  penmoss: 'Penmoss',
 };
 
 /** An id ("git-missing", "notFound", "read_note") as a Title Case label ("Git Missing"…). */
 export function titled(id: string): string {
-  const words = id
+  const spaced = id
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .split(/[\s_.-]+/)
     .filter(Boolean)
-    .map((word) => word.toLowerCase());
-  return words
-    .map((word, i) => {
-      if (OWN_CASE[word]) return OWN_CASE[word];
-      return i > 0 && i < words.length - 1 && SHORT_WORDS.has(word)
-        ? word
-        : word[0]!.toUpperCase() + word.slice(1);
+    .map((word) => {
+      const lower = word.toLowerCase();
+      return OWN_CASE[lower] ?? lower;
     })
     .join(' ');
+  return titleCase(spaced);
 }
 
 /** Each command's title in the shortcut contract, without the ellipsis a menu gives it. */

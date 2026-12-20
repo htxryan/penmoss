@@ -7,7 +7,7 @@
 import { useEffect, useId, useState } from 'react';
 import { GroupHead, SettingRow, SettingsHeader, Switch } from '../settings/kit';
 import { ConfirmDialog } from '../shell';
-import { browserLabel } from './browser-label';
+import { browserLabel } from '@penmoss/core/browser-label';
 import { signOut, startKeeping, stopKeeping, thisBrowser } from './this-browser';
 
 interface SignedInExtension {

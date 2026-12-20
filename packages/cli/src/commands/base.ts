@@ -5,6 +5,7 @@
  */
 import { isUlid } from '@penmoss/core/ids';
 import { isShortNoteRef } from '@penmoss/core/note-ref';
+import { counted } from '@penmoss/core/words';
 import type { LocalNotebook } from '@penmoss/git-notebook/local';
 import { UsageError } from '../args';
 import type { Command, Context } from '../command';
@@ -133,7 +134,7 @@ async function query(context: Context, ref: string): Promise<void> {
   const first = (offset ?? 0) + 1;
   const last = Math.min(result.total, (offset ?? 0) + page.limit);
   context.emit(result, () => [
-    `${result.view.name}: ${result.total} ${result.total === 1 ? 'note' : 'notes'}` +
+    `${result.view.name}: ${counted(result.total, 'note')}` +
       (first > 1 || last < result.total
         ? `, ${first === last ? `row ${first}` : `rows ${first}–${last}`} shown`
         : ''),

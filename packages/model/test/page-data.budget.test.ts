@@ -1,12 +1,11 @@
 /**
- * Page data writes (PEN-342): what a page's `penmoss.data` calls and the MCP's write_page_data
- * land on, on a page already holding 5,000 records of six fields. Each write checks the page's
- * quota over everything it holds, so a write's cost grows with the page. At the median, one
- * record added stays under 150 ms and one updated under 200 ms (CI's runner: 56 and 74 ms, about
- * three reads of the whole page each), a batch of 100 records under 200 ms (64), a filtered,
- * sorted page of 50 under 60 ms (19), and serialising the page's data under 75 ms (23). A
- * wall-clock budget (A1244): `task budgets` runs it, never `task check`; page-data.test.ts
- * covers what the writes do.
+ * Page data writes (PEN-342, PEN-418): what a page's `penmoss.data` calls and the MCP's
+ * write_page_data land on, on a page already holding 5,000 records of six fields. Quota tracking
+ * is maintained incrementally per doc so single writes stay O(1) regardless of page size: at the
+ * median, one record added stays under 5 ms, one updated under 5 ms, a batch of 100 records under
+ * 40 ms, a filtered, sorted page of 50 under 60 ms, and serialising the page's data under 75 ms.
+ * Adding 1,000 records one by one stays linear and under 500 ms. A wall-clock budget (A1244):
+ * `task budgets` runs it, never `task check`; page-data.test.ts covers what the writes do.
  */
 import * as Y from '@y/y';
 import { describe, expect, it } from 'vitest';
@@ -102,10 +101,29 @@ describe('page data writes on a page of 5,000 records', () => {
       expect(json).toContain('"b4-99"');
     }
 
-    budget('model: page data, add a record to 5,000, median', median(add), 150);
-    budget('model: page data, update a record of 5,000, median', median(update), 200);
-    budget('model: page data, batch of 100 records, median', median(batch), 200);
+    budget('model: page data, add a record to 5,000, median', median(add), 5);
+    budget('model: page data, update a record of 5,000, median', median(update), 5);
+    budget('model: page data, batch of 100 records, median', median(batch), 40);
     budget('model: page data, list 50 of 5,500 filtered and sorted, median', median(list), 60);
     budget('model: page data, serialise 5,500 records, median', median(serialise), 75);
   }, 300_000);
+
+  it('adds 1,000 records one by one in linear time', () => {
+    const doc = pageWith(0);
+    const totalStart = performance.now();
+    let earlyMs = 0;
+    let lateMs = 0;
+    for (let i = 0; i < 1000; i += 1) {
+      const start = performance.now();
+      addPageRecord(doc, 'tasks', fields(i), { id: `lin${i}` });
+      const elapsed = performance.now() - start;
+      if (i >= 100 && i < 400) earlyMs += elapsed;
+      if (i >= 700 && i < 1000) lateMs += elapsed;
+    }
+    const totalMs = performance.now() - totalStart;
+    expect(listPageRecords(doc, 'tasks')).toHaveLength(1000);
+    budget('model: page data, add 1,000 records one by one', totalMs, 500);
+    // Under quadratic scanning, records 700..999 would be ~3.4x slower than records 100..399.
+    expect(lateMs).toBeLessThan(Math.max(earlyMs * 2.5, 25));
+  }, 60_000);
 });

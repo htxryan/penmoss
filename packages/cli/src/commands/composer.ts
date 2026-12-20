@@ -1,4 +1,5 @@
 /** merge and random: Note Composer and Open Random Note from the command line (PEN-373). */
+import { counted } from '@penmoss/core/words';
 import { UsageError } from '../args';
 import type { Command } from '../command';
 import { named } from '../format';
@@ -29,9 +30,7 @@ export const merge: Command = {
       merged,
       () =>
         `Merged ${named(from.title ?? ref, from.id)} into ${named(into.title ?? intoRef, into.id)}${
-          merged.relinked > 0
-            ? ` · ${merged.relinked} ${merged.relinked === 1 ? 'note' : 'notes'} relinked`
-            : ''
+          merged.relinked > 0 ? ` · ${counted(merged.relinked, 'note')} relinked` : ''
         }.`,
     );
   },

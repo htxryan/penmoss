@@ -16,7 +16,7 @@ import { BrowserWriters, writerCall, type Borrower } from '../../../relay/src/br
 import { MemoryBlobs } from '../../../relay/src/storage';
 import { appDesktop, notebookKey } from '../../src/relay/app-bridge';
 import type { RelayNotebook } from '../../src/relay/bridge';
-import { browserLabel } from '../../src/relay/browser-label';
+import { browserLabel } from '@penmoss/core/browser-label';
 import { GitSource } from '../../src/sources/git-source';
 import { directory } from './support/directory';
 import { connection, memoryNotes } from './support/memory-notes';
