@@ -30,10 +30,11 @@ export const search: Command = {
   onNotebook: 'read',
   summary: 'Search notes by their words and their meaning',
   usage: [
-    'search <query…> [--mode hybrid|full-text|semantic] [--tag <tag>] [--folder <folder>] [--after <date>] [--before <date>] [--limit <n>]',
+    'search <query…> [--mode hybrid|full-text|semantic] [--tag <tag>] [--folder <folder>] [--after <date>] [--before <date>] [--match-case] [--limit <n>]',
   ],
   description: [
     'Searches the notes on this machine. hybrid (the default) finds notes by their words and by their meaning: notes about what you mean, in other words. full-text matches words only ("a phrase", prefix*, -excluded and title:word), and semantic by meaning alone.',
+    'Operators narrow the search: path:Projects, file:plan, tag:garden, line:(a b), block:(…), section:(…), task:(…), task-todo:, task-done:, [status] or [status:done], /regex/, and -operator to leave out. Operators alone (no words) list every note they pass.',
     'Semantic search needs its model on this Mac (penmoss models fetch, or the app’s Settings → Semantic Search). Without it hybrid is words only and says so, and semantic is refused (exit 7). While notes are still being indexed, results say how many notes meaning covers so far.',
     'Each result shows the note id, title, when it was last updated, its tags, its description when it has one, and a snippet with the matches.',
   ],
@@ -69,6 +70,11 @@ export const search: Command = {
       description: 'Only notes edited before this date or time',
     },
     {
+      name: 'match-case',
+      type: 'boolean',
+      description: 'Match words and operator terms as cased',
+    },
+    {
       name: 'limit',
       type: 'integer',
       value: 'n',
@@ -79,6 +85,7 @@ export const search: Command = {
     'penmoss search proxmox upgrade',
     'penmoss search "garden plan" --mode full-text --json',
     'penmoss search how do I keep the servers running in a blackout --mode semantic',
+    'penmoss search path:Projects task-todo:review',
   ],
   async run(context) {
     const query = context.positionals.join(' ').trim();
@@ -101,6 +108,7 @@ export const search: Command = {
         folderId: folder ?? null,
         after: after ?? null,
         before: before ?? null,
+        ...(context.bool('match-case') ? { matchCase: true } : {}),
       }),
     );
     if (found.notice && !context.json) context.note(found.notice);

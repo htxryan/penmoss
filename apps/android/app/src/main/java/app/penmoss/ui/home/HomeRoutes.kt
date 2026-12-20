@@ -12,8 +12,6 @@ import app.penmoss.data.CapturesWaiting
 import app.penmoss.engine.bridge.PeriodKind
 import app.penmoss.engine.settings.DadJokes
 import app.penmoss.engine.settings.JokeDeck
-import app.penmoss.engine.settings.QuickAccess
-import app.penmoss.engine.settings.SettingKeys
 import app.penmoss.ui.Choosing
 import app.penmoss.ui.FolderNaming
 import app.penmoss.ui.RootUi
@@ -78,11 +76,17 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
             // The device's pins (A1014), this notebook's notes.
             graph.store.editor.observeQuickAccess(graph.device.settings.map { it.settings.quickAccess }).map { Items.notes(it, System.currentTimeMillis()) }.distinctUntilChanged().flowOn(Dispatchers.Default)
         }.collectAsStateWithLifecycle(emptyList())
-        val layout = HomeLayout.of(settingsNow.settings)
-        /** A change to the sidebar's layout, once the phone knows the settings (A411). */
-        val changeLayout = { key: String, value: kotlinx.serialization.json.JsonElement ->
-            if (graph.device.settings.value.known) graph.device.changeSetting(key, value)
+        // Quick Access's bookmarks (PEN-370): every folder's name, for a folder's bookmark.
+        val folderNames by remember {
+            graph.store.folders.observeFolders().map { folders -> folders.associate { it.id to it.name } }.distinctUntilChanged().flowOn(Dispatchers.Default)
+        }.collectAsStateWithLifecycle(emptyMap())
+        val bookmarkList = settingsNow.settings.bookmarks
+        val bookmarks = remember(bookmarkList, quickAccess, folderNames) {
+            // Only notes, none in a group: the rows Quick Access always had.
+            if (bookmarkList.all { it is app.penmoss.engine.settings.Bookmark.Note }) emptyList()
+            else homeBookmarks(bookmarkList, quickAccess, folderNames, graph.name)
         }
+        val layout = HomeLayout.of(settingsNow.settings)
         // The drawer's Notebooks (A1604): every notebook on this phone, with its badge.
         val notebookViews by graph.device.git.list.collectAsStateWithLifecycle()
         val badges by graph.device.git.badges.collectAsStateWithLifecycle(emptyMap())
@@ -107,6 +111,7 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
                 notebook = graph.name,
                 badge = app.penmoss.engine.settings.NotebookBadges.badgeOf(graph.notebookId, graph.name, own.settings.values),
                 quickAccess = quickAccess,
+                bookmarks = bookmarks,
                 // The sidebar's sections and Quick Access (T53 items 8 and 10), synced settings.
                 layout = layout,
                 // Every pin is this notebook's note, named as its heading is (T53 item 10).
@@ -129,20 +134,28 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
             ),
             HomeActions(
                 onQuickAccessRemove = { id ->
-                    val pins = graph.device.settings.value.settings.quickAccess
-                    QuickAccess.toggled(pins, id)?.let { changeLayout(SettingKeys.QUICK_ACCESS, QuickAccess.toJson(it)) }
+                    if (graph.device.settings.value.known) graph.device.changeBookmarks { app.penmoss.engine.settings.Bookmarks.removed(it, id) }
                 },
                 onQuickAccessMove = { id, index ->
-                    val pins = graph.device.settings.value.settings.quickAccess
                     val shown = quickAccess.map { it.id }
                     // The index among the pins shown; trashed pins keep their places around them.
                     val target = shown.getOrNull(index)
-                    if (target != null) {
-                        val rest = pins - id
-                        val at = rest.indexOf(target) + if (index > shown.indexOf(id)) 1 else 0
-                        changeLayout(SettingKeys.QUICK_ACCESS, QuickAccess.toJson(QuickAccess.moved(pins, id, at)))
+                    if (target != null && graph.device.settings.value.known) {
+                        graph.device.changeBookmarks { list ->
+                            val place = app.penmoss.engine.settings.Bookmarks.locate(list, target) ?: return@changeBookmarks null
+                            app.penmoss.engine.settings.Bookmarks.moved(list, id, place.first, place.second)
+                        }
                     }
                 },
+                onBookmark = { bookmark ->
+                    when (bookmark) {
+                        is app.penmoss.engine.settings.Bookmark.Folder -> nav.open("folder/${bookmark.folderId}")
+                        is app.penmoss.engine.settings.Bookmark.Heading -> root.openNoteAt(bookmark.noteId, bookmark.heading)
+                        is app.penmoss.engine.settings.Bookmark.Search -> nav.open("search?saved=${bookmark.id}")
+                        else -> {}
+                    }
+                },
+                onBookmarks = { change -> if (graph.device.settings.value.known) graph.device.changeBookmarks(change) },
                 onNotebookNewNote = { root.newNote(null) },
                 onSearch = { nav.open("search") },
                 onSettings = { nav.open("settings") },

@@ -196,6 +196,21 @@ class DeviceGraph(
         scope.launch { setSettings(listOf(key to value)) }
     }
 
+    /** Changes several device settings in one write (Quick Access's bookmarks and notes, PEN-370). */
+    fun changeSettings(changes: List<Pair<String, JsonElement?>>) {
+        scope.launch { setSettings(changes) }
+    }
+
+    /**
+     * Quick Access's bookmarks changed (PEN-370): [change] makes the new list from the one shown,
+     * null to leave it; written with the pinned notes beside it. False when the list was full.
+     */
+    fun changeBookmarks(change: (List<app.penmoss.engine.settings.Bookmark>) -> List<app.penmoss.engine.settings.Bookmark>?): Boolean {
+        val next = change(settings.value.settings.bookmarks) ?: return false
+        changeSettings(app.penmoss.engine.settings.Bookmarks.settings(next))
+        return true
+    }
+
     /**
      * Changes device settings, each shown at once, in the Journal notebook's device map (A1014).
      * False when nothing could take them: no Journal notebook, or its settings not read yet.

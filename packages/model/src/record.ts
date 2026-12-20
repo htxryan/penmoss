@@ -1,5 +1,5 @@
 /** What a client keeps per note (A7). DOM-free so non-browser code can share it. */
-import type { KeyRef, NoteLink } from '@penmoss/core/links';
+import type { KeyRef, NoteAttachment, NoteLink, NoteTaskItem } from '@penmoss/core/links';
 import type { PropertyType, PropertyValue } from '@penmoss/core/properties';
 import type { NoteKind } from './note';
 
@@ -75,6 +75,10 @@ export interface NoteRecord {
   readonly linksVersion?: number;
   /** Its first picture's `src`, found with its links (PEN-270); absent when it has none. */
   readonly picture?: string;
+  /** Its tasks, found with its links (PEN-378's task operators); absent when it has none. */
+  readonly tasks?: readonly NoteTaskItem[];
+  /** The notebook's pictures and files it shows, found with its links (PEN-379); absent: none. */
+  readonly attachments?: readonly NoteAttachment[];
   /** When it was deleted (epoch ms) and from which folder (null: top level), if recorded (T21). */
   readonly deletedAt?: number;
   readonly deletedFrom?: string | null;
@@ -122,6 +126,8 @@ export interface NoteMeta {
   readonly linksVersion?: number;
   /** As in the record: its first picture, for a base's Cards. */
   readonly picture?: string;
+  /** As in the record: the notebook's pictures and files it shows, for the graph (PEN-379). */
+  readonly attachments?: readonly NoteAttachment[];
 }
 
 /** A document's changes kept as the page went (A626), merged into its record on the next open. */
@@ -177,22 +183,27 @@ export interface ReplicaStore {
  * `linksVersion`: their links were never computed, which is not the same as
  * having none. Raise it when link extraction changes, to compute them again.
  */
-export const LINKS_VERSION = 3;
+export const LINKS_VERSION = 4;
 
 /**
  * The record's `links` fields for links just computed (`links` left out when
  * there are none), with the first picture found in the same read (version 2)
- * and bare key mentions (version 3); nothing when they were not computed (`undefined`).
+ * and bare key mentions (version 3), and its tasks and attachments (version 4: search's task
+ * operators and the graph's attachment nodes, PEN-378 and PEN-379); nothing when they were not
+ * computed (`undefined`).
  */
 export function linksField(
   links: readonly NoteLink[] | undefined,
   picture?: string,
   keyRefs?: readonly KeyRef[],
+  extras?: BodyExtras,
 ): {
   links?: readonly NoteLink[];
   keyRefs?: readonly KeyRef[];
   linksVersion?: number;
   picture?: string;
+  tasks?: readonly NoteTaskItem[];
+  attachments?: readonly NoteAttachment[];
 } {
   if (links === undefined) return {};
   return {
@@ -200,7 +211,15 @@ export function linksField(
     ...(keyRefs?.length ? { keyRefs } : {}),
     linksVersion: LINKS_VERSION,
     ...(picture !== undefined ? { picture } : {}),
+    ...(extras?.tasks.length ? { tasks: extras.tasks } : {}),
+    ...(extras?.attachments.length ? { attachments: extras.attachments } : {}),
   };
+}
+
+/** What a body's walk reads besides its links (LINKS_VERSION 4). */
+export interface BodyExtras {
+  readonly tasks: readonly NoteTaskItem[];
+  readonly attachments: readonly NoteAttachment[];
 }
 
 /** Whether a stored note's links were computed by an older build, or never. */
@@ -242,5 +261,7 @@ export function withoutLinks(record: NoteRecord): NoteRecord {
   delete copy.keyRefs;
   delete copy.linksVersion;
   delete copy.picture;
+  delete copy.tasks;
+  delete copy.attachments;
   return copy;
 }

@@ -156,6 +156,8 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   // T51 (A946): the open note in Quick Access (the menu bar icon, the sidebar, Android's Home),
   // or out of it. No default keys.
   global('note.pinQuickAccess', 'Pin or Unpin from Quick Access', 'Note'),
+  // PEN-370: the heading the caret is under, as a Quick Access bookmark.
+  global('note.bookmarkHeading', 'Add Heading to Quick Access', 'Note'),
   // T45. Back and Forward in a note window: ⌘[ and ⌘] in the Mac app; in a browser its own
   // keys (the same ones) go back and forward, and the commands leave the keys to it.
   global('window.back', 'Back', 'Navigation', [applePlatformOr('Mod+[', 'Alt+Left')]),

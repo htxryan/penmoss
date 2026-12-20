@@ -169,6 +169,27 @@ internal class RootUi(
 
     fun openNote(id: String) = nav.open("note/$id")
 
+    /** Adds the folder [folderId] to Quick Access, or removes it (PEN-370), saying so. */
+    fun bookmarkFolder(folderId: String) {
+        val now = graph.device.settings.value
+        val said = if (!now.known) {
+            "Quick Access can be changed once the phone has synced with Penmoss." to SnackbarTone.Error
+        } else {
+            val there = app.penmoss.engine.settings.Bookmarks.flat(now.settings.bookmarks)
+                .firstOrNull { it is app.penmoss.engine.settings.Bookmark.Folder && it.folderId == folderId }
+            val ok = graph.device.changeBookmarks { list ->
+                if (there != null) app.penmoss.engine.settings.Bookmarks.removed(list, there.id)
+                else app.penmoss.engine.settings.Bookmarks.added(list, app.penmoss.engine.settings.Bookmark.Folder(app.penmoss.engine.settings.Bookmarks.newId("folder"), folderId))
+            }
+            when {
+                !ok -> "Quick Access is full: it holds ${app.penmoss.engine.search.SearchNavCore.MAX_BOOKMARKS} bookmarks. Remove one to add this folder." to SnackbarTone.Error
+                there != null -> "Removed from Quick Access." to SnackbarTone.Done
+                else -> "Added to Quick Access." to SnackbarTone.Done
+            }
+        }
+        graph.device.scope.launch { snackbar.say(said.first, said.second) }
+    }
+
     /** A link followed to a heading (T40 P7, LK3): the note opens there. */
     fun openNoteAt(id: String, heading: String?) = nav.open(noteRouteAt(id, heading))
 
@@ -779,6 +800,13 @@ internal fun RootDialogs(root: RootUi) {
                 root.folderActing = null
             },
             onDismiss = { root.folderActing = null },
+            // Add to Quick Access (PEN-370): the folder as a bookmark, or out again.
+            bookmarked = app.penmoss.engine.settings.Bookmarks.flat(root.graph.device.settings.value.settings.bookmarks)
+                .any { it is app.penmoss.engine.settings.Bookmark.Folder && it.folderId == folder.id },
+            onBookmark = {
+                root.folderActing = null
+                root.bookmarkFolder(folder.id)
+            },
             // New Note Here (T52 item 1): made in this folder and opened, as the sidebar's menu does.
             onNewNoteHere = {
                 root.folderActing = null

@@ -331,6 +331,16 @@ describe('the notes API, locally', () => {
     expect(
       (await change({ 'badge.glyph': 'x'.repeat(65) }, { 'badge.glyph': 'icon:book' })).code,
     ).toBe('invalid_setting');
+    // The graph's view is its own too (PEN-379, "sync per notebook"), up to 20,000 characters.
+    const view = JSON.stringify({
+      query: 'path:Garden',
+      colourGroups: [{ query: 'q', colour: 1 }],
+    });
+    notebook.changeSettings({ set: { 'graph.view': view }, base: { 'graph.view': null } });
+    expect(notebook.settings().settings['graph.view']).toBe(view);
+    expect((await change({ 'graph.view': 'x'.repeat(20_001) }, { 'graph.view': view })).code).toBe(
+      'invalid_setting',
+    );
     expect(await change({ timeZone: 'Asia/Tokyo' }, { timeZone: null })).toMatchObject({
       status: 409,
       code: 'setting_changed',
@@ -351,6 +361,30 @@ describe('the notes API, locally', () => {
       }),
     );
     expect(stale.status).toBe(409);
+  });
+
+  it('gives the graph every match and its unresolved links and attachments (PEN-379)', async () => {
+    const { notebook } = await setup();
+    for (let i = 0; i < 60; i++) notebook.create(note(`Bed ${i}`, 'Raised bed'));
+    const plan = notebook.create(
+      note(
+        'Plan',
+        `See [[Bed 1]] and [[Greenhouse]].\n\n![Beds](attachments/${'ab'.repeat(32)}.png)\n`,
+      ),
+    );
+    const words = async (every: boolean) =>
+      (await notebook.search({ q: 'raised', mode: 'full-text', every })).results.length;
+    // A page of results for agents; every match for the graph.
+    expect(await words(false)).toBe(10);
+    expect(await words(true)).toBe(60);
+    const extras = notebook.graphExtras().notes;
+    expect(extras).toEqual([
+      {
+        id: plan.reply.id,
+        unresolved: ['Greenhouse'],
+        attachments: [{ path: `attachments/${'ab'.repeat(32)}.png`, name: 'Beds' }],
+      },
+    ]);
   });
 
   it('searches words only: hybrid falls back with a notice, semantic is refused (A101)', async () => {

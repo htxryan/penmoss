@@ -75,6 +75,8 @@ object AndroidCommands {
         "note.togglePanel" to Coverage.NotHere("The phone's note bar opens the panel on a tab: Info or Comments (T51, A936)"),
         // T51 (A946): the note ⋮ menu's Pin to Quick Access; the pins show on Home.
         "note.pinQuickAccess" to Coverage.Native(NOTE),
+        // PEN-370: the note ⋮ menu's Add Heading to Quick Access…, a picker of the note's headings.
+        "note.bookmarkHeading" to Coverage.Native(NOTE),
         // T48: the note's ⋮ menu's Comments, the Comments sheet; editor.comment is the page's (Comment).
         "note.comments" to Coverage.Native(NOTE),
         // T52 item 5: the Comments tab's Add Note Comment, a thread on the note as a whole.

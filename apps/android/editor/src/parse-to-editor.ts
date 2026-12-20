@@ -1,6 +1,7 @@
 /** Reads the app's messages, refusing any that is malformed (protocol.ts). */
 
 import { MAX_SYMBOLS, readSymbolList } from '@penmoss/core/line-symbols';
+import { MAX_ALIASES } from '@penmoss/core/aliases';
 import {
   type FontChoice,
   fontSettingProblem,
@@ -140,15 +141,21 @@ function directory(value: unknown): DirectoryEntry[] | null {
   const out: DirectoryEntry[] = [];
   for (const entry of value as unknown[]) {
     if (!isRecord(entry)) return null;
-    const { id, title, key, folder } = entry;
+    const { id, title, key, folder, aliases } = entry;
     if (!isString(id) || !NOTE_ID.test(id) || !isString(title)) return null;
     if (key !== undefined && (!isString(key) || key.length > 32)) return null;
     if (folder !== undefined && !isString(folder)) return null;
+    if (
+      aliases !== undefined &&
+      (!Array.isArray(aliases) || aliases.length > MAX_ALIASES || !aliases.every(isString))
+    )
+      return null;
     out.push({
       id,
       title,
       ...(key ? { key } : {}),
       ...(folder !== undefined ? { folder } : {}),
+      ...(Array.isArray(aliases) && aliases.length > 0 ? { aliases } : {}),
     });
   }
   return out;

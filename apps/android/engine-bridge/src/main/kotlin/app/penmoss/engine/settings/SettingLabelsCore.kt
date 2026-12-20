@@ -26,6 +26,7 @@ internal object SettingLabelsCore {
         "font.note" to "Note Font",
         "font.noteSize" to "Note Font Size",
         "quickAccess.notes" to "Quick Access",
+        "quickAccess.bookmarks" to "Quick Access",
         "sidebar.sectionOrder" to "Section Order",
         "sidebar.hiddenSections" to "Hidden Sections",
         "sidebar.recentCount" to "Recent Notes",

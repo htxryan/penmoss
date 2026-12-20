@@ -1124,6 +1124,11 @@ export class LocalNotebook {
     return this.searcher.backlinks(id);
   }
 
+  /** Unresolved links and attachments for Android's graph (PEN-379). */
+  graphExtras() {
+    return this.searcher.graphExtras();
+  }
+
   // --- folders ---
 
   /**

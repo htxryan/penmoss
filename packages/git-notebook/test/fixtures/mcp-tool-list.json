@@ -2,7 +2,7 @@
   {
     "name": "search_notes",
     "title": "Search notes",
-    "description": "Search the notes of this git notebook by their words: \"full-text\" matches words exactly (\"a phrase\", prefix*, -excluded, title:word); \"hybrid\" (the default) is the same here, since a git notebook has no meaning search, and \"semantic\" is refused. Filter by folderId (with its subfolders), tag (with nested tags) and updated time. A query that is a note id, short id (3K4S-YQ8NGC5M, or its last 8 characters), or sequential key (PEN-342) finds that note first. Results give each note id, title, a snippet with matches in **bold**, tags, its description when it has one, when it was last updated and its baseVersion; call read_note for the full text.",
+    "description": "Search the notes of this git notebook by their words: \"full-text\" matches words exactly (\"a phrase\", prefix*, -excluded, title:word); \"hybrid\" (the default) is the same here, since a git notebook has no meaning search, and \"semantic\" is refused. Operators narrow it (PEN-378): path:, file:, tag:, line:(…), block:(…), section:(…), task:, task-todo:, task-done:, [property] or [property:value], /regex/, -operator to exclude; a query of operators alone lists the notes they pass. matchCase: true matches words and operator terms as cased. Filter by folderId (with its subfolders), tag (with nested tags) and updated time. A query that is a note id, short id (3K4S-YQ8NGC5M, or its last 8 characters), or sequential key (PEN-342) finds that note first. Results give each note id, title, a snippet with matches in **bold**, tags, its description when it has one, when it was last updated and its baseVersion; call read_note for the full text.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -25,6 +25,10 @@
           "type": "string",
           "maxLength": 200,
           "description": "Only notes with this tag."
+        },
+        "matchCase": {
+          "type": "boolean",
+          "description": "Match words and operator terms as cased (false)."
         },
         "updatedAfter": {
           "type": "string",

@@ -7,6 +7,8 @@ import { isRecord } from '@penmoss/core/guards';
 import { isTimeZone } from '@penmoss/core/periodic';
 import { ICON_SETTING_PREFIX, iconValueProblem } from '@penmoss/core/item-icons';
 import {
+  GRAPH_VIEW_MAX_CHARS,
+  GRAPH_VIEW_SETTING,
   isNotebookSetting,
   PLUGIN_SETTING_PREFIX,
   PLUGIN_SETTINGS_MAX_CHARS,
@@ -22,7 +24,7 @@ const TEMPLATE_KEYS: readonly string[] = [templateSetting('daily'), templateSett
 /** The longest badge or AI Descriptions value: a colour, one glyph or an icon's name. */
 const SHORT_SETTING_MAX_CHARS = 64;
 
-/** Whether the notebook keeps `key`: its time zone, templates, badge, AI Descriptions value, icons and plugins' settings. */
+/** Whether the notebook keeps `key`: its time zone, templates, badge, AI Descriptions value, icons, graph view and plugins' settings. */
 function keeps(key: string): boolean {
   return isNotebookSetting(key) && (!key.startsWith('template.') || TEMPLATE_KEYS.includes(key));
 }
@@ -75,7 +77,7 @@ export class LocalSettings {
         throw new LocalError(
           403,
           'setting_not_allowed',
-          `A git notebook keeps only its time zone, templates, badge, AI Descriptions value, icons and plugins' settings; ${key} is a setting of the apps`,
+          `A git notebook keeps only its time zone, templates, badge, AI Descriptions value, icons, graph view and plugins' settings; ${key} is a setting of the apps`,
         );
       }
       if (!(key in base))
@@ -103,7 +105,11 @@ export class LocalSettings {
         if (problem) throw new LocalError(400, 'invalid_setting', `${key}: ${problem}`, { key });
         continue;
       }
-      const most = key.startsWith('template.') ? TEMPLATE_MAX_CHARS : SHORT_SETTING_MAX_CHARS;
+      const most = key.startsWith('template.')
+        ? TEMPLATE_MAX_CHARS
+        : key === GRAPH_VIEW_SETTING
+          ? GRAPH_VIEW_MAX_CHARS
+          : SHORT_SETTING_MAX_CHARS;
       if (key !== 'timeZone' && !(typeof value === 'string' && value.length <= most)) {
         throw new LocalError(
           400,

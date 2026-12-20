@@ -5,12 +5,16 @@
  */
 import { type LinkResolver } from '@penmoss/core';
 import {
-  extractKeyRefs,
-  extractLinks,
-  firstPicture,
   type DocJson,
   type KeyRef,
+  type NoteAttachment,
   type NoteLink,
+  type NoteTaskItem,
+  extractAttachments,
+  extractKeyRefs,
+  extractLinks,
+  extractTasks,
+  firstPicture,
 } from '@penmoss/core/links';
 import { type NoteSection } from '@penmoss/core/search';
 import { type FolderRecord } from '@penmoss/core/workspace';
@@ -20,13 +24,13 @@ import { needsDescription, readDescriptionOf } from '@penmoss/model/description'
 import { isDeleted, readIdentity } from '@penmoss/model/note';
 import { propertyTypesOf, propertyValuesOf } from '@penmoss/model/properties';
 import type { PropertyType, PropertyValue } from '@penmoss/core/properties';
-import { readWorkspace } from '@penmoss/model/workspace';
+import { readWorkspace, type WorkspaceSnapshot } from '@penmoss/model/workspace';
 import { isItem, itemSearchText } from '@penmoss/model/item';
 import { isPluginKind } from '@penmoss/model/plugin-kind';
 import * as Y from '@y/y';
 import type { GitNotebookEngine } from '../engine';
 import { NotebookOpError, type NotebookOps } from '../ops';
-import { isPurged } from '../purge';
+import { purgedIds } from '../purge';
 import { changedAtOf } from '../render';
 
 /**
@@ -84,6 +88,10 @@ export interface NoteInfo {
   readonly links: NoteLink[];
   /** Bare key mentions in prose, resolved live against the notebook's keys. */
   readonly keyRefs: KeyRef[];
+  /** Its tasks, for search's task operators (PEN-378). */
+  readonly tasks: NoteTaskItem[];
+  /** The notebook's pictures and files it shows, for the graph (PEN-379). */
+  readonly attachments: NoteAttachment[];
   /** Its properties' names and types (PEN-208), for the names other notes use. */
   readonly propertyTypes: Readonly<Record<string, PropertyType>>;
   /** Its properties' values by name, in order (B5): what bases query. */
@@ -101,6 +109,13 @@ export class NoteCatalog {
   private readonly cache = new Map<string, NoteInfo>();
   /** Earlier states of notes this process read: the bases edits are checked against (A121). */
   private readonly bases = new Map<string, Map<number, Uint8Array>>();
+  private watchedWorkspace: Y.Doc | null = null;
+  private workspaceSnapshot: WorkspaceSnapshot | null = null;
+  private purgedSnapshot: Set<string> | null = null;
+  private readonly invalidateWorkspace = () => {
+    this.workspaceSnapshot = null;
+    this.purgedSnapshot = null;
+  };
 
   constructor(readonly ops: NotebookOps) {}
 
@@ -112,13 +127,28 @@ export class NoteCatalog {
     return this.ops.workspace;
   }
 
+  private snapshot(): { workspace: WorkspaceSnapshot; purged: Set<string> } {
+    const doc = this.workspace;
+    if (this.watchedWorkspace !== doc) {
+      this.watchedWorkspace?.off('update', this.invalidateWorkspace);
+      this.watchedWorkspace = doc;
+      doc.on('update', this.invalidateWorkspace);
+      this.workspaceSnapshot = null;
+      this.purgedSnapshot = null;
+    }
+    this.workspaceSnapshot ??= readWorkspace(doc);
+    this.purgedSnapshot ??= purgedIds(doc);
+    return { workspace: this.workspaceSnapshot, purged: this.purgedSnapshot };
+  }
+
   /** A note as listings see it, cached by revision and folder. */
   info(id: string, folderId: string | null): NoteInfo | null {
-    const doc = this.ops.note(id);
-    if (!doc) return null;
+    if (!this.engine.replica.has(id)) return null;
     const rev = this.engine.replica.rev(id);
     const cached = this.cache.get(id);
     if (cached && cached.rev === rev && cached.folderId === folderId) return cached;
+    const doc = this.ops.note(id);
+    if (!doc) return null;
     const state = readNoteState(doc);
     const identity = readIdentity(doc);
     const created = identity.created ? Date.parse(identity.created) : 0;
@@ -151,6 +181,8 @@ export class NoteCatalog {
       deleted: isDeleted(doc),
       links: extractLinks(body),
       keyRefs: extractKeyRefs(body),
+      tasks: extractTasks(body),
+      attachments: extractAttachments(body),
       propertyTypes: propertyTypesOf(doc),
       properties: propertyValuesOf(doc),
       ...(picture ? { picture } : {}),
@@ -171,8 +203,9 @@ export class NoteCatalog {
    */
   all(options: ListOptions = {}): NoteInfo[] {
     const out: NoteInfo[] = [];
-    for (const entry of readWorkspace(this.workspace).notes) {
-      if (isPurged(this.workspace, entry.id)) continue;
+    const { workspace, purged } = this.snapshot();
+    for (const entry of workspace.notes) {
+      if (purged.has(entry.id)) continue;
       const info = this.info(entry.id, entry.folderId);
       if (!info) continue;
       if (info.kind === 'base' ? options.bases : isPluginKind(info.kind) ? options.items : true) {
@@ -189,16 +222,16 @@ export class NoteCatalog {
 
   /** The ids of the notes this notebook holds (in Trash or not), which short references name. */
   heldIds(): string[] {
-    return readWorkspace(this.workspace)
-      .notes.map((note) => note.id)
-      .filter((id) => !isPurged(this.workspace, id));
+    const { workspace, purged } = this.snapshot();
+    return workspace.notes.map((note) => note.id).filter((id) => !purged.has(id));
   }
 
   /** A note this notebook holds, or `invalid_request` / `not_found`. */
   require(id: string): { doc: Y.Doc; info: NoteInfo } {
     if (!NOTE_ID.test(id)) throw new LocalError(400, 'invalid_request', 'Invalid note id');
-    const entry = readWorkspace(this.workspace).notes.find((note) => note.id === id);
-    const info = entry && !isPurged(this.workspace, id) ? this.info(id, entry.folderId) : null;
+    const { workspace, purged } = this.snapshot();
+    const entry = workspace.notes.find((note) => note.id === id);
+    const info = entry && !purged.has(id) ? this.info(id, entry.folderId) : null;
     if (!info) throw new LocalError(404, 'not_found', 'No such note');
     return { doc: this.ops.note(id)!, info };
   }
@@ -243,7 +276,7 @@ export class NoteCatalog {
   }
 
   folders(): FolderRecord[] {
-    return readWorkspace(this.workspace).folders;
+    return this.snapshot().workspace.folders;
   }
 
   folder(id: string): FolderRecord | undefined {

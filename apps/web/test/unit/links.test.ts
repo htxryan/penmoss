@@ -317,3 +317,47 @@ describe('when the Backlinks panel reloads', () => {
     expect(othersKey([...list, entry('c', 10)], 'me')).not.toBe(key);
   });
 });
+
+describe('aliases (PEN-365)', () => {
+  const entry = (id: string, title: string, aliases?: unknown) => ({
+    id,
+    title,
+    excerpt: '',
+    updatedAt: 1,
+    unsynced: false,
+    tags: [],
+    ...(aliases === undefined ? {} : { properties: { aliases } as never }),
+  });
+
+  it('offer a note by any of its other names in [[ completion, with the alias it matched', () => {
+    const list = [
+      entry('P', 'Penmoss Roadmap', ['PM Plan', 'Backlog']),
+      entry('G', 'Garden plan'),
+      entry('S', 'Soil', 'Dirt'),
+    ];
+    const notes = { list: () => list } as unknown as Notes;
+    const { directory } = directoryFor(notes);
+    expect(directory.search('back', 5)).toEqual([
+      { id: 'P', title: 'Penmoss Roadmap', alias: 'Backlog' },
+    ]);
+    // An alias written as one text counts too; the title still matches by its own words.
+    expect(directory.search('dirt', 5)).toEqual([{ id: 'S', title: 'Soil', alias: 'Dirt' }]);
+    expect(directory.search('plan', 5).map((each) => [each.id, each.alias])).toEqual([
+      ['P', 'PM Plan'],
+      ['G', undefined],
+    ]);
+    // Nothing typed: no alias is shown.
+    expect(directory.search('', 5).every((each) => each.alias === undefined)).toBe(true);
+  });
+
+  it('count a mention of an alias as an unlinked mention, the longest name first', () => {
+    const texts = [
+      { noteId: 'a', title: 'A', text: 'Read the PM plan today.' },
+      { noteId: 'b', title: 'B', text: 'Nothing here about pm.' },
+      { noteId: 'c', title: 'C', text: 'The Penmoss Roadmap moved.' },
+    ];
+    const found = localUnlinked(texts, 'P', ['Penmoss Roadmap', 'PM Plan'], []);
+    expect(found.map((note) => note.id)).toEqual(['a', 'c']);
+    expect(found[0]!.snippet.find((part) => part.match)?.text).toBe('PM plan');
+  });
+});

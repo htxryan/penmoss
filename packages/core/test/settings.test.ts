@@ -57,6 +57,8 @@ describe('the synced settings with no feature module of their own', () => {
     expect(isNotebookSetting('template.daily')).toBe(true);
     expect(isNotebookSetting('theme.id')).toBe(false);
     expect(isNotebookSetting('capture.destination')).toBe(false);
+    // The graph's Filter and colour groups sync with the notebook (PEN-379).
+    expect(isNotebookSetting('graph.view')).toBe(true);
   });
 });
 
