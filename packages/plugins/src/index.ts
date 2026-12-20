@@ -9,4 +9,5 @@ export * from './page-access';
 export * from './page-data';
 export * from './origin';
 export * from './services';
+export * from './editor-services';
 export * from './templates';

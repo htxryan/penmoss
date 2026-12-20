@@ -8,6 +8,7 @@
  * `name@example.com` never opens it (the trigger must follow a space or a line's start), and a
  * query that has gone a word past anything the plugin knows closes it, so typing goes on.
  */
+import { SUGGEST_TRIGGERS, type PluginSuggestion } from '@penmoss/core/plugin-api';
 import type {
   CodeBlockPicture,
   CodeBlockRenderers,
@@ -25,12 +26,7 @@ import { MENU_FLOATING_UI } from './slash-menu';
 import { SuggestionListbox } from './suggestion-listbox';
 import type { LinkServices } from './wikilink';
 
-/** One option a plugin offers: its words, a detail, and the markdown it puts in the note. */
-interface EditorSuggestion {
-  readonly title: string;
-  readonly detail?: string;
-  readonly insert: string;
-}
+type EditorSuggestion = PluginSuggestion;
 
 /** One plugin's suggester, as the app gives it to the editor. */
 export interface EditorSuggester {
@@ -72,8 +68,8 @@ export function codeBlockRenderers(
   };
 }
 
-/** Every character a suggester may start on (the manifest's `SUGGEST_TRIGGERS`). */
-const TRIGGERS = ['@', '!', ';', '~', ':'] as const;
+/** Every character a suggester may start on (`@penmoss/core/plugin-api`). */
+const TRIGGERS = SUGGEST_TRIGGERS;
 const MAX_QUERY = 60;
 
 interface Option {

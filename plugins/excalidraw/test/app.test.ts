@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Penmoss } from '../src/penmoss';
+import type { PenmossFrame } from '@penmoss/core/plugin-api';
 
 // The drawing editor's words (`block.status`) say it is ready only once Excalidraw is: a key
 // pressed at "Selection tool" before Excalidraw had mounted was lost (CI's emulator, #384).
@@ -28,7 +28,7 @@ describe('the drawing editor’s status', () => {
   it('says nothing until Excalidraw’s first change, then its tool and shapes', async () => {
     document.body.innerHTML = '<div id="root"></div>';
     const said: string[] = [];
-    const penmoss: Penmoss = {
+    const penmoss: PenmossFrame = {
       call: (method, params) => {
         if (method === 'block.open')
           return Promise.resolve({ source: null, title: 'New', dark: false });

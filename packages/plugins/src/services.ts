@@ -6,6 +6,13 @@
  * Nothing here trusts a plugin: every answer is checked for shape and size before the app uses
  * it, and a wrong one is dropped, never half-used.
  */
+import {
+  suggestRequest,
+  type CodeBlockPicture,
+  type PluginClock,
+  type PluginSuggestion,
+  type SuggestRequest,
+} from '@penmoss/core/plugin-api';
 import type { PluginFeature } from '@penmoss/core/plugin-features';
 import type {
   ActionManifest,
@@ -96,12 +103,7 @@ export function withPluginValue(
 // ---------------------------------------------------------------------------
 // Suggesters.
 
-/** One option a suggester offers: its words, and the markdown it puts in the note. */
-export interface PluginSuggestion {
-  readonly title: string;
-  readonly detail?: string;
-  readonly insert: string;
-}
+export type { PluginSuggestion, SuggestRequest };
 
 /** The most options one suggester shows. */
 const MAX_SUGGESTIONS = 12;
@@ -119,17 +121,6 @@ export function checkSuggestions(answer: unknown): PluginSuggestion[] | null {
     out.push({ title, insert, ...(detail ? { detail } : {}) });
   }
   return out;
-}
-
-/** What a suggester is asked: what was typed after its trigger, and the day where you are. */
-export interface SuggestRequest {
-  readonly query: string;
-  /** Today in the notebook's time zone, `2026-12-17`. */
-  readonly today: string;
-  /** Now there, `14:05`. */
-  readonly now: string;
-  readonly timeZone: string;
-  readonly settings: Readonly<Record<string, string | boolean>>;
 }
 
 // ---------------------------------------------------------------------------
@@ -274,16 +265,6 @@ export function codeBlockPlugins<Plugin extends ServicePlugin>(
   return out;
 }
 
-/** What a code block's plugin is asked to draw (`codeblock:render`). */
-export interface CodeBlockRequest {
-  readonly language: string;
-  readonly source: string;
-  /** The theme's colours by token name (`bg`, `fg`, `accent`…), so the picture matches. */
-  readonly colours: Readonly<Record<string, string>>;
-  readonly dark: boolean;
-  readonly settings: Readonly<Record<string, string | boolean>>;
-}
-
 /** The most a code block's picture may weigh. */
 export const MAX_CODE_BLOCK_SVG = 2_000_000;
 
@@ -291,9 +272,7 @@ export const MAX_CODE_BLOCK_SVG = 2_000_000;
  * A code block's answer, checked: `{ svg }`, an SVG document under 2 MB, or `{ error }`, a line
  * that says what's wrong with the block's text. Anything else is null, so nothing is drawn.
  */
-export function checkCodeBlockAnswer(
-  answer: unknown,
-): { readonly svg: string } | { readonly error: string } | null {
+export function checkCodeBlockAnswer(answer: unknown): CodeBlockPicture | null {
   if (!answer || typeof answer !== 'object') return null;
   const { svg, error } = answer as Record<string, unknown>;
   if (typeof error === 'string' && error.trim()) return { error: error.trim().slice(0, 300) };
@@ -333,10 +312,7 @@ export function checkNoteFieldAnswer(answer: unknown): string | null {
 // What every request tells a plugin, and the editor's suggesters.
 
 /** Today and now in the notebook's time zone, as every request tells a plugin. */
-export function pluginClock(
-  timeZone: string,
-  now: Date = new Date(),
-): { readonly today: string; readonly now: string; readonly timeZone: string } {
+export function pluginClock(timeZone: string, now: Date = new Date()): PluginClock {
   const time = new Intl.DateTimeFormat('en-GB', {
     timeZone,
     hour: '2-digit',
@@ -372,7 +348,7 @@ export function serviceSuggesters<Plugin extends ServicePlugin>(
     trigger: suggester.trigger,
     async suggest(query: string) {
       const request: SuggestRequest = { ...ask.asked(plugin as Plugin), query };
-      const answer = await ask.request(plugin as Plugin, `suggest:${suggester.id}`, request);
+      const answer = await ask.request(plugin as Plugin, suggestRequest(suggester.id), request);
       const checked = checkSuggestions(answer);
       if (!checked)
         throw new Error(`${plugin.manifest.name} answered in a shape Penmoss can’t use`);

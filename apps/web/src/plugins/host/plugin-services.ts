@@ -1,24 +1,21 @@
 /**
  * Plugin API 2 in the web app and the Mac app (PEN-367, PEN-364, PEN-361): each notebook's
- * plugins' service frames, their settings in the notebook, what the editor's suggesters ask them,
- * and running an editor action on the note being edited.
+ * plugins' service frames, their settings in the notebook, and a thin adapter over
+ * `@penmoss/plugins`'s shared `editorServices()` factory (PEN-410).
  */
 import type { CollabEditor, PluginEditorServices } from '@penmoss/editor';
 import { runPluginAction } from '@penmoss/editor';
 import { pluginSettingKey, timeZoneOf } from '@penmoss/core/settings';
 import {
-  checkCodeBlockAnswer,
-  type CodeBlockRequest,
-  checkNoteFieldAnswer,
-  codeBlockPlugins,
-  noteFieldPlugins,
+  editorServices,
   notebookPluginValues,
   pluginClock,
-  serviceSuggesters,
   ServicePool,
   settingValues,
   withPluginValue,
   type ActionManifest,
+  type EditorNoteField,
+  type EditorServicesHandle,
   type RegisteredPlugin,
 } from '@penmoss/plugins';
 import { mountServiceFrame, startServiceFrame } from '@penmoss/plugins/frame';
@@ -61,9 +58,10 @@ export function setPluginValue(
 }
 
 // ---------------------------------------------------------------------------
-// Service frames, one pool per notebook.
+// Service frames and shared editorServices handle, one per notebook.
 
 const pools = new Map<string, ServicePool>();
+const handles = new Map<string, EditorServicesHandle<RegisteredPlugin>>();
 
 /** The notebook's pool of service frames; plugins turned off stop. */
 function servicePool(source: GitSource): ServicePool {
@@ -106,84 +104,41 @@ function servicePool(source: GitSource): ServicePool {
   return pool;
 }
 
-/** Today and now in the notebook's time zone, as a plugin is told them. */
-const clockOf = (source: GitSource) => pluginClock(timeZoneOf(source.workspace.settings()));
+function servicesFor(source: GitSource): EditorServicesHandle<RegisteredPlugin> {
+  let handle = handles.get(source.id);
+  if (!handle) {
+    handle = editorServices({
+      pool: servicePool(source),
+      on: () => plugins.registryFor(source.id).on(),
+      valuesOf: (plugin) => pluginValues(source, plugin),
+      clock: () => pluginClock(timeZoneOf(source.workspace.settings())),
+      subscribe: plugins.subscribe,
+    });
+    handles.set(source.id, handle);
+  }
+  return handle;
+}
 
 /** What the note editor asks: the suggesters and code blocks of the notebook's plugins that are on. */
 export function editorPluginServices(source: GitSource): PluginEditorServices {
-  const drawing = () => codeBlockPlugins(plugins.registryFor(source.id).on());
-  return {
-    codeBlocks: () => [...drawing().values()].map(({ block }) => block),
-    // PEN-389: the plugin that draws the language answers with its picture, checked.
-    renderCodeBlock: async (language, text, theme) => {
-      const found = drawing().get(language);
-      if (!found) return { error: 'Its plugin is off' };
-      const answer = await servicePool(source).request(
-        found.plugin,
-        'codeblock:render',
-        {
-          language,
-          source: text,
-          colours: theme.colours,
-          dark: theme.dark,
-          settings: pluginValues(source, found.plugin),
-        } satisfies CodeBlockRequest,
-        CODE_BLOCK_TIMEOUT_MS,
-      );
-      return checkCodeBlockAnswer(answer) ?? { error: 'Its plugin gave no picture' };
-    },
-    suggesters: () => {
-      const on = plugins.registryFor(source.id).on();
-      return serviceSuggesters(on, {
-        request: (plugin, name, data) => servicePool(source).request(plugin, name, data),
-        asked: (plugin) => ({
-          ...clockOf(source),
-          settings: pluginValues(
-            source,
-            on.find((each) => each.id === plugin.manifest.id)!,
-          ),
-        }),
-      });
-    },
-    subscribe: plugins.subscribe,
-  };
+  return servicesFor(source).editor;
 }
-
-/** How long a plugin may take to draw a code block (Mermaid's first diagram loads Mermaid). */
-const CODE_BLOCK_TIMEOUT_MS = 30_000;
 
 /** One of a note's facts a plugin works out (PEN-389): its key, label and plugin. */
-export interface PluginNoteField {
-  readonly key: string;
-  readonly title: string;
-  readonly plugin: RegisteredPlugin;
-  readonly id: string;
-}
+export type PluginNoteField = EditorNoteField<RegisteredPlugin>;
 
 /** The note facts of the notebook's plugins that are on (Token Count's), in the plugins' order. */
-export function pluginNoteFields(source: GitSource): PluginNoteField[] {
-  return noteFieldPlugins(plugins.registryFor(source.id).on()).map(({ plugin, field, key }) => ({
-    key,
-    title: field.title,
-    plugin,
-    id: field.id,
-  }));
+export function pluginNoteFields(source: GitSource): readonly PluginNoteField[] {
+  return servicesFor(source).noteFields();
 }
 
 /** Asks a plugin for one of a note's facts from its text; null when it can't say. */
-export async function askNoteField(
+export function askNoteField(
   source: GitSource,
   field: PluginNoteField,
   text: string,
 ): Promise<string | null> {
-  const answer = await servicePool(source)
-    .request(field.plugin, `field:${field.id}`, {
-      text,
-      ...clockOf(source),
-      settings: pluginValues(source, field.plugin),
-    })
-    .catch(() => null);
-  return checkNoteFieldAnswer(answer);
+  return servicesFor(source).askNoteField(field, text);
 }
 
 /**
@@ -198,11 +153,7 @@ export async function runEditorAction(
   editor: CollabEditor['editor'],
 ): Promise<void> {
   const problem = await runPluginAction(editor, action.scope, (asked) =>
-    servicePool(source).request(plugin, `action:${action.id}`, {
-      ...asked,
-      ...clockOf(source),
-      settings: pluginValues(source, plugin),
-    }),
+    servicesFor(source).askAction(plugin, action.id, asked),
   );
   if (problem !== null) {
     showToast({
@@ -226,10 +177,5 @@ export function askPluginService(
   data: Readonly<Record<string, unknown>>,
   timeoutMs?: number,
 ): Promise<unknown> {
-  return servicePool(source).request(
-    plugin,
-    name,
-    { ...data, ...clockOf(source), settings: pluginValues(source, plugin) },
-    timeoutMs,
-  );
+  return servicesFor(source).askService(plugin, name, data, timeoutMs);
 }
