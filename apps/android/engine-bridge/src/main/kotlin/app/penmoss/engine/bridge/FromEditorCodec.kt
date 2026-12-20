@@ -72,6 +72,15 @@ internal fun BridgeProtocol.encodeFromEditor(message: FromEditor): String = buil
             put("inTitle", message.inTitle)
             putJsonArray("symbols") { message.symbols.forEach { add(it) } }
             put("canSymbol", message.canSymbol)
+            putJsonArray("actions") {
+                message.actions.forEach { action ->
+                    addJsonObject {
+                        put("plugin", action.plugin)
+                        put("id", action.id)
+                        put("title", action.title)
+                    }
+                }
+            }
         }
         is FromEditor.Attachment -> {
             type("attachment", message.noteId)
@@ -206,6 +215,10 @@ internal fun BridgeProtocol.encodeFromEditor(message: FromEditor): String = buil
             type("openTag", message.noteId)
             put("tag", message.tag)
         }
+        is FromEditor.OpenDay -> {
+            type("openDay", message.noteId)
+            put("day", message.day)
+        }
         is FromEditor.Scroll -> {
             type("scroll", message.noteId)
             // 0 and 1 as whole numbers, as the page's JSON writes them.
@@ -338,6 +351,11 @@ internal fun BridgeProtocol.decodeFromEditorMessage(raw: String): FromEditor? {
                 } ?: return null
             },
             canSymbol = value.boolean("canSymbol") ?: false,
+            // Absent from a page before PEN-367: no plugin actions.
+            actions = when (val actions = value["actions"]) {
+                null -> emptyList()
+                else -> (actions as? JsonArray)?.map { pluginActionOffer(it) ?: return null } ?: return null
+            },
         )
         "attachment" -> FromEditor.Attachment(
             noteId,
@@ -426,6 +444,11 @@ internal fun BridgeProtocol.decodeFromEditorMessage(raw: String): FromEditor? {
             noteId,
             value.string("tag")?.takeIf { it.length <= MAX_TAG_CHARS && app.penmoss.engine.notes.Tags.normalise(it) == it } ?: return null,
         )
+        // A real calendar day, `2026-12-18` (PEN-367).
+        "openDay" -> FromEditor.OpenDay(
+            noteId,
+            value.string("day")?.takeIf { DAY.matches(it) && runCatching { java.time.LocalDate.parse(it) }.isSuccess } ?: return null,
+        )
         // One of NoteUsage's names, with an object of props that names no note or folder.
         "usage" -> FromEditor.Usage(
             noteId,
@@ -452,6 +475,21 @@ private fun nullableString(value: JsonObject, key: String): Field<String?>? =
         is JsonNull -> Field(null)
         else -> (raw as? JsonPrimitive)?.takeIf { it.isString }?.let { Field(it.content) }
     }
+
+/** A plugin action the page offers: ids as a manifest allows them, a title the menu can show. */
+private fun pluginActionOffer(element: JsonElement): PluginActionOffer? {
+    val value = element as? JsonObject ?: return null
+    return PluginActionOffer(
+        value.string("plugin")?.takeIf(PLUGIN_ID::matches) ?: return null,
+        value.string("id")?.takeIf(ACTION_ID::matches) ?: return null,
+        value.string("title")?.takeIf { it.isNotBlank() && it.length <= MAX_ACTION_TITLE } ?: return null,
+    )
+}
+
+private val DAY = Regex("^\\d{4}-\\d{2}-\\d{2}$")
+private val PLUGIN_ID = Regex("^[a-z0-9][a-z0-9.-]{0,99}$")
+private val ACTION_ID = Regex("^[a-z0-9]+(?:-[a-z0-9]+)*$")
+private const val MAX_ACTION_TITLE = 200
 
 private fun navTargetOf(element: JsonElement?): FromEditor.NavTarget? {
     val item = element as? JsonObject ?: return null

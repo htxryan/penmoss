@@ -36,6 +36,8 @@ import {
   type PanelManifest,
 } from '@penmoss/plugins';
 import {
+  FRAME_ALLOW,
+  FRAME_SANDBOX,
   followTheme,
   frameTheme,
   startBaseViewFrame,
@@ -812,7 +814,10 @@ export class PluginHost {
     if (!started.url) throw new Error('Plugins can’t open here.');
     const element = this.window.document.createElement('iframe');
     element.className = 'plugin-frame';
-    element.setAttribute('sandbox', 'allow-scripts allow-forms');
+    element.setAttribute('sandbox', FRAME_SANDBOX);
+    // Fullscreen is delegated (PEN-359): a page's video or requestFullscreen() after a tap.
+    element.setAttribute('allow', FRAME_ALLOW);
+    element.setAttribute('allowfullscreen', '');
     element.title = title;
     element.dataset['testid'] = 'plugin-frame';
     element.src = started.url;

@@ -31,6 +31,7 @@ import { MAX_QUICK_ACCESS } from '@penmoss/core/quick-access';
 import { ConfirmDialog } from '../shell/ConfirmDialog';
 import { DescribeAllDialog } from '../notes/DescribeAllDialog';
 import { ContextMenu } from '../shell/ContextMenu';
+import { IconMenuItems } from '../plugins/ItemIcons';
 import { OpenNoteItems } from '../shell/OpenNoteItems';
 import { MenuItem, SubMenu } from '../shell/Menu';
 import { trashAll, trashedNote } from '../trash/trashed';
@@ -1200,6 +1201,7 @@ export function FolderTree({
               onMove={moveSelected}
               onTag={(mode, ids) => tagNotes(mode, ids, null)}
               onTrash={trashNotes}
+              onClose={closeMenu}
             />
           ) : (
             <FolderMenuItems
@@ -1241,6 +1243,7 @@ export function FolderTree({
                 setMenu(null);
                 askDelete(id);
               }}
+              onClose={closeMenu}
             />
           )}
         </ContextMenu>
@@ -1402,6 +1405,7 @@ function NoteMenuItems({
   onMove,
   onTag,
   onTrash,
+  onClose,
 }: {
   ids: readonly string[];
   /** A copy of one note just after it (T68, #227). */
@@ -1427,6 +1431,8 @@ function NoteMenuItems({
   /** Add Tag… or Remove Tag… on them (PEN-311 item 1). */
   onTag: (mode: 'add' | 'remove', ids: readonly string[]) => void;
   onTrash: (ids: readonly string[]) => void;
+  /** Closes the menu (Set Icon… opens the icon picker after it, PEN-371). */
+  onClose: () => void;
 }) {
   const several = ids.length > 1;
   const only = several ? null : (ids[0] ?? null);
@@ -1497,6 +1503,13 @@ function NoteMenuItems({
           >
             Duplicate
           </MenuItem>
+          <IconMenuItems
+            target="note"
+            id={only}
+            testIdPrefix="note-menu"
+            separated={false}
+            onDone={onClose}
+          />
         </>
       ) : null}
       <MenuItem icon="folder" data-event="tree.note-menu.move" onClick={() => onMove(ids)}>
@@ -1553,6 +1566,7 @@ function FolderMenuItems({
   onRename,
   onTag,
   onDelete,
+  onClose,
 }: {
   id: string;
   /** Its AI Descriptions value (PEN-161). */
@@ -1576,6 +1590,8 @@ function FolderMenuItems({
   /** Add Tag… or Remove Tag… on its notes, at any depth (PEN-311 item 1). */
   onTag: (mode: 'add' | 'remove', id: string) => void;
   onDelete: (id: string) => void;
+  /** Closes the menu (Set Icon… opens the icon picker after it, PEN-371). */
+  onClose: () => void;
 }) {
   return (
     <>
@@ -1651,6 +1667,13 @@ function FolderMenuItems({
       <MenuItem icon="pencil" data-event="tree.folder-menu.rename" onClick={() => onRename(id)}>
         Rename
       </MenuItem>
+      <IconMenuItems
+        target="folder"
+        id={id}
+        testIdPrefix="folder-menu"
+        separated={false}
+        onDone={onClose}
+      />
       <div className="menu-sep" role="separator" />
       <MenuItem
         icon="hash"

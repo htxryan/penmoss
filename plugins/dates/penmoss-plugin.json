@@ -1,0 +1,40 @@
+{
+  "id": "app.penmoss.dates",
+  "name": "Natural Language Dates",
+  "version": "1.0.0",
+  "api": 2,
+  "description": "Type @ and a day, like @tomorrow or @next fri, to put that date in a note.",
+  "author": "Penmoss",
+  "homepage": "https://penmoss.app/docs/plugins/dates/",
+  "service": "service.html",
+  "suggesters": [{ "id": "dates", "title": "Dates", "trigger": "@" }],
+  "actions": [
+    {
+      "id": "convert",
+      "title": "Convert Selection to Date",
+      "scope": "selection",
+      "keywords": ["date", "natural language"]
+    },
+    { "id": "today", "title": "Insert Today’s Date", "scope": "selection", "keywords": ["date"] },
+    {
+      "id": "time",
+      "title": "Insert Current Time",
+      "scope": "selection",
+      "keywords": ["time", "now"]
+    }
+  ],
+  "settings": [
+    {
+      "id": "format",
+      "title": "Insert Dates As",
+      "help": "What a date puts in the note.",
+      "type": "select",
+      "options": [
+        { "id": "link", "title": "Link to Journal" },
+        { "id": "iso", "title": "ISO Date" },
+        { "id": "long", "title": "Long Date" }
+      ],
+      "default": "link"
+    }
+  ]
+}

@@ -5,6 +5,7 @@
  * at it. Enter pressed in the title before the body opens waits for it. A note holding node types
  * a later version wrote shows read-only, as text (A158).
  */
+import { editorPluginServices } from '../plugins/plugin-services';
 import {
   createCollabEditor,
   noteExtensions,
@@ -148,7 +149,12 @@ export function useNoteEditor({
       shownRef.current = shown;
       editorRef.current = collab;
       // Editor commands (formatting, inserts) act on this note while it is open (T20).
-      const active = { editor: collab.editor, images: files, files };
+      const active = {
+        editor: collab.editor,
+        images: files,
+        files,
+        ...(source ? { notebookId: source.id } : {}),
+      };
       commands.setEditor(active);
       // The selection toolbar shows the user's bindings, not only the defaults.
       const toolbar = (
@@ -302,6 +308,8 @@ export function useNoteEditor({
               ...(drawings ? { drawings } : {}),
               // A right-click with nothing selected opens the block menu there (Mac and web).
               blockContextMenu: true,
+              // Plugins' suggesters, `@` dates among them (Plugin API 2, PEN-367).
+              ...(source ? { plugins: editorPluginServices(source) } : {}),
               foldState: localFoldState(id, deviceStorage()),
               links,
               ...(bases ? { bases } : {}),

@@ -1193,6 +1193,10 @@ export const CLICK_NAMES: readonly string[] = [
   'settings.plugins.install-from-github',
   'settings.plugins.check-for-updates',
   'settings.plugins.update',
+  // A plugin's own settings (PEN-367), and Set Icon… and Remove Icon on any menu (PEN-371).
+  'settings.plugins.setting',
+  'item-icon.set',
+  'item-icon.remove',
   'settings.appearance.font.cancel',
   'settings.appearance.font.custom',
   'settings.appearance.font.preset',
@@ -1574,6 +1578,11 @@ export const CLICK_NAMES: readonly string[] = [
   'editor.lightbox.reset',
   'editor.lightbox.full-screen',
   'editor.lightbox.close',
+  // A plugin's @ suggestion picked (PEN-367), and the zoomed item's Whole Note crumb (PEN-361).
+  'editor.plugin-suggest.pick',
+  // A plugin's action from Android's Block menu (PEN-364, PEN-361).
+  'editor.block.plugin-action',
+  'editor.zoom.out',
   'editor.lightbox.previous',
   'editor.lightbox.next',
   'editor.math.edit',

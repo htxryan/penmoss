@@ -112,4 +112,8 @@ internal val KIND_ICON_SHAPES: Map<String, List<KindShape>> = linkedMapOf(
     "comment" to listOf(
         KindShape("M5.5 5h13A1.5 1.5 0 0 1 20 6.5v8.5a1.5 1.5 0 0 1-1.5 1.5H11l-4.5 3.5v-3.5h-1A1.5 1.5 0 0 1 4 15V6.5A1.5 1.5 0 0 1 5.5 5z", filled = false),
     ),
+    "columns" to listOf(
+        KindShape("M5.5 4.5h13a2 2 0 0 1 2 2v11a2 2 0 0 1 -2 2h-13a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2z", filled = false),
+        KindShape("M9.5 4.5v15M14.5 4.5v15", filled = false),
+    ),
 )

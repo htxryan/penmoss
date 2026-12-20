@@ -51,6 +51,7 @@ test('Quick Access removes from its menu, reorders, and names the notebook when 
       'quick-access-open-window',
       '—',
       'quick-access-remove',
+      // No Set Icon…: Icons, like every plugin, is off until it's turned on (A1953).
     ]);
     await page.getByTestId('quick-access-remove').click();
     await expect(page.locator(`[data-testid="quick-access"] [data-note-id="${id}"]`)).toHaveCount(

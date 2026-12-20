@@ -9,11 +9,12 @@ import {
   go,
   holdForProof,
   launch,
+  type Launched,
   mainBounds,
   notebookSection,
   removeDataDirs,
+  turnOnPlugins,
   ULID,
-  type Launched,
 } from './support';
 
 // PEN-296 T3 in the Mac app: plugin frames from main's own runner (`penmoss-frame://runner`).
@@ -118,6 +119,7 @@ test('a page shows in Pages’ frame, and a hostile plugin finds every way out s
   const { app, page, errors } = launched;
   await mainBounds(app, { x: 0, y: 0, width: 1440, height: 900 });
   const { name, remote } = await gitNotebook(launched, 'Personal');
+  await turnOnPlugins(page, ['app.penmoss.pages']);
 
   // New Page… asks a name and what it should be (left empty: a blank page); Pages' viewer shows
   // it in a page frame of its own (PEN-297 T6, A1874).

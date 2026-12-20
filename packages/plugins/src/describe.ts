@@ -3,7 +3,7 @@
  * Mac and Android (Android's screens read `describeRegistry` from the engine page).
  */
 import { networkWords, permissionWords } from './state';
-import type { BaseViewManifest, Permission } from './manifest';
+import type { BaseViewManifest, Permission, SettingManifest } from './manifest';
 import { blockTypes, DRAWING_ITEM } from './blocks';
 import { originVersion, type PluginOrigin } from './origin';
 import type { PluginRegistry, RegisteredPlugin } from './registry';
@@ -19,7 +19,12 @@ export function pluginAdds(plugin: RegisteredPlugin): string {
   if (m.commands.length) parts.push(count(m.commands.length, 'command', 'commands'));
   if (m.panels.length) parts.push(count(m.panels.length, 'panel', 'panels'));
   if (m.tools.length) parts.push(count(m.tools.length, 'agent tool', 'agent tools'));
-  return parts.join(', ');
+  for (const suggester of m.suggesters) parts.push(`${suggester.title} suggestions`);
+  if (m.actions.length) parts.push(count(m.actions.length, 'editor action', 'editor actions'));
+  if (m.decorations)
+    parts.push(`icons on ${listWords(m.decorations.icons.on.map((target) => `${target}s`))}`);
+  const text = parts.join(', ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** Each thing a plugin may reach, as Turn On… lists it. */
@@ -53,6 +58,9 @@ export const TURN_ON_ROW_ICONS = [
   'comment',
   'page',
   'globe',
+  'columns',
+  'list',
+  'star',
 ] as const;
 
 const article = (word: string) => (/^[aeiou]/i.test(word) ? 'an' : 'a');
@@ -120,7 +128,39 @@ export function pluginAddRows(plugin: RegisteredPlugin): TurnOnRow[] {
       name: tool.name,
       detail: toolDoes(tool.description),
     })),
+    ...m.suggesters.map((suggester) => ({
+      icon: 'pencil',
+      name: `${suggester.title} Suggestions`,
+      detail: `In a note, as you type ${suggester.trigger}`,
+    })),
+    ...m.actions.map((action) => ({
+      icon: action.scope === 'table' ? 'columns' : action.scope === 'list' ? 'list' : 'command',
+      name: action.title,
+      detail: ACTION_WHERE[action.scope],
+    })),
+    ...(m.decorations
+      ? [
+          {
+            icon: 'star',
+            name: 'Icons',
+            detail: `Set Icon… on ${listWords(m.decorations.icons.on.map((t) => `${t}s`))}`,
+          },
+        ]
+      : []),
   ];
+}
+
+const ACTION_WHERE: Readonly<Record<'table' | 'list' | 'selection', string>> = {
+  table: 'In the command palette, in a table',
+  list: 'In the command palette, in a list',
+  selection: 'In the command palette, with text selected',
+};
+
+/** `a, b and c`. */
+function listWords(words: readonly string[]): string {
+  return words.length <= 1
+    ? (words[0] ?? '')
+    : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]!}`;
 }
 
 const ASK_ROWS: Readonly<
@@ -202,6 +242,14 @@ interface PluginSummary {
   /** Its block types' ids (PEN-296 T10): the note's page asks for its files when it has any. */
   readonly blocks: readonly string[];
   /**
+   * API 2 (PEN-367, PEN-371): whether it has a service frame (the note's page starts it for its
+   * suggesters and actions), its settings as Settings → Plugins shows them, and what it lets have
+   * an icon.
+   */
+  readonly service: boolean;
+  readonly settings: readonly SettingManifest[];
+  readonly icons: readonly string[];
+  /**
    * Its block types as the palette offers them (PEN-296 T5; Android's Search actions): the
    * `Insert: …` title and the slash item that inserts one. Excalidraw's has a command of its own.
    */
@@ -249,6 +297,9 @@ export function describeRegistry(registry: PluginRegistry): RegistrySummary {
         describable: kind.agentGuide !== undefined,
       })),
       blocks: plugin.manifest.blocks.map((block) => block.id),
+      service: plugin.manifest.service !== undefined,
+      settings: plugin.manifest.settings,
+      icons: plugin.manifest.decorations?.icons.on ?? [],
       inserts: blockTypes(registry)
         .filter((type) => type.plugin.id === plugin.id && type.item !== DRAWING_ITEM)
         .map((type) => ({ title: `Insert: ${type.insert.title}`, item: type.item })),

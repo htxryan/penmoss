@@ -130,6 +130,15 @@ export interface EditorState {
   readonly symbols: readonly number[];
   /** A line in the selection may carry a symbol (not code, a table or a callout). */
   readonly canSymbol: boolean;
+  /** The plugins' editor actions that apply at the caret, which the Block menu lists (PEN-367). */
+  readonly actions: readonly PluginActionOffer[];
+}
+
+/** A plugin's editor action the Block menu offers: its plugin's id, its own id and its title. */
+export interface PluginActionOffer {
+  readonly plugin: string;
+  readonly id: string;
+  readonly title: string;
 }
 
 /** Messages from the editor to the app. */
@@ -442,6 +451,8 @@ export type FromEditor =
    * its notes. `tag` is canonical, the decoration's `data-tag`.
    */
   | { readonly v: 1; readonly type: 'openTag'; readonly noteId: string; readonly tag: string }
+  /** A link to a day no note has yet was followed (PEN-367): the app opens that day's note. */
+  | { readonly v: 1; readonly type: 'openDay'; readonly noteId: string; readonly day: string }
   /**
    * A key the page's dispatcher took for one of the app's commands (T40 P9, PL9, A493): one of
    * `keys.app`, the note open or null.

@@ -571,3 +571,8 @@
 :root[data-titlebar='compact'] .notes-app[data-sidebar='collapsed']:has(.tab-strip) .sidebar {
   --pm-rail-row: var(--pm-sidebar);
 }
+
+/* The icon set on a tab's note (PEN-371), in the title's colour, before it. */
+.tab-icon {
+  color: inherit;
+}

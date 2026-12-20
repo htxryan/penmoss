@@ -16,6 +16,8 @@ type PageKind = 'note' | 'home' | 'graph' | 'trash' | 'tags' | 'properties' | 's
 export interface TabFace {
   readonly id: string;
   readonly kind: PageKind;
+  /** The note it shows (null for other pages). */
+  readonly noteId: string | null;
   /** "Untitled" for a note with no title. */
   readonly title: string;
   /** The note's notebook (null for other pages, or while it is being read). */
@@ -110,6 +112,7 @@ export function describeTabs(
     return {
       id: tab.id,
       kind,
+      noteId: note,
       title,
       source,
       folders,
