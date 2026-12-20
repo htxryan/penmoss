@@ -1095,6 +1095,13 @@
   background: var(--pm-raised);
   box-shadow: var(--pm-shadow);
 }
+/* The bar sits at the foot of the window, so its Tags menu opens upward, not off-screen. */
+.bx-bulkbar .menu-anchor > .menu {
+  top: auto;
+  right: auto;
+  bottom: calc(100% + 0.25rem);
+  left: 0;
+}
 .bx-bulkcount {
   padding: 0 4px;
   white-space: nowrap;

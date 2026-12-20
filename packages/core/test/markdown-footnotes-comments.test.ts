@@ -39,12 +39,23 @@ describe('footnotes (PEN-362)', () => {
     expect(definition.childCount).toBe(3);
   });
 
-  it('leaves a reference with no definition as text, as GFM reads it', () => {
-    expect(types('See [^missing].\n')).not.toContain('footnoteReference');
-    expect(roundTrip('See [^missing].\n')).toBe('See \\[^missing].\n');
+  it('reads a reference with no definition as a footnote, so the Footnotes tab flags it', () => {
+    expect(types('See [^missing].\n')).toContain('footnoteReference');
+    expect(roundTrip('See [^missing].\n')).toBe('See [^missing].\n');
+    const { entries } = indexFootnotes(parseMarkdown('Also[^9] and[^1].\n\n[^1]: One.\n').doc);
+    expect(entries.map((entry) => [entry.label, entry.text])).toEqual([
+      ['9', null],
+      ['1', 'One.'],
+    ]);
+    // What markdown reads as no reference stays text: code, an escape.
+    expect(types('`a[^2]` and \\[^3]\n')).not.toContain('footnoteReference');
+    expect(roundTrip('`a[^2]` and \\[^3]\n')).toBe('`a[^2]` and \\[^3]\n');
+    // An unclosed fence would swallow the stand-in definitions: the note is read as GFM reads it.
+    expect(types('A[^4]\n\n```\ncode\n')).not.toContain('footnoteReference');
+    expect(parseMarkdown('A[^4]\n\n```\ncode\n').doc.child(1).textContent).toBe('code');
   });
 
-  it('writes a reference whose definition was deleted as text, stably', () => {
+  it('writes a reference whose definition was deleted as a reference, stably', () => {
     const doc = schema.node('doc', null, [
       schema.node('paragraph', null, [
         schema.text('A'),
@@ -52,10 +63,8 @@ describe('footnotes (PEN-362)', () => {
       ]),
     ]);
     const markdown = serializeMarkdown({ frontmatter: null, doc });
-    expect(markdown).toBe('A\\[^1]\n');
+    expect(markdown).toBe('A[^1]\n');
     expect(roundTrip(markdown)).toBe(markdown);
-    // A part of a note keeps the reference's form.
-    expect(serializeMarkdown({ frontmatter: null, doc }, { footnotes: 'all' })).toBe('A[^1]\n');
   });
 
   it('reads inline footnotes and keeps their markdown', () => {

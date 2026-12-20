@@ -66,6 +66,21 @@ describe('parseSearch', () => {
     ]);
   });
 
+  it('reads words that only leave notes out as operators, since the index finds nothing by them', () => {
+    const parsed = parseSearch('tag:book -Dune -"Frank Herbert"');
+    expect(parsed.words).toBe('');
+    expect(parsed.operators).toEqual([
+      { kind: 'tag', value: 'book', negated: false },
+      { kind: 'ignore-case', value: 'Dune', negated: true },
+      { kind: 'ignore-case', value: 'Frank Herbert', negated: true },
+    ]);
+    expect(passes('tag:garden -tomato')).toBe(false);
+    expect(passes('tag:garden -Dune')).toBe(true);
+    expect(passes('-GARDEN')).toBe(false);
+    // With a word to find, -word stays the index's.
+    expect(parseSearch('halls -Dune').words).toBe('halls -Dune');
+  });
+
   it('keeps phrases inside a group together', () => {
     expect(parseSearch('line:("raised beds" march)').operators).toEqual([
       { kind: 'line', terms: ['raised beds', 'march'], negated: false },

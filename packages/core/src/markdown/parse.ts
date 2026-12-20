@@ -67,16 +67,67 @@ export interface LinedNote extends ParsedNote {
 
 const LIST_NODES = new Set(['bulletList', 'orderedList', 'taskList']);
 
+const parseWith = (source: string) =>
+  fromMarkdown(source, {
+    extensions: micromarkExtensions,
+    mdastExtensions: fromMarkdownExtensions,
+  }).children;
+
+/** The text of a stand-in definition: no note could hold it by chance. */
+const MISSING_DEFINITION = 'penmoss-missing-footnote-\u2063';
+
+/**
+ * A footnote label in `[^9]`, unless a link's text (`[^9](…)`, `[^9][…]`) or a definition
+ * (`[^9]:`): a stand-in definition would turn those into references.
+ */
+const REFERENCE_LABEL = /\[\^([^\]\s^]+)\](?![([:])/g;
+const DEFINITION_LABEL = /^ {0,3}\[\^([^\]\s^]+)\]:/gm;
+
+/**
+ * The note's blocks. Markdown reads `[^9]` as a footnote only when `[^9]:` defines it, so a
+ * reference whose definition is missing would come back as plain text, and the Footnotes tab
+ * could not flag it (PEN-362). Each such label gets a stand-in definition after the text, which
+ * is read and then dropped: what is a reference stays markdown's call (code, escapes). If the
+ * stand-ins are not all read back as definitions (an unclosed code block or comment swallows
+ * them), the note is read as written.
+ */
+function parseTree(source: string) {
+  if (!source.includes('[^')) return parseWith(source);
+  const defined = new Set([...source.matchAll(DEFINITION_LABEL)].map((m) => m[1]!.toLowerCase()));
+  const missing = new Set<string>();
+  for (const match of source.matchAll(REFERENCE_LABEL)) {
+    const label = match[1]!;
+    if (!defined.has(label.toLowerCase())) missing.add(label);
+  }
+  if (missing.size === 0) return parseWith(source);
+  const standIns = [...missing].map((label) => `[^${label}]: ${MISSING_DEFINITION}`);
+  const children = parseWith(`${source}\n\n${standIns.join('\n\n')}\n`);
+  const kept = children.slice(0, children.length - standIns.length);
+  const added = children.slice(kept.length);
+  const allStandIns =
+    added.length === standIns.length &&
+    added.every(
+      (node) =>
+        node.type === 'footnoteDefinition' &&
+        node.children.length === 1 &&
+        node.children[0]?.type === 'paragraph' &&
+        toPlain(node.children[0]) === MISSING_DEFINITION,
+    );
+  return allStandIns ? kept : parseWith(source);
+}
+
+function toPlain(node: Nodes): string {
+  if ('value' in node && typeof node.value === 'string') return node.value;
+  if ('children' in node) return (node.children as Nodes[]).map(toPlain).join('');
+  return '';
+}
+
 const spanOf = (node: Nodes): LineSpan | null =>
   node.position ? { start: node.position.start.line, end: node.position.end.line } : null;
 
 export function parseMarkdownWithLines(markdown: string, context: CodecContext = {}): LinedNote {
   const source = markdown.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
-  const tree = fromMarkdown(source, {
-    extensions: micromarkExtensions,
-    mdastExtensions: fromMarkdownExtensions,
-  });
-  let children = tree.children;
+  let children = parseTree(source);
   let frontmatter: Frontmatter | null = null;
   let titleLine: number | null = null;
   const head = children[0];

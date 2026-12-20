@@ -17,7 +17,7 @@ import { toTableCell } from './table-pipes';
 import { toMarkdownOptions } from './config';
 import { ESCAPE_CARET, ESCAPE_OPEN_AUTOLINK, ESCAPE_PERCENT } from './text-escaping';
 import { unresolvedLinks, type CodecContext, type LinkResolver } from './context';
-import { FOOTNOTE_LABEL, definedFootnoteKeys, footnoteKey } from '../footnotes';
+import { FOOTNOTE_LABEL, footnoteKey } from '../footnotes';
 import type { Callout } from './mdast-types';
 
 export interface NoteContent {
@@ -35,11 +35,7 @@ const ATTENTION_MARKS = new Set(['bold', 'italic', 'strike', 'highlight']);
  * The output ends with exactly one newline, or is empty for an empty note.
  */
 export function serializeMarkdown(note: NoteContent, context: CodecContext = {}): string {
-  const converter = new DocToMdast(
-    context.links ?? unresolvedLinks,
-    context.assetUrl ?? same,
-    context.footnotes === 'all' ? null : definedFootnoteKeys(note.doc),
-  );
+  const converter = new DocToMdast(context.links ?? unresolvedLinks, context.assetUrl ?? same);
   const root: Root = { type: 'root', children: converter.blocks(note.doc) };
   let body = root.children.length > 0 ? toMarkdown(root, toMarkdownOptions) : '';
   body = body.replace(/\n*$/, body ? '\n' : '');
@@ -58,8 +54,6 @@ class DocToMdast {
   constructor(
     private readonly links: LinkResolver,
     private readonly url: (url: string) => string,
-    /** Footnote labels the note defines; null writes every reference as one. */
-    private readonly footnotes: ReadonlySet<string> | null,
   ) {}
 
   blocks(parent: PMNode): BlockContent[] {
@@ -306,9 +300,9 @@ class DocToMdast {
         return [{ type: 'html', value: node.attrs['markdown'] as string }];
       case 'footnoteReference': {
         const label = node.attrs['label'] as string;
-        const known = this.footnotes === null || this.footnotes.has(footnoteKey(label));
-        // Markdown reads a reference with no definition as text, so it is written as text.
-        if (!known || !FOOTNOTE_LABEL.test(label)) return [{ type: 'text', value: `[^${label}]` }];
+        // One with no definition is written as a reference too: the parser reads it back as one
+        // (parse.ts, `parseTree`), so the Footnotes tab flags it and a definition added later links.
+        if (!FOOTNOTE_LABEL.test(label)) return [{ type: 'text', value: `[^${label}]` }];
         return [{ type: 'footnoteReference', identifier: footnoteKey(label), label }];
       }
       case 'inlineFootnote': {

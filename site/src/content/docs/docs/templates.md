@@ -25,7 +25,7 @@ In **Settings → Templates**, **Add Folder Template…** picks a folder, then a
 | `{{time:h:mm A}}` | The time in a format of your own, `2:05 PM`  |
 | `{{longDate}}`    | The date in words                            |
 | `{{weekday}}`     | The day of the week                          |
-| `{{week}}`        | The ISO week, such as `W51`                  |
+| `{{week}}`        | The ISO week, such as `2026-W51`             |
 
 Formats use `YYYY`, `MM`, `MMMM`, `D`, `Do`, `dddd`, `ddd`, `HH`, `h`, `mm`, `A` and the rest of Moment's tokens; text in `[brackets]` stays as written. Days and times are in the notebook's [time zone](/docs/journal/#time-zone). A template titled with a placeholder, such as `Meeting {{date}}`, names the new note.
 
