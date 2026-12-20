@@ -27,8 +27,9 @@ import {
   normaliseCombo,
 } from '@penmoss/editor/keys';
 import { recordCommand } from '../analytics';
+import { createEmitter } from '../store';
 import { usableBindings } from './bindings';
-import type { CommandDefinition, CommandScope } from './definitions';
+import type { CommandDefinition, KeyScope } from './definitions';
 
 type RunSource = 'key' | 'palette' | 'button' | 'menu';
 
@@ -71,10 +72,43 @@ export interface ActiveEditor {
   readonly files?: EditorCommandContext['files'];
 }
 
+export interface CommandScope {
+  readonly version: number;
+  readonly subscribe: (listener: () => void) => () => void;
+  readonly getVersion: () => number;
+  availabilityChanged(): void;
+  readonly subscribeAvailability: (listener: () => void) => () => void;
+  readonly getAvailability: () => number;
+  setEditor(active: ActiveEditor | null): void;
+  readonly editor: ActiveEditor | null;
+  readonly definitions: ReadonlyMap<string, CommandDefinition>;
+  readonly all: ReadonlyMap<string, CommandDefinition>;
+  setOff(ids: Iterable<string>): void;
+  setExtra(definitions: readonly CommandDefinition[]): void;
+  setTitles(titles: (id: string) => string | undefined): void;
+  register(id: string, handler: CommandHandler): () => void;
+  keysOf(id: string): readonly string[];
+  isCustom(id: string): boolean;
+  blockInserts(): readonly {
+    readonly id: string;
+    readonly title: string;
+    readonly plugin: string;
+  }[];
+  insertBlock(id: string): boolean;
+  available(id: string): boolean;
+  run(id: string, context?: RunContext): boolean;
+  conflicts(id: string, combo: string): CommandDefinition[];
+  allConflicts(): Array<{ readonly combo: string; readonly ids: readonly [string, string] }>;
+  rebind(id: string, keys: readonly string[]): void;
+  reset(id: string): void;
+  suspend(): () => void;
+  dispatchMenuShortcut(combo: string, target: EventTarget | null): boolean;
+}
+
 /** In memory only (tests, and before sign-in). */
 export function memoryBindings(initial: Record<string, readonly string[]> = {}): BindingStore {
   let current: Record<string, readonly string[]> = { ...initial };
-  const listeners = new Set<() => void>();
+  const emitter = createEmitter();
   return {
     read: () => current,
     write(id, keys) {
@@ -82,12 +116,9 @@ export function memoryBindings(initial: Record<string, readonly string[]> = {}):
       if (keys === undefined) delete next[id];
       else next[id] = keys;
       current = next;
-      for (const listener of listeners) listener();
+      emitter.emit();
     },
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
+    subscribe: (listener) => emitter.subscribe(listener),
   };
 }
 
@@ -98,17 +129,16 @@ const BINDING_PROBLEMS: Readonly<Record<BindingProblem, (combo: string) => strin
   reserved: (combo) => `${combo} is kept for the clipboard and editing text`,
 };
 
-const SPECIFIC_FIRST: Readonly<Record<CommandScope, number>> = { editor: 0, tree: 0, global: 1 };
+const SPECIFIC_FIRST: Readonly<Record<KeyScope, number>> = { editor: 0, tree: 0, global: 1 };
 
 /** A menu shortcut this soon after the page saw the same key is that key, reported again. */
 const MENU_ECHO_MS = 1000;
 const now = () => (typeof performance === 'undefined' ? Date.now() : performance.now());
 
 /** Whether two commands' keys can act at the same moment (the editor and the tree never do). */
-const scopesOverlap = (a: CommandScope, b: CommandScope) =>
-  a === b || a === 'global' || b === 'global';
+const scopesOverlap = (a: KeyScope, b: KeyScope) => a === b || a === 'global' || b === 'global';
 
-export class CommandCenter {
+export class CommandCenter implements CommandScope {
   /** The commands as defined, before any title the person's settings give them. */
   private readonly defined: ReadonlyMap<string, CommandDefinition>;
   private titled: ReadonlyMap<string, CommandDefinition>;
@@ -122,13 +152,13 @@ export class CommandCenter {
     EDITOR_COMMANDS.map((command) => [command.id, command]),
   );
   private readonly handlers = new Map<string, CommandHandler[]>();
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = createEmitter();
   private active: ActiveEditor | null = null;
   private bindings: Readonly<Record<string, readonly string[]>>;
   private revision = 0;
   /** Bumped when a handler's `enabled` answer changes (the Mac menus follow it, A526). */
   private availabilityRevision = 0;
-  private readonly availabilityListeners = new Set<() => void>();
+  private readonly availabilityListeners = createEmitter();
   /** While the shortcut editor records keys, the dispatcher stands aside. */
   private suspended = 0;
   private offStore: (() => void) | null = null;
@@ -173,10 +203,7 @@ export class CommandCenter {
     return this.revision;
   }
 
-  subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  };
+  subscribe = (listener: () => void): (() => void) => this.listeners.subscribe(listener);
 
   getVersion = (): number => this.revision;
 
@@ -187,13 +214,11 @@ export class CommandCenter {
    */
   availabilityChanged(): void {
     this.availabilityRevision++;
-    for (const listener of this.availabilityListeners) listener();
+    this.availabilityListeners.emit();
   }
 
-  subscribeAvailability = (listener: () => void): (() => void) => {
-    this.availabilityListeners.add(listener);
-    return () => this.availabilityListeners.delete(listener);
-  };
+  subscribeAvailability = (listener: () => void): (() => void) =>
+    this.availabilityListeners.subscribe(listener);
 
   getAvailability = (): number => this.availabilityRevision;
 
@@ -524,6 +549,6 @@ export class CommandCenter {
 
   private changed(): void {
     this.revision++;
-    for (const listener of this.listeners) listener();
+    this.listeners.emit();
   }
 }

@@ -7,7 +7,7 @@ import {
 import { Icon } from '@penmoss/ui/icons';
 import { useId, useRef, useState } from 'react';
 import { GroupHead, SettingRow, SettingsHeader } from '../settings/kit';
-import { NotebookBadge, type Source, SourceScopeOr, useSourcesState } from '../sources';
+import { NotebookBadge, type GitSource, SourceScopeOr, useSourcesState } from '../sources';
 import {
   folderChoices,
   FolderPicker,
@@ -97,7 +97,7 @@ function TemplatesFolderRow({
   source,
   named,
 }: {
-  readonly source: Source;
+  readonly source: GitSource;
   readonly named: boolean;
 }) {
   const workspace = useWorkspace();
@@ -185,7 +185,7 @@ function FolderTemplateRows({
   source,
   named,
 }: {
-  readonly source: Source;
+  readonly source: GitSource;
   readonly named: boolean;
 }) {
   const workspace = useWorkspace();

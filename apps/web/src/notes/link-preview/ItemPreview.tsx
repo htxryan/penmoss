@@ -6,12 +6,12 @@ import { displayTitle } from '@penmoss/core/titles';
 import { readTitle } from '@penmoss/model/note';
 import { useEffect, useState } from 'react';
 import { PluginFrame, usePluginRegistry } from '../../plugins';
-import { type Source, SourceContext } from '../../sources';
+import { type GitSource, SourceScope } from '../../sources';
 import type { OpenNote } from '../open-note';
 import '../../plugins/plugins.css';
 
 /** Opens the item's document while the preview shows; null until it is ready. */
-function useOpenItem(source: Source, id: string): OpenNote | null {
+function useOpenItem(source: GitSource, id: string): OpenNote | null {
   const [open, setOpen] = useState<OpenNote | null>(null);
   useEffect(() => {
     const note = source.notes.openNote(id);
@@ -34,14 +34,14 @@ export function PagePreview({
   itemId,
   kind,
 }: {
-  readonly source: Source;
+  readonly source: GitSource;
   readonly itemId: string;
   readonly kind: string;
 }) {
   return (
-    <SourceContext.Provider value={source}>
+    <SourceScope source={source}>
       <PageFrame source={source} itemId={itemId} kind={kind} />
-    </SourceContext.Provider>
+    </SourceScope>
   );
 }
 
@@ -50,7 +50,7 @@ function PageFrame({
   itemId,
   kind,
 }: {
-  readonly source: Source;
+  readonly source: GitSource;
   readonly itemId: string;
   readonly kind: string;
 }) {

@@ -2,7 +2,6 @@ export { pluginFiles } from './frame/bundle';
 export { frameHost, frameTheme, signFrame } from './frame/frames';
 export { openFrames } from './frame/open-frames';
 export { featureOnIn, useFeatureOn, useFeaturesAnywhere } from './host/features';
-export { newItemRequest, type NewItemAsk } from './host/new-item-request';
 export { noteFieldAsker, usePluginNoteFields, type NoteFieldAsker } from './host/note-fields';
 export { askPluginService, editorPluginServices } from './host/plugin-services';
 export { plugins } from './host/service';

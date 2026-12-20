@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { describeTabs, facePath, pageTitle, tabNumber, tabTip } from '../../src/tabs/describe';
 import { initialState, openTab } from '../../src/tabs/state';
-import type { Source } from '../../src/sources/registry';
+import type { GitSource } from '../../src/sources/git-source';
 
 // PEN-140 (AC8, A1502): what each tab says: its title, its notebook when two look alike, and
 // its tooltip with the notebook, folders and ⌘ number.
@@ -10,7 +10,7 @@ const A = '01J0000000000000000000000A';
 const B = '01J0000000000000000000000B';
 const C = '01J0000000000000000000000C';
 
-function source(id: string, name: string, folders: Record<string, string[]> = {}): Source {
+function source(id: string, name: string, folders: Record<string, string[]> = {}): GitSource {
   const list = Object.entries(folders).map(([note], index) => ({
     id: note,
     folderId: `f${index}`,
@@ -26,7 +26,7 @@ function source(id: string, name: string, folders: Record<string, string[]> = {}
     id,
     name,
     workspace: { getState: () => ({ snapshot: { notes: list, folders: folderRecords } }) },
-  } as unknown as Source;
+  } as unknown as GitSource;
 }
 
 function counter() {
@@ -40,7 +40,7 @@ describe('a tab’s face', () => {
   const sourceOf = (id: string) => (id === A ? personal : id === B ? quanta : quanta);
   const titles: Record<string, string> = { [A]: 'Meeting Notes', [B]: 'Meeting Notes', [C]: '' };
 
-  function faces(look: (source: Source) => string) {
+  function faces(look: (source: GitSource) => string) {
     const ids = counter();
     let state = initialState(ids, `/notes/${A}`);
     state = openTab(state, `/notes/${B}`, { ids });

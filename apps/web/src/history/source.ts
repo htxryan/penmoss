@@ -111,23 +111,6 @@ export interface HistorySource {
   revert(version: number): Promise<HistoryChange>;
 }
 
-/** No git notebook in scope (a view without one): nothing to read, and nothing changes. */
-export function noHistory(): HistorySource {
-  const refused = () =>
-    Promise.reject(new HistoryError('no-notebook', 'No git notebook holds this note'));
-  return {
-    offline: 'Version history is the note’s git notebook’s, and none is open here.',
-    automatic: 'Versions are the git notebook’s commits.',
-    saveLabel: 'Sync Now',
-    list: refused,
-    summaries: () => Promise.resolve(new Map()),
-    detail: () => Promise.resolve(null),
-    save: refused,
-    restore: refused,
-    revert: refused,
-  };
-}
-
 /** How a git notebook's versions are made, as History's ⓘ and Sync Now's description say it. */
 export const GIT_VERSIONS =
   'Each sync with git is a version: this Mac commits its changes when it pushes, and every agent’s commit is a version of its own.';

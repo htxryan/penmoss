@@ -7,7 +7,7 @@ import { navigate, notePath, settingsPath } from '../router';
 import { useSource } from '../sources';
 import { showToast } from '../toasts';
 import { useWorkspaceState } from '../workspace';
-import type { TemplateAsk } from './template-request';
+import type { TemplateAsk } from '../commands';
 import { TemplatePicker } from './TemplatePicker';
 import { TemplateQuestions } from './TemplateQuestions';
 import {

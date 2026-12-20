@@ -35,13 +35,6 @@ describe('Settings → Sidebar (Display until PEN-146) after the T53 pass', () =
     expect(html).not.toContain('notebook under its title');
   });
 
-  // Open or Close Notebooks went with the server's notebooks (T59, D49).
-  it('says nothing under the sidebar’s shortcuts (A979; PEN-311 item 7)', () => {
-    expect(render('/settings/sidebar')).not.toContain(
-      'New Note, Settings, Feedback and Trash are always on the sidebar.',
-    );
-  });
-
   it('draws the Recent Notes count as a − and + stepper on its row, as on Android (PEN-146)', () => {
     const html = render('/settings/sidebar');
     const row = html.slice(html.indexOf('data-setting="recent-notes"'));

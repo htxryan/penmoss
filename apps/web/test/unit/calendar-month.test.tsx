@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
+import { SourceServices } from './support/source-scope';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommandCenter, memoryBindings } from '../../src/commands/center';
@@ -7,9 +8,7 @@ import { COMMANDS } from '../../src/commands/definitions';
 import { CommandsContext } from '../../src/commands/hooks';
 import { Calendar } from '../../src/journal/Calendar';
 import { TIME_ZONE_SETTING } from '@penmoss/core/settings';
-import { NotesContext } from '../../src/notes/hooks';
 import type { Notes } from '../../src/notes/service';
-import { WorkspaceContext } from '../../src/workspace/hooks';
 import type { Workspace } from '../../src/workspace/service';
 
 // T19's sidebar calendar shows the month with today in it, also when the synced time zone
@@ -71,11 +70,11 @@ describe('the sidebar calendar', () => {
     act(() =>
       root.render(
         <CommandsContext.Provider value={new CommandCenter(COMMANDS, memoryBindings())}>
-          <NotesContext.Provider value={notes}>
-            <WorkspaceContext.Provider value={workspace}>
+          <SourceServices notes={notes}>
+            <SourceServices workspace={workspace}>
               <Calendar activeId={null} />
-            </WorkspaceContext.Provider>
-          </NotesContext.Provider>
+            </SourceServices>
+          </SourceServices>
         </CommandsContext.Provider>,
       ),
     );

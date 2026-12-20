@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
+import { SourceServices } from './support/source-scope';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it } from 'vitest';
 import { ToastStack } from '../../src/toasts/ToastStack';
-import { WorkspaceContext } from '../../src/workspace/hooks';
 import { recoveredText } from '../../src/workspace/recovered';
 import { RecoveredNotice } from '../../src/workspace/RecoveredNotice';
 import type { Workspace, WorkspaceState } from '../../src/workspace/service';
@@ -26,10 +26,10 @@ function render(recovered: WorkspaceState['recovered']): string {
   // The stack makes room for the notice once it holds a place: a second pass renders it there.
   act(() =>
     root.render(
-      <WorkspaceContext.Provider value={workspace as Workspace}>
+      <SourceServices workspace={workspace as Workspace}>
         <ToastStack />
         <RecoveredNotice />
-      </WorkspaceContext.Provider>,
+      </SourceServices>,
     ),
   );
   const html = host.innerHTML;

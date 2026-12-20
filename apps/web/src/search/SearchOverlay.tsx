@@ -5,7 +5,7 @@ import { Select } from '@penmoss/ui/controls/Select';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { displayTitle, KeyChip, useNoteList } from '../notes';
 import { snippetParts } from '@penmoss/core/search';
-import { type Source, useSourcesState } from '../sources';
+import { type GitSource, useSourcesState } from '../sources';
 import { useWorkspaceState } from '../workspace';
 import {
   APP_SEARCH_MODE,
@@ -55,7 +55,7 @@ const DATE_RANGES: ReadonlyArray<{ readonly label: string; readonly days: number
   { label: 'Past Year', days: 365 },
 ];
 
-const NO_SOURCES: readonly Source[] = [];
+const NO_SOURCES: readonly GitSource[] = [];
 
 /** A grouped folder's option value: its notebook and its id, so two notebooks' never meet. */
 const groupedValue = (notebookId: string, folderId: string) =>
@@ -65,7 +65,7 @@ const groupedValue = (notebookId: string, folderId: string) =>
  * Every open notebook's folders and tags, read again when any notebook's notes or folders
  * change, so a folder made while the dialog is open shows (PEN-71).
  */
-function useFilterNotebooks(sources: readonly Source[]): FilterNotebook[] {
+function useFilterNotebooks(sources: readonly GitSource[]): FilterNotebook[] {
   const [revision, bump] = useReducer((count: number) => count + 1, 0);
   useEffect(() => {
     const offs = sources.flatMap((source) => [
@@ -90,7 +90,7 @@ function useFilterNotebooks(sources: readonly Source[]): FilterNotebook[] {
   );
 }
 /** Bumped when any notebook's notes change. */
-function useNotesChanges(sources: readonly Source[], list: unknown): number {
+function useNotesChanges(sources: readonly GitSource[], list: unknown): number {
   const [revision, bump] = useReducer((count: number) => count + 1, 0);
   useEffect(() => {
     const offs = sources.map((source) => source.notes.subscribe(bump));

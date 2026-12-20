@@ -1,11 +1,10 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
+import { SourceServices } from './support/source-scope';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BacklinksPanel } from '../../src/notes/BacklinksPanel';
-import { DirectoryContext } from '../../src/notes/directory-hooks';
 import type { NoteDirectory } from '../../src/notes/directory';
-import { NotesContext } from '../../src/notes/hooks';
 import type { NoteListEntry } from '../../src/notes/list';
 import type { Notes } from '../../src/notes/service';
 import type { NoteText } from '../../src/store/idb';
@@ -83,11 +82,11 @@ function show(world: ReturnType<typeof standIn>, noteId: string) {
   root = createRoot(host);
   act(() =>
     root!.render(
-      <NotesContext.Provider value={world.notes}>
-        <DirectoryContext.Provider value={world.directory}>
+      <SourceServices notes={world.notes}>
+        <SourceServices directory={world.directory}>
           <BacklinksPanel noteId={noteId} />
-        </DirectoryContext.Provider>
-      </NotesContext.Provider>,
+        </SourceServices>
+      </SourceServices>,
     ),
   );
   return host;

@@ -10,13 +10,13 @@
  */
 import type { WorkspaceTree } from '@penmoss/core/workspace';
 import { useSyncExternalStore } from 'react';
-import type { Source } from '../sources';
+import type { GitSource } from '../sources';
 import type { ItemRef } from './model';
 
 export interface DragSession {
   /** The source notebook where the drag began (empty string when outside a SourceScope). */
   readonly sourceId: string;
-  readonly source: Source | null;
+  readonly source: GitSource | null;
   /** Snapshot of the source notebook's folder tree at drag start (for cross-notebook transfers). */
   readonly tree: WorkspaceTree;
   /** Deduplicated top-level items being moved, in visible tree order. */

@@ -7,7 +7,7 @@
 import { foldersToCopy, SAME_PLUGINS_KEY } from '@penmoss/plugins';
 import { useEffect, useSyncExternalStore } from 'react';
 import { deviceStorage } from '../../device-pref';
-import type { OpenSourcesState, Source } from '../../sources';
+import type { OpenSourcesState, GitSource } from '../../sources';
 import { plugins } from '../host/service';
 
 const listeners = new Set<() => void>();
@@ -50,7 +50,7 @@ const copying = new Set<string>();
  * Makes `to` hold `from`'s plugins: its states here, then each folder it lacks or holds otherwise,
  * written by the window that runs `to`'s engine. Answers the folders it copied.
  */
-async function copyPlugins(from: Source, to: Source): Promise<string[]> {
+async function copyPlugins(from: GitSource, to: GitSource): Promise<string[]> {
   plugins.copyStates(from.id, to.id);
   if (!to.hostsEngine) return [];
   const copied: string[] = [];

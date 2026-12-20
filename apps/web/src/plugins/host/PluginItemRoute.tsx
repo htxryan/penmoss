@@ -41,7 +41,7 @@ import { OpenInAppButton } from '../../relay';
 import { useQuickAccess } from '../../sidebar';
 import { navigate } from '../../router';
 import { useSource } from '../../sources';
-import { AppBar, Menu, MenuItem, Segmented } from '../../shell';
+import { AppBar, InlineNameField, Menu, MenuItem, Segmented } from '../../shell';
 import { closeTabsOfTrashed, useStripEnd } from '../../tabs';
 import { showToast } from '../../toasts';
 import { trashedNote } from '../../trash';
@@ -527,34 +527,15 @@ function NameField({
   readonly title: string;
   readonly onDone: (title: string | null) => void;
 }) {
-  const [name, setName] = useState(title);
-  const [done, setDone] = useState(false);
-  const finish = (save: boolean) => {
-    if (done) return;
-    setDone(true);
-    onDone(save && name.trim() !== '' ? name.trim() : null);
-  };
   return (
-    <input
+    <InlineNameField
       className="input plugin-item-name t-group-head"
-      aria-label={label}
-      data-event="plugin.item.rename-field"
-      autoFocus
+      label={label}
+      event="plugin.item.rename-field"
+      initial={title}
       maxLength={200}
-      value={name}
-      onChange={(event) => setName(event.target.value)}
-      onFocus={(event) => event.currentTarget.select()}
-      onBlur={() => finish(true)}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') {
-          event.preventDefault();
-          finish(true);
-        } else if (event.key === 'Escape') {
-          event.preventDefault();
-          event.stopPropagation();
-          finish(false);
-        }
-      }}
+      onCommit={(name) => onDone(name)}
+      onCancel={() => onDone(null)}
     />
   );
 }

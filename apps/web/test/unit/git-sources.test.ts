@@ -739,7 +739,6 @@ describe('sources side by side, git notebooks only (A820, A826, A827, T59)', () 
     const stored = vi.fn(() => Promise.resolve());
     return {
       stored,
-      kind: 'git',
       id,
       name: id,
       notes: {

@@ -11,7 +11,7 @@ import {
   TooltipLayer,
 } from './shell';
 import { parseRoute, useLocation, type RouteLocation } from './router';
-import { NoteSourceScope, NoteSourceScopeOr } from './sources';
+import { NoteSourceScope, NoteSourceScopeOr, SourcesSyncEffects } from './sources';
 import { ToastStack } from './toasts';
 import {
   groupCount,
@@ -57,6 +57,7 @@ export function App({ location }: { location?: RouteLocation | undefined }) {
       {/* Saved workspaces (PEN-374): the main window's panes and tabs under a name. */}
       {route.name === 'window' ? null : <Workspaces />}
       <FullWidthCommand />
+      <SourcesSyncEffects />
       <LayoutTracking noteWindow={route.name === 'window'} />
       {/* What a launch opens (PEN-372): On Launch's choice; Last Session by default. */}
       {route.name === 'window' ? null : <OnLaunch home={route.name === 'home'} />}

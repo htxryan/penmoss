@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
+import { SourceServices } from './support/source-scope';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CommandsProvider } from '../../src/commands/CommandsRoot';
@@ -12,8 +13,6 @@ import type {
   HistorySummary,
   HistoryVersion,
 } from '../../src/history/source';
-import { NotesProvider } from '../../src/notes/context';
-import { WorkspaceContext } from '../../src/workspace/hooks';
 import type { Workspace } from '../../src/workspace/service';
 import { memoryNotes } from './support/memory-notes';
 import { testNotes } from './support/local-sources';
@@ -79,12 +78,6 @@ function slowHistory() {
   };
 }
 
-const history = vi.hoisted(() => ({ current: null as HistorySource | null }));
-vi.mock('../../src/history/source', async (original) => {
-  const actual = await original<typeof import('../../src/history/source')>();
-  return { ...actual, noHistory: () => history.current! };
-});
-
 const workspace = {
   settings: () => ({}),
   setSetting: () => undefined,
@@ -104,7 +97,6 @@ describe('Version History after Sync Now (A1180)', () => {
   it('says the version is saved only once the list shows it, picked', async () => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     const slow = slowHistory();
-    history.current = slow.source;
     const container = document.createElement('div');
     document.body.append(container);
     const root = createRoot(container);
@@ -114,13 +106,13 @@ describe('Version History after Sync Now (A1180)', () => {
     };
     act(() =>
       root.render(
-        <WorkspaceContext.Provider value={workspace}>
-          <NotesProvider notes={testNotes(memoryNotes())}>
+        <SourceServices workspace={workspace}>
+          <SourceServices notes={testNotes(memoryNotes())}>
             <CommandsProvider>
-              <HistoryPanel noteId={NOTE} />
+              <HistoryPanel noteId={NOTE} source={slow.source} />
             </CommandsProvider>
-          </NotesProvider>
-        </WorkspaceContext.Provider>,
+          </SourceServices>
+        </SourceServices>,
       ),
     );
     await flush();
@@ -150,7 +142,7 @@ describe('Version History shows the list before the summaries (Ryan’s review o
     const asked: number[][] = [];
     let release: (() => void) | null = null;
     const versions = Array.from({ length: 30 }, (_, i) => version(30 - i));
-    history.current = {
+    const source: HistorySource = {
       offline: 'offline',
       automatic: 'Each sync with git is a version.',
       saveLabel: 'Sync Now',
@@ -180,13 +172,13 @@ describe('Version History shows the list before the summaries (Ryan’s review o
     };
     act(() =>
       root.render(
-        <WorkspaceContext.Provider value={workspace}>
-          <NotesProvider notes={testNotes(memoryNotes())}>
+        <SourceServices workspace={workspace}>
+          <SourceServices notes={testNotes(memoryNotes())}>
             <CommandsProvider>
-              <HistoryPanel noteId={NOTE} />
+              <HistoryPanel noteId={NOTE} source={source} />
             </CommandsProvider>
-          </NotesProvider>
-        </WorkspaceContext.Provider>,
+          </SourceServices>
+        </SourceServices>,
       ),
     );
     await flush();
@@ -265,7 +257,6 @@ describe('Version History as a list over a docked preview (Ryan’s review of #1
 
   function render(source: HistorySource) {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-    history.current = source;
     const container = document.createElement('div');
     document.body.append(container);
     const root = createRoot(container);
@@ -276,13 +267,13 @@ describe('Version History as a list over a docked preview (Ryan’s review of #1
     };
     act(() =>
       root.render(
-        <WorkspaceContext.Provider value={workspace}>
-          <NotesProvider notes={testNotes(memoryNotes())}>
+        <SourceServices workspace={workspace}>
+          <SourceServices notes={testNotes(memoryNotes())}>
             <CommandsProvider>
-              <HistoryPanel noteId={NOTE} />
+              <HistoryPanel noteId={NOTE} source={source} />
             </CommandsProvider>
-          </NotesProvider>
-        </WorkspaceContext.Provider>,
+          </SourceServices>
+        </SourceServices>,
       ),
     );
     return container;

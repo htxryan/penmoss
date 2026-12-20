@@ -1,5 +1,5 @@
 export type { SettingsSource } from './bindings';
-export type { CommandCenter, RunContext } from './center';
+export type { CommandScope, RunContext } from './center';
 export type { CommandArea, CommandDefinition } from './definitions';
 export {
   CommandsContext,
@@ -10,6 +10,7 @@ export {
   useCommandsVersion,
   useKeys,
 } from './hooks';
+export { openOverlay, type TemplateAsk } from './overlays';
 export { paneScope } from './pane-scope';
 export { useKeyRecorder } from './recorder';
 export { tabIntentOf, type TabIntent } from './tab-intent';

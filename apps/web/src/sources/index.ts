@@ -44,8 +44,8 @@ export {
 export { useListed } from './listed';
 export { useEveryOpenNoteList } from './lists';
 export { freeName, nameClash, useNotebookRename, useOtherNotebookNames } from './notebook-names';
-export { Sources, isOpen, type OpenSourcesState, type Source, type SourcesState } from './registry';
-export { setSettingsInStep, useSettingsInStep, useSettingsInStepChoice } from './settings-in-step';
+export { Sources, isOpen, type OpenSourcesState, type SourcesState } from './registry';
+export { setSettingsInStep, useSettingsInStepChoice } from './settings-in-step';
 export { noteOfShortRef } from './short-ref';
 export { JournalScope } from './JournalScope';
 export { NameClash } from './NameClash';
@@ -53,4 +53,5 @@ export { NoteSourceScope, NoteSourceScopeOr } from './NoteSourceScope';
 export { BadgeView, NotebookBadge } from './NotebookBadge';
 export { NotebooksSection } from './NotebooksSection';
 export { SourceSection } from './SourceSection';
+export { SourcesSyncEffects } from './SourcesSyncEffects';
 export { SourceScope, SourceScopeOr, SourcesProvider } from './context';

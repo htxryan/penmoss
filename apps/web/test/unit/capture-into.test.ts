@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { captureStart } from '../../src/capture/into';
-import type { Source } from '../../src/sources/registry';
+import type { GitSource } from '../../src/sources/git-source';
 
 // T39 pass 3 review (A914): the Mac's quick capture names its notebook and lets it be changed, as
 // Android's capture sheet does (A888): where it starts. Git notebooks only since T59 (D49).
 
-const source = (id: string) => ({ id }) as unknown as Source;
+const source = (id: string) => ({ id }) as unknown as GitSource;
 const work = source('git-work');
 const home = source('git-home');
 

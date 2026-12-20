@@ -11,7 +11,7 @@ import { useState, useSyncExternalStore } from 'react';
 import { ColourPicker, MenuItem } from '../shell';
 import { IconPickerDialog } from './IconPickerDialog';
 import { LUCIDE_PREFIX, LucideSvg, lucideName, useLucideIcon } from './lucide';
-import { type Source, useNoteSource, useSource } from '../sources';
+import { type GitSource, useNoteSource, useSource } from '../sources';
 import {
   askForIcon,
   closeAsked,
@@ -36,7 +36,7 @@ export function ItemIcon({
 }: {
   readonly target: IconTarget;
   readonly id: string;
-  readonly source?: Source | null | undefined;
+  readonly source?: GitSource | null | undefined;
   readonly size: number;
   readonly className?: string | undefined;
   readonly fallback?: IconName | undefined;
@@ -207,7 +207,7 @@ export function IconMenuItems({
 }: {
   readonly target: IconTarget;
   readonly id: string;
-  readonly source?: Source | null;
+  readonly source?: GitSource | null;
   readonly testIdPrefix: string;
   /** False when they belong to the group above, as beside Rename. */
   readonly separated?: boolean;

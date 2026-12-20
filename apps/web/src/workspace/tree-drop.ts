@@ -18,7 +18,7 @@ import {
   type SetStateAction,
 } from 'react';
 import { NOTE_DRAG_TYPE, NOTES_DRAG_TYPE } from '../notes';
-import type { Source } from '../sources';
+import type { GitSource } from '../sources';
 import type { ToastTone } from '../toasts';
 import {
   endDragSession,
@@ -244,7 +244,7 @@ export function useTreeDrop({
 }: {
   tree: WorkspaceTree;
   treeRef: RefObject<HTMLDivElement | null>;
-  source: Source | null;
+  source: GitSource | null;
   expanded: ReadonlySet<string>;
   onExpandFolder: (folderId: string) => void;
   rowOf: (element: HTMLElement | null) => Row | undefined;

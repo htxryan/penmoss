@@ -31,7 +31,7 @@ export type CommandArea =
  * Where a command's keys act. `editor`: only while the note body has focus.
  * `tree`: only while a row of the folder tree has focus. `global`: anywhere.
  */
-export type CommandScope = 'global' | 'editor' | 'tree';
+export type KeyScope = 'global' | 'editor' | 'tree';
 
 export interface CommandDefinition {
   readonly id: string;
@@ -39,7 +39,7 @@ export interface CommandDefinition {
   readonly area: CommandArea;
   /** Default key combinations; the user's bindings (synced settings) replace them. */
   readonly keys: readonly string[];
-  readonly scope: CommandScope;
+  readonly scope: KeyScope;
   /**
    * Acts only in a narrow situation and otherwise passes its keys on to the
    * next command bound to them, so sharing them is not a conflict (A42: Mod+K

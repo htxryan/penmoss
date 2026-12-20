@@ -1,7 +1,7 @@
 import { Icon } from '@penmoss/ui/icons';
 import type { KindManifest } from '@penmoss/plugins';
 import { NewMenuItems } from './NewMenuItems';
-import { newItemRequest, useFeatureOn } from '../plugins';
+import { useFeatureOn } from '../plugins';
 import { useStartNewBase } from '../bases';
 import type { FolderNode } from '@penmoss/core/workspace';
 import { FOLDER_TRASH_DAYS, WorkspaceError } from '@penmoss/model/workspace';
@@ -18,7 +18,7 @@ import {
   type ReactNode,
 } from 'react';
 import { ariaKeyShortcuts, isApplePlatform } from '@penmoss/editor/keys';
-import { useKeys } from '../commands';
+import { openOverlay, useKeys } from '../commands';
 import { setTitle } from '@penmoss/model/note';
 import { COPIED_AGENT_REFERENCE, useCopyAgentReference, useNoteList, useNotes } from '../notes';
 import { oneLineTitle } from '@penmoss/editor/title';
@@ -58,7 +58,6 @@ import { TagNotesDialog, type TagNotesTarget } from '../tags';
 import { FolderClashDialog, type ClashChoice } from './FolderClashDialog';
 import { FolderKeysDialog } from './FolderKeysDialog';
 import { MigrateKeysDialog } from './MigrateKeysDialog';
-import { moveRequest } from './move-request';
 import { isToggleClick, notesLabel, notesNamed, toggled, treeNoteClick } from './selection';
 import { duplicateNote, itemsCount, transfer, type TransferResult } from './transfer';
 import { useExpanded } from './expanded';
@@ -81,7 +80,7 @@ import { useDrawnRows } from './virtual-rows';
 import { findRow, rowElement } from './tree-dom';
 import { EmptyFolderRow, FolderTreeRow, NewFolderRow, NoteTreeRow, type RowPlace } from './TreeRow';
 import { showToast, type ToastTone } from '../toasts';
-import { type Source, useSource, useSourcesState } from '../sources';
+import { type GitSource, useSource, useSourcesState } from '../sources';
 import { randomNoteOf } from '../composer';
 import {
   ancestors,
@@ -443,7 +442,7 @@ export function FolderTree({
 
   const moveSelected = (ids: readonly string[]) => {
     closeMenu();
-    moveRequest.set(ids);
+    openOverlay({ kind: 'move', noteIds: ids });
   };
 
   /** Closes the folder row's + New menu, returning focus to its row. */
@@ -510,7 +509,7 @@ export function FolderTree({
     newMenuAnchor.current = null;
     onCurrentFolderChange(id);
     setExpanded([id], true);
-    newItemRequest.set({ source, folderId: id, pluginId, kind });
+    openOverlay({ kind: 'newItem', ask: { source, folderId: id, pluginId, kind } });
   };
 
   /** A new folder in `id` (null, the top level), named in place (T53 item 12: New Folder Here). */
@@ -679,7 +678,7 @@ export function FolderTree({
    */
   const runTransfer = (
     job: Transferring,
-    target: Source,
+    target: GitSource,
     folderId: string | null,
     tags: boolean,
   ) => {

@@ -5,17 +5,17 @@
  */
 import { guidedNewBaseOf } from '@penmoss/core/settings';
 import { useCallback } from 'react';
+import { openOverlay } from '../commands';
 import { newBase, type Notes } from '../notes';
-import { type Source, useAppSettings } from '../sources';
+import { type GitSource, useAppSettings } from '../sources';
 import type { Workspace } from '../workspace';
-import { newBaseRequest } from './new-base-request';
 
 export interface StartNewBase {
   /** Whether New Base opens the steps: its menu items end in … then. */
   readonly guided: boolean;
   /** New Base in `folderId` (null: the top level) of the notebook whose notes and tree these are. */
   readonly start: (
-    source: Source | null,
+    source: GitSource | null,
     notes: Notes,
     workspace: Workspace,
     folderId: string | null,
@@ -26,8 +26,8 @@ export function useStartNewBase(): StartNewBase {
   const { settings } = useAppSettings();
   const guided = guidedNewBaseOf(settings);
   const start = useCallback(
-    (source: Source | null, notes: Notes, workspace: Workspace, folderId: string | null) => {
-      if (guided) newBaseRequest.set({ source, folderId });
+    (source: GitSource | null, notes: Notes, workspace: Workspace, folderId: string | null) => {
+      if (guided) openOverlay({ kind: 'newBase', ask: { source, folderId } });
       else newBase(notes, workspace, folderId);
     },
     [guided],

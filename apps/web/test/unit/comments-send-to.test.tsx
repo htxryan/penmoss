@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { recordAgentSession, OFFERED_MS } from '@penmoss/model/agent-sessions';
+import { SourceServices } from './support/source-scope';
 import {
   orderThreads,
   newestOwnComment,
@@ -20,8 +21,7 @@ import {
   startThread,
   useGoneDeliveries,
 } from '../../src/notes/comments';
-import { SourceContext } from '../../src/sources/hooks';
-import type { Source } from '../../src/sources/registry';
+import type { GitSource } from '../../src/sources/git-source';
 
 // T60 (A1060, A1061, A1062, A1065; lifts A908): Send to… in a git notebook lists the agent
 // sessions in the notebook's WorkspaceDoc, writes the target and `waiting`, and asks the notebook
@@ -63,7 +63,6 @@ function sourceWith(doc: Yjs14Replica['doc']) {
   let loaded = true;
   const source = {
     id: 'git-1',
-    kind: 'git',
     workspace: {
       doc,
       subscribe: (listener: () => void) => {
@@ -73,7 +72,7 @@ function sourceWith(doc: Yjs14Replica['doc']) {
       getState: () => ({ loaded }),
     },
     agentSent,
-  } as unknown as Source;
+  } as unknown as GitSource;
   return {
     source,
     agentSent,
@@ -90,7 +89,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function mount(node: React.ReactNode, source: Source | null) {
+function mount(node: React.ReactNode, source: GitSource | null) {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const container = document.createElement('div');
   document.body.append(container);
@@ -100,7 +99,7 @@ function mount(node: React.ReactNode, source: Source | null) {
     container.remove();
   };
   const render = (next: React.ReactNode) =>
-    act(() => root.render(<SourceContext.Provider value={source}>{next}</SourceContext.Provider>));
+    act(() => root.render(<SourceServices source={source}>{next}</SourceServices>));
   render(node);
   return { container, render };
 }
@@ -328,7 +327,7 @@ describe('Send to… in a git notebook (A1065)', () => {
 });
 
 describe('a session gone a week (A1062)', () => {
-  function GoneCheck({ replica, source }: { replica: Yjs14Replica; source: Source }) {
+  function GoneCheck({ replica, source }: { replica: Yjs14Replica; source: GitSource }) {
     useGoneDeliveries(replica, source.workspace);
     return null;
   }

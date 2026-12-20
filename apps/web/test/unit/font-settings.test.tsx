@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { FONT_PRESET_LABELS, FONT_PRESETS } from '@penmoss/core/fonts';
+import { SourceServices } from './support/source-scope';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FontSettings } from '../../src/theme/FontSettings';
-import { WorkspaceContext } from '../../src/workspace/hooks';
 import type { Workspace } from '../../src/workspace/service';
 
 // T51 item 16 (A944): Settings → Appearance → Text writes font.interface, font.note and
@@ -28,9 +28,9 @@ const workspace = {
 function render() {
   act(() =>
     root!.render(
-      <WorkspaceContext.Provider value={workspace}>
+      <SourceServices workspace={workspace}>
         <FontSettings />
-      </WorkspaceContext.Provider>,
+      </SourceServices>,
     ),
   );
 }
@@ -129,9 +129,9 @@ describe('Settings → Appearance → Text', () => {
     const drafts: Array<number | null> = [];
     act(() =>
       root!.render(
-        <WorkspaceContext.Provider value={workspace}>
+        <SourceServices workspace={workspace}>
           <FontSettings onSizeDraft={(size) => drafts.push(size)} />
-        </WorkspaceContext.Provider>,
+        </SourceServices>,
       ),
     );
     const range = $<HTMLInputElement>('[data-testid="note-size"]');

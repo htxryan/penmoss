@@ -8,7 +8,7 @@ import {
   type BadgeGlyph,
   type NotebookBadgeValue,
 } from './badge';
-import type { Source } from './registry';
+import type { GitSource } from './git-source';
 
 /**
  * The glyph's ink and size, inline on the glyph itself: the badge's own, whatever its row's state.
@@ -97,7 +97,7 @@ export function NotebookBadge({
   decorative = false,
   className,
 }: {
-  readonly source: Source;
+  readonly source: GitSource;
   readonly size?: BadgeSize;
   readonly decorative?: boolean;
   readonly className?: string;

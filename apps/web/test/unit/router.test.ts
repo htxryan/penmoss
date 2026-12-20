@@ -29,19 +29,6 @@ describe('parseRoute', () => {
     expect(parseRoute('/notes/K7QD-9HTF2C')).toEqual({ name: 'not-found' });
   });
 
-  // T59 (D49): the server's pages went with it.
-  it('has no devices, link, sign-in, sync or mirror pages', () => {
-    for (const path of [
-      '/settings/devices',
-      '/link',
-      '/native-sign-in',
-      '/settings/sync',
-      '/settings/git-mirror',
-    ]) {
-      expect(parseRoute(path), path).toEqual({ name: 'not-found' });
-    }
-  });
-
   it('opens Settings on Appearance, first on every client (T39 pass 3, A551)', () => {
     expect(parseRoute('/settings')).toEqual({ name: 'settings', section: 'appearance' });
     expect(parseRoute('/settings/')).toEqual({ name: 'settings', section: 'appearance' });

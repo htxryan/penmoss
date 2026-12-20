@@ -17,7 +17,7 @@ import {
   setNotebookBadge,
 } from '../../src/sources/badge';
 import { copySettings, type SettingsHolder } from '../../src/sources/copy-settings';
-import type { Source } from '../../src/sources/registry';
+import type { GitSource } from '../../src/sources/git-source';
 import { isNotebookSetting } from '@penmoss/core/settings';
 import { contrast } from '@penmoss/ui/theme';
 
@@ -129,14 +129,14 @@ describe('stored badges', () => {
 
   it('is written to the notebook’s own settings, and a reset removes it', () => {
     const settings = holder({});
-    const source = { workspace: settings } as unknown as Source;
+    const source = { workspace: settings } as unknown as GitSource;
     setNotebookBadge(source, { color: 'teal', glyph: { kind: 'number', value: '7' } });
     expect(settings.values).toEqual({
       [BADGE_COLOR_SETTING]: 'teal',
       [BADGE_GLYPH_SETTING]: { kind: 'number', value: '7' },
     });
     expect(
-      badgeOfSource({ id: PERSONAL, name: 'Personal', workspace: settings } as unknown as Source)
+      badgeOfSource({ id: PERSONAL, name: 'Personal', workspace: settings } as unknown as GitSource)
         .glyph,
     ).toEqual({ kind: 'number', value: '7' });
     setNotebookBadge(source, { color: '#AABBCC' });

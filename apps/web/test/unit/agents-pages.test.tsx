@@ -8,7 +8,8 @@ import { AgentActivitySettings } from '../../src/sources/settings/AgentActivityS
 import { AgentsSettings } from '../../src/sources/settings/AgentsSettings';
 import { NotebookNavEntries } from '../../src/sources/settings/NotebookNavEntries';
 import { SourcesContext } from '../../src/sources/hooks';
-import type { Source, Sources, SourcesState } from '../../src/sources/registry';
+import type { GitSource } from '../../src/sources/git-source';
+import type { Sources, SourcesState } from '../../src/sources/registry';
 
 // PEN-146: Settings → Agents is one page, each notebook folding open in place; Agent Activity
 // lists every notebook's agent changes together; each notebook has its own entry in the nav.
@@ -50,7 +51,6 @@ function notebook(
   return {
     id,
     name,
-    kind: 'git',
     info: { localId: `local-${id}`, name },
     onInfo: () => () => undefined,
     // Its own settings, which its badge (PEN-140) reads: none set, so the default.
@@ -61,7 +61,7 @@ function notebook(
       undone.push(entryId);
       return Promise.resolve({ ok: true, alreadyUndone: false, notice: null });
     },
-  } as unknown as Source;
+  } as unknown as GitSource;
 }
 
 let undone: number[] = [];

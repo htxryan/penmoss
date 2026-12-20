@@ -5,6 +5,7 @@
  * sidebar's Notes section is left as it is. The command overlays, which own Search, open it.
  */
 import { useCallback } from 'react';
+import { openOverlay } from '../commands';
 import { useSource, useSourcesState } from '../sources';
 
 export interface TagSearch {
@@ -17,26 +18,6 @@ export interface TagSearch {
   readonly matchCase?: boolean;
 }
 
-class TagSearchRequest {
-  private current: TagSearch | null = null;
-  private readonly listeners = new Set<() => void>();
-
-  get = (): TagSearch | null => this.current;
-
-  /** Asks for Search on `request` (null: nothing asked). */
-  set(request: TagSearch | null): void {
-    this.current = request;
-    for (const listener of this.listeners) listener();
-  }
-
-  subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  };
-}
-
-export const tagSearch = new TagSearchRequest();
-
 /**
  * Shows `tag`'s notes in Search, starting on the notebook in scope here (the note's, or the
  * sidebar's active one) when there are several, otherwise on All Notebooks.
@@ -45,7 +26,10 @@ export function useShowTag(): (tag: string) => void {
   const source = useSource();
   const several = useSourcesState().all.length > 1;
   const notebookId = several ? (source?.id ?? null) : null;
-  return useCallback((tag: string) => tagSearch.set({ tag, notebookId }), [notebookId]);
+  return useCallback(
+    (tag: string) => openOverlay({ kind: 'search', tag: { tag, notebookId } }),
+    [notebookId],
+  );
 }
 
 /** Runs a saved search (PEN-378): Search opens with its words, operators and filters. */
@@ -53,16 +37,19 @@ export function showSavedSearch(search: {
   readonly query: string;
   readonly filters?: {
     readonly notebookId?: string;
-    readonly folderId?: string;
+    readonly folderId?: string | null;
     readonly tag?: string;
     readonly matchCase?: boolean;
   };
 }): void {
-  tagSearch.set({
-    tag: search.filters?.tag ?? null,
-    notebookId: search.filters?.notebookId ?? null,
-    query: search.query,
-    folderId: search.filters?.folderId ?? null,
-    matchCase: search.filters?.matchCase === true,
+  openOverlay({
+    kind: 'search',
+    tag: {
+      tag: search.filters?.tag ?? null,
+      notebookId: search.filters?.notebookId ?? null,
+      query: search.query,
+      folderId: search.filters?.folderId ?? null,
+      matchCase: search.filters?.matchCase === true,
+    },
   });
 }

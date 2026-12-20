@@ -1,5 +1,6 @@
 import { CommandButton, ContextMenu, MenuItem } from '../shell';
-import { NewItemMenuItems, newItemRequest } from '../plugins';
+import { openOverlay } from '../commands';
+import { NewItemMenuItems } from '../plugins';
 import { SORT_MODES } from '@penmoss/core/workspace';
 import { Icon } from '@penmoss/ui/icons';
 import { useRef, useState } from 'react';
@@ -189,7 +190,10 @@ export function TreeActions({
             onNewItem={(pluginId, kind) =>
               chooseNew(() => {
                 onCurrentFolderChange(null);
-                newItemRequest.set({ source, folderId: null, pluginId, kind });
+                openOverlay({
+                  kind: 'newItem',
+                  ask: { source, folderId: null, pluginId, kind },
+                });
               })
             }
             onNewFolder={() => chooseNew(startNewFolder)}
@@ -233,7 +237,10 @@ export function TreeActions({
             onNew={(pluginId, kind) =>
               choose(() => {
                 onCurrentFolderChange(null);
-                newItemRequest.set({ source, folderId: null, pluginId, kind });
+                openOverlay({
+                  kind: 'newItem',
+                  ask: { source, folderId: null, pluginId, kind },
+                });
               })
             }
           />

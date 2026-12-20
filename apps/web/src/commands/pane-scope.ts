@@ -1,16 +1,15 @@
 /**
- * The commands of one pane (PEN-368). Each pane of the main window shows a page of its own, and
- * a page registers what runs its commands (the open note's ⌘B, Move to Trash, its panel). With
- * two notes open, the last one shown would answer every key, whichever pane has focus. So each
- * pane's page reaches the command centre through a scope of its own: what it registers, and the
- * editor it points the commands at, reach the centre only while its pane is focused, and are
- * handed over as the focus moves. Everything else is the centre's own.
+ * The commands of one pane (PEN-368; typed `CommandScope` without `Proxy` in T6 of PEN-401).
+ * Each pane of the main window shows a page of its own, and a page registers what runs its
+ * commands (the open note's ⌘B, Move to Trash, its panel). Each pane reaches the command centre
+ * through a `CommandScope` of its own: what it registers, and the editor it points the commands
+ * at, reach the centre only while its pane is focused, and are handed over as focus moves.
  */
-import type { ActiveEditor, CommandCenter, CommandHandler } from './center';
+import type { ActiveEditor, CommandHandler, CommandScope } from './center';
 
 export interface PaneScope {
   /** The centre as the pane's page sees it (`CommandsContext`'s value inside the pane). */
-  readonly commands: CommandCenter;
+  readonly commands: CommandScope;
   /** The pane gained or lost the focus. */
   setFocused(focused: boolean): void;
 }
@@ -22,7 +21,7 @@ interface Registration {
   off: (() => void) | null;
 }
 
-export function paneScope(center: CommandCenter, focused: boolean): PaneScope {
+export function paneScope(center: CommandScope, focused: boolean): PaneScope {
   let isFocused = focused;
   const registrations = new Set<Registration>();
   /** The editor the pane's open note points the commands at (null: none). */
@@ -48,21 +47,42 @@ export function paneScope(center: CommandCenter, focused: boolean): PaneScope {
     else if (was !== null && center.editor === was) center.setEditor(null);
   };
 
-  const commands = new Proxy(center, {
-    get(target, property, receiver) {
-      if (property === 'register') return register;
-      if (property === 'setEditor') return setEditor;
-      if (property === 'editor') return editor;
-      const value: unknown = Reflect.get(
-        target,
-        property,
-        receiver === commands ? target : receiver,
-      );
-      return typeof value === 'function'
-        ? (value as (...args: unknown[]) => unknown).bind(target)
-        : value;
+  const commands: CommandScope = {
+    get version() {
+      return center.version;
     },
-  });
+    subscribe: center.subscribe,
+    getVersion: center.getVersion,
+    availabilityChanged: () => center.availabilityChanged(),
+    subscribeAvailability: center.subscribeAvailability,
+    getAvailability: center.getAvailability,
+    setEditor,
+    get editor() {
+      return editor;
+    },
+    get definitions() {
+      return center.definitions;
+    },
+    get all() {
+      return center.all;
+    },
+    setOff: (ids) => center.setOff(ids),
+    setExtra: (definitions) => center.setExtra(definitions),
+    setTitles: (titles) => center.setTitles(titles),
+    register,
+    keysOf: (id) => center.keysOf(id),
+    isCustom: (id) => center.isCustom(id),
+    blockInserts: () => center.blockInserts(),
+    insertBlock: (id) => center.insertBlock(id),
+    available: (id) => center.available(id),
+    run: (id, context) => center.run(id, context),
+    conflicts: (id, combo) => center.conflicts(id, combo),
+    allConflicts: () => center.allConflicts(),
+    rebind: (id, keys) => center.rebind(id, keys),
+    reset: (id) => center.reset(id),
+    suspend: () => center.suspend(),
+    dispatchMenuShortcut: (combo, target) => center.dispatchMenuShortcut(combo, target),
+  };
 
   return {
     commands,

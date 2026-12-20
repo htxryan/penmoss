@@ -12,8 +12,7 @@ export {
 } from './comments';
 export { folderTrail } from './crumbs';
 export { NoteDirectory } from './directory';
-export { DirectoryContext } from './directory-hooks';
-export { NotesContext, useNoteList, useNotes, useSyncState } from './hooks';
+export { useNoteList, useNotes, useSyncState } from './hooks';
 export { resolveInAppLink } from './in-app-link';
 export { setTabNotes } from './kept-editors';
 export { displayTitle, type NoteListEntry } from './list';
@@ -50,6 +49,4 @@ export { NoteSidePanel, type ExtraPanelTab } from './NoteSidePanel';
 export { NoteView } from './NoteView';
 export { SymbolsSettings } from './SymbolsSettings';
 export { SyncAnnouncer } from './SyncAnnouncer';
-export { NotesProvider } from './context';
 export { LinkPreviewLayer } from './link-preview/LinkPreviewLayer';
-export { DirectoryProvider } from './links-context';

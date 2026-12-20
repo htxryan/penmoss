@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
+import { SourceServices } from './support/source-scope';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipLayer } from '../../src/shell/Tooltip';
 import { TooltipDelaySetting } from '../../src/shell/TooltipDelaySetting';
 import type { Notes } from '../../src/notes/service';
 import { SourcesProvider } from '../../src/sources/context';
-import { WorkspaceContext } from '../../src/workspace/hooks';
 import type { Workspace } from '../../src/workspace/service';
 import { standInSources } from './support/one-source';
 
@@ -53,7 +53,7 @@ function render(children: React.ReactNode) {
   act(() =>
     root!.render(
       <SourcesProvider sources={sources}>
-        <WorkspaceContext.Provider value={workspace}>{children}</WorkspaceContext.Provider>
+        <SourceServices workspace={workspace}>{children}</SourceServices>
       </SourcesProvider>,
     ),
   );

@@ -6,10 +6,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { NoteListEntry } from '../notes';
 import { useSourcesState } from './hooks';
-import type { Source } from './registry';
+import type { GitSource } from './git-source';
 
 /** Each source's notes, in order. */
-function openLists(all: readonly Pick<Source, 'notes'>[]): readonly NoteListEntry[] {
+function openLists(all: readonly Pick<GitSource, 'notes'>[]): readonly NoteListEntry[] {
   return all.flatMap((source) => source.notes.list());
 }
 

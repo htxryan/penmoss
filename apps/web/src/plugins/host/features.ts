@@ -10,7 +10,7 @@ import {
 } from '@penmoss/core/plugin-features';
 import { featuresOn } from '@penmoss/plugins';
 import { useCallback, useContext, useSyncExternalStore } from 'react';
-import { type Source, SourcesContext, type SourcesState, useSource } from '../../sources';
+import { type GitSource, SourcesContext, type SourcesState, useSource } from '../../sources';
 import { sectionAvailable } from '../../settings';
 import { plugins } from './service';
 
@@ -28,7 +28,7 @@ export function featureOnIn(feature: PluginFeature, notebookId: string | null): 
  * Whether `feature` is on where it applies: the Primary Notebook for the app's features; for a
  * note's, `source` when given, else the notebook in scope.
  */
-export function useFeatureOn(feature: PluginFeature, source?: Source | null): boolean {
+export function useFeatureOn(feature: PluginFeature, source?: GitSource | null): boolean {
   const scope = useSource();
   const sources = useContext(SourcesContext);
   const journal = useSyncExternalStore(

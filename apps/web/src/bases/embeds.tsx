@@ -25,7 +25,7 @@ import { createRoot } from 'react-dom/client';
 import type { NoteDirectory, Notes, OpenNote } from '../notes';
 import { optionHex } from '../properties';
 import { plugins } from '../plugins';
-import { type Source, SourceContext } from '../sources';
+import { type GitSource, SourceScopeOr } from '../sources';
 import type { Workspace } from '../workspace';
 import { showBaseView } from './shown-views';
 import { PluginLayoutView } from './PluginLayoutView';
@@ -36,7 +36,7 @@ export interface BaseEmbedDeps {
   readonly notes: Notes;
   readonly workspace: Workspace;
   readonly links: NoteDirectory;
-  readonly source: Source | null;
+  readonly source: GitSource | null;
 }
 
 export class WebBaseEmbeds implements BaseEmbedServices {
@@ -149,14 +149,14 @@ export class WebBaseEmbeds implements BaseEmbedServices {
     const root = createRoot(into);
     const draw = (shown: ShownBaseEmbed) =>
       root.render(
-        <SourceContext.Provider value={this.deps.source}>
+        <SourceScopeOr source={this.deps.source}>
           <PluginLayoutView
             plugin={entry.plugin}
             layout={entry.view}
             state={shown.layout!}
             onOpenNote={(id, where) => this.openNote(id, where)}
           />
-        </SourceContext.Provider>,
+        </SourceScopeOr>,
       );
     draw(embed);
     return {

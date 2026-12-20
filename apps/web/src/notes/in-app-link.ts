@@ -7,9 +7,9 @@
 import { isShortNoteRef } from '@penmoss/core/note-ref';
 import { noteRoutePath, parseAnyRelayNoteUrl, parseDeepLinkUrl } from '@penmoss/core/penmoss-links';
 import { relayUrlOf } from '@penmoss/core/settings';
-import { noteOfShortRef, type Source } from '../sources';
+import { noteOfShortRef, type GitSource } from '../sources';
 
-export function resolveInAppLink(href: string, sources: readonly Source[]): string | null {
+export function resolveInAppLink(href: string, sources: readonly GitSource[]): string | null {
   const extraOrigins = sources
     .map((source) => relayUrlOf(source.workspace.settings()))
     .filter((origin): origin is string => origin !== null);

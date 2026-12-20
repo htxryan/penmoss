@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { deviceStorage } from '../device-pref';
 import { withoutRecording } from '../analytics';
+import { createEmitter } from '../store';
 import { copySettings, readInStep, writeInStep } from './copy-settings';
 import type { OpenSourcesState } from './registry';
 
@@ -9,7 +10,7 @@ import type { OpenSourcesState } from './registry';
  * 10; A1137): this Mac's choice, off until turned on in a notebook's settings. While on, a
  * change to the primary's settings is copied to the others, one way, a moment after it is made.
  */
-const listeners = new Set<() => void>();
+const listeners = createEmitter();
 let inStep: boolean | null = null;
 
 const read = (): boolean => (inStep ??= readInStep(deviceStorage()));
@@ -17,16 +18,11 @@ const read = (): boolean => (inStep ??= readInStep(deviceStorage()));
 export function setSettingsInStep(on: boolean): void {
   inStep = on;
   writeInStep(deviceStorage(), on);
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-};
-
 export function useSettingsInStepChoice(): boolean {
-  return useSyncExternalStore(subscribe, read, read);
+  return useSyncExternalStore(listeners.subscribe, read, read);
 }
 
 /** Copies the primary's settings to the others while the choice is on. */

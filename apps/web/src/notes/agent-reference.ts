@@ -49,13 +49,13 @@ export function useCopyAgentReference(): (id: string) => Promise<boolean> {
   const { snapshot } = useWorkspaceState();
   const source = useSource();
   const notes = useNoteList();
-  const gitId = source?.kind === 'git' ? source.id : null;
+  const gitId = source?.id ?? null;
   return useCallback(
     (id) => {
       const listed = notes.find((note) => note.id === id);
       const updatedAt = listed?.updatedAt ?? null;
       // Pushed now, so the agent's copy can pull what is shown here (PEN-279).
-      if (source?.kind === 'git') source.syncNow();
+      source?.syncNow();
       return copyText(
         document,
         agentReference(

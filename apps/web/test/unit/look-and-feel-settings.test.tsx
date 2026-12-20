@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs';
+import { SourceServices } from './support/source-scope';
 import { resolve } from 'node:path';
 import { DEFAULT_SYMBOLS } from '@penmoss/core/line-symbols';
 import { DEVICE_MAP, readSettings, setSetting } from '@penmoss/model/workspace';
@@ -16,7 +17,6 @@ import { ThemeController } from '../../src/theme/controller';
 import { ThemeProvider } from '../../src/theme/ThemeProvider';
 import { SidebarSettings } from '../../src/shell/SidebarSettings';
 import { SourcesProvider } from '../../src/sources/context';
-import { WorkspaceContext } from '../../src/workspace/hooks';
 import type { Workspace } from '../../src/workspace/service';
 import { oneSource, type OneSource } from './support/one-source';
 
@@ -48,7 +48,7 @@ function render(children: React.ReactNode) {
     root!.render(
       <CommandsContext.Provider value={center}>
         <SourcesProvider sources={one.sources}>
-          <WorkspaceContext.Provider value={workspace}>{children}</WorkspaceContext.Provider>
+          <SourceServices workspace={workspace}>{children}</SourceServices>
         </SourcesProvider>
       </CommandsContext.Provider>,
     ),
