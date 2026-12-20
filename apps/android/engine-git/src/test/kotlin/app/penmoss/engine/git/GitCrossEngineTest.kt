@@ -54,7 +54,11 @@ class GitCrossEngineTest {
         scope.cancel()
     }
 
-    private inner class Phone(val dir: File = temp.newFolder(), val keys: CommitKeyStore? = null) {
+    private inner class Phone(
+        val dir: File = temp.newFolder(),
+        val keys: CommitKeyStore? = null,
+        val github: (suspend (remote: String, token: String?) -> GitHubAccount?)? = null,
+    ) {
         lateinit var notebooks: GitNotebooks
         val guardPort: NodePort = NodeGitRunner.guard().also { ports += it }
         val guard: PageGuard = PageGuard(guardPort, scope) { notebooks }
@@ -72,6 +76,7 @@ class GitCrossEngineTest {
                 identity = { GitIdentity("Ryan on the Pixel", "ryan@example.invalid") },
                 now = { clock },
                 signingKeys = keys,
+                githubAccount = github,
             )
         }
 
@@ -471,6 +476,55 @@ class GitCrossEngineTest {
         val after = GitTestRepos.head(remote, "main")!!
         assertTrue(after != head)
         assertFalse(SignatureChecks.run(remote, "git", "cat-file", "commit", after).second.contains("gpgsig"))
+    }
+
+    /**
+     * PEN-399: a notebook whose account is known commits as its no-reply address, over Commits
+     * from this phone, and its own identity still wins.
+     */
+    @Test
+    fun aNotebookOnGitHubCommitsAsItsAccountsNoReplyAddress() = runBlocking {
+        val remote = bare()
+        var asked = 0
+        val phone = Phone(github = { _, _ -> asked++; GitHubAccount(1234, "ryan", "Ryan H") })
+        val added = phone.notebooks.add(GitTestRepos.url(remote), "main", "", "Work") as AddResult.Added
+        val localId = added.notebook.localId
+        val engine = phone.engine(localId)
+        engine.open(phone.notebooks.entry(localId)!!, "Penmoss for Android (Pixel)", front = false)
+        val api = GitNotebookApi(phone.asks) { engine }
+        val store = InMemorySyncStore()
+        val sync = SyncEngine(api, store)
+        val authorOf = { SignatureChecks.run(remote, "git", "log", "-1", "--format=%an <%ae>", "main").second.trim() }
+        store.addPending("01JBN0000000000000000000B1", NodeGitRunner.note("01JBN0000000000000000000B1", "One", "one"))
+        sync.sync()
+        assertEquals("synced", engine.sync().phase)
+        assertEquals("Ryan H <1234+ryan@users.noreply.github.com>", authorOf())
+        val view = phone.notebooks.list().single()
+        assertNull(view.author)
+        assertEquals(GitIdentity("Ryan H", "1234+ryan@users.noreply.github.com"), view.github)
+        store.addPending("01JBN0000000000000000000B2", NodeGitRunner.note("01JBN0000000000000000000B2", "Two", "two"))
+        sync.sync()
+        assertEquals("synced", engine.sync().phase)
+        // Learned once and kept in the notebook's entry.
+        assertEquals(1, asked)
+        phone.notebooks.setAuthor(localId, "Ryan", "ryan@example.invalid")
+        store.addPending("01JBN0000000000000000000B3", NodeGitRunner.note("01JBN0000000000000000000B3", "Three", "three"))
+        sync.sync()
+        assertEquals("synced", engine.sync().phase)
+        assertEquals("Ryan <ryan@example.invalid>", authorOf())
+    }
+
+    @Test
+    fun gitHubAccountsAndGh007AreRecognised() {
+        assertEquals("1981049+htxryan@users.noreply.github.com", GitHubAccount(1981049, "htxryan").noReplyEmail)
+        assertEquals(GitIdentity("htxryan", "1981049+htxryan@users.noreply.github.com"), GitHubAccount(1981049, "htxryan", " ").identity)
+        assertNull(GitHubAccount.of(null, "a", null))
+        assertNull(GitHubAccount.of(1, "a b", null))
+        assertNull(GitHubAccount.of(1, "a", "x<y")?.name)
+        assertTrue(GitHubAccount.isNoReply("a@users.noreply.github.com"))
+        assertFalse(GitHubAccount.isNoReply("a@gmail.com"))
+        assertTrue(GitHubAccount.isPrivateEmailRefusal("remote: error: GH007: Your push would publish a private email address."))
+        assertFalse(GitHubAccount.isPrivateEmailRefusal("remote: error: GH006: Protected branch update failed"))
     }
 
     /**

@@ -162,7 +162,7 @@ A saved token goes in the keychain (macOS, or libsecret on Linux), else in `~/.p
 
 ### Commits
 
-Commits carry your git identity (read for each commit), or the notebook's own (`notebook set --author-email`), and a `Penmoss-Writer` trailer naming the device or agent. They are signed when your git config signs commits; `--no-sign` never signs.
+Commits carry the notebook's own identity (`notebook set --author-email`), else, for a notebook on GitHub with a token, your account's no-reply address, else your git identity (read for each commit), and a `Penmoss-Writer` trailer naming the device or agent. They are signed when your git config signs commits; `--no-sign` never signs.
 
 ### On disk
 

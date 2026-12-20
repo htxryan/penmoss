@@ -31,6 +31,7 @@ import { lockNotebook, redactRemote, remoteParts } from '@penmoss/git-notebook/n
 import type { AnalyticsIo, TokenStore } from './io';
 import type { NativeHostHandler, NativeHostNotebook } from './native-host';
 import { Clones, type ClonesOptions } from './notebooks/clone';
+import { githubAccountOf } from './github-api';
 import { NotebookRegistry } from './notebooks/registry';
 import { nodeTokenStore } from './token-store';
 import { VERSION } from './version';
@@ -125,6 +126,7 @@ export function nodeNativeHostHandler(options: NodeNativeHostOptions): NativeHos
       env: options.env,
       ...(options.gitEnv ? { gitEnv: options.gitEnv } : {}),
       ...(options.transport ? { transport: options.transport } : {}),
+      githubAccount: githubAccountOf(options.env),
     },
     secrets,
     registry,
