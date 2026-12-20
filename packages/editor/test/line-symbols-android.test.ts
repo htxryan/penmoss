@@ -7,7 +7,7 @@
  *
  * ProseMirror decides it is on Android when its module loads, so the user agent is set first.
  */
-import { vi, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, vi, describe, expect, it } from 'vitest';
 
 vi.hoisted(() => {
   Object.defineProperty(window.navigator, 'userAgent', {
@@ -31,7 +31,7 @@ const lines = (view: EditorView) => {
   return out;
 };
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
 interface Internals {
   domObserver: { flush(): void };
@@ -70,6 +70,13 @@ async function androidEnter(view: EditorView, text: string, offset: number): Pro
 }
 
 describe('Enter from Android’s keyboard (T44 review B1)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('splits a plain line where the caret is, with the symbol plugin on', async () => {
     const { editor } = openEditor([
       paragraph('Above'),

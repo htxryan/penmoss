@@ -16,7 +16,7 @@
  */
 import { readIdentity } from '@penmoss/model/note';
 import { noteKeyProblem, parseNoteKey } from '@penmoss/core/keys';
-import { copyText } from '@penmoss/editor';
+import { copyAppText } from '../clipboard';
 import type { Yjs14Replica } from '@penmoss/model/yjs14';
 import type { MetadataField } from '@penmoss/core/note-metadata';
 import { Icon } from '@penmoss/ui/icons';
@@ -531,7 +531,7 @@ export function InfoPanel({
                       data-event="note.info.key-copy"
                       title="Copy Key"
                       onClick={() => {
-                        void copyText(document, currentKey);
+                        void copyAppText(currentKey);
                         showToast({
                           text: `Copied ${currentKey}`,
                           tone: 'done',

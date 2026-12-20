@@ -1,4 +1,4 @@
-import { copyText } from '@penmoss/editor';
+import { copyAppText } from '../clipboard';
 import { Icon } from '@penmoss/ui/icons';
 import {
   useCallback,
@@ -348,7 +348,7 @@ function HistoryPanelBody({
 
   const copyVersion = () => {
     if (!shown) return;
-    void copyText(document, bodyOf(shown.markdown)).then((done) =>
+    void copyAppText(bodyOf(shown.markdown)).then((done) =>
       setStatus(done ? 'Copied the text of this version.' : 'Could not copy the text.'),
     );
   };
@@ -521,7 +521,7 @@ function HistoryPanelBody({
                 onRevert={() => void revertVersion(version).then(closeView)}
                 onCopy={copyVersion}
                 onCopySha={(commit) =>
-                  void copyText(document, commit).then((done) =>
+                  void copyAppText(commit).then((done) =>
                     setStatus(done ? 'Copied the commit SHA.' : 'Could not copy the commit SHA.'),
                   )
                 }

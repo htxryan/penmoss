@@ -226,27 +226,20 @@ export interface NativeClipboardPayload extends ClipboardPayload {
 
 export type NativeClipboardWriter = (payload: NativeClipboardPayload) => Promise<boolean>;
 
-let nativeWriter: NativeClipboardWriter | null = null;
-
-/**
- * Lets an app shell write the explicit copies itself (the Mac app's
- * clipboard bridge, T29): one write with HTML, plain text and markdown, which
- * a page's copy event cannot do. Null restores the browser's clipboard.
- */
-export function setNativeClipboard(writer: NativeClipboardWriter | null): void {
-  nativeWriter = writer;
-}
-
 /**
  * Puts plain text on the clipboard (a code block's Copy button): through the
- * app shell's clipboard when there is one (the Android app's, T40 P8, ED7,
+ * app shell's clipboard when provided (the Android app's, T40 P8, ED7,
  * where the WebView's `navigator.clipboard` is not to be relied on; the Mac
  * app's), otherwise the async Clipboard API. Resolves with whether it was written.
  */
-export async function copyText(doc: Document, text: string): Promise<boolean> {
-  if (nativeWriter) {
+export async function copyText(
+  doc: Document,
+  text: string,
+  nativeClipboard?: NativeClipboardWriter,
+): Promise<boolean> {
+  if (nativeClipboard) {
     try {
-      if (await nativeWriter({ text })) return true;
+      if (await nativeClipboard({ text })) return true;
     } catch {
       // The shell could not write it: the page's own clipboard below.
     }
@@ -294,9 +287,10 @@ export async function copyAs(
   format: 'markdown' | 'rich',
   note: NoteFields | null = null,
   whole = false,
+  nativeClipboard?: NativeClipboardWriter,
 ): Promise<boolean> {
   const slice = whole || view.state.selection.empty ? null : selectionSlice(view.state);
-  if (nativeWriter) return copyNative(nativeWriter, view, slice, format, note);
+  if (nativeClipboard) return copyNative(nativeClipboard, view, slice, format, note);
   const codec = readyCodec();
   const doc = view.dom.ownerDocument;
   if (codec || format === 'rich') {

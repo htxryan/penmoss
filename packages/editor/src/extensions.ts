@@ -51,6 +51,7 @@ import { BlockMath, InlineMath } from './extensions/math';
 import { PenmossTable, PenmossTableRow, TableShortcuts } from './extensions/table';
 import { memoryTableWidths, type TableWidths } from './extensions/table-widths';
 import { imageExtension, type ImageServices } from './extensions/image';
+import type { LightboxHooks } from './lightbox';
 import { DrawingExtension, type DrawingServices } from './extensions/drawing';
 import { LinkShortcut } from './extensions/link-shortcut';
 import { SlashMenuExtension } from './extensions/slash-menu';
@@ -215,8 +216,10 @@ export interface NoteExtensionsOptions {
   readonly foldState?: FoldState;
   /** Where this device keeps the note's table column widths (PEN-364); in memory by default. */
   readonly tableWidths?: TableWidths;
-  /** The note's frontmatter for whole-note copies, and a hook for "Copied" notices (T15). */
-  readonly clipboard?: Pick<ClipboardOptions, 'note' | 'onCopy'>;
+  /** The note's frontmatter for whole-note copies, "Copied" notices, and native clipboard (T15, T29). */
+  readonly clipboard?: Pick<ClipboardOptions, 'note' | 'onCopy' | 'nativeClipboard'>;
+  /** Host hooks while a picture lightbox is open (T51 review, A948). */
+  readonly lightbox?: LightboxHooks;
   /** The note registry for wikilinks (T16): titles, completion, creating and opening notes. */
   readonly links?: LinkServices;
   /** Storage for attached files (T13): PDFs and other files, their sizes and downloads. */
@@ -374,7 +377,11 @@ export function noteExtensions(options: NoteExtensionsOptions = {}): AnyExtensio
     alignNode(TrackedTaskItem.configure({ nested: true }), 'taskItem'),
     alignNode(
       withAttributes(
-        PenmossCodeBlock.configure({ bases: options.bases, plugins: options.plugins }),
+        PenmossCodeBlock.configure({
+          bases: options.bases,
+          plugins: options.plugins,
+          nativeClipboard: options.clipboard?.nativeClipboard,
+        }),
         codeMetaAttribute,
       ),
       'codeBlock',
@@ -382,7 +389,7 @@ export function noteExtensions(options: NoteExtensionsOptions = {}): AnyExtensio
     CodeHighlight,
     // Ahead of images: a paste or drop with any non-image file is handled here, all of it.
     alignNode(attachmentExtension(options.files), 'attachment'),
-    imageExtension(options.images, options.drawings),
+    imageExtension(options.images, options.drawings, options.lightbox),
     DrawingExtension.configure({ services: options.drawings }),
     alignNode(Callout.configure({ foldState }), 'callout'),
     Folding.configure({ foldState }),

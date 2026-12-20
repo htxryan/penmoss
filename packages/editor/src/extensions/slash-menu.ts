@@ -25,14 +25,10 @@ import {
   type Transaction,
 } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
-import {
-  Suggestion,
-  findSuggestionMatch,
-  type SuggestionProps,
-  type Trigger,
-} from '@tiptap/suggestion';
+import { Suggestion, type SuggestionProps } from '@tiptap/suggestion';
 import { isBindingTransaction } from '../collab/binding';
 import { availableBlockItems, filterBlockItems, type BlockItem } from './block-items';
+import { createTriggerQueryFinder, inCode } from './editor-utils';
 import type { FileServices } from './attachment';
 import type { ImageServices } from './image';
 import { SuggestionListbox } from './suggestion-listbox';
@@ -48,20 +44,12 @@ const MAX_QUERY = 32;
  * (`/math block`) but not start with one, hold two in a row, or run long:
  * then the slash was text, and the menu closes.
  */
-function findSlashQuery(trigger: Trigger) {
-  const match = findSuggestionMatch({ ...trigger, allowSpaces: true });
-  if (!match) return null;
-  const { query } = match;
-  if (/^\s|\s\s/.test(query) || query.length > MAX_QUERY) return null;
-  return match;
-}
-
-/** Whether the caret is in code: a code block, or inline code (stored or at the caret). */
-function inCode(state: EditorState): boolean {
-  const { $from } = state.selection;
-  if ($from.parent.type.spec.code) return true;
-  return (state.storedMarks ?? $from.marks()).some((mark) => mark.type.spec.code);
-}
+const findSlashQuery = createTriggerQueryFinder({
+  kind: 'char',
+  allowSpaces: true,
+  maxQuery: MAX_QUERY,
+  reject: /^\s|\s\s/,
+});
 
 /**
  * Whether the block menu may open at `pos` without a typed `/`: in a textblock that is not code,

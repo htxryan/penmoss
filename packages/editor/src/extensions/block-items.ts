@@ -9,6 +9,7 @@ import { NodeSelection, TextSelection, type Transaction } from '@tiptap/pm/state
 import { insertFiles, type FileServices } from './attachment';
 import { CALLOUT_TYPES } from './callout';
 import { codeBlockInListItem, inListItemLine } from './code-block';
+import { LIST_TYPES } from './editor-utils';
 import { IMAGE_TYPES, insertImageFiles, type ImageServices } from './image';
 import { blockTypesOf, drawingServicesOf, insertDrawing, type BlockType } from './drawing';
 import { canHaveSymbols, lineSymbolsOf, openSymbolPicker } from './line-symbols';
@@ -252,9 +253,7 @@ export const BLOCK_ITEMS: readonly BlockItem[] = [
     turnInto: true,
     isActive: (editor) =>
       editor.isActive('paragraph') &&
-      !['bulletList', 'orderedList', 'taskList', 'blockquote', 'callout'].some((name) =>
-        editor.isActive(name),
-      ),
+      ![...LIST_TYPES, 'blockquote', 'callout'].some((name) => editor.isActive(name)),
     insert: (context) => start(context).setParagraph().run(),
   },
   heading(1, ['title', 'big']),

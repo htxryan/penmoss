@@ -38,10 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -79,21 +76,8 @@ val FolderIcon: ImageVector by lazy {
     }.build()
 }
 
-/** A base's icon (PEN-27): the web's `base` line icon (packages/ui/src/icons/Icon.tsx), a small table. */
-val BaseIcon: ImageVector by lazy {
-    ImageVector.Builder("Base", 24.dp, 24.dp, 24f, 24f).apply {
-        addPath(
-            pathData = addPathNodes(
-                "M5.5 4.5h13a2 2 0 0 1 2 2v11a2 2 0 0 1 -2 2h-13a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2z" +
-                    "M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10",
-            ),
-            stroke = SolidColor(androidx.compose.ui.graphics.Color.Black),
-            strokeLineWidth = 1.5f,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round,
-        )
-    }.build()
-}
+/** A base's icon (PEN-27): `@penmoss/core/icon-paths`'s `base` line icon, a small table. */
+val BaseIcon: ImageVector by lazy { KindIcons.of("base") }
 
 /** A sequential key badge (e.g. `PEN-342`), styled from Material theme tokens. */
 @Composable

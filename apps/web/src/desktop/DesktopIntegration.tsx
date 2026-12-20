@@ -1,4 +1,4 @@
-import { openLightboxNow, setNativeClipboard } from '@penmoss/editor';
+import { openLightboxNow } from '@penmoss/editor';
 import { useEffect } from 'react';
 import { useCommand, useCommands, useCommandsAvailability, useCommandsVersion } from '../commands';
 import { hasTabs, useLocation } from '../router';
@@ -63,8 +63,10 @@ export function DesktopIntegration() {
     if (!bridge) return;
     const stop = bridge.menu.onCommand(({ id, accelerator }) => {
       const combo = commands.keysOf(id)[0];
-      if (accelerator && combo) commands.dispatchMenuShortcut(combo, document.activeElement);
-      else {
+      if (accelerator && combo) {
+        if (openLightboxNow()) return;
+        commands.dispatchMenuShortcut(combo, document.activeElement);
+      } else {
         // A menu chosen with the pointer is deliberate: the image lightbox, modal to the page,
         // gives way to it (T51 review, A948). A menu's keys wait while it is open.
         openLightboxNow()?.close();
@@ -84,12 +86,6 @@ export function DesktopIntegration() {
 
   // The windows behind the page take the theme's background (T28, A249).
   useEffect(() => bridge?.theme.set({ light, dark, mode }), [bridge, light, dark, mode]);
-
-  useEffect(() => {
-    if (!bridge) return;
-    setNativeClipboard((payload) => bridge.clipboard.write(payload));
-    return () => setNativeClipboard(null);
-  }, [bridge]);
 
   // The menu bar icon's Quick Access notes (T51, A945): sent from the main window only.
   return <QuickAccessMenuBar />;

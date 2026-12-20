@@ -8,8 +8,8 @@ import {
   MAX_ZOOM,
   openLightbox,
   openLightboxNow,
-  setLightboxHooks,
   ZOOM_STEP,
+  type LightboxHooks,
 } from '../src/lightbox';
 
 // The image lightbox (T51 item 20, A948).
@@ -238,23 +238,18 @@ describe('openLightbox', () => {
   it('tells the host while it is open, so the app’s shortcuts wait (T51 review)', () => {
     const undo = vi.fn();
     const onOpen = vi.fn(() => undo);
-    const off = setLightboxHooks({ onOpen });
-    try {
-      const box = openLightbox({ images: pictures, index: 0 });
-      expect(onOpen).toHaveBeenCalledWith(box);
-      expect(undo).not.toHaveBeenCalled();
-      box.close();
-      expect(undo).toHaveBeenCalledTimes(1);
-      box.close();
-      expect(undo).toHaveBeenCalledTimes(1);
-      // Opening another closes the first: its undo runs before the second's open.
-      openLightbox({ images: pictures, index: 0 });
-      openLightbox({ images: pictures, index: 1 });
-      expect(onOpen).toHaveBeenCalledTimes(3);
-      expect(undo).toHaveBeenCalledTimes(2);
-    } finally {
-      off();
-    }
+    const box = openLightbox({ images: pictures, index: 0, onOpen });
+    expect(onOpen).toHaveBeenCalledWith(box);
+    expect(undo).not.toHaveBeenCalled();
+    box.close();
+    expect(undo).toHaveBeenCalledTimes(1);
+    box.close();
+    expect(undo).toHaveBeenCalledTimes(1);
+    // Opening another closes the first: its undo runs before the second's open.
+    openLightbox({ images: pictures, index: 0, onOpen });
+    openLightbox({ images: pictures, index: 1, onOpen });
+    expect(onOpen).toHaveBeenCalledTimes(3);
+    expect(undo).toHaveBeenCalledTimes(2);
   });
 
   it('removes its listeners from the page when it closes', () => {
@@ -307,12 +302,12 @@ describe('an image in a note', () => {
     resolve: (src) => Promise.resolve(`blob:local/${src}`),
   };
 
-  async function note(editable = true) {
+  async function note(editable = true, lightbox?: LightboxHooks) {
     const element = document.createElement('div');
     document.body.append(element);
     const collab = createCollabEditor({
       element,
-      extensions: noteExtensions({ images }),
+      extensions: noteExtensions({ images, ...(lightbox ? { lightbox } : {}) }),
       replica: createYjs14Replica(),
     });
     editors.push(collab);
@@ -467,5 +462,16 @@ describe('an image in a note', () => {
     const img = collab.editor.view.dom.querySelector('img')!;
     img.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
     expect(openLightboxNow()).toBeNull();
+  });
+
+  it('passes lightbox hooks from noteExtensions when opening a note picture', async () => {
+    const undo = vi.fn();
+    const onOpen = vi.fn(() => undo);
+    const { imgs } = await note(true, { onOpen });
+    imgs[0]!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+    const box = openLightboxNow()!;
+    expect(onOpen).toHaveBeenCalledWith(box);
+    box.close();
+    expect(undo).toHaveBeenCalledTimes(1);
   });
 });

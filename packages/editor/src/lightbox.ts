@@ -7,7 +7,7 @@
  * the Mac app and Android's editor page share it; its look is the web's CSS
  * (`.pm-lightbox` in packages/ui/src/app/notes/note.css).
  */
-import { lineIcon } from './icons';
+import { lineIcon, type EditorIconName } from './icons';
 
 export interface LightboxImage {
   /** A URL the `<img>` can show (the node view's resolved one). */
@@ -29,6 +29,8 @@ export interface LightboxOptions {
   readonly doc?: Document;
   /** After it closed (focus is already back where it was). */
   readonly onClose?: () => void;
+  /** Runs when opened; its return, if any, runs when that lightbox closes (T51 review, A948). */
+  readonly onOpen?: LightboxHooks['onOpen'];
 }
 
 export interface Lightbox {
@@ -54,17 +56,6 @@ export const ZOOM_STEP = 1.5;
 const DOUBLE_TAP_MS = 320;
 const DOUBLE_TAP_SLOP = 24;
 
-const ICONS = {
-  zoomIn: 'M10.5 4.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12ZM15 15l5 5M10.5 8v5M8 10.5h5',
-  zoomOut: 'M10.5 4.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12ZM15 15l5 5M8 10.5h5',
-  reset: 'M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4',
-  fullScreen: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
-  exitFullScreen: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',
-  close: 'M6 6l12 12M18 6 6 18',
-  prev: 'M15 5l-7 7 7 7',
-  next: 'M9 5l7 7-7 7',
-} as const;
-
 const clamp = (k: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, k));
 
 /** The open lightbox, if any: opening another closes it. */
@@ -77,16 +68,6 @@ let current: Lightbox | null = null;
  */
 export interface LightboxHooks {
   readonly onOpen?: (lightbox: Lightbox) => (() => void) | void;
-}
-
-let hooks: LightboxHooks = {};
-
-/** Sets the host's hooks; returns their removal (which keeps hooks set since). */
-export function setLightboxHooks(next: LightboxHooks): () => void {
-  hooks = next;
-  return () => {
-    if (hooks === next) hooks = {};
-  };
 }
 
 /**
@@ -162,12 +143,12 @@ export function openLightbox(options: LightboxOptions): Lightbox {
     element.className = className;
     return element;
   };
-  const button = (label: string, path: string, className: string, act: () => void) => {
+  const button = (label: string, icon: EditorIconName, className: string, act: () => void) => {
     const element = make('button', `pm-lightbox-btn ${className}`);
     element.type = 'button';
     element.setAttribute('aria-label', label);
     element.dataset['tip'] = label;
-    element.append(lineIcon(doc, path));
+    element.append(lineIcon(doc, icon));
     element.addEventListener('click', (event) => {
       event.stopPropagation();
       act();
@@ -188,21 +169,21 @@ export function openLightbox(options: LightboxOptions): Lightbox {
   bar.setAttribute('aria-label', 'Image');
   const count = make('span', 'pm-lightbox-count');
   count.setAttribute('aria-live', 'polite');
-  const zoomOut = button('Zoom Out', ICONS.zoomOut, 'pm-lightbox-zoom-out', () =>
+  const zoomOut = button('Zoom Out', 'zoomOut', 'pm-lightbox-zoom-out', () =>
     zoomBy(1 / ZOOM_STEP),
   );
   const level = make('span', 'pm-lightbox-level');
   level.dataset['testid'] = 'lightbox-zoom';
-  const zoomIn = button('Zoom In', ICONS.zoomIn, 'pm-lightbox-zoom-in', () => zoomBy(ZOOM_STEP));
-  const resetButton = button('Reset', ICONS.reset, 'pm-lightbox-reset', () => reset());
-  const fullScreen = button('Full Screen', ICONS.fullScreen, 'pm-lightbox-full', () => {
+  const zoomIn = button('Zoom In', 'zoomIn', 'pm-lightbox-zoom-in', () => zoomBy(ZOOM_STEP));
+  const resetButton = button('Reset', 'lightboxReset', 'pm-lightbox-reset', () => reset());
+  const fullScreen = button('Full Screen', 'fullScreen', 'pm-lightbox-full', () => {
     void toggleFullScreen();
   });
   // Only where the platform has a full screen to give (not an iPhone's Safari, not every WebView).
   const canFullScreen =
     doc.fullscreenEnabled === true && typeof root.requestFullscreen === 'function';
   fullScreen.hidden = !canFullScreen;
-  const closeButton = button('Close', ICONS.close, 'pm-lightbox-close', () => close());
+  const closeButton = button('Close', 'lightboxClose', 'pm-lightbox-close', () => close());
   zoomOut.dataset['event'] = 'editor.lightbox.zoom-out';
   zoomIn.dataset['event'] = 'editor.lightbox.zoom-in';
   resetButton.dataset['event'] = 'editor.lightbox.reset';
@@ -214,8 +195,8 @@ export function openLightbox(options: LightboxOptions): Lightbox {
   const img = make('img', 'pm-lightbox-img');
   img.draggable = false;
   stage.append(img);
-  const prev = button('Previous Image', ICONS.prev, 'pm-lightbox-prev', () => step(-1));
-  const next = button('Next Image', ICONS.next, 'pm-lightbox-next', () => step(1));
+  const prev = button('Previous Image', 'lightboxPrev', 'pm-lightbox-prev', () => step(-1));
+  const next = button('Next Image', 'lightboxNext', 'pm-lightbox-next', () => step(1));
   const several = images.length > 1;
   prev.hidden = !several;
   next.hidden = !several;
@@ -313,7 +294,7 @@ export function openLightbox(options: LightboxOptions): Lightbox {
   }
   const onFullScreenChange = () => {
     const full = doc.fullscreenElement === root;
-    fullScreen.replaceChildren(lineIcon(doc, full ? ICONS.exitFullScreen : ICONS.fullScreen));
+    fullScreen.replaceChildren(lineIcon(doc, full ? 'exitFullScreen' : 'fullScreen'));
     const label = full ? 'Exit Full Screen' : 'Full Screen';
     fullScreen.setAttribute('aria-label', label);
     fullScreen.dataset['tip'] = label;
@@ -559,7 +540,7 @@ export function openLightbox(options: LightboxOptions): Lightbox {
   show();
   doc.body.append(root);
   root.focus({ preventScroll: true });
-  const undo = hooks.onOpen?.(lightbox);
+  const undo = options.onOpen?.(lightbox);
   if (open) afterClose = undo ?? undefined;
   else undo?.();
   return lightbox;

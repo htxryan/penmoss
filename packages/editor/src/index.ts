@@ -5,7 +5,7 @@ export type { ImageServices } from './extensions/image';
 // PEN-28, PEN-296 T10: plugin blocks (a drawing), a picture linked to its source.
 export { type DrawingFiles, type DrawingServices } from './extensions/drawing';
 // T51 (A948): the image lightbox, opened from an image's tools or a double click.
-export { openLightbox, openLightboxNow, setLightboxHooks } from './lightbox';
+export { openLightbox, openLightboxNow } from './lightbox';
 export { type FoldState } from './extensions/callout';
 // PEN-362: the note's footnotes, for the Footnotes panel.
 export { footnoteIndexOf, goToFootnoteAt } from './extensions/footnotes';
@@ -16,7 +16,6 @@ export { storedTableWidths } from './extensions/table-widths';
 // PEN-360: Find and Replace in the note, over the editor or the Markdown source.
 export { editorFindTarget, sourceFindTarget, type FindTarget } from './find-target';
 export { LINK_REFUSED, normaliseHref } from './extensions/bubble-toolbar';
-export { copyText } from './clipboard/copy';
 export { hasPendingUpdates, latestUndoStep, selectedTopLevelBlock } from './extensions/block-move';
 export {
   availableBlockItems,
@@ -26,7 +25,7 @@ export {
   turnInto,
   type BlockItem,
 } from './extensions/block-items';
-export { pastePlainText, setNativeClipboard, type NativeClipboardPayload } from './clipboard';
+export { pastePlainText, type NativeClipboardPayload } from './clipboard';
 export {
   // PEN-369: the app's hover preview opens links as the note's own do.
   openWhere,

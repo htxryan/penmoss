@@ -20,7 +20,7 @@ describe('Icon (T36)', () => {
   it('has a gear and a chat bubble', () => {
     expect(ICON_NAMES).toContain('gear');
     expect(ICON_NAMES).toContain('comment');
-    expect(renderToStaticMarkup(<Icon name="gear" />)).toContain('<circle cx="12" cy="12"');
+    expect(renderToStaticMarkup(<Icon name="gear" />).match(/<path /g)).toHaveLength(2);
   });
 
   // PEN-137 (N15): Settings → Privacy's shield, with its tick.

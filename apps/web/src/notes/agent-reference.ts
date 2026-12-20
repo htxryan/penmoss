@@ -8,7 +8,7 @@
  * copied, so the agent's server finds the note as it is here, not an older copy.
  */
 import { agentReference, type AgentReferenceInput } from '@penmoss/core/agent-reference';
-import { copyText } from '@penmoss/editor';
+import { copyAppText } from '../clipboard';
 import type { WorkspaceSnapshot } from '@penmoss/model/workspace';
 import { useCallback } from 'react';
 import { useSource } from '../sources';
@@ -56,8 +56,7 @@ export function useCopyAgentReference(): (id: string) => Promise<boolean> {
       const updatedAt = listed?.updatedAt ?? null;
       // Pushed now, so the agent's copy can pull what is shown here (PEN-279).
       source?.syncNow();
-      return copyText(
-        document,
+      return copyAppText(
         agentReference(
           agentReferenceInput(
             snapshot,

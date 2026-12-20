@@ -10,12 +10,12 @@
 import { Extension } from '@tiptap/core';
 import type { ImageServices } from '../extensions/image';
 import { CLIPBOARD_COMMANDS, defaultKeys } from './commands';
-import { copyAs } from './copy';
+import { copyAs, type NativeClipboardWriter } from './copy';
 import { loadCodec, type NoteFields } from './markdown';
 import { clipboardPlugin } from './paste';
 
 export { CLIPBOARD_COMMANDS } from './commands';
-export { setNativeClipboard, type NativeClipboardPayload } from './copy';
+export { type NativeClipboardPayload, type NativeClipboardWriter } from './copy';
 export { pastePlainText } from './paste';
 export interface ClipboardOptions {
   /** Where pictures inside pasted HTML are stored (T10). */
@@ -24,6 +24,8 @@ export interface ClipboardOptions {
   readonly note?: () => NoteFields | null;
   /** Told after an explicit copy (for a "Copied" notice); `ok` is false when the clipboard refused. */
   readonly onCopy?: (format: 'markdown' | 'rich', ok: boolean) => void;
+  /** App shell clipboard writer (Mac / Android, T29) for explicit copies & code-block Copy. */
+  readonly nativeClipboard?: NativeClipboardWriter | undefined;
 }
 
 declare module '@tiptap/core' {
@@ -52,7 +54,9 @@ export const Clipboard = Extension.create<ClipboardOptions>({
     const run = (format: 'markdown' | 'rich', whole: boolean) => {
       const { view } = this.editor;
       const note = whole || view.state.selection.empty ? (this.options.note?.() ?? null) : null;
-      void copyAs(view, format, note, whole).then((ok) => this.options.onCopy?.(format, ok));
+      void copyAs(view, format, note, whole, this.options.nativeClipboard).then((ok) =>
+        this.options.onCopy?.(format, ok),
+      );
     };
     return {
       copyAsMarkdown:

@@ -333,18 +333,24 @@ describe('the formula field with peers', () => {
   });
 
   it('lets a peer delete a formula whose field is open but unchanged', async () => {
-    const [a, b] = pair('Area $x$ here.\n');
-    openField(a);
-    const pos = formulaPos(b);
-    b.editor.view.dispatch(b.editor.state.tr.delete(pos, pos + 1));
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(markdownOf(a)).toBe('Area  here.\n');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const [a, b] = pair('Area $x$ here.\n');
+      openField(a);
+      const pos = formulaPos(b);
+      b.editor.view.dispatch(b.editor.state.tr.delete(pos, pos + 1));
+      await vi.advanceTimersByTimeAsync(20);
+      expect(markdownOf(a)).toBe('Area  here.\n');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
 describe('diagrams off screen', () => {
   it('draws a diagram only once it is near the viewport', async () => {
     reportVisibleAtOnce(false);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       const collab = withDiagrams([
         codeBlock('graph TD\n  A -->', 'mermaid'),
@@ -353,13 +359,15 @@ describe('diagrams off screen', () => {
       ]);
       const [first, second] =
         collab.editor.view.dom.querySelectorAll<HTMLElement>('.pm-code-block');
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await vi.advanceTimersByTimeAsync(50);
       expect(first!.dataset['diagram']).toBe('pending');
       expect(second!.dataset['diagram']).toBe('pending');
+      vi.useRealTimers();
       showAll();
       await vi.waitFor(() => expect(first!.dataset['diagram']).toBe('error'), { timeout: 10_000 });
       await vi.waitFor(() => expect(second!.dataset['diagram']).toBe('error'), { timeout: 10_000 });
     } finally {
+      vi.useRealTimers();
       reportVisibleAtOnce(true);
     }
   });

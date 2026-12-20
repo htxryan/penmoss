@@ -15,6 +15,7 @@
     "./attachments": "./src/attachments.ts",
     "./base64": "./src/base64.ts",
     "./fuzzy": "./src/fuzzy.ts",
+    "./icon-paths": "./src/ui-data/icon-paths.ts",
     "./item-icons": "./src/ui-data/item-icons.ts",
     "./plugin-features": "./src/settings/plugin-features.ts",
     "./github-rest": "./src/github/github-rest.ts",
