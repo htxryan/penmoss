@@ -25,6 +25,7 @@ internal object SearchActionsCore {
         SearchAction("app.capture", "Quick Capture…"),
         SearchAction("app.trash", "Trash"),
         SearchAction("app.tags", "Tags"),
+        SearchAction("app.properties", "Properties"),
         SearchAction("journal.today", "Today's Note"),
         SearchAction("journal.thisWeek", "This Week's Note"),
         SearchAction("journal.calendar", "Show the Calendar"),

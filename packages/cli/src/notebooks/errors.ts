@@ -66,7 +66,7 @@ export function cliError(error: unknown, name: string, adding = false): unknown 
     const hints =
       error.code === 'branch_gone'
         ? [
-            `If the branch was renamed, add the notebook again with --branch <the new name> (remove this one first: penmoss notebook remove ${name}).`,
+            `If the branch was renamed, add the notebook again with --branch <the new name> (remove this one first: penmoss notebook rm ${name}).`,
           ]
         : [];
     return new CliError(exit, error.message, error.code, undefined, hints);

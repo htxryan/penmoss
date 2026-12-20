@@ -391,7 +391,9 @@ private fun NewViewSheet(state: BaseScreenState, reply: BaseScreenReply, onDismi
                     .typedLength("baseNewView", "name", name),
             )
             SheetLabel("Layout")
-            Segments(LAYOUTS, layout, "base.view.new-layout", "baseNewViewLayout") { layout = it }
+            // Penmoss's layouts, then each a plugin that's on adds (PEN-376): Map, ….
+            val plugged = state.layouts.values.filter { it.on }.map { it.layout.type to it.layout.name }
+            Segments(LAYOUTS + plugged, layout, "base.view.new-layout", "baseNewViewLayout") { layout = it }
             if (problem != null && name.isNotEmpty()) SheetHelp(problem)
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = trackedClick("base.view.new-cancel", onDismiss)) { Text("Cancel") }

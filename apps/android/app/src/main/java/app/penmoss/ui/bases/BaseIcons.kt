@@ -59,15 +59,27 @@ internal val SlidersIcon: ImageVector by lazy { lineIcon("Options", "M4 7h10M18 
 /** More: three dots across, apart from the base's ⋮ (Base Actions) in the bar above. */
 internal val MoreIcon: ImageVector by lazy { lineIcon("More", rect(4.5f, 11.25f, 1.5f, 1.5f, 0.75f) + rect(11.25f, 11.25f, 1.5f, 1.5f, 0.75f) + rect(18f, 11.25f, 1.5f, 1.5f, 0.75f)) }
 
-/** A layout's icon by the `type` its view writes: a Table's is the base's own. */
+/** A List (PEN-376): three lines with a dot before each. */
+internal val ListIcon: ImageVector by lazy {
+    lineIcon("List", "M9.5 6.5H20M9.5 12H20M9.5 17.5H20" + rect(3.9f, 5.4f, 2.2f, 2.2f, 1.1f) + rect(3.9f, 10.9f, 2.2f, 2.2f, 1.1f) + rect(3.9f, 16.4f, 2.2f, 2.2f, 1.1f))
+}
+
+/** A plugin's layout (PEN-376), such as a Map: the plugin icon, as the Mac's. */
+internal val PluginLayoutIcon: ImageVector by lazy {
+    lineIcon("Plugin", "M5 8h3.25a2 2 0 1 1 3.5 0H15v3.25a2 2 0 1 1 0 3.5V19.5H5V15a2 2 0 1 0 0-3.5z")
+}
+
+/** A layout's icon by the `type` its view writes: a Table's is the base's own; a plugin's, the plugin icon. */
 internal fun layoutIcon(type: String): ImageVector = when (type) {
+    "table" -> BaseIcon
     "kanban" -> BoardIcon
     "cards" -> CardsIcon
-    else -> BaseIcon
+    "list" -> ListIcon
+    else -> PluginLayoutIcon
 }
 
 /** The layouts Penmoss shows, as New View offers them: the file's `type` and its name. */
-internal val LAYOUTS = listOf("table" to "Table", "kanban" to "Board", "cards" to "Cards")
+internal val LAYOUTS = listOf("table" to "Table", "kanban" to "Board", "cards" to "Cards", "list" to "List")
 
-/** Whether Penmoss shows this layout (Obsidian's List and Map are kept, not shown). */
+/** Whether Penmoss shows this layout itself (a plugin's is drawn by its plugin). */
 internal fun isShownLayout(type: String): Boolean = LAYOUTS.any { it.first == type }

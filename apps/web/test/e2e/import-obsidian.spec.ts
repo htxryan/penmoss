@@ -41,7 +41,9 @@ test('import obsidian vault: found, imported, left out listed, shown, and only n
   notebook,
 }) => {
   test.setTimeout(120_000);
-  const errors = collectErrors(page);
+  // Plot is a map: its tiles stay offline here.
+  await page.route('https://tiles.openfreemap.org/**', (route) => route.abort());
+  const errors = collectErrors(page, /tiles\.openfreemap\.org|net::ERR_FAILED|WebGL/);
   const { remote } = seeded(notebook);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
@@ -62,7 +64,7 @@ test('import obsidian vault: found, imported, left out listed, shown, and only n
   );
   await expect(dialog).toContainText('1 link points at notes that weren’t in the vault');
   await expect(dialog.getByTestId('import-obsidian-bases')).toHaveText(
-    'BasesSeeds: Seeds, Seeds 2; Plot kept, not shown in Penmoss',
+    'BasesSeeds: Seeds, Seeds 2, Plot',
   );
   const leftOut = dialog.getByTestId('import-obsidian-left-out');
   await leftOut.getByText(/^Left Out \(\d+\)$/).click();
@@ -94,14 +96,14 @@ test('import obsidian vault: found, imported, left out listed, shown, and only n
 
   const homeId = await page.evaluate(() => location.pathname.split('/').pop() ?? '');
 
-  // The base: its folder filter now the notebook's, so it finds the book; Plot kept, Not Shown.
+  // The base: its folder filter now the notebook's, so it finds the book; Plot drawn by Maps.
   await tree.getByRole('treeitem', { name: 'Seeds', exact: true }).click();
-  await expect(page.getByTestId('base-view-tab')).toHaveText(['Seeds', 'Seeds 2', 'PlotNot Shown']);
+  await expect(page.getByTestId('base-view-tab')).toHaveText(['Seeds', 'Seeds 2', 'Plot']);
   await expect(page.getByTestId('base-row')).toHaveCount(1);
   await expect(page.getByTestId('base-row').first()).toContainText('The Overstory');
   await holdForProof(page, 1500);
   await page.getByTestId('base-view-tab').nth(2).click();
-  await expect(page.getByTestId('base-not-shown')).toBeVisible();
+  await expect(page.getByTestId('base-layout-frame')).toBeVisible();
 
   // In git: the vault's folder, its notes, and the files they show.
   await syncNow(page);

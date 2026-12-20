@@ -23,6 +23,7 @@ import {
   type CopyFormat,
   type CopyScope,
   DAY_PATTERN,
+  type BaseDirectoryEntry,
   type DirectoryEntry,
   FILE_PATH,
   type FileEntry,
@@ -55,6 +56,9 @@ const ATTACHMENT_PATH = /^attachments\/[0-9a-f]{64}\.(png|jpg|gif|webp|avif)$/;
  * with the shared rules. Checked against apps/android/contract/tags-v1.json.
  */
 export const MAX_TAG_CHARS = 1000;
+
+/** What a base embed can be (core's `BaseEmbed`). */
+const BASE_EMBED_KINDS: ReadonlySet<string> = new Set(['missing', 'invalid', 'no-view', 'ok']);
 /** The longest description the app may send (core's `DESCRIPTION_MAX_CHARS`). */
 const MAX_DESCRIPTION_CHARS = 600;
 
@@ -147,6 +151,19 @@ function directory(value: unknown): DirectoryEntry[] | null {
   return out;
 }
 
+function baseDirectory(value: unknown): BaseDirectoryEntry[] | null {
+  if (!Array.isArray(value)) return null;
+  const out: BaseDirectoryEntry[] = [];
+  for (const entry of value as unknown[]) {
+    if (!isRecord(entry)) return null;
+    const { id, title, path } = entry;
+    if (!isString(id) || !NOTE_ID.test(id) || !isString(title)) return null;
+    if (path !== undefined && !isString(path)) return null;
+    out.push({ id, title, ...(path ? { path } : {}) });
+  }
+  return out;
+}
+
 /**
  * Reads a message from the app; null for anything malformed or from another
  * protocol version (the page ignores it and reports an error).
@@ -209,7 +226,10 @@ export function parseToEditor(raw: string): ToEditor | null {
     }
     case 'directory': {
       const notes = directory(value['notes']);
-      return notes ? { v: 1, type: 'directory', notes } : null;
+      if (!notes) return null;
+      if (value['bases'] === undefined) return { v: 1, type: 'directory', notes };
+      const bases = baseDirectory(value['bases']);
+      return bases ? { v: 1, type: 'directory', notes, bases } : null;
     }
     case 'createPeriodic': {
       const { kind, day, at, timeZone, template } = value;
@@ -453,6 +473,20 @@ export function parseToEditor(raw: string): ToEditor | null {
     }
     case 'noteChanged':
       return { v: 1, type: 'noteChanged', noteId };
+    case 'baseEmbed': {
+      const { request, embed } = value;
+      if (typeof request !== 'number' || !Number.isSafeInteger(request) || request < 0) return null;
+      if (!isRecord(embed) || !BASE_EMBED_KINDS.has(String(embed['kind']))) return null;
+      return { v: 1, type: 'baseEmbed', noteId, request, embed };
+    }
+    case 'basesChanged':
+      return { v: 1, type: 'basesChanged', noteId };
+    case 'baseLayoutFailed': {
+      const { id, why } = value;
+      if (typeof id !== 'number' || !Number.isSafeInteger(id) || id < 0) return null;
+      if (!isString(why) || why.length > MAX_HEADING_CHARS) return null;
+      return { v: 1, type: 'baseLayoutFailed', noteId, id, why };
+    }
     case 'showHeading': {
       const heading = value['heading'];
       if (!isString(heading) || !heading.trim() || heading.length > MAX_HEADING_CHARS) return null;

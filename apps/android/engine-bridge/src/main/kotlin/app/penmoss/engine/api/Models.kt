@@ -383,6 +383,47 @@ data class SchemaProperty(val name: String, val type: String, val options: List<
 @Serializable
 data class PropertySchemaList(val properties: List<SchemaProperty> = emptyList())
 
+/** One row of the Properties screen (PEN-377): a property, its type, its notes and options. */
+@Serializable
+data class PropertyRow(
+    val name: String,
+    val type: String = "text",
+    val notes: Int = 0,
+    val options: List<PropertyOption> = emptyList(),
+)
+
+@Serializable
+data class PropertyRowList(val properties: List<PropertyRow> = emptyList())
+
+/**
+ * Rename…'s answer (PEN-377): the notes and bases changed, the notes that already had a different
+ * value under the new name and kept it (B4), and the undo id for the snackbar's Undo (B3).
+ */
+@Serializable
+data class PropertyRenamed(
+    val from: String,
+    val to: String,
+    val notes: List<String> = emptyList(),
+    val bases: List<String> = emptyList(),
+    val kept: List<String> = emptyList(),
+    val undo: String = "",
+)
+
+/** A note that has a property, on the Properties screen's Notes With list (PEN-377). */
+@Serializable
+data class PropertyNote(val id: String, val title: String = "")
+
+@Serializable
+data class PropertyNoteList(val notes: List<PropertyNote> = emptyList())
+
+/** Delete…'s answer (PEN-377): the notes it changed. */
+@Serializable
+data class PropertyDeleted(val name: String, val notes: List<String> = emptyList(), val undo: String = "")
+
+/** A rename's or delete's Undo (B3): the notes and bases put back. */
+@Serializable
+data class PropertyUndone(val notes: List<String> = emptyList(), val bases: List<String> = emptyList())
+
 /** The engine page's `setPropertySchema` answer: the type and options now, and the notes changed. */
 @Serializable
 data class PropertySchemaSet(
@@ -441,6 +482,22 @@ data class PluginSummary(
     /** Turn On…'s rows (PEN-331): what it adds, and what it may reach. */
     val addRows: List<TurnOnRow> = emptyList(),
     val askRows: List<TurnOnRow> = emptyList(),
+    /** Its layouts for bases (PEN-376), such as Maps' Map: drawn by its frame on the base's screen. */
+    val layouts: List<PluginLayoutSummary> = emptyList(),
+)
+
+/**
+ * A plugin's layout for bases (PEN-376): the `type` a view names, its name and icon, and its
+ * options (View Settings' rows: `key`, `label`, `type` and each type's own fields), as its manifest
+ * gives them; the engine page reads the options' properties for its frame.
+ */
+@Serializable
+data class PluginLayoutSummary(
+    val type: String,
+    val name: String,
+    val icon: String = "",
+    val entry: String = "",
+    val options: List<JsonObject> = emptyList(),
 )
 
 /** One row of Turn On… (PEN-331): an icon's name, what it is, and where it shows or what it reaches. */

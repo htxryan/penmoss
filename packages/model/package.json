@@ -12,6 +12,8 @@
     "./workspace": "./src/workspace.ts",
     "./records": "./src/records.ts",
     "./tags": "./src/tags.ts",
+    "./code-blocks": "./src/code-blocks.ts",
+    "./property-bases": "./src/property-bases.ts",
     "./properties": "./src/properties.ts",
     "./base": "./src/base.ts",
     "./item": "./src/item.ts",

@@ -214,6 +214,13 @@ const PATHS = {
       <circle cx="10" cy="17" r="2" />
     </>
   ),
+  // The Properties page (PEN-377): Lucide's archive, as Obsidian's All Properties.
+  properties: (
+    <>
+      <rect width="20" height="5" x="2" y="3" rx="1" />
+      <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4" />
+    </>
+  ),
   list: (
     <>
       <path d="M9.5 6.5H20M9.5 12H20M9.5 17.5H20" />

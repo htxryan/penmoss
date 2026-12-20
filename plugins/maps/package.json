@@ -1,0 +1,25 @@
+{
+  "name": "@penmoss/plugin-maps",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Map views for bases (PEN-376): each note with coordinates as a pin, drawn with MapLibre over OpenFreeMap's tiles",
+  "exports": {
+    "./manifest": "./penmoss-plugin.json"
+  },
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "maplibre-gl": "6.20.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "happy-dom": "21.0.4",
+    "vite": "8.3.5",
+    "vitest": "5.0.5"
+  }
+}

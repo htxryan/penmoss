@@ -9,7 +9,7 @@ import {
   type BaseView,
   type FilterGroup,
   type JsonValue,
-  LAYOUTS,
+  isLayoutType,
   cleanView,
   duplicateView,
   filterOfTree,
@@ -121,8 +121,11 @@ export function applyBaseChange(
       case 'addView': {
         const problem = viewNameProblem(base.views, change.name);
         if (problem) throw new BaseChangeError('invalid_change', problem);
-        if (!LAYOUTS.some((layout) => layout.type === change.layout)) {
-          throw new BaseChangeError('invalid_change', 'A view is a Table, a Board or Cards.');
+        if (!isLayoutType(change.layout)) {
+          throw new BaseChangeError(
+            'invalid_change',
+            'A view is a Table, a Board, Cards, a List or a plugin’s layout, such as map.',
+          );
         }
         const view = newView(base, change.name, change.layout, schema);
         setView(doc, view);

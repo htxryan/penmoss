@@ -12,6 +12,9 @@ import app.penmoss.NotebookGraph
 import app.penmoss.engine.api.BaseChanges
 import app.penmoss.engine.api.BaseScreenReply
 import app.penmoss.engine.api.BaseViewSpec
+import app.penmoss.engine.api.PluginLayoutSummary
+import app.penmoss.engine.api.PluginSummary
+import app.penmoss.ui.plugins.PluginsModel
 import app.penmoss.ui.common.Said
 import app.penmoss.ui.common.SnackbarTone
 import kotlinx.coroutines.CoroutineScope
@@ -52,6 +55,16 @@ internal class BaseScreenState(
     var shown by mutableStateOf<String?>(null)
         private set
 
+    /** Plugins' layouts by `type` (PEN-376): a Map is drawn by the plugin that adds it. */
+    var layouts by mutableStateOf<Map<String, PluginLayoutChoice>>(emptyMap())
+        private set
+
+    /** A plugin layout's rows for the view shown (core's `LayoutState`), when one shows. */
+    var layoutState by mutableStateOf<JsonObject?>(null)
+        private set
+
+    private var layoutsRead = false
+
     /** How many rows are asked for (a Table and Cards load more as they scroll). */
     private var limit = BASE_PAGE
     private val asking = Mutex()
@@ -71,8 +84,45 @@ internal class BaseScreenState(
             reply = next
             problem = null
             if (shown == null || next.view.id != shown) shown = next.view.id
+            loadLayout(next.shownView)
         } catch (error: Exception) {
             if (reply == null) problem = error.message ?: "The notebook didn’t answer."
+        }
+    }
+
+    /** A plugin's layout: which plugin draws it, and the rows its frame is given. */
+    private suspend fun loadLayout(view: BaseViewSpec?) {
+        if (view == null || isShownLayout(view.type)) {
+            layoutState = null
+            if (!layoutsRead) readLayouts()
+            return
+        }
+        readLayouts()
+        val choice = layouts[view.type]
+        layoutState = if (choice?.on == true) {
+            runCatching { graph.api.baseLayout(baseId, view.id, choice.layout.options) }.getOrNull()
+        } else {
+            null
+        }
+    }
+
+    private suspend fun readLayouts() {
+        runCatching { PluginsModel(graph).summary() }.onSuccess {
+            layouts = pluginLayouts(it.plugins)
+            layoutsRead = true
+        }
+    }
+
+    /** Writes a plugin frame's own keys of the view (PEN-376); a null value clears one. */
+    fun setLayoutSettings(viewId: String, settings: JsonObject) {
+        scope.launch {
+            try {
+                for ((key, value) in settings) graph.api.changeBase(baseId, BaseChanges.setSetting(viewId, key, value))
+                load()
+                graph.sync.requestSync()
+            } catch (error: Exception) {
+                say(Said(failed(error), SnackbarTone.Error))
+            }
         }
     }
 
@@ -167,6 +217,18 @@ internal class BaseScreenState(
     fun rename(title: String) = change(BaseChanges.renameBase(title))
 
     private fun failed(error: Exception): String = error.message?.let { if (it.endsWith(".")) it else "$it." } ?: "That didn’t work. Try again."
+}
+
+/** A plugin's layout for bases, and whether the plugin is on here. */
+internal data class PluginLayoutChoice(val plugin: PluginSummary, val layout: PluginLayoutSummary, val on: Boolean)
+
+/** Each layout type to the plugin that draws it: one that's on wins a type, as the Mac's registry. */
+internal fun pluginLayouts(plugins: List<PluginSummary>): Map<String, PluginLayoutChoice> {
+    val out = LinkedHashMap<String, PluginLayoutChoice>()
+    for (plugin in plugins.sortedBy { if (it.status == "on") 0 else 1 }) {
+        for (layout in plugin.layouts) out.putIfAbsent(layout.type, PluginLayoutChoice(plugin, layout, plugin.status == "on"))
+    }
+    return out
 }
 
 /** The screen's state, asked again whenever a note, the tree or the base itself changes. */

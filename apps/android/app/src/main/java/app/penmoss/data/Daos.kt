@@ -380,6 +380,10 @@ interface NoteDao {
     /** The phone's notes for wikilinks (A303), newest first; bases are no link's target (PEN-27). */
     @Query("SELECT id, title, folderId, noteKey FROM notes WHERE deleted = 0 AND gone = 0 AND kind != 'base' ORDER BY updatedAt DESC, id")
     fun observeDirectory(): Flow<List<DirectoryRow>>
+
+    /** The phone's bases, for `![[` (PEN-375 B7), by title. */
+    @Query("SELECT id, title, folderId, noteKey FROM notes WHERE deleted = 0 AND gone = 0 AND kind = 'base' ORDER BY title, id")
+    fun observeBaseDirectory(): Flow<List<DirectoryRow>>
 }
 
 @Dao

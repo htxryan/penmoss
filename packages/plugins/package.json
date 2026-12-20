@@ -32,6 +32,7 @@
     "@penmoss/core": "workspace:*",
     "@penmoss/model": "workspace:*",
     "@penmoss/plugin-excalidraw": "workspace:*",
+    "@penmoss/plugin-maps": "workspace:*",
     "@penmoss/plugin-pages": "workspace:*",
     "@penmoss/plugin-runner": "workspace:*",
     "@y/y": "14.0.0-rc.29",

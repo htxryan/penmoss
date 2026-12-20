@@ -11,13 +11,13 @@ describe('help', () => {
         NOTEBOOK_COMMANDS.has(command.name) &&
         command.description.some((line) => line.includes('Agent activity')),
     );
-    expect(promising.map((command) => command.name).sort()).toEqual(['retag', 'rmdir']);
+    expect(promising.map((command) => command.name).sort()).toEqual(['folder', 'tag']);
     const said = (name: string) =>
       promising.find((command) => command.name === name)!.description.join(' ');
-    expect(said('rmdir')).toMatch(
+    expect(said('folder')).toMatch(
       /for a clone added with --agent the change is also in the notebook’s Agent activity in the Mac and Android apps, with an Undo/,
     );
-    expect(said('retag')).toMatch(
+    expect(said('tag')).toMatch(
       /an edit of each note, so it is not in the notebook’s Agent activity[^.]*History/,
     );
     for (const command of promising) {

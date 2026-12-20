@@ -1,9 +1,9 @@
 ---
 title: Bases
-description: Show notes as a table, a board or cards, filtered, sorted and grouped by their properties, kept in a .base file Obsidian reads too.
+description: Show notes as a table, a board, cards, a list or a map, filtered, sorted and grouped by their properties, kept in a .base file Obsidian reads too.
 ---
 
-A base shows the notes that match its filter as a table, a board or cards of their [properties](/docs/organise/). It is a `.base` file in Obsidian's format, so Obsidian opens the same base.
+A base shows the notes that match its filter as a table, a board, cards, a list or a map of their [properties](/docs/organise/). It is a `.base` file in Obsidian's format, so Obsidian opens the same base.
 
 ## New Base
 
@@ -16,6 +16,18 @@ A view shows the notes that match both the base's filter, in **Base Settings…*
 ## Boards
 
 Moving a card to another lane sets the property its lanes come from, or removes it in the None lane. Lanes from **Folder** move the note to that folder; lanes from a formula can't be moved between.
+
+## Maps
+
+A map's pins come from the property **View Settings** names, holding coordinates such as `48.85, 2.35`. Its tiles come from OpenFreeMap: to keep a notebook off the internet, turn off **Maps** in **Settings → Plugins**.
+
+## In a note
+
+| Write                                | Shows                                 |
+| ------------------------------------ | ------------------------------------- |
+| `![[Books.base]]`                    | The base's first view                 |
+| `![[Books.base#Reading]]`            | Its view called Reading               |
+| A `base` code block of a base's YAML | A base of its own; `this` is the note |
 
 ## On Android
 

@@ -403,6 +403,8 @@ export abstract class HostNotes extends HostEditing {
           links,
           images,
           files,
+          // Bases in the note (PEN-375): the engine works them out, through the app.
+          bases: this.bases.services(noteId),
           // Drawings (PEN-189): Excalidraw over the note, under the note screen's drawing bar.
           drawings: this.pluginBlocks.services,
           // Toggles open as this phone left them (T40 P8, ED8), kept by the app per note.

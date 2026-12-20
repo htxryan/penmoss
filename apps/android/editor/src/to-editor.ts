@@ -8,6 +8,7 @@ import {
   type BlockPurpose,
   type CopyFormat,
   type CopyScope,
+  type BaseDirectoryEntry,
   type DirectoryEntry,
   type FileEntry,
   type FormatCommand,
@@ -139,7 +140,13 @@ export type ToEditor =
    */
   | { readonly v: 1; readonly type: 'drawing'; readonly action: 'done' | 'cancel' }
   /** Every note the phone knows, for wikilinks (A303). Replaces the last one sent. */
-  | { readonly v: 1; readonly type: 'directory'; readonly notes: readonly DirectoryEntry[] }
+  | {
+      readonly v: 1;
+      readonly type: 'directory';
+      readonly notes: readonly DirectoryEntry[];
+      /** The phone's bases, for `![[` (PEN-375 B7); absent from an app that sends none. */
+      readonly bases?: readonly BaseDirectoryEntry[];
+    }
   /**
    * Make a new, empty note with this id, as the web's New note does (T38): the
    * page builds it and answers `created`, so a note made offline needs no server.
@@ -364,6 +371,27 @@ export type ToEditor =
     }
   /** A note the page watches (`watchNote`) changed on the phone: read it again (T40 P7, LK4, A471). */
   | { readonly v: 1; readonly type: 'noteChanged'; readonly noteId: string }
+  /**
+   * The answer to the page's `baseEmbed` (PEN-375): what the embed with that `request` shows,
+   * as core's `BaseEmbed` (opaque to the app, which passes on the engine's answer).
+   */
+  | {
+      readonly v: 1;
+      readonly type: 'baseEmbed';
+      readonly noteId: string;
+      readonly request: number;
+      readonly embed: Readonly<Record<string, unknown>>;
+    }
+  /** The phone's notes or bases changed (PEN-375): the open note's base embeds ask again. */
+  | { readonly v: 1; readonly type: 'basesChanged'; readonly noteId: string }
+  /** The app couldn't show layout `id` over its embed (PEN-375 B6): the embed says why instead. */
+  | {
+      readonly v: 1;
+      readonly type: 'baseLayoutFailed';
+      readonly noteId: string;
+      readonly id: number;
+      readonly why: string;
+    }
   /** Scroll the open note to a heading, as a link to `[[Note#Heading]]` does on the web (T40 P7, LK3). */
   | {
       readonly v: 1;

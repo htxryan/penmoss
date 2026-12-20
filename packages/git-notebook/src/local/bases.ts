@@ -47,6 +47,15 @@ import {
   tableText,
   toJson,
   treeExpression,
+  baseEmbed,
+  embeddedDefinition,
+  findEmbeddedBase,
+  layoutState,
+  optionProperties,
+  withColumns,
+  withView,
+  type LayoutState,
+  type BaseEmbed,
 } from '@penmoss/core/bases';
 import {
   type PropertySchema,
@@ -265,6 +274,102 @@ export class LocalBases {
     });
     if (!result) throw new LocalError(422, 'no_views', 'The base has no views');
     return { base, info, files, result, schema };
+  }
+
+  /**
+   * A base in a note (PEN-375): what `![[Name.base#View]]` or a ```base block shows in the note
+   * `thisId`, as the Mac's and the web's editor work it out. Android's editor page asks for it
+   * through the app. `layouts` are the plugin layouts that are on there, with their options.
+   */
+  /**
+   * A plugin's layout of a view (PEN-376), for the phone's base screen: the view's rows with the
+   * properties its [options] name, as the Mac's page hands its plugin frame.
+   */
+  layout(input: {
+    readonly id: string;
+    readonly view?: string;
+    readonly options: readonly { readonly key: string; readonly type: string }[];
+  }): LayoutState {
+    const { doc, info } = this.base(input.id);
+    const base = readBase(doc);
+    const view = input.view !== undefined ? findView(base, input.view) : base.views[0];
+    if (!view) {
+      throw new LocalError(404, 'view_not_found', 'The base has no view by that name', {
+        views: base.views.map((each) => each.name),
+      });
+    }
+    const queried = withColumns(view, optionProperties(view, input.options));
+    const schema = this.schema();
+    const { files, self } = this.files(info);
+    const result = queryBase({
+      base: withView(base, queried),
+      view: view.id,
+      files,
+      this: self,
+      now: this.host.clock(),
+      options: this.optionOrder(schema),
+    });
+    if (!result) throw new LocalError(422, 'no_views', 'The base has no views');
+    return layoutState(
+      queryJson(result),
+      view,
+      (id) => this.host.notes.cached(id)?.title || 'Untitled',
+      { id: info.id, title: info.title },
+      { embedded: false, readOnly: false },
+    );
+  }
+
+  embed(input: {
+    readonly target?: string;
+    readonly yaml?: string;
+    readonly view?: string | null;
+    readonly thisId?: string | null;
+    readonly layouts?: Readonly<
+      Record<string, readonly { readonly key: string; readonly type: string }[]>
+    >;
+  }): BaseEmbed {
+    let base: BaseDefinition;
+    let baseId: string | null = null;
+    let title = 'Base';
+    if (typeof input.target === 'string') {
+      const folders = readWorkspace(this.workspace).folders;
+      const bases = this.host.notes
+        .live({ bases: true })
+        .filter((info) => info.kind === 'base')
+        .map((info) => ({
+          id: info.id,
+          title: info.title,
+          folder: (info.folderId && folderPath(folders, info.folderId)) || '',
+        }));
+      const found = findEmbeddedBase(input.target, bases);
+      if (!found) return { kind: 'missing', target: input.target };
+      base = readBase(this.base(found.id).doc);
+      baseId = found.id;
+      title = found.title;
+    } else {
+      const parsed = embeddedDefinition(input.yaml ?? '');
+      if (!parsed.base) return { kind: 'invalid', problems: parsed.problems };
+      base = parsed.base;
+    }
+    const schema = this.schema();
+    const { files } = this.files(null);
+    const self = input.thisId ? (files.find((file) => file.id === input.thisId) ?? null) : null;
+    const layouts = new Map(
+      Object.entries(input.layouts ?? {}).map(([type, options]) => [type, { options }] as const),
+    );
+    return baseEmbed({
+      base,
+      baseId,
+      title,
+      view: input.view ?? null,
+      files,
+      self,
+      schema,
+      options: this.optionOrder(schema),
+      titleOf: (id) => this.host.notes.cached(id)?.title || 'Untitled',
+      now: this.host.clock(),
+      layouts,
+    });
   }
 
   /** One view's rows, groups and summaries, paged (agents' `query_base`, PEN-268); each row titled. */

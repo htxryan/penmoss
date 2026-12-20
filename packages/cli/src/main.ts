@@ -10,20 +10,9 @@ import { notebookTag, parseNoteRef } from '@penmoss/core/note-ref';
 import { parseArgs, UsageError, type FlagSpec, type FlagValue } from './args';
 import { Context, type Command } from './command';
 import { cat, history, ls, open, search } from './commands/read';
-import { mkdir, rename, rmdir, sort } from './commands/folders';
-import { attach, restore, retag, settings } from './commands/workspace';
-import {
-  append,
-  create,
-  daily,
-  edit,
-  mv,
-  prop,
-  propType,
-  setTitle,
-  tag,
-  trash,
-} from './commands/write';
+import { folder } from './commands/folders';
+import { attach, restore, settings } from './commands/workspace';
+import { append, create, daily, edit, mv, prop, renameNote, tag, trash } from './commands/write';
 import { mcp, notebook } from './commands/notebook';
 import { nativeHost } from './commands/native-host';
 import { importCommand } from './commands/import';
@@ -50,23 +39,18 @@ export const COMMANDS: readonly Command[] = [
   mv,
   trash,
   restore,
+  renameNote,
+  attach,
+  open,
+  history,
   tag,
-  setTitle,
   prop,
-  propType,
+  folder,
   base,
   keys,
   page,
   plugin,
-  retag,
-  attach,
   importCommand,
-  mkdir,
-  rename,
-  rmdir,
-  sort,
-  open,
-  history,
   settings,
   notebook,
   mcp,
@@ -74,6 +58,22 @@ export const COMMANDS: readonly Command[] = [
   models,
   analytics,
 ];
+
+/**
+ * Commands that became subcommands of a group (B9), each with what to type now: asked for by its
+ * old name, the CLI says so rather than doing something else.
+ */
+const MOVED: Readonly<Record<string, string>> = {
+  mkdir: 'folder new',
+  rmdir: 'folder rm',
+  sort: 'folder sort',
+  retag: 'tag rename',
+  props: 'prop ls',
+  'prop-type': 'prop type',
+  'prop-rename': 'prop rename',
+  'prop-delete': 'prop rm',
+  'set-title': 'rename',
+};
 
 /** The commands that run on a git notebook (`Command.onNotebook`). */
 export const NOTEBOOK_COMMANDS: ReadonlySet<string> = new Set(
@@ -143,7 +143,13 @@ async function runCommand(argv: readonly string[], io: Io, seen: RunSeen): Promi
       const topic = name === 'help' ? rest[0] : undefined;
       const command =
         topic === undefined ? undefined : COMMANDS.find((each) => each.name === topic);
-      if (topic !== undefined && !command) throw new UsageError(`unknown command “${topic}”`);
+      if (topic !== undefined && !command) {
+        throw new UsageError(
+          Object.hasOwn(MOVED, topic)
+            ? `penmoss ${topic} is now penmoss ${MOVED[topic]}`
+            : `unknown command “${topic}”`,
+        );
+      }
       io.stdout.write(command ? commandHelp(command) : mainHelp());
       return EXIT.OK;
     }
@@ -153,6 +159,10 @@ async function runCommand(argv: readonly string[], io: Io, seen: RunSeen): Promi
       return EXIT.OK;
     }
     const command = COMMANDS.find((each) => each.name === name);
+    const moved = Object.hasOwn(MOVED, name) ? MOVED[name] : undefined;
+    if (!command && moved !== undefined) {
+      throw new UsageError(`penmoss ${name} is now penmoss ${moved}`);
+    }
     if (!command) {
       throw new UsageError(
         name.startsWith('-')
