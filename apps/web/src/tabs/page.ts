@@ -4,7 +4,7 @@
  * mounts in the tab, and tells the tab as they change.
  */
 import { createContext, useContext, useEffect, useRef, useState, type RefObject } from 'react';
-import { useTabs } from './hooks';
+import { usePaneGroup, useTabs } from './hooks';
 import { activeTab, currentEntry, type Entry, type PanelState } from './state';
 
 /** The page of the active tab as the view mounted: the tab, its path and what it kept. */
@@ -23,10 +23,11 @@ export const PageTab = createContext<string | null>(null);
 /** The active tab's page now, once, as the calling view mounts; null without tabs. */
 export function useTabPage(): TabPage | null {
   const tabs = useTabs();
+  const group = usePaneGroup();
   const own = useContext(PageTab);
   const [page] = useState<TabPage | null>(() => {
     if (!tabs) return null;
-    const state = tabs.getState();
+    const state = tabs.getGroupState(group);
     const tab =
       (own !== null ? state.tabs.find((item) => item.id === own) : null) ?? activeTab(state);
     const entry = currentEntry(tab);

@@ -62,7 +62,7 @@ import { useQuickAccess } from '../sidebar';
 import { navigate, notePath } from '../router';
 import { AppBar, InlineNameField, Menu, MenuItem, useNarrowWindow } from '../shell';
 import { useSource } from '../sources';
-import { closeTabsOfTrashed, useStripEnd, useTabs } from '../tabs';
+import { closeTabsOfTrashed, usePaneGroup, useStripEnd, useTabs } from '../tabs';
 import { showToast } from '../toasts';
 import { trashedNote } from '../trash';
 import { openNoteWindow } from '../window';
@@ -252,8 +252,9 @@ function BasePage({
   };
 
   const tabs = useTabs();
+  const paneGroup = usePaneGroup();
   const openRow = (noteId: string, where: 'here' | 'tab') => {
-    if (where === 'tab' && tabs) tabs.open(notePath(noteId), false);
+    if (where === 'tab' && tabs) tabs.open(notePath(noteId), false, paneGroup);
     else navigate(notePath(noteId));
   };
   const newNote = (

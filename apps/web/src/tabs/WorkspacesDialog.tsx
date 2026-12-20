@@ -15,7 +15,7 @@ import { ConfirmBlock, ConfirmDialog, sidebarCollapsedPref, useNarrowWindow } fr
 import { useSourcesRegistry } from '../sources';
 import { ActionToast, ToastSlot, useHeldTimeout } from '../toasts';
 import type { TabsController } from './controller';
-import { useWindowTabs } from './hooks';
+import { useTabs } from './hooks';
 import { layoutValue, readLayoutValue } from './persist';
 import {
   cleanName,
@@ -43,7 +43,7 @@ interface Opened {
 
 /** The Workspaces commands and dialog, and the toast after one opens: the main window's. */
 export function Workspaces() {
-  const tabs = useWindowTabs();
+  const tabs = useTabs();
   const narrow = useNarrowWindow();
   const registry = useSourcesRegistry();
   const [open, setOpen] = useState<'open' | 'save' | null>(null);

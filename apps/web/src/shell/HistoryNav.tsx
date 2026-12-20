@@ -1,7 +1,7 @@
 import { CommandButton } from './CommandButton';
 import { useHistoryPlace } from '../router';
 import { useEveryOpenNoteList } from '../sources';
-import { pageTitle, useTabs, useTabsState } from '../tabs';
+import { pageTitle, usePaneGroup, useTabs, useTabsState } from '../tabs';
 
 import { useHistoryCommands } from './history';
 
@@ -29,6 +29,7 @@ export function HistoryNav({ testIdPrefix }: { readonly testIdPrefix: 'app' | 'w
 /** "Back to 2026-11-13 (this tab)": the active tab's page that Back or Forward shows. */
 function TabsHistoryNav({ testIdPrefix }: { readonly testIdPrefix: 'app' | 'window' }) {
   const tabs = useTabs();
+  const group = usePaneGroup();
   useTabsState();
   const list = useEveryOpenNoteList();
   const titleOf = (id: string) => list.find((entry) => entry.id === id)?.title;
@@ -37,8 +38,8 @@ function TabsHistoryNav({ testIdPrefix }: { readonly testIdPrefix: 'app' | 'wind
   return (
     <Nav
       testIdPrefix={testIdPrefix}
-      backTip={tip('Back', tabs?.target(-1))}
-      forwardTip={tip('Forward', tabs?.target(1))}
+      backTip={tip('Back', tabs?.target(-1, group))}
+      forwardTip={tip('Forward', tabs?.target(1, group))}
     />
   );
 }
