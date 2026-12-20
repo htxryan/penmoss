@@ -10,6 +10,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.penmoss.engine.api.AgentActivityEntry
 import app.penmoss.engine.api.ApiException
 import app.penmoss.engine.api.PenmossApi
+import app.penmoss.git.GitNotebookHub
 import app.penmoss.ui.common.Said
 import app.penmoss.ui.common.SnackbarTone
 import app.penmoss.ui.common.shortWhen
@@ -136,7 +137,7 @@ class AgentActivityModel(
 }
 
 /** Every notebook on this phone, as the list reads them. */
-internal fun activitySources(hub: app.penmoss.git.GitNotebookHub): List<ActivitySource> = hub.list.value.map { view ->
+internal fun activitySources(hub: GitNotebookHub): List<ActivitySource> = hub.list.value.map { view ->
     ActivitySource(view.localId, view.name, api = { hub.graph(view.localId).api }, requestSync = { runCatching { hub.graph(view.localId).sync.requestSync() } })
 }
 

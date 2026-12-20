@@ -9,9 +9,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -27,14 +31,22 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.typedLength
+import app.penmoss.engine.search.SearchNavCore
+import app.penmoss.engine.settings.Bookmark
 import app.penmoss.ui.common.Button
+import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.KeyChip
+import app.penmoss.ui.common.LocalKeyConflicts
 import app.penmoss.ui.common.LucideAssets
 import app.penmoss.ui.common.NoteItem
+import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.TipIconButton
 import app.penmoss.ui.common.counted
@@ -93,9 +105,9 @@ internal fun QuickAccessRow(
                 )
                 .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 if (note.key != null) {
-                    val isConflict = note.key in app.penmoss.ui.common.LocalKeyConflicts.current
+                    val isConflict = note.key in LocalKeyConflicts.current
                     KeyChip(note.key, Modifier.padding(end = 8.dp), conflict = isConflict)
                 }
                 Text(note.title, style = MaterialTheme.roles.rowLabel, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -238,20 +250,20 @@ internal fun BookmarkRow(
     val haptics = LocalHapticFeedback.current
     val lucide = rememberLucideIcons()
     val bookmark = row.bookmark
-    val group = bookmark is app.penmoss.engine.settings.Bookmark.Group
+    val group = bookmark is Bookmark.Group
     val icon = when (bookmark) {
-        is app.penmoss.engine.settings.Bookmark.Folder -> "folder"
-        is app.penmoss.engine.settings.Bookmark.Heading -> "heading"
-        is app.penmoss.engine.settings.Bookmark.Search -> "search"
-        is app.penmoss.engine.settings.Bookmark.Group -> if (open) "chevron-down" else "chevron-right"
-        is app.penmoss.engine.settings.Bookmark.Note -> "file-text"
+        is Bookmark.Folder -> "folder"
+        is Bookmark.Heading -> "heading"
+        is Bookmark.Search -> "search"
+        is Bookmark.Group -> if (open) "chevron-down" else "chevron-right"
+        is Bookmark.Note -> "file-text"
     }
     val clickId = when (bookmark) {
-        is app.penmoss.engine.settings.Bookmark.Folder -> "sidebar.quick-access.folder"
-        is app.penmoss.engine.settings.Bookmark.Heading -> "sidebar.quick-access.heading"
-        is app.penmoss.engine.settings.Bookmark.Search -> "sidebar.quick-access.search"
-        is app.penmoss.engine.settings.Bookmark.Group -> "sidebar.quick-access.group.toggle"
-        is app.penmoss.engine.settings.Bookmark.Note -> "sidebar.quick-access.note"
+        is Bookmark.Folder -> "sidebar.quick-access.folder"
+        is Bookmark.Heading -> "sidebar.quick-access.heading"
+        is Bookmark.Search -> "sidebar.quick-access.search"
+        is Bookmark.Group -> "sidebar.quick-access.group.toggle"
+        is Bookmark.Note -> "sidebar.quick-access.note"
     }
     Box(modifier) {
         Row(
@@ -268,11 +280,11 @@ internal fun BookmarkRow(
                     onClick = trackedClick(clickId, onOpen),
                 )
                 .padding(start = if (row.group != null) 40.dp else 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             val glyph = lucide?.icon(icon)
             if (glyph != null) {
-                androidx.compose.material3.Icon(
+                Icon(
                     LucideAssets.vector(glyph),
                     contentDescription = null,
                     modifier = Modifier.padding(end = 12.dp).size(18.dp),
@@ -312,23 +324,23 @@ internal fun BookmarkRow(
 /** Rename… for a group or a saved search in Quick Access (PEN-370). */
 @Composable
 internal fun BookmarkRenameDialog(current: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
-    val tracked = app.penmoss.analytics.rememberTrackedDialog("quickAccessRename")
+    val tracked = rememberTrackedDialog("quickAccessRename")
     var text by remember { mutableStateOf(current) }
     val ok = text.isNotBlank()
     val save = { if (ok) tracked.done { onDismiss(); onSave(text.trim()) }() }
-    app.penmoss.ui.common.PenmossDialog(
+    PenmossDialog(
         title = "Rename",
         onDismiss = onDismiss,
         clearOfKeyboard = true,
-        confirm = { app.penmoss.ui.common.DialogButton("Save", event = "sidebar.quick-access.rename.save", onClick = save, enabled = ok, modifier = Modifier.testTag("quickAccessRenameSave")) },
-        dismiss = { app.penmoss.ui.common.DialogButton("Cancel", event = "sidebar.quick-access.rename.cancel", onClick = onDismiss) },
+        confirm = { DialogButton("Save", event = "sidebar.quick-access.rename.save", onClick = save, enabled = ok, modifier = Modifier.testTag("quickAccessRenameSave")) },
+        dismiss = { DialogButton("Cancel", event = "sidebar.quick-access.rename.cancel", onClick = onDismiss) },
     ) {
-        app.penmoss.ui.common.OutlinedTextField(
+        OutlinedTextField(
             value = text,
-            onValueChange = { text = it.replace("\n", " ").take(app.penmoss.engine.search.SearchNavCore.MAX_BOOKMARK_NAME) },
+            onValueChange = { text = it.replace("\n", " ").take(SearchNavCore.MAX_BOOKMARK_NAME) },
             singleLine = true,
-            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
-            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { save() }),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { save() }),
             modifier = Modifier.fillMaxWidth().testTag("quickAccessRenameField").typedLength("quickAccessRename", "name", text),
         )
     }

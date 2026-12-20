@@ -10,6 +10,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
+import app.penmoss.analytics.Analytics
 import app.penmoss.engine.keys.Bindings
 import app.penmoss.engine.keys.Combos
 import app.penmoss.engine.keys.ShortcutCatalogue
@@ -232,7 +233,7 @@ class AppCommands(
      */
     fun run(id: String, source: String = "other", keys: String? = null): Boolean {
         val handler = handlerOf(id)?.takeIf { it.enabled() }
-        app.penmoss.analytics.Analytics.command(
+        Analytics.command(
             id,
             source,
             ran = handler != null,

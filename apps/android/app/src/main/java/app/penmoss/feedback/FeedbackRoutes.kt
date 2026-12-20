@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.penmoss.NotebookGraph
+import app.penmoss.analytics.Analytics
+import app.penmoss.analytics.Limits
 import app.penmoss.analytics.trackedClick
 import app.penmoss.ui.common.ConfirmDialog
 import app.penmoss.ui.common.TextButton
@@ -95,7 +97,7 @@ fun FeedbackRoute(graph: NotebookGraph, onClose: () -> Unit) {
             capturing = current?.capturing == true,
             captureFile = captureFile,
             logs = current?.logs.orEmpty(),
-            logLimits = app.penmoss.analytics.Analytics.service?.state?.value?.limits ?: app.penmoss.analytics.Limits.DEFAULTS,
+            logLimits = Analytics.service?.state?.value?.limits ?: Limits.DEFAULTS,
         ),
         FeedbackActions(
             close = close,

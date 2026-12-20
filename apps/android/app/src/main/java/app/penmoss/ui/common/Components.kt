@@ -5,9 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Checkbox
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,22 +20,30 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
@@ -59,7 +66,7 @@ import app.penmoss.analytics.trackedToggle
 /** Material's folder icon (Apache 2.0); the core icon set has none. */
 val FolderIcon: ImageVector by lazy {
     ImageVector.Builder("Folder", 24.dp, 24.dp, 24f, 24f).apply {
-        path(fill = SolidColor(androidx.compose.ui.graphics.Color.Black)) {
+        path(fill = SolidColor(Color.Black)) {
             moveTo(10f, 4f)
             horizontalLineTo(4f)
             curveToRelative(-1.1f, 0f, -2f, 0.9f, -2f, 2f)
@@ -120,10 +127,10 @@ fun KindIcon(kind: String, modifier: Modifier = Modifier) {
 }
 
 /** Whether the notebook's Note Keys plugin is on (PEN-389): off hides every key chip and key menu. */
-val LocalNoteKeys = androidx.compose.runtime.compositionLocalOf { true }
+val LocalNoteKeys = compositionLocalOf { true }
 
 /** Conflicting sequential note keys across the open notebook, observed from Room. */
-val LocalKeyConflicts = androidx.compose.runtime.staticCompositionLocalOf<Set<String>> { emptySet() }
+val LocalKeyConflicts = staticCompositionLocalOf<Set<String>> { emptySet() }
 
 /**
  * One note in a list: title, first line, date. Plain Text, no per-row state. A long press
@@ -381,9 +388,9 @@ fun SheetAction(text: String, tag: String, event: String, onClick: () -> Unit, c
             .semantics { selected = checked }
             .padding(horizontal = 24.dp, vertical = 16.dp)
             .testTag(tag),
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        androidx.compose.foundation.layout.Box(Modifier.width(32.dp)) {
+        Box(Modifier.width(32.dp)) {
             if (checked) Icon(Icons.Default.Check, contentDescription = null, Modifier.size(20.dp))
         }
         Text(text, style = MaterialTheme.roles.rowLabel)
@@ -396,7 +403,7 @@ fun SheetAction(text: String, tag: String, event: String, onClick: () -> Unit, c
  */
 @Composable
 fun SheetSubmenu(text: String, tag: String, event: String, content: @Composable () -> Unit) {
-    var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    var open by rememberSaveable { mutableStateOf(false) }
     Row(
         Modifier
             .fillMaxWidth()
@@ -421,8 +428,8 @@ fun SheetSubmenu(text: String, tag: String, event: String, content: @Composable 
  */
 @Composable
 fun DropdownSubmenu(text: String, tag: String, event: String, content: @Composable () -> Unit) {
-    var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-    androidx.compose.material3.DropdownMenuItem(
+    var open by rememberSaveable { mutableStateOf(false) }
+    DropdownMenuItem(
         text = { Text(text) },
         trailingIcon = { Icon(if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, contentDescription = null) },
         onClick = trackedClick(event) { open = !open },
@@ -434,7 +441,7 @@ fun DropdownSubmenu(text: String, tag: String, event: String, content: @Composab
 /** One of New's items in a ⋮ menu (PEN-341): its icon, then its name. */
 @Composable
 fun DropdownIconItem(icon: ImageVector, text: String, tag: String, event: String, onClick: () -> Unit) {
-    androidx.compose.material3.DropdownMenuItem(
+    DropdownMenuItem(
         text = { Text(text) },
         leadingIcon = { Icon(icon, contentDescription = null, Modifier.size(20.dp)) },
         onClick = trackedClick(event, onClick),

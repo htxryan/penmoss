@@ -1,7 +1,6 @@
 package app.penmoss.ui.note
 
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,12 +9,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import app.penmoss.ui.common.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -39,17 +40,18 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.typedLength
 import app.penmoss.editor.FormatState
+import app.penmoss.engine.bridge.BlockAction
 import app.penmoss.engine.bridge.FormatCommand
+import app.penmoss.engine.bridge.PluginActionOffer
 import app.penmoss.engine.settings.LineSymbol
 import app.penmoss.ui.common.DialogButton
+import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.common.symbolColour
@@ -116,9 +118,9 @@ fun FormatBar(
     /** The + sheet: insert a block without typing `/` (T40 P8, ED4). */
     onInsert: (() -> Unit)? = null,
     /** The Block menu's actions and its Turn into… (T40 P8, ED5). */
-    onBlock: ((app.penmoss.engine.bridge.BlockAction) -> Unit)? = null,
+    onBlock: ((BlockAction) -> Unit)? = null,
     /** A plugin's editor action from the Block menu (PEN-367). */
-    onPluginAction: (app.penmoss.engine.bridge.PluginActionOffer) -> Unit = {},
+    onPluginAction: (PluginActionOffer) -> Unit = {},
     onTurnInto: () -> Unit = {},
     /** Attach a file: the document picker (T40 P8, ED12). */
     onAttach: (() -> Unit)? = null,

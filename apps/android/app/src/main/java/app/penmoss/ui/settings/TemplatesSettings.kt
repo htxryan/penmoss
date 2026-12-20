@@ -24,16 +24,18 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.NotebookGraph
 import app.penmoss.analytics.trackedClick
+import app.penmoss.engine.api.TemplateEntry
+import app.penmoss.ui.bases.folderPathOf
 import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.roles
-import app.penmoss.engine.api.TemplateEntry
 import app.penmoss.ui.folders.FolderPickerSheet
 import app.penmoss.ui.note.TemplatePickerMode
 import app.penmoss.ui.note.TemplatePickerSheet
 import app.penmoss.ui.note.TemplatesLoad
 import app.penmoss.ui.note.loadTemplates
 import kotlinx.coroutines.flow.combine
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 
 /** The notebook's Templates folder (PEN-363), core's `template.folder`: a folder's id. */
@@ -43,7 +45,7 @@ internal const val TEMPLATE_FOLDER_SETTING = "template.folder"
 internal const val FOLDER_TEMPLATE_PREFIX = "template.for."
 
 /** The folder templates in [values], folder id to template id, in key order (core's `folderTemplatesOf`). */
-internal fun folderTemplatesOf(values: Map<String, kotlinx.serialization.json.JsonElement>): List<Pair<String, String>> =
+internal fun folderTemplatesOf(values: Map<String, JsonElement>): List<Pair<String, String>> =
     values.keys.filter { it.startsWith(FOLDER_TEMPLATE_PREFIX) }.sorted().mapNotNull { key ->
         val template = (values[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
         val folder = key.removePrefix(FOLDER_TEMPLATE_PREFIX)
@@ -54,7 +56,7 @@ internal fun folderTemplatesOf(values: Map<String, kotlinx.serialization.json.Js
  * The template a new note in [folderId] starts from: that folder's, else the nearest folder's
  * above it ([parentOf]); null when none has one (core's `folderTemplateIdFor`).
  */
-internal fun folderTemplateIdFor(values: Map<String, kotlinx.serialization.json.JsonElement>, folderId: String?, parentOf: (String) -> String?): String? {
+internal fun folderTemplateIdFor(values: Map<String, JsonElement>, folderId: String?, parentOf: (String) -> String?): String? {
     val seen = mutableSetOf<String>()
     var at = folderId
     while (at != null && seen.add(at)) {
@@ -129,7 +131,7 @@ private fun TemplatesFolderRow(graph: NotebookGraph, named: Boolean, watched: Bo
         }
     }.collectAsStateWithLifecycle(emptyList())
     val folders by remember(graph) { graph.store.folders.observeFolders() }.collectAsStateWithLifecycle(emptyList())
-    val path = chosen?.let { app.penmoss.ui.bases.folderPathOf(folders, it) }
+    val path = chosen?.let { folderPathOf(folders, it) }
     var picking by remember { mutableStateOf(false) }
     val label = if (named) graph.name else "Templates Folder"
     ListItem(
@@ -188,7 +190,7 @@ private fun FolderTemplateRows(graph: NotebookGraph, named: Boolean, watched: Bo
     var picking by remember { mutableStateOf<String?>(null) }
     var pickingFolder by remember { mutableStateOf(false) }
     for ((folderId, templateId) in rows) {
-        val path = folders?.let { app.penmoss.ui.bases.folderPathOf(it, folderId) }
+        val path = folders?.let { folderPathOf(it, folderId) }
         val title = templates?.firstOrNull { it.id == templateId }?.title
         ListItem(
             headlineContent = { Text(path ?: if (folders == null) "" else "A folder this phone doesn’t have", maxLines = 1, overflow = TextOverflow.Ellipsis) },

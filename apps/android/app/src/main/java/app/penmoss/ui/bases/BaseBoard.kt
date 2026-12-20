@@ -23,10 +23,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
@@ -47,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -71,8 +71,9 @@ import app.penmoss.ui.common.OutlinedButton
 import app.penmoss.ui.common.TipIconButton
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.note.OptionChip
-import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.serialization.json.JsonNull
 
 /** A lane's width, as the view's `penmossLaneWidth` names it (the Mac's 220, 272 and 340). */
 internal fun laneWidthDp(view: BaseViewSpec) = when (view.setting("penmossLaneWidth")) {
@@ -83,7 +84,7 @@ internal fun laneWidthDp(view: BaseViewSpec) = when (view.setting("penmossLaneWi
 
 /** A lane's name: its value, or No and the property's name for the None lane. */
 internal fun laneName(reply: BaseScreenReply, lane: BaseLane): String =
-    if (lane.key is kotlinx.serialization.json.JsonNull) "No ${laneProperty(reply)}" else lane.label
+    if (lane.key is JsonNull) "No ${laneProperty(reply)}" else lane.label
 
 /** The name of the property the Board's lanes come from. */
 internal fun laneProperty(reply: BaseScreenReply): String {
@@ -170,7 +171,7 @@ internal fun BaseBoard(
                         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             val options = view.groupBy?.property?.let { choiceOptions(reply, it) }
                             Box(Modifier.weight(1f)) {
-                                if (lane.key !is kotlinx.serialization.json.JsonNull && options != null) OptionChip(lane.label, options)
+                                if (lane.key !is JsonNull && options != null) OptionChip(lane.label, options)
                                 else Text(name, style = MaterialTheme.roles.rowLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             Text(lane.count.toString(), style = MaterialTheme.roles.meta)

@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,11 +23,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
+import app.penmoss.github.GitHubAccount
 import app.penmoss.ui.common.LucideGlyph
 import app.penmoss.ui.common.roles
 
@@ -36,17 +40,17 @@ import app.penmoss.ui.common.roles
  * 17 Nov 2026; A1616): the account, then a sheet of every account, Add Another Account, Manage
  * GitHub Accounts (Settings → GitHub's page inside the flow) and Refresh.
  */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AccountSwitcher(
     login: String?,
-    accounts: List<app.penmoss.github.GitHubAccount>,
-    onPick: (app.penmoss.github.GitHubAccount) -> Unit,
+    accounts: List<GitHubAccount>,
+    onPick: (GitHubAccount) -> Unit,
     onAdd: (() -> Unit)?,
     onManage: (() -> Unit)?,
     onRefresh: (() -> Unit)?,
 ) {
-    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var open by rememberSaveable { mutableStateOf(false) }
     Row(
         Modifier
             .fillMaxWidth()
@@ -72,7 +76,7 @@ internal fun AccountSwitcher(
             tracked.done()
             open = false
         }
-        androidx.compose.material3.ModalBottomSheet(onDismissRequest = { open = false }, modifier = Modifier.testTag("first-run-account-sheet")) {
+        ModalBottomSheet(onDismissRequest = { open = false }, modifier = Modifier.testTag("first-run-account-sheet")) {
             Text(
                 "GitHub Account",
                 Modifier.padding(start = 22.dp, end = 22.dp, bottom = 8.dp),
@@ -113,7 +117,7 @@ internal fun AccountSwitcher(
                     Text("Refresh Repositories", style = MaterialTheme.roles.rowLabel)
                 }
             }
-            androidx.compose.foundation.layout.Spacer(Modifier.padding(bottom = 16.dp))
+            Spacer(Modifier.padding(bottom = 16.dp))
         }
     }
 }
@@ -124,7 +128,7 @@ private fun SheetRow(tag: String, selected: Boolean, event: String, onClose: () 
     Row(
         Modifier
             .fillMaxWidth()
-            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent)
+            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
             .clickable(role = Role.Button, onClick = trackedClick(event) {
                 onClose()
                 onClick()
@@ -140,11 +144,11 @@ private fun SheetRow(tag: String, selected: Boolean, event: String, onClose: () 
 @Composable
 private fun AccountInitial(login: String?) {
     val shades = listOf(0xFF2F5E86, 0xFF7A5A2F, 0xFF3F7A4A, 0xFF7A3F6B, 0xFF5A4F8C)
-    val shade = androidx.compose.ui.graphics.Color(shades[Math.floorMod((login ?: "").hashCode(), shades.size)])
-    androidx.compose.foundation.layout.Box(
+    val shade = Color(shades[Math.floorMod((login ?: "").hashCode(), shades.size)])
+    Box(
         Modifier.size(36.dp).background(shade),
         contentAlignment = Alignment.Center,
     ) {
-        Text((login?.firstOrNull() ?: 'G').uppercaseChar().toString(), color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.roles.rowLabel)
+        Text((login?.firstOrNull() ?: 'G').uppercaseChar().toString(), color = Color.White, style = MaterialTheme.roles.rowLabel)
     }
 }

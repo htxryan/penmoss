@@ -2,6 +2,7 @@ package app.penmoss.analytics
 
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -112,7 +113,7 @@ class AnalyticsStore(val database: AnalyticsDatabase) {
                 nextKey = if (rows.size < params.loadSize || last == null) null else Cursor(last.at, last.id),
             )
         } catch (error: Exception) {
-            if (error is kotlinx.coroutines.CancellationException) throw error
+            if (error is CancellationException) throw error
             LoadResult.Error(error)
         }
 

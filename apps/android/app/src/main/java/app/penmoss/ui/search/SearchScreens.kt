@@ -29,9 +29,12 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -44,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -65,6 +69,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -82,38 +87,58 @@ import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.typedLength
 import app.penmoss.engine.api.SearchFilters
+import app.penmoss.engine.search.SearchNavCore
+import app.penmoss.engine.settings.Bookmark
+import app.penmoss.engine.settings.Bookmarks
+import app.penmoss.engine.settings.SavedSearchFilters
 import app.penmoss.search.NotebookSearch
 import app.penmoss.search.SearchAction
 import app.penmoss.search.SearchActions
+import app.penmoss.search.SearchAnswer
 import app.penmoss.search.SearchRequest
 import app.penmoss.search.SearchResult
 import app.penmoss.search.SearchService
 import app.penmoss.search.searchNotebooks
+import app.penmoss.ui.MainActivity
+import app.penmoss.ui.NOTE_ROUTE
 import app.penmoss.ui.RootUi
 import app.penmoss.ui.SEARCH_ROUTE
 import app.penmoss.ui.common.BackButton
 import app.penmoss.ui.common.DateLabels
+import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.EmptyMessage
 import app.penmoss.ui.common.FolderChoice
 import app.penmoss.ui.common.IconButton
 import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.LocalSearchMatch
+import app.penmoss.ui.common.LucideAssets
 import app.penmoss.ui.common.NoteItem
+import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.PenmossDialog
+import app.penmoss.ui.common.PenmossSnackbar
 import app.penmoss.ui.common.SheetTitle
+import app.penmoss.ui.common.SnackbarTone
 import app.penmoss.ui.common.counted
 import app.penmoss.ui.common.mark
+import app.penmoss.ui.common.rememberLucideIcons
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.common.say
 import app.penmoss.ui.folders.FolderPickerSheet
 import app.penmoss.ui.leave
+import app.penmoss.ui.plugins.rememberCommandsOff
+import app.penmoss.ui.plugins.rememberPlugins
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** The Updated filter's choices, in the web's words (T40 P6, FD3): a label and its days back. */
 internal val DATE_RANGES: List<Pair<String, Int?>> = listOf(
@@ -230,20 +255,20 @@ fun SearchScreen(
     saved: Boolean? = null,
     onSave: () -> Unit = {},
     /** The saved searches, listed while nothing is typed. */
-    savedSearches: List<app.penmoss.engine.settings.Bookmark.Search> = emptyList(),
-    onSavedSearch: (app.penmoss.engine.settings.Bookmark.Search) -> Unit = {},
+    savedSearches: List<Bookmark.Search> = emptyList(),
+    onSavedSearch: (Bookmark.Search) -> Unit = {},
     /** Where what Save Search did is said. */
-    snackbar: androidx.compose.material3.SnackbarHostState? = null,
+    snackbar: SnackbarHostState? = null,
 ) {
     val focus = remember { FocusRequester() }
-    val lucide = app.penmoss.ui.common.rememberLucideIcons()
+    val lucide = rememberLucideIcons()
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     var picking by remember { mutableStateOf<String?>(null) }
     Scaffold(
         snackbarHost = {
             if (snackbar != null) {
-                androidx.compose.material3.SnackbarHost(snackbar) { app.penmoss.ui.common.PenmossSnackbar(it) }
+                SnackbarHost(snackbar) { PenmossSnackbar(it) }
             }
         },
         topBar = {
@@ -281,17 +306,17 @@ fun SearchScreen(
                         IconButton(
                             onClick = trackedClick("search.match-case") { onMatchCase(!matchCase) },
                             modifier = Modifier.testTag("searchMatchCase").semantics {
-                                toggleableState = androidx.compose.ui.state.ToggleableState(matchCase)
+                                toggleableState = ToggleableState(matchCase)
                             },
                             colors = if (matchCase) {
-                                androidx.compose.material3.IconButtonDefaults.filledTonalIconButtonColors()
+                                IconButtonDefaults.filledTonalIconButtonColors()
                             } else {
-                                androidx.compose.material3.IconButtonDefaults.iconButtonColors()
+                                IconButtonDefaults.iconButtonColors()
                             },
                         ) {
                             val glyph = lucide?.icon("case-sensitive")
                             if (glyph != null) {
-                                Icon(app.penmoss.ui.common.LucideAssets.vector(glyph), contentDescription = "Match Case")
+                                Icon(LucideAssets.vector(glyph), contentDescription = "Match Case")
                             } else {
                                 Text("Aa", fontWeight = if (matchCase) FontWeight.Bold else null)
                             }
@@ -305,7 +330,7 @@ fun SearchScreen(
                         ) {
                             val glyph = lucide?.icon(if (saved) "bookmark-check" else "bookmark-plus")
                             val label = if (saved) "Remove Saved Search" else "Save Search…"
-                            if (glyph != null) Icon(app.penmoss.ui.common.LucideAssets.vector(glyph), contentDescription = label)
+                            if (glyph != null) Icon(LucideAssets.vector(glyph), contentDescription = label)
                             else Icon(Icons.Default.Add, contentDescription = label)
                         }
                     }
@@ -412,7 +437,7 @@ fun SearchScreen(
         "folder" -> FolderPickerSheet(
             title = "Search in",
             // The first choice is the whole vault here, not the top level alone.
-            choices = folderChoices.map { if (it.id == null && it.name == app.penmoss.ui.common.Items.TOP_LEVEL) it.copy(name = "All Folders") else it },
+            choices = folderChoices.map { if (it.id == null && it.name == Items.TOP_LEVEL) it.copy(name = "All Folders") else it },
             current = filters.folderId,
             onPick = { id ->
                 picking = null
@@ -580,8 +605,8 @@ internal fun SearchRoute(
     val bookmarks by remember(graph) { graph.device.settings.map { it.settings.bookmarks }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(graph.device.settings.value.settings.bookmarks)
     val start = remember(saved) {
-        saved?.let { id -> app.penmoss.engine.settings.Bookmarks.flat(graph.device.settings.value.settings.bookmarks).firstOrNull { it.id == id } }
-            as? app.penmoss.engine.settings.Bookmark.Search
+        saved?.let { id -> Bookmarks.flat(graph.device.settings.value.settings.bookmarks).firstOrNull { it.id == id } }
+            as? Bookmark.Search
     }
     var query by rememberSaveable { mutableStateOf(start?.query.orEmpty()) }
     var filters by rememberSaveable(stateSaver = SearchFilterUi.Saver) {
@@ -589,12 +614,12 @@ internal fun SearchRoute(
     }
     var matchCase by rememberSaveable { mutableStateOf(start?.filters?.matchCase == true) }
     val hub = remember(graph) { runCatching { graph.device.git }.getOrNull() }
-    val views by remember(hub) { hub?.list ?: kotlinx.coroutines.flow.MutableStateFlow(emptyList()) }.collectAsStateWithLifecycle()
+    val views by remember(hub) { hub?.list ?: MutableStateFlow(emptyList()) }.collectAsStateWithLifecycle()
     // Every notebook on the phone, in Settings' order; this one alone until the list is read.
     val listed = remember(views, graph) { views.map { it.localId to it.name }.ifEmpty { listOf(graph.localId to graph.name) } }
     // Each notebook's graph: its database is read off the main thread.
     val graphs by produceState(mapOf(graph.localId to graph), listed) {
-        value = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        value = withContext(Dispatchers.IO) {
             listed.mapNotNull { (id, _) ->
                 val each = if (id == graph.localId) graph else runCatching { hub?.graph(id) }.getOrNull()
                 each?.let { id to it }
@@ -615,7 +640,7 @@ internal fun SearchRoute(
                 }
             }
         }
-        if (parts.isEmpty()) kotlinx.coroutines.flow.flowOf(emptyList()) else combine(parts) { it.toList() }
+        if (parts.isEmpty()) flowOf(emptyList()) else combine(parts) { it.toList() }
             .conflate().distinctUntilChanged().flowOn(Dispatchers.Default)
     }.collectAsStateWithLifecycle(emptyList())
     val searches = remember(graphs, listed) {
@@ -636,22 +661,22 @@ internal fun SearchRoute(
         delay(SearchService.TYPING_MS)
         val answer = runCatching {
             searchNotebooks(searches, SearchRequest(query, filters.filters(), matchCase = matchCase), filters.notebookId)
-        }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it else app.penmoss.search.SearchAnswer(emptyList(), it.message) }
+        }.getOrElse { if (it is CancellationException) throw it else SearchAnswer(emptyList(), it.message) }
         value = SearchView(answer.results, searching = false, answered = true, notice = answer.notice)
     }
     // Save Search (PEN-378): this search, its filters and Match Case, as a Quick Access bookmark.
-    val savedFilters = app.penmoss.engine.settings.SavedSearchFilters(folderId = filters.folderId, tag = filters.tag, matchCase = matchCase)
-    val candidate = app.penmoss.engine.settings.Bookmark.Search(
-        app.penmoss.engine.settings.Bookmarks.newId("search"),
-        query.trim().take(app.penmoss.engine.search.SearchNavCore.MAX_BOOKMARK_NAME),
+    val savedFilters = SavedSearchFilters(folderId = filters.folderId, tag = filters.tag, matchCase = matchCase)
+    val candidate = Bookmark.Search(
+        Bookmarks.newId("search"),
+        query.trim().take(SearchNavCore.MAX_BOOKMARK_NAME),
         query.trim(),
         savedFilters,
     )
     // Save Search asks for a name (Ryan, PEN-378): the query is the name when none is typed.
     var naming by remember { mutableStateOf(false) }
-    val existing = if (query.isBlank()) null else app.penmoss.engine.settings.Bookmarks.find(bookmarks, candidate)
-    val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val existing = if (query.isBlank()) null else Bookmarks.find(bookmarks, candidate)
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     val dates = remember { DateLabels(System.currentTimeMillis(), java.time.ZoneId.systemDefault()) }
     val here = { result: SearchResult -> result.notebookId == null || result.notebookId == graph.localId }
     /** Saves this search under [name] (blank: the query), or removes it when it is saved (null). */
@@ -659,13 +684,13 @@ internal fun SearchRoute(
         val removed = existing
         val named = candidate.copy(name = name?.trim()?.takeIf { it.isNotEmpty() } ?: candidate.name)
         val ok = graph.device.changeBookmarks { list ->
-            if (removed != null) app.penmoss.engine.settings.Bookmarks.removed(list, removed.id) else app.penmoss.engine.settings.Bookmarks.added(list, named)
+            if (removed != null) Bookmarks.removed(list, removed.id) else Bookmarks.added(list, named)
         }
         val said = when {
             !ok -> "Quick Access is full: it holds ${app.penmoss.engine.search.SearchNavCore.MAX_BOOKMARKS} bookmarks. Remove one to save this search." to
-                app.penmoss.ui.common.SnackbarTone.Error
-            removed != null -> "Removed from Quick Access." to app.penmoss.ui.common.SnackbarTone.Done
-            else -> "Saved to Quick Access." to app.penmoss.ui.common.SnackbarTone.Done
+                SnackbarTone.Error
+            removed != null -> "Removed from Quick Access." to SnackbarTone.Done
+            else -> "Saved to Quick Access." to SnackbarTone.Done
         }
         scope.launch { snackbar.say(said.first, said.second) }
     }
@@ -692,7 +717,7 @@ internal fun SearchRoute(
         onOpenResult = { result -> if (here(result)) onOpen(result.id) else onOpenElsewhere(result.notebookId!!, result.id) },
         actsOn = here,
         dateOf = { if (it > 0) dates.label(it) else "" },
-        actions = searchActionsFor(query, actionsFirst, rememberBlockActions(graph, overNote), app.penmoss.ui.plugins.rememberCommandsOff(graph)),
+        actions = searchActionsFor(query, actionsFirst, rememberBlockActions(graph, overNote), rememberCommandsOff(graph)),
         onAction = onAction,
         matchCase = matchCase,
         onMatchCase = { matchCase = it },
@@ -705,7 +730,7 @@ internal fun SearchRoute(
             }
         },
         snackbar = snackbar,
-        savedSearches = remember(bookmarks) { app.penmoss.engine.settings.Bookmarks.flat(bookmarks).filterIsInstance<app.penmoss.engine.settings.Bookmark.Search>() },
+        savedSearches = remember(bookmarks) { Bookmarks.flat(bookmarks).filterIsInstance<Bookmark.Search>() },
         onSavedSearch = { search ->
             query = search.query
             filters = SearchFilterUi(folderId = search.filters.folderId, tag = search.filters.tag)
@@ -741,7 +766,7 @@ internal fun searchActionsFor(
 @Composable
 internal fun rememberBlockActions(graph: NotebookGraph, noteId: String?): List<SearchAction> {
     if (noteId == null) return emptyList()
-    val summary = app.penmoss.ui.plugins.rememberPlugins(graph).summary ?: return emptyList()
+    val summary = rememberPlugins(graph).summary ?: return emptyList()
     return summary.plugins
         .filter { it.status == "on" }
         .flatMap { plugin -> plugin.inserts.map { SearchAction(blockActionId(noteId, it.item), it.title) } }
@@ -769,10 +794,10 @@ internal fun NavGraphBuilder.searchRoutes(root: RootUi, targets: ActionTargets) 
             onAction = { runSearchAction(it.id, targets) },
             overNote = remember(entry) {
                 root.nav.previousBackStackEntry
-                    ?.takeIf { it.destination.route == app.penmoss.ui.NOTE_ROUTE }
+                    ?.takeIf { it.destination.route == NOTE_ROUTE }
                     ?.arguments?.getString("id")
             },
-            onOpenElsewhere = { localId, id -> app.penmoss.ui.MainActivity.openNotebook(root.context, localId, note = id) },
+            onOpenElsewhere = { localId, id -> MainActivity.openNotebook(root.context, localId, note = id) },
             saved = entry.arguments?.getString("saved"),
         )
     }
@@ -784,23 +809,23 @@ internal fun NavGraphBuilder.searchRoutes(root: RootUi, targets: ActionTargets) 
  */
 @Composable
 internal fun SaveSearchDialog(query: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
-    val tracked = app.penmoss.analytics.rememberTrackedDialog("saveSearch")
+    val tracked = rememberTrackedDialog("saveSearch")
     var text by remember { mutableStateOf("") }
     val save = { tracked.done { onSave(text) }() }
-    app.penmoss.ui.common.PenmossDialog(
+    PenmossDialog(
         title = "Save Search",
         onDismiss = onDismiss,
         clearOfKeyboard = true,
-        confirm = { app.penmoss.ui.common.DialogButton("Save", event = "search.save.confirm", onClick = save, modifier = Modifier.testTag("saveSearchSave")) },
-        dismiss = { app.penmoss.ui.common.DialogButton("Cancel", event = "search.save.cancel", onClick = onDismiss) },
+        confirm = { DialogButton("Save", event = "search.save.confirm", onClick = save, modifier = Modifier.testTag("saveSearchSave")) },
+        dismiss = { DialogButton("Cancel", event = "search.save.cancel", onClick = onDismiss) },
     ) {
-        app.penmoss.ui.common.OutlinedTextField(
+        OutlinedTextField(
             value = text,
-            onValueChange = { text = it.replace("\n", " ").take(app.penmoss.engine.search.SearchNavCore.MAX_BOOKMARK_NAME) },
+            onValueChange = { text = it.replace("\n", " ").take(SearchNavCore.MAX_BOOKMARK_NAME) },
             singleLine = true,
-            placeholder = { Text(query, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
-            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
-            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { save() }),
+            placeholder = { Text(query, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { save() }),
             modifier = Modifier.fillMaxWidth().testTag("saveSearchName").typedLength("saveSearch", "name", text),
         )
     }

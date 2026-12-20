@@ -1,7 +1,9 @@
 package app.penmoss.editor
 
 import androidx.annotation.VisibleForTesting
+import app.penmoss.analytics.recordPageClick
 import app.penmoss.data.BASE_KIND
+import app.penmoss.data.FileStore
 import app.penmoss.data.FoldStore
 import app.penmoss.data.NoteStore
 import app.penmoss.data.PictureRefused
@@ -11,21 +13,25 @@ import app.penmoss.data.isPluginKind
 import app.penmoss.data.noteKind
 import app.penmoss.engine.bridge.BridgeProtocol
 import app.penmoss.engine.bridge.CommentFromEditor
+import app.penmoss.engine.bridge.ComposerFromEditor
 import app.penmoss.engine.bridge.DrawingFromEditor
 import app.penmoss.engine.bridge.FormatCommand
 import app.penmoss.engine.bridge.FromEditor
 import app.penmoss.engine.bridge.ParityFromEditor
 import app.penmoss.engine.bridge.PeriodKind
 import app.penmoss.engine.bridge.PluginActionOffer
+import app.penmoss.engine.bridge.PropertiesCore
 import app.penmoss.engine.bridge.ToEditor
+import app.penmoss.engine.bridge.WebPictureMode
 import app.penmoss.engine.settings.SettingKeys
 import app.penmoss.engine.sync.ExchangeResult
+import app.penmoss.log.PenmossLog
 import app.penmoss.sync.NoteSync
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -131,9 +137,9 @@ class NoteEditorController(
     /** Where the note's toggles are kept on this phone (T40 P8, ED8). */
     folds: FoldStore? = null,
     /** Where files dropped, pasted or picked are kept (T40 P8, ED12); without it, they are refused. */
-    files: app.penmoss.data.FileStore? = null,
+    files: FileStore? = null,
     /** How pictures from web addresses show in a note opened now (ED13); null: not at all. */
-    webPictures: (() -> app.penmoss.engine.bridge.WebPictureMode)? = null,
+    webPictures: (() -> WebPictureMode)? = null,
     /**
      * A link followed to a heading (`[[Note#Heading]]`, T40 P7, LK3): the note and the heading,
      * or null for the note's top. Without it, links open by [onOpenNote].
@@ -375,7 +381,7 @@ class NoteEditorController(
     fun onPageMessage(raw: String) {
         val message = BridgeProtocol.decodeFromEditor(raw)
         if (message == null) {
-            app.penmoss.log.PenmossLog.warn(TAG, "Unreadable message from the editor page")
+            PenmossLog.warn(TAG, "Unreadable message from the editor page")
             return
         }
         when (message) {
@@ -567,7 +573,7 @@ class NoteEditorController(
             }
             // A tracked control in the note was used (PEN-175): recorded under the Mac's id, only
             // one the catalogue lists.
-            is FromEditor.Click -> app.penmoss.analytics.recordPageClick(message.id, message.state)
+            is FromEditor.Click -> recordPageClick(message.id, message.state)
             // Conflict copies are made for the app as a whole (EditorPageServices), and other
             // notes' content for links and embeds by LinkedNotes (T40 P7).
             is FromEditor.ConflictCopy, is FromEditor.CopyFailed -> Unit
@@ -579,14 +585,14 @@ class NoteEditorController(
             is ParityFromEditor -> tools.onMessage(message)
             is CommentFromEditor -> comments.onMessage(message)
             // Templates and Note Composer (PEN-363, PEN-373) are the note screen's NoteComposer's.
-            is app.penmoss.engine.bridge.ComposerFromEditor -> Unit
+            is ComposerFromEditor -> Unit
             // The note screen keeps the drawing bar's state itself (PEN-189); a scene is a file's.
             is DrawingFromEditor.Shown -> Unit
             is DrawingFromEditor.SceneWanted -> files.scene(message)
             is FromEditor.NoteContent, is FromEditor.WatchNote, is FromEditor.BaseEmbed,
             is FromEditor.BaseLayout, is FromEditor.BaseLayoutGone -> Unit
             is FromEditor.Error -> {
-                app.penmoss.log.PenmossLog.warn(TAG, "Editor page: ${message.message}")
+                PenmossLog.warn(TAG, "Editor page: ${message.message}")
                 onPageError(message.message)
                 // The period's note could not be made (T40 P5): say so instead of loading. Only the
                 // error of the request asked last ends the wait; any other error leaves it waiting
@@ -738,7 +744,7 @@ class NoteEditorController(
      * retypes or removes one on the note's document, says why when it can't, and noteInfo follows.
      */
     fun setProperty(name: String, type: String, input: String, items: List<String> = emptyList()) =
-        describe(ToEditor.SetProperty(noteId, name, type, input.take(app.penmoss.engine.bridge.PropertiesCore.VALUE_MAX), items))
+        describe(ToEditor.SetProperty(noteId, name, type, input.take(PropertiesCore.VALUE_MAX), items))
 
     fun renameProperty(from: String, to: String) = describe(ToEditor.RenameProperty(noteId, from, to))
 

@@ -46,6 +46,7 @@ import app.penmoss.engine.bridge.PropertyNames
 import app.penmoss.ui.common.BackButton
 import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.EmptyMessage
+import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.PenmossSnackbar
@@ -172,7 +173,7 @@ internal fun PropertyNotesSheet(row: PropertyRow, notes: List<PropertyNote>?, on
         SheetTitle("Notes with ${row.name}")
         LazyColumn(Modifier.fillMaxWidth().padding(bottom = 24.dp).testTag("propertyNotes")) {
             items(notes.orEmpty(), key = { it.id }) { note ->
-                SheetAction(note.title.ifBlank { app.penmoss.ui.common.Items.UNTITLED }, "propertyNote-${note.id}", "properties.notes.open", tracked.done { onOpen(note.id) })
+                SheetAction(note.title.ifBlank { Items.UNTITLED }, "propertyNote-${note.id}", "properties.notes.open", tracked.done { onOpen(note.id) })
             }
         }
     }

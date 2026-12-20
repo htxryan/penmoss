@@ -1,17 +1,54 @@
 package app.penmoss
 
 import android.content.Context
+import androidx.annotation.VisibleForTesting
+import app.penmoss.ai.AiDescriptions
+import app.penmoss.ai.AiKeyStore
+import app.penmoss.ai.AnthropicClient
+import app.penmoss.ai.okHttpAi
+import app.penmoss.analytics.AnalyticsService
+import app.penmoss.analytics.SettingEvents
+import app.penmoss.capture.ClipRenderClient
+import app.penmoss.capture.PageFetcher
+import app.penmoss.capture.PageRenderer
 import app.penmoss.data.PenmossDatabase
 import app.penmoss.data.SettingsStore
 import app.penmoss.editor.NotePages
+import app.penmoss.editor.PluginPages
+import app.penmoss.editor.RemotePictures
+import app.penmoss.editor.WebPictureSettings
+import app.penmoss.editor.WebPictures
+import app.penmoss.engine.attempt
+import app.penmoss.engine.git.OwnerAnswer
+import app.penmoss.engine.git.OwnerConfirm
+import app.penmoss.engine.settings.Bookmark
+import app.penmoss.engine.settings.Bookmarks
+import app.penmoss.engine.settings.PluginFeatures
 import app.penmoss.engine.settings.SettingKeys
 import app.penmoss.engine.settings.ThemeCatalogue
 import app.penmoss.engine.settings.ThemeEdits
+import app.penmoss.feedback.ErrorScrub
+import app.penmoss.feedback.FeedbackOutbox
+import app.penmoss.feedback.GitHubFeedbackApi
+import app.penmoss.feedback.GitHubFeedbackConfig
+import app.penmoss.feedback.PrefsFeedbackLedger
+import app.penmoss.feedback.RecentErrors
+import app.penmoss.git.GitNotebookHub
+import app.penmoss.git.JournalDeviceSettings
+import app.penmoss.git.firstrun.GitHubBrowse
+import app.penmoss.git.firstrun.okHttpBrowse
+import app.penmoss.github.GitHubDeviceSignIn
+import app.penmoss.github.GitHubTokenModel
+import app.penmoss.github.GitHubTokenStore
+import app.penmoss.github.okHttpSignInPost
+import app.penmoss.log.PenmossLog
 import app.penmoss.security.KeystoreSecretBox
+import app.penmoss.security.OwnerCheckResult
 import app.penmoss.security.PhoneOwnerCheck
 import app.penmoss.security.ResumedActivity
 import app.penmoss.security.SecretBox
 import app.penmoss.ui.common.Appearance
+import app.penmoss.ui.plugins.GitHubPlugins
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.CoroutineContext
@@ -19,6 +56,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -29,6 +68,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -53,36 +93,36 @@ class DeviceGraph(
     /** The activity on screen, which the owner check prompts over (A421). */
     val activities: ResumedActivity = ResumedActivity(),
     /** The errors this run met, for feedback's Recent errors (T49, A791): shared by every notebook's graph. */
-    val errors: app.penmoss.feedback.RecentErrors = app.penmoss.feedback.RecentErrors(),
+    val errors: RecentErrors = RecentErrors(),
     /** What a note screen shows its note in: the editor's WebView; a stand-in in tests (T40 P7 review). */
     val notePages: NotePages = NotePages.Editor,
     /** What a plugin's item shows its plugin page in: its own WebView; a stand-in in tests (PEN-296 T4). */
-    val pluginPages: app.penmoss.editor.PluginPages = app.penmoss.editor.PluginPages.WebViews,
+    val pluginPages: PluginPages = PluginPages.WebViews,
     /**
      * Where Send feedback files the issue (A1010): GitHub itself, a debug build's override, or a
      * fake GitHub in tests.
      */
-    githubFeedbackConfig: app.penmoss.feedback.GitHubFeedbackConfig =
-        app.penmoss.feedback.GitHubFeedbackConfig.forBuild(BuildConfig.DEBUG, BuildConfig.GITHUB_API, BuildConfig.GITHUB_UPLOADS),
+    githubFeedbackConfig: GitHubFeedbackConfig =
+        GitHubFeedbackConfig.forBuild(BuildConfig.DEBUG, BuildConfig.GITHUB_API, BuildConfig.GITHUB_UPLOADS),
     /** Git notebooks' owner check (A855, A877): BiometricPrompt with Kotlin's own words; a fake in tests. */
-    gitOwner: app.penmoss.engine.git.OwnerConfirm = PhoneOwnerCheck.system(activities).let { check ->
-        object : app.penmoss.engine.git.OwnerConfirm {
+    gitOwner: OwnerConfirm = PhoneOwnerCheck.system(activities).let { check ->
+        object : OwnerConfirm {
             override suspend fun confirm(words: String) = confirm(words) { true }
 
             // The request's own check, as late as the prompt allows (A887).
             override suspend fun confirm(words: String, live: () -> Boolean) = when (val answer = check.confirmWords(words, live)) {
-                app.penmoss.security.OwnerCheckResult.Confirmed -> app.penmoss.engine.git.OwnerAnswer.Confirmed
-                is app.penmoss.security.OwnerCheckResult.Refused -> app.penmoss.engine.git.OwnerAnswer.Refused(answer.reason)
+                OwnerCheckResult.Confirmed -> OwnerAnswer.Confirmed
+                is OwnerCheckResult.Refused -> OwnerAnswer.Refused(answer.reason)
             }
         }
     },
     /** The git notebooks' hub (T50 G7): the app's own, made on first use; tests give one with stand-in pages and keys. */
-    makeHub: ((DeviceGraph) -> app.penmoss.git.GitNotebookHub)? = null,
+    makeHub: ((DeviceGraph) -> GitNotebookHub)? = null,
     /**
      * Usage analytics (PEN-137): the record on this phone, the answer and the sender. The app's is
      * made by `PenmossApp`; null in tests that give none, where nothing is recorded or asked.
      */
-    val analytics: app.penmoss.analytics.AnalyticsService? = null,
+    val analytics: AnalyticsService? = null,
     /** What seals the Anthropic key (PEN-161): a Keystore key of its own; tests give a software one. */
     aiBox: SecretBox = KeystoreSecretBox("penmoss.ai"),
     /** Anthropic's API (PEN-161): its own, or a fake in tests. */
@@ -93,7 +133,7 @@ class DeviceGraph(
      */
     val http: OkHttpClient = newHttp(),
     /** GitHub's API: tests give a local server's (PEN-296 T9's Install from GitHub). */
-    githubApi: String = app.penmoss.git.firstrun.GitHubBrowse.GITHUB_API,
+    githubApi: String = GitHubBrowse.GITHUB_API,
 ) {
     private val appContext = context.applicationContext
 
@@ -101,36 +141,36 @@ class DeviceGraph(
      * The person's GitHub token for Send feedback (A1012): the device's, one for the app and every
      * git notebook's screens, sealed by the Keystore and kept across sign-out.
      */
-    val githubToken: app.penmoss.github.GitHubTokenStore =
-        app.penmoss.github.GitHubTokenStore({ context.getSharedPreferences(app.penmoss.github.GitHubTokenStore.PREFS, Context.MODE_PRIVATE) }, box)
+    val githubToken: GitHubTokenStore =
+        GitHubTokenStore({ context.getSharedPreferences(GitHubTokenStore.PREFS, Context.MODE_PRIVATE) }, box)
 
     /**
      * Send feedback files the issue on GitHub from the phone with that token (A1010, A1011); no
      * Penmoss server takes part. One for the app, so a submission files once.
      */
-    val githubFeedback: app.penmoss.feedback.GitHubFeedbackApi = app.penmoss.feedback.GitHubFeedbackApi(
+    val githubFeedback: GitHubFeedbackApi = GitHubFeedbackApi(
         http,
         githubFeedbackConfig,
         token = githubToken::token,
-        ledger = app.penmoss.feedback.PrefsFeedbackLedger(context.getSharedPreferences(app.penmoss.feedback.PrefsFeedbackLedger.PREFS, Context.MODE_PRIVATE)),
+        ledger = PrefsFeedbackLedger(context.getSharedPreferences(PrefsFeedbackLedger.PREFS, Context.MODE_PRIVATE)),
     )
 
     /**
      * Settings → GitHub's Sign In with GitHub (PEN-146): GitHub's device flow, its token checked and
      * kept in [githubToken] as a typed one is (A1012).
      */
-    val githubSignIn: app.penmoss.github.GitHubDeviceSignIn = app.penmoss.github.GitHubDeviceSignIn(
-        app.penmoss.github.okHttpSignInPost(http),
+    val githubSignIn: GitHubDeviceSignIn = GitHubDeviceSignIn(
+        okHttpSignInPost(http),
         keep = { token ->
-            app.penmoss.github.GitHubTokenModel(githubToken, githubFeedback::checkToken, githubFeedback.repo).save(token)
+            GitHubTokenModel(githubToken, githubFeedback::checkToken, githubFeedback.repo).save(token)
         },
     )
 
     /** GitHub's API for the first run and Add Notebook (A1404, A1405): repositories, folders, Create New Repo. */
-    val githubBrowse: app.penmoss.git.firstrun.GitHubBrowse = app.penmoss.git.firstrun.GitHubBrowse(app.penmoss.git.firstrun.okHttpBrowse(http), githubApi)
+    val githubBrowse: GitHubBrowse = GitHubBrowse(okHttpBrowse(http), githubApi)
 
     /** Install from GitHub and Check for Updates in Settings → Plugins (PEN-296 T9). */
-    val githubPlugins: app.penmoss.ui.plugins.GitHubPlugins = app.penmoss.ui.plugins.GitHubPlugins(http, githubApi)
+    val githubPlugins: GitHubPlugins = GitHubPlugins(http, githubApi)
 
     /** Whether the network in use is metered (mobile data); true when unknown. */
     val metered: () -> Boolean = {
@@ -141,9 +181,9 @@ class DeviceGraph(
      * Pictures from web addresses in notes (T40 P8, ED13): this phone's setting, fetched with
      * no cookies or token, public addresses only, kept in a 200 MB cache.
      */
-    val webPictures = app.penmoss.editor.WebPictures(
-        app.penmoss.editor.WebPictureSettings(context.getSharedPreferences(app.penmoss.editor.WebPictureSettings.PREFS, Context.MODE_PRIVATE)),
-        app.penmoss.editor.RemotePictures(File(context.cacheDir, "remote")),
+    val webPictures = WebPictures(
+        WebPictureSettings(context.getSharedPreferences(WebPictureSettings.PREFS, Context.MODE_PRIVATE)),
+        RemotePictures(File(context.cacheDir, "remote")),
         metered = metered,
     )
 
@@ -154,19 +194,19 @@ class DeviceGraph(
      * Proof specs only: web clips may reach this phone's own loopback, where a spec's fixture site
      * listens (PEN-213). Ignored in a release build.
      */
-    @androidx.annotation.VisibleForTesting
+    @VisibleForTesting
     @Volatile
     var clipsReachLoopback = false
 
     private val clipLoopback: Boolean get() = BuildConfig.DEBUG && clipsReachLoopback
 
     /** Fetches web clips' pages and pictures, public addresses only (PEN-213). */
-    val pageFetcher: app.penmoss.capture.PageFetcher by lazy {
-        app.penmoss.capture.PageFetcher(allowed = { (clipLoopback && it.isLoopbackAddress) || app.penmoss.editor.RemotePictures.isPublic(it) })
+    val pageFetcher: PageFetcher by lazy {
+        PageFetcher(allowed = { (clipLoopback && it.isLoopbackAddress) || RemotePictures.isPublic(it) })
     }
 
     /** Draws web clips' pages in the `:clip` process (PEN-213): Save Screenshot, and pages scripts draw. */
-    val pageRenderer: app.penmoss.capture.PageRenderer by lazy { app.penmoss.capture.ClipRenderClient(appContext) { clipLoopback } }
+    val pageRenderer: PageRenderer by lazy { ClipRenderClient(appContext) { clipLoopback } }
 
     /** The device's settings as the phone shows them (T40 P1, A411); the defaults until they are read. */
     val settings: StateFlow<SettingsStore.SettingsState> = store.observeSettings()
@@ -185,9 +225,9 @@ class DeviceGraph(
      * what each notebook's engine page asks. Reads the settings as shown, this phone's own over the
      * Journal notebook's.
      */
-    val aiDescriptions: app.penmoss.ai.AiDescriptions = app.penmoss.ai.AiDescriptions(
-        app.penmoss.ai.AiKeyStore(context.getSharedPreferences(app.penmoss.ai.AiKeyStore.PREFS, Context.MODE_PRIVATE), aiBox),
-        app.penmoss.ai.AnthropicClient(app.penmoss.ai.okHttpAi(http), anthropicApi),
+    val aiDescriptions: AiDescriptions = AiDescriptions(
+        AiKeyStore(context.getSharedPreferences(AiKeyStore.PREFS, Context.MODE_PRIVATE), aiBox),
+        AnthropicClient(okHttpAi(http), anthropicApi),
         settings = { settings.value.settings.values },
     )
 
@@ -205,9 +245,9 @@ class DeviceGraph(
      * Quick Access's bookmarks changed (PEN-370): [change] makes the new list from the one shown,
      * null to leave it; written with the pinned notes beside it. False when the list was full.
      */
-    fun changeBookmarks(change: (List<app.penmoss.engine.settings.Bookmark>) -> List<app.penmoss.engine.settings.Bookmark>?): Boolean {
+    fun changeBookmarks(change: (List<Bookmark>) -> List<Bookmark>?): Boolean {
         val next = change(settings.value.settings.bookmarks) ?: return false
-        changeSettings(app.penmoss.engine.settings.Bookmarks.settings(next))
+        changeSettings(Bookmarks.settings(next))
         return true
     }
 
@@ -217,12 +257,12 @@ class DeviceGraph(
      */
     private suspend fun setSettings(changes: List<Pair<String, JsonElement?>>): Boolean {
         // Recorded by name (PEN-137): an allowlisted setting, with its value only when it is a word, a number or a boolean.
-        for ((key, value) in changes) app.penmoss.analytics.SettingEvents.record(key, value)
+        for ((key, value) in changes) SettingEvents.record(key, value)
         return journalSettings.value?.change(changes.toMap()) ?: false
     }
 
     /** The Journal notebook's device settings (A1014): null while there is no Journal notebook, or before it is read. */
-    private val journalSettings = MutableStateFlow<app.penmoss.git.JournalDeviceSettings?>(null)
+    private val journalSettings = MutableStateFlow<JournalDeviceSettings?>(null)
 
     /** The Primary (Journal) notebook's plugin states on this phone (PEN-389): null while there is none. */
     private val journalPlugins = MutableStateFlow<String?>(null)
@@ -231,8 +271,8 @@ class DeviceGraph(
      * Whether a feature of the whole app is on (PEN-389): its built-in plugin, such as Dad Jokes,
      * in the Primary Notebook ([app.penmoss.engine.settings.PluginFeatures]).
      */
-    fun appFeatureOn(feature: String): kotlinx.coroutines.flow.Flow<Boolean> =
-        journalPlugins.map { app.penmoss.engine.settings.PluginFeatures.on(it, feature) }.distinctUntilChanged()
+    fun appFeatureOn(feature: String): Flow<Boolean> =
+        journalPlugins.map { PluginFeatures.on(it, feature) }.distinctUntilChanged()
 
     /**
      * Follows the Journal notebook's device map (A1014): read again when the Journal notebook is
@@ -243,20 +283,20 @@ class DeviceGraph(
         scope.launch {
             // Built, and the registry read, off the main thread (PEN-292): the hub reads its
             // preferences and the registry from disk.
-            val hub = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { git.also { it.notebooks.warm() } }
-            combine(hub.list, hub.journalPick) { _, _ -> hub.journal() }.distinctUntilChanged().flowOn(kotlinx.coroutines.Dispatchers.IO).collectLatest { id ->
+            val hub = withContext(Dispatchers.IO) { git.also { it.notebooks.warm() } }
+            combine(hub.list, hub.journalPick) { _, _ -> hub.journal() }.distinctUntilChanged().flowOn(Dispatchers.IO).collectLatest { id ->
                 journalSettings.value = null
                 journalPlugins.value = null
                 id ?: return@collectLatest
                 // Its graph is built off the main thread too: it makes its folders and opens its database.
-                val journal = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.penmoss.engine.attempt { hub.graph(id) }.getOrNull() } ?: return@collectLatest
-                val follower = app.penmoss.git.JournalDeviceSettings(store, journal.store.settings) { set ->
+                val journal = withContext(Dispatchers.IO) { attempt { hub.graph(id) }.getOrNull() } ?: return@collectLatest
+                val follower = JournalDeviceSettings(store, journal.store.settings) { set ->
                     journal.notesServer.changeDeviceSettings(set).device
                 }
                 journalSettings.value = follower
                 // Its tree carries the device map: a pass now reads it.
                 journal.sync.requestSync()
-                kotlinx.coroutines.coroutineScope {
+                coroutineScope {
                     // Keep Settings in Step (A1137; PEN-148): the primary's changes go to the others.
                     launch { hub.keepInStep(journal) }
                     // Same Plugins in Every Notebook (PEN-338): the primary's plugins go to the others.
@@ -304,7 +344,7 @@ class DeviceGraph(
      * pass sends it, so it goes when the app comes to the front and when a GitHub token is saved.
      * New feedback waits in the notebook's graph it was sent from.
      */
-    val feedbackOutbox = app.penmoss.feedback.FeedbackOutbox(
+    val feedbackOutbox = FeedbackOutbox(
         database.feedback(),
         File(context.filesDir, "feedback/outbox"),
         githubFeedback,
@@ -323,7 +363,7 @@ class DeviceGraph(
      * own scope.
      */
     fun launchReporting(context: CoroutineContext = Dispatchers.IO, block: suspend CoroutineScope.() -> Unit): Job =
-        scope.launch(context) { app.penmoss.engine.attempt { block() }.onFailure(::reportUnlessOffline) }
+        scope.launch(context) { attempt { block() }.onFailure(::reportUnlessOffline) }
 
     /** A failure for [errors], unless it is only the network being away (A791 leaves those out). */
     fun reportUnlessOffline(error: Throwable) {
@@ -349,18 +389,18 @@ class DeviceGraph(
      * without any never starts a page.
      */
     private val gitHub = lazy {
-        makeHub?.invoke(this) ?: app.penmoss.git.GitNotebookHub(
+        makeHub?.invoke(this) ?: GitNotebookHub(
             appContext,
             main = { this },
             box = KeystoreSecretBox("penmoss.git-notebooks"),
             owner = gitOwner,
         )
     }
-    val git: app.penmoss.git.GitNotebookHub by gitHub
+    val git: GitNotebookHub by gitHub
 
     /** The hub if this phone has, or had, a git notebook; null loads nothing of them (lists, journal). */
-    val gitIfAny: app.penmoss.git.GitNotebookHub?
-        get() = if (gitHub.isInitialized() || app.penmoss.git.GitNotebookHub.anyEver(appContext)) git else null
+    val gitIfAny: GitNotebookHub?
+        get() = if (gitHub.isInitialized() || GitNotebookHub.anyEver(appContext)) git else null
 
     /**
      * Whether a validated network is up, as feedback's context says it (A331). The device has
@@ -377,8 +417,8 @@ class DeviceGraph(
         scope.launch {
             val hub = gitIfAny ?: return@launch
             hub.list.collect { views ->
-                app.penmoss.log.PenmossLog.known(
-                    app.penmoss.feedback.ErrorScrub.Known(
+                PenmossLog.known(
+                    ErrorScrub.Known(
                         login = runCatching { githubToken.login() }.getOrNull(),
                         notebooks = views.map { it.name },
                         repositories = views.flatMap { listOf(it.remote, it.repository) },

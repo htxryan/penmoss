@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.penmoss.analytics.Analytics
 import app.penmoss.analytics.trackedClick
 
 /** The widest a snackbar grows; past it, its text wraps (PEN-63). */
@@ -155,7 +156,7 @@ fun PenmossSnackbar(data: SnackbarData, modifier: Modifier = Modifier) {
                     val dismissEvent = (visuals as? PenmossSnackbarVisuals)?.dismissEvent
                     IconButton(
                         onClick = {
-                            dismissEvent?.let { app.penmoss.analytics.Analytics.click(it) }
+                            dismissEvent?.let { Analytics.click(it) }
                             data.dismiss()
                         },
                     ) {

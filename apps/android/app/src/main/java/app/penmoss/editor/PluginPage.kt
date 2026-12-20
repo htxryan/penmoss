@@ -17,6 +17,7 @@ import androidx.webkit.WebViewFeature
 import app.penmoss.BuildConfig
 import app.penmoss.engine.bridge.FromPlugin
 import app.penmoss.engine.bridge.PluginProtocol
+import app.penmoss.engine.bridge.ToPlugin
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileInputStream
@@ -255,7 +256,7 @@ object PluginPage {
             if (data.contains("\"frame\"")) {
                 (PluginProtocol.decodeFromPlugin(data) as? FromPlugin.Frame)?.let { frame ->
                     frames.register(frame)
-                    channel.send(PluginProtocol.encode(app.penmoss.engine.bridge.ToPlugin.FrameReady(frame.id)))
+                    channel.send(PluginProtocol.encode(ToPlugin.FrameReady(frame.id)))
                     return@addWebMessageListener
                 }
             }

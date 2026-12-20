@@ -341,9 +341,9 @@ data class CaptureEntity(
      */
     val clipUrl: String? = null,
     /** Save Page Text was ticked. */
-    @androidx.room.ColumnInfo(defaultValue = "0") val clipText: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val clipText: Boolean = false,
     /** Save Screenshot was ticked. */
-    @androidx.room.ColumnInfo(defaultValue = "0") val clipShot: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val clipShot: Boolean = false,
     /** Set once the page is saved into [text]: the note's title, and the page's address after redirects. */
     val clipTitle: String? = null,
     val clipSource: String? = null,

@@ -66,7 +66,7 @@ fun ThemePreview(
 ) {
     val live by EditorWebView.live.collectAsStateWithLifecycle()
     // An editor's page kept warm for the next note goes, so this one is made (PEN-294, A418).
-    androidx.compose.runtime.DisposableEffect(Unit) {
+    DisposableEffect(Unit) {
         EditorWebView.wantOwnPage()
         onDispose { EditorWebView.ownPageDone() }
     }

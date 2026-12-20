@@ -1,5 +1,6 @@
 package app.penmoss.git.firstrun
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,8 +23,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.analytics.trackedClick
+import app.penmoss.github.GitHubAccount
+import app.penmoss.github.GitHubTokenForm
+import app.penmoss.github.GitHubTokenModel
 import app.penmoss.github.SignInState
+import app.penmoss.github.githubTokenTitle
 import app.penmoss.github.signInWords
+import app.penmoss.ui.common.IconButton
 import app.penmoss.ui.common.LucideGlyph
 import app.penmoss.ui.common.roles
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,7 +57,7 @@ internal fun GitHubAccess(
     onUrl: () -> Unit,
     back: () -> Unit,
     /** Picked in the switcher (A1618): read at once. Back from Add Another Account comes back to it. */
-    account: app.penmoss.github.GitHubAccount? = null,
+    account: GitHubAccount? = null,
     /** Add Another Account from the switcher: the sign-in at once. */
     add: Boolean = false,
 ) {
@@ -93,7 +99,7 @@ internal fun GitHubAccess(
         deps.signIn?.reset()
         asked++
     }
-    fun withAccount(account: app.penmoss.github.GitHubAccount) {
+    fun withAccount(account: GitHubAccount) {
         picked = account
         adding = false
         again()
@@ -115,23 +121,23 @@ internal fun GitHubAccess(
 
     if (typing) {
         // Settings → GitHub's token page, in this frame (one page, not two; Ryan, 18 Nov 2026).
-        Frame("github-token", app.penmoss.github.githubTokenTitle(remember { deps.accounts() }), step = 2, back = { typing = false }) {
-            app.penmoss.github.GitHubTokenForm(
+        Frame("github-token", githubTokenTitle(remember { deps.accounts() }), step = 2, back = { typing = false }) {
+            GitHubTokenForm(
                 deps.accounts,
                 deps.feedbackRepo,
                 onSave = { typed ->
                     deps.addToken?.invoke(typed) ?: run {
                         val (hub, error) = readHub(deps.browse, typed.trim(), null)
-                        if (hub == null) app.penmoss.github.GitHubTokenModel.Saved(false, error!!.message)
+                        if (hub == null) GitHubTokenModel.Saved(false, error!!.message)
                         else {
                             deps.saveToken(typed.trim(), hub.login)
-                            app.penmoss.github.GitHubTokenModel.Saved(true, "Added.", hub.login)
+                            GitHubTokenModel.Saved(true, "Added.", hub.login)
                         }
                     }
                 },
                 onAdded = { saved ->
                     typing = false
-                    withAccount(app.penmoss.github.GitHubAccount(saved.login, primary = false))
+                    withAccount(GitHubAccount(saved.login, primary = false))
                 },
             )
         }
@@ -147,7 +153,7 @@ internal fun GitHubAccess(
                     "Signed In to GitHub",
                     step = 2,
                     back = back,
-                    actions = { Primary("Continue", "first-run-continue", "arrow-right", event = "firstrun.continue") { withAccount(app.penmoss.github.GitHubAccount(state.login, primary = false)) } },
+                    actions = { Primary("Continue", "first-run-continue", "arrow-right", event = "firstrun.continue") { withAccount(GitHubAccount(state.login, primary = false)) } },
                 ) {
                     Text("Signed in", Modifier.testTag("first-run-signed-in"), style = MaterialTheme.roles.rowLabel, color = MaterialTheme.colorScheme.primary)
                     Lead("Kept with the Android Keystore. Sign out in Settings → GitHub.", small = true)
@@ -190,7 +196,7 @@ internal fun GitHubAccess(
                                 .semantics { contentDescription = "Code ${state.userCode}" },
                             style = MaterialTheme.roles.display,
                         )
-                        app.penmoss.ui.common.IconButton(
+                        IconButton(
                             onClick = trackedClick("settings.github.sign-in.copy-code") { deps.copy(state.userCode) },
                             modifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp).testTag("github-signin-copy"),
                         ) { LucideGlyph("copy", contentDescription = "Copy Code", size = 22) }
@@ -238,7 +244,7 @@ internal fun GitHubAccess(
             },
         ) {
             // The Back gesture as the Back button: the repositories again, not the step before.
-            androidx.activity.compose.BackHandler(enabled = adding) { adding = false; again() }
+            BackHandler(enabled = adding) { adding = false; again() }
             if (adding) {
                 Lead("Sign in as your other GitHub account. Your other accounts, and the notebooks added with them, stay as they are.")
                 Lead("On GitHub’s page, check the account shown at the top right is the one you want; switch accounts there if it isn’t.", Modifier.testTag("first-run-add-account-hint"), small = true)

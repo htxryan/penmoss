@@ -1,11 +1,17 @@
 package app.penmoss.data
 
+import androidx.annotation.VisibleForTesting
 import app.penmoss.engine.api.ApiException
 import app.penmoss.engine.api.PenmossApi
 import app.penmoss.engine.api.UploadInterrupted
 import app.penmoss.engine.bridge.BridgeProtocol
 import app.penmoss.engine.bridge.FileLimits
 import app.penmoss.engine.bridge.StoredFile
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -14,11 +20,6 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.IOException
-import java.io.InputStream
-import java.security.MessageDigest
-import java.util.concurrent.ConcurrentHashMap
 
 /** A picture this phone will not store, with the reason to show. */
 class PictureRefused(message: String) : Exception(message)
@@ -340,7 +341,7 @@ class Attachments(
     fun bytesUsed(): Long = listOf(dir, cache).sumOf { folder -> folder.listFiles()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L }
 
     /** Forgets every picture's file. */
-    @androidx.annotation.VisibleForTesting
+    @VisibleForTesting
     fun clearFiles() {
         dir.deleteRecursively()
         cache.deleteRecursively()

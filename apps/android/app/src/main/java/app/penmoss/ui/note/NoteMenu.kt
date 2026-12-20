@@ -2,13 +2,16 @@ package app.penmoss.ui.note
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,9 +23,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
 import app.penmoss.engine.bridge.CopyFormat
+import app.penmoss.ui.common.SheetTitle
 import app.penmoss.ui.common.TipIconButton
 import app.penmoss.ui.open
 
@@ -169,23 +175,23 @@ internal fun NoteMenuItem(label: String, tag: String, enabled: Boolean, close: (
  * Add Heading to Quick Access… (PEN-370): the note's headings, one to pick; the Mac adds the
  * heading above the caret, which a phone's keyboard-less reading rarely has.
  */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun HeadingBookmarkSheet(headings: List<String>, onPick: (String) -> Unit, onDismiss: () -> Unit) {
-    val tracked = app.penmoss.analytics.rememberTrackedDialog("headingBookmark")
-    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss) {
-        app.penmoss.ui.common.SheetTitle("Add Heading to Quick Access")
+    val tracked = rememberTrackedDialog("headingBookmark")
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        SheetTitle("Add Heading to Quick Access")
         if (headings.isEmpty()) {
             Text(
                 "This note has no headings yet.",
                 Modifier.padding(horizontal = 16.dp, vertical = 12.dp).testTag("headingBookmarkNone"),
             )
         }
-        androidx.compose.foundation.lazy.LazyColumn(Modifier.testTag("headingBookmarkChoices")) {
+        LazyColumn(Modifier.testTag("headingBookmarkChoices")) {
             items(headings.size) { index ->
                 val heading = headings[index]
                 DropdownMenuItem(
-                    text = { Text(heading, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                    text = { Text(heading, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     onClick = trackedClick("note.menu.quick-access.heading.pick", tracked.done { onPick(heading) }),
                     modifier = Modifier.testTag("headingBookmark-$index"),
                 )

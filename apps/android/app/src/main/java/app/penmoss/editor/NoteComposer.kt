@@ -7,11 +7,13 @@ import app.penmoss.engine.bridge.BridgeProtocol
 import app.penmoss.engine.bridge.ComposerBridge
 import app.penmoss.engine.bridge.ComposerFromEditor
 import app.penmoss.engine.bridge.ComposerToEditor
+import app.penmoss.engine.bridge.FromEditor
 import app.penmoss.engine.bridge.LeaveBehind
 import app.penmoss.engine.bridge.OutgoingLink
 import app.penmoss.engine.bridge.OutgoingMention
 import app.penmoss.engine.bridge.TemplateQuestion
 import app.penmoss.sync.NoteSync
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -74,7 +76,7 @@ class NoteComposer(
     fun onPageMessage(raw: String) {
         val decoded = BridgeProtocol.decodeFromEditor(raw)
         // A page made again holds no question or Extract it asked: they will never be answered.
-        if (decoded == app.penmoss.engine.bridge.FromEditor.Ready) pageReloaded()
+        if (decoded == FromEditor.Ready) pageReloaded()
         val message = decoded as? ComposerFromEditor ?: return
         if (stopped || message.noteId != noteId) return
         when (message) {
@@ -108,7 +110,7 @@ class NoteComposer(
                 sync.syncNote(templateId)
                 api().templateContent(templateId)
             }.getOrElse { problem ->
-                if (problem is kotlinx.coroutines.CancellationException) throw problem
+                if (problem is CancellationException) throw problem
                 notify(TEMPLATE_UNREADABLE)
                 return@launch
             }

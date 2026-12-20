@@ -42,12 +42,12 @@ import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
 import app.penmoss.ui.common.BackButton
+import app.penmoss.ui.common.BaseIcon
 import app.penmoss.ui.common.ConfirmDialog
 import app.penmoss.ui.common.EmptyMessage
-import app.penmoss.ui.common.BaseIcon
-import app.penmoss.ui.common.KindIcon
 import app.penmoss.ui.common.FolderIcon
 import app.penmoss.ui.common.Items
+import app.penmoss.ui.common.KindIcon
 import app.penmoss.ui.common.PenmossSnackbar
 import app.penmoss.ui.common.Said
 import app.penmoss.ui.common.SectionTitle
@@ -59,6 +59,7 @@ import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.common.say
 import app.penmoss.ui.folders.TransferWords
+import app.penmoss.ui.settings.SettingsIcons
 
 /** One note in Trash as the screen shows it (NT13). */
 data class TrashEntryUi(
@@ -270,8 +271,8 @@ fun NoteActionsSheet(
                 // New's Note and Folder, beside the note, as the Mac's (PEN-341).
                 if (onNewNoteHere != null || onNewFolderHere != null) {
                     SheetSubmenu("New", "noteAction-new", event = "tree.note-menu.new") {
-                        onNewNoteHere?.let { SheetIconAction(app.penmoss.ui.settings.SettingsIcons.Note, "Note", "noteAction-newNote", event = "tree.note-menu.new-note", tracked.done(it)) }
-                        onNewFolderHere?.let { SheetIconAction(app.penmoss.ui.settings.SettingsIcons.FolderPlus, "Folder", "noteAction-newFolder", event = "tree.note-menu.new-folder", tracked.done(it)) }
+                        onNewNoteHere?.let { SheetIconAction(SettingsIcons.Note, "Note", "noteAction-newNote", event = "tree.note-menu.new-note", tracked.done(it)) }
+                        onNewFolderHere?.let { SheetIconAction(SettingsIcons.FolderPlus, "Folder", "noteAction-newFolder", event = "tree.note-menu.new-folder", tracked.done(it)) }
                     }
                 }
                 SheetAction("Move to Folder…", "noteAction-move", event = "tree.note-menu.move", tracked.done(onMove))

@@ -10,6 +10,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.DeviceGraph
+import app.penmoss.analytics.SettingEvents
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -33,7 +34,7 @@ internal fun StorageRoute(device: DeviceGraph, onBack: () -> Unit) {
         use,
         setting,
         onWebPictures = { setting ->
-            app.penmoss.analytics.SettingEvents.recordValue("pictures.fromWeb", setting.key)
+            SettingEvents.recordValue("pictures.fromWeb", setting.key)
             device.webPictures.settings.set(setting)
         },
         onClearWebPictures = {

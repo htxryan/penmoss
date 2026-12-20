@@ -15,6 +15,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,15 +25,18 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import app.penmoss.analytics.WindowEvents
 import app.penmoss.editor.EditorWebView
 import app.penmoss.engine.notes.DeepLink
 import app.penmoss.engine.notes.DeepLinks
+import app.penmoss.engine.settings.PluginFeatures
 import app.penmoss.git.GitNotebookActivity
 import app.penmoss.git.LastPlace
 import app.penmoss.git.LaunchPrefs
 import app.penmoss.git.LaunchStep
-import app.penmoss.git.launchStep
 import app.penmoss.git.NotebooksHome
+import app.penmoss.git.OnLaunch
+import app.penmoss.git.launchStep
 import app.penmoss.graph
 import app.penmoss.ui.common.PenmossTheme
 import app.penmoss.ui.common.followShownVariant
@@ -177,10 +181,10 @@ class MainActivity : ComponentActivity() {
             }
         }
         // The window's size (PEN-174): one main window, through the first run too.
-        app.penmoss.analytics.WindowEvents.attach(this, "main")
+        WindowEvents.attach(this, "main")
     }
 
-    @androidx.compose.runtime.Composable
+    @Composable
     private fun Shown() {
         val shown by stack.shown.collectAsStateWithLifecycle()
         val states = rememberSaveableStateHolder()
@@ -315,13 +319,13 @@ class MainActivity : ComponentActivity() {
             // choice is kept for when it's on again.
             val journal = graph.git.journal()
             val homepageOn = journal != null && runCatching {
-                app.penmoss.engine.settings.PluginFeatures.on(
+                PluginFeatures.on(
                     graph.git.graph(journal).store.settings.pluginStatesNow(),
-                    app.penmoss.engine.settings.PluginFeatures.HOMEPAGE,
+                    PluginFeatures.HOMEPAGE,
                 )
             }.getOrDefault(false)
             launchStep(
-                if (homepageOn) LaunchPrefs.choice(context) else app.penmoss.git.OnLaunch.RESTORE,
+                if (homepageOn) LaunchPrefs.choice(context) else OnLaunch.RESTORE,
                 present,
                 graph.git.journal(),
                 LaunchPrefs.homepage(context),

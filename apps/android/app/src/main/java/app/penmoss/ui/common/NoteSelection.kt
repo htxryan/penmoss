@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.currentStateAsState
 import app.penmoss.analytics.trackedClick
 import app.penmoss.data.NoteStore
 import app.penmoss.ui.folders.TransferWords
+import app.penmoss.ui.settings.SettingsIcons
 import app.penmoss.ui.trash.UNDO_MS
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -168,13 +169,13 @@ fun SelectionBar(
                     if (one && (onNewNoteHere != null || onNewFolderHere != null)) {
                         DropdownSubmenu("New", "selectionNew", event = "selection.more.new") {
                             onNewNoteHere?.let { new ->
-                                DropdownIconItem(app.penmoss.ui.settings.SettingsIcons.Note, "Note", "selectionNewNote", event = "selection.more.new-note") {
+                                DropdownIconItem(SettingsIcons.Note, "Note", "selectionNewNote", event = "selection.more.new-note") {
                                     more = false
                                     new()
                                 }
                             }
                             onNewFolderHere?.let { new ->
-                                DropdownIconItem(app.penmoss.ui.settings.SettingsIcons.FolderPlus, "Folder", "selectionNewFolder", event = "selection.more.new-folder") {
+                                DropdownIconItem(SettingsIcons.FolderPlus, "Folder", "selectionNewFolder", event = "selection.more.new-folder") {
                                     more = false
                                     new()
                                 }

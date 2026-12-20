@@ -1,5 +1,7 @@
 package app.penmoss.git.firstrun
 
+import app.penmoss.github.GitHubAccount
+
 /**
  * The first run's flow on Android (A1404's "One Step per Screen", which Android now has too): what
  * each screen is, where a new notebook goes, and the words the screens share. The Mac's is
@@ -56,7 +58,7 @@ sealed interface Screen {
     data class GitHub(
         val then: AfterGitHub,
         /** An account picked in the switcher (option 2, A1618): read it without asking. */
-        val account: app.penmoss.github.GitHubAccount? = null,
+        val account: GitHubAccount? = null,
         /** Add Another Account from the switcher: straight to the sign-in. */
         val add: Boolean = false,
     ) : Screen

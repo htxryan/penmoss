@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -21,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
@@ -32,10 +34,12 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.KeyEventType
@@ -43,7 +47,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -73,13 +76,19 @@ import app.penmoss.analytics.TreeEvents
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.typedLength
+import app.penmoss.engine.api.PluginKindSummary
 import app.penmoss.ui.Choosing
 import app.penmoss.ui.FolderNaming
 import app.penmoss.ui.RootUi
+import app.penmoss.ui.TemplatePick
+import app.penmoss.ui.bases.newBaseWords
 import app.penmoss.ui.common.ConfirmDialog
 import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.FolderItem
+import app.penmoss.ui.common.ItemIconSheetActions
 import app.penmoss.ui.common.Items
+import app.penmoss.ui.common.KindIcons
+import app.penmoss.ui.common.LocalNoteKeys
 import app.penmoss.ui.common.NoteItem
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.PenmossDialog
@@ -95,10 +104,14 @@ import app.penmoss.ui.keys.LocalAppCommands
 import app.penmoss.ui.keys.typesCharacter
 import app.penmoss.ui.leave
 import app.penmoss.ui.open
+import app.penmoss.ui.plugins.PAGES_KIND
+import app.penmoss.ui.plugins.newItemHere
+import app.penmoss.ui.settings.SettingsIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.launch
 
 /**
  * What a long press on a folder row offers (T40 P4, NT3–NT5): make a folder inside it (New Folder
@@ -120,8 +133,8 @@ fun FolderSheet(
     /** Makes a base filtered to this folder and opens it (PEN-27); none offered when null. */
     onNewBaseHere: (() -> Unit)? = null,
     /** New’s <Kind>… for each kind a plugin on here makes (PEN-296, PEN-341). */
-    newItems: List<app.penmoss.engine.api.PluginKindSummary> = emptyList(),
-    onNewItemHere: (app.penmoss.engine.api.PluginKindSummary) -> Unit = {},
+    newItems: List<PluginKindSummary> = emptyList(),
+    onNewItemHere: (PluginKindSummary) -> Unit = {},
     /** AI Descriptions for this folder (PEN-161): its setting, and Describe Notes Now. */
     ai: FolderAi? = null,
     /** Move to Notebook… and Copy to Notebook… (PEN-217): none offered with no other notebook. */
@@ -147,21 +160,21 @@ fun FolderSheet(
         SheetTitle(Items.folderName(name))
         Box(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
             // Scrolls: with AI Descriptions (PEN-161) it can be taller than a small phone's sheet.
-            Column(Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 // One New, its items every kind of thing the folder can hold, as the Mac's (PEN-341).
                 SheetSubmenu("New", "folderAction-new", event = "tree.folder-menu.new") {
-                    onNewNoteHere?.let { SheetIconAction(app.penmoss.ui.settings.SettingsIcons.Note, "Note", "folderAction-newNote", event = "tree.folder-menu.new-note", tracked.done(it)) }
-                    onNewFromTemplateHere?.let { SheetIconAction(app.penmoss.ui.settings.SettingsIcons.Note, "Note from Template…", "folderAction-newFromTemplate", event = "tree.folder-menu.new-from-template", tracked.done(it)) }
-                    onNewBaseHere?.let { SheetIconAction(app.penmoss.ui.settings.SettingsIcons.Base, app.penmoss.ui.bases.newBaseWords(here = true), "folderAction-newBase", event = "tree.folder-menu.new-base", tracked.done(it)) }
+                    onNewNoteHere?.let { SheetIconAction(SettingsIcons.Note, "Note", "folderAction-newNote", event = "tree.folder-menu.new-note", tracked.done(it)) }
+                    onNewFromTemplateHere?.let { SheetIconAction(SettingsIcons.Note, "Note from Template…", "folderAction-newFromTemplate", event = "tree.folder-menu.new-from-template", tracked.done(it)) }
+                    onNewBaseHere?.let { SheetIconAction(SettingsIcons.Base, newBaseWords(here = true), "folderAction-newBase", event = "tree.folder-menu.new-base", tracked.done(it)) }
                     for (kind in newItems) {
-                        val icon = app.penmoss.ui.common.KindIcons.of(kind.icon)
-                        if (kind.kind == app.penmoss.ui.plugins.PAGES_KIND) {
-                            SheetIconAction(icon, app.penmoss.ui.plugins.newItemHere(kind), "folderAction-new-${kind.id}", event = "tree.folder-menu.new-item.page", tracked.done { onNewItemHere(kind) })
+                        val icon = KindIcons.of(kind.icon)
+                        if (kind.kind == PAGES_KIND) {
+                            SheetIconAction(icon, newItemHere(kind), "folderAction-new-${kind.id}", event = "tree.folder-menu.new-item.page", tracked.done { onNewItemHere(kind) })
                         } else {
-                            SheetIconAction(icon, app.penmoss.ui.plugins.newItemHere(kind), "folderAction-new-${kind.id}", event = "tree.folder-menu.new-item", tracked.done { onNewItemHere(kind) })
+                            SheetIconAction(icon, newItemHere(kind), "folderAction-new-${kind.id}", event = "tree.folder-menu.new-item", tracked.done { onNewItemHere(kind) })
                         }
                     }
-                    SheetIconAction(app.penmoss.ui.settings.SettingsIcons.FolderPlus, "Folder", "folderAction-subfolder", event = "tree.folder-menu.new-folder", tracked.done(onNewSubfolder))
+                    SheetIconAction(SettingsIcons.FolderPlus, "Folder", "folderAction-subfolder", event = "tree.folder-menu.new-folder", tracked.done(onNewSubfolder))
                 }
                 SheetAction("Rename", "folderAction-rename", event = "tree.folder-menu.rename", tracked.done(onRename))
                 if (bookmarked != null) {
@@ -174,7 +187,7 @@ fun FolderSheet(
                 }
                 onRandomNote?.let { SheetAction("Open Random Note", "folderAction-random", event = "tree.folder-menu.random-note", tracked.done(it)) }
                 folderId?.let { id ->
-                    app.penmoss.ui.common.ItemIconSheetActions("folder", id, name, "folderAction", done = { tracked.done(it) })
+                    ItemIconSheetActions("folder", id, name, "folderAction", done = { tracked.done(it) })
                 }
                 SheetAction("Move To…", "folderAction-move", event = "tree.folder-menu.move", tracked.done(onMove))
                 onTransfer?.let { transfer ->
@@ -202,7 +215,7 @@ data class FolderAi(val value: String?, val onChoose: (String) -> Unit, val onDe
 /** The Mac's flat group (A1656): AI Descriptions, Inherit, On and Off, then Describe Notes Now. */
 @Composable
 private fun FolderAiSection(ai: FolderAi, onDescribeAll: () -> Unit) {
-    androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 4.dp))
+    HorizontalDivider(Modifier.padding(vertical = 4.dp))
     Text(
         "AI Descriptions",
         Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
@@ -221,7 +234,7 @@ private fun FolderAiSection(ai: FolderAi, onDescribeAll: () -> Unit) {
                 )
                 .padding(horizontal = 24.dp, vertical = 8.dp)
                 .testTag("folderAi-$value"),
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             RadioButton(selected = ai.value == value, onClick = null, enabled = ai.value != null)
             Text(label, Modifier.padding(start = 12.dp), style = MaterialTheme.roles.rowLabel)
@@ -600,7 +613,7 @@ private fun DragHandle() {
         val stepY = size.height / 3
         for (column in 0..1) {
             for (row in 0..2) {
-                drawCircle(color, radius, center = androidx.compose.ui.geometry.Offset(stepX * (column + 0.5f), stepY * (row + 0.5f)))
+                drawCircle(color, radius, center = Offset(stepX * (column + 0.5f), stepY * (row + 0.5f)))
             }
         }
     }
@@ -619,7 +632,7 @@ internal fun NavGraphBuilder.folderRoutes(root: RootUi) {
             sort = { if (folderId != null) root.sortFolder(folderId, it) },
             newBase = { root.newBase(folderId) },
             newPage = { root.newPage(folderId) },
-            newFromTemplate = { root.templatePick = app.penmoss.ui.TemplatePick(folderId) },
+            newFromTemplate = { root.templatePick = TemplatePick(folderId) },
         )
         val contents by remember(folderId) {
             combine(graph.store.editor.observeList(), graph.store.folders.observeFolders(), graph.store.folders.observeRootSortMode()) { notes, folders, mode ->
@@ -645,7 +658,7 @@ internal fun NavGraphBuilder.folderRoutes(root: RootUi) {
         var showKeyCounter by remember { mutableStateOf(false) }
         var showMigrateKeys by remember { mutableStateOf(false) }
         var keyBusy by remember { mutableStateOf(false) }
-        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        val scope = rememberCoroutineScope()
         FolderScreen(
             title = contents.name,
             folders = contents.folders,
@@ -673,15 +686,15 @@ internal fun NavGraphBuilder.folderRoutes(root: RootUi) {
             onSort = { if (folderId != null) root.sortFolder(folderId, it) },
             onNewFolder = { root.folderNaming = FolderNaming.Create(folderId) },
             onNewBase = { root.newBase(folderId) },
-            onNewFromTemplate = { root.templatePick = app.penmoss.ui.TemplatePick(folderId) },
+            onNewFromTemplate = { root.templatePick = TemplatePick(folderId) },
             onRandomNote = folderId?.let { id -> { root.openRandomNote(id) } },
             newItems = root.creatable,
             onNewItem = { root.newItem(folderId, it) },
             onRenameFolder = { if (folderId != null) root.folderNaming = FolderNaming.Rename(folderId, contents.name) },
             onMoveFolderTo = { if (folderId != null) root.choosing = Choosing.MoveFolder(folderId, contents.name) },
             onDeleteFolder = { if (folderId != null) root.askDeleteFolder(folderId) },
-            onKeyCounter = folderId?.takeIf { app.penmoss.ui.common.LocalNoteKeys.current }?.let { { showKeyCounter = true } },
-            onMigrateKeys = folderId?.takeIf { app.penmoss.ui.common.LocalNoteKeys.current }?.let { { showMigrateKeys = true } },
+            onKeyCounter = folderId?.takeIf { LocalNoteKeys.current }?.let { { showKeyCounter = true } },
+            onMigrateKeys = folderId?.takeIf { LocalNoteKeys.current }?.let { { showMigrateKeys = true } },
             onFolderLongPress = { root.folderActing = it },
             reordering = root.folderReordering == folderId,
             onReorder = { root.folderReordering = if (it) folderId else null },

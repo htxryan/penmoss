@@ -21,6 +21,7 @@ import app.penmoss.data.Attachments
 import app.penmoss.engine.bridge.FromPlugin
 import app.penmoss.engine.bridge.PluginProtocol
 import app.penmoss.engine.bridge.ToPlugin
+import app.penmoss.engine.notes.DeepLinks
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileInputStream
@@ -411,7 +412,7 @@ object EditorWebView {
     }
 
     fun openExternally(context: Context, url: Uri, forceBrowser: Boolean = false) {
-        if (!forceBrowser && app.penmoss.engine.notes.DeepLinks.parse(url.toString()) != null) {
+        if (!forceBrowser && DeepLinks.parse(url.toString()) != null) {
             runCatching {
                 context.startActivity(
                     Intent(Intent.ACTION_VIEW, url)

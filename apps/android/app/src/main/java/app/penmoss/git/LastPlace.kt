@@ -2,6 +2,8 @@ package app.penmoss.git
 
 import android.content.Context
 import android.os.Bundle
+import app.penmoss.ui.NOTE_ROUTE
+import app.penmoss.ui.settings.SettingsRoutes
 
 /**
  * Where the app was left (Ryan, 18 Nov 2026; A1624), so the next launch opens there, even after a
@@ -21,9 +23,9 @@ data class LastPlace(val localId: String, val kind: Kind, val id: String? = null
         /** What the screen in front, by its route and arguments, leaves to come back to. */
         fun of(localId: String, route: String?, arguments: Bundle?): LastPlace = when {
             route == null -> LastPlace(localId, Kind.NOTES)
-            route == app.penmoss.ui.NOTE_ROUTE -> arguments?.getString("id")?.let { LastPlace(localId, Kind.NOTE, it) } ?: LastPlace(localId, Kind.NOTES)
+            route == NOTE_ROUTE -> arguments?.getString("id")?.let { LastPlace(localId, Kind.NOTE, it) } ?: LastPlace(localId, Kind.NOTES)
             route == FOLDER_ROUTE -> arguments?.getString("id")?.let { LastPlace(localId, Kind.FOLDER, it) } ?: LastPlace(localId, Kind.NOTES)
-            route == app.penmoss.ui.settings.SettingsRoutes.HOME || route.startsWith("${app.penmoss.ui.settings.SettingsRoutes.HOME}/") ||
+            route == SettingsRoutes.HOME || route.startsWith("${app.penmoss.ui.settings.SettingsRoutes.HOME}/") ||
                 route.startsWith("${app.penmoss.ui.settings.SettingsRoutes.HOME}?") -> LastPlace(localId, Kind.SETTINGS)
             else -> LastPlace(localId, Kind.NOTES)
         }

@@ -1,6 +1,8 @@
 package app.penmoss.data
 
 import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.RawQuery
 import androidx.room.Upsert
@@ -25,7 +27,7 @@ interface SearchDao {
     @Query("DELETE FROM note_tags WHERE noteId = :noteId")
     suspend fun clearTags(noteId: String)
 
-    @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.IGNORE)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun addTags(tags: List<NoteTagEntity>)
 
     /** Listed notes' `aliases` properties that pass Search's filters (PEN-365). */
@@ -47,7 +49,7 @@ interface SearchDao {
     @Query("DELETE FROM note_properties WHERE noteId = :noteId")
     suspend fun clearProperties(noteId: String)
 
-    @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun addProperties(properties: List<NotePropertyEntity>)
 
     /** Every tag on a live note, with how many carry it, A–Z. */

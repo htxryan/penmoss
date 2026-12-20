@@ -39,15 +39,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.NotebookGraph
+import app.penmoss.analytics.TrackNotePanel
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
-import app.penmoss.ui.common.FilledTonalButton
-import app.penmoss.ui.common.KeyChip
-import app.penmoss.ui.common.TextButton
-import app.penmoss.ui.common.roles
-import app.penmoss.ui.folders.EditNoteKeyDialog
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.launch
 import app.penmoss.editor.EditorUiState
 import app.penmoss.editor.EditorWebView
 import app.penmoss.editor.NewNoteRequest
@@ -58,6 +52,7 @@ import app.penmoss.engine.bridge.BlockPurpose
 import app.penmoss.engine.bridge.BridgeProtocol
 import app.penmoss.engine.bridge.CopyFormat
 import app.penmoss.engine.bridge.CopyScope
+import app.penmoss.engine.bridge.DraftSource
 import app.penmoss.engine.bridge.DrawingAction
 import app.penmoss.engine.bridge.DrawingFromEditor
 import app.penmoss.engine.bridge.DrawingToEditor
@@ -67,22 +62,35 @@ import app.penmoss.engine.bridge.FromPlugin
 import app.penmoss.engine.bridge.PeriodKind
 import app.penmoss.engine.bridge.PluginProtocol
 import app.penmoss.engine.bridge.ToEditor
+import app.penmoss.engine.notes.DeepLinks
 import app.penmoss.engine.notes.Tags
+import app.penmoss.engine.settings.PluginFeatures
 import app.penmoss.ui.common.BackButton
+import app.penmoss.ui.common.FilledTonalButton
 import app.penmoss.ui.common.Items
+import app.penmoss.ui.common.KeyChip
+import app.penmoss.ui.common.LocalNoteKeys
 import app.penmoss.ui.common.PenmossSnackbar
+import app.penmoss.ui.common.TextButton
+import app.penmoss.ui.common.roles
 import app.penmoss.ui.folders.BreadcrumbBar
+import app.penmoss.ui.folders.EditNoteKeyDialog
 import app.penmoss.ui.folders.FolderPickerFor
 import app.penmoss.ui.folders.TagSheet
 import app.penmoss.ui.folders.refreshTagList
 import app.penmoss.ui.journal.JournalMarks
 import app.penmoss.ui.journal.journalMarksOf
+import app.penmoss.ui.keys.LocalAppCommands
 import app.penmoss.ui.keys.NoteActions
 import app.penmoss.ui.keys.NoteCommands
 import app.penmoss.ui.open
+import app.penmoss.ui.plugins.OpenLinkDialog
+import app.penmoss.ui.plugins.rememberFeatureOn
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 /**
  * An open note (T32; the writing screen, T33): the native top bar, the editor
@@ -138,11 +146,11 @@ fun NoteRoute(
 ) {
     val note = rememberNoteScreenState(graph, noteId, onOpenNote, onOpenTag, create, onMade, focusTitle, periodic, onPeriodicMade, heading, onOpenNoteAt, onOpenDay = { day -> onOpenPeriodic(PeriodKind.DAILY, day) })
     // Set as Homepage while the Homepage plugin is on in the Primary Notebook (PEN-389).
-    val homepageOn = app.penmoss.ui.plugins.rememberFeatureOn(graph, app.penmoss.engine.settings.PluginFeatures.HOMEPAGE)
+    val homepageOn = rememberFeatureOn(graph, PluginFeatures.HOMEPAGE)
     // Show or Hide the Note's Footnotes while the Footnotes Tab plugin is on here (PEN-389).
-    val footnotesOn = app.penmoss.ui.plugins.rememberFeatureOn(graph, app.penmoss.engine.settings.PluginFeatures.FOOTNOTES_TAB)
+    val footnotesOn = rememberFeatureOn(graph, PluginFeatures.FOOTNOTES_TAB)
     // Its panel open or closed, in the layout usage analytics records (PEN-174).
-    app.penmoss.analytics.TrackNotePanel(note.panel != null)
+    TrackNotePanel(note.panel != null)
     val controller = note.controller
     val tools = note.tools
     val state = note.editor
@@ -157,14 +165,14 @@ fun NoteRoute(
     BackHandler(enabled = note.drawing != null && !note.rendererGone) { if (!note.drawingSaving) finishDrawing(DrawingAction.DONE) }
     // Counted as the Mac's drawing dialog is: done when Done kept a drawing, cancel otherwise.
     val drawingDialog = rememberTrackedDialog("drawing", open = note.drawing != null)
-    val appCommands = app.penmoss.ui.keys.LocalAppCommands.current
+    val appCommands = LocalAppCommands.current
     val screenContext = LocalContext.current
     val notebookSettings by graph.settings.collectAsStateWithLifecycle()
     val openInBrowser: (() -> Unit)? = notebookSettings.settings.relayUrl?.let { origin ->
         {
             EditorWebView.openExternally(
                 screenContext,
-                android.net.Uri.parse(app.penmoss.engine.notes.DeepLinks.relayNoteUrl(origin, noteId)),
+                android.net.Uri.parse(DeepLinks.relayNoteUrl(origin, noteId)),
                 forceBrowser = true,
             )
         }
@@ -199,7 +207,7 @@ fun NoteRoute(
             setHomepage = (note::setHomepage).takeIf { homepageOn },
             addNoteComment = {
                 note.openPanel(PanelTab.COMMENTS)
-                note.comments.startDraft(app.penmoss.engine.bridge.DraftSource.NOTE)
+                note.comments.startDraft(DraftSource.NOTE)
             },
             find = note::openFind,
             insertTemplate = { note.pickingTemplate = true },
@@ -222,7 +230,7 @@ fun NoteRoute(
     LaunchedEffect(note.baseLayouts, note.drawing, note.lightbox) { note.baseLayouts.hide(note.drawing != null || note.lightbox) }
     note.baseLayouts.link?.let { (plugin, url) ->
         val context = LocalContext.current
-        app.penmoss.ui.plugins.OpenLinkDialog(
+        OpenLinkDialog(
             plugin,
             url,
             onOpen = {
@@ -233,7 +241,7 @@ fun NoteRoute(
     }
     note.blockLink?.let { link ->
         val context = LocalContext.current
-        app.penmoss.ui.plugins.OpenLinkDialog(
+        OpenLinkDialog(
             link.pluginId?.let(blockPlugins::get) ?: "A plugin",
             link.url,
             onOpen = {
@@ -318,7 +326,7 @@ fun NoteRoute(
         val scope = rememberCoroutineScope()
         val noteRow by remember(noteId) { graph.database.notes().observe(noteId) }.collectAsStateWithLifecycle(null)
         // No key, chip or duplicate banner while the Note Keys plugin is off (PEN-389).
-        val noteKey = noteRow?.noteKey?.takeIf { app.penmoss.ui.common.LocalNoteKeys.current }
+        val noteKey = noteRow?.noteKey?.takeIf { LocalNoteKeys.current }
         val colliding by remember(noteKey, noteId) {
             if (noteKey != null) graph.database.notes().observeNotesWithKey(noteKey).map { rows -> rows.filter { it.id != noteId } }
             else flowOf(emptyList())

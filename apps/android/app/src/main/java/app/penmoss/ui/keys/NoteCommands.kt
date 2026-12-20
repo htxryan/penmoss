@@ -10,6 +10,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.editor.NoteEditorController
 import app.penmoss.engine.bridge.FromEditor
 import app.penmoss.engine.bridge.PeriodKind
+import kotlinx.coroutines.CancellationException
 
 /** What the open note's commands do (T40 P9): the note screen's own actions. */
 data class NoteActions(
@@ -174,7 +175,7 @@ suspend fun saveVersionNow(
         save()
         "Saved a version of the note as it is now."
     }
-} catch (error: kotlinx.coroutines.CancellationException) {
+} catch (error: CancellationException) {
     throw error
 } catch (error: Exception) {
     failure(error)

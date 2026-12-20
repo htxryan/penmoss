@@ -54,6 +54,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import app.penmoss.NotebookGraph
+import app.penmoss.analytics.Analytics
 import app.penmoss.analytics.trackedClick
 import app.penmoss.editor.EditorWebView
 import app.penmoss.engine.api.GraphExtrasReply
@@ -453,7 +454,7 @@ fun GraphScreen(
                         is FromGraph.Shown -> shown = message
                         // The page's chip, the one control it hosts (PEN-175): counted here, as the page posts only its tap.
                         is FromGraph.Open -> {
-                            app.penmoss.analytics.Analytics.click("graph.chip.open")
+                            Analytics.click("graph.chip.open")
                             onOpen(message.noteId)
                         }
                     }
@@ -483,7 +484,7 @@ private fun GraphView(
 ) {
     val live by EditorWebView.live.collectAsStateWithLifecycle()
     // An editor's page kept warm for the next note goes, so this one is made (PEN-294, A418).
-    androidx.compose.runtime.DisposableEffect(Unit) {
+    DisposableEffect(Unit) {
         EditorWebView.wantOwnPage()
         onDispose { EditorWebView.ownPageDone() }
     }

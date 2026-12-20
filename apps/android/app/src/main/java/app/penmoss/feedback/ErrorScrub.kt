@@ -1,5 +1,7 @@
 package app.penmoss.feedback
 
+import app.penmoss.analytics.AnalyticsCore
+
 /**
  * Feedback's Recent errors as they leave the phone (T49, A791; the scrub the error reports used,
  * A427, which went with the Penmoss server in T59): every note title and folder name this phone
@@ -118,7 +120,7 @@ object ErrorScrub {
     }
 
     /** The shortest name scrubbed as a known name; shorter ones would eat ordinary words. */
-    const val MIN_KNOWN_NAME = app.penmoss.analytics.AnalyticsCore.MIN_KNOWN_NAME
+    const val MIN_KNOWN_NAME = AnalyticsCore.MIN_KNOWN_NAME
 
     /** One scrubber: it numbers what it replaces consistently (`‹repo-N›`, `‹id-N›`). */
     interface LineScrubber {

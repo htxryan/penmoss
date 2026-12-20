@@ -1,6 +1,7 @@
 package app.penmoss.git.firstrun
 
 import app.penmoss.engine.api.string
+import app.penmoss.engine.git.GitHubAccount
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -163,10 +164,10 @@ class GitHubBrowse(private val http: BrowseHttp, api: String = GITHUB_API) {
     }
 
     /** The account [token] belongs to (`GET /user`): what its commits' no-reply address is made from (PEN-399). */
-    suspend fun account(token: String): app.penmoss.engine.git.GitHubAccount? {
+    suspend fun account(token: String): GitHubAccount? {
         val me = call("$api/user", token) as? Call.Ok ?: return null
         val user = parse(me.response.body) as? JsonObject ?: return null
-        return app.penmoss.engine.git.GitHubAccount.of(
+        return GitHubAccount.of(
             (user["id"] as? JsonPrimitive)?.longOrNull,
             user.string("login"),
             user.string("name"),

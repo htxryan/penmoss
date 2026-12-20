@@ -2,7 +2,7 @@ package app.penmoss.editor
 
 import app.penmoss.engine.api.AgentSession
 import app.penmoss.engine.bridge.BridgeProtocol
-import app.penmoss.engine.bridge.SessionSeen
+import app.penmoss.engine.bridge.CommentAuthor
 import app.penmoss.engine.bridge.CommentDelivery
 import app.penmoss.engine.bridge.CommentEntry
 import app.penmoss.engine.bridge.CommentFromEditor
@@ -13,6 +13,7 @@ import app.penmoss.engine.bridge.CommentToEditor
 import app.penmoss.engine.bridge.DeliveryFailure
 import app.penmoss.engine.bridge.DeliveryState
 import app.penmoss.engine.bridge.DraftSource
+import app.penmoss.engine.bridge.SessionSeen
 import app.penmoss.engine.bridge.ThreadStatus
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -230,7 +231,7 @@ class NoteComments(
             thread.target != null && thread.delivery?.state == DeliveryState.FAILED
 
         /** A comment's writer as the sheet names them: agents marked, as Agent activity marks them. */
-        fun authorLabel(author: app.penmoss.engine.bridge.CommentAuthor): String =
+        fun authorLabel(author: CommentAuthor): String =
             if (author.agent) "✦ ${author.label}" else author.label
     }
 }

@@ -1,6 +1,5 @@
 package app.penmoss.ui.home
 
-import app.penmoss.ui.plugins.PAGES_KIND
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -44,6 +44,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,13 +55,21 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.penmoss.analytics.TrackDrawer
+import app.penmoss.analytics.TrackNoPanel
+import app.penmoss.analytics.TreeEvents
 import app.penmoss.analytics.trackedClick
+import app.penmoss.engine.settings.Bookmark
+import app.penmoss.engine.settings.Bookmarks
 import app.penmoss.engine.settings.SidebarLayout
+import app.penmoss.ui.bases.newBaseWords
 import app.penmoss.ui.common.BackButton
 import app.penmoss.ui.common.DotState
 import app.penmoss.ui.common.EmptyMessage
 import app.penmoss.ui.common.FolderRowView
 import app.penmoss.ui.common.KeepSelectionShown
+import app.penmoss.ui.common.KeyChip
+import app.penmoss.ui.common.LocalNoteKeys
 import app.penmoss.ui.common.LocalNoteSelection
 import app.penmoss.ui.common.NoteItem
 import app.penmoss.ui.common.NoteList
@@ -74,6 +83,7 @@ import app.penmoss.ui.common.roles
 import app.penmoss.ui.common.underSelectionBar
 import app.penmoss.ui.folders.ReorderList
 import app.penmoss.ui.folders.SortMenu
+import app.penmoss.ui.plugins.PAGES_KIND
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -84,12 +94,12 @@ fun HomeScreen(ui: HomeUi, actions: HomeActions) {
     // more when the pass fails at once (T39 review).
     var pulled by remember { mutableStateOf(false) }
     // Quick Access's closed groups, and the group or saved search being renamed (PEN-370).
-    var closedGroups by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(listOf<String>()) }
-    var renaming by remember { mutableStateOf<app.penmoss.engine.settings.Bookmark?>(null) }
+    var closedGroups by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var renaming by remember { mutableStateOf<Bookmark?>(null) }
     renaming?.let { item ->
-        val name = (item as? app.penmoss.engine.settings.Bookmark.Group)?.name ?: (item as? app.penmoss.engine.settings.Bookmark.Search)?.name.orEmpty()
+        val name = (item as? Bookmark.Group)?.name ?: (item as? Bookmark.Search)?.name.orEmpty()
         BookmarkRenameDialog(name, onDismiss = { renaming = null }) { next ->
-            actions.onBookmarks { app.penmoss.engine.settings.Bookmarks.renamed(it, item.id, next) }
+            actions.onBookmarks { Bookmarks.renamed(it, item.id, next) }
         }
     }
     // System Back ends Reorder mode first, instead of leaving Home (T40 P4 review S6).
@@ -129,8 +139,8 @@ fun HomeScreen(ui: HomeUi, actions: HomeActions) {
     val drawerScope = rememberCoroutineScope()
     BackHandler(enabled = drawer.isOpen) { drawerScope.launch { drawer.close() } }
     // Shown or hidden, in the layout usage analytics records (PEN-174).
-    app.penmoss.analytics.TrackDrawer(drawer.isOpen)
-    app.penmoss.analytics.TrackNoPanel()
+    TrackDrawer(drawer.isOpen)
+    TrackNoPanel()
     ModalNavigationDrawer(
         drawerState = drawer,
         gesturesEnabled = !ui.reordering,
@@ -189,7 +199,7 @@ fun HomeScreen(ui: HomeUi, actions: HomeActions) {
                                 )
                                 // New Base (PEN-27): a base over every note, as the Mac's notebook menu makes it.
                                 DropdownMenuItem(
-                                    text = { Text(app.penmoss.ui.bases.newBaseWords(here = false)) },
+                                    text = { Text(newBaseWords(here = false)) },
                                     onClick = trackedClick("tree.more.new-base") {
                                         more = false
                                         actions.onNewBase()
@@ -288,7 +298,7 @@ fun HomeScreen(ui: HomeUi, actions: HomeActions) {
                 } else {
                 val choosing = actions.onNoteLongPress != null && LocalNoteSelection.current?.active == true
                 // Each page starts at its top (A1608).
-                val homeList = remember(ui.page) { androidx.compose.foundation.lazy.LazyListState() }
+                val homeList = remember(ui.page) { LazyListState() }
                 // Each page is one of the sidebar's sections (A1608), so no section titles.
                 val shown = listOf(
                     when (ui.page) {
@@ -322,7 +332,7 @@ fun HomeScreen(ui: HomeUi, actions: HomeActions) {
                             item(key = "joke", contentType = "joke") { HomeJoke(joke) }
                         }
                         item(key = "actions", contentType = "actions") {
-                            if (ui.keyConflictNotes.isNotEmpty() && app.penmoss.ui.common.LocalNoteKeys.current) {
+                            if (ui.keyConflictNotes.isNotEmpty() && LocalNoteKeys.current) {
                                 val distinctKeys = ui.keyConflictNotes.mapNotNull { it.key }.distinct().size
                                 Column(
                                     Modifier
@@ -347,7 +357,7 @@ fun HomeScreen(ui: HomeUi, actions: HomeActions) {
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         ) {
-                                            conflictNote.key?.let { app.penmoss.ui.common.KeyChip(it, conflict = true) }
+                                            conflictNote.key?.let { KeyChip(it, conflict = true) }
                                             Text(
                                                 conflictNote.title,
                                                 style = MaterialTheme.roles.item,
@@ -406,7 +416,7 @@ fun HomeScreen(ui: HomeUi, actions: HomeActions) {
                                                 BookmarkRow(
                                                     row,
                                                     onOpen = {
-                                                        if (row.bookmark is app.penmoss.engine.settings.Bookmark.Group) {
+                                                        if (row.bookmark is Bookmark.Group) {
                                                             closedGroups = if (id in closedGroups) closedGroups - id else closedGroups + id
                                                         } else {
                                                             actions.onBookmark(row.bookmark)
@@ -430,7 +440,7 @@ fun HomeScreen(ui: HomeUi, actions: HomeActions) {
                                     items(ui.notes, key = { "note:${it.id}" }, contentType = { "note" }) { note ->
                                         // A top-level note opened from the tree (PEN-177).
                                         val open: (String) -> Unit = { id ->
-                                            app.penmoss.analytics.TreeEvents.open(id, null, 0)
+                                            TreeEvents.open(id, null, 0)
                                             actions.onOpen(id)
                                         }
                                         NoteRowView(note, open, onLongPress = actions.onNoteLongPress, selectable = true)
@@ -486,56 +496,56 @@ private fun BookmarkNoteRow(row: HomeBookmark, note: NoteItem, ui: HomeUi, actio
  * Group; Remove from Quick Access (Remove Group keeps its bookmarks); Move Up and Move Down
  * among its neighbours.
  */
-internal fun bookmarkMenu(rows: List<HomeBookmark>, row: HomeBookmark, actions: HomeActions, onRename: (app.penmoss.engine.settings.Bookmark) -> Unit): List<BookmarkMenuItem> {
+internal fun bookmarkMenu(rows: List<HomeBookmark>, row: HomeBookmark, actions: HomeActions, onRename: (Bookmark) -> Unit): List<BookmarkMenuItem> {
     val item = row.bookmark
     val id = item.id
-    val isGroup = item is app.penmoss.engine.settings.Bookmark.Group
+    val isGroup = item is Bookmark.Group
     val change = actions.onBookmarks
     val out = mutableListOf<BookmarkMenuItem>()
-    if (isGroup || item is app.penmoss.engine.settings.Bookmark.Search) {
+    if (isGroup || item is Bookmark.Search) {
         out += BookmarkMenuItem("Rename…", "quickAccessRename", "sidebar.quick-access.rename") { onRename(item) }
     }
     if (!isGroup) {
-        for (group in rows.filter { it.bookmark is app.penmoss.engine.settings.Bookmark.Group && it.bookmark.id != row.group }) {
+        for (group in rows.filter { it.bookmark is Bookmark.Group && it.bookmark.id != row.group }) {
             out += BookmarkMenuItem("Move to “${group.label}”", "quickAccessMoveToGroup-${group.bookmark.id}", "sidebar.quick-access.move-to-group") {
-                change { app.penmoss.engine.settings.Bookmarks.moved(it, id, group.bookmark.id, Int.MAX_VALUE) }
+                change { Bookmarks.moved(it, id, group.bookmark.id, Int.MAX_VALUE) }
             }
         }
         if (row.group != null) {
             out += BookmarkMenuItem("Move Out of Group", "quickAccessMoveOut", "sidebar.quick-access.move-out") {
                 change { list ->
                     val at = list.indexOfFirst { it.id == row.group } + 1
-                    app.penmoss.engine.settings.Bookmarks.moved(list, id, null, at)
+                    Bookmarks.moved(list, id, null, at)
                 }
             }
         }
         out += BookmarkMenuItem("Move to New Group", "quickAccessNewGroup", "sidebar.quick-access.new-group") {
             // Named New Group, and renamed at once, as on the Mac.
-            val group = app.penmoss.engine.settings.Bookmark.Group(app.penmoss.engine.settings.Bookmarks.newId("group"), "New Group", emptyList())
+            val group = Bookmark.Group(Bookmarks.newId("group"), "New Group", emptyList())
             onRename(group)
             change { list ->
-                val at = app.penmoss.engine.settings.Bookmarks.locate(list, id)
-                val placed = app.penmoss.engine.settings.Bookmarks.added(list, group) ?: return@change null
-                val moved = app.penmoss.engine.settings.Bookmarks.moved(placed, group.id, null, if (at?.first == null) at?.second ?: placed.size else list.indexOfFirst { it.id == at.first } + 1)
-                app.penmoss.engine.settings.Bookmarks.moved(moved, id, group.id, 0)
+                val at = Bookmarks.locate(list, id)
+                val placed = Bookmarks.added(list, group) ?: return@change null
+                val moved = Bookmarks.moved(placed, group.id, null, if (at?.first == null) at?.second ?: placed.size else list.indexOfFirst { it.id == at.first } + 1)
+                Bookmarks.moved(moved, id, group.id, 0)
             }
         }
     }
     out += if (isGroup) {
         BookmarkMenuItem("Remove Group", "quickAccessRemoveGroup", "sidebar.quick-access.remove-group") {
-            change { app.penmoss.engine.settings.Bookmarks.removed(it, id) }
+            change { Bookmarks.removed(it, id) }
         }
     } else {
         BookmarkMenuItem("Remove from Quick Access", "quickAccessRemove", "sidebar.quick-access.remove") {
-            change { app.penmoss.engine.settings.Bookmarks.removed(it, id) }
+            change { Bookmarks.removed(it, id) }
         }
     }
     // Its neighbours: the rows at its level, in its group or at the top.
     val level = rows.filter { it.group == row.group && (row.group != null || it.group == null) }
     val at = level.indexOfFirst { it.bookmark.id == id }
     fun moveTo(target: HomeBookmark) = change { list ->
-        val place = app.penmoss.engine.settings.Bookmarks.locate(list, target.bookmark.id) ?: return@change null
-        app.penmoss.engine.settings.Bookmarks.moved(list, id, row.group, place.second)
+        val place = Bookmarks.locate(list, target.bookmark.id) ?: return@change null
+        Bookmarks.moved(list, id, row.group, place.second)
     }
     if (at > 0) out += BookmarkMenuItem("Move Up", "quickAccessMoveUp", "sidebar.quick-access.move-up") { moveTo(level[at - 1]) }
     if (at in 0 until level.size - 1) out += BookmarkMenuItem("Move Down", "quickAccessMoveDown", "sidebar.quick-access.move-down") { moveTo(level[at + 1]) }

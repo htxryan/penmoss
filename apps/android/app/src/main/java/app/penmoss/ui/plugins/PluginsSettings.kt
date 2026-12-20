@@ -1,18 +1,16 @@
 package app.penmoss.ui.plugins
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import app.penmoss.ui.common.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -24,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.NotebookGraph
@@ -34,7 +33,10 @@ import app.penmoss.engine.api.PluginSummary
 import app.penmoss.ui.common.KindIcons
 import app.penmoss.ui.common.Said
 import app.penmoss.ui.common.SnackbarTone
+import app.penmoss.ui.common.TextButton
+import app.penmoss.ui.common.Toggle
 import app.penmoss.ui.common.roles
+import app.penmoss.ui.settings.DeviceOnlyHeadline
 import app.penmoss.ui.settings.GroupTitle
 import app.penmoss.ui.settings.Help
 import app.penmoss.ui.settings.SectionScreen
@@ -70,7 +72,7 @@ internal fun PluginsSettingsRoute(host: SettingsHost, onBack: () -> Unit) {
         Column(Modifier.fillMaxWidth().testTag("pluginsSettings")) {
             if (graphs.isEmpty()) Help("No notebooks here yet.")
             if (several && hub != null && primary != null) {
-                app.penmoss.ui.common.Toggle(
+                Toggle(
                     "Same Plugins in Every Notebook",
                     "Every notebook uses ${primary.name}’s plugins.",
                     same,
@@ -78,7 +80,7 @@ internal fun PluginsSettingsRoute(host: SettingsHost, onBack: () -> Unit) {
                     "pluginsSame",
                     Modifier.settingRow(settingId("Same Plugins in Every Notebook")),
                     event = "settings.plugins.same-everywhere",
-                    headline = { app.penmoss.ui.settings.DeviceOnlyHeadline(it) },
+                    headline = { DeviceOnlyHeadline(it) },
                     onChange = hub::setSamePlugins,
                 )
             }

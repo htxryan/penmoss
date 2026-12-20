@@ -2,13 +2,14 @@ package app.penmoss.data
 
 import androidx.sqlite.db.SimpleSQLiteQuery
 import app.penmoss.engine.api.SearchFilters
+import app.penmoss.engine.search.NoteAliases
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
 import kotlin.math.ln
 import kotlin.math.max
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Full-text search on the phone (T40 P6, FD4): the offline index (`note_text_fts`, FTS4) read
@@ -82,9 +83,9 @@ class OfflineSearch(
             ),
         )
         return rows.mapNotNull { row ->
-            val alias = app.penmoss.engine.search.NoteAliases.hit(app.penmoss.engine.search.NoteAliases.of(row.value), input)
+            val alias = NoteAliases.hit(NoteAliases.of(row.value), input)
                 ?: return@mapNotNull null
-            Hit(row.noteId, row.title, "", app.penmoss.engine.search.NoteAliases.snippet(alias), "", row.updatedAt)
+            Hit(row.noteId, row.title, "", NoteAliases.snippet(alias), "", row.updatedAt)
         }.take(limit)
     }
 

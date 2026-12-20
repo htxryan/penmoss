@@ -64,15 +64,17 @@ import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.TrackScroll
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.typedLength
-import app.penmoss.ui.common.OutlinedTextField
-import app.penmoss.ui.common.DotState
+import app.penmoss.engine.settings.NotebookBadge
+import app.penmoss.ui.common.BackButton
 import app.penmoss.ui.common.DotMark
+import app.penmoss.ui.common.DotState
 import app.penmoss.ui.common.IconButton
+import app.penmoss.ui.common.NotebookBadgeView
+import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.SQUARE
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.mark
 import app.penmoss.ui.common.roles
-import app.penmoss.ui.common.BackButton
 
 /*
  * Settings on the phone (T40 P1; PEN-146): one list in five groups (Look and Feel, Writing,
@@ -93,7 +95,7 @@ data class SettingsSection(
     val route: String = "settings/$id",
     val dot: DotState? = null,
     /** A notebook's badge (A1579), before its name. */
-    val badge: app.penmoss.engine.settings.NotebookBadge? = null,
+    val badge: NotebookBadge? = null,
 )
 
 /** A captioned group of rows (PEN-146): Look and Feel, Writing, Notebooks, Agents, This Phone. */
@@ -186,7 +188,7 @@ fun SettingsHome(
                                 Text(section.title)
                             } else {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    app.penmoss.ui.common.NotebookBadgeView(badge, section.title, decorative = true)
+                                    NotebookBadgeView(badge, section.title, decorative = true)
                                     Text(section.title)
                                 }
                             }
