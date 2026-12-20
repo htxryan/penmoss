@@ -152,8 +152,9 @@ class LongNoteTypingInstrumentedTest {
             if (n % BACKSPACE_EVERY == 0) {
                 key(ic, KeyEvent.KEYCODE_DEL)
                 out.setLength(out.length - 1)
-            }
-            if (n % ENTER_EVERY == 0) {
+            } else if (n % ENTER_EVERY == 0) {
+                // Keep Backspace and Enter off the same character (e.g. n = 300, LCM(25, 60)) so
+                // Chromium's InputConnection never races DEL and ENTER back-to-back during a stall.
                 key(ic, KeyEvent.KEYCODE_ENTER)
                 out.append('\n')
             }

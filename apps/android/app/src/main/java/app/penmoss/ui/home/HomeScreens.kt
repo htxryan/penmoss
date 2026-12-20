@@ -369,7 +369,7 @@ fun HomeScreen(ui: HomeUi, actions: HomeActions) {
                                 // Quick Access (T51, A946): the pinned notes. With none it still shows, as
                                 // on the web (T53 pass).
                                 SidebarLayout.QUICK_ACCESS -> {
-                                    if (ui.quickAccess.isEmpty()) {
+                                    if (ui.quickAccess.isEmpty() && ui.bookmarks.isEmpty()) {
                                         item(key = "quickAccessEmpty", contentType = "hint") {
                                             Text(
                                                 // No drag to pin here, so not the web's "Drag Here to Pin"; as quiet.

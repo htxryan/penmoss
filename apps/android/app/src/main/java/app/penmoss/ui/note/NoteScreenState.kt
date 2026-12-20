@@ -652,8 +652,10 @@ internal fun rememberNoteScreenState(
     val recentLinkers by remember { graph.store.index.observeRecentLinkers() }.collectAsStateWithLifecycle(emptySet())
     LaunchedEffect(backlinks, linkingHere.value, recentLinkers) { backlinks.localChanged(linkingHere.value, recentLinkers) }
     // A new note opens with the caret in its title (A356) and, since the page cannot raise the
-    // keyboard by itself, the app raises it once the note is made (T39).
-    val isNew = remember(noteId) { create != null }
+    // keyboard by itself, the app raises it once the note is made (T39). Remember the initial
+    // NewNoteRequest because onMade() clears create before editor.phase reaches READY.
+    val initialCreate = remember(noteId) { create }
+    val isNew = initialCreate != null
     var keyboardRaised by rememberSaveable(noteId) { mutableStateOf(false) }
     val state = editor.value
     LaunchedEffect(state.phase) {
@@ -667,7 +669,7 @@ internal fun rememberNoteScreenState(
     // template (Settings → Templates' Folder Templates), while that note is one of the templates.
     var templateStarted by rememberSaveable(noteId) { mutableStateOf(false) }
     LaunchedEffect(state.phase) {
-        val asked = create ?: return@LaunchedEffect
+        val asked = initialCreate ?: return@LaunchedEffect
         if (templateStarted || state.phase != EditorUiState.Phase.READY || state.readOnly) return@LaunchedEffect
         templateStarted = true
         val template = asked.templateId

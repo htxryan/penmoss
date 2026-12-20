@@ -171,6 +171,21 @@ data class HomeBookmark(
 )
 
 /**
+ * Every note id Quick Access needs to resolve (PEN-370): pinned notes ([quickAccess]) plus any
+ * note referenced by a Note or Heading bookmark, top-level or inside a group, so heading
+ * bookmarks resolve their note's title even when the note itself isn't pinned.
+ */
+fun bookmarkNoteIds(list: List<app.penmoss.engine.settings.Bookmark>, quickAccess: List<String>): List<String> {
+    fun idsOf(item: app.penmoss.engine.settings.Bookmark): List<String> = when (item) {
+        is app.penmoss.engine.settings.Bookmark.Note -> listOf(item.id)
+        is app.penmoss.engine.settings.Bookmark.Heading -> listOf(item.noteId)
+        is app.penmoss.engine.settings.Bookmark.Group -> item.items.flatMap(::idsOf)
+        else -> emptyList()
+    }
+    return (quickAccess + list.flatMap(::idsOf)).distinct()
+}
+
+/**
  * Quick Access's rows (PEN-370): each bookmark whose note this notebook lists ([notes], the pinned
  * ones Home shows; a trashed note's bookmark stays, unshown, as A946's pins do), each folder it
  * knows ([folders], by id), every heading and search, and every group with its rows.

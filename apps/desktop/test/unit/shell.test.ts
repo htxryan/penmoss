@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
@@ -810,6 +810,26 @@ describe('the package configuration: update feed and signing (T29, A225, A403)',
   it('numbers the build with the CI run (A403)', () => {
     expect(builderConfig({ PENMOSS_BUILD_NUMBER: '123' }).buildVersion).toBe('123');
     expect(builderConfig({}).buildVersion).toBeUndefined();
+  });
+
+  it('only attaches Universal Links entitlements when a provisioning profile is supplied (PEN-353)', () => {
+    const buildDir = join(import.meta.dirname, '../../build');
+    // electron-builder auto-discovers build/entitlements.mac.plist when hardenedRuntime is on;
+    // associated-domains there without an embedded profile causes AMFI to SIGKILL on launch.
+    expect(existsSync(join(buildDir, 'entitlements.mac.plist'))).toBe(false);
+    expect(existsSync(join(buildDir, 'entitlements.universal-links.plist'))).toBe(true);
+
+    const withoutProfile = builderConfig({}).mac as Record<string, unknown>;
+    expect(withoutProfile['entitlements']).toBeUndefined();
+    expect(withoutProfile['entitlementsInherit']).toBeUndefined();
+    expect(withoutProfile['provisioningProfile']).toBeUndefined();
+
+    const withProfile = builderConfig({
+      PENMOSS_MAC_PROVISIONING_PROFILE: '/tmp/penmoss.provisionprofile',
+    }).mac as Record<string, unknown>;
+    expect(withProfile['entitlements']).toBe('build/entitlements.universal-links.plist');
+    expect(withProfile['entitlementsInherit']).toBe('build/entitlements.universal-links.plist');
+    expect(withProfile['provisioningProfile']).toBe('/tmp/penmoss.provisionprofile');
   });
 });
 
