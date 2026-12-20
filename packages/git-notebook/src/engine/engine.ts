@@ -24,15 +24,16 @@ import { ulid } from '@penmoss/core/ids';
 import { cleanNotebookName, formatOf, Layout, RENDER_VERSION, type NotebookInfo } from '../layout';
 import { purgedIds } from '../purge';
 import { pluginFolderChanges, readPluginBundle, readPluginManifests } from '../plugins';
-import { renderItemFiles, renderNoteFile } from '../render';
+import { attachmentNameOf, renderDocEntry } from '../render';
 import {
   NotebookReplica,
   type GitChanges,
   type NotebookStorage,
   type WithheldCopy,
 } from '../replica';
+import { SerialQueue } from '../serial-queue';
 import { GitTransportError, type GitTransport } from '../transport';
-import { ensureWriter, type WriterKind, type WriterRecord } from '../writer';
+import { ensureWriter, writerTrailer, type WriterKind, type WriterRecord } from '../writer';
 import { freshClientId, randomClientId } from '../yjs';
 import { frontmatterId } from '../names';
 import { BlobReader } from './blobs';
@@ -57,7 +58,7 @@ export class GitNotebookEngine {
   private writerRecord: WriterRecord | null;
   /** Logs and actor files read during this process, by git blob id (A822). */
   private readonly blobs: BlobReader;
-  private chain: Promise<unknown> = Promise.resolve();
+  private readonly queue = new SerialQueue();
   /** The transport the sync in progress uses: refuses every call once its signal is aborted. */
   private git: GitTransport;
   private constructor(
@@ -177,9 +178,7 @@ export class GitNotebookEngine {
    * made while a sync waits on the network is seen by the next one, never half-way.
    */
   exclusive<T>(work: () => Promise<T>): Promise<T> {
-    const run = this.chain.then(work, work);
-    this.chain = run.catch(() => undefined);
-    return run;
+    return this.queue.run(work);
   }
 
   /** Saves the docs and bookkeeping (after local changes; a sync saves by itself). */
@@ -212,9 +211,7 @@ export class GitNotebookEngine {
         pluginFolderChanges(this.layout, listing, folder, files);
       const writer = this.writerRecord;
       const subject = `Penmoss: ${files ? 'add' : 'remove'} plugin ${folder} [skip ci]`;
-      const message = writer
-        ? `${subject}\n\nPenmoss-Writer: ${writer.id} (${writer.kind} "${writer.label.replace(/["\r\n]/g, ' ').trim()}")\n`
-        : subject;
+      const message = writer ? `${subject}\n\n${writerTrailer(writer)}\n` : subject;
       for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
         const head = await this.git.fetch();
         const wanted = changes(head ? await this.git.list(head) : new Map());
@@ -433,36 +430,33 @@ export class GitNotebookEngine {
     const wanted = new Map<string, string>();
     const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
     for (const [id, path] of named.paths) {
-      const itemFiles = renderItemFiles(replica.note(id)!);
-      if (itemFiles) {
-        const copies = itemFiles.flatMap((file) =>
-          'attachment' in file
-            ? [layout.attachment(file.attachment.slice('attachments/'.length))]
-            : [],
+      const rendered = renderDocEntry(replica.note(id)!, id, path, named, layout.root);
+      if (rendered.kind === 'item') {
+        const copies = rendered.files.flatMap((file) =>
+          'attachment' in file ? [layout.attachment(attachmentNameOf(file.attachment))] : [],
         );
         const at =
           copies.length > 0
             ? await this.options.transport.read(head, copies)
             : new Map<string, Uint8Array>();
-        for (const file of itemFiles) {
+        for (const file of rendered.files) {
           if ('text' in file) {
             wanted.set(`${path}/${file.rel}`, file.text);
           } else {
-            const bytes = at.get(layout.attachment(file.attachment.slice('attachments/'.length)));
+            const bytes = at.get(layout.attachment(attachmentNameOf(file.attachment)));
             if (bytes) wanted.set(`${path}/${file.rel}`, decode(bytes));
           }
         }
         continue;
       }
-      const markdown = renderNoteFile(replica.note(id)!, id, path, named, layout.root);
-      if (markdown !== null) {
-        wanted.set(path, markdown);
+      if (rendered.kind === 'note') {
+        wanted.set(path, rendered.markdown);
         continue;
       }
       // Content from a newer Penmoss (A1493): the file at head is kept as it is, as a sync keeps it.
       const atHead = headPath.get(id);
       const bytes = atHead === undefined ? undefined : read.get(atHead);
-      if (atHead !== undefined && bytes) wanted.set(atHead, new TextDecoder().decode(bytes));
+      if (atHead !== undefined && bytes) wanted.set(atHead, decode(bytes));
     }
     return { wanted, penmoss: foreign.penmoss, foreign: foreign.paths };
   }

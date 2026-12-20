@@ -12,6 +12,16 @@ export type WriterKind = 'device' | 'agent';
 /** `Penmoss-Writer: <writer> (agent "<label>")`, as `commitMessage` writes it. */
 const TRAILER = /^Penmoss-Writer: ([0-9A-Z]{26}) \((device|agent) "([^"]*)"\)$/m;
 
+/** Formats the `Penmoss-Writer` trailer line for a commit message. */
+export function writerTrailer(writer: {
+  readonly id: string;
+  readonly kind: WriterKind;
+  readonly label: string;
+}): string {
+  const label = writer.label.replace(/["\r\n]/g, ' ').trim();
+  return `Penmoss-Writer: ${writer.id} (${writer.kind} "${label}")`;
+}
+
 /** The writer a commit's trailer names, or null (a commit from before the trailer). */
 export function commitWriter(
   message: string,

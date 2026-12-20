@@ -15,6 +15,8 @@ import { planEdit, type EditOp } from '@penmoss/model/edit-engine';
 import { versionMarkdown } from '@penmoss/model/markdown';
 import type { NotebookOps } from '../ops';
 import { LocalError, fail, type NoteCatalog } from './catalog';
+import type { LocalAttachments } from './attachments';
+import type { LocalNoteWrites } from './note-writes';
 
 /** A block in a note: its source and picture attachments' paths, and its alt text. */
 export interface NoteBlock {
@@ -42,8 +44,8 @@ export class LocalBlocks {
   constructor(
     private readonly notes: NoteCatalog,
     private readonly ops: NotebookOps,
-    private readonly edit: (id: string, op: EditOp) => { readonly baseVersion: number },
-    private readonly attachmentAt: (path: string) => Promise<Uint8Array | null>,
+    private readonly writes: LocalNoteWrites,
+    private readonly files: LocalAttachments,
   ) {}
 
   /** Each block in a note whose source has extension `ext`, in the note's order. */
@@ -59,7 +61,7 @@ export class LocalBlocks {
     source: string,
   ): Promise<{ block: NoteBlock; text: string }> {
     const block = this.find(id, ext, source);
-    const bytes = await this.attachmentAt(block.source);
+    const bytes = await this.files.attachmentAt(block.source);
     if (!bytes) {
       throw new LocalError(
         404,
@@ -95,7 +97,7 @@ export class LocalBlocks {
     };
     const dry = planEdit(doc, op, this.notes.resolver(doc));
     if (!dry.ok) return fail(dry);
-    const reply = this.edit(input.id, op);
+    const reply = this.writes.edit(input.id, op, null);
     return {
       block: { source, picture, alt, drawn: picture !== BLOCK_PLACEHOLDER_PATH },
       baseVersion: reply.baseVersion,
@@ -133,7 +135,7 @@ export class LocalBlocks {
       all: true,
       scope: 'markdown',
     };
-    const reply = this.edit(input.id, op);
+    const reply = this.writes.edit(input.id, op, null);
     return {
       block: { source, picture, alt: old.alt, drawn: picture !== BLOCK_PLACEHOLDER_PATH },
       baseVersion: reply.baseVersion,

@@ -1,8 +1,7 @@
 /**
  * The local MCP server over a git notebook (T50 G2, #150; A830): `penmoss mcp --notebook <name>`
- * speaks JSON-RPC over stdio with the tool names and schemas in `./tools`,
- * implemented over a `LocalNotebook` as the clone's own writer. Nothing leaves the device but
- * the notebook's own git sync.
+ * speaks JSON-RPC over stdio with the `ToolSpec`s in `./tools`, implemented over a `LocalNotebook`
+ * as the clone's own writer. Nothing leaves the device but the notebook's own git sync.
  *
  * The comment tools (T60, A1064) work on the clone's own notes, as its writer: reading a thread
  * sent to this writer marks it seen, replying marks it replied (A1061). With `channel` (A1063,
@@ -11,39 +10,15 @@
  *
  * Absent, as documented: resources. search_notes searches by meaning when the host gives the
  * notebook meaning (`meaning: true`, the Mac's CLI and MCP with the model, A1156); otherwise hybrid
- * falls back to keyword search and semantic is refused, as on the relay. The history tools (G6, A831, A858) read the git log: a version is a
- * commit that touched the note.
+ * falls back to keyword search and semantic is refused, as on the relay. The history tools (G6,
+ * A831, A858) read the git log: a version is a commit that touched the note.
  */
 import { agentClientOf, type AgentClient } from '@penmoss/analytics';
 import { ulid } from '@penmoss/core/ids';
-import {
-  checkArguments,
-  commentToolDefinitions,
-  adviceFor,
-  describePlugins,
-  describeRefusal,
-  folderArguments,
-  inOldWords,
-  LIST_PLUGINS,
-  OLD_FOLDER_WORDS,
-  toolDefinitions,
-  pluginInstructions,
-  pluginOwner,
-  pluginTools,
-  blockViewUri,
-  MCP_APP_MIME,
-  showsAppViews,
-  type BlockTool,
-  type BlockToolSpec,
-  type KindTool,
-  type PluginSpecs,
-  type PluginTool,
-  type ToolDefinition,
-} from './tools';
-import { blockHandler } from './handlers/blocks';
-import { kindHandler } from './handlers/kinds';
-import type { Handler } from './handlers';
 import { callSession, type AgentSession } from '../sessions';
+import { freshened, type Freshness } from './freshness';
+import { LocalError, type LocalNotebook } from './notebook';
+import type { LocalToolOutcome, ToolResult } from './outcome';
 import {
   NotebookBusy,
   NotebookRouter,
@@ -53,22 +28,37 @@ import {
   type NotebookSet,
   type ServedNotebook,
 } from './router';
-import { freshened, type Freshness } from './freshness';
-import { LocalError, type LocalNotebook } from './notebook';
-import type { LocalToolOutcome, ToolResult } from './outcome';
+import {
+  LIST_PLUGINS,
+  MCP_APP_MIME,
+  OLD_FOLDER_WORDS,
+  adviceFor,
+  blockViewUri,
+  checkArguments,
+  commentToolDefinitions,
+  describePlugins,
+  describeRefusal,
+  folderArguments,
+  inOldWords,
+  pluginInstructions,
+  pluginOwner,
+  pluginTools,
+  showsAppViews,
+  toolDefinitions,
+  type BlockTool,
+  type BlockToolSpec,
+  type Handler,
+  type KindTool,
+  type PluginSpecs,
+  type PluginTool,
+  type ToolDefinition,
+  type ToolSpec,
+} from './tools';
 
 export type { LocalToolOutcome, ToolResult } from './outcome';
 
 const LOCAL_PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const LOCAL_SERVER_VERSION = '1.0.0';
-
-/** Tools that may write although they are not edits: their writes are saved and synced. */
-const WRITES_TOO: ReadonlySet<string> = new Set([
-  // It may make the day's note.
-  'get_daily_note',
-  // Read by the agent it was sent to, a thread is marked seen (A1061).
-  'read_comment_thread',
-]);
 
 /** What `initialize` tells an agent about the one notebook `penmoss mcp --notebook` serves. */
 const localInstructions = (meaning: boolean) =>
@@ -132,13 +122,9 @@ export interface NotebookAccess {
   readonly fresh?: Freshness;
 }
 
-import { HANDLERS } from './handlers';
-
-/** The tools this server has: the shared definitions and the comment tools, each handled here. */
-export function localTools(meaning = false): readonly ToolDefinition[] {
-  return [...toolDefinitions(meaning), ...commentToolDefinitions()].filter((tool) =>
-    Object.hasOwn(HANDLERS, tool.name),
-  );
+/** The tools this server has: every built-in `ToolSpec` and the comment tools. */
+export function localTools(meaning = false): readonly ToolSpec[] {
+  return [...toolDefinitions(meaning), ...commentToolDefinitions()];
 }
 
 /** JSON-RPC's error codes, for this server and the relay's front door to it. */
@@ -217,16 +203,15 @@ export interface LocalServerPresentation {
 }
 
 export class LocalMcpServer {
-  private readonly tools: ReadonlyMap<string, ToolDefinition>;
+  private readonly tools: ReadonlyMap<string, ToolSpec>;
   /** Several notebooks (PEN-150): calls go to the notebook their ids or `notebook` name. */
   private readonly router: NotebookRouter | null;
   /** What the client said it is at `initialize` (PEN-152). */
   private clientInfo: { readonly name?: unknown; readonly title?: unknown } | null = null;
   /** This process's own session id, for a client that names none (A1583). */
   private readonly ownSession = `penmoss-${ulid()}`;
-  /** Plugins' tools as last listed (PEN-296 T5), and their handlers. */
+  /** Plugins' tools as last listed (PEN-296 T5), each carrying its own handler. */
   private pluginTools: ReadonlyMap<string, PluginTool> = new Map();
-  private pluginHandlers: ReadonlyMap<string, Handler> = new Map();
   /** The client said `notifications/initialized`: it may be told the tools changed. */
   private initialized = false;
   /** The client shows MCP App views (SEP-1865), as its `initialize` said. */
@@ -383,7 +368,8 @@ export class LocalMcpServer {
         };
       case 'tools/call': {
         const name = params['name'];
-        let tool = typeof name === 'string' ? this.tools.get(name) : undefined;
+        let tool: ToolSpec | undefined =
+          typeof name === 'string' ? this.tools.get(name) : undefined;
         if (name === LIST_PLUGINS.name && this.presentation.plugins) {
           const started = Date.now();
           const args = params['arguments'] as { name?: unknown } | undefined;
@@ -526,10 +512,7 @@ export class LocalMcpServer {
     const tools = pluginTools(specs, new Set([...this.tools.keys(), LIST_PLUGINS.name]));
     const several = this.router !== null;
     this.pluginTools = new Map(
-      tools.map((tool) => [tool.name, several ? { ...tool, ...withNotebookArgument(tool) } : tool]),
-    );
-    this.pluginHandlers = new Map(
-      tools.map((tool) => [tool.name, 'kindSpec' in tool ? kindHandler(tool) : blockHandler(tool)]),
+      tools.map((tool) => [tool.name, several ? withNotebookArgument(tool) : tool]),
     );
     return [...this.pluginTools.values()];
   }
@@ -544,14 +527,13 @@ export class LocalMcpServer {
       (each) => 'kindSpec' in each && each.kindSpec.kind === kind,
     ) as KindTool[];
     const read = tools.find((each) => each.action === 'read');
-    const handler = read ? this.pluginHandlers.get(read.name) : undefined;
-    if (!read || !handler) return null;
+    if (!read) return null;
     const changers = tools
       .filter((each) => ['write', 'writeFiles', 'edit'].includes(each.action))
       .map((each) => each.name);
     const thing = read.kindSpec.name.toLowerCase();
     return async (notebook, args) => {
-      const outcome = await handler(notebook, args);
+      const outcome = await read.handler(notebook, args);
       if ('error' in outcome) return outcome;
       return {
         ...outcome,
@@ -597,7 +579,7 @@ export class LocalMcpServer {
   }
 
   private async call(
-    tool: ToolDefinition,
+    tool: ToolSpec,
     args: unknown,
     session: AgentSession | null = null,
   ): Promise<LocalToolOutcome> {
@@ -612,7 +594,7 @@ export class LocalMcpServer {
         result: 'invalid',
       };
     }
-    // The answer uses the words the call came in (A-NEW).
+    // The answer uses the words the call came in (A1746).
     if (inOldWords(given as Record<string, unknown>)) {
       Object.assign(checked.args, { [OLD_FOLDER_WORDS]: true });
     }
@@ -633,7 +615,7 @@ export class LocalMcpServer {
    */
   private run(
     use: NotebookAccess['use'],
-    tool: ToolDefinition,
+    tool: ToolSpec,
     args: Record<string, unknown>,
     session: AgentSession | null,
     fresh: Freshness | null = null,
@@ -642,13 +624,18 @@ export class LocalMcpServer {
     const rest = { ...args };
     delete rest['asOf'];
     delete rest['pull'];
-    return freshened(tool.name, args, () => this.runOnce(use, tool, rest, session), fresh);
+    return freshened(
+      tool.saysPulled === true,
+      args,
+      () => this.runOnce(use, tool, rest, session),
+      fresh,
+    );
   }
 
   /** Runs a checked call on one notebook, reached through `use`: its outcome, or its refusal. */
   private async runOnce(
     use: NotebookAccess['use'],
-    tool: ToolDefinition,
+    tool: ToolSpec,
     args: Record<string, unknown>,
     session: AgentSession | null,
   ): Promise<LocalToolOutcome> {
@@ -660,12 +647,10 @@ export class LocalMcpServer {
         const read = this.kindRead(notebook.itemKind(notebook.noteIdOf(ref)));
         if (read) return read;
       }
-      return HANDLERS[tool.name] ?? this.pluginHandlers.get(tool.name)!;
+      return tool.handler;
     };
     try {
-      // get_daily_note may make the day's note, read_comment_thread mark a thread seen: they
-      // save and sync like a write.
-      const writes = tool.write || WRITES_TOO.has(tool.name);
+      const writes = tool.write || tool.writesLock === true;
       return await use(writes, (notebook) => {
         const edit = () =>
           handlerOf(notebook)(

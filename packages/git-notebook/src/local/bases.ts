@@ -29,8 +29,11 @@ import {
   boardLanes,
   csvOf,
   directionWords,
+  emptyBase,
   filterTree,
+  folderFilter,
   formulaCheck,
+  guidedBase,
   guidedFacts,
   laneKind,
   laneValue,
@@ -80,6 +83,7 @@ import {
 import { addPropertyOptions, readPropertySchema, readWorkspace } from '@penmoss/model/workspace';
 import { storedNotePath } from '../names';
 import { LocalError, type NoteCatalog, type NoteInfo } from './catalog';
+import type { LocalNoteWrites } from './note-writes';
 
 /** A property as the screen's sheets need it: its kind of condition and its sort's words. */
 interface ScreenProperty extends BaseProperty {
@@ -151,12 +155,8 @@ export interface BaseScreen extends QueryJson {
 /** What `LocalBases` needs of its notebook. */
 export interface BaseHost {
   readonly notes: NoteCatalog;
+  readonly writes: LocalNoteWrites;
   readonly clock: () => number;
-  /** Sets a note's properties (null removes one), as `edit`'s `properties` op does. */
-  setProperties(id: string, properties: Readonly<Record<string, PropertyValue | null>>): void;
-  move(id: string, folderId: string | null): unknown;
-  /** Makes a note (empty title) in a folder with properties; its id. */
-  createNote(folderId: string | null, properties: Readonly<Record<string, PropertyValue>>): string;
 }
 
 export class LocalBases {
@@ -675,7 +675,11 @@ export class LocalBases {
     }
     const properties = newNoteProperties(base, view, extra);
     this.addOptions(properties);
-    const id = this.host.createNote(place.folderId, properties);
+    const id = this.host.writes.create({
+      title: '',
+      folderId: place.folderId,
+      properties,
+    }).reply.id;
     return { id, folderId: place.folderId, name: place.name };
   }
 
@@ -696,13 +700,17 @@ export class LocalBases {
       const path = typeof input.lane === 'string' ? input.lane : '';
       const folderId = path === '' ? null : folderByPath(readWorkspace(this.workspace), path);
       if (folderId === undefined) throw new LocalError(422, 'folder_not_found', 'No such folder');
-      this.host.move(input.note, folderId);
+      this.host.writes.move(input.note, folderId);
       return { moved: true };
     }
     if (kind !== 'property') return { moved: false };
     const name = noteProperty(by)!;
     // A Select's new value becomes one of its options as the edit sets it.
-    this.host.setProperties(input.note, { [name]: laneValue(input.lane as Value) });
+    this.host.writes.edit(
+      input.note,
+      { op: 'properties', properties: { [name]: laneValue(input.lane as Value) } },
+      null,
+    );
     return { moved: true };
   }
 
@@ -712,8 +720,42 @@ export class LocalBases {
     readonly name: string;
     readonly value: PropertyValue | null;
   }) {
-    this.host.setProperties(input.note, { [input.name]: input.value });
+    this.host.writes.edit(
+      input.note,
+      { op: 'properties', properties: { [input.name]: input.value } },
+      null,
+    );
     return { id: input.note };
+  }
+
+  /**
+   * New Base (PEN-27, B2): a base with one Table in `folderId` (null: the top level), filtered to
+   * that folder's notes, as the Mac's New Base makes it; or, with `guided`, the base Guided New
+   * Base's steps chose (PEN-274). Returns its id.
+   */
+  createBase(input: {
+    readonly folderId: string | null;
+    readonly title?: string;
+    readonly yaml?: string;
+    readonly guided?: GuidedChoice;
+  }): string {
+    const folderId = input.folderId;
+    const path =
+      folderId === null ? null : folderPath(readWorkspace(this.workspace).folders, folderId);
+    if (folderId !== null && path === null) {
+      throw new LocalError(422, 'folder_not_found', 'No such folder');
+    }
+    const base = input.guided
+      ? guidedBase(input.guided, ulid(this.host.clock()))
+      : emptyBase(ulid(this.host.clock()), path ? folderFilter(path) : undefined);
+    const title = input.title?.replace(/[\r\n]+/g, ' ').trim() ?? '';
+    // A file that can't be a base is refused before anything is made.
+    if (input.yaml !== undefined) checkedBaseYaml(input.yaml, () => '');
+    const id = this.host.notes.op(() =>
+      this.host.notes.ops.createNote({ title, folderId, kind: 'base', base }),
+    );
+    if (input.yaml !== undefined) this.writeYaml(id, input.yaml);
+    return id;
   }
 
   private addOptions(properties: Readonly<Record<string, PropertyValue>>) {
@@ -732,7 +774,7 @@ const pageOf = (input: { readonly offset?: number; readonly limit?: number }) =>
  * A `.base` file's YAML read for `create_base` and `update_base`: refused (`invalid_base`) when
  * it can't be read, has no view, or two views share a name, which views go by.
  */
-export function checkedBaseYaml(text: string, newId: () => string): BaseDefinition {
+function checkedBaseYaml(text: string, newId: () => string): BaseDefinition {
   const { definition, problems } = parseBaseYaml(text, newId);
   if (problems.length > 0) {
     throw new LocalError(422, 'invalid_base', `Can’t read this base: ${problems[0]}`, { problems });

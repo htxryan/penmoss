@@ -3,16 +3,16 @@
  * ids name, reads with no id cover every notebook, and a write with neither needs `notebook`.
  */
 import { notebookTag, shortNoteRef } from '@penmoss/core/note-ref';
-import { writeContract } from '@penmoss/test-kit/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   LocalMcpServer,
   LocalNotebook,
   NotebookBusy,
+  localTools,
+  withNotebookArgument,
   type NotebookSet,
   type ServedNotebook,
 } from '../src/local';
-import fixture from './fixtures/mcp-tool-list-notebooks.json';
 import { testNotebook } from './support/notebooks';
 
 interface ToolResult {
@@ -87,14 +87,27 @@ describe('one MCP server over several notebooks (PEN-150)', () => {
         inputSchema: { properties: Record<string, unknown>; required?: string[] };
       }>;
     };
-    for (const each of tools) {
-      expect(each.inputSchema.properties, each.name).toHaveProperty('notebook');
-      expect(each.inputSchema.required ?? [], each.name).not.toContain('notebook');
-      expect(each.description, each.name).not.toMatch(/this git notebook/i);
+    const expected = localTools().map((tool) => {
+      const multi = withNotebookArgument(tool);
+      return {
+        name: multi.name,
+        title: multi.title,
+        description: multi.description,
+        inputSchema: multi.inputSchema,
+        annotations: multi.annotations,
+      };
+    });
+    for (const tool of localTools()) {
+      const listed = tools.find((each) => each.name === tool.name)!;
+      expect(listed.inputSchema.properties, tool.name).toHaveProperty('notebook');
+      expect(listed.inputSchema.required ?? [], tool.name).not.toContain('notebook');
+      expect(Object.hasOwn(listed.inputSchema.properties, 'toNotebook'), tool.name).toBe(
+        tool.transfer !== undefined,
+      );
+      expect(listed.description, tool.name).not.toMatch(/this git notebook/i);
     }
-    // The list agents see: a change to it is a change to every agent's calls.
-    writeContract(new URL('./fixtures/mcp-tool-list-notebooks.json', import.meta.url), tools);
-    expect(JSON.parse(JSON.stringify(tools))).toEqual(fixture);
+    // Derived from the one-notebook tool list + `withNotebookArgument` (T3 of PEN-401).
+    expect(JSON.parse(JSON.stringify(tools))).toEqual(JSON.parse(JSON.stringify(expected)));
   });
 
   it('needs notebook for a new note when it serves several, and lists them', async () => {

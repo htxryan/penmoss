@@ -4,6 +4,7 @@
  * against (A121); how a link resolves; and the refusal every part throws.
  */
 import { type LinkResolver } from '@penmoss/core';
+import { parseNoteKey } from '@penmoss/core/keys';
 import {
   type DocJson,
   type KeyRef,
@@ -14,6 +15,8 @@ import {
   extractLinks,
   firstPicture,
 } from '@penmoss/core/links';
+import { matchNoteRef, notebookTag, noteRefNamer, parseNoteRef } from '@penmoss/core/note-ref';
+import { noteExcerpt } from '@penmoss/core/note-text';
 import { type NoteSection } from '@penmoss/core/search';
 import { extractTasks, type ExtractedTask } from '@penmoss/core/tasks';
 import { type FolderRecord } from '@penmoss/core/workspace';
@@ -23,13 +26,14 @@ import { needsDescription, readDescriptionOf } from '@penmoss/model/description'
 import { isDeleted, readIdentity } from '@penmoss/model/note';
 import { propertyTypesOf, propertyValuesOf } from '@penmoss/model/properties';
 import type { PropertyType, PropertyValue } from '@penmoss/core/properties';
-import { readWorkspace, type WorkspaceSnapshot } from '@penmoss/model/workspace';
+import { noteFolderOf, readWorkspace, type WorkspaceSnapshot } from '@penmoss/model/workspace';
 import { isItem, itemSearchText } from '@penmoss/model/item';
 import { isPluginKind } from '@penmoss/model/plugin-kind';
 import * as Y from '@y/y';
 import type { GitNotebookEngine } from '../engine';
 import { NotebookOpError, type NotebookOps } from '../ops';
-import { purgedIds } from '../purge';
+import { isPurged, purgedIds } from '../purge';
+import type { AgentSession } from '../sessions';
 import { changedAtOf } from '../render';
 
 /**
@@ -359,5 +363,153 @@ export class NoteCatalog {
         throw new LocalError(error.status, error.code, error.message);
       throw error;
     }
+  }
+
+  /** The notebook's id (`notebook.json`), whose hash names it in short references (PEN-69). */
+  get notebookId(): string | null {
+    return this.engine.info?.id ?? null;
+  }
+
+  /** Looks up held notes matching sequential key `key` (live notes first, else trashed). */
+  private notesWithKey(key: string): string[] {
+    const target = parseNoteKey(key)?.key;
+    if (!target) return [];
+    const live: string[] = [];
+    const trashed: string[] = [];
+    for (const id of this.heldIds()) {
+      const summary = this.ops.engine.replica.summary(id);
+      if (summary?.key !== target) continue;
+      if (summary.deleted) trashed.push(id);
+      else live.push(id);
+    }
+    return live.length > 0 ? live.sort() : trashed.sort();
+  }
+
+  /** Live notes whose sequential key matches `key` (exact canonical form). */
+  notesByKey(key: string): ReadonlyArray<{ id: string; title: string; updatedAt: number }> {
+    return this.live()
+      .filter((note) => note.key === key)
+      .map((note) => ({ id: note.id, title: note.title, updatedAt: note.updatedAt }));
+  }
+
+  /**
+   * The note a reference names (PEN-69): a note id as it is, a sequential key (`PEN-342`),
+   * or a short reference (`K7QD-9HTF2CXA`) resolved among this notebook's notes. A short
+   * reference of another notebook is refused (`other_notebook`, its 4 characters in
+   * `details.notebook`); one naming no note here is `not_found`.
+   */
+  noteIdOf(ref: string): string {
+    const parsed = parseNoteRef(ref);
+    if (parsed.kind === 'id') {
+      const key = parseNoteKey(ref);
+      if (key) {
+        const matches = this.notesWithKey(key.key);
+        if (matches.length === 1) return matches[0]!;
+        if (matches.length > 1) {
+          throw new LocalError(
+            409,
+            'ambiguous_key',
+            `Multiple notes share key ${key.key}: ${matches.join(', ')}. Use a note id or resolve the key conflict first.`,
+            { key: key.key, ids: matches },
+          );
+        }
+      }
+      return parsed.id;
+    }
+    const own = this.notebookId;
+    if (own === null || notebookTag(own) !== parsed.notebook) {
+      throw new LocalError(
+        404,
+        'other_notebook',
+        `${ref.trim()} is a note of another notebook (${parsed.notebook}), not of this one`,
+        { notebook: parsed.notebook },
+      );
+    }
+    const id = matchNoteRef(parsed.note, this.heldIds());
+    if (id === null) throw new LocalError(404, 'not_found', 'No such note');
+    return id;
+  }
+
+  /**
+   * The note a search query names by its reference (PEN-284): its id, its sequential key
+   * (`PEN-342`), its short reference (`3K4S-YQ8NGC5M`), or the short reference's last 8
+   * characters. Null when it names none here.
+   */
+  noteNamedBy(query: string): string | null {
+    const ref = query.trim();
+    const key = parseNoteKey(ref);
+    if (key) {
+      const matches = this.notesWithKey(key.key);
+      if (matches.length === 1) return matches[0]!;
+    }
+    if (!/^[0-9A-Za-z-]{8,40}$/.test(ref)) return null;
+    const held = this.heldIds();
+    const parsed = parseNoteRef(ref);
+    if (parsed.kind === 'id') {
+      if (held.includes(parsed.id)) return parsed.id;
+      return /^[0-9A-Za-z]{8}$/.test(ref) ? matchNoteRef(ref, held) : null;
+    }
+    const own = this.notebookId;
+    if (own === null || notebookTag(own) !== parsed.notebook) return null;
+    return matchNoteRef(parsed.note, held);
+  }
+
+  /** A live note as a listing gives it, or null (PEN-284: a search that names it by id). */
+  noteSummary(id: string) {
+    const note = this.live().find((each) => each.id === id);
+    if (!note) return null;
+    return {
+      id: note.id,
+      ...(note.key ? { key: note.key } : {}),
+      title: note.title,
+      tags: note.tags,
+      description: note.agentDescription,
+      excerpt: noteExcerpt(note.text),
+      updatedAt: note.updatedAt,
+    };
+  }
+
+  /** Whether this notebook holds the note (by id or sequential key): how one server finds its notebook. */
+  holdsNote(id: string): boolean {
+    if (this.heldIds().includes(id)) return true;
+    const key = parseNoteKey(id);
+    return key ? this.notesWithKey(key.key).length > 0 : false;
+  }
+
+  /** Whether this notebook has the folder. */
+  holdsFolder(id: string): boolean {
+    return this.folder(id) !== undefined;
+  }
+
+  /** Names this notebook's notes by their short references (PEN-69), for one list. */
+  refNamer(): (id: string) => string {
+    const own = this.notebookId;
+    return own === null ? (id) => id : noteRefNamer(own, this.heldIds());
+  }
+
+  /** One note's metadata if not purged, optionally with its known folderId. */
+  describe(id: string, folderId?: string | null): Readonly<NoteInfo> | null {
+    if (isPurged(this.ops.workspace, id)) return null;
+    const filed = folderId !== undefined ? folderId : noteFolderOf(this.ops.workspace, id);
+    return this.info(id, filed);
+  }
+
+  /**
+   * Runs `edit` for an agent session (PEN-152), and records the notes it changed and whether it
+   * changed the workspace, so the commit that carries them names the session.
+   */
+  async attributed<T>(session: AgentSession, edit: () => T | Promise<T>): Promise<T> {
+    const replica = this.engine.replica;
+    const before = { ...replica.state.dirty };
+    const workspaceBefore = Y.encodeStateVector(replica.workspace);
+    const out = await edit();
+    const after = replica.state.dirty;
+    const notes = Object.keys(after).filter((id) => after[id] !== before[id]);
+    const workspaceAfter = Y.encodeStateVector(replica.workspace);
+    const workspace =
+      workspaceAfter.length !== workspaceBefore.length ||
+      workspaceAfter.some((byte, i) => byte !== workspaceBefore[i]);
+    if (notes.length > 0 || workspace) replica.recordSession(session, notes, workspace);
+    return out;
   }
 }

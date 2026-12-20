@@ -3,6 +3,7 @@
  * (A121) and read_note's view (A150), with the notes it links to (A1656).
  */
 import { findSection } from '@penmoss/core/diff-apply';
+import { noteExcerpt } from '@penmoss/core/note-text';
 import { bodyText, headingRefs, unsupportedNotice } from '@penmoss/model/edit-engine';
 import { readNoteState, renderNote } from '@penmoss/model/markdown';
 import { changedAtOf } from '../render';
@@ -44,6 +45,9 @@ const READ_PART_BYTES = 60_000;
 const MAX_LINKED = 50;
 
 const encoder = new TextEncoder();
+
+/** Exact title match, ignoring the case of A–Z only (SQLite NOCASE, A175). */
+const nocase = (text: string) => text.replace(/[A-Z]/g, (c) => c.toLowerCase());
 
 /** At most `maxBytes` of `text` from `offset`, ending at a line break when one is near (A150). */
 function readPart(
@@ -187,6 +191,32 @@ export class LocalNoteReader {
       length: text.length,
       nextOffset: part.nextOffset,
       ...(state.unsupported ? { notice: unsupportedNotice(state.unsupported) } : {}),
+    };
+  }
+
+  /** `GET /api/notes`: the most recently edited, or the notes with exactly a title. */
+  listNotes(input: { readonly title?: string; readonly limit?: number; readonly items?: boolean }) {
+    const limit = Math.min(Math.max(input.limit ?? 20, 1), 5_000);
+    let notes = this.notes.live({ items: input.items === true });
+    if (input.title !== undefined) {
+      const wanted = nocase(input.title.trim());
+      notes = notes.filter((note) => nocase(note.title) === wanted);
+    }
+    notes.sort((a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? 1 : -1));
+    return {
+      notes: notes.slice(0, limit).map((note) => ({
+        id: note.id,
+        ...(note.key ? { key: note.key } : {}),
+        title: note.title,
+        kind: note.kind,
+        period: note.period,
+        excerpt: noteExcerpt(note.text),
+        createdAt: note.createdAt,
+        updatedAt: note.updatedAt,
+        seq: note.rev,
+        tags: note.tags,
+        description: note.agentDescription,
+      })),
     };
   }
 }
