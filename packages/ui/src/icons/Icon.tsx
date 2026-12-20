@@ -443,6 +443,21 @@ const PATHS = {
   addRow: <path d="M4.5 4.5h15v9h-15zM4.5 9h15M12 4.5v9M12 16v5M9.5 18.5h5" />,
   addColumn: <path d="M4.5 4.5h9v15h-9zM9 4.5v15M4.5 12h9M16 12h5M18.5 9.5v5" />,
   widthFull: <path d="M3.5 5v14M20.5 5v14M7 12h10M9.5 9.5 7 12l2.5 2.5M14.5 9.5 17 12l-2.5 2.5" />,
+  // PEN-368: a pane split in two, side by side or one above the other.
+  splitRight: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="1.5" />
+      <path d="M12 4.5v15" />
+    </>
+  ),
+  splitDown: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="1.5" />
+      <path d="M3.5 12h17" />
+    </>
+  ),
+  // The Homepage (PEN-372).
+  home: <path d="M4 11 12 4.5 20 11M6.5 9v10.5h4v-5h3v5h4V9" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;

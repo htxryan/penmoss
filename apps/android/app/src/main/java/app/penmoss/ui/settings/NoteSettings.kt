@@ -30,6 +30,18 @@ import app.penmoss.engine.settings.ThemeCatalogue
 import app.penmoss.ui.common.roles
 import kotlinx.serialization.json.JsonPrimitive
 import app.penmoss.ui.common.Toggle
+import app.penmoss.analytics.trackedClick
+import app.penmoss.git.LaunchPrefs
+import app.penmoss.git.OnLaunch
+import app.penmoss.git.listedNote
+import androidx.compose.foundation.layout.Row
+import app.penmoss.ui.common.TextButton
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /*
  * Settings → Note on the phone (A1634): the Mac's Note page (`NoteSettings`), with what the
@@ -65,6 +77,24 @@ internal fun NoteSettingsRoute(graph: DeviceGraph, onBack: () -> Unit) {
     val resolved = ThemeCatalogue.bundled.resolve(settings)
     val width = (resolved.theme["editorWidth"] as? JsonPrimitive)?.content?.toDoubleOrNull()?.toInt() ?: 52
     val variant = if (appearance.isDark(isSystemInDarkTheme())) "dark" else "light"
+    // On Launch and the Homepage (PEN-372): this phone's own, beside the synced settings.
+    val context = LocalContext.current
+    var launch by remember { mutableStateOf(LaunchPrefs.choice(context)) }
+    var homepage by remember { mutableStateOf(LaunchPrefs.homepage(context)) }
+    // Its title as it changes, and whether it is still there to open (a rename, Trash).
+    val homepageNote by produceState<HomepageTitle?>(null, homepage) {
+        val home = homepage ?: run {
+            value = null
+            return@produceState
+        }
+        if (graph.git.list.value.none { it.localId == home.localId }) {
+            value = HomepageTitle("", false)
+            return@produceState
+        }
+        val notes = withContext(Dispatchers.IO) { runCatching { graph.git.source(home.localId).graph.database.notes() }.getOrNull() }
+            ?: return@produceState
+        notes.observe(home.noteId).collect { note -> value = HomepageTitle(note?.title.orEmpty(), listedNote(note)) }
+    }
     NoteSettingsScreen(
         fullWidth = settings.fullWidth,
         editorWidth = width,
@@ -75,6 +105,16 @@ internal fun NoteSettingsRoute(graph: DeviceGraph, onBack: () -> Unit) {
         onDescriptionUnderTitle = { on -> graph.changeSetting(UNDER_TITLE, withDescription(settings.values, on)) },
         guidedNewBase = settings.guidedNewBase,
         onGuidedNewBase = { graph.changeSetting(SettingKeys.GUIDED_NEW_BASE, JsonPrimitive(it)) },
+        onLaunch = launch,
+        onOnLaunch = { choice ->
+            LaunchPrefs.setChoice(context, choice)
+            launch = choice
+        },
+        homepage = if (homepage == null) null else homepageNote ?: HomepageTitle("", true),
+        onClearHomepage = {
+            LaunchPrefs.setHomepage(context, null)
+            homepage = null
+        },
         onBack = onBack,
         noteFont = familyName(settings.noteFont),
         noteSize = settings.noteFontSize,
@@ -102,6 +142,12 @@ fun NoteSettingsScreen(
     /** Settings → Note's Guided New Base (PEN-274), synced: off, New Base makes a blank base at once. */
     guidedNewBase: Boolean = true,
     onGuidedNewBase: (Boolean) -> Unit = {},
+    /** On Launch (PEN-372), this phone's own. */
+    onLaunch: OnLaunch = OnLaunch.RESTORE,
+    onOnLaunch: (OnLaunch) -> Unit = {},
+    /** The Homepage's title and whether it is there to open; null with none. */
+    homepage: HomepageTitle? = null,
+    onClearHomepage: () -> Unit = {},
     /** The Note Font's name and the Note Font Size, which the Preview tab names. */
     noteFont: String = "Theme Default",
     noteSize: Int = 16,
@@ -129,6 +175,7 @@ fun NoteSettingsScreen(
                 "width",
                 event = "settings.note.width",
             ) { onFullWidth(it == "full") }
+            LaunchGroup(onLaunch, onOnLaunch, homepage, onClearHomepage)
             GroupTitle("Under the Title", deviceOnly = LocalSettings.isLocal(UNDER_TITLE))
             Toggle(
                 "Description",
@@ -150,6 +197,45 @@ fun NoteSettingsScreen(
                 onChange = onGuidedNewBase,
             )
         }
+    }
+}
+
+/** The Homepage as Settings names it: its [title], and whether it is there to open ([listed]). */
+data class HomepageTitle(val title: String, val listed: Boolean)
+
+/** The Homepage's line: its title, Untitled, or why it won't open (the Mac's words). */
+fun homepageLine(homepage: HomepageTitle?): String = when {
+    homepage == null -> "None. Set as Homepage in a note’s ⋮ menu chooses one."
+    !homepage.listed -> "Not found: it is in Trash or in a notebook that isn’t on this phone. Last Session opens instead."
+    homepage.title.isBlank() -> "Untitled"
+    else -> homepage.title
+}
+
+/**
+ * Settings → Note → Launch (PEN-372): what a launch opens, the four choices as the Mac's, and the
+ * Homepage, chosen from a note's ⋮ menu, with Clear. This phone's own (the laptop mark).
+ */
+@Composable
+private fun LaunchGroup(choice: OnLaunch, onChoose: (OnLaunch) -> Unit, homepage: HomepageTitle?, onClear: () -> Unit) {
+    GroupTitle("Launch", deviceOnly = true)
+    Text("On Launch", Modifier.settingRow("on-launch").padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.roles.rowLabel)
+    Help("What Penmoss opens when it starts from the launcher. A link or a shortcut still opens what it asks for.")
+    OnLaunch.entries.forEach { each ->
+        ChoiceRow(each.label, null, choice == each, true, "onLaunch-${each.value}", event = "settings.note.on-launch") { onChoose(each) }
+    }
+    Text("Homepage", Modifier.settingRow("homepage").padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp), style = MaterialTheme.roles.rowLabel)
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            homepageLine(homepage),
+            Modifier.weight(1f).testTag("homepageTitle"),
+            style = MaterialTheme.roles.help,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(
+            onClick = trackedClick("settings.note.homepage-clear", onClear),
+            enabled = homepage != null,
+            modifier = Modifier.testTag("homepageClear"),
+        ) { Text("Clear") }
     }
 }
 

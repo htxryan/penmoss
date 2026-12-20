@@ -14,6 +14,9 @@ const collapsed = devicePref(SIDEBAR_KEY, {
   serialise: (on) => (on ? 'collapsed' : null),
 });
 
+/** The same choice outside React (a saved workspace restores it, PEN-374). */
+export const sidebarCollapsedPref = collapsed;
+
 export function useSidebarCollapsed(): readonly [boolean, (collapsed: boolean) => void] {
   return useDevicePref(collapsed);
 }

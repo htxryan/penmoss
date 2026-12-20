@@ -134,11 +134,14 @@ export function TabFaceView({
 export function TabStrip({
   lead,
   onEnd,
+  panelId = 'tab-panel',
 }: {
   /** Back, Forward and the pin, when the sidebar is a rail (A1505). */
   readonly lead?: ReactNode;
   /** The element at the strip's right end, for the open note's buttons. */
   readonly onEnd: (element: HTMLElement | null) => void;
+  /** The panel the tabs control (each pane has its own, PEN-368). */
+  readonly panelId?: string;
 }) {
   const tabs = useTabs();
   const state = useTabsState();
@@ -236,11 +239,8 @@ export function TabStrip({
 
   /** The index a drop at the pointer lands before, within the dragged tab's group. */
   const dropIndex = (event: DragEvent<HTMLElement>): number => {
-    const items = [
-      ...(event.currentTarget.ownerDocument.querySelectorAll<HTMLElement>(
-        '.tab-strip [data-tab-id]',
-      ) ?? []),
-    ];
+    // This strip's tabs only: each pane has a strip of its own (PEN-368).
+    const items = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-tab-id]')];
     for (const [index, item] of items.entries()) {
       const rect = item.getBoundingClientRect();
       if (event.clientX < rect.left + rect.width / 2) return index;
@@ -269,6 +269,11 @@ export function TabStrip({
       tabs.move(tab, at > from ? at - 1 : at);
       return;
     }
+    // Another pane's tab (PEN-368): it moves here, where it drops.
+    if (tab) {
+      tabs.adopt(tab, at);
+      return;
+    }
     // A note from the sidebar (Notebooks, Recent Notes, Quick Access): a tab where it drops.
     const note = event.dataTransfer.getData(NOTE_DRAG_TYPE);
     if (note) tabs.openAt(notePath(note), at);
@@ -286,7 +291,7 @@ export function TabStrip({
         data-event="tabs.tab"
         id={`tab-${face.id}`}
         aria-selected={selected}
-        aria-controls="tab-panel"
+        aria-controls={panelId}
         tabIndex={face.id === roving ? 0 : -1}
         data-tab-id={face.id}
         data-kind={face.kind}

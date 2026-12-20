@@ -103,6 +103,13 @@
       "keys": []
     },
     {
+      "id": "app.homepage",
+      "title": "Go to Homepage",
+      "area": "Navigation",
+      "scope": "global",
+      "keys": []
+    },
+    {
       "id": "app.toggleSidebar",
       "title": "Collapse or Expand the Sidebar",
       "area": "Navigation",
@@ -266,6 +273,13 @@
     {
       "id": "note.bookmarkHeading",
       "title": "Add Heading to Quick Access",
+      "area": "Note",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "note.setHomepage",
+      "title": "Set as Homepage",
       "area": "Note",
       "scope": "global",
       "keys": []
@@ -676,6 +690,69 @@
     {
       "id": "tab.all",
       "title": "Show All Tabs",
+      "area": "Tabs",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "pane.splitRight",
+      "title": "Split Right",
+      "area": "Tabs",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "pane.splitDown",
+      "title": "Split Down",
+      "area": "Tabs",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "pane.focusNext",
+      "title": "Focus Next Pane",
+      "area": "Tabs",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "pane.focusPrevious",
+      "title": "Focus Previous Pane",
+      "area": "Tabs",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "pane.moveTab",
+      "title": "Move Tab to Next Pane",
+      "area": "Tabs",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "pane.stack",
+      "title": "Stack or Unstack Tabs",
+      "area": "Tabs",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "pane.close",
+      "title": "Close Pane",
+      "area": "Tabs",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "workspace.open",
+      "title": "Workspaces…",
+      "area": "Tabs",
+      "scope": "global",
+      "keys": []
+    },
+    {
+      "id": "workspace.save",
+      "title": "Save Workspace…",
       "area": "Tabs",
       "scope": "global",
       "keys": []

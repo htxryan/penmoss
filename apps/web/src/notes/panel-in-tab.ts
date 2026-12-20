@@ -6,6 +6,7 @@
  */
 import { useCallback, useState } from 'react';
 import { useTabPage, useTabPanel, type TabPage } from '../tabs/page';
+import { useClosesOnSplit } from '../tabs/split-close';
 import type { NotePanelTab } from './NoteActions';
 import { readNotePanelMode, useNotePanelMode, type NotePanelMode } from './panel-mode';
 import { PANEL_TABS, panelTabPref } from './panel-tabs';
@@ -41,5 +42,9 @@ export function useNotePanelInTab(id: string, startedWide: boolean): NotePanelIn
     () => PANEL_TABS.find((entry) => entry.tab === tabPanel?.tab)?.tab ?? panelTabPref.read(),
   );
   useTabPanel(tabPage, { open: panelMode === 'open', tab: panelTab });
+  // A split narrows the pane: the panel would lie over the text, so it closes (Ryan, L7).
+  useClosesOnSplit(() => {
+    if (panelMode === 'open') setPanelMode('closed');
+  });
   return { tabPage, panelMode, setPanelMode, panelTab, setPanelTab };
 }

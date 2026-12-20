@@ -154,7 +154,11 @@ export function usePaneWidth(
   const [state, setState] = useState({ wide: true, measured: false });
   useLayoutEffect(() => {
     const element = ref.current;
-    const pane = element?.closest<HTMLElement>('.note-main') ?? element;
+    // The note's own pane (PEN-368) when the window is split, else the window's main area.
+    const pane =
+      element?.closest<HTMLElement>('.note-pane') ??
+      element?.closest<HTMLElement>('.note-main') ??
+      element;
     if (!pane) return;
     const measure = () => {
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;

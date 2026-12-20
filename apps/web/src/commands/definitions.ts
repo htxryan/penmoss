@@ -97,6 +97,8 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   // T49 (D41, A797): a bug report or feature request to the Penmoss board. No default keys.
   global('app.sendFeedback', 'Send Feedback', 'General'),
   global('app.home', 'Close the Note', 'Navigation'),
+  // PEN-372: the Homepage, this device's chosen note (Settings → Note → On Launch). No keys.
+  global('app.homepage', 'Go to Homepage', 'Navigation'),
   // T41 (A508): the sidebar down to an icon rail. Mod+\\, as Notion's sidebar key.
   global('app.toggleSidebar', 'Collapse or Expand the Sidebar', 'Navigation', ['Mod+\\']),
   // T17. Around the open note when there is one.
@@ -158,6 +160,8 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   global('note.pinQuickAccess', 'Pin or Unpin from Quick Access', 'Note'),
   // PEN-370: the heading the caret is under, as a Quick Access bookmark.
   global('note.bookmarkHeading', 'Add Heading to Quick Access', 'Note'),
+  // PEN-372: the open note (a base, a page) as this device's Homepage. No default keys.
+  global('note.setHomepage', 'Set as Homepage', 'Note'),
   // T45. Back and Forward in a note window: ⌘[ and ⌘] in the Mac app; in a browser its own
   // keys (the same ones) go back and forward, and the commands leave the keys to it.
   global('window.back', 'Back', 'Navigation', [applePlatformOr('Mod+[', 'Alt+Left')]),
@@ -243,6 +247,18 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   global('tab.duplicate', 'Duplicate Tab', 'Tabs'),
   global('tab.moveToWindow', 'Move Tab to New Window', 'Tabs'),
   global('tab.all', 'Show All Tabs', 'Tabs'),
+  // PEN-368: panes in the main window, each with its own tabs. No default keys (⌘\\, VS Code's
+  // split, is Collapse the Sidebar); the View menu, a tab's menu and the palette have them.
+  global('pane.splitRight', 'Split Right', 'Tabs'),
+  global('pane.splitDown', 'Split Down', 'Tabs'),
+  global('pane.focusNext', 'Focus Next Pane', 'Tabs'),
+  global('pane.focusPrevious', 'Focus Previous Pane', 'Tabs'),
+  global('pane.moveTab', 'Move Tab to Next Pane', 'Tabs'),
+  global('pane.stack', 'Stack or Unstack Tabs', 'Tabs'),
+  global('pane.close', 'Close Pane', 'Tabs'),
+  // PEN-374: named layouts of panes and tabs, kept on this device.
+  global('workspace.open', 'Workspaces…', 'Tabs'),
+  global('workspace.save', 'Save Workspace…', 'Tabs'),
   global('note.fullWidth', 'Toggle Full-Width Notes', 'Note', [
     applePlatformOr('Mod+Alt+Shift+W', 'Alt+Shift+W'),
   ]),
