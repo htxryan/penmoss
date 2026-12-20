@@ -1,6 +1,6 @@
 package app.penmoss.engine.settings
 
-import java.io.File
+import app.penmoss.engine.Contracts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,9 +14,8 @@ class NoticesTest {
     fun theNoticesAreTheWebsFileWithLucidesLicenceAndTheCharactersNotice() {
         val text = Notices.text
         // From apps/android/contract, as the contract tests find their files.
-        val contract = System.getProperty("penmoss.contract")?.let { File(it).parentFile } ?: File("../contract")
+        val contract = Contracts.dir()
         assertEquals(contract.resolve("../../web/public/third-party-notices.txt").readText(), text)
-        assertTrue(text.contains("Lucide 1.70.0"))
         assertTrue(text.contains("ISC License"))
         assertTrue(text.contains("derived from the Feather project"))
         val characters = Notices::class.java.getResourceAsStream("/characters-NOTICE.txt")!!

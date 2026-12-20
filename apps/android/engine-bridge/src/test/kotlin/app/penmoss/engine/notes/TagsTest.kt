@@ -1,5 +1,6 @@
 package app.penmoss.engine.notes
 
+import app.penmoss.engine.Contracts
 import app.penmoss.engine.bridge.BridgeProtocol
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -9,7 +10,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import java.io.File
 
 /** The phone checks a typed tag by the rules every client uses (`packages/core/test/tags.test.ts`, T18). */
 class TagsTest {
@@ -30,7 +30,7 @@ class TagsTest {
     /** The cases the page's suite runs through the shared `normaliseTag` (A361). */
     @Test
     fun normalisesEveryCaseOfTheSharedFixtureAsThePageDoes() {
-        val contract = System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("tags-v1.json") } ?: File("../contract/tags-v1.json")
+        val contract = Contracts.file("tags-v1.json")
         val fixture = Json.parseToJsonElement(contract.readText()).jsonObject
         assertEquals(Tags.MAX_CHARS, BridgeProtocol.MAX_TAG_CHARS)
         val cases = fixture.getValue("normalise").jsonArray

@@ -5,12 +5,11 @@ import androidx.compose.ui.text.font.FontWeight
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
- * The text roles (A1561) keep the web's order on Material's scale, in any interface font, and no
- * screen writes a font size of its own or takes a style from Material's scale itself. Plain JVM:
- * no screen.
+ * The text roles (A1561) keep the web's order on Material's scale, in any interface font. Plain
+ * JVM: no screen. (Source scans for literal `.sp` and raw `MaterialTheme.typography` live in
+ * `task lint:conventions`.)
  */
 class TextRolesTest {
     private val roles = TextRoles(penmossTypography(null))
@@ -44,35 +43,5 @@ class TextRolesTest {
         for (style in interfaceRoles) assertEquals(FontFamily.Serif, style.fontFamily)
         // Code is the one role in the monospace font, whatever the interface's.
         assertEquals(FontFamily.Monospace, serif.code.fontFamily)
-    }
-
-    @Test
-    fun `no screen writes a font size, it names a role`() {
-        val sources = File("src/main/java").walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
-        assertTrue("the sources are where the test looks", sources.size > 50)
-        val written = Regex("""\b(fontSize|lineHeight)\s*=\s*[\d.]+\s*\.(sp|em)\b|\b\d+(\.\d+)?\.sp\b""")
-        val found = sources.flatMap { file ->
-            file.readLines().mapIndexedNotNull { index, line ->
-                if (written.containsMatchIn(line)) "${file.path}:${index + 1}: ${line.trim()}" else null
-            }
-        }
-        assertEquals("Name a role from TextRoles (A1561) instead", emptyList<String>(), found)
-    }
-
-    @Test
-    fun `no screen takes a style from Material's scale, it names a role`() {
-        // TextRoles maps the roles onto Material's scale; everything else, ui/common's components
-        // included, names a role (PEN-185), so a screen's text can't drift from its role.
-        val sources = File("src/main/java").walkTopDown()
-            .filter { it.isFile && it.extension == "kt" && it.name != "TextRoles.kt" }
-            .toList()
-        assertTrue("the sources are where the test looks", sources.size > 50)
-        val raw = Regex("""\bMaterialTheme\s*\.\s*typography\b|\btypography\s*\.\s*(display|headline|title|body|label)(Large|Medium|Small)\b""")
-        val found = sources.flatMap { file ->
-            file.readLines().mapIndexedNotNull { index, line ->
-                if (raw.containsMatchIn(line)) "${file.path}:${index + 1}: ${line.trim()}" else null
-            }
-        }
-        assertEquals("Name a role from TextRoles (MaterialTheme.roles, A1561) instead", emptyList<String>(), found)
     }
 }

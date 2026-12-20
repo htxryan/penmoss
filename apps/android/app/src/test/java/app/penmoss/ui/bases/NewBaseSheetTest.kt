@@ -1,5 +1,6 @@
 package app.penmoss.ui.bases
 
+import app.penmoss.engine.Contracts
 import android.content.Context
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
@@ -21,7 +22,6 @@ import app.penmoss.engine.api.NewBaseSource
 import app.penmoss.engine.api.NotebookApi
 import app.penmoss.stopMainScope
 import app.penmoss.ui.common.PenmossTheme
-import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -45,7 +45,7 @@ class NewBaseSheetTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val contract = Json.parseToJsonElement(
-        (System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("new-base-v1.json") } ?: File("../contract/new-base-v1.json")).readText(),
+        Contracts.read("new-base-v1.json"),
     ).jsonObject
 
     /** The page's answers, decoded as strictly as can be: a key Kotlin doesn't know fails here. */

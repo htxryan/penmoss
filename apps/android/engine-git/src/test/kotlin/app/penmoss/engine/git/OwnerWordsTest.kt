@@ -1,5 +1,6 @@
 package app.penmoss.engine.git
 
+import app.penmoss.engine.Contracts
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -18,7 +19,7 @@ class OwnerWordsTest {
      */
     @Test
     fun takesOutWhatCoresStripInvisibleTakesOut() {
-        val file = System.getProperty("penmoss.contract")?.let { java.io.File(it).resolveSibling("invisible-v1.json") } ?: java.io.File("../contract/invisible-v1.json")
+        val file = Contracts.file("invisible-v1.json")
         val vectors = kotlinx.serialization.json.Json.parseToJsonElement(file.readText()).jsonObject.getValue("vectors").jsonArray
         assertTrue(vectors.size >= 15)
         for (vector in vectors.map { it.jsonObject }) {

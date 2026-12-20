@@ -52,8 +52,7 @@ import org.junit.runner.RunWith
  *
  * Built from the app's own pieces (the note list's rows, the note screen's top bar parts and its
  * body), as the other proofs here are. Reads the screen through Compose's semantics tree, not the
- * Compose test rule: the rule's Espresso link doesn't start on the API 37 emulator (see
- * [SnackbarStyleInstrumentedTest]).
+ * Compose test rule: the rule's Espresso link doesn't start on the API 37 emulator.
  */
 @RunWith(AndroidJUnit4::class)
 class NoteOpensWithoutTabsInstrumentedTest {

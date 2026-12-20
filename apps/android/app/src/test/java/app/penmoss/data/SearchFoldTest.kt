@@ -1,12 +1,12 @@
 package app.penmoss.data
 
+import app.penmoss.engine.Contracts
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.io.File
 
 /**
  * The phone folds text as the server's tokenizer does (T40 P6, review B1):
@@ -17,7 +17,7 @@ import java.io.File
  */
 class SearchFoldTest {
     private val contract = Json.parseToJsonElement(
-        (System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("search-fold-v1.json") } ?: File("../contract/search-fold-v1.json")).readText(),
+        Contracts.read("search-fold-v1.json"),
     ).jsonObject
 
     @Test

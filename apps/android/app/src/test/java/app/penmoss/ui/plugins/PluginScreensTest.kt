@@ -1,5 +1,6 @@
 package app.penmoss.ui.plugins
 
+import app.penmoss.engine.Contracts
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -39,7 +40,6 @@ import app.penmoss.ui.common.NoteRowView
 import app.penmoss.ui.common.PenmossTheme
 import app.penmoss.ui.common.PluginKinds
 import app.penmoss.ui.settings.SettingsHost
-import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -73,7 +73,7 @@ class PluginScreensTest {
     val compose = createComposeRule()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val contractFile = System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("plugins-v1.json") } ?: File("../contract/plugins-v1.json")
+    private val contractFile = Contracts.file("plugins-v1.json")
 
     /** The page's answer, decoded as strictly as can be: a key Kotlin doesn't know fails here. */
     private val contract = Json { ignoreUnknownKeys = false }.decodeFromString(PluginsSummary.serializer(), contractFile.readText())

@@ -1,5 +1,6 @@
 package app.penmoss.engine.tree
 
+import app.penmoss.engine.Contracts
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
@@ -8,13 +9,12 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class FolderTreeTest {
     /** Names sort as core's `compareNames` sorts them: every pair in `contract/tree-sort-v1.json`. */
     @Test
     fun namesSortAsCoresDo() {
-        val pairs = Json.parseToJsonElement(File("../contract/tree-sort-v1.json").readText()).jsonObject
+        val pairs = Json.parseToJsonElement(Contracts.read("tree-sort-v1.json")).jsonObject
             .getValue("pairs").jsonArray.map { it.jsonArray }
         assertTrue(pairs.size > 200)
         val wrong = pairs.mapNotNull { pair ->

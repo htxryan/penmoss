@@ -1,7 +1,7 @@
 package app.penmoss.engine.settings
 
+import app.penmoss.engine.Contracts
 import app.penmoss.engine.api.string
-import java.io.File
 import kotlin.random.Random
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -19,7 +19,7 @@ import org.junit.Test
  */
 class ThemeEditsTest {
     private val custom: JsonObject = run {
-        val file = System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("settings-v1.json") } ?: File("../contract/settings-v1.json")
+        val file = Contracts.file("settings-v1.json")
         Json.parseToJsonElement(file.readText()).jsonObject.getValue("customTheme").jsonObject
     }
     private val catalogue = ThemeCatalogue.bundled

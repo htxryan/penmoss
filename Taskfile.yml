@@ -218,11 +218,18 @@ tasks:
       # An export nothing outside its own file uses (package.json's knip, PEN-187).
       - pnpm exec knip
       - task: lint:kotlin
+      - task: lint:conventions
 
   lint:kotlin:
     desc: "The Android app's Kotlin: detekt fails on an unused import, an unused private function, property or class, or an import of a Material button the app wraps square, and nothing else (apps/android/detekt.yml, PEN-187). Needs Java 17+"
     cmds:
       - bash scripts/pinned-tool.sh detekt --input apps/android --excludes '**/build/**' --config apps/android/detekt.yml
+
+  lint:conventions:
+    desc: 'Android Kotlin source conventions (PEN-412): tracked controls & analytics catalogue, dialog Title Case, TextRoles-only sizing, OutlinedTextField & PenmossDialog wrappers, no Yjs in Kotlin'
+    cmds:
+      - node scripts/lint-conventions.mjs
+      - node --test scripts/lint-conventions.test.mjs
 
   format:
     desc: Format the repo with Prettier

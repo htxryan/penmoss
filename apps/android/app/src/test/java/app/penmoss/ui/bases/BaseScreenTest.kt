@@ -1,5 +1,6 @@
 package app.penmoss.ui.bases
 
+import app.penmoss.engine.Contracts
 import android.content.Context
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -25,7 +26,6 @@ import app.penmoss.engine.api.HttpPenmossApi
 import app.penmoss.engine.api.NotebookApi
 import app.penmoss.stopMainScope
 import app.penmoss.ui.common.PenmossTheme
-import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -51,7 +51,7 @@ class BaseScreenTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val contract = Json.parseToJsonElement(
-        (System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("base-screen-v1.json") } ?: File("../contract/base-screen-v1.json")).readText(),
+        Contracts.read("base-screen-v1.json"),
     ).jsonObject
 
     /** The page's answers, decoded as strictly as can be: a key Kotlin doesn't know fails here. */

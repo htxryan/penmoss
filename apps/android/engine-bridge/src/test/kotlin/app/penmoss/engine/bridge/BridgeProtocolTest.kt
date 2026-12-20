@@ -1,5 +1,6 @@
 package app.penmoss.engine.bridge
 
+import app.penmoss.engine.Contracts
 import app.penmoss.engine.sync.StoredUpdate
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -11,7 +12,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
-import java.io.File
 
 /**
  * The bridge contract (T32, A282), from the app's side: every example in
@@ -21,7 +21,7 @@ import java.io.File
  */
 class BridgeProtocolTest {
     private val contract: JsonObject = Json.parseToJsonElement(
-        File(System.getProperty("penmoss.contract") ?: "../contract/bridge-v1.json").readText(),
+        Contracts.read("bridge-v1.json"),
     ).jsonObject
 
     private fun examples(name: String): JsonArray = contract.getValue(name).jsonArray

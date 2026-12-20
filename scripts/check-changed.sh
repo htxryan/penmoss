@@ -115,7 +115,9 @@ if [ -n "$existing" ]; then
   echo "$existing" | tr '\n' '\0' | xargs -0 pnpm exec prettier --check --ignore-unknown
 fi
 if echo "$existing" | grep -qE '\.kts?$'; then
-  task lint:kotlin
+  task lint:kotlin lint:conventions
+elif echo "$existing" | grep -qE '^apps/android/contract/analytics-v1\.json$'; then
+  task lint:conventions
 fi
 
 # Typecheck and tests: the changed packages and their dependents. pnpm compares against the ref

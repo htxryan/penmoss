@@ -75,23 +75,14 @@ dependencies {
 
 /**
  * What the tests read beyond their classpath (architecture review A8), declared so the build cache
- * never hands back a pass from before a change: the contracts the TypeScript side writes and every
- * Kotlin source `NoYjsInKotlinTest` scans (the app's and engine-git's too). Their contents are the
- * inputs; their paths are not, so another worktree's checkout hits the same cache entry. The engine
- * page and CLI the cross-engine tests run are engine-git's inputs (A10).
+ * never hands back a pass from before a change: the contracts the TypeScript side writes. Their
+ * contents are the inputs; their paths are not, so another worktree's checkout hits the same cache
+ * entry. The engine page and CLI the cross-engine tests run are engine-git's inputs (A10).
  */
 abstract class EngineTestArguments : CommandLineArgumentProvider {
     @get:InputDirectory
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val contracts: DirectoryProperty
-
-    @get:InputFiles
-    @get:PathSensitive(PathSensitivity.RELATIVE)
-    abstract val kotlinSources: ConfigurableFileCollection
-
-    /** Where the scanned sources are found: their contents are the input, not this path. */
-    @get:Internal
-    abstract val androidRoot: DirectoryProperty
 
     /** Test repositories go under build/, not the shared machine's /tmp (never fill /tmp). */
     @get:Internal
@@ -101,8 +92,6 @@ abstract class EngineTestArguments : CommandLineArgumentProvider {
         "-Djava.io.tmpdir=${scratch.get().asFile.absolutePath}",
         // The bridge contract lives beside the editor page (apps/android/contract).
         "-Dpenmoss.contract=${contracts.get().file("bridge-v1.json").asFile.absolutePath}",
-        // The Kotlin sources the "never reads Yjs" check scans.
-        "-Dpenmoss.androidRoot=${androidRoot.get().asFile.absolutePath}",
     )
 }
 
@@ -113,13 +102,6 @@ tasks.test {
     jvmArgumentProviders.add(
         objects.newInstance(EngineTestArguments::class.java).apply {
             contracts.set(root.dir("contract"))
-            kotlinSources.from(
-                root.asFileTree.matching {
-                    include("**/*.kt", "**/*.kts")
-                    exclude("**/build/**", "**/.gradle/**", "**/node_modules/**")
-                },
-            )
-            androidRoot.set(root)
             this.scratch.set(scratch)
         },
     )

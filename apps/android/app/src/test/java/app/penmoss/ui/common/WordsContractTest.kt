@@ -1,5 +1,6 @@
 package app.penmoss.ui.common
 
+import app.penmoss.engine.Contracts
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -8,7 +9,6 @@ import kotlinx.serialization.json.long
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 import java.time.ZoneId
 
 /**
@@ -18,7 +18,7 @@ import java.time.ZoneId
  */
 class WordsContractTest {
     private val contract = Json.parseToJsonElement(
-        (System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("words-v1.json") } ?: File("../contract/words-v1.json")).readText(),
+        Contracts.read("words-v1.json"),
     ).jsonObject
 
     private fun cases(key: String): List<Pair<Long, String>> =

@@ -1,5 +1,6 @@
 package app.penmoss.analytics
 
+import app.penmoss.engine.Contracts
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.penmoss.engine.bridge.BridgeProtocol
 import app.penmoss.engine.bridge.FromEditor
@@ -11,7 +12,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
 /**
  * A tracked control inside the note's editor page is recorded under the id the Mac records
@@ -24,7 +24,7 @@ class EditorClicksTest {
     private val phone = AnalyticsHarness()
 
     private val catalogue = AnalyticsCatalogue.parse(
-        (System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("analytics-v1.json") } ?: File("../contract/analytics-v1.json")).readText(),
+        Contracts.read("analytics-v1.json"),
     )
 
     @After

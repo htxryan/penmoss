@@ -14,7 +14,7 @@ class SettingsIconsTest {
     @Test
     fun listsTheGroupsWithTheirPagesInTheRegistrysOrder() {
         val groups = settingsGroups(Settings(), "Penmoss", privacy = "Off")
-        assertEquals(listOf("Look and Feel", "Writing", "Notebooks", "Agents", "This Phone"), groups.map { it.title })
+        assertEquals(SettingsCore.GROUPS.map { it.second }, groups.map { it.title })
         assertEquals(SettingsCore.PAGES.map { it.id }, groups.flatMap { group -> group.sections.map { it.id } })
     }
 }

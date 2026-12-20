@@ -1,5 +1,6 @@
 package app.penmoss.engine.settings
 
+import app.penmoss.engine.Contracts
 import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -20,8 +21,7 @@ import org.junit.Test
  */
 class GlyphSearchTest {
     private val contract: JsonObject = Json.parseToJsonElement(
-        (System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("glyph-search-v1.json") }
-            ?: File("../contract/glyph-search-v1.json")).readText(),
+        Contracts.read("glyph-search-v1.json"),
     ).jsonObject
 
     @Test

@@ -1,5 +1,6 @@
 package app.penmoss.feedback
 
+import app.penmoss.engine.Contracts
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -12,7 +13,6 @@ import kotlinx.serialization.json.longOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * The captured context's markdown matches core's byte for byte (T49, A791, A794):
@@ -22,8 +22,7 @@ import java.io.File
  */
 class FeedbackMarkdownTest {
     private val contract: JsonObject = run {
-        val file = System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("feedback-v1.json") }
-            ?: File("../contract/feedback-v1.json")
+        val file = Contracts.file("feedback-v1.json")
         Json.parseToJsonElement(file.readText()).jsonObject
     }
 

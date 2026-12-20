@@ -1,5 +1,6 @@
 package app.penmoss.data
 
+import app.penmoss.engine.Contracts
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.penmoss.engine.api.BatchNoteReply
@@ -19,7 +20,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
 /**
  * The phone ranks as the web's offline index does, which ranks as the server does (T40 P6, A101,
@@ -34,7 +34,7 @@ class SearchRankingContractTest {
     private lateinit var store: NoteStore
 
     private val contract = Json.parseToJsonElement(
-        (System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("search-ranking-v1.json") } ?: File("../contract/search-ranking-v1.json")).readText(),
+        Contracts.read("search-ranking-v1.json"),
     ).jsonObject
 
     @Before
