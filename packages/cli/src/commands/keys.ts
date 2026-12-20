@@ -2,6 +2,7 @@
  * `penmoss keys`: auto-incrementing folder key counters, note keys, conflict inspection, and
  * opt-in migration of legacy `<PREFIX>-<n>: <title>` notes.
  */
+import { counted } from '@penmoss/core/words';
 import { UsageError } from '../args';
 import type { Command, Context } from '../command';
 import { dim, iso, when } from '../format';
@@ -183,7 +184,7 @@ export const keys: Command = {
       }
       const verb = result.applied ? 'Migrated' : 'Would migrate';
       return [
-        `${verb} ${result.items.length} note${result.items.length === 1 ? '' : 's'} (prefix ${result.prefix ?? '—'}, floor ${result.floor}):`,
+        `${verb} ${counted(result.items.length, 'note')} (prefix ${result.prefix ?? '—'}, floor ${result.floor}):`,
         ...result.items.map((item) => `  ${item.key}  ${item.oldTitle}  →  ${item.newTitle}`),
         ...(result.applied ? [] : ['Pass --apply to write these changes.']),
       ];

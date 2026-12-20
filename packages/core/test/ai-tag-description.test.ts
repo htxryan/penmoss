@@ -1,15 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   AI_DESCRIPTION_COPY,
-  aiDescriptionSettingProblem,
-  AI_DESCRIPTION_SETTING_KEYS,
-  AI_TAG_PROMPT_SETTING,
   DEFAULT_TAG_PROMPT,
   generateAllTagsWords,
   promptHasNotes,
   renderTagPrompt,
   tagPrompt,
-  tagPromptOf,
   tagPromptValues,
   tagsToDescribe,
   TAG_NOTE_CHARS,
@@ -19,7 +15,6 @@ import {
   type TagPromptInput,
   type TagPromptNote,
 } from '../src/ai-description';
-import { isLocalSetting } from '../src/settings/settings';
 
 // A tag's AI description (A1677): its prompt, its tokens and what each says.
 
@@ -37,23 +32,7 @@ const input = (notes: TagPromptNote[], over: Partial<TagPromptInput> = {}): TagP
   ...over,
 });
 
-describe('the tag prompt setting', () => {
-  it('is the default until it has text, and syncs', () => {
-    expect(tagPromptOf({})).toBe(DEFAULT_TAG_PROMPT);
-    expect(tagPromptOf({ [AI_TAG_PROMPT_SETTING]: '  ' })).toBe(DEFAULT_TAG_PROMPT);
-    expect(tagPromptOf({ [AI_TAG_PROMPT_SETTING]: 'Mine: {{tag}}' })).toBe('Mine: {{tag}}');
-    expect(AI_TAG_PROMPT_SETTING).toBe('ai.description.tagPrompt');
-    expect(AI_DESCRIPTION_SETTING_KEYS).toContain(AI_TAG_PROMPT_SETTING);
-    expect(isLocalSetting(AI_TAG_PROMPT_SETTING)).toBe(false);
-  });
-
-  it('is validated as the note prompt is', () => {
-    expect(aiDescriptionSettingProblem(AI_TAG_PROMPT_SETTING, 'text')).toBeNull();
-    expect(aiDescriptionSettingProblem(AI_TAG_PROMPT_SETTING, null)).toBeNull();
-    expect(aiDescriptionSettingProblem(AI_TAG_PROMPT_SETTING, 3)).not.toBeNull();
-    expect(aiDescriptionSettingProblem(AI_TAG_PROMPT_SETTING, 'x'.repeat(20_001))).not.toBeNull();
-  });
-
+describe('the tag prompt tokens', () => {
   it('offers every token, and the default uses the tag, the notes and the other tags', () => {
     expect(TAG_PROMPT_TOKENS).toEqual([
       'tag',

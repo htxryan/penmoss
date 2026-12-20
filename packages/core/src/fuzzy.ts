@@ -6,13 +6,7 @@
  * the editor ranks the local registry on each keystroke, offline included.
  */
 
-/** Lower case without accents, keeping one code unit per character where possible. */
-function fold(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-}
+import { foldText } from './fold';
 
 const isBoundary = (text: string, index: number) =>
   index === 0 || /[\s\-_/.,:;()[\]{}'"#|]/.test(text[index - 1]!);
@@ -22,7 +16,7 @@ const isBoundary = (text: string, index: number) =>
  * query's characters do not all appear in order. An empty query scores 0.
  */
 export function fuzzyScore(query: string, text: string): number | null {
-  return foldedScore(fold(query.trim()), fold(text));
+  return foldedScore(foldText(query.trim()), foldText(text));
 }
 
 /** A match and where it is, for highlighting. */
@@ -50,7 +44,7 @@ export function fuzzyMatch(
   text: string,
   options: FuzzyMatchOptions = {},
 ): FuzzyMatch | null {
-  const q = fold(query.trim());
+  const q = foldText(query.trim());
   const { folded, origin } = foldMapped(text);
   const positions: number[] = [];
   const score = foldedScore(q, folded, positions);
@@ -71,7 +65,7 @@ function foldMapped(text: string): { folded: string; origin: number[] } {
   const origin: number[] = [];
   let at = 0;
   for (const char of text) {
-    const part = fold(char);
+    const part = foldText(char);
     folded += part;
     for (let i = 0; i < part.length; i++) origin.push(at);
     at += char.length;
@@ -155,7 +149,7 @@ export function fuzzyFilter<T>(
   text: (item: T) => string,
   limit = Infinity,
 ): T[] {
-  return rank(items, fold(query.trim()), (item) => fold(text(item)), limit);
+  return rank(items, foldText(query.trim()), (item) => foldText(text(item)), limit);
 }
 
 function rank<T>(
@@ -184,14 +178,14 @@ export class FuzzyMatcher {
   private readonly folded = new Map<string, string>();
 
   filter<T>(items: readonly T[], query: string, text: (item: T) => string, limit = Infinity): T[] {
-    return rank(items, fold(query.trim()), (item) => this.fold(text(item)), limit);
+    return rank(items, foldText(query.trim()), (item) => this.fold(text(item)), limit);
   }
 
   private fold(text: string): string {
     let folded = this.folded.get(text);
     if (folded === undefined) {
       if (this.folded.size >= MAX_FOLDED) this.folded.clear();
-      folded = fold(text);
+      folded = foldText(text);
       this.folded.set(text, folded);
     }
     return folded;

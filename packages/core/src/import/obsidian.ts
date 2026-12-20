@@ -23,6 +23,7 @@ import { type BaseDefinition, type BaseFilter, uniqueViewName } from '../bases/d
 import { type ExprNode, parseExpression } from '../bases/expr/parser';
 import { isShownLayout } from '../bases/views';
 import { parseBaseYaml } from '../bases/yaml';
+import { walkDoc } from '../doc-json';
 import { frontmatterKeys, readFrontmatterProperties, readNoteMeta } from '../frontmatter';
 import { parseMarkdown } from '../markdown/parse';
 import { parseWikiReference } from '../markdown/wikilink-syntax';
@@ -663,7 +664,7 @@ export async function planObsidianImport(
         }
       }
     }
-    walk(json, (node) => {
+    walkDoc(json, (node) => {
       for (const target of fileTargets(node)) {
         const path = fileFor(target, entry.path) ?? localFile(target, entry.path);
         if (path) used.add(path);
@@ -721,7 +722,7 @@ export async function planObsidianImport(
   const planned: PlannedNote[] = [];
   for (const { entry, json, meta, properties } of read) {
     const body = rewrite(json, entry.path);
-    walk(body, (node) => {
+    walkDoc(body, (node) => {
       // A link to a note that wasn't in the vault; a missing picture or file isn't one.
       if ((node.type === 'wikilink' || node.type === 'embed') && node.attrs?.['noteId'] === null) {
         const ext = extension(text(node.attrs, 'target').trim());
@@ -902,9 +903,4 @@ function fileTargets(node: DocJson): string[] {
 function text(attrs: Record<string, unknown> | undefined, name: string): string {
   const value = attrs?.[name];
   return typeof value === 'string' ? value : '';
-}
-
-function walk(node: DocJson, visit: (node: DocJson) => void): void {
-  visit(node);
-  for (const child of node.content ?? []) walk(child, visit);
 }

@@ -7,14 +7,18 @@
  * knows it. Core's own types always open: the editor has every one (A157).
  */
 import type { Schema } from 'prosemirror-model';
+import { ModelError } from './errors';
 
-export class UnsupportedContentError extends Error {
+export class UnsupportedContentError extends ModelError<'unsupported_content'> {
   /** The unknown node types, sorted. */
   readonly nodeTypes: readonly string[];
 
   constructor(nodeTypes: readonly string[]) {
-    super(`This note holds content this version of Penmoss cannot show (${nodeTypes.join(', ')})`);
-    this.name = 'UnsupportedContentError';
+    super(
+      'unsupported_content',
+      `This note holds content this version of Penmoss cannot show (${nodeTypes.join(', ')})`,
+      'UnsupportedContentError',
+    );
     this.nodeTypes = nodeTypes;
   }
 }

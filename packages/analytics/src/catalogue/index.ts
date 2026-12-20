@@ -10,7 +10,7 @@
  * which `packages/analytics/test/analytics-contract.test.ts` writes from this folder.
  */
 import type { EventKind } from '../events';
-import { CLI_FLAGS, CLI_NAMES } from './cli';
+import { CLI_FLAGS, CLI_NAMES } from './cli-names.gen';
 import { BASES_CLICKS } from './clicks/bases';
 import { EDITOR_CLICKS } from './clicks/editor';
 import { EXTENSION_CLICKS } from './clicks/extension';
@@ -22,7 +22,7 @@ import { RETIRED_CLICK_NAMES } from './clicks/retired';
 import { SETTINGS_CLICKS } from './clicks/settings';
 import { TABS_CLICKS } from './clicks/tabs';
 import { WORKSPACE_CLICKS } from './clicks/workspace';
-import { COMMAND_NAMES } from './commands';
+import { COMMAND_NAMES } from './command-names.gen';
 import { DIALOG_NAMES, MENU_NAMES } from './dialogs';
 import { FIRSTRUN_STEPS, SCREEN_NAMES, SCROLL_NAMES } from './screens';
 import { isSettingWord, SETTING_NAMES, SETTING_VALUES } from './settings';

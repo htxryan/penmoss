@@ -1,10 +1,7 @@
-// The UI audit's Title Case rule (scripts/title-case.cjs; A938, A1645): `task ports:test`.
+// The UI audit's Title Case rule (@penmoss/core/title-case; A938, A1645): `task ports:test`.
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { describe, it } from 'node:test';
-
-/** @type {{ titleCaseProblem: (t: string) => { suggestion: string } | null; isTitleLike: (t: string) => boolean }} */
-const { titleCaseProblem, isTitleLike } = createRequire(import.meta.url)('./title-case.cjs');
+import { auditTitleCase, isTitleLike } from '../packages/core/src/ui-data/title-case.ts';
 
 describe("the app's Title Case", () => {
   it('passes labels in Title Case', () => {
@@ -20,11 +17,11 @@ describe("the app's Title Case", () => {
       'Delete 27 Events?',
       'Delete #tag?',
       'Reset My Analytics ID',
-      'Move to…',
+      'Move To…',
       'The penmoss Command',
       'Waiting to Send',
     ])
-      assert.equal(titleCaseProblem(label), null, label);
+      assert.equal(auditTitleCase(label), null, label);
   });
 
   it('finds a label out of Title Case, and says how it should read', () => {
@@ -39,8 +36,9 @@ describe("the app's Title Case", () => {
       ['What to look for', 'What to Look For'],
       ['Waiting to send', 'Waiting to Send'],
       ['Top 25 commands', 'Top 25 Commands'],
+      ['Move to…', 'Move To…'],
     ])
-      assert.equal(titleCaseProblem(label)?.suggestion, fixed, label);
+      assert.equal(auditTitleCase(label)?.suggestion, fixed, label);
   });
 
   it('leaves sentences, hints and long labels to sentence case', () => {
@@ -50,14 +48,14 @@ describe("the app's Title Case", () => {
       isTitleLike('How long and how much Penmoss keeps on this Mac, and when it goes away'),
       false,
     );
-    assert.equal(titleCaseProblem('Sent only with your consent.'), null);
+    assert.equal(auditTitleCase('Sent only with your consent.'), null);
   });
 
   it('reads a template’s token and a measure’s unit as data, not words (PEN-204)', () => {
-    assert.equal(titleCaseProblem('{{title}}'), null);
-    assert.equal(titleCaseProblem('Insert {{tags}}'), null);
-    assert.equal(titleCaseProblem('The Theme’s (52 rem)'), null);
-    assert.equal(titleCaseProblem('Width 40 px'), null);
-    assert.equal(titleCaseProblem('the {{title}}')?.suggestion, 'The {{title}}');
+    assert.equal(auditTitleCase('{{title}}'), null);
+    assert.equal(auditTitleCase('Insert {{tags}}'), null);
+    assert.equal(auditTitleCase('The Theme’s (52 rem)'), null);
+    assert.equal(auditTitleCase('Width 40 px'), null);
+    assert.equal(auditTitleCase('the {{title}}')?.suggestion, 'The {{title}}');
   });
 });

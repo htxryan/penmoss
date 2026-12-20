@@ -7,7 +7,7 @@ import { UsageError } from '../args';
 import type { Command, Context } from '../command';
 import { CliError, EXIT } from '../errors';
 import type { NotebookIo, NotebookSyncSummary } from '../io';
-import { formatBytes } from '@penmoss/core/words';
+import { counted, formatBytes } from '@penmoss/core/words';
 
 function notebooks(context: Context): NotebookIo {
   if (!context.io.notebooks) {
@@ -19,26 +19,26 @@ function notebooks(context: Context): NotebookIo {
 function syncLines(done: NotebookSyncSummary): string[] {
   const lines = [
     done.commit
-      ? `Synced ${done.name}: pushed ${done.commit.slice(0, 7)}${done.pulled > 0 ? `, ${done.pulled} ${done.pulled === 1 ? 'note' : 'notes'} changed elsewhere` : ''}.`
+      ? `Synced ${done.name}: pushed ${done.commit.slice(0, 7)}${done.pulled > 0 ? `, ${counted(done.pulled, 'note')} changed elsewhere` : ''}.`
       : done.pulled > 0
-        ? `Synced ${done.name}: ${done.pulled} ${done.pulled === 1 ? 'note' : 'notes'} changed elsewhere.`
+        ? `Synced ${done.name}: ${counted(done.pulled, 'note')} changed elsewhere.`
         : `${done.name} is up to date.`,
   ];
   if (done.attempts > 1) lines.push(`  (built ${done.attempts} times: others pushed meanwhile)`);
   if (done.handEdits.length > 0) {
     lines.push(
-      `  Overwrote ${done.handEdits.length} rendered ${done.handEdits.length === 1 ? 'file' : 'files'} edited by hand (the notes are the source; edit them in Penmoss): ${done.handEdits.join(', ')}`,
+      `  Overwrote ${counted(done.handEdits.length, 'rendered file')} edited by hand (the notes are the source; edit them in Penmoss): ${done.handEdits.join(', ')}`,
     );
   }
   if (done.copies.length > 0) {
     lines.push(
-      `  Left alone ${done.copies.length} ${done.copies.length === 1 ? 'copy' : 'copies'} of notes' files made by hand (same note id; Penmoss writes only its own file): ${done.copies.join(', ')}`,
+      `  Left alone ${counted(done.copies.length, 'copy', 'copies')} of notes' files made by hand (same note id; Penmoss writes only its own file): ${done.copies.join(', ')}`,
     );
   }
   const skipped = Object.entries(done.skipped);
   if (skipped.length > 0) {
     lines.push(
-      `  Could not read ${skipped.length} ${skipped.length === 1 ? 'file' : 'files'}, skipped (the rest synced):`,
+      `  Could not read ${counted(skipped.length, 'file')}, skipped (the rest synced):`,
       ...skipped.map(([path, why]) => `    ${path}: ${why}`),
     );
   }

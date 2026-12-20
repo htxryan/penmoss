@@ -58,7 +58,7 @@ import {
   type ClampType,
 } from '../src/detail';
 import { PROPS_LIST_SHOWN, propsLine } from '../src/viewer';
-import { refOf } from '../src/node/ref-key';
+import { refOf } from '../src/ref';
 import { DETAIL_CASES } from './support/detail-cases';
 import { SCROLL_MIN_GAP_MS, SCROLL_SETTLE_MS } from '../src/scroll';
 import { MIN_KNOWN_NAME } from '../src/scrub';

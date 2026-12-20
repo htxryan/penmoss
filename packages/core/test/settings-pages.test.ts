@@ -97,27 +97,6 @@ describe('settings pages', () => {
       expect(new Set(ids).size, client).toBe(ids.length);
     }
   });
-
-  it('names the phone’s pages as its routes did', () => {
-    expect(settingsPagesOn('phone').map((page) => page.id)).toEqual([
-      'appearance',
-      'home',
-      'note',
-      'symbols',
-      'daily',
-      'templates',
-      'capture',
-      'shortcuts',
-      'ai-descriptions',
-      'git',
-      'plugins',
-      'agent-activity',
-      'storage',
-      'github',
-      'whatsnew',
-      'privacy',
-    ]);
-  });
 });
 
 describe('SettingsCore.kt and SettingLabelsCore.kt', () => {

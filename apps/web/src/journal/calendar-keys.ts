@@ -5,7 +5,7 @@
  * week-number column sits left of Monday: Left from a Monday reaches its week, Right from a
  * week its Monday.
  */
-import { addDays, isoWeekday, plainDate, type PlainDate } from '@penmoss/core/periodic';
+import { addDays, addMonths, isoWeekday, type PlainDate } from '@penmoss/core/periodic';
 
 /** A focusable cell: a day, or a week (named by its Monday). */
 export type CalendarCell =
@@ -28,21 +28,6 @@ export function cellKey(cell: CalendarCell): string {
 export function cellMonth(cell: CalendarCell): { year: number; month: number } {
   const date = cell.kind === 'day' ? cell.date : addDays(cell.monday, 3);
   return { year: date.year, month: date.month };
-}
-
-/** The same day `months` months away, or that month's last day when it is shorter. */
-function addMonths(date: PlainDate, months: number): PlainDate {
-  const index = date.year * 12 + (date.month - 1) + months;
-  const year = Math.floor(index / 12);
-  const month = (index % 12) + 1;
-  for (let day = date.day; day > 27; day--) {
-    try {
-      return plainDate(year, month, day);
-    } catch {
-      // A shorter month: try the day before.
-    }
-  }
-  return plainDate(year, month, Math.min(date.day, 28));
 }
 
 /**

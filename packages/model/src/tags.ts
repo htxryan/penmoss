@@ -17,7 +17,7 @@ import * as Y from '@y/y';
 import type { RelativePositionJson } from './comments';
 import { NOTE_META } from './note';
 import { NOTE_ROOT } from './replica';
-import type { DeltaJson } from './delta';
+import { bodyDeltaJson, nodeDeltaJson, type DeltaJson } from './delta';
 
 export const META_TAG_PREFIX = 'tags/';
 
@@ -109,7 +109,7 @@ function proseRuns(node: DeltaJson, out: string[]): void {
 /** The inline tags in the body. */
 export function bodyTags(doc: Y.Doc): string[] {
   const runs: string[] = [];
-  proseRuns(doc.get(NOTE_ROOT).toDeltaDeep().toJSON() as DeltaJson, runs);
+  proseRuns(bodyDeltaJson(doc), runs);
   return cleanTags(runs.flatMap(inlineTags));
 }
 
@@ -236,7 +236,7 @@ export function changeTagInDoc(
     }
     const visit = (node: Y.Node, name: string | undefined) => {
       if (name && CODE_BLOCKS.has(name)) return;
-      const block = blockText(node.toDelta().toJSON() as DeltaJson);
+      const block = blockText(nodeDeltaJson(node));
       // Children first: this node's text edits would shift their indices.
       for (const { index } of block.children) {
         const child: unknown = node.get(index);
@@ -312,7 +312,7 @@ export function revertTagEdit(doc: Y.Doc, log: TagEditLog, origin: unknown = nul
       if (!position) continue;
       const node = position.type as Y.Node;
       if (isDeleted(node)) continue;
-      const block = blockText(node.toDelta().toJSON() as DeltaJson);
+      const block = blockText(nodeDeltaJson(node));
       const index = position.index;
       if (block.text.slice(index, index + edit.now.length) !== edit.now) continue;
       const run = block.runs.findLast((candidate) => candidate.start <= index);

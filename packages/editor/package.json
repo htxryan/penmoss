@@ -14,6 +14,7 @@
     "./feedback": "./src/feedback.ts",
     "./copy": "./src/clipboard/copy.ts",
     "./clip": "./src/clip/index.ts",
+    "./title": "./src/title.ts",
     "./testing": "./test/support/editor.ts"
   },
   "scripts": {

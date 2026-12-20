@@ -4,6 +4,7 @@
  * `chrome.runtime.sendMessage`, with Mac native messaging added in T3) and installs
  * `window.penmossDesktop`.
  */
+import { fromBase64 as base64ToBytes, toBase64 as bytesToBase64 } from '@penmoss/core/base64';
 import { isClipReason, type ClipHost, type ClipPictureAnswer } from '@penmoss/core/clip';
 import { decodeWire, encodeWire, type WriterRecord } from '@penmoss/git-notebook';
 import type { DesktopAnalyticsStatus, GitAnswer, GitNotebookInfo } from '@penmoss/host-api';
@@ -39,19 +40,6 @@ function browserRuntime(): ExtensionRuntime | null {
     browser?: { runtime?: ExtensionRuntime };
   };
   return g.browser?.runtime ?? g.chrome?.runtime ?? null;
-}
-
-function bytesToBase64(bytes: Uint8Array): string {
-  let binary = '';
-  for (let i = 0; i < bytes.byteLength; i += 1) binary += String.fromCharCode(bytes[i]!);
-  return btoa(binary);
-}
-
-function base64ToBytes(text: string): Uint8Array {
-  const binary = atob(text);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-  return bytes;
 }
 
 interface RuntimeStatus {

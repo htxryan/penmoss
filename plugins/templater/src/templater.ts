@@ -8,7 +8,7 @@
  * - `{{date+7d}}`, `{{date-1w:dddd}}`, `{{tomorrow}}`, `{{yesterday:D MMMM}}`: a day counted from
  *   today (d, w, M or y), in a moment-style format (YYYY-MM-DD when none).
  */
-import { addDays, plainDate, type PlainDate } from '@penmoss/core/periodic';
+import { addDays, addMonths, type PlainDate } from '@penmoss/core/periodic';
 import { DEFAULT_DATE_FORMAT, formatMoment, type TemplateClock } from '@penmoss/core/templates';
 
 export const CURSOR_MARK = '';
@@ -35,19 +35,11 @@ export function questionsIn(markdown: string): Question[] {
   return [...out.values()];
 }
 
-function daysInMonth(year: number, month: number): number {
-  return new Date(Date.UTC(year, month, 0)).getUTCDate();
-}
-
 /** The day `amount` units after `date` (before it when negative); a month's end stays in range. */
 export function shiftDate(date: PlainDate, amount: number, unit: string): PlainDate {
   if (unit === 'd') return addDays(date, amount);
   if (unit === 'w') return addDays(date, amount * 7);
-  const months = unit === 'y' ? amount * 12 : amount;
-  const total = date.year * 12 + (date.month - 1) + months;
-  const year = Math.floor(total / 12);
-  const month = (total % 12) + 1;
-  return plainDate(year, month, Math.min(date.day, daysInMonth(year, month)));
+  return addMonths(date, unit === 'y' ? amount * 12 : amount);
 }
 
 /**

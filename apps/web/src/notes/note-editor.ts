@@ -18,7 +18,7 @@ import {
   type SymbolSource,
 } from '@penmoss/editor';
 import { noteFields } from '@penmoss/model/note-fields';
-import { bindTitleField } from '@penmoss/model/title';
+import { bindTitleField } from '@penmoss/editor/title';
 import type { Yjs14Replica } from '@penmoss/model/yjs14';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { useCommands } from '../commands';

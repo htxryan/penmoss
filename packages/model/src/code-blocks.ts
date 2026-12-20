@@ -2,8 +2,8 @@
  * A note's code blocks by language (PEN-377): a property's rename reaches the bases written in
  * notes as ```base blocks, as it reaches `.base` files.
  */
-import * as Y from '@y/y';
-import type { DeltaJson } from './delta';
+import type * as Y from '@y/y';
+import { childNodes, nodeDeltaJson, nodeName } from './delta';
 import { NOTE_ROOT } from './replica';
 
 /**
@@ -20,11 +20,10 @@ export function rewriteCodeBlocks(
   let changed = 0;
   doc.transact(() => {
     const visit = (node: Y.Node) => {
-      const delta = node.toDelta().toJSON() as DeltaJson;
-      if ((node as { name?: unknown }).name === 'codeBlock') {
+      if (nodeName(node) === 'codeBlock') {
         const lang: unknown = node.getAttr('language');
         if (typeof lang !== 'string' || lang.trim().toLowerCase() !== wanted) return;
-        const text = (delta.children ?? [])
+        const text = (nodeDeltaJson(node).children ?? [])
           .map((op) => (typeof op.insert === 'string' ? op.insert : ''))
           .join('');
         const next = rewrite(text);
@@ -34,16 +33,7 @@ export function rewriteCodeBlocks(
         changed++;
         return;
       }
-      let index = 0;
-      for (const op of delta.children ?? []) {
-        if (typeof op.insert === 'string') index += op.insert.length;
-        else if (Array.isArray(op.insert)) {
-          for (let i = 0; i < op.insert.length; i++, index++) {
-            const child: unknown = node.get(index);
-            if (child instanceof Y.Node) visit(child);
-          }
-        }
-      }
+      for (const child of childNodes(node)) visit(child);
     };
     visit(doc.get(NOTE_ROOT));
   }, origin);

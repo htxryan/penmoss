@@ -1,7 +1,7 @@
 /** attach: attaching files and pictures to a note. */
 import { MAX_ATTACHMENT_BYTES } from '@penmoss/core/attachments';
 import { formatBytes } from '@penmoss/core/words';
-import { toBase64 } from '@penmoss/git-notebook/github';
+import { toBase64 } from '@penmoss/core/base64';
 import { UsageError } from '../args';
 import type { Command } from '../command';
 import { CliError, EXIT } from '../errors';

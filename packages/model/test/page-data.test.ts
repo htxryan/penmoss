@@ -1,7 +1,11 @@
 import * as Y from '@y/y';
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { BaseChangeError } from '../src/base-edit';
+import { ModelError } from '../src/errors';
 import {
   copyItemFiles,
+  ItemFileError,
   itemVersionMarkdown,
   readItemText,
   restoreItemFiles,
@@ -9,6 +13,8 @@ import {
   writeItemText,
 } from '../src/item';
 import { initNote } from '../src/note';
+import { UnsupportedContentError } from '../src/unsupported';
+import { WorkspaceError } from '../src/workspace';
 import {
   addPageRecord,
   applyPageDataBatch,
@@ -237,5 +243,350 @@ describe('page-data CRDT model (PEN-342 T1)', () => {
     expect(() => addPageRecord(doc, 'bad name!', { a: 1 })).toThrow(PageDataError);
     expect(() => addPageRecord(doc, 'ok', { _secret: 1 })).toThrow(PageDataError);
     expect(() => updatePageRecord(doc, 'ok', 'missing', { a: 1 })).toThrow(PageDataError);
+
+    for (const err of [
+      new PageDataError('bad', 'bad_request'),
+      new ItemFileError('bad', 'bad_path'),
+      new BaseChangeError('invalid_change', 'bad'),
+      new WorkspaceError('bad'),
+      new UnsupportedContentError(['futureNode']),
+    ]) {
+      expect(err).toBeInstanceOf(ModelError);
+      expect(typeof err.code).toBe('string');
+    }
+  });
+
+  it('enforces the 64-collection quota and rolls back completely', () => {
+    const doc = makePageDoc();
+    for (let i = 0; i < 64; i += 1) {
+      addPageRecord(doc, `col_${i}`, { n: i }, { id: `r_${i}`, now: '2026-12-20T00:00:00.000Z' });
+    }
+    const before = serializePageData(doc);
+    expect(pageDataStats(doc).collectionCount).toBe(64);
+
+    let caught: unknown;
+    try {
+      addPageRecord(doc, 'col_64', { n: 64 }, { id: 'r_64' });
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(PageDataError);
+    expect((caught as PageDataError).code).toBe('quota_exceeded');
+    expect(serializePageData(doc)).toBe(before);
+    expect(listPageCollections(doc)).toHaveLength(64);
+
+    caught = undefined;
+    try {
+      applyPageDataBatch(doc, {
+        set: { stray: true },
+        collection: { name: 'col_64', add: [{ id: 'r_64', n: 64 }] },
+      });
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(PageDataError);
+    expect((caught as PageDataError).code).toBe('quota_exceeded');
+    expect(serializePageData(doc)).toBe(before);
+    expect(hasPageKv(doc, 'stray')).toBe(false);
+  });
+
+  it('enforces the 10,000-item quota across kv, shared and records and rolls back', () => {
+    const doc = makePageDoc();
+    const set: Record<string, number> = {};
+    const sharedSet: Record<string, number> = {};
+    for (let i = 0; i < 4000; i += 1) set[`k${i}`] = i;
+    for (let i = 0; i < 4000; i += 1) sharedSet[`s${i}`] = i;
+    applyPageDataBatch(doc, {
+      set,
+      sharedSet,
+      collection: {
+        name: 'items',
+        add: Array.from({ length: 2000 }, (_, i) => ({ id: `r${i}`, v: i })),
+      },
+    });
+    const stats = pageDataStats(doc);
+    expect(stats.keyCount + stats.sharedKeyCount + stats.recordCount).toBe(10_000);
+    const before = serializePageData(doc);
+
+    expect(() => setPageKv(doc, 'overflow', 1)).toThrow(PageDataError);
+    expect(hasPageKv(doc, 'overflow')).toBe(false);
+    expect(serializePageData(doc)).toBe(before);
+
+    expect(() => addPageRecord(doc, 'items', { v: 1 }, { id: 'overflow' })).toThrow(PageDataError);
+    expect(getPageRecord(doc, 'items', 'overflow')).toBeNull();
+    expect(serializePageData(doc)).toBe(before);
+
+    expect(() =>
+      applyPageDataBatch(doc, {
+        set: { k0: 999999 },
+        collection: { name: 'items', add: [{ id: 'overflow2', v: 2 }] },
+      }),
+    ).toThrow(PageDataError);
+    expect(getPageKv(doc, 'k0')).toBe(0);
+    expect(getPageRecord(doc, 'items', 'overflow2')).toBeNull();
+    expect(serializePageData(doc)).toBe(before);
+
+    // Updating an existing key or record stays at 10,000 items and succeeds.
+    setPageKv(doc, 'k0', 42);
+    expect(getPageKv(doc, 'k0')).toBe(42);
+    updatePageRecord(doc, 'items', 'r0', { v: 42 });
+    expect(getPageRecord(doc, 'items', 'r0')?.v).toBe(42);
+  });
+
+  it('enforces the 5 MB byte quota and rolls back kv, record, batch and import mutations', () => {
+    const doc = makePageDoc();
+    setPageKv(doc, 'keep', 'original');
+    addPageRecord(doc, 'notes', { body: 'small' }, { id: 'r1', now: '2026-12-20T00:00:00.000Z' });
+    const before = serializePageData(doc);
+    const huge = 'x'.repeat(5 * 1024 * 1024);
+
+    // New oversized KV key
+    expect(() => setPageKv(doc, 'big', huge)).toThrow(PageDataError);
+    expect(hasPageKv(doc, 'big')).toBe(false);
+    expect(serializePageData(doc)).toBe(before);
+
+    // Overwriting an existing KV key with an oversized value restores the old value
+    expect(() => setPageKv(doc, 'keep', huge)).toThrow(PageDataError);
+    expect(getPageKv(doc, 'keep')).toBe('original');
+    expect(serializePageData(doc)).toBe(before);
+
+    // Oversized new record
+    expect(() => addPageRecord(doc, 'notes', { body: huge }, { id: 'r2' })).toThrow(PageDataError);
+    expect(getPageRecord(doc, 'notes', 'r2')).toBeNull();
+    expect(serializePageData(doc)).toBe(before);
+
+    // Oversized update to an existing record restores its prior fields & updatedAt
+    expect(() => updatePageRecord(doc, 'notes', 'r1', { body: huge, extra: 1 })).toThrow(
+      PageDataError,
+    );
+    expect(getPageRecord(doc, 'notes', 'r1')).toEqual({
+      id: 'r1',
+      createdAt: '2026-12-20T00:00:00.000Z',
+      updatedAt: '2026-12-20T00:00:00.000Z',
+      body: 'small',
+    });
+    expect(serializePageData(doc)).toBe(before);
+
+    // Oversized batch rolls back every change in the batch
+    expect(() =>
+      applyPageDataBatch(doc, {
+        set: { keep: 'mutated', extra: 'temp' },
+        collection: {
+          name: 'notes',
+          update: [{ id: 'r1', patch: { body: huge } }],
+          add: [{ id: 'r3', body: 'hi' }],
+        },
+      }),
+    ).toThrow(PageDataError);
+    expect(serializePageData(doc)).toBe(before);
+
+    // Oversized import rolls back completely
+    expect(() =>
+      importPageDataJson(
+        doc,
+        JSON.stringify({
+          $schema: PAGE_DATA_SCHEMA,
+          kv: { huge },
+          collections: {},
+        }),
+      ),
+    ).toThrow(PageDataError);
+    expect(serializePageData(doc)).toBe(before);
+  });
+
+  it('converges across two replicas and keeps stats exact under arbitrary concurrent ops', () => {
+    const keyArb = fc.constantFrom('a', 'b', 'draft:1', 'unicode:🌿', 'quote"key');
+    const colArb = fc.constantFrom('tasks', 'logs', 'forms');
+    const idArb = fc.constantFrom('r1', 'r2', 'r3', 'r4');
+    const fieldArb = fc.constantFrom('title', 'count', 'done', 'meta', 'tags');
+    const valArb: fc.Arbitrary<unknown> = fc.oneof(
+      fc.constant(null),
+      fc.boolean(),
+      fc.integer({ min: -50, max: 50 }),
+      fc.constantFrom('', 'hi', 'line\nbreak', 'café 🌿', 'a"b\\c'),
+      fc.array(fc.constantFrom('x', 'y', 1, null), { maxLength: 3 }),
+      fc.record({ a: fc.integer({ min: 0, max: 5 }), b: fc.constantFrom('ok', '🌿') }),
+    );
+    const fieldsArb = fc.dictionary(fieldArb, valArb, { maxKeys: 3 });
+
+    type Op =
+      | { kind: 'setKv'; key: string; value: unknown; shared: boolean }
+      | { kind: 'delKv'; key: string; shared: boolean }
+      | { kind: 'addRec'; col: string; id: string; fields: Record<string, unknown>; now: string }
+      | {
+          kind: 'updRec';
+          col: string;
+          id: string;
+          patch: Record<string, unknown>;
+          unsetField?: string | undefined;
+          now: string;
+        }
+      | { kind: 'delRec'; col: string; id: string }
+      | { kind: 'batch'; key: string; value: unknown; col: string; id: string }
+      | { kind: 'clear' };
+
+    const nowArb = fc.constantFrom(
+      '2026-12-20T01:00:00.000Z',
+      '2026-12-20T02:00:00.000Z',
+      '2026-12-20T03:00:00.000Z',
+    );
+    const opArb: fc.Arbitrary<Op> = fc.oneof(
+      {
+        weight: 4,
+        arbitrary: fc.record({
+          kind: fc.constant('setKv' as const),
+          key: keyArb,
+          value: valArb,
+          shared: fc.boolean(),
+        }),
+      },
+      {
+        weight: 2,
+        arbitrary: fc.record({
+          kind: fc.constant('delKv' as const),
+          key: keyArb,
+          shared: fc.boolean(),
+        }),
+      },
+      {
+        weight: 5,
+        arbitrary: fc.record({
+          kind: fc.constant('addRec' as const),
+          col: colArb,
+          id: idArb,
+          fields: fieldsArb,
+          now: nowArb,
+        }),
+      },
+      {
+        weight: 4,
+        arbitrary: fc.record({
+          kind: fc.constant('updRec' as const),
+          col: colArb,
+          id: idArb,
+          patch: fieldsArb,
+          unsetField: fc.option(fieldArb, { nil: undefined }),
+          now: nowArb,
+        }),
+      },
+      {
+        weight: 2,
+        arbitrary: fc.record({
+          kind: fc.constant('delRec' as const),
+          col: colArb,
+          id: idArb,
+        }),
+      },
+      {
+        weight: 2,
+        arbitrary: fc.record({
+          kind: fc.constant('batch' as const),
+          key: keyArb,
+          value: valArb,
+          col: colArb,
+          id: idArb,
+        }),
+      },
+      { weight: 1, arbitrary: fc.constant({ kind: 'clear' as const }) },
+    );
+
+    const runOp = (doc: Y.Doc, op: Op) => {
+      switch (op.kind) {
+        case 'setKv':
+          setPageKv(doc, op.key, op.value, { shared: op.shared });
+          break;
+        case 'delKv':
+          deletePageKv(doc, op.key, { shared: op.shared });
+          break;
+        case 'addRec':
+          addPageRecord(doc, op.col, op.fields, { id: op.id, now: op.now });
+          break;
+        case 'updRec': {
+          if (!getPageRecord(doc, op.col, op.id)) break;
+          const patch: Record<string, unknown> = { ...op.patch };
+          if (op.unsetField) patch[op.unsetField] = undefined;
+          updatePageRecord(doc, op.col, op.id, patch, { now: op.now });
+          break;
+        }
+        case 'delRec':
+          deletePageRecord(doc, op.col, op.id);
+          break;
+        case 'batch':
+          applyPageDataBatch(doc, {
+            set: { [op.key]: op.value },
+            collection: { name: op.col, add: [{ id: op.id, title: 'batched' }] },
+          });
+          break;
+        case 'clear':
+          clearPageData(doc);
+          break;
+      }
+    };
+
+    const assertInvariants = (doc: Y.Doc) => {
+      const snap = readPageData(doc);
+      const serialized = serializePageData(doc);
+      const stats = pageDataStats(doc);
+      expect(stats.keyCount).toBe(Object.keys(snap.kv).length);
+      expect(stats.sharedKeyCount).toBe(snap.shared ? Object.keys(snap.shared).length : 0);
+      expect(stats.collectionCount).toBe(Object.keys(snap.collections).length);
+      const expectedCollectionCounts: Record<string, number> = {};
+      let totalRecords = 0;
+      for (const [name, rows] of Object.entries(snap.collections)) {
+        expectedCollectionCounts[name] = rows.length;
+        totalRecords += rows.length;
+        for (const row of rows) {
+          expect(getPageRecord(doc, name, row.id)).toEqual(row);
+        }
+      }
+      expect(stats.collectionCounts).toEqual(expectedCollectionCounts);
+      expect(stats.recordCount).toBe(totalRecords);
+      expect(stats.bytes).toBe(serialized ? new TextEncoder().encode(serialized).byteLength : 0);
+    };
+
+    fc.assert(
+      fc.property(
+        fc.array(opArb, { maxLength: 10 }),
+        fc.array(opArb, { maxLength: 10 }),
+        fc.array(opArb, { maxLength: 6 }),
+        (opsA, opsB, opsAfterSync) => {
+          const a = makePageDoc();
+          const b = makePageDoc();
+          // Seed both with same doc state
+          Y.applyUpdate(b, Y.encodeStateAsUpdate(a));
+
+          for (const op of opsA) {
+            runOp(a, op);
+            assertInvariants(a);
+          }
+          for (const op of opsB) {
+            runOp(b, op);
+            assertInvariants(b);
+          }
+
+          // Cross-sync (including duplicate delivery idempotence)
+          const uA = Y.encodeStateAsUpdate(a);
+          const uB = Y.encodeStateAsUpdate(b);
+          Y.applyUpdate(a, uB);
+          Y.applyUpdate(b, uA);
+          Y.applyUpdate(a, uB);
+
+          expect(serializePageData(a)).toBe(serializePageData(b));
+          expect(readPageData(a)).toEqual(readPageData(b));
+          assertInvariants(a);
+          assertInvariants(b);
+
+          // Continue mutating after sync and resync
+          for (const op of opsAfterSync) {
+            runOp(a, op);
+            assertInvariants(a);
+          }
+          Y.applyUpdate(b, Y.encodeStateAsUpdate(a));
+          expect(serializePageData(a)).toBe(serializePageData(b));
+          assertInvariants(b);
+        },
+      ),
+      { numRuns: 40 },
+    );
   });
 });

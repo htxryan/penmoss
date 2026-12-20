@@ -7,6 +7,7 @@
  * takes a new token. A token shows only its last four characters. Only the owner, signed in,
  * reaches any of it.
  */
+import { toBase64 } from '@penmoss/core/base64';
 import { appJson, appRefusal } from './answers';
 import { ADD_FLOW_JS } from './add-flow.gen';
 import type { Answer } from './github-api';
@@ -71,7 +72,7 @@ let copyHash: Promise<string> | null = null;
 const scriptHash = () =>
   (copyHash ??= crypto.subtle
     .digest('SHA-256', new TextEncoder().encode(COPY_SCRIPT))
-    .then((digest) => `'sha256-${btoa(String.fromCharCode(...new Uint8Array(digest)))}'`));
+    .then((digest) => `'sha256-${toBase64(new Uint8Array(digest))}'`));
 
 const where = (each: Pick<NotebookRow, 'repository' | 'branch' | 'root'>) =>
   [escape(each.repository), escape(each.branch), ...(each.root ? [escape(each.root)] : [])].join(

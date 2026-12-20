@@ -6,7 +6,7 @@
  * without judgement, the kinds of problem a person reviewing a screen found by eye on PEN-137:
  *
  * - `title-case`: a button, tab, menu item, heading, legend, summary, table heading, field label
- *   or dialog title not in the app's Title Case (title-case.cjs). Text a person can edit (a
+ *   or dialog title not in the app's Title Case (`@penmoss/core/title-case`). Text a person can edit (a
  *   note's body, where a checklist item's label carries its words) is never checked, nor a
  *   person's words the app shows in a label of its own, marked `data-user-text` (a tag's name).
  * - `overflow`: something that sticks out of the box it sits in (a dialog, a fieldset, a group,
@@ -29,8 +29,17 @@
  *   await auditTo(page, `${outDir}/audit.json`) // writes its findings as JSON where you say
  */
 const { writeFileSync, mkdirSync } = require('node:fs');
-const { dirname } = require('node:path');
-const { titleCaseProblem } = require('./title-case.cjs');
+const { dirname, join } = require('node:path');
+const { pathToFileURL } = require('node:url');
+
+let titleCasePromise = null;
+function loadTitleCase() {
+  if (!titleCasePromise) {
+    const file = join(__dirname, '..', 'packages', 'core', 'src', 'ui-data', 'title-case.ts');
+    titleCasePromise = import(pathToFileURL(file).href);
+  }
+  return titleCasePromise;
+}
 
 /** What Title Case applies to: the app's titles and clickable labels. */
 const TITLED = [
@@ -203,9 +212,10 @@ async function audit(page) {
       where: c.where,
       detail: `scrolls in ${c.height} px with ${c.cut} px of content cut off and room below it`,
     });
+  const { auditTitleCase } = await loadTitleCase();
   const titled = new Set();
   for (const l of found.labels) {
-    const problem = titleCaseProblem(l.text);
+    const problem = auditTitleCase(l.text);
     if (!problem || titled.has(problem.text)) continue;
     titled.add(problem.text);
     findings.push({

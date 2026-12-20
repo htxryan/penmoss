@@ -5,6 +5,8 @@
  * request IDs, reassembles chunked >1 MiB responses (`{ id, chunkIndex, chunkTotal, chunk }`),
  * and reports clean disconnect errors so the extension can fail over to the owner's relay.
  */
+import { fromBase64 } from '@penmoss/core/base64';
+import { browserName } from '@penmoss/core/browser-label';
 import { NATIVE_HOST_NAME } from '@penmoss/core/extension';
 import type { ExtensionGitNotebookInfo } from './relay-backend';
 
@@ -40,27 +42,11 @@ const HELLO_TIMEOUT_MS = 4_000;
 
 /** Writer label committed when syncing through Penmoss on this Mac (e.g. "Chrome on this Mac"). */
 export function detectMacWriterLabel(userAgent = navigator.userAgent): string {
-  const browser = /Edg\//.test(userAgent)
-    ? 'Edge'
-    : /Brave/.test(userAgent)
-      ? 'Brave'
-      : /Vivaldi\//.test(userAgent)
-        ? 'Vivaldi'
-        : /OPR\//.test(userAgent)
-          ? 'Opera'
-          : /Firefox\//.test(userAgent)
-            ? 'Firefox'
-            : /Chrome\//.test(userAgent)
-              ? 'Chrome'
-              : 'Browser';
-  return `${browser} on this Mac`;
+  return `${browserName(userAgent)} on this Mac`;
 }
 
 function decodeBase64Json(base64: string): Record<string, unknown> {
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-  return JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>;
+  return JSON.parse(new TextDecoder().decode(fromBase64(base64))) as Record<string, unknown>;
 }
 
 export class NativeBackendClient {

@@ -32,6 +32,7 @@ import {
   type EditorState,
   type Transaction,
 } from '@tiptap/pm/state';
+import { fromBase64 } from '@penmoss/core/base64';
 import type { EditorView } from '@tiptap/pm/view';
 import { imageFiles, type ImageServices } from '../extensions/image';
 import { resolveLanguage } from '../extensions/highlight';
@@ -251,16 +252,9 @@ function dataPictureBytes(src: string): Uint8Array<ArrayBuffer> {
     throw new Error(TOO_BIG);
   }
   const head = payload.slice(0, Math.ceil(SNIFF_BYTES / 3) * 4 + 64).replace(/\s+/g, '');
-  const sniffed = decode(head.slice(0, Math.ceil(SNIFF_BYTES / 3) * 4));
+  const sniffed = fromBase64(head.slice(0, Math.ceil(SNIFF_BYTES / 3) * 4));
   if (!sniffImageType(sniffed)) throw new Error(NOT_A_PICTURE);
-  return decode(payload.replace(/\s+/g, ''));
-}
-
-function decode(base64: string): Uint8Array<ArrayBuffer> {
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return bytes;
+  return fromBase64(payload);
 }
 
 /**

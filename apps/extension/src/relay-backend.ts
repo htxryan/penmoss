@@ -6,6 +6,7 @@
  * git transport ops, writer secrets/records, clip pictures, and usage analytics to the owner's
  * relay with `Authorization: Bearer <token>`.
  */
+import { analyticsOs, browserLabel, type BrowserAnalyticsOs } from '@penmoss/core/browser-label';
 import { placeKey } from '@penmoss/git-notebook';
 
 const RELAY_AUTH_STORAGE_KEY = 'penmoss.relayAuth';
@@ -83,37 +84,12 @@ export function normalizeRelayUrl(
 
 /** Browser + OS label used for History commits and Settings → This Browser. */
 export function detectExtensionLabel(userAgent = navigator.userAgent): string {
-  const browser = /Edg\//.test(userAgent)
-    ? 'Edge'
-    : /Brave/.test(userAgent)
-      ? 'Brave'
-      : /Vivaldi\//.test(userAgent)
-        ? 'Vivaldi'
-        : /OPR\//.test(userAgent)
-          ? 'Opera'
-          : /Firefox\//.test(userAgent)
-            ? 'Firefox'
-            : /Chrome\//.test(userAgent)
-              ? 'Chrome'
-              : 'Browser';
-  const os = /Mac OS X|Macintosh/.test(userAgent)
-    ? 'macOS'
-    : /Windows/.test(userAgent)
-      ? 'Windows'
-      : /Linux/.test(userAgent)
-        ? 'Linux'
-        : null;
-  return os ? `${browser} on ${os}` : browser;
+  return browserLabel(userAgent);
 }
 
-/** OS identifier matching `@penmoss/core/analytics` `AnalyticsOs`. */
-export function detectAnalyticsOs(
-  userAgent = navigator.userAgent,
-): 'mac' | 'windows' | 'linux' | 'unknown' {
-  if (/Mac OS X|Macintosh/.test(userAgent)) return 'mac';
-  if (/Windows/.test(userAgent)) return 'windows';
-  if (/Linux/.test(userAgent)) return 'linux';
-  return 'unknown';
+/** OS identifier matching `@penmoss/analytics` `AnalyticsOs`. */
+export function detectAnalyticsOs(userAgent = navigator.userAgent): BrowserAnalyticsOs {
+  return analyticsOs(userAgent);
 }
 
 function randomHex(byteCount: number): string {

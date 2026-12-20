@@ -11,7 +11,7 @@ import type { Manifest } from '@penmoss/plugins/manifest';
 import { parseRepo, type PluginOrigin } from '@penmoss/plugins/origin';
 
 export type { PluginOrigin };
-import { fromBase64 } from './github';
+import { fromBase64, toBase64 } from '@penmoss/core/base64';
 import { gitHubAccount, type GitHubAccount } from './identity';
 import { unpackPlugin, type PluginArchiveKind, type UnpackedPlugin } from './plugin-archive';
 import { MAX_PLUGIN_BYTES } from './plugins';
@@ -111,16 +111,11 @@ export interface WirePlugin extends Omit<FetchedPlugin, 'files'> {
   readonly files: readonly (readonly [string, string])[];
 }
 
-function base64(bytes: Uint8Array): string {
-  let text = '';
-  for (let at = 0; at < bytes.length; at += 0x8000) {
-    text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
-  }
-  return btoa(text);
-}
-
 export function pluginToWire(plugin: FetchedPlugin): WirePlugin {
-  return { ...plugin, files: plugin.files.map(([path, bytes]) => [path, base64(bytes)] as const) };
+  return {
+    ...plugin,
+    files: plugin.files.map(([path, bytes]) => [path, toBase64(bytes)] as const),
+  };
 }
 
 export function pluginFromWire(plugin: WirePlugin): FetchedPlugin {

@@ -5,7 +5,7 @@
 import { normaliseTag } from '@penmoss/core/tags';
 import { formatBytes } from '@penmoss/core/words';
 import { LocalError, markdownMarks } from '../notebook';
-import { toBase64 } from '../../base64';
+import { toBase64 } from '@penmoss/core/base64';
 import { MAX_PICTURE_BYTES, type Region, regionProblem, showPicture } from '../pictures';
 import { type Handler, iso, noteOutcome, pick, time } from './shared';
 

@@ -1,4 +1,5 @@
 /** history: listing, reading, saving, restoring and reverting note versions. */
+import { counted } from '@penmoss/core/words';
 import { LocalError, type LocalNotebook } from '@penmoss/git-notebook/local';
 import { UsageError } from '../args';
 import type { Command } from '../command';
@@ -100,9 +101,7 @@ export const history: Command = {
             ? `Restored version ${changeId} of ${named(note.title, note.id)} as a new change.`
             : `Reverted version ${changeId} of ${named(note.title, note.id)}.`,
         ...(conflicts.length > 0
-          ? [
-              `${conflicts.length} part${conflicts.length === 1 ? '' : 's'} changed since could not be undone.`,
-            ]
+          ? [`${counted(conflicts.length, 'part')} changed since could not be undone.`]
           : []),
       ]);
       return;
