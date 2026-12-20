@@ -51,7 +51,11 @@ if [ "$HAS_CERTIFICATE" != true ] && ! grep -qx 'Signature=adhoc' "$temp/codesig
   echo "::error::Without a certificate secret the app must be signed ad hoc."
   exit 1
 fi
-codesign --display --entitlements - "$app"
+codesign --display --entitlements - "$app" 2>&1 | tee "$temp/entitlements.txt"
+if grep -q 'com.apple.developer.associated-domains' "$temp/entitlements.txt" && [ ! -f "$app/Contents/embedded.provisionprofile" ]; then
+  echo "::error::The app carries com.apple.developer.associated-domains without Contents/embedded.provisionprofile; macOS AMFI will SIGKILL it on launch."
+  exit 1
+fi
 test "$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")" = "$RUN"
 
 # Universal (P7): the main executable, the owner check and every other binary have both

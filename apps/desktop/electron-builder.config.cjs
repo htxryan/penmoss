@@ -162,10 +162,13 @@ const config = {
     hardenedRuntime: true,
     gatekeeperAssess: false,
     // Universal Links require an embedded provisioning profile alongside associated-domains (PEN-353).
+    // Keep the plist away from build/entitlements.mac.plist, which electron-builder auto-discovers
+    // whenever hardenedRuntime is on and would otherwise sign associated-domains without a profile
+    // (causing AMFI to SIGKILL the packaged app on launch).
     ...(env.PENMOSS_MAC_PROVISIONING_PROFILE
       ? {
-          entitlements: 'build/entitlements.mac.plist',
-          entitlementsInherit: 'build/entitlements.mac.plist',
+          entitlements: 'build/entitlements.universal-links.plist',
+          entitlementsInherit: 'build/entitlements.universal-links.plist',
           provisioningProfile: env.PENMOSS_MAC_PROVISIONING_PROFILE,
         }
       : {}),
