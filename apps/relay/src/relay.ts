@@ -40,8 +40,9 @@ import {
 import { notebookTag } from '@penmoss/core/note-ref';
 import { mcpJson, mcpRefusal } from './answers';
 import { SERVER_ICONS } from './icon';
-import { placeKey, type NotebookPlace, type Place, type RelayConfig } from './config';
+import { placeKey, type NotebookPlace, type RelayConfig } from './config';
 import { AppTokens, tokenSource } from './github-auth';
+import { prefixOf } from './notebook-list';
 import type { NotebookRow } from './notebooks';
 import { BlobSecrets, BlobStorage, legacyCopyKeys, PrefixedBlobs, type Blobs } from './storage';
 import {
@@ -115,6 +116,8 @@ export interface RelayOptions {
   readonly clock?: () => number;
   /** Tests: the transport for each notebook instead of GitHub's. */
   readonly transport?: (place: NotebookPlace) => GitTransport;
+  /** Backoff delays between GitHub transport retries in ms (tests pass `[0, 0]`). */
+  readonly retryMs?: readonly number[];
 }
 
 interface Open {
@@ -125,7 +128,7 @@ interface Open {
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** Where a copy's keys live in the relay's storage. */
-export const prefixOf = (place: Place) => `copy:${placeKey(place)}/`;
+export { prefixOf };
 
 /** The key, in a copy's storage, of when it last synced. */
 const SYNCED_AT = 'synced-at';
@@ -539,6 +542,7 @@ export class Relay {
               api: config.api,
               fetch: call,
               clock: this.clock,
+              ...(options.retryMs ? { retryMs: options.retryMs } : {}),
             }),
           relay,
         ),

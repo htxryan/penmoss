@@ -379,3 +379,83 @@ describe('names', () => {
     }
   });
 });
+
+describe('notebookFile and createNotebookFile', () => {
+  it('reads, detects missing, rejects corrupt JSON, and creates .penmoss/notebook.json', async () => {
+    const files = new Map<string, string>();
+    const browse = new GitHubBrowse({
+      api: 'https://api.github.test',
+      fetch: (url, init) => {
+        const parsed = new URL(url);
+        const key = `${parsed.pathname}${parsed.search}`;
+        if (init.method === 'PUT') {
+          const body = JSON.parse(init.body as string) as { content: string; branch: string };
+          if (parsed.pathname.includes('refused')) {
+            return Promise.resolve({
+              status: 403,
+              headers: new Headers(),
+              json: () => Promise.resolve({ message: 'Protected branch' }),
+            });
+          }
+          files.set(`${parsed.pathname}?ref=${encodeURIComponent(body.branch)}`, body.content);
+          return Promise.resolve({
+            status: 201,
+            headers: new Headers(),
+            json: () => Promise.resolve({ content: {} }),
+          });
+        }
+        const stored = files.get(key);
+        if (stored === undefined) {
+          return Promise.resolve({
+            status: 404,
+            headers: new Headers(),
+            json: () => Promise.resolve({ message: 'Not Found' }),
+          });
+        }
+        return Promise.resolve({
+          status: 200,
+          headers: new Headers(),
+          json: () => Promise.resolve({ content: stored }),
+        });
+      },
+    });
+
+    await expect(browse.notebookFile(TOKEN, 'bad repo', 'main')).resolves.toMatchObject({
+      ok: false,
+      error: { reason: 'invalid' },
+    });
+    await expect(browse.notebookFile(TOKEN, 'ryan/notes', 'bad..branch')).resolves.toMatchObject({
+      ok: false,
+      error: { reason: 'invalid' },
+    });
+    await expect(browse.notebookFile(TOKEN, 'ryan/notes', 'main', 'docs')).resolves.toEqual({
+      ok: true,
+      value: null,
+    });
+
+    await expect(
+      browse.createNotebookFile(TOKEN, 'ryan/notes', 'main', 'docs', {
+        id: '01NB0000000000000000000001',
+        name: 'Docs',
+      }),
+    ).resolves.toEqual({ ok: true, value: null });
+
+    await expect(browse.notebookFile(TOKEN, 'ryan/notes', 'main', 'docs')).resolves.toEqual({
+      ok: true,
+      value: { id: '01NB0000000000000000000001', name: 'Docs' },
+    });
+
+    files.set('/repos/ryan/notes/contents/.penmoss/notebook.json?ref=main', btoa('{bad json'));
+    await expect(browse.notebookFile(TOKEN, 'ryan/notes', 'main')).resolves.toMatchObject({
+      ok: false,
+      error: { reason: 'invalid' },
+    });
+
+    await expect(
+      browse.createNotebookFile(TOKEN, 'ryan/refused', 'main', '', {
+        id: '01NB0000000000000000000002',
+        name: 'Refused',
+      }),
+    ).resolves.toMatchObject({ ok: false, error: { reason: 'forbidden' } });
+  });
+});

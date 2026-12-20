@@ -29,7 +29,6 @@ import {
 import { remoteParts } from '@penmoss/git-notebook/remote';
 import { parseRepo, type PluginOrigin } from '@penmoss/plugins/origin';
 import { checkPlace, placeKey, type Place } from './config';
-import { makeNotebookFile, notebookFileOf, type GitHubCall } from './github-api';
 import { ownerTokenFrom, type AppTokens, type OwnerToken } from './github-auth';
 import { readNotebookList, writeNotebookList, type StoredNotebook } from './notebook-list';
 import type { NotebookRow } from './notebooks';
@@ -361,30 +360,42 @@ export class AddBridge {
     }
     const access = await this.accessFor(place, input);
     if ('problem' in access) return refusal('auth', access.problem);
-    const github: GitHubCall = {
-      api: this.options.api,
-      fetch: (request, init) => this.options.fetch(request, init),
-      token: access.token,
-    };
-    const file = await notebookFileOf(github, place);
+    let token: string;
+    try {
+      token = await access.token();
+    } catch (error) {
+      return refusal('git', error instanceof Error ? error.message : String(error));
+    }
+    const file = await this.options.browse.notebookFile(
+      token,
+      place.repository,
+      place.branch,
+      place.root,
+    );
     let id: string;
     let name: string;
     let created = false;
-    if (!('problem' in file)) {
-      ({ id, name } = file);
+    if (!file.ok) {
+      return refusal('git', file.error.message);
+    } else if (file.value !== null) {
+      ({ id, name } = file.value);
       const served = await this.list();
       if (served.some((each) => each.notebookId === id)) {
         return refusal('notebook_exists', `The notebook “${name}” is on this relay already.`);
       }
-    } else if (!('missing' in file)) {
-      return refusal('git', file.problem);
     } else if (!input.name) {
       return { ok: true, value: { kind: 'needs-name' } };
     } else {
       id = ulid(this.clock());
       name = input.name.trim().slice(0, 80) || 'Notebook';
-      const made = await makeNotebookFile(github, place, { id, name });
-      if (made) return refusal('git', made);
+      const made = await this.options.browse.createNotebookFile(
+        token,
+        place.repository,
+        place.branch,
+        place.root,
+        { id, name },
+      );
+      if (!made.ok) return refusal('git', made.error.message);
       created = true;
     }
     writeNotebookList(this.options.blobs, [

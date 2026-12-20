@@ -491,6 +491,51 @@ const sameSite = (request: Request) => {
   return site === null || site === 'same-origin';
 };
 
+type AppRouteHandler = (
+  request: Request,
+  url: URL,
+  env: LoginEnv,
+  basics: RelayBasics,
+) => Promise<Response> | Response;
+
+interface AppRouteEntry {
+  readonly methods: readonly string[];
+  readonly run: AppRouteHandler;
+}
+
+const APP_EXACT_ROUTES: Readonly<Record<string, AppRouteEntry>> = {
+  [FRAME_PATH]: {
+    methods: ['GET', 'HEAD'],
+    run: (request, _url, env) => frameRoute(request, env.OAUTH_KV),
+  },
+  [GRANT_PATH]: { methods: ['POST'], run: frameGrantRoute },
+  '/app/notebooks': {
+    methods: ['GET'],
+    run: (request, _url, env, basics) => notebooksListRoute(request, env, basics),
+  },
+  '/app/extensions': {
+    methods: ['GET'],
+    run: (request, _url, env, basics) => extensionsListRoute(request, env, basics),
+  },
+  '/app/extensions/revoke': {
+    methods: ['POST'],
+    run: (request, _url, env, basics) => revokeExtensionRoute(request, env, basics),
+  },
+  '/app/writer': {
+    methods: ['POST'],
+    run: (request, _url, env, basics) => writerRoute(request, env, basics),
+  },
+  '/app/analytics': {
+    methods: ['POST'],
+    run: (request, _url, env, basics) => analyticsRoute(request, env, basics),
+  },
+};
+
+const APP_PREFIX_ROUTES: readonly (AppRouteEntry & { readonly prefix: string })[] = [
+  { prefix: '/app/git/', methods: ['POST'], run: gitCall },
+  { prefix: '/app/clip/', methods: ['POST'], run: clipRoute },
+];
+
 /**
  * Everything under `/app` (PEN-200): the app's files and its calls, only for the owner, signed in.
  * Null for a method the path doesn't take.
@@ -504,34 +549,15 @@ export async function appRoute(
   if (request.method === 'OPTIONS' && isExtensionCorsPath(url.pathname)) {
     return preflightExtensionCors(request, basics);
   }
-  if (url.pathname === FRAME_PATH) {
-    return request.method === 'GET' || request.method === 'HEAD'
-      ? frameRoute(request, env.OAUTH_KV)
+  const exact = APP_EXACT_ROUTES[url.pathname];
+  if (exact) {
+    return exact.methods.includes(request.method) ? exact.run(request, url, env, basics) : null;
+  }
+  const prefixed = APP_PREFIX_ROUTES.find((entry) => url.pathname.startsWith(entry.prefix));
+  if (prefixed) {
+    return prefixed.methods.includes(request.method)
+      ? prefixed.run(request, url, env, basics)
       : null;
-  }
-  if (url.pathname === GRANT_PATH) {
-    return request.method === 'POST' ? frameGrantRoute(request, url, env, basics) : null;
-  }
-  if (url.pathname === '/app/notebooks') {
-    return request.method === 'GET' ? notebooksListRoute(request, env, basics) : null;
-  }
-  if (url.pathname === '/app/extensions') {
-    return request.method === 'GET' ? extensionsListRoute(request, env, basics) : null;
-  }
-  if (url.pathname === '/app/extensions/revoke') {
-    return request.method === 'POST' ? revokeExtensionRoute(request, env, basics) : null;
-  }
-  if (url.pathname.startsWith('/app/git/')) {
-    return request.method === 'POST' ? gitCall(request, url, env, basics) : null;
-  }
-  if (url.pathname === '/app/writer') {
-    return request.method === 'POST' ? writerRoute(request, env, basics) : null;
-  }
-  if (url.pathname.startsWith('/app/clip/')) {
-    return request.method === 'POST' ? clipRoute(request, url, env, basics) : null;
-  }
-  if (url.pathname === '/app/analytics') {
-    return request.method === 'POST' ? analyticsRoute(request, env, basics) : null;
   }
   if (request.method === 'POST' && APP_SESSION_CALLS.has(url.pathname)) {
     return appSessionCall(request, url, env, basics);
