@@ -22,15 +22,15 @@ import { frontmatterId, applyClaims, claimWrites, type Foreign, type Named } fro
 import { isPurged, markPurged, purgedIds, WORKSPACE_PURGED_FROM } from '../purge';
 import { commitPurges } from '../purge-check';
 import {
+  attachmentNameOf,
   CHANGED_AT_PREFIX,
-  renderItemFiles,
-  renderNoteFile,
+  renderDocEntry,
   renderSet,
   UNSUPPORTED_RENDER,
 } from '../render';
 import type { NotebookReplica } from '../replica';
 import { GitRefused, GitTransportError, type GitTransport } from '../transport';
-import type { WriterKind, WriterRecord } from '../writer';
+import { writerTrailer, type WriterKind, type WriterRecord } from '../writer';
 import {
   applyKeepingId,
   ENGINE_ORIGIN,
@@ -66,12 +66,8 @@ export function commitMessage(
 ): string {
   const subject = `Penmoss: ${notes} ${notes === 1 ? 'note' : 'notes'} [skip ci]`;
   if (!writer) return subject;
-  const label = writer.label.replace(/["\r\n]/g, ' ').trim();
   // The agent sessions whose edits the commit carries (PEN-152), after the writer.
-  const trailers = [
-    `Penmoss-Writer: ${writer.id} (${writer.kind} "${label}")`,
-    ...sessionTrailers(sessions),
-  ];
+  const trailers = [writerTrailer(writer), ...sessionTrailers(sessions)];
   return `${subject}\n\n${trailers.join('\n')}\n`;
 }
 
@@ -657,9 +653,9 @@ export class Build {
         for (const file of itemFilesAt.get(path) ?? []) wanted.add(file);
         continue;
       }
-      const itemFiles = renderItemFiles(replica.note(id)!);
-      if (itemFiles) {
-        for (const file of itemFiles) {
+      const rendered = renderDocEntry(replica.note(id)!, id, path, named, layout.root);
+      if (rendered.kind === 'item') {
+        for (const file of rendered.files) {
           const filePath = `${path}/${file.rel}`;
           wanted.add(filePath);
           const blob = files.get(filePath);
@@ -668,7 +664,7 @@ export class Build {
             bytes = new TextEncoder().encode(file.text);
           } else {
             // A binary file is a copy of its attachment: the same blob, so unchanged when equal.
-            const name = file.attachment.slice(file.attachment.lastIndexOf('/') + 1);
+            const name = attachmentNameOf(file.attachment);
             if (blob !== undefined && blob === files.get(this.layout.attachment(name))) continue;
             bytes = await this.attachmentBytes(file.attachment);
             if (!bytes) continue;
@@ -679,8 +675,7 @@ export class Build {
         }
         continue;
       }
-      const markdown = renderNoteFile(replica.note(id)!, id, path, named, layout.root);
-      if (markdown === null) {
+      if (rendered.kind === 'unsupported') {
         // A body from a newer Penmoss (A1493): its file at head stays as it is, where it is,
         // and none is written for it, never one rendered from the part this build can read.
         const atHead = headPath.get(id);
@@ -689,7 +684,7 @@ export class Build {
         continue;
       }
       wanted.add(path);
-      const bytes = new TextEncoder().encode(markdown);
+      const bytes = new TextEncoder().encode(rendered.markdown);
       const blob = files.get(path);
       if (blob !== undefined && blob === (await gitBlobSha(bytes))) continue;
       changes.set(path, bytes);

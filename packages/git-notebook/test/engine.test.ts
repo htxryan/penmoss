@@ -934,3 +934,50 @@ describe('a profile older than what it pushed (a restored backup)', () => {
     expect(bodyMarkdown(b.engine.replica.note(id)!)).toBe('one\n\ntwo\n\nthree\n');
   });
 });
+
+describe('engine lifecycle edge cases', () => {
+  it('throws no_notebook when renaming before notebook.json exists, and skips no-op renames', async () => {
+    const nb = testNotebook();
+    const empty = await nb.open('A');
+    expect(() => empty.engine.rename('Renamed')).toThrowError(
+      new NotebookError('no_notebook', 'There is no Penmoss notebook here yet.'),
+    );
+
+    const a = await nb.open('B', { create: true });
+    await a.engine.sync();
+    const headBefore = nb.head();
+    expect(a.engine.pendingName).toBeNull();
+    // Renaming to the current name with no pending rename leaves state untouched.
+    a.engine.rename('Work');
+    expect(a.engine.pendingName).toBeNull();
+    await a.engine.sync();
+    expect(nb.head()).toBe(headBefore);
+  });
+
+  it('persists create.salt, calls git.maintain on sync, and aborts transport calls when signal is aborted', async () => {
+    const nb = testNotebook();
+    const storage = new (await import('../src')).MemoryStorage();
+    const transport = nb.transport('A');
+    const maintain = vi.fn(() => Promise.resolve());
+    (transport as unknown as { maintain: () => Promise<void> }).maintain = maintain;
+    const engine = await (
+      await import('../src')
+    ).GitNotebookEngine.open({
+      transport,
+      storage,
+      secrets: new MemorySecrets(),
+      writer: { kind: 'device', label: 'A' },
+      create: { name: 'Salted', salt: 'custom-salt-42' },
+    });
+    expect(engine.info?.salt).toBe('custom-salt-42');
+    await engine.sync();
+    expect(maintain).toHaveBeenCalledTimes(1);
+
+    const aborted = new AbortController();
+    aborted.abort();
+    await expect(engine.sync({ signal: aborted.signal })).rejects.toThrowError(
+      new GitTransportError('timeout', 'The sync was stopped: it ran out of time.'),
+    );
+    expect(maintain).toHaveBeenCalledTimes(1);
+  });
+});

@@ -20,9 +20,6 @@ export interface Freshness {
 const FRESH_WAIT_MS = 15_000;
 const FRESH_EVERY_MS = 3_000;
 
-/** Tools whose answer says when the copy last pulled (PEN-284). */
-const SAYS_PULLED: ReadonlySet<string> = new Set(['search_notes', 'list_recent']);
-
 const notFound = (outcome: LocalToolOutcome) =>
   'error' in outcome && outcome.error.includes('(not_found)');
 
@@ -61,7 +58,7 @@ const pause = (ms: number) =>
  * reads a note older than its `asOf`. Says so when the copy never caught up.
  */
 export async function freshened(
-  tool: string,
+  saysPulled: boolean,
   args: Record<string, unknown>,
   once: () => Promise<LocalToolOutcome>,
   fresh: Freshness | null,
@@ -78,7 +75,7 @@ export async function freshened(
   // The agent asked for the newest notes (A1784): pull before the call, once.
   if (fresh && args['pull'] === true) await fresh.pull();
   let outcome = await once();
-  if (fresh && SAYS_PULLED.has(tool) && !('error' in outcome)) {
+  if (fresh && saysPulled && !('error' in outcome)) {
     const at = await fresh.pulledAt().catch(() => null);
     outcome = withData(outcome, { pulledAt: at === null ? null : new Date(at).toISOString() });
   }

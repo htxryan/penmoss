@@ -4,10 +4,11 @@
  * A call that may not wait long (a read across several notebooks, `busy`) is refused as busy
  * when it has not started within `busy.waitMs`, and then never runs.
  */
+import { SerialQueue } from '../serial-queue';
 import { NotebookBusy } from './router';
 
 export class SlotQueue {
-  private tail: Promise<unknown> = Promise.resolve();
+  private readonly queue = new SerialQueue();
 
   /** `busy.name` is the notebook's, for the refusal. */
   run<T>(
@@ -16,12 +17,11 @@ export class SlotQueue {
   ): Promise<T> {
     let started = false;
     let abandoned = false;
-    const next = this.tail.then(() => {
-      if (abandoned) return undefined as T;
+    const next = this.queue.run(() => {
+      if (abandoned) return Promise.resolve(undefined as T);
       started = true;
       return task();
     });
-    this.tail = next.catch(() => undefined);
     if (!busy) return next;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<never>((_, reject) => {
@@ -35,7 +35,7 @@ export class SlotQueue {
   }
 
   /** Once everything queued now has finished, however it ended. */
-  async idle(): Promise<void> {
-    await this.tail;
+  idle(): Promise<void> {
+    return this.queue.idle();
   }
 }

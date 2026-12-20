@@ -14,6 +14,7 @@ import {
   describeRefusal,
   toolDefinitions,
 } from '../src/local/tools';
+import { localTools } from '../src/local/mcp';
 import fixture from './fixtures/mcp-tool-list.json';
 
 describe('shared MCP tool definitions', () => {
@@ -80,5 +81,29 @@ describe('shared MCP tool definitions', () => {
       'resolve_comment_thread',
     ]);
     expect(adviceFor('quote_not_found')).toContain('read_note');
+  });
+
+  it('derives handlers, routing, spanning and freshness metadata from each ToolSpec (PEN-405)', () => {
+    const tools = localTools();
+    expect(tools.length).toBe(59);
+    for (const tool of tools) {
+      expect(typeof tool.handler, tool.name).toBe('function');
+      if (tool.transfer) expect(tool.route, tool.name).toBeDefined();
+      if (tool.merge) expect(tool.spans, tool.name).toBe(true);
+    }
+    expect(tools.filter((tool) => tool.writesLock).map((tool) => tool.name)).toEqual([
+      'get_daily_note',
+      'read_comment_thread',
+    ]);
+    expect(tools.filter((tool) => tool.saysPulled).map((tool) => tool.name)).toEqual([
+      'search_notes',
+      'list_recent',
+    ]);
+    expect(tools.filter((tool) => tool.transfer).map((tool) => tool.name)).toEqual([
+      'move_note',
+      'copy_note',
+      'move_folder',
+      'copy_folder',
+    ]);
   });
 });

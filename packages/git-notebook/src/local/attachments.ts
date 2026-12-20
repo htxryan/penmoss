@@ -7,6 +7,7 @@ import {
   filePath,
   isImageType,
   MAX_ATTACHMENT_BYTES,
+  parseAttachmentPath,
   sha256Hex,
   sniffFileType,
 } from '@penmoss/core/attachments';
@@ -16,14 +17,14 @@ import { planEdit, type EditOp } from '@penmoss/model/edit-engine';
 import { versionMarkdown } from '@penmoss/model/markdown';
 import type { NotebookOps } from '../ops';
 import { LocalError, fail, type NoteCatalog } from './catalog';
+import type { LocalNoteWrites } from './note-writes';
 
 /** Attachments, for `LocalNotebook`. */
 export class LocalAttachments {
   constructor(
     private readonly notes: NoteCatalog,
     private readonly ops: NotebookOps,
-    /** An edit as this writer, as `LocalNotebook.edit` makes it. */
-    private readonly edit: (id: string, op: EditOp) => { readonly baseVersion: number },
+    private readonly writes: LocalNoteWrites,
   ) {}
 
   /**
@@ -92,7 +93,37 @@ export class LocalAttachments {
     if (!dry.ok) return fail(dry);
     const ext = path.slice(path.lastIndexOf('.') + 1);
     await this.notes.op(() => this.ops.keepAttachment(bytes, ext));
-    const reply = this.edit(input.id, op);
+    const reply = this.writes.edit(input.id, op, null);
     return { ...file, added: true, baseVersion: reply.baseVersion };
+  }
+
+  /**
+   * A file a note links to (PEN-280), by the path its markdown gives (`attachments/<hash>.<ext>`,
+   * any `../` before it): its bytes and type. Only the note's own files: `not_in_note` for another,
+   * `attachment_missing` when no copy here or on the branch has it yet.
+   */
+  async readAttachment(id: string, path: string) {
+    const { doc } = this.notes.requireNote(id);
+    const parsed = parseAttachmentPath(path.trim().replace(/[?#].*$/, ''));
+    if (!parsed) {
+      throw new LocalError(
+        400,
+        'invalid_request',
+        'path must be a file the note links to: attachments/<hash>.<ext>, as read_note shows it',
+      );
+    }
+    const canonical = `attachments/${parsed.sha256}.${parsed.ext}`;
+    if (!versionMarkdown(doc).includes(canonical)) {
+      throw new LocalError(404, 'not_in_note', 'The note does not link to that file');
+    }
+    const bytes = await this.attachmentAt(canonical);
+    if (!bytes) {
+      throw new LocalError(
+        404,
+        'attachment_missing',
+        'That file is not in this copy of the notebook yet',
+      );
+    }
+    return { path: canonical, contentType: sniffFileType(bytes.subarray(0, 64)), bytes };
   }
 }
