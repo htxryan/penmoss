@@ -1,5 +1,6 @@
 package app.penmoss.engine.bridge
 
+import app.penmoss.engine.Contracts
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -10,7 +11,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
-import java.io.File
 
 /**
  * The plugin page's own messages (PEN-296 T4, P6), from the app's side: every example in
@@ -19,7 +19,7 @@ import java.io.File
  * (`plugin.test.ts`) checks the same file.
  */
 class PluginProtocolTest {
-    private val contract: JsonObject = Json.parseToJsonElement(File("../contract/plugin-v1.json").readText()).jsonObject
+    private val contract: JsonObject = Json.parseToJsonElement(Contracts.read("plugin-v1.json")).jsonObject
 
     private fun examples(name: String): JsonArray = contract.getValue(name).jsonArray
 

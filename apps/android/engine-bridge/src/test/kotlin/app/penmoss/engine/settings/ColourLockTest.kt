@@ -1,6 +1,6 @@
 package app.penmoss.engine.settings
 
-import java.io.File
+import app.penmoss.engine.Contracts
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -17,8 +17,7 @@ import org.junit.Test
  */
 class ColourLockTest {
     private val contract: JsonObject = Json.parseToJsonElement(
-        (System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("colour-lock-v1.json") }
-            ?: File("../contract/colour-lock-v1.json")).readText(),
+        Contracts.read("colour-lock-v1.json"),
     ).jsonObject
 
     private fun glyphs(key: String) = contract.getValue(key).jsonArray.map { it.jsonPrimitive.content }

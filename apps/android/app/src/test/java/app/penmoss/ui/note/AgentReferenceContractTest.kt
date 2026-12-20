@@ -1,5 +1,6 @@
 package app.penmoss.ui.note
 
+import app.penmoss.engine.Contracts
 import android.content.ClipData
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -11,7 +12,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
 /**
  * Copy Agent Reference (T52 item 4; one line with the short id since PEN-69) copies what the web
@@ -21,7 +21,7 @@ import java.io.File
  */
 @RunWith(AndroidJUnit4::class)
 class AgentReferenceContractTest {
-    private val contract = Json.parseToJsonElement(File("../contract/agent-reference-v1.json").readText()).jsonObject
+    private val contract = Json.parseToJsonElement(Contracts.read("agent-reference-v1.json")).jsonObject
 
     @Test
     fun everyCaseReadsAsCoreWritesIt() {

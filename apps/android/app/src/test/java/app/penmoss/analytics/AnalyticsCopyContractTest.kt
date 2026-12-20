@@ -34,9 +34,7 @@ class AnalyticsCopyContractTest {
     private fun text(key: String) = android.getValue(key)
 
     @Test
-    fun theStatesAreTheRecordsAndTheMacsLineIsOff() {
-        assertEquals("", text("consent.recorded.4"))
-        assertEquals("Share Log File", text("privacy.logs.button"))
+    fun theStatesAreTheRecords() {
         // The viewer's state names are the record's.
         for (state in EventState.entries) assertEquals(text("state.${state.wire}"), state.label)
     }

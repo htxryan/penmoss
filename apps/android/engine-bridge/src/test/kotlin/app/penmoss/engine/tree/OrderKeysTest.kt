@@ -1,5 +1,6 @@
 package app.penmoss.engine.tree
 
+import app.penmoss.engine.Contracts
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -10,7 +11,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
-import java.io.File
 
 /**
  * `OrderKeys.keyBetween` against `packages/core/src/workspace/order.ts` (T40 P4, NT7):
@@ -19,7 +19,7 @@ import java.io.File
  */
 class OrderKeysTest {
     private val contract: JsonObject = run {
-        val file = System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("order-keys-v1.json") } ?: File("../contract/order-keys-v1.json")
+        val file = Contracts.file("order-keys-v1.json")
         Json.parseToJsonElement(file.readText()).jsonObject
     }
 

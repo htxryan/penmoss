@@ -1,7 +1,7 @@
 package app.penmoss.updates
 
+import app.penmoss.engine.Contracts
 import app.penmoss.engine.api.stringOrNull
-import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -24,7 +24,7 @@ import org.junit.Test
  * one, so the Mac and the phone pick the same notes.
  */
 class ReleaseNotesContractTest {
-    private val contract = Json.parseToJsonElement(File("../contract/release-notes-v1.json").readText()).jsonObject
+    private val contract = Json.parseToJsonElement(Contracts.read("release-notes-v1.json")).jsonObject
 
     private fun block(b: NotesBlock?): JsonElement = if (b == null) JsonNull else buildJsonObject {
         put("title", b.title)

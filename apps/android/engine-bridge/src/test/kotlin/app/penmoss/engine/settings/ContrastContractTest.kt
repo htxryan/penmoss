@@ -1,7 +1,7 @@
 package app.penmoss.engine.settings
 
+import app.penmoss.engine.Contracts
 import app.penmoss.engine.api.string
-import java.io.File
 import kotlin.math.abs
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -21,8 +21,7 @@ import org.junit.Test
  */
 class ContrastContractTest {
     private val contract: JsonObject = run {
-        val file = System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("theme-contrast-v1.json") }
-            ?: File("../contract/theme-contrast-v1.json")
+        val file = Contracts.file("theme-contrast-v1.json")
         Json.parseToJsonElement(file.readText()).jsonObject
     }
 

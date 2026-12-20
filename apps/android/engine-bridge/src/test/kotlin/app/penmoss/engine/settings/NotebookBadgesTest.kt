@@ -1,5 +1,6 @@
 package app.penmoss.engine.settings
 
+import app.penmoss.engine.Contracts
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.serialization.json.Json
@@ -25,7 +26,7 @@ import org.junit.Test
  * `scripts/lucide-android.mjs`): the same names and aliases, the same shapes, the same search.
  */
 class NotebookBadgesTest {
-    private val folder: File = System.getProperty("penmoss.contract")?.let { File(it).parentFile } ?: File("../contract")
+    private val folder: File = Contracts.dir()
     private val contract: JsonObject = Json.parseToJsonElement(folder.resolve("badge-v1.json").readText()).jsonObject
     private val icons: LucideIcons by lazy {
         val file = folder.resolve("../app/src/main/assets/lucide/icons.txt")

@@ -1,5 +1,6 @@
 package app.penmoss.analytics
 
+import app.penmoss.engine.Contracts
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -17,7 +18,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /** A clock that moves only when told, running each timer as its time comes (core's FakeClock). */
 class FakeScrollClock : ScrollClock {
@@ -57,8 +57,7 @@ class FakeScrollClock : ScrollClock {
  */
 class ScrollGateTest {
     private val contract: JsonObject = run {
-        val file = System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("scroll-v1.json") }
-            ?: File("../contract/scroll-v1.json")
+        val file = Contracts.file("scroll-v1.json")
         Json.parseToJsonElement(file.readText()).jsonObject
     }
 

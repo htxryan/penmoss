@@ -1,5 +1,6 @@
 package app.penmoss.engine.notes
 
+import app.penmoss.engine.Contracts
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -9,12 +10,11 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.io.File
 
 /** The tag browser's tree is the web tag pane's (T40 P6, TG1, A467): core's `tagTree` over the same notes. */
 class TagTreeTest {
     private val fixture: JsonObject by lazy {
-        val file = System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("tag-tree-v1.json") } ?: File("../contract/tag-tree-v1.json")
+        val file = Contracts.file("tag-tree-v1.json")
         Json.parseToJsonElement(file.readText()).jsonObject
     }
 

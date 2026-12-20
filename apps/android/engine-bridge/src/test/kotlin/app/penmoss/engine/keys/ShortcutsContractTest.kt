@@ -1,5 +1,6 @@
 package app.penmoss.engine.keys
 
+import app.penmoss.engine.Contracts
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -15,7 +16,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * The keyboard-shortcuts contract (T40 P9, A492): `contract/shortcuts-v1.json` is the web's
@@ -25,8 +25,7 @@ import java.io.File
  */
 class ShortcutsContractTest {
     private val contract: JsonObject = run {
-        val file = System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("shortcuts-v1.json") }
-            ?: File("../contract/shortcuts-v1.json")
+        val file = Contracts.file("shortcuts-v1.json")
         Json.parseToJsonElement(file.readText()).jsonObject
     }
     private val catalogue = ShortcutCatalogue.bundled

@@ -1,5 +1,6 @@
 package app.penmoss.capture
 
+import app.penmoss.engine.Contracts
 import app.penmoss.editor.RemotePictures
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -18,7 +19,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
-import java.io.File
 
 /**
  * Web clips on the phone (PEN-213): core's limits, reasons and link rule, as
@@ -28,7 +28,7 @@ import java.io.File
  */
 class WebClipsTest {
     private val contract = Json.parseToJsonElement(
-        (System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("clip-v1.json") } ?: File("../contract/clip-v1.json")).readText(),
+        Contracts.read("clip-v1.json"),
     ).jsonObject
 
     private val server = MockWebServer()

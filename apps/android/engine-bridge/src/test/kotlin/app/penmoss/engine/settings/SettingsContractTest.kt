@@ -1,5 +1,6 @@
 package app.penmoss.engine.settings
 
+import app.penmoss.engine.Contracts
 import app.penmoss.engine.api.ApiException
 import app.penmoss.engine.api.HttpPenmossApi
 import app.penmoss.engine.api.SettingsChange
@@ -21,7 +22,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * The settings channel's contract (T40 P1, A410, A412): `contract/settings-v1.json`, whose
@@ -32,7 +32,7 @@ import java.io.File
  */
 class SettingsContractTest {
     private fun contract(name: String): JsonObject {
-        val file = System.getProperty("penmoss.contract")?.let { File(it).resolveSibling(name) } ?: File("../contract/$name")
+        val file = Contracts.file(name)
         return Json.parseToJsonElement(file.readText()).jsonObject
     }
 

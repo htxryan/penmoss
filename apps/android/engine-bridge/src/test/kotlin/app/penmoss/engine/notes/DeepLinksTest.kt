@@ -1,5 +1,6 @@
 package app.penmoss.engine.notes
 
+import app.penmoss.engine.Contracts
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -7,14 +8,13 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import java.io.File
 
 /**
  * Deep links read as the Mac app reads them (T40 P7, PL5, A476): every case of
  * apps/android/contract/deep-links-v1.json, which the desktop suite checks too.
  */
 class DeepLinksTest {
-    private val contract = Json.parseToJsonElement(File("../contract/deep-links-v1.json").readText()).jsonObject
+    private val contract = Json.parseToJsonElement(Contracts.read("deep-links-v1.json")).jsonObject
 
     @Test
     fun opensEachNoteLinkAtItsNote() {

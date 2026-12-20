@@ -1,5 +1,6 @@
 package app.penmoss.engine.git
 
+import app.penmoss.engine.Contracts
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -23,7 +24,7 @@ import java.io.File
  */
 class GitFramesTest {
     private val contract: JsonObject by lazy {
-        val dir = File(System.getProperty("penmoss.contract")).parentFile
+        val dir = Contracts.dir()
         Json.parseToJsonElement(File(dir, "git-engine-v1.json").readText()).jsonObject
     }
 
