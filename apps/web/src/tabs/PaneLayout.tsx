@@ -3,7 +3,7 @@
  * tree as siblings, so a split or a closed pane never remounts another pane's editor; the
  * dividers between them; and, while a tab is dragged over a pane, where it would go.
  *
- * A pane's strip, tab menu and page reach its own group (`TabsContext`), and its page reaches
+ * A pane's strip, tab menu and page reach its own group (`PaneGroupContext`), and its page reaches
  * the commands through the pane's scope (pane-scope.ts), which answers only while the pane is
  * focused. A press or focus anywhere in a pane focuses it, before the click acts.
  */
@@ -12,7 +12,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type CSSProperties,
   type DragEvent,
   type KeyboardEvent,
@@ -25,9 +24,8 @@ import { record } from '../analytics';
 import { parseRoute } from '../router';
 import { routeOf } from './route-of';
 import { ShellPage } from '../shell';
-import type { GroupTabs } from './controller';
 import { pageTitle } from './describe';
-import { TabStripEnd, TabsContext, useLayoutState, useWindowTabs } from './hooks';
+import { PaneGroupContext, TabStripEnd, useLayoutState, useTabs, useTabsState } from './hooks';
 import { isStacked, paneRects, type DividerRect, type PaneRect } from './layout';
 import { TAB_DRAG_TYPE } from './look';
 import { PageTab } from './page';
@@ -86,7 +84,7 @@ export function PaneLayout({
   /** Back, Forward and the pin at the first pane's strip's start (beside the rail, A1505). */
   readonly lead: ReactNode;
 }) {
-  const tabs = useWindowTabs();
+  const tabs = useTabs();
   const layout = useLayoutState();
   if (!tabs || !layout) return null;
   const { panes, dividers } = paneRects(layout.tree);
@@ -97,7 +95,7 @@ export function PaneLayout({
         <Pane
           key={rect.group}
           rect={rect}
-          view={tabs.group(rect.group)}
+          group={rect.group}
           focused={rect.group === layout.focused}
           stacked={isStacked(layout, rect.group)}
           count={count}
@@ -114,7 +112,7 @@ export function PaneLayout({
 
 function Pane({
   rect,
-  view,
+  group,
   focused,
   stacked,
   count,
@@ -122,19 +120,19 @@ function Pane({
   lead,
 }: {
   readonly rect: PaneRect;
-  readonly view: GroupTabs;
+  readonly group: string;
   readonly focused: boolean;
   readonly stacked: boolean;
   readonly count: number;
   readonly phone: boolean;
   readonly lead: ReactNode;
 }) {
-  const tabs = useWindowTabs()!;
+  const tabs = useTabs()!;
   const center = useCommands();
   // The pane's commands: made once for the pane, then told as the focus comes and goes.
   const scope = useMemo(() => paneScope(center, focused), [center]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => scope.setFocused(focused), [scope, focused]);
-  const state = useSyncExternalStore(view.subscribe, view.getState, view.getState);
+  const state = useTabsState(group)!;
   const [stripEnd, setStripEnd] = useState<HTMLElement | null>(null);
   const [drop, setDrop] = useState<DropZone | null>(null);
   const section = useRef<HTMLElement>(null);
@@ -142,11 +140,11 @@ function Pane({
   const list = useEveryOpenNoteList();
   const tab = activeTab(state);
   const { route, params, fragment } = routeOf(pagePath(tab));
-  const panelId = `tab-panel-${view.id}`;
+  const panelId = `tab-panel-${group}`;
   const many = count > 1;
 
   const focusHere = () => {
-    if (!view.focused) tabs.focus(view.id);
+    if (tabs.getLayout().focused !== group) tabs.focus(group);
   };
   // Focus that arrives by the keyboard (Tab, Shift-Tab) moves the pane's focus too; focus put
   // back by a closing dialog or menu doesn't.
@@ -197,7 +195,7 @@ function Pane({
     <section
       ref={section}
       className="note-pane"
-      data-pane={view.id}
+      data-pane={group}
       data-focused={focused ? '' : undefined}
       data-testid="note-pane"
       aria-label={
@@ -210,7 +208,7 @@ function Pane({
       onPointerDownCapture={focusHere}
       onFocusCapture={focusByKey}
     >
-      <TabsContext.Provider value={view}>
+      <PaneGroupContext.Provider value={group}>
         <CommandsContext.Provider value={scope.commands}>
           {phone ? null : <TabStrip lead={lead} onEnd={setStripEnd} panelId={panelId} />}
           <div
@@ -239,11 +237,11 @@ function Pane({
               const dragged = event.dataTransfer.getData(TAB_DRAG_TYPE);
               if (!dragged) return;
               record('click', DROP_EVENTS[zone]);
-              if (zone === 'center') tabs.moveToPane(dragged, view.id);
+              if (zone === 'center') tabs.moveToPane(dragged, group);
               else
                 tabs.moveToSplit(
                   dragged,
-                  view.id,
+                  group,
                   zone === 'left' || zone === 'right' ? 'row' : 'column',
                   zone === 'left' || zone === 'top' ? 'before' : 'after',
                 );
@@ -271,7 +269,7 @@ function Pane({
             {drop ? <div className="pane-drop" data-zone={drop} aria-hidden="true" /> : null}
           </div>
         </CommandsContext.Provider>
-      </TabsContext.Provider>
+      </PaneGroupContext.Provider>
     </section>
   );
 }
@@ -330,7 +328,7 @@ function StackedColumn({
   readonly title: string;
   readonly stripEnd: HTMLElement | null;
 }) {
-  const tabs = useWindowTabs()!;
+  const tabs = useTabs()!;
   const center = useCommands();
   const scope = useMemo(() => paneScope(center, focused), [center]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => scope.setFocused(focused), [scope, focused]);
@@ -388,7 +386,7 @@ const KEY_STEP = 0.05;
  * with its value, as ARIA's window splitter).
  */
 function PaneDivider({ divider }: { readonly divider: DividerRect }) {
-  const tabs = useWindowTabs()!;
+  const tabs = useTabs()!;
   const [dragging, setDragging] = useState(false);
   const row = divider.direction === 'row';
   const style: CSSProperties = row

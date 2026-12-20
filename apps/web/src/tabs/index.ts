@@ -1,6 +1,13 @@
 export { installMainTabs, mainTabs } from './controller';
 export { pageTitle, type TabFace } from './describe';
-export { TabStripEnd, useLayoutState, useStripEnd, useTabs, useTabsState } from './hooks';
+export {
+  TabStripEnd,
+  useLayoutState,
+  usePaneGroup,
+  useStripEnd,
+  useTabs,
+  useTabsState,
+} from './hooks';
 export { groupCount, shownLayoutNotes } from './layout';
 export { openFromOutside } from './outside';
 export { useTabPage, useTabPanel, useTabScroll, type TabPage } from './page';

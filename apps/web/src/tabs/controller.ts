@@ -10,8 +10,8 @@
  * browser moved.
  *
  * With panes (PEN-368) the controller holds the window's layout (layout.ts): the address, Back,
- * Forward and the commands follow the focused pane, and each pane's strip reaches its own group
- * through a `GroupTabs` view (`group(id)`), which offers the same calls as the controller.
+ * Forward and the commands follow the focused pane, and group-scoped calls take an optional pane
+ * `group` id directly (defaulting to the focused pane).
  */
 import {
   browserEntryIndex,
@@ -91,25 +91,68 @@ import {
   type TabsState,
 } from './state';
 import { appLocation } from '../address';
-import type { TabsApi } from './api';
 
 /** How long after a change the tabs are saved (and at once as the page goes, A228). */
 const SAVE_MS = 300;
+
+/**
+ * Browser history & lifecycle seam for `TabsController` (PEN-408): injected in unit tests so the
+ * controller runs without DOM globals, defaulting to `window` + `../router` in the app.
+ */
+export interface TabsHistoryHost {
+  readonly currentIndex: (state?: unknown) => number;
+  readonly currentLocation: () => string;
+  readonly writeAddress: (path: string, mode: 'push' | 'replace', index: number) => void;
+  readonly bindDriver: (driver: HistoryDriver | null) => void;
+  readonly onPopState: (listener: (state: unknown) => void) => () => void;
+  readonly onPageHide: (listener: () => void) => () => void;
+}
+
+const NOOP_HOST: TabsHistoryHost = {
+  currentIndex: () => 0,
+  currentLocation: () => HOME_PATH,
+  writeAddress: () => undefined,
+  bindDriver: () => undefined,
+  onPopState: () => () => undefined,
+  onPageHide: () => () => undefined,
+};
+
+function browserHistoryHost(): TabsHistoryHost {
+  if (typeof window === 'undefined') return NOOP_HOST;
+  return {
+    currentIndex: (state) => browserEntryIndex(state),
+    currentLocation: () => appLocation(),
+    writeAddress,
+    bindDriver: setHistoryDriver,
+    onPopState: (listener) => {
+      const onPop = (event: PopStateEvent) => listener(event.state);
+      window.addEventListener('popstate', onPop);
+      return () => window.removeEventListener('popstate', onPop);
+    },
+    onPageHide: (listener) => {
+      window.addEventListener('pagehide', listener);
+      return () => window.removeEventListener('pagehide', listener);
+    },
+  };
+}
 
 export interface TabsOptions {
   readonly storage: KeyValueStore | null;
   readonly ids?: IdMaker;
   /** The address when the window loaded: the saved tabs are shown around it. */
   readonly location?: string;
+  /** History and window lifecycle host (defaults to the browser History API). */
+  readonly host?: TabsHistoryHost;
 }
 
 type Listener = () => void;
 
-export class TabsController implements HistoryDriver, TabsApi {
+export class TabsController implements HistoryDriver {
   private layout: LayoutState;
   private readonly listeners = createEmitter();
   private readonly ids: IdMaker;
   private readonly storage: KeyValueStore | null;
+  private readonly host: TabsHistoryHost;
   private timer: ReturnType<typeof setTimeout> | null = null;
   /** Closing (`closeWindow`): saves nothing more. */
   private closed = false;
@@ -118,8 +161,6 @@ export class TabsController implements HistoryDriver, TabsApi {
   private placeCache: HistoryPlace = { back: false, forward: false };
   /** Notes Back and Forward pass over (in Trash): the shell tells (`setGone`, TabsWatcher). */
   private gone: (noteId: string) => boolean = () => false;
-  /** Each pane's view, made once (its strip's context). */
-  private readonly views = new Map<string, GroupTabs>();
   /** The last split (Ryan, L7): the panes it narrowed, whose notes close their panels. */
   private split_: PaneSplit = { seq: 0, at: 0, groups: [] };
   /** Whether saved tabs were found at launch (then they, not the last note, open). */
@@ -135,6 +176,7 @@ export class TabsController implements HistoryDriver, TabsApi {
   constructor(options: TabsOptions) {
     this.ids = options.ids ?? randomId;
     this.storage = options.storage;
+    this.host = options.host ?? browserHistoryHost();
     // A session saved before A1594 can hold Home tabs: they go.
     const loaded = loadLayout(options.storage);
     const saved = loaded
@@ -157,6 +199,15 @@ export class TabsController implements HistoryDriver, TabsApi {
   /** The focused pane's tabs (every pane's, with one pane). */
   getState = (): TabsState => focusedTabs(this.layout);
 
+  /** Pane `group`'s tabs, or the focused pane's when omitted or gone. */
+  getGroupState(group?: string | null): TabsState {
+    if (group != null) {
+      const found = this.layout.groups[group];
+      if (found) return found;
+    }
+    return focusedTabs(this.layout);
+  }
+
   /** The window's panes. */
   getLayout = (): LayoutState => this.layout;
 
@@ -169,17 +220,15 @@ export class TabsController implements HistoryDriver, TabsApi {
 
   /** Starts following the window: its address, `popstate`, and saving as the page goes. */
   attach(): () => void {
-    this.browserIndex = browserEntryIndex();
-    writeAddress(activePath(this.state), 'replace', this.browserIndex);
-    const onPop = (event: PopStateEvent) => this.popped(event.state);
-    const onHide = () => this.flush();
-    window.addEventListener('popstate', onPop);
-    window.addEventListener('pagehide', onHide);
-    setHistoryDriver(this);
+    this.browserIndex = this.host.currentIndex();
+    this.host.writeAddress(activePath(this.state), 'replace', this.browserIndex);
+    const offPop = this.host.onPopState((state) => this.popped(state));
+    const offHide = this.host.onPageHide(() => this.flush());
+    this.host.bindDriver(this);
     return () => {
-      window.removeEventListener('popstate', onPop);
-      window.removeEventListener('pagehide', onHide);
-      setHistoryDriver(null);
+      offPop();
+      offHide();
+      this.host.bindDriver(null);
       this.flush();
     };
   }
@@ -248,9 +297,9 @@ export class TabsController implements HistoryDriver, TabsApi {
       before.focused !== next.focused ||
       was.active !== now.active ||
       activeTab(was) !== activeTab(now);
-    if (moved && typeof window !== 'undefined') {
+    if (moved) {
       if (mode === 'push' && pathChanged) this.browserIndex++;
-      writeAddress(
+      this.host.writeAddress(
         activePath(now),
         mode === 'push' && pathChanged ? 'push' : 'replace',
         this.browserIndex,
@@ -275,14 +324,9 @@ export class TabsController implements HistoryDriver, TabsApi {
     this.commit(step(this.state, 1, this.skip));
   }
 
-  /** The page Back (-1) or Forward (1) would show in the active tab, or null. */
-  target(delta: 1 | -1): string | null {
-    return stepTarget(this.state, delta, this.skip)?.path ?? null;
-  }
-
-  /** The same, in pane `group`'s active tab. */
-  targetIn(group: string, delta: 1 | -1): string | null {
-    const tabs = this.layout.groups[group];
+  /** The page Back (-1) or Forward (1) would show in pane `group`'s active tab (focused by default). */
+  target(delta: 1 | -1, group?: string | null): string | null {
+    const tabs = group != null ? this.layout.groups[group] : this.state;
     return tabs ? (stepTarget(tabs, delta, this.skipIn(tabs))?.path ?? null) : null;
   }
 
@@ -294,8 +338,12 @@ export class TabsController implements HistoryDriver, TabsApi {
     return this.placeCache;
   }
 
-  open(path: string, background: boolean): void {
-    this.commit(openTab(this.state, path, { background, ids: this.ids }));
+  /** Opens `path` in a new tab in pane `group` (focused by default), focusing that pane first. */
+  open(path: string, background: boolean, group?: string | null): void {
+    const base = group != null ? focusGroup(this.layout, group) : this.layout;
+    this.commitLayout(
+      withFocused(base, (tabs) => openTab(tabs, path, { background, ids: this.ids }), this.ids),
+    );
   }
 
   /** For a page from outside: the tab already showing it in any pane, else a new one here. */
@@ -341,18 +389,18 @@ export class TabsController implements HistoryDriver, TabsApi {
     if (!marked) {
       // An entry the app did not make (a script's `pushState`, then `popstate`): a page opened
       // in the active tab, as `navigate` would.
-      const path = appLocation();
+      const path = this.host.currentLocation();
       this.browserIndex++;
       this.layout = settleLayout(
         withFocused(this.layout, (tabs) => navigateActive(tabs, path, { ids: this.ids }), this.ids),
         this.ids,
       );
-      writeAddress(activePath(this.state), 'replace', this.browserIndex);
+      this.host.writeAddress(activePath(this.state), 'replace', this.browserIndex);
       this.listeners.emit();
       this.scheduleSave();
       return;
     }
-    const index = browserEntryIndex(state);
+    const index = this.host.currentIndex(state);
     const delta = index - this.browserIndex;
     this.browserIndex = index;
     let next = this.state;
@@ -364,7 +412,7 @@ export class TabsController implements HistoryDriver, TabsApi {
       withFocused(this.layout, () => next, this.ids),
       this.ids,
     );
-    writeAddress(activePath(this.state), 'replace', this.browserIndex);
+    this.host.writeAddress(activePath(this.state), 'replace', this.browserIndex);
     this.listeners.emit();
     this.scheduleSave();
   }
@@ -392,7 +440,8 @@ export class TabsController implements HistoryDriver, TabsApi {
    */
   private newTabAsked = false;
 
-  askNewTab(): void {
+  askNewTab(group?: string | null): void {
+    if (group != null && group !== this.layout.focused) this.focus(group);
     this.newTabAsked = true;
     this.listeners.emit();
   }
@@ -403,9 +452,16 @@ export class TabsController implements HistoryDriver, TabsApi {
     return asked;
   }
 
-  /** Opens `path` in a new tab dropped at `at` in the strip (a note dragged onto it), in front. */
-  openAt(path: string, at: number): void {
-    this.commit(openTab(this.state, path, { background: false, ids: this.ids, at }));
+  /** Opens `path` in a new tab dropped at `at` in pane `group`'s strip (focused by default), in front. */
+  openAt(path: string, at: number, group?: string | null): void {
+    const base = group != null ? focusGroup(this.layout, group) : this.layout;
+    this.commitLayout(
+      withFocused(
+        base,
+        (tabs) => openTab(tabs, path, { background: false, ids: this.ids, at }),
+        this.ids,
+      ),
+    );
   }
 
   /** The pane holding tab `id`, the focused one for an id none holds. */
@@ -461,8 +517,13 @@ export class TabsController implements HistoryDriver, TabsApi {
     this.commit(selectLast(this.state));
   }
 
-  move(id: string, to: number): void {
-    this.commitIn(this.groupFor(id), (tabs) => moveTab(tabs, id, to));
+  move(id: string, to: number, group?: string | null): void {
+    const current = this.groupFor(id);
+    if (group != null && group !== current) {
+      this.moveToPane(id, group, to);
+      return;
+    }
+    this.commitIn(current, (tabs) => moveTab(tabs, id, to));
   }
 
   setPinned(id: string, pinned: boolean): void {
@@ -522,16 +583,6 @@ export class TabsController implements HistoryDriver, TabsApi {
 
   // The panes (PEN-368).
 
-  /** Pane `group`'s view: its strip's controller. */
-  group(group: string): GroupTabs {
-    let view = this.views.get(group);
-    if (!view) {
-      view = new GroupTabs(this, group);
-      this.views.set(group, view);
-    }
-    return view;
-  }
-
   /** Focuses pane `group` (a click or focus in it). */
   focus(group: string): void {
     this.commitLayout(focusGroup(this.layout, group));
@@ -580,11 +631,6 @@ export class TabsController implements HistoryDriver, TabsApi {
   /** Close Pane: the pane's tabs to the closed list; the focused pane by default. */
   closePane(group: string = this.layout.focused): void {
     this.commitLayout(closeGroup(this.layout, group));
-  }
-
-  /** A tab from another pane moved into the focused pane at `at`. */
-  adopt(id: string, at?: number): void {
-    this.moveToPane(id, this.layout.focused, at);
   }
 
   /** Tab `tabId` moved into pane `to` at `at` (a drop on its strip), there in front. */
@@ -656,104 +702,6 @@ export interface PaneSplit {
   readonly seq: number;
   readonly at: number;
   readonly groups: readonly string[];
-}
-
-/**
- * One pane's tabs, as its strip, menu and page see them (PEN-368): the same calls as the
- * controller, on this pane's group. Showing a tab or opening one from here focuses the pane.
- */
-export class GroupTabs implements TabsApi {
-  /** The group's tabs as last seen (a pane on its way out keeps drawing them). */
-  private last: TabsState;
-
-  constructor(
-    private readonly controller: TabsController,
-    readonly id: string,
-  ) {
-    this.last = controller.getLayout().groups[id] ?? controller.getState();
-  }
-
-  getState = (): TabsState => {
-    const now = this.controller.getLayout().groups[this.id];
-    if (now) this.last = now;
-    return this.last;
-  };
-
-  subscribe = (listener: Listener): (() => void) => this.controller.subscribe(listener);
-
-  /** Whether this pane is the focused one. */
-  get focused(): boolean {
-    return this.controller.getLayout().focused === this.id;
-  }
-
-  private focusHere(): void {
-    this.controller.focus(this.id);
-  }
-
-  activate(id: string): void {
-    this.controller.activate(id);
-  }
-
-  close(id: string = this.getState().active, options: { readonly fromKey?: boolean } = {}): void {
-    this.controller.close(id, options);
-  }
-
-  closeOthers(id: string = this.getState().active): void {
-    this.controller.closeOthers(id);
-  }
-
-  closeRight(id: string = this.getState().active): void {
-    this.controller.closeRight(id);
-  }
-
-  duplicate(id: string = this.getState().active): void {
-    this.controller.duplicate(id);
-  }
-
-  move(id: string, to: number): void {
-    if (groupOfTab(this.controller.getLayout(), id) === this.id) this.controller.move(id, to);
-    else this.controller.moveToPane(id, this.id, to);
-  }
-
-  setPinned(id: string, pinned: boolean): void {
-    this.controller.setPinned(id, pinned);
-  }
-
-  remember(id: string, path: string, change: { scrollTop?: number; panel?: PanelState }): void {
-    this.controller.remember(id, path, change);
-  }
-
-  open(path: string, background: boolean): void {
-    this.focusHere();
-    this.controller.open(path, background);
-  }
-
-  openAt(path: string, at: number): void {
-    this.focusHere();
-    this.controller.openAt(path, at);
-  }
-
-  target(delta: 1 | -1): string | null {
-    return this.controller.targetIn(this.id, delta);
-  }
-
-  askNewTab(): void {
-    this.focusHere();
-    this.controller.askNewTab();
-  }
-
-  leaveSettings(): boolean {
-    return this.controller.leaveSettings();
-  }
-
-  /** The tab `id` from any pane moved here at `at` (a drop on this pane's strip). */
-  adopt(id: string, at?: number): void {
-    this.controller.moveToPane(id, this.id, at);
-  }
-
-  split(direction: SplitDirection, tabId?: string): void {
-    this.controller.split(direction, tabId);
-  }
 }
 
 /**

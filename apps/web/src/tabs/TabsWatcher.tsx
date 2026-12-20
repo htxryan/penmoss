@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { ActionToast, ToastSlot, useHeldTimeout } from '../toasts';
 import { trashedTitle } from '../trash';
 import { type GitSource, useSourcesState } from '../sources';
-import { useLayoutState, useWindowTabs } from './hooks';
+import { useLayoutState, useTabs } from './hooks';
 import { currentEntry, noteIdOfPath } from './state';
 import type { LayoutState } from './layout';
 import { closedNotice, rememberClosedFor, reopenTabsOfRestored } from './trash';
@@ -33,7 +33,7 @@ function tabNotes(layout: LayoutState): string[] {
  * - Once every notebook has been read, the pages of notes none of them knows are dropped.
  */
 export function TabsWatcher() {
-  const tabs = useWindowTabs();
+  const tabs = useTabs();
   const state = useLayoutState();
   const sources = useSourcesState();
   const all = sources.all;

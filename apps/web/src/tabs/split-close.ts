@@ -3,16 +3,15 @@
  * and the new one beside it, whether the note view was there before the split or mounts with it.
  */
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { GroupTabs, mainTabs } from './controller';
-import { useTabs } from './hooks';
+import { mainTabs } from './controller';
+import { usePaneGroup } from './hooks';
 
 /** How soon after a split a view mounting in a pane it narrowed still counts as split with it. */
 const JUST_SPLIT_MS = 1500;
 
 /** Calls `close` when a split narrows this view's pane, or has just done so as it mounts. */
 export function useClosesOnSplit(close: () => void): void {
-  const tabs = useTabs();
-  const pane = tabs instanceof GroupTabs ? tabs.id : null;
+  const pane = usePaneGroup();
   const latest = useRef(close);
   useLayoutEffect(() => {
     latest.current = close;

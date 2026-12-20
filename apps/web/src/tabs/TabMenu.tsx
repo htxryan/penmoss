@@ -4,7 +4,7 @@ import { Kbd, useKeys } from '../commands';
 import { useQuickAccess } from '../sidebar';
 import { ContextMenu, MenuItem, revealNote, useNarrowWindow } from '../shell';
 import { openNoteWindow } from '../window';
-import { useLayoutState, useTabs, useTabsState, useWindowTabs } from './hooks';
+import { useLayoutState, useTabs, useTabsState } from './hooks';
 import { groupCount, groupOfTab, isStacked, MAX_GROUPS } from './layout';
 import { currentEntry, noteIdOfPath } from './state';
 
@@ -27,7 +27,6 @@ export function TabMenu({
 }) {
   const tabs = useTabs();
   const state = useTabsState();
-  const windowTabs = useWindowTabs();
   const layout = useLayoutState();
   const narrow = useNarrowWindow();
   const quickAccess = useQuickAccess();
@@ -145,7 +144,7 @@ export function TabMenu({
               label="Move to Next Pane"
               icon="arrowR"
               run={() => {
-                windowTabs?.moveToNextPane(id);
+                tabs.moveToNextPane(id);
                 focusPaneTab();
               }}
               focusMoves
@@ -158,7 +157,7 @@ export function TabMenu({
             label={stacked ? 'Unstack Tabs' : 'Stack Tabs'}
             icon="columns"
             run={() => {
-              if (group !== null) windowTabs?.setStacked(!stacked, group);
+              if (group !== null) tabs.setStacked(!stacked, group);
             }}
             onClose={onClose}
           />

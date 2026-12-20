@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useCommand, useCommands } from '../commands';
 import { useSourcesRegistry } from '../sources';
 import { openInMain, openNoteWindow } from '../window';
-import { useLayoutState, useTabsState, useWindowTabs } from './hooks';
+import { useLayoutState, useTabs, useTabsState } from './hooks';
 import { useNarrowWindow } from '../shell';
 import { isStacked } from './layout';
 import { activeTab, currentEntry, isBareHome, noteIdOfPath, NEW_TAB_PATH } from './state';
@@ -13,7 +13,7 @@ import { activeTab, currentEntry, isBareHome, noteIdOfPath, NEW_TAB_PATH } from 
  * for one, and the rest are not there.
  */
 export function TabsCommands() {
-  const tabs = useWindowTabs();
+  const tabs = useTabs();
   const state = useTabsState();
   const registry = useSourcesRegistry();
   const has = () => tabs !== null;
