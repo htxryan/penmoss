@@ -85,6 +85,7 @@ val SETTINGS_INDEX: List<SettingEntry> = listOf(
     entry("Copy Settings…", "All Notebooks", CommandRoutes.GIT_NOTEBOOKS, null, "between notebooks", "same settings", "duplicate settings"),
     entry("Commit Identity", "All Notebooks", CommandRoutes.GIT_NOTEBOOKS, "The name and email commits are made with", "commits from this phone", "author", "commit name", "commit email", "signing", "git config", "git identity", "email", "signing key", "ssh"),
     entry("Background Sync", "All Notebooks", CommandRoutes.GIT_NOTEBOOKS, null, "battery", "doze", "every", "period"),
+    entry("Relay URL", "All Notebooks", CommandRoutes.GIT_NOTEBOOKS, null, "relay", "open in browser", "browser", "app.penmoss.app", "mcp.penmoss.app"),
     entry("Pages", "Plugins", SettingsRoutes.PLUGINS, "Small web apps in your notebook, made with your agents", "plugins", "plug-ins", "extensions", "web app", "artifact", "page", "turn off"),
     entry("Natural Language Dates", "Plugins", SettingsRoutes.PLUGINS, "Type @ and a day to put that date in a note", "dates", "today", "tomorrow", "insert dates as", "date format", "iso date"),
     entry("Icons", "Plugins", SettingsRoutes.PLUGINS, "An icon of their own for notes, folders and tags", "icon", "emoji", "set icon"),

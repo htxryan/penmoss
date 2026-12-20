@@ -1,12 +1,13 @@
 import { lazy, Suspense } from 'react';
 import { NoteRoute } from '../notes/NoteRoute';
-import { linkHandler, type Route } from '../router';
+import { linkHandler, useLocation, type Route } from '../router';
 import { tagSearch } from '../search/show-tag';
 import { SourceScopeOr } from '../sources/context';
 import { useSourcesRegistry, useSourcesState } from '../sources/hooks';
 import { NoteSourceScope } from '../sources/NoteSourceScope';
 import { TagsPage, type ShowTag } from '../tags/TagsPage';
 import { PropertiesPage } from '../properties/PropertiesPage';
+import { TasksPage } from '../tasks/TasksPage';
 import { TrashView } from '../trash/TrashView';
 import { AppBar } from './AppBar';
 import { CommandButton } from './CommandButton';
@@ -41,12 +42,21 @@ export function ShellPage({
 }) {
   const sourcesRegistry = useSourcesRegistry();
   const sourcesState = useSourcesState();
+  const location = useLocation();
+  const fragment = location.hash ? location.hash.slice(1) : null;
+  const rawTask = params.get('task');
+  const parsedTask = rawTask !== null && /^\d+$/.test(rawTask) ? Number(rawTask) : null;
   const graphNote = route.name === 'graph' ? params.get('note') : null;
   if (route.name === 'note') {
     return (
       <NoteSourceScope key={`${pageKey}:${route.id}`} id={route.id}>
         <TitleBarLead.Provider value={titleNav ? <TitleNav /> : null}>
-          <NoteRoute id={route.id} heading={params.get('heading')} />
+          <NoteRoute
+            id={route.id}
+            heading={params.get('heading')}
+            task={parsedTask}
+            fragment={fragment}
+          />
         </TitleBarLead.Provider>
       </NoteSourceScope>
     );
@@ -100,6 +110,14 @@ export function ShellPage({
       <>
         <AppBar title="Properties" />
         <PropertiesPage />
+      </>
+    );
+  }
+  if (route.name === 'tasks') {
+    return (
+      <>
+        <AppBar title="Tasks" />
+        <TasksPage />
       </>
     );
   }

@@ -120,6 +120,7 @@ class HomeActions(
     val onTags: () -> Unit = {},
     /** Opens Properties (PEN-377), from Home's row of shortcuts. */
     val onProperties: () -> Unit = {},
+    val onTasks: () -> Unit = {},
     /** Makes a folder at the top level (T40 P4, NT2), from the overflow menu. */
     val onNewFolder: () -> Unit = {},
     /** Makes a base at the top level, over every note (PEN-27), from the overflow menu. */

@@ -63,6 +63,7 @@ internal fun runSearchAction(id: String, to: ActionTargets): Boolean {
         "app.tags" -> to.open(app.penmoss.ui.keys.CommandRoutes.TAGS)
         // Every property, as the Mac's Properties page (PEN-377).
         "app.properties" -> to.open(app.penmoss.ui.keys.CommandRoutes.PROPERTIES)
+        "app.tasks" -> to.open(app.penmoss.ui.keys.CommandRoutes.TASKS)
         "note.new" -> to.newNote()
         "app.capture" -> to.capture()
         "app.trash" -> to.open(TrashRoutes.TRASH)

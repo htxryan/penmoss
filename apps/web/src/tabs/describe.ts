@@ -13,7 +13,8 @@ import { displayTitle } from '@penmoss/core/titles';
 import { featureOnIn } from '../plugins/features';
 import { plugins } from '../plugins/service';
 
-type PageKind = 'note' | 'home' | 'graph' | 'trash' | 'tags' | 'properties' | 'settings' | 'other';
+type PageKind =
+  'note' | 'home' | 'graph' | 'trash' | 'tags' | 'properties' | 'tasks' | 'settings' | 'other';
 
 export interface TabFace {
   readonly id: string;
@@ -40,6 +41,7 @@ const PAGE_TITLES: Readonly<Record<Exclude<PageKind, 'note'>, string>> = {
   trash: 'Trash',
   tags: 'Tags',
   properties: 'Properties',
+  tasks: 'Tasks',
   settings: 'Settings',
   other: 'Not Found',
 };
@@ -60,6 +62,8 @@ function kindOf(path: string): PageKind {
       return 'tags';
     case 'properties':
       return 'properties';
+    case 'tasks':
+      return 'tasks';
     case 'settings':
       return 'settings';
     default:

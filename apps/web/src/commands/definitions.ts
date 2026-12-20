@@ -174,11 +174,14 @@ const APP_COMMANDS: readonly CommandDefinition[] = [
   global('app.tags', 'Tags', 'Navigation'),
   // PEN-377: every property, with its type, notes and options. No default keys.
   global('app.properties', 'Properties', 'Navigation'),
+  global('app.tasks', 'Tasks', 'Navigation'),
   // T45 (A710): the open note in a window of its own (a popup on the web). ⌘⌥O (Alt+O elsewhere,
   // A90): free in the app, the browsers and macOS.
   global('note.openInNewWindow', 'Open in New Window', 'Note', [
     applePlatformOr('Mod+Alt+O', 'Alt+O'),
   ]),
+  // PEN-354: open the current note, base or page in the notebook's configured Relay browser app.
+  global('note.openInBrowser', 'Open in Browser', 'Note'),
   // T51 (A946): the open note in Quick Access (the menu bar icon, the sidebar, Android's Home),
   // or out of it. No default keys.
   global('note.pinQuickAccess', 'Pin or Unpin from Quick Access', 'Note'),

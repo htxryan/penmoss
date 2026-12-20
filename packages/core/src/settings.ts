@@ -11,6 +11,7 @@
  * each is kept is `@penmoss/model`'s (`NOTEBOOK_MAP`, `DEVICE_MAP`, `mergedSettings`).
  */
 import { AI_DESCRIPTION_NOTEBOOK_SETTING, AI_PROVIDER_SETTING } from './ai-description';
+import { normalizeRelayUrl } from './penmoss-links';
 import { DISPLAY_SETTING_KEYS, PHONE_SHORTCUT_SETTING_KEYS } from './display';
 import { FONT_SETTING_KEYS } from './fonts';
 import { ICON_SETTING_PREFIX } from './item-icons';
@@ -51,6 +52,9 @@ export const noteBarSetting = (button: string): string => `noteBar.${button}`;
 export const DAD_JOKES_SETTING = 'home.dadJokes';
 /** New Base opens the guided steps (PEN-274): `false` for a blank base straight away. */
 export const GUIDED_NEW_BASE_SETTING = 'bases.guided';
+/** A notebook's configured Relay URL origin (`https://app.penmoss.app`, PEN-354). */
+export const RELAY_URL_SETTING = 'relay.url';
+
 /**
  * The graph's Filter, its toggles and its colour groups (PEN-379; Ryan chose "sync per notebook",
  * 17 Dec 2026): the notebook's own, as JSON text, so every Mac and phone shows its graph alike.
@@ -73,14 +77,16 @@ export const PLUGIN_SETTINGS_MAX_CHARS = 4_000;
 /**
  * A git notebook's own settings (A827): the same in every client of the notebook, kept in its
  * notebook map. Its badge (PEN-140, A1504: `badge.color`, `badge.glyph`) is one: it names the
- * notebook on every Mac. So is its AI Descriptions value (PEN-161, `ai.description`), the
- * icons on its notes, folders and tags (PEN-371, `icon.<target>.<id>`), its graph's view
- * (PEN-379, `graph.view`) and its plugins' settings (`plugin.<id>`). Every other key is a device's.
+ * notebook on every Mac. So is its AI Descriptions value (PEN-161, `ai.description`), its
+ * Relay URL (PEN-354, `relay.url`), the icons on its notes, folders and tags (PEN-371,
+ * `icon.<target>.<id>`), its graph's view (PEN-379, `graph.view`) and its plugins' settings
+ * (`plugin.<id>`). Every other key is a device's.
  */
 export function isNotebookSetting(key: string): boolean {
   return (
     key === TIME_ZONE_SETTING ||
     key === AI_DESCRIPTION_NOTEBOOK_SETTING ||
+    key === RELAY_URL_SETTING ||
     key === GRAPH_VIEW_SETTING ||
     key.startsWith('template.') ||
     key.startsWith('badge.') ||
@@ -191,4 +197,9 @@ export function guidedNewBaseOf(settings: Settings): boolean {
 export function fullWidthOf(settings: Settings): boolean | null {
   const value = settings[FULL_WIDTH_SETTING];
   return value === undefined ? null : value === true;
+}
+
+/** The notebook's Relay URL origin (`https://app.penmoss.app`), or null when unset or invalid. */
+export function relayUrlOf(settings: Settings): string | null {
+  return normalizeRelayUrl(settings[RELAY_URL_SETTING]);
 }

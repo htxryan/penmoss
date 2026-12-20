@@ -738,6 +738,37 @@ export class LocalServer {
         const add = args['add'] !== false;
         return done(await this.write(() => this.notebook.tagNotes(ids, tag, add)));
       }
+      // Tasks across notes (PEN-214): list and toggle checklist items and checkbox line symbols.
+      case 'listTasks': {
+        const rawStatus = textOf(args['status']);
+        const status =
+          rawStatus === 'completed' || rawStatus === 'all' ? rawStatus : ('open' as const);
+        const query = typeof args['query'] === 'string' ? args['query'] : undefined;
+        const limit = typeof args['limit'] === 'number' ? args['limit'] : undefined;
+        return done(
+          this.notebook.listTasks({
+            status,
+            ...(query !== undefined ? { query } : {}),
+            ...(limit !== undefined ? { limit } : {}),
+          }),
+        );
+      }
+      case 'toggleTask': {
+        const id = noteIdOf(args);
+        const index = typeof args['index'] === 'number' ? args['index'] : -1;
+        const checked = typeof args['checked'] === 'boolean' ? args['checked'] : undefined;
+        const expectedText =
+          typeof args['expectedText'] === 'string' ? args['expectedText'] : undefined;
+        return done(
+          await this.write(() =>
+            this.notebook.toggleTask(id, {
+              index,
+              ...(checked !== undefined ? { checked } : {}),
+              ...(expectedText !== undefined ? { expectedText } : {}),
+            }),
+          ),
+        );
+      }
       case 'deleteFolder': {
         const id = folderIdOf(args);
         // Move to Trash (PEN-311 item 5): the notes that go to Trash with it.

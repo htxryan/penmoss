@@ -25,7 +25,7 @@ test.use({
       {
         title: 'Audit Note',
         markdown:
-          '# A Heading\n\nA paragraph with **bold** and a [[Second Note]] link.\n\n- One\n- Two\n',
+          '# A Heading\n\nA paragraph with **bold** and a [[Second Note]] link.\n\n- [ ] Review release\n- One\n- Two\n',
         folder: 'Projects',
       },
       // Enough tags that the Tags page's list has to scroll at both sizes.
@@ -56,6 +56,7 @@ for (const [size, viewport] of Object.entries(SIZES)) {
           '/',
           `/notes/${noteIds[0]}`,
           '/tags',
+          '/tasks',
           '/trash',
           '/graph',
           `/settings/git-notebooks/${info.notebookId}`,

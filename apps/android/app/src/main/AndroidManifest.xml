@@ -51,6 +51,23 @@
                     android:host="note"
                     android:scheme="penmoss" />
             </intent-filter>
+            <!--
+                Android App Links (PEN-353): verified via /.well-known/assetlinks.json on
+                app.penmoss.app and mcp.penmoss.app for /app/notes/<id>.
+            -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="app.penmoss.app"
+                    android:pathPrefix="/app/notes/"
+                    android:scheme="https" />
+                <data
+                    android:host="mcp.penmoss.app"
+                    android:pathPrefix="/app/notes/"
+                    android:scheme="https" />
+            </intent-filter>
         </activity>
 
         <!--

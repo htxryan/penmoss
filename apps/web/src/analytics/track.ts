@@ -68,6 +68,7 @@ export function screenKindOf(route: Route): string | null {
     case 'trash':
     case 'tags':
     case 'properties':
+    case 'tasks':
       return route.name;
     case 'window':
       return 'note';

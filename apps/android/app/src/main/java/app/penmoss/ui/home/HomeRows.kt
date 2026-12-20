@@ -187,6 +187,7 @@ internal fun HomeShortcutRow(
     onGraph: () -> Unit,
     onCommands: () -> Unit,
     onTags: () -> Unit = {},
+    onTasks: () -> Unit = {},
     onJournal: () -> Unit = {},
     onCapture: () -> Unit = {},
     onProperties: () -> Unit = {},
@@ -205,6 +206,7 @@ internal fun HomeShortcutRow(
         if (shortcuts.tags) TipIconButton(SettingsIcons.Tag, "Tags", onClick = trackedClick("home.shortcut.tags", onTags), modifier = Modifier.testTag("homeTagsShortcut"))
         // Lucide's archive, as the Mac's sidebar draws Properties (PEN-377).
         if (shortcuts.properties) Lucide("archive", "Properties", "homeProperties", trackedClick("home.shortcut.properties", onProperties))
+        if (shortcuts.tasks) TipIconButton(SettingsIcons.Checklist, "Tasks", onClick = trackedClick("home.shortcut.tasks", onTasks), modifier = Modifier.testTag("homeTasksShortcut"))
         if (shortcuts.today) TipIconButton(SettingsIcons.Today, "Today", onClick = trackedClick("home.shortcut.today", onToday), modifier = Modifier.testTag("homeToday"))
         if (shortcuts.thisWeek) TipIconButton(SettingsIcons.Week, "This Week", onClick = trackedClick("home.shortcut.this-week", onThisWeek), modifier = Modifier.testTag("homeThisWeek"))
         if (shortcuts.journal) Lucide("book-open", "Journal", "homeJournal", trackedClick("home.shortcut.journal", onJournal))

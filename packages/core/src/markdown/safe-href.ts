@@ -10,8 +10,14 @@
  * Looser than the paste sanitiser's `safeHref` (packages/editor), which also
  * drops relative addresses: a note's own markdown may link a sibling file.
  */
-/** The schemes a link in a note may have: the web, email and phone (relative links have none). */
-export const SAFE_LINK_SCHEMES: ReadonlySet<string> = new Set(['http', 'https', 'mailto', 'tel']);
+/** The schemes a link in a note may have: the web, email, phone and Penmoss deep links (relative links have none). */
+export const SAFE_LINK_SCHEMES: ReadonlySet<string> = new Set([
+  'http',
+  'https',
+  'mailto',
+  'tel',
+  'penmoss',
+]);
 
 export function isSafeHref(href: string): boolean {
   // Browsers skip ASCII whitespace and control characters in a scheme (`java\tscript:`).

@@ -105,6 +105,12 @@ object SettingsIcons {
     /** Home's Tags shortcut (A1438; PEN-146): the web's `tag`. */
     val Tag = icon("Tags", "M3.5 11.6V4.5a1 1 0 0 1 1-1h7.1l8.9 8.9a1.4 1.4 0 0 1 0 2l-6.1 6.1a1.4 1.4 0 0 1-2 0z" + circle(8f, 8f, 1.4f))
 
+    /** Home's Tasks shortcut (PEN-214): the web's `checklist`. */
+    val Checklist = icon(
+        "Tasks",
+        rect(3.5f, 4.5f, 6f, 6f, 1.5f) + "M4.9 7.6l1.3 1.3 2.1-2.4M13 7.5h7.5M13 16.5h7.5" + rect(3.5f, 13.5f, 6f, 6f, 1.5f),
+    )
+
     /** Settings → Storage (PEN-146): a drive, the web's `hard-drive`. */
     val Storage = icon("Storage", rect(3.5f, 13f, 17f, 6.5f, 1.5f) + "M3.5 14.5 6.5 5.5h11l3 9M7.5 16.3h.01M10.5 16.3h.01")
 

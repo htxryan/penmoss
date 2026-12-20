@@ -84,7 +84,10 @@ export function sidebar(draw: Draw, navInTitleBar: boolean): string {
             {
               class: 'sb-shortcut',
               'aria-current':
-                shortcut.command === 'app.tags' && frame.screen === 'tags' ? 'page' : undefined,
+                (shortcut.command === 'app.tags' && frame.screen === 'tags') ||
+                (shortcut.command === 'app.tasks' && frame.screen === 'tasks')
+                  ? 'page'
+                  : undefined,
             },
             18,
           ),

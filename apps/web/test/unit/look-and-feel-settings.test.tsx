@@ -97,6 +97,7 @@ describe('Settings → Sidebar (PEN-146)', () => {
       'search',
       'tags',
       'properties',
+      'tasks',
       'today',
       'this-week',
       'graph',

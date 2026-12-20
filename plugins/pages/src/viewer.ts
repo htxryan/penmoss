@@ -32,6 +32,7 @@ const pickButton = document.getElementById('pick') as HTMLButtonElement;
 
 let shown: HTMLIFrameElement | null = null;
 let scroll: { x: number; y: number } | null = null;
+let pendingFragment: string | null = null;
 let desktop = false;
 let problems: Problem[] = [];
 /** The sites the page shown may reach (PEN-297 T7); none: sealed. */
@@ -108,7 +109,12 @@ async function show(): Promise<void> {
   let url: string;
   try {
     let network: readonly string[] | undefined;
-    ({ url, network } = (await penmoss.call('frames.page', scroll ? { scroll } : {})) as {
+    const fragment = pendingFragment;
+    pendingFragment = null;
+    ({ url, network } = (await penmoss.call('frames.page', {
+      ...(scroll && !fragment ? { scroll } : {}),
+      ...(fragment ? { fragment } : {}),
+    })) as {
       url: string;
       network?: readonly string[];
     });
@@ -159,6 +165,12 @@ penmoss.on('page.problem', (data) => {
 penmoss.on('page.reload', () => reloadSoon());
 penmoss.on('page.scroll', (data) => {
   scroll = data as { x: number; y: number };
+});
+penmoss.on('item.fragment', (data) => {
+  const fragment = (data as { fragment?: unknown } | null)?.fragment;
+  if (typeof fragment !== 'string' || !fragment) return;
+  if (shown) void penmoss.call('frames.fragment', { fragment });
+  else pendingFragment = fragment;
 });
 new ResizeObserver(fit).observe(stage);
 

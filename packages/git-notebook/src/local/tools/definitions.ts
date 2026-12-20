@@ -1373,6 +1373,69 @@ export function toolDefinitions(meaning = false): readonly ToolDefinition[] {
       write: true,
       annotations: { ...WRITE, idempotentHint: true, title: 'Tag a note' },
     },
+    {
+      name: 'list_tasks',
+      title: 'List tasks',
+      description:
+        'List checklist items (- [ ] / - [x]) and checkbox line symbols (☐ / ☑) across notes. ' +
+        'Defaults to open tasks only; pass status "completed" or "all" to see checked items. ' +
+        'Each item returns its note id, title, 0-based index (for toggle_task), text and heading.',
+      several:
+        'List checklist items (- [ ] / - [x]) and checkbox line symbols (☐ / ☑) across every notebook (or one named notebook). ' +
+        'Defaults to open tasks only; pass status "completed" or "all" to see checked items. ' +
+        'Each item names its notebook, note id, title, 0-based index (for toggle_task), text and heading.',
+      inputSchema: object({
+        folderId: INTO_FOLDER('whose tasks to list (including subfolders)'),
+        status: {
+          type: 'string',
+          enum: ['open', 'completed', 'all'],
+          description: 'open (default), completed, or all.',
+        },
+        query: {
+          type: 'string',
+          maxLength: 200,
+          description:
+            'Optional substring filter matched against task text, heading and note title.',
+        },
+        limit: {
+          type: 'integer',
+          minimum: 1,
+          maximum: 500,
+          description: 'Maximum tasks to return (default 200).',
+        },
+      }),
+      write: false,
+      annotations: { ...READ, title: 'List tasks' },
+    },
+    {
+      name: 'toggle_task',
+      title: 'Toggle a task',
+      description:
+        'Check, uncheck or flip one checklist item or checkbox line symbol in a note in place, without rewriting the rest of the note. ' +
+        'Pass index from list_tasks (and optionally expectedText to guard against index shifts).',
+      inputSchema: object(
+        {
+          id: ID,
+          index: {
+            type: 'integer',
+            minimum: 0,
+            description: '0-based task index within the note, from list_tasks.',
+          },
+          checked: {
+            type: 'boolean',
+            description: 'Set true to complete or false to reopen; omit to flip.',
+          },
+          expectedText: {
+            type: 'string',
+            maxLength: 500,
+            description: 'Optional task text guard; recovers if another task was inserted above.',
+          },
+        },
+        ['id', 'index'],
+      ),
+      write: true,
+      annotations: { ...WRITE, idempotentHint: true, title: 'Toggle a task' },
+    },
   ]);
 }
 

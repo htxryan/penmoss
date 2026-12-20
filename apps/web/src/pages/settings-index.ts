@@ -146,6 +146,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   // Sidebar.
   shortcuts('Search', { help: 'Always shown' }),
   shortcuts('Tags'),
+  shortcuts('Tasks'),
   shortcuts('Today', { aliases: ['daily note', 'journal'] }),
   shortcuts('This Week', { aliases: ['weekly note'] }),
   shortcuts('Graph'),
@@ -283,6 +284,9 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     ],
   }),
   // Plugins (PEN-296): Pages' row, in every notebook.
+  at('git-notebooks')('Relay URL', {
+    aliases: ['relay', 'open in browser', 'browser', 'app.penmoss.app', 'mcp.penmoss.app'],
+  }),
   at('plugins')('Pages', {
     help: 'Small web apps in your notebook, made with your agents',
     aliases: ['plugins', 'plug-ins', 'extensions', 'web app', 'artifact', 'page', 'turn off'],

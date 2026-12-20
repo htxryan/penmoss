@@ -25,8 +25,8 @@ const note: OperatorTarget = {
   ].join('\n'),
   headings: 'Seeds\nBeds',
   tasks: [
-    { text: 'Order tomato seeds from Sam', done: false },
-    { text: 'Dig the Raised beds in March', done: true },
+    { text: 'Order tomato seeds from Sam', checked: false },
+    { text: 'Dig the Raised beds in March', checked: true },
   ],
 };
 
@@ -151,7 +151,7 @@ describe('matchesOperators', () => {
     expect(passes('task-todo:dig')).toBe(false);
     expect(passes('task-done:dig')).toBe(true);
     expect(passes('task-todo:')).toBe(true);
-    expect(passes('task-todo:', { ...note, tasks: [{ text: 'x', done: true }] })).toBe(false);
+    expect(passes('task-todo:', { ...note, tasks: [{ text: 'x', checked: true }] })).toBe(false);
     expect(passes('task:', { ...note, tasks: [] })).toBe(false);
   });
 

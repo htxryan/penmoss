@@ -7,6 +7,7 @@
 import { findOption, type PropertyOption } from '@penmoss/core/properties';
 import { Icon } from '@penmoss/ui/icons';
 import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { anchoredStyle, useAnchoredPlace } from '../shell/anchored';
 import { useTrackedDialog } from '../analytics/dialog';
 import { PickerField, PickerListbox } from '../shell/picker';
@@ -76,18 +77,95 @@ export function OptionPicker({
   readonly 'data-event': string;
 }) {
   const { open, setOpen, button, panel, close, onPanelKeyDown } = usePopover();
-  // Fixed beside its button, above or below as there is room: inside a base's table, a menu
-  // placed in the cell was clipped by the table's scroller, its field cut off (PEN-311 item 13).
+  const [scrollTick, setScrollTick] = useState(0);
+  // Keep the portaled popover aligned with its button when a table or pane scrolls or resizes.
+  useEffect(() => {
+    if (!open) return;
+    const bump = (event: Event) => {
+      if (panel.current && event.target instanceof Node && panel.current.contains(event.target)) {
+        return;
+      }
+      setScrollTick((value) => value + 1);
+    };
+    window.addEventListener('scroll', bump, true);
+    window.addEventListener('resize', bump);
+    return () => {
+      window.removeEventListener('scroll', bump, true);
+      window.removeEventListener('resize', bump);
+    };
+  }, [open, panel]);
+  // Fixed beside its button, above or below as there is room: portaled to document.body so a
+  // table cell's stacking context or scroller never clips or scrolls it (PEN-311, Feedback 14 Dec).
   const place = useAnchoredPlace(
     panel,
     () => (open ? button.current?.getBoundingClientRect() : null),
-    [open, options.length],
+    [open, options.length, scrollTick],
     { flip: true },
   );
   // A hidden panel can't take focus: the field takes it once the panel is placed.
   useEffect(() => {
-    if (place) panel.current?.querySelector<HTMLInputElement>('.opt-find input')?.focus();
+    if (place) {
+      panel.current
+        ?.querySelector<HTMLInputElement>('.opt-find input')
+        ?.focus({ preventScroll: true });
+    }
   }, [place, panel]);
+  const menu = open ? (
+    <div
+      ref={panel}
+      className="menu opt-menu"
+      role="dialog"
+      aria-label={name}
+      data-testid="option-menu"
+      style={anchoredStyle(place)}
+      onKeyDown={onPanelKeyDown}
+    >
+      <OptionList
+        name={name}
+        options={options}
+        selected={selected}
+        onPick={(value) => {
+          onPick(value);
+          if (!multiple) close(true);
+        }}
+        onCreate={(value) => {
+          onCreate(value);
+          if (!multiple) close(true);
+        }}
+        onClose={() => close(true)}
+      />
+      <div className="menu-sep" role="separator" />
+      <button
+        type="button"
+        className="menu-item"
+        data-ui="item"
+        data-event="note.properties.option-clear"
+        data-testid="option-clear"
+        disabled={selected.length === 0}
+        onClick={() => {
+          onClear();
+          close(true);
+        }}
+      >
+        <Icon name="close" />
+        <span className="menu-label">Clear</span>
+      </button>
+      <button
+        type="button"
+        className="menu-item"
+        data-ui="item"
+        data-event="note.properties.edit-options"
+        data-testid="option-edit"
+        onClick={() => {
+          close(false);
+          onEditOptions();
+        }}
+      >
+        <Icon name="pencil" />
+        <span className="menu-label">Edit Options…</span>
+      </button>
+    </div>
+  ) : null;
   return (
     <div className="menu-anchor opt-anchor">
       <button
@@ -104,62 +182,7 @@ export function OptionPicker({
       >
         {face}
       </button>
-      {open ? (
-        <div
-          ref={panel}
-          className="menu opt-menu"
-          role="dialog"
-          aria-label={name}
-          data-testid="option-menu"
-          style={anchoredStyle(place)}
-          onKeyDown={onPanelKeyDown}
-        >
-          <OptionList
-            name={name}
-            options={options}
-            selected={selected}
-            onPick={(value) => {
-              onPick(value);
-              if (!multiple) close(true);
-            }}
-            onCreate={(value) => {
-              onCreate(value);
-              if (!multiple) close(true);
-            }}
-            onClose={() => close(true)}
-          />
-          <div className="menu-sep" role="separator" />
-          <button
-            type="button"
-            className="menu-item"
-            data-ui="item"
-            data-event="note.properties.option-clear"
-            data-testid="option-clear"
-            disabled={selected.length === 0}
-            onClick={() => {
-              onClear();
-              close(true);
-            }}
-          >
-            <Icon name="close" />
-            <span className="menu-label">Clear</span>
-          </button>
-          <button
-            type="button"
-            className="menu-item"
-            data-ui="item"
-            data-event="note.properties.edit-options"
-            data-testid="option-edit"
-            onClick={() => {
-              close(false);
-              onEditOptions();
-            }}
-          >
-            <Icon name="pencil" />
-            <span className="menu-label">Edit Options…</span>
-          </button>
-        </div>
-      ) : null}
+      {menu ? createPortal(menu, document.body) : null}
     </div>
   );
 }

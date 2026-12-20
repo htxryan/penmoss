@@ -222,6 +222,23 @@ const WORDS: Readonly<Record<string, readonly string[]>> = {
     'Pick a session above in Send To… to send your message.',
   ],
   'What’s New': ['Nothing that people using Penmoss would notice.', 'Earlier Versions'],
+  'Relay & browser': ['Relay URL', 'Open in Browser'],
+  'Bases bulk actions': [
+    'Set Property…',
+    'Set Property on {}',
+    'Add Tag…',
+    'Remove Tag…',
+    'Move to Folder…',
+    'Move to Trash',
+  ],
+  Tasks: [
+    'Tasks',
+    'Filter tasks',
+    'Checklist items and checkbox symbols in your notes show up here.',
+    'No tasks match “{}”.',
+    'Every task here is complete.',
+    'Completed tasks appear here once ticked.',
+  ],
   'Settings search': [
     'Up to nine: a symbol, Checkbox, Bulleted or Numbered List Item',
     'Every notebook’s notes that want a description, now',
