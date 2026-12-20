@@ -148,7 +148,10 @@ async function readBack(mirror: Mirror): Promise<void> {
     mirror.known.delete(path);
     changes.push([path, null]);
   }
-  if (changes.length === 0 || mirror.owner.isDestroyed()) return;
+  // Closed while reading (a watcher's read can outlast closePageFolder): leave the folder alone.
+  if (changes.length === 0 || mirror.owner.isDestroyed() || mirrors.get(mirror.key) !== mirror) {
+    return;
+  }
   await keepRecord(mirror);
   mirror.owner.send(EVENT.pageFolderChanged, { key: mirror.key, changes });
 }

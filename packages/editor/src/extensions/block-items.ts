@@ -13,6 +13,7 @@ import { IMAGE_TYPES, insertImageFiles, type ImageServices } from './image';
 import { blockTypesOf, drawingServicesOf, insertDrawing, type BlockType } from './drawing';
 import { canHaveSymbols, openSymbolPicker } from './line-symbols';
 import { editFormulaAt } from './math';
+import { insertFootnote } from './footnotes';
 import { tableFromHeaders } from './table';
 import type { LinkServices } from './wikilink';
 import { capitalise } from '@penmoss/core/words';
@@ -392,6 +393,33 @@ export const BLOCK_ITEMS: readonly BlockItem[] = [
       if (ok && at >= 0) editFormulaAt(context.editor.view, at);
       return ok;
     },
+  },
+  {
+    // PEN-362: the next number here, its definition at the end of the note.
+    id: 'footnote',
+    label: 'Footnote',
+    keywords: ['note', 'reference', 'citation', 'source', '[^'],
+    icon: '¹',
+    hint: '[^',
+    inline: true,
+    insert: (context) => insertFootnote(context.editor, context.range),
+  },
+  {
+    // PEN-366: a block comment where the menu was, or an inline one in a table cell.
+    id: 'hiddenComment',
+    label: 'Hidden Comment',
+    keywords: ['comment', 'private', 'draft', 'todo', 'obsidian', '%%'],
+    icon: '%',
+    hint: '%%',
+    insert: (context) =>
+      start(context)
+        .command(({ tr, state }) => {
+          const block = state.schema.nodes['commentBlock'];
+          if (!block) return false;
+          placeBlock(tr, block.create(), 'inside');
+          return true;
+        })
+        .run(),
   },
   {
     id: 'wikilink',

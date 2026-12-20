@@ -95,6 +95,8 @@ enum class PanelTab(val label: String, val icon: ImageVector, val tag: String) {
     METADATA("Metadata", SettingsIcons.Info, "panelMetadata"),
     // A tab of their own, out of Metadata (PEN-311 item 14).
     BACKLINKS("Backlinks", EditorIcons.Link, "panelBacklinks"),
+    // The note's footnotes in number order (PEN-362).
+    FOOTNOTES("Footnotes", EditorIcons.Footnote, "panelFootnotes"),
     COMMENTS("Comments", SettingsIcons.Comment, "panelComments"),
     HISTORY("History", SettingsIcons.History, "panelHistory"),
     GRAPH("Local Graph", SettingsIcons.Graph, "panelGraph"),

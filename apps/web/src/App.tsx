@@ -7,6 +7,7 @@ import { parseRoute, useLocation, type RouteLocation } from './router';
 import { HistoryCommands } from './shell/HistoryNav';
 import { HomepageCommands, OnLaunch } from './shell/OnLaunch';
 import { TooltipLayer } from './shell/Tooltip';
+import { LinkPreviewLayer } from './notes/link-preview/LinkPreviewLayer';
 import { NoteSourceScope, NoteSourceScopeOr } from './sources/NoteSourceScope';
 import { ToastStack } from './toasts/ToastStack';
 import { NoteWindow } from './window/NoteWindow';
@@ -64,6 +65,8 @@ export function App({ location }: { location?: RouteLocation | undefined }) {
       {/* Every toast in this window, at its bottom centre (PEN-63); a note window has its own. */}
       <ToastStack />
       <TooltipLayer />
+      {/* Resting on a link shows its note (PEN-369), in either window. */}
+      <LinkPreviewLayer />
     </CommandsProvider>
   );
 }

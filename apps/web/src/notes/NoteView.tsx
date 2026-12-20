@@ -648,6 +648,7 @@ export function NoteView({
   useCommand('note.togglePanel', () => flipPanelRef.current());
   useCommand('note.backlinks', () => togglePanelRef.current('info'));
   useCommand('note.backlinksPanel', () => togglePanelRef.current('backlinks'));
+  useCommand('note.footnotesPanel', () => togglePanelRef.current('footnotes'));
   useCommand('note.comments', () => togglePanelRef.current('comments'));
   useCommand('note.history', () => togglePanelRef.current('history'));
   useCommand('note.localGraph', () => togglePanelRef.current('graph'));
@@ -998,6 +999,7 @@ export function NoteView({
           onToggleTab={togglePanel}
           onClose={() => setPanelMode('closed')}
           replica={replica}
+          editor={editor}
           folder={trail}
           stats={stats}
           addingTag={tagsPinned ? panelAddingTag : addingTag}

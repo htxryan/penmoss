@@ -433,6 +433,16 @@ export type ToEditor =
       readonly heading: string;
     }
   /**
+   * Go to a footnote from the Footnotes tab (PEN-362): `index` is its place in `noteInfo`'s
+   * footnotes; the caret goes to its definition, or its reference when it has none.
+   */
+  | {
+      readonly v: 1;
+      readonly type: 'showFootnote';
+      readonly noteId: string;
+      readonly index: number;
+    }
+  /**
    * The bar's symbol sheet (T44, A747): toggle symbol `index` (its slot, 0–8) on every line in
    * the selection, as `editor.symbol1`–`9` do on the web (A740), as one undo step.
    */

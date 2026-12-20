@@ -68,6 +68,7 @@ export const COMMAND_NAMES: readonly string[] = [
   'note.togglePanel',
   'note.backlinks',
   'note.backlinksPanel',
+  'note.footnotesPanel',
   'note.comments',
   'note.addNoteComment',
   'note.localGraph',
@@ -235,6 +236,11 @@ export const COMMAND_NAMES: readonly string[] = [
   'editor.insert.image',
   'editor.insert.file',
   'editor.insert.symbol',
+  // PEN-362, PEN-366: footnotes and hidden comments.
+  'editor.insert.footnote',
+  'editor.insert.hiddenComment',
+  'editor.hiddenComment',
+  'editor.footnote',
   // PEN-137: Settings → Privacy.
   'app.privacy',
   // Add Heading to Quick Access (PEN-370).
@@ -326,6 +332,8 @@ export const SCREEN_NAMES: readonly string[] = [
 /** Dialogs and overlays. */
 export const DIALOG_NAMES: readonly string[] = [
   'palette',
+  // PEN-369: a link's hover preview.
+  'linkPreview',
   'quickOpen',
   'search',
   'recent',
@@ -1134,6 +1142,7 @@ export const CLICK_NAMES: readonly string[] = [
   'editor.find.replace-all-cancel',
   'editor.find.replace-all-confirm',
   'editor.format.attach',
+  'editor.format.hidden-comment',
   'editor.format.block',
   'editor.format.indent',
   'editor.format.insert',
@@ -1211,6 +1220,8 @@ export const CLICK_NAMES: readonly string[] = [
   'note-list.select',
   'note.backlinks.linked',
   'note.backlinks.unlinked',
+  'note.footnotes.open',
+  'link.preview.open',
   'note.breadcrumb',
   'note.breadcrumb.level',
   'note.copy-notice.dismiss',
@@ -1672,6 +1683,12 @@ export const CLICK_NAMES: readonly string[] = [
   'editor.math.edit',
   'editor.math.use-mine',
   'editor.math.keep-theirs',
+  // PEN-362, PEN-366: a footnote followed, its way back, inline ones and comments edited.
+  'editor.footnote.open',
+  'editor.footnote.back',
+  'editor.footnote.edit',
+  'editor.footnote-menu.pick',
+  'editor.hidden-comment.edit',
   'editor.mermaid.edit',
   'editor.mermaid.toggle',
   'editor.drawing.edit',

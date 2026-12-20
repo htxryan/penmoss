@@ -145,6 +145,8 @@ fun FormatBar(
                     BarIcon(button.label, button.icon, active = button.command in state.active, event = "editor.format.mark") { onCommand(button.command) }
                 }
                 BarIcon("Link", EditorIcons.Link, active = FormatCommand.LINK in state.active, event = "editor.format.link", onClick = onLink)
+                // PEN-366 (Ryan, 18 Dec 2026): wraps the selection in %%, or unwraps the comment at the caret.
+                BarIcon("Hidden Comment", EditorIcons.HiddenComment, event = "editor.format.hidden-comment") { onCommand(FormatCommand.HIDDEN_COMMENT) }
                 StyleButton(state, onCommand)
                 if (onBlock != null) BlockMenuButton(state, onBlock, onTurnInto, onPluginAction)
                 for (button in LISTS) {

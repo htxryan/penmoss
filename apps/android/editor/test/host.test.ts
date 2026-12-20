@@ -119,6 +119,7 @@ describe('EditorHost', () => {
         ai: 'inherit',
         descriptionAsks: false,
         properties: [],
+        footnotes: [],
       },
       // And its comment threads (T48), none here.
       { v: 1, type: 'comments', noteId: NOTE, open: 0, active: null, threads: [] },

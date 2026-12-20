@@ -41,3 +41,5 @@ export const GRAPH = mac ? 'Meta+Alt+KeyG' : 'Control+Shift+KeyG';
 /** PEN-361: Fold and Unfold the heading or item around the caret. */
 export const FOLD = mac ? 'Meta+Alt+BracketLeft' : 'Control+Shift+BracketLeft';
 export const UNFOLD = mac ? 'Meta+Alt+BracketRight' : 'Control+Shift+BracketRight';
+/** PEN-366: Toggle Hidden Comment, ⌘⌥/ on a Mac (⌘⇧/ is Help), Ctrl+Shift+/ elsewhere. */
+export const HIDDEN_COMMENT = mac ? 'Meta+Alt+Slash' : 'Control+Shift+Slash';

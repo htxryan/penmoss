@@ -113,7 +113,7 @@ class FormatBarTest {
     @Test
     fun eachButtonRunsItsCommand() {
         bar(FormatState(canUndo = true, canRedo = true, canIndent = true, canOutdent = true))
-        for (label in listOf("Bold", "Italic", "Inline Code", "Bulleted List", "Numbered List", "Checklist", "Outdent", "Indent", "Undo", "Redo")) {
+        for (label in listOf("Bold", "Italic", "Inline Code", "Hidden Comment", "Bulleted List", "Numbered List", "Checklist", "Outdent", "Indent", "Undo", "Redo")) {
             compose.onNodeWithContentDescription(label).performScrollTo().performClick()
         }
         assertEquals(
@@ -121,6 +121,7 @@ class FormatBarTest {
                 FormatCommand.BOLD,
                 FormatCommand.ITALIC,
                 FormatCommand.CODE,
+                FormatCommand.HIDDEN_COMMENT,
                 FormatCommand.BULLET_LIST,
                 FormatCommand.ORDERED_LIST,
                 FormatCommand.TASK_LIST,

@@ -19,6 +19,9 @@ const TEXT_CHARS = [
 const TITLE_CHARS = [...'abcdefghijklmnopqrstuvwxyz ABCDEFGHIJ0123456789-—éñ中\\[]|#'];
 /** Includes `|` and `\\`: a pipe in a table cell's formula must be escaped (`\\|`). */
 const LATEX_CHARS = [...'abcxyz0123456789^_{}+-=|\\'];
+/** Comment and inline footnote text: punctuation, but no `%`, brackets or line breaks. */
+const NOTE_CHARS = [...'abc xyz012*_#&=~`<>!|$-+.:(){}"/éñ中'];
+const FOOTNOTE_LABELS = ['1', '2', 'note'] as const;
 const CODE_CHARS = [...'abc xyz012{}()<>[]*_`~#$=|\\;:.\n\n'];
 
 const text = (chars: string[], maxLength: number) =>
@@ -77,6 +80,12 @@ const atoms: fc.Arbitrary<PMNode>[] = [
   trimmedTitle.map((name) =>
     schema.node('attachment', { href: '../attachments/f00d.pdf', name: `${name}.pdf` }),
   ),
+  // PEN-362, PEN-366: every document defines these labels (`documentArbitrary`).
+  fc.constantFrom(...FOOTNOTE_LABELS).map((label) => schema.node('footnoteReference', { label })),
+  text(NOTE_CHARS, 12)
+    .filter((value) => value.trim().length > 0)
+    .map((markdown) => schema.node('inlineFootnote', { markdown })),
+  text(NOTE_CHARS, 12).map((value) => schema.node('hiddenComment', { text: value })),
 ];
 
 function inlineContent(options: { breaks: boolean }): fc.Arbitrary<PMNode[]> {
@@ -209,6 +218,9 @@ const { block } = fc.letrec<{ block: PMNode; list: PMNode }>((tie) => ({
         ),
       ),
     tie('list'),
+    text(CODE_CHARS, 30).map((value) =>
+      schema.node('commentBlock', null, value ? [schema.text(value)] : []),
+    ),
   ),
   list: fc
     .record({
@@ -237,9 +249,14 @@ const { block } = fc.letrec<{ block: PMNode; list: PMNode }>((tie) => ({
     }),
 }));
 
+/** The footnotes every document defines, last, so its references read as references. */
+const definitions = paragraph.map((first) =>
+  FOOTNOTE_LABELS.map((label) => schema.node('footnoteDefinition', { label }, [first])),
+);
+
 export const documentArbitrary: fc.Arbitrary<PMNode> = fc
-  .array(block, { minLength: 1, maxLength: 6 })
-  .map((blocks) => schema.node('doc', null, blocks));
+  .record({ blocks: fc.array(block, { minLength: 1, maxLength: 6 }), definitions })
+  .map(({ blocks, definitions }) => schema.node('doc', null, [...blocks, ...definitions]));
 
 /**
  * Every piece of user-visible content in document order: text (hard breaks as
@@ -257,6 +274,11 @@ export function contentOf(doc: PMNode): string[] {
       const { target, heading, alias } = node.attrs;
       out.push(`${node.type.name}:${target}#${heading}|${alias}`);
     } else if (node.type.name === 'attachment') out.push(`file:${node.attrs['name']}`);
+    else if (node.type.name === 'footnoteReference') out.push(`fn:${node.attrs['label']}`);
+    // `%%…%%` and `^[…]` typed as text read back as these, as Obsidian reads them: compared as text.
+    else if (node.type.name === 'inlineFootnote') out.push(`^[${node.attrs['markdown']}]`);
+    else if (node.type.name === 'hiddenComment') out.push(`%%${node.attrs['text']}%%`);
+    else if (node.type.name === 'footnoteDefinition') out.push(`fn:${node.attrs['label']}:`);
     return true;
   });
   // Adjacent text pieces may be split or merged differently by marks; compare the joined text.
@@ -269,5 +291,5 @@ export function contentOf(doc: PMNode): string[] {
 }
 
 function isAtom(piece: string): boolean {
-  return /^(img|math|wikilink|embed|file):/.test(piece);
+  return /^(img|math|wikilink|embed|file|fn):/.test(piece);
 }

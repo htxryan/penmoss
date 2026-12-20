@@ -15,8 +15,9 @@ import { serializeFrontmatter, type Frontmatter } from '../frontmatter';
 import { interruptsParagraph } from './callout-syntax';
 import { toTableCell } from './table-pipes';
 import { toMarkdownOptions } from './config';
-import { ESCAPE_OPEN_AUTOLINK } from './text-escaping';
+import { ESCAPE_CARET, ESCAPE_OPEN_AUTOLINK, ESCAPE_PERCENT } from './text-escaping';
 import { unresolvedLinks, type CodecContext, type LinkResolver } from './context';
+import { FOOTNOTE_LABEL, definedFootnoteKeys, footnoteKey } from '../footnotes';
 import type { Callout } from './mdast-types';
 
 export interface NoteContent {
@@ -34,7 +35,11 @@ const ATTENTION_MARKS = new Set(['bold', 'italic', 'strike', 'highlight']);
  * The output ends with exactly one newline, or is empty for an empty note.
  */
 export function serializeMarkdown(note: NoteContent, context: CodecContext = {}): string {
-  const converter = new DocToMdast(context.links ?? unresolvedLinks, context.assetUrl ?? same);
+  const converter = new DocToMdast(
+    context.links ?? unresolvedLinks,
+    context.assetUrl ?? same,
+    context.footnotes === 'all' ? null : definedFootnoteKeys(note.doc),
+  );
   const root: Root = { type: 'root', children: converter.blocks(note.doc) };
   let body = root.children.length > 0 ? toMarkdown(root, toMarkdownOptions) : '';
   body = body.replace(/\n*$/, body ? '\n' : '');
@@ -53,6 +58,8 @@ class DocToMdast {
   constructor(
     private readonly links: LinkResolver,
     private readonly url: (url: string) => string,
+    /** Footnote labels the note defines; null writes every reference as one. */
+    private readonly footnotes: ReadonlySet<string> | null,
   ) {}
 
   blocks(parent: PMNode): BlockContent[] {
@@ -66,7 +73,8 @@ class DocToMdast {
       case 'paragraph': {
         // A paragraph of nothing but spaces is empty once trimmed: an empty mdast paragraph
         // would write a task item's `[ ]` on a line of its own (A157's property test).
-        const children = node.childCount === 0 ? [] : guardDefinitionLabel(this.inlines(node));
+        const children =
+          node.childCount === 0 ? [] : guardFootnoteLabel(guardDefinitionLabel(this.inlines(node)));
         return children.length === 0 ? [] : [{ type: 'paragraph', children }];
       }
       case 'heading':
@@ -115,6 +123,20 @@ class DocToMdast {
         ];
       case 'rawMarkdown':
         return node.textContent ? [{ type: 'html', value: node.textContent }] : [];
+      case 'footnoteDefinition': {
+        const label = node.attrs['label'] as string;
+        const children = this.blocks(node);
+        // A label markdown cannot read keeps its text, as a paragraph.
+        if (!FOOTNOTE_LABEL.test(label)) {
+          return [
+            { type: 'paragraph', children: [{ type: 'text', value: `[^${label}]:` }] },
+            ...children,
+          ];
+        }
+        return [{ type: 'footnoteDefinition', identifier: footnoteKey(label), label, children }];
+      }
+      case 'commentBlock':
+        return [{ type: 'commentBlock', value: node.textContent, closed: true }];
       default:
         throw new Error(`No markdown form for block node ${node.type.name}`);
     }
@@ -184,6 +206,21 @@ class DocToMdast {
    * active are kept open across nodes, so `**a *b***` stays one strong span.
    */
   private inlines(parent: PMNode, where: 'heading' | 'cell' | null = null): PhrasingContent[] {
+    if (parent.childCount === 1) {
+      const only = parent.firstChild!;
+      if (only.isText && only.marks.length === 0) {
+        const raw = only.text ?? '';
+        const len = raw.length;
+        if (len > 0) {
+          const first = raw.charCodeAt(0);
+          const last = raw.charCodeAt(len - 1);
+          if (first > 32 && first < 127 && last > 32 && last < 127) {
+            const value = where !== null && raw.includes('\n') ? raw.replace(/\n/g, ' ') : raw;
+            return [{ type: 'text', value }];
+          }
+        }
+      }
+    }
     const root: PhrasingContent[] = [];
     const stack: { mark: Mark; node: Parent & { children: PhrasingContent[] } }[] = [];
     const current = () => stack[stack.length - 1]?.node.children ?? root;
@@ -216,7 +253,7 @@ class DocToMdast {
         }
       }
     }
-    return flagOpenAutolinks(root);
+    return flagOpenAutolinks(guardSpanEdges(root));
   }
 
   private leaf(
@@ -267,6 +304,21 @@ class DocToMdast {
         ];
       case 'rawInline':
         return [{ type: 'html', value: node.attrs['markdown'] as string }];
+      case 'footnoteReference': {
+        const label = node.attrs['label'] as string;
+        const known = this.footnotes === null || this.footnotes.has(footnoteKey(label));
+        // Markdown reads a reference with no definition as text, so it is written as text.
+        if (!known || !FOOTNOTE_LABEL.test(label)) return [{ type: 'text', value: `[^${label}]` }];
+        return [{ type: 'footnoteReference', identifier: footnoteKey(label), label }];
+      }
+      case 'inlineFootnote': {
+        const value = node.attrs['markdown'] as string;
+        return value.trim() ? [{ type: 'inlineFootnote', value }] : [];
+      }
+      case 'hiddenComment': {
+        const value = node.attrs['text'] as string;
+        return value ? [{ type: 'hiddenComment', value }] : [];
+      }
       default:
         throw new Error(`No markdown form for inline node ${node.type.name}`);
     }
@@ -317,7 +369,7 @@ function splitEdgeWhitespace(parent: PMNode): Piece[] {
   while (children[0]?.type.name === 'hardBreak') children.shift();
   while (children[children.length - 1]?.type.name === 'hardBreak') children.pop();
 
-  // Split text into leading whitespace, content and trailing whitespace.
+  // Split text into leading whitespace, content and trailing whitespace without regex backtracking.
   const pieces: (Piece & { space: boolean })[] = [];
   for (const node of children) {
     const text = node.text ?? '';
@@ -325,14 +377,36 @@ function splitEdgeWhitespace(parent: PMNode): Piece[] {
       pieces.push({ node, marks: node.marks, space: false });
       continue;
     }
-    const [, lead = '', middle = '', trail = ''] = /^(\s*)([\s\S]*?)(\s*)$/.exec(text) ?? [];
-    for (const [part, space] of [
-      [lead, true],
-      [middle, false],
-      [trail, true],
-    ] as const) {
-      if (part)
-        pieces.push({ node: node.type.schema.text(part, node.marks), marks: node.marks, space });
+    let start = 0;
+    while (start < text.length && /\s/.test(text[start]!)) start++;
+    if (start === text.length) {
+      pieces.push({ node, marks: node.marks, space: true });
+      continue;
+    }
+    let end = text.length;
+    while (end > start && /\s/.test(text[end - 1]!)) end--;
+    if (start === 0 && end === text.length) {
+      pieces.push({ node, marks: node.marks, space: false });
+      continue;
+    }
+    if (start > 0) {
+      pieces.push({
+        node: node.type.schema.text(text.slice(0, start), node.marks),
+        marks: node.marks,
+        space: true,
+      });
+    }
+    pieces.push({
+      node: node.type.schema.text(text.slice(start, end), node.marks),
+      marks: node.marks,
+      space: false,
+    });
+    if (end < text.length) {
+      pieces.push({
+        node: node.type.schema.text(text.slice(end), node.marks),
+        marks: node.marks,
+        space: true,
+      });
     }
   }
 
@@ -482,6 +556,94 @@ function guardDefinitionLabel(children: PhrasingContent[]): PhrasingContent[] {
   };
   walk(first.children);
   return children;
+}
+
+/** Nodes whose markdown starts with `[`: a `^` right before one would open an inline footnote. */
+const OPENS_WITH_BRACKET = new Set(['link', 'linkReference', 'wikiLink', 'footnoteReference']);
+
+/**
+ * Text is left as written, so `%%…%%` and `^[…]` typed as text read as Obsidian reads them
+ * (PEN-362, PEN-366), and older notes keep their bytes. Beside real comments, though, a `%%` in
+ * text would pair with a comment's own marker: in a block that holds a comment, every `%%` in its
+ * text is written `\%%`. A `^` right before a link would open an inline footnote: it is escaped.
+ */
+function guardSpanEdges(children: PhrasingContent[]): PhrasingContent[] {
+  if (holdsComment(children)) flagPercent(children);
+  escapeCaretBeforeLinks(children);
+  return children;
+}
+
+function holdsComment(children: readonly PhrasingContent[]): boolean {
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i]!;
+    if (child.type === 'hiddenComment') return true;
+    if ('children' in child && holdsComment(child.children)) return true;
+  }
+  return false;
+}
+
+function flagPercent(children: PhrasingContent[]): void {
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i]!;
+    if (child.type === 'text' && child.value.includes('%')) {
+      child.data = { ...child.data, [ESCAPE_PERCENT]: true };
+    } else if ('children' in child) {
+      flagPercent(child.children);
+    }
+  }
+}
+
+function escapeCaretBeforeLinks(children: PhrasingContent[]): void {
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i]!;
+    if ('children' in child) escapeCaretBeforeLinks(child.children);
+    const next = children[i + 1];
+    if (
+      child.type === 'text' &&
+      next !== undefined &&
+      OPENS_WITH_BRACKET.has(next.type) &&
+      child.value.endsWith('^')
+    ) {
+      child.data = { ...child.data, [ESCAPE_CARET]: true };
+    }
+  }
+}
+
+/**
+ * A footnote reference at the start of a line, then `:`, would be read as that footnote's
+ * definition (PEN-362), which can interrupt a paragraph. So the colon after any reference is
+ * written escaped, which reads back as the same text.
+ */
+function guardFootnoteLabel(children: PhrasingContent[]): PhrasingContent[] {
+  let needsGuard = false;
+  for (let i = 1; i < children.length; i++) {
+    const child = children[i]!;
+    if (
+      child.type === 'text' &&
+      children[i - 1]?.type === 'footnoteReference' &&
+      child.value.startsWith(':')
+    ) {
+      needsGuard = true;
+      break;
+    }
+  }
+  if (!needsGuard) return children;
+  const out: PhrasingContent[] = [];
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i]!;
+    if (
+      i > 0 &&
+      child.type === 'text' &&
+      children[i - 1]?.type === 'footnoteReference' &&
+      child.value.startsWith(':')
+    ) {
+      out.push({ type: 'html', value: '\\:' });
+      if (child.value.length > 1) out.push({ ...child, value: child.value.slice(1) });
+      continue;
+    }
+    out.push(child);
+  }
+  return out;
 }
 
 const QUOTES = new Set(['blockquote', 'callout']);

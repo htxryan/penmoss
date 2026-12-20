@@ -96,7 +96,7 @@ function menuGroups(container: HTMLElement): string[][] {
 }
 
 describe('the note’s panel as vertical tabs (T51, A936; T53 item 9)', () => {
-  it('has five icon tabs down the note’s edge, Metadata first, each named and with a tooltip', () => {
+  it('has six icon tabs down the note’s edge, Metadata first, each named and with a tooltip', () => {
     const { container, $ } = mount();
     const tablist = $('note-rail')!.querySelector('[role="tablist"]')!;
     expect(tablist.getAttribute('aria-orientation')).toBe('vertical');
@@ -104,6 +104,7 @@ describe('the note’s panel as vertical tabs (T51, A936; T53 item 9)', () => {
     expect(tabs.map((tab) => tab.getAttribute('aria-label'))).toEqual([
       'Metadata',
       'Backlinks',
+      'Footnotes',
       'Comments',
       'History',
       'Local Graph',
@@ -155,6 +156,8 @@ describe('the note’s panel as vertical tabs (T51, A936; T53 item 9)', () => {
     key(document.activeElement as HTMLElement, 'ArrowDown');
     expect($('note-tab-backlinks')!.getAttribute('aria-selected')).toBe('true');
     key(document.activeElement as HTMLElement, 'ArrowDown');
+    expect($('note-tab-footnotes')!.getAttribute('aria-selected')).toBe('true');
+    key(document.activeElement as HTMLElement, 'ArrowDown');
     expect($('note-tab-comments')!.getAttribute('aria-selected')).toBe('true');
     expect(document.activeElement).toBe($('note-tab-comments'));
     key(document.activeElement as HTMLElement, 'End');
@@ -172,6 +175,7 @@ describe('the note’s panel as vertical tabs (T51, A936; T53 item 9)', () => {
     click($('note-menu'));
     for (const command of [
       'note.backlinks',
+      'note.footnotesPanel',
       'note.comments',
       'note.addNoteComment',
       'note.history',

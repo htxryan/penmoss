@@ -27,6 +27,8 @@ data class NoteActions(
     val info: () -> Unit = {},
     /** The panel's Backlinks tab (PEN-311 item 14). */
     val backlinks: () -> Unit = {},
+    /** The panel's Footnotes tab (PEN-362). */
+    val footnotes: () -> Unit = {},
     val localGraph: () -> Unit = {},
     /** The Comments sheet (T48). */
     val comments: () -> Unit = {},
@@ -119,6 +121,7 @@ internal fun NoteCommandSet(
     RegisterCommand("note.findPrevious", enabled = { isReady }) { actions.find(false, -1) }
     RegisterCommand("note.backlinks", enabled = { isReady }) { actions.info() }
     RegisterCommand("note.backlinksPanel", enabled = { isReady }) { actions.backlinks() }
+    RegisterCommand("note.footnotesPanel", enabled = { isReady }) { actions.footnotes() }
     RegisterCommand("note.localGraph", enabled = { isReady }) { actions.localGraph() }
     RegisterCommand("note.comments", enabled = { isReady }) { actions.comments() }
     RegisterCommand("note.pinQuickAccess", enabled = { isReady && actions.pinQuickAccess != null }) {

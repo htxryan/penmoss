@@ -141,6 +141,8 @@ Each writer keeps its own log. See [[Penmoss — MCP tools]].
 | Image, attachment  | `![alt\|width](<relative path>/attachments/<sha256>.<ext>)`, written relative to the note's folder          |
 | Drawing            | `[![Drawing](…/attachments/<sha256>.svg)](…/attachments/<sha256>.excalidraw)`: the SVG, linked to its scene |
 | Math, Mermaid      | `$…$`, `$$…$$`, fenced `mermaid`                                                                            |
+| Footnote           | `[^label]`, `[^label]: text`, `^[inline text]`                                                              |
+| Hidden comment     | `%%text%%`, or `%%` lines around a block                                                                    |
 | Daily, weekly path | `Journal/2026/10/2026-10-21.md`, `Journal/2026/Weekly/2026-W43.md` (`packages/core/src/periodic.ts`)        |
 
 ## Packages
