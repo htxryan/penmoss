@@ -25,7 +25,7 @@ import type { Mark, Node as PMNode, Schema } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, TextSelection, type Transaction } from '@tiptap/pm/state';
 import type { EditorView, NodeView } from '@tiptap/pm/view';
 import type { ImageServices } from './image';
-import { ICON_PATHS, lineIcon } from '../icons';
+import { lineIcon, type EditorIconName } from '../icons';
 
 /** A kind of block a plugin adds (its manifest's `blocks`), as the editor needs it. */
 export interface BlockType {
@@ -276,7 +276,12 @@ async function editDrawing(
 const views = new WeakMap<globalThis.Node, DrawingView>();
 
 /** One of a drawing's corner buttons: a line icon, named by its label (and its tooltip). */
-function toolButton(doc: Document, label: string, path: string, kind: string): HTMLButtonElement {
+function toolButton(
+  doc: Document,
+  label: string,
+  icon: EditorIconName,
+  kind: string,
+): HTMLButtonElement {
   const button = doc.createElement('button');
   button.type = 'button';
   button.className = `pm-drawing-tool pm-drawing-${kind}`;
@@ -286,7 +291,7 @@ function toolButton(doc: Document, label: string, path: string, kind: string): H
   // The note keeps focus and its selection: Enter, Backspace and ⌘Z still act on the drawing.
   button.tabIndex = -1;
   button.addEventListener('mousedown', (event) => event.preventDefault());
-  button.append(lineIcon(doc, path, 14));
+  button.append(lineIcon(doc, icon, 14));
   return button;
 }
 
@@ -331,10 +336,10 @@ export class DrawingView implements NodeView {
       // Laid over the picture in the frame's one grid cell, not positioned (A1283).
       const tools = doc.createElement('span');
       tools.className = 'pm-drawing-tools';
-      const edit = toolButton(doc, `Edit ${type.name}`, ICON_PATHS.pencil, 'edit');
+      const edit = toolButton(doc, `Edit ${type.name}`, 'pencil', 'edit');
       edit.dataset['event'] = 'editor.drawing.edit';
       edit.addEventListener('click', () => this.open());
-      const remove = toolButton(doc, `Delete ${type.name}`, ICON_PATHS.trash, 'delete');
+      const remove = toolButton(doc, `Delete ${type.name}`, 'trash', 'delete');
       remove.dataset['event'] = 'editor.drawing.delete';
       remove.addEventListener('click', () => this.remove());
       tools.append(edit, remove);

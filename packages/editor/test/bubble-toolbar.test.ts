@@ -168,9 +168,16 @@ describe('selection toolbar', () => {
     // A key the browser handles itself (End) moves the page's selection before the editor
     // reads it. Focusing the note a frame later (TipTap's focus()) would write the editor's
     // older selection back over it, so nothing may focus it once the field has closed.
-    const focus = vi.spyOn(collab.editor.view, 'focus');
-    await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
-    expect(focus).not.toHaveBeenCalled();
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'],
+    });
+    try {
+      const focus = vi.spyOn(collab.editor.view, 'focus');
+      await vi.advanceTimersByTimeAsync(50);
+      expect(focus).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('explains an address it cannot use, and removes a link when emptied', async () => {
@@ -308,36 +315,45 @@ describe('selection toolbar', () => {
   });
 
   it('asks nothing of a view closed while its update waits', async () => {
-    const collab = openEditor([paragraph('Beds and borders')]);
-    const { view } = collab.editor;
-    view.focus();
-    const start = startOf(view, 'paragraph');
-    select(view, start, start + 4);
-    // Closed inside the toolbar's 120 ms wait, as the last test of a file is torn down.
-    collab.destroy();
-    const asked = vi.spyOn(view, 'hasFocus');
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    expect(asked).not.toHaveBeenCalled();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const collab = openEditor([paragraph('Beds and borders')]);
+      const { view } = collab.editor;
+      view.focus();
+      const start = startOf(view, 'paragraph');
+      select(view, start, start + 4);
+      // Closed inside the toolbar's 120 ms wait, as the last test of a file is torn down.
+      collab.destroy();
+      const asked = vi.spyOn(view, 'hasFocus');
+      await vi.advanceTimersByTimeAsync(200);
+      expect(asked).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('asks nothing of a view taken off the page while its update waits', async () => {
-    const collab = openEditor([paragraph('Beds and borders')]);
-    const { view } = collab.editor;
-    view.focus();
-    const start = startOf(view, 'paragraph');
-    select(view, start, start + 4);
-    // Off the page, not destroyed, inside the 120 ms wait: its document may be gone by then. No
-    // timer of the editor's asks it anything (ProseMirror's own observer may, on its events).
-    view.dom.remove();
-    const fromTimers: string[] = [];
-    vi.spyOn(view, 'hasFocus').mockImplementation(() => {
-      const stack = new Error().stack ?? '';
-      if (stack.includes('Timeout._onTimeout') && !stack.includes('DOMObserver'))
-        fromTimers.push(stack);
-      return false;
-    });
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    expect(fromTimers).toEqual([]);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const collab = openEditor([paragraph('Beds and borders')]);
+      const { view } = collab.editor;
+      view.focus();
+      const start = startOf(view, 'paragraph');
+      select(view, start, start + 4);
+      // Off the page, not destroyed, inside the 120 ms wait: its document may be gone by then. No
+      // timer of the editor's asks it anything (ProseMirror's own observer may, on its events).
+      view.dom.remove();
+      const fromTimers: string[] = [];
+      vi.spyOn(view, 'hasFocus').mockImplementation(() => {
+        const stack = new Error().stack ?? '';
+        if (!stack.includes('DOMObserver')) fromTimers.push(stack);
+        return false;
+      });
+      await vi.advanceTimersByTimeAsync(200);
+      expect(fromTimers).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('opens the link field with Mod-K', async () => {

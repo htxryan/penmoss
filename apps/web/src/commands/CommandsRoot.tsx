@@ -10,7 +10,7 @@ import {
   useSourcesState,
 } from '../sources';
 import { FeatureCommands, NewItemDialog, PluginActionCommands } from '../plugins';
-import { openLightboxNow, setLightboxHooks } from '@penmoss/editor';
+import { openLightboxNow } from '@penmoss/editor';
 import { TrashedToast } from '../trash';
 import { showToast } from '../toasts';
 import { chooseTheme, resolveThemeSettings, toggleDarkMode } from '@penmoss/ui/theme';
@@ -106,15 +106,19 @@ export function CommandsProvider({ children }: { children: ReactNode }) {
   // and Alt+N pressed at the Mac app's launch then made no note (2 launches in 40).
   useLayoutEffect(() => {
     center.start();
-    window.addEventListener('keydown', center.handleKeyDown, true);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (openLightboxNow()) return;
+      center.handleKeyDown(event);
+    };
+    window.addEventListener('keydown', onKeyDown, true);
     return () => {
-      window.removeEventListener('keydown', center.handleKeyDown, true);
+      window.removeEventListener('keydown', onKeyDown, true);
       center.dispose();
     };
   }, [center]);
   return (
     <CommandsContext.Provider value={center}>
-      <LightboxHost center={center} />
+      <LightboxHost />
       {children}
     </CommandsContext.Provider>
   );
@@ -157,12 +161,10 @@ export function PreviewCommands({ children }: { children: ReactNode }) {
 }
 
 /**
- * The image lightbox is modal to the app (T51 review, A948): while it is open the keyboard
- * shortcuts wait (⌘K, ⌘[ and the rest acted behind it, and its focus trap then fought the
- * palette for focus), and a change of page closes it rather than leaving it over another page.
+ * The image lightbox is modal to the app (T51 review, A948): a change of page closes it rather
+ * than leaving it over another page. (Shortcuts are suspended by each editor's `lightbox.onOpen`.)
  */
-function LightboxHost({ center }: { center: CommandCenter }) {
-  useEffect(() => setLightboxHooks({ onOpen: () => center.suspend() }), [center]);
+function LightboxHost() {
   const location = useLocation();
   useEffect(() => {
     openLightboxNow()?.close();

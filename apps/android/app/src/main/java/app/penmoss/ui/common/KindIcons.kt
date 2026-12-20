@@ -33,7 +33,7 @@ object KindIcons {
                     addPath(
                         pathData = addPathNodes(shape.path),
                         stroke = SolidColor(Color.Black),
-                        strokeLineWidth = 1.5f,
+                        strokeLineWidth = shape.strokeWidth,
                         strokeLineCap = StrokeCap.Round,
                         strokeLineJoin = StrokeJoin.Round,
                     )

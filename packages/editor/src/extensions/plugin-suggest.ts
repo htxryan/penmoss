@@ -16,10 +16,11 @@ import type {
 } from './code-preview';
 import { Extension, type Editor, type Range } from '@tiptap/core';
 import { Fragment, Slice } from '@tiptap/pm/model';
-import { PluginKey, TextSelection, type EditorState } from '@tiptap/pm/state';
+import { PluginKey, TextSelection } from '@tiptap/pm/state';
 import { Suggestion, type SuggestionProps } from '@tiptap/suggestion';
 import { isBindingTransaction } from '../collab/binding';
 import { loadCodec, markdownToSlice, readyCodec } from '../clipboard/markdown';
+import { createTriggerQueryFinder, inCode } from './editor-utils';
 import { MENU_FLOATING_UI } from './slash-menu';
 import { SuggestionListbox } from './suggestion-listbox';
 import type { LinkServices } from './wikilink';
@@ -241,11 +242,13 @@ function resolveLinks(content: Fragment, links: LinkServices | undefined): Fragm
   return Fragment.from(nodes);
 }
 
-function inCode(state: EditorState): boolean {
-  const { $from } = state.selection;
-  if ($from.parent.type.spec.code) return true;
-  return (state.storedMarks ?? $from.marks()).some((mark) => mark.type.spec.code);
-}
+const findPluginSuggestQuery = createTriggerQueryFinder({
+  kind: 'char',
+  allowSpaces: true,
+  // After a space or an opening bracket, or at a line's start: never inside a word.
+  allowedPrefixes: [' ', '(', '[', '\u00a0'],
+  maxQuery: MAX_QUERY,
+});
 
 export interface PluginSuggestOptions {
   readonly services: PluginEditorServices | undefined;
@@ -274,12 +277,11 @@ export const PluginSuggest = Extension.create<PluginSuggestOptions>({
         char: trigger,
         allowSpaces: true,
         // After a space or an opening bracket, or at a line's start: never inside a word.
-        allowedPrefixes: [' ', '(', '[', ' '],
+        allowedPrefixes: [' ', '(', '[', '\u00a0'],
+        findSuggestionMatch: findPluginSuggestQuery,
         decorationClass: 'pm-plugin-query',
-        allow: ({ state, range }) =>
-          !inCode(state) &&
-          range.to - range.from <= MAX_QUERY + 1 &&
-          services.suggesters().some((s) => s.trigger === trigger),
+        allow: ({ state }) =>
+          !inCode(state) && services.suggesters().some((s) => s.trigger === trigger),
         shouldShow: ({ transaction }) =>
           menu?.isOpen === true || !isBindingTransaction(transaction),
         command: () => undefined,

@@ -11,7 +11,7 @@
  *   and says how to put its folder on PATH. Installed and on PATH, it is one line with Manage…,
  *   which opens the card (PEN-146).
  */
-import { copyText } from '@penmoss/editor';
+import { copyAppText } from '../../clipboard';
 import { Icon } from '@penmoss/ui/icons';
 import { useEffect, useId, useRef, useState } from 'react';
 import {
@@ -37,7 +37,7 @@ function CopyBlock({ label, text, testId }: { label: string; text: string; testI
         data-ui="item"
         type="button"
         className="btn"
-        onClick={() => void copyText(document, text).then(setCopied)}
+        onClick={() => void copyAppText(text).then(setCopied)}
       >
         <Icon name={copied ? 'check' : 'copy'} size={14} />
         {copied === null ? 'Copy' : copied ? 'Copied' : 'Select and copy it'}

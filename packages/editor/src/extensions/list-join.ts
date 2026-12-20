@@ -12,8 +12,9 @@ import type { Node as ProseNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state';
 import { canJoin } from '@tiptap/pm/transform';
 import { isBindingTransaction } from '../collab/binding';
+import { LIST_TYPES } from './editor-utils';
 
-const LISTS = new Set(['orderedList', 'bulletList', 'taskList']);
+const LISTS = LIST_TYPES;
 
 const listJoinKey = new PluginKey('penmossListJoin');
 

@@ -3,7 +3,6 @@ import {
   BACKSPACE_INTO_TITLE,
   COMMENT_ADD_EVENT,
   COMMENT_OPEN_EVENT,
-  copyText,
   highlightTargetNode,
   editorFindTarget,
   revealPosition,
@@ -15,6 +14,7 @@ import {
   type FindTarget,
 } from '@penmoss/editor';
 import { findHeading } from '@penmoss/core/line-symbols';
+import { copyAppText } from '../clipboard';
 import { findCheckboxSymbol } from '@penmoss/core/tasks';
 import {
   useCallback,
@@ -887,7 +887,7 @@ export function NoteView({
                   data-event="note.key.copy"
                   title="Copy Key"
                   onClick={() => {
-                    void copyText(document, noteKey);
+                    void copyAppText(noteKey);
                     showToast({
                       text: `Copied ${noteKey}`,
                       tone: 'done',

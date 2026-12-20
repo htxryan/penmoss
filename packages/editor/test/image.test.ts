@@ -128,13 +128,18 @@ describe('image node', () => {
   });
 
   it('leaves a paste with text (and a picture of it, as Office sends) to the editor', async () => {
-    const { images, add } = services();
-    const collab = open(images);
-    const event = pasteEvent([png()], { 'text/html': '<p>Quarterly numbers</p>' });
-    collab.editor.view.dom.dispatchEvent(event);
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(add).not.toHaveBeenCalled();
-    expect(collab.editor.getText()).toContain('Quarterly numbers');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const { images, add } = services();
+      const collab = open(images);
+      const event = pasteEvent([png()], { 'text/html': '<p>Quarterly numbers</p>' });
+      collab.editor.view.dom.dispatchEvent(event);
+      await vi.advanceTimersByTimeAsync(50);
+      expect(add).not.toHaveBeenCalled();
+      expect(collab.editor.getText()).toContain('Quarterly numbers');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('reports an image that cannot be added', async () => {
@@ -190,15 +195,23 @@ describe('image node', () => {
   });
 
   it('leaves a paragraph with an inline picture (Word, Docs, Outlook) to the normal paste', async () => {
-    const { images, add } = services();
-    const collab = open(images);
-    const html =
-      '<html><body><!--StartFragment--><p>Q3 results <img src="cid:chart"> look good&nbsp;</p><!--EndFragment--></body></html>';
-    const event = pasteEvent([png()], { 'text/html': html, 'text/plain': 'Q3 results look good' });
-    collab.editor.view.dom.dispatchEvent(event);
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(add).not.toHaveBeenCalled();
-    expect(collab.editor.getText()).toContain('Q3 results');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const { images, add } = services();
+      const collab = open(images);
+      const html =
+        '<html><body><!--StartFragment--><p>Q3 results <img src="cid:chart"> look good&nbsp;</p><!--EndFragment--></body></html>';
+      const event = pasteEvent([png()], {
+        'text/html': html,
+        'text/plain': 'Q3 results look good',
+      });
+      collab.editor.view.dom.dispatchEvent(event);
+      await vi.advanceTimersByTimeAsync(50);
+      expect(add).not.toHaveBeenCalled();
+      expect(collab.editor.getText()).toContain('Q3 results');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('inserts a dropped image where it was dropped, even if the note changed meanwhile', async () => {

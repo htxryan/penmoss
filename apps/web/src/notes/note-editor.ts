@@ -21,6 +21,7 @@ import { bindTitleField } from '@penmoss/editor/title';
 import type { Yjs14Replica } from '@penmoss/model/yjs14';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { openOverlay, useCommands } from '../commands';
+import { nativeClipboard } from '../clipboard';
 import { blockServices } from '../blocks';
 import { useSource } from '../sources';
 import { deviceStorage } from '../device-pref';
@@ -340,7 +341,10 @@ export function useNoteEditor({
                       : "Copying wasn't allowed here",
                     ok,
                   ),
+                nativeClipboard: nativeClipboard(),
               },
+              // The image lightbox is modal to the app's keyboard shortcuts (T51 review, A948).
+              lightbox: { onOpen: () => commands.suspend() },
             }),
             replica: note.replica,
             // A later version's content arrived while open: reopen, read-only (A158).

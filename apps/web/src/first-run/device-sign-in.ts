@@ -3,7 +3,7 @@
  * (GitHubSignIn.tsx) and the notebook steps' GitHub Access screens (FirstRunGitHub.tsx, on the
  * first run and in Add Notebook, A1562) share it.
  */
-import { copyText } from '@penmoss/editor/copy';
+import { copyAppText } from '../clipboard';
 import { useEffect, useEffectEvent, useState } from 'react';
 import type { DesktopGitHubSignIn, GitHubSignInState } from '@penmoss/host-api';
 
@@ -102,7 +102,7 @@ export function useDeviceSignIn(signIn: DesktopGitHubSignIn, onSignedIn: () => v
     cancel: () => void signIn.cancel(),
     copy: () => {
       if (state.state !== 'waiting') return;
-      void copyText(document, state.userCode).then(setCopied);
+      void copyAppText(state.userCode).then(setCopied);
     },
   };
 }

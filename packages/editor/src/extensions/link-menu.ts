@@ -10,10 +10,10 @@
 import { headingKey } from '@penmoss/core/line-symbols';
 import { parseWikiReference } from '@penmoss/core/wikilinks';
 import type { Editor, Range } from '@tiptap/core';
-import type { ResolvedPos } from '@tiptap/pm/model';
-import { PluginKey, TextSelection, type EditorState, type Plugin } from '@tiptap/pm/state';
-import { Suggestion, type SuggestionMatch, type SuggestionProps } from '@tiptap/suggestion';
+import { PluginKey, TextSelection, type Plugin } from '@tiptap/pm/state';
+import { Suggestion, type SuggestionProps } from '@tiptap/suggestion';
 import { isBindingTransaction } from '../collab/binding';
+import { createTriggerQueryFinder, inCode } from './editor-utils';
 import { MENU_FLOATING_UI } from './slash-menu';
 import { SuggestionListbox } from './suggestion-listbox';
 import type { LinkServices } from './wikilink';
@@ -23,8 +23,6 @@ const linkMenuKey = new PluginKey('penmossLinkMenu');
 const MAX_QUERY = 120;
 const MAX_NOTES = 8;
 const MAX_BASES = 3;
-/** Stands for an atom (another link, an image) in the text before the caret. */
-const LEAF = String.fromCharCode(0xfffc);
 
 export type LinkOption =
   | {
@@ -74,23 +72,13 @@ function parseLinkQuery(text: string): LinkQuery {
  * `[[query` (or `![[query`) before the caret in this textblock, with no `]]`
  * after it: the range to replace and the query. Null when there is none.
  */
-function findLinkQuery({ $position }: { $position: ResolvedPos }): SuggestionMatch {
-  const text = $position.parent.textBetween(0, $position.parentOffset, undefined, LEAF);
-  const open = text.lastIndexOf('[[');
-  if (open === -1) return null;
-  const query = text.slice(open + 2);
-  if (query.includes(']]') || query.includes(LEAF) || query.length > MAX_QUERY) return null;
-  if (/^\s/.test(query)) return null;
-  const start = text[open - 1] === '!' ? open - 1 : open;
-  const from = $position.start() + start;
-  return { range: { from, to: $position.pos }, query, text: text.slice(start) };
-}
-
-function inCode(state: EditorState): boolean {
-  const { $from } = state.selection;
-  if ($from.parent.type.spec.code) return true;
-  return (state.storedMarks ?? $from.marks()).some((mark) => mark.type.spec.code);
-}
+const findLinkQuery = createTriggerQueryFinder({
+  kind: 'prefix',
+  prefix: '[[',
+  optionalBefore: '!',
+  maxQuery: MAX_QUERY,
+  reject: (query) => query.includes(']]') || /^\s/.test(query),
+});
 
 /** The options for `query`; headings come later (they are read from the note), so `refresh` re-asks. */
 function linkOptions(

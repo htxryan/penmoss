@@ -67,6 +67,8 @@ export interface ActionEffects {
 // ---------------------------------------------------------------------------
 // Where the caret is.
 
+import { LIST_ITEM_TYPES, LIST_TYPES } from './editor-utils';
+
 /** The table around the caret: its position and node. */
 function tableAt(state: EditorState): { pos: number; node: PMNode } | null {
   const { $from } = state.selection;
@@ -77,8 +79,7 @@ function tableAt(state: EditorState): { pos: number; node: PMNode } | null {
   return null;
 }
 
-const LIST_TYPES = new Set(['bulletList', 'orderedList', 'taskList']);
-const ITEM_TYPES = new Set(['listItem', 'taskItem']);
+const ITEM_TYPES = LIST_ITEM_TYPES;
 
 /** The outermost list around the caret, so an outline's top-level items move too. */
 function listAt(state: EditorState): { pos: number; node: PMNode } | null {
