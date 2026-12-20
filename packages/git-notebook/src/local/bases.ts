@@ -751,9 +751,7 @@ export class LocalBases {
     const title = input.title?.replace(/[\r\n]+/g, ' ').trim() ?? '';
     // A file that can't be a base is refused before anything is made.
     if (input.yaml !== undefined) checkedBaseYaml(input.yaml, () => '');
-    const id = this.host.notes.op(() =>
-      this.host.notes.ops.createNote({ title, folderId, kind: 'base', base }),
-    );
+    const id = this.host.notes.ops.createNote({ title, folderId, kind: 'base', base });
     if (input.yaml !== undefined) this.writeYaml(id, input.yaml);
     return id;
   }

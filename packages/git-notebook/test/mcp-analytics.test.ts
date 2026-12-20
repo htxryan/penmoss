@@ -277,6 +277,36 @@ describe('the local MCP server tells its host of each tool call (PEN-137)', () =
     for (const name of names) expect(isCatalogued('tool', name), name).toBe(true);
     expect(TOOL_NAMES.length).toBeGreaterThanOrEqual(names.length);
   });
+
+  it('records invalid or notFound rather than failed for handler-level argument and folder refusals (PEN-405, A1978)', async () => {
+    const { calls, tool } = await single('claude-code');
+    await tool('search_notes', { query: '   ' });
+    await tool('search_notes', { query: 'ok', updatedAfter: 'not-a-date' });
+    await tool('search_notes', { query: 'ok', tag: 'bad tag!' });
+    await tool('random_note', { tag: 'bad tag!' });
+    await tool('list_tags', { tag: 'bad tag!' });
+    await tool('describe_tags', { tags: ['bad tag!'] });
+    await tool('list_folder', { folderId: 'no-such-folder' });
+    await tool('create_folder', { name: '   ' });
+    await tool('create_folder', { name: 'a/b' });
+    await tool('rename_folder', { id: 'f1', name: '  ' });
+    await tool('move_folder', { id: 'f1', before: 'a', after: 'b' });
+    await tool('move_folder', { id: 'f1' });
+    expect(calls.map((call) => [call.tool, call.result])).toEqual([
+      ['search_notes', 'invalid'],
+      ['search_notes', 'invalid'],
+      ['search_notes', 'invalid'],
+      ['random_note', 'invalid'],
+      ['list_tags', 'invalid'],
+      ['describe_tags', 'invalid'],
+      ['list_folder', 'notFound'],
+      ['create_folder', 'invalid'],
+      ['create_folder', 'invalid'],
+      ['rename_folder', 'invalid'],
+      ['move_folder', 'invalid'],
+      ['move_folder', 'invalid'],
+    ]);
+  });
 });
 
 describe('the local MCP server has no window (PEN-174)', () => {

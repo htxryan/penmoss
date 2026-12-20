@@ -31,7 +31,8 @@ import { isItem, itemSearchText } from '@penmoss/model/item';
 import { isPluginKind } from '@penmoss/model/plugin-kind';
 import * as Y from '@y/y';
 import type { GitNotebookEngine } from '../engine';
-import { NotebookOpError, type NotebookOps } from '../ops';
+import { LocalError } from '../local-error';
+import type { NotebookOps } from '../ops';
 import { isPurged, purgedIds } from '../purge';
 import type { AgentSession } from '../sessions';
 import { changedAtOf } from '../render';
@@ -46,17 +47,7 @@ export interface ListOptions {
   readonly items?: boolean;
 }
 
-export class LocalError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string,
-    readonly details?: Record<string, unknown>,
-  ) {
-    super(message);
-    this.name = 'LocalError';
-  }
-}
+export { LocalError };
 
 /** Throws an edit engine's refusal as a `LocalError`. */
 export const fail = (failure: EditFailure): never => {
@@ -352,17 +343,6 @@ export class NoteCatalog {
     const writer = this.engine.writer;
     const who = this.engine.who;
     return { id: writer?.id ?? 'this-device', kind: who.kind, label: who.label };
-  }
-
-  /** Runs a NotebookOps change, its refusals as `LocalError`s. */
-  op<T>(run: () => T): T {
-    try {
-      return run();
-    } catch (error) {
-      if (error instanceof NotebookOpError)
-        throw new LocalError(error.status, error.code, error.message);
-      throw error;
-    }
   }
 
   /** The notebook's id (`notebook.json`), whose hash names it in short references (PEN-69). */

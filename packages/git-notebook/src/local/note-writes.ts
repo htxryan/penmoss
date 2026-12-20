@@ -118,13 +118,11 @@ export class LocalNoteWrites {
       this.notes.resolver(null),
     );
     if (!plan.ok) return fail(plan);
-    const id = this.notes.op(() =>
-      this.ops.createNote({
-        title: plan.title,
-        folderId,
-        ...(input.key !== undefined ? { key: input.key } : {}),
-      }),
-    );
+    const id = this.ops.createNote({
+      title: plan.title,
+      folderId,
+      ...(input.key !== undefined ? { key: input.key } : {}),
+    });
     const doc = this.ops.note(id)!;
     doc.transact(() => {
       if (plan.body) setBody(doc, bodyDelta(plan.body));
@@ -165,7 +163,7 @@ export class LocalNoteWrites {
       }
       targetKey = allocated.key;
     }
-    const next = this.notes.op(() => this.ops.setNoteKey(id, targetKey));
+    const next = this.ops.setNoteKey(id, targetKey);
     return { id, key: next, baseVersion: this.notes.remember(id, doc) };
   }
 
@@ -203,7 +201,7 @@ export class LocalNoteWrites {
     folderId: string,
     config: { readonly prefix: string | null; readonly floor?: number; readonly inherit?: boolean },
   ) {
-    this.notes.op(() => this.ops.setFolderKeys(folderId, config));
+    this.ops.setFolderKeys(folderId, config);
     const folder = this.notes.folder(folderId)!;
     return {
       id: folder.id,
@@ -219,7 +217,7 @@ export class LocalNoteWrites {
     folderId: string,
     options: { readonly prefix?: string | null; readonly apply?: boolean } = {},
   ) {
-    return this.notes.op(() => this.ops.migrateFolderKeys(folderId, options));
+    return this.ops.migrateFolderKeys(folderId, options);
   }
 
   /**
@@ -283,14 +281,14 @@ export class LocalNoteWrites {
       throw new LocalError(422, 'folder_not_found', 'No such folder');
     }
     const entry = readWorkspace(this.workspace).notes.find((note) => note.id === id)!;
-    if (entry.folderId !== folderId) this.notes.op(() => this.ops.move(id, folderId));
+    if (entry.folderId !== folderId) this.ops.move(id, folderId);
     return { id, folderId };
   }
 
   /** `POST /api/notes/:id/trash` (T42, A566). */
   trash(id: string) {
     this.notes.require(id);
-    const result = this.notes.op(() => this.ops.trash(id));
+    const result = this.ops.trash(id);
     return {
       id,
       inTrash: true as const,
@@ -303,7 +301,7 @@ export class LocalNoteWrites {
   /** `POST /api/notes/:id/restore`. */
   restore(id: string) {
     this.notes.require(id);
-    const result = this.notes.op(() => this.ops.restore(id));
+    const result = this.ops.restore(id);
     return { id, restored: result.restored, folderId: result.folderId };
   }
 
@@ -317,9 +315,7 @@ export class LocalNoteWrites {
     if (input.date !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(input.date)) {
       throw new LocalError(400, 'invalid_request', 'date must be YYYY-MM-DD');
     }
-    const day = this.notes.op(() =>
-      this.ops.daily({ kind, date: input.date ?? null, create: input.create ?? true }),
-    );
+    const day = this.ops.daily({ kind, date: input.date ?? null, create: input.create ?? true });
     if (!day.exists) {
       throw new LocalError(404, 'not_found', `No ${kind} note for ${day.period} yet`);
     }

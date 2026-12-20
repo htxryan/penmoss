@@ -9,6 +9,7 @@ export * from './agent-activity';
 export * from './engine';
 export * from './history';
 export * from './layout';
+export * from './local-error';
 export * from './memory';
 export * from './names';
 export * from './purge';

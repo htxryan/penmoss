@@ -325,14 +325,6 @@ export class LocalServer {
       if (error instanceof LocalError) {
         return refusal(error.status, error.code, error.message, error.details ?? {});
       }
-      const coded = error as { status?: unknown; code?: unknown; message?: unknown };
-      if (typeof coded?.status === 'number' && typeof coded.code === 'string') {
-        return refusal(
-          coded.status,
-          coded.code,
-          typeof coded.message === 'string' ? coded.message : coded.code,
-        );
-      }
       return refusal(500, 'error', error instanceof Error ? error.message : String(error));
     }
   }
