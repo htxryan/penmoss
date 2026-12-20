@@ -9,6 +9,7 @@
  */
 import type { ContextPart } from '@penmoss/core/links';
 import type { SnippetPart } from '@penmoss/core/search';
+import { mentionPattern } from '@penmoss/core/whole-word';
 import type { NoteText } from '../store';
 import type { LocalLinks } from './service-types';
 import type { Notes } from './service';
@@ -128,14 +129,8 @@ export function localUnlinked(
   names: string | readonly string[],
   linked: readonly LinkedNote[],
 ): UnlinkedNote[] {
-  const wanted = (typeof names === 'string' ? [names] : names)
-    .map((name) => name.trim())
-    .filter((name) => /[\p{L}\p{N}]/u.test(name))
-    // The longest first, so "Penmoss Plan" wins over "Penmoss" where both are there.
-    .sort((a, b) => b.length - a.length);
-  if (wanted.length === 0) return [];
-  const escaped = wanted.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  const pattern = new RegExp(`(?<![\\p{L}\\p{N}])(?:${escaped.join('|')})(?![\\p{L}\\p{N}])`, 'iu');
+  const pattern = mentionPattern(typeof names === 'string' ? [names] : names, 'iu');
+  if (!pattern) return [];
   const skip = new Set([noteId, ...linked.map((note) => note.id)]);
   const out: UnlinkedNote[] = [];
   for (const note of texts) {
