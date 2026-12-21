@@ -11,7 +11,7 @@ import {
   isSafePenmossDeepLink,
   NATIVE_CHUNK_LIMIT,
   serveNativeHost,
-} from '../src/native-host';
+} from '@penmoss/core/extension/native';
 import { nodeNativeHostHandler } from '../src/node-native-host';
 import { NotebookRegistry } from '../src/notebooks/registry';
 import type { TokenStore } from '../src/io';

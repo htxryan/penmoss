@@ -16,7 +16,8 @@ import type { VaultEntry } from '@penmoss/core/obsidian';
 import type { PluginRegistry } from '@penmoss/plugins/registry';
 import type { PluginStates } from '@penmoss/plugins/state';
 import type { AgentKind } from '@penmoss/plugins/agent';
-import type { NativeHostHandler } from './native-host';
+import type { NativeHostHandler } from '@penmoss/core/extension/native';
+import type { GitAnswer, GitNotebookInfo } from '@penmoss/host-api';
 
 /**
  * Where secrets are kept between runs: git notebooks' tokens and writer secrets (T50), in the OS
@@ -316,7 +317,7 @@ export interface AnalyticsIo {
 interface NativeHostIo {
   input(): AsyncIterable<Uint8Array>;
   write(frame: Uint8Array): Promise<void> | void;
-  readonly handler: NativeHostHandler;
+  readonly handler: NativeHostHandler<GitNotebookInfo, GitAnswer<unknown>>;
 }
 
 export interface Io {
