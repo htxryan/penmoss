@@ -138,7 +138,7 @@ function FontField({
               }}
             />
             {problem ? (
-              <span id={`${id}-problem`} className="font-problem" role="alert">
+              <span id={`${id}-problem`} className="pm-problem" role="alert">
                 {problem}
               </span>
             ) : null}

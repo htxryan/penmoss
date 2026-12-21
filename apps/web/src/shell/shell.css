@@ -1,4 +1,43 @@
 /* Notes shell (T6): sidebar with the note list, and the open note. Loosely after the first prototype (prototype/, in git history). */
+.list {
+  margin: 0 0 1rem;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--pm-border);
+  border-radius: 0;
+  background: var(--pm-raised);
+  list-style: none;
+}
+
+.list:empty {
+  display: none;
+}
+
+.list li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.25rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--pm-border-soft);
+  font-size: var(--pm-text-item);
+}
+
+.list li:last-child {
+  border-bottom: 0;
+}
+
+.list small {
+  color: var(--pm-muted);
+}
+
+.graph-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 24rem;
+}
+
 .notes-app {
   display: grid;
   /* The sidebar's width, dragged by its edge (A1122): set on the element, 17rem until then. */

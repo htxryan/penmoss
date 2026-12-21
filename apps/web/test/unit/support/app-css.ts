@@ -6,12 +6,20 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const SRC = join(dirname(fileURLToPath(import.meta.url)), '../../../../../packages/ui/src/app');
+const WEB_SRC = join(dirname(fileURLToPath(import.meta.url)), '../../../src');
+const UI_APP = join(dirname(fileURLToPath(import.meta.url)), '../../../../../packages/ui/src/app');
 
 /** Every file `styles.css` imports, joined in order. */
 export function appCss(): string {
-  const index = readFileSync(join(SRC, 'styles.css'), 'utf8');
-  const files = [...index.matchAll(/^@import '\.\/([^']+)';/gm)].map((match) => match[1]!);
-  if (files.length === 0) throw new Error('styles.css imports no files');
-  return files.map((file) => readFileSync(join(SRC, file), 'utf8')).join('\n');
+  const index = readFileSync(join(WEB_SRC, 'styles.css'), 'utf8');
+  const specs = [...index.matchAll(/^@import '([^']+)';/gm)].map((match) => match[1]!);
+  if (specs.length === 0) throw new Error('styles.css imports no files');
+  return specs
+    .map((spec) => {
+      if (spec.startsWith('@penmoss/ui/app/')) {
+        return readFileSync(join(UI_APP, spec.slice('@penmoss/ui/app/'.length)), 'utf8');
+      }
+      return readFileSync(join(WEB_SRC, spec), 'utf8');
+    })
+    .join('\n');
 }

@@ -109,12 +109,11 @@
   place-items: center;
 }
 
-.icon-picker-problem {
+.icon-picker .pm-problem {
   flex: none;
   margin: 0;
   padding: 0.4rem 0.9rem;
   border-top: 1px solid var(--pm-border);
-  color: var(--pm-danger);
   font-size: var(--pm-text-sm);
 }
 

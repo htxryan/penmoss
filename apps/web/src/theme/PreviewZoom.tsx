@@ -14,6 +14,7 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom';
 import { DialogClose, ModalOverlay } from '../shell';
 import { useTrackedDialog } from '../analytics';
+import './look-settings.css';
 
 export function PreviewZoom({
   name,

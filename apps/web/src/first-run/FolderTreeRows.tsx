@@ -7,6 +7,7 @@
 import { Icon } from '@penmoss/ui/icons';
 import { Action, Filter, Marked } from './FirstRunFrame';
 import { nameOf, type FolderNotebook } from './folder-tree';
+import './first-run-steps.css';
 
 /**
  * A tree's ids, each written out (an id is never built from data): its controls' tracked ids,

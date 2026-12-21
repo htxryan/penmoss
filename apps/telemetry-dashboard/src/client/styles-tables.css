@@ -1,0 +1,389 @@
+/* Table and Download CSV: a bar at the card's foot, its buttons filling it. */
+.tools {
+  display: flex;
+  margin-top: auto;
+  border-top: 1px solid var(--border);
+}
+
+.tools button {
+  flex: 0 0 auto;
+  padding: 8px 14px;
+  border: 0;
+  border-right: 1px solid var(--border);
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.tools button:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.tools button[aria-pressed='true'] {
+  color: var(--ink);
+  box-shadow: inset 0 -2px 0 var(--s1);
+}
+
+.tools button:first-child {
+  border-bottom-left-radius: 8px;
+}
+
+/* A card's Table and Download CSV: equal, filling the foot (docs/ux-conventions.md, PEN-182). */
+.table-tools > button {
+  flex: 1 1 0;
+}
+
+.table-tools > button:last-child {
+  border-right: 0;
+}
+
+.picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.picker .occurrences {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.picker label {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.picker input {
+  flex: 1 1 260px;
+  max-width: 420px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.tip {
+  position: fixed;
+  z-index: 10;
+  max-width: 300px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--ink) 15%, transparent);
+  pointer-events: none;
+  font-size: var(--text-sm);
+}
+
+.tip-title {
+  margin-bottom: 4px;
+  color: var(--ink-2);
+}
+
+.tip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tip-row strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.tip-row span:last-child {
+  color: var(--ink-2);
+}
+
+.tip-key {
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+}
+
+@media (max-width: 600px) {
+  .brand {
+    width: 100%;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .filter {
+    flex-basis: 50%;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .filter:nth-child(odd) {
+    border-left: 0;
+  }
+}
+
+/* A card title's count ("Never Used 412"). */
+.card h2 .count {
+  margin-left: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--hover);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  vertical-align: middle;
+}
+
+/* Never Used: a compact list of chips. */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 220px;
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--ink-2);
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+/* An event's id under its display name (review round 2): muted, in a tooltip and a table cell. */
+.tip-id,
+.cell-id {
+  color: var(--ink-2);
+  font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: var(--text-xs, 11px);
+}
+
+.tip-id {
+  margin: -2px 0 4px;
+}
+
+.cell-id {
+  display: block;
+}
+
+/* ------------------------------------------------------------------------------------------ */
+/* Sessions (PEN-173): the list, and one session's timeline beside its install's sessions. */
+
+/*
+ * A link or button drawn as a button: rounded and bordered, on its own with a gap between it and
+ * the next. A link with no href is disabled (aria-disabled) and keeps its shape.
+ */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.btn:hover {
+  background: var(--hover);
+}
+
+.btn[aria-disabled='true'] {
+  color: var(--muted);
+  background: var(--surface);
+  cursor: default;
+}
+
+/* A button on its own (All Sessions). */
+main > .btn {
+  justify-self: start;
+}
+
+/* Buttons side by side, apart. */
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* A table-only card whose table shows in full: the page scrolls, not the box. */
+.table-holder.tall {
+  max-height: none;
+}
+
+/* A custom body edge to edge: the timeline's rows and headings. */
+.chart-body.flush {
+  padding: 0;
+}
+
+/* The list's pager, between the card's header and its table: the range, then Newer and Older. */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 16px 8px;
+}
+
+.pager-range {
+  margin-right: auto;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.table-holder td a {
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+  text-decoration-color: var(--axis);
+  text-underline-offset: 2px;
+}
+
+.table-holder td a:hover {
+  text-decoration-color: var(--ink);
+}
+
+/* "← All Sessions", over a session's header. */
+.back {
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin-bottom: -8px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+.back:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+/* Session Not Found, Not a Session Link. */
+.gone {
+  grid-column: 1 / -1;
+  max-width: 64ch;
+  margin: 0;
+  color: var(--ink-2);
+}
+
+/* The header row: the h1, then Copy Link, Previous Session and Next Session, apart. */
+.session-head {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.session-head .view-title {
+  margin-right: auto;
+}
+
+.session-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.copied {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.copied:empty {
+  display: none;
+}
+
+/* When the clipboard is refused: the address in a field, selected. */
+.copy-fallback {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: var(--text-sm);
+}
+
+.copy-fallback label {
+  color: var(--ink-2);
+  font-weight: var(--weight-medium);
+}
+
+.copy-fallback input {
+  flex: 1 1 320px;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: var(--text-xs);
+}
+
+.copy-fallback p {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--ink-2);
+}
+
+/* "Install a3a3a3a3… · Session 0000001400000003 · Expanded Window": words in the body font. */
+.ids {
+  grid-column: 1 / -1;
+  margin: -14px 0 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+/* Only the ids in the monospace face, as .cell-id shows them. */
+.ids-id {
+  font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+}
+
+/* Seven tiles fit one row at 1280px; the words in them a step smaller than a figure's. */
+.session-tiles {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+
+.session-tiles dd {
+  font-size: var(--text-lg);
+  overflow-wrap: anywhere;
+}
+
+/* The timeline beside This Install's Sessions, which drops under it when there isn't room. */
+.session-cols {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: flex-start;
+  gap: 16px;
+  min-width: 0;
+}
+
+.session-cols > .card {
+  flex: 999 1 560px;
+}
+
+.session-cols > .card.side {
+  flex: 1 1 280px;
+}

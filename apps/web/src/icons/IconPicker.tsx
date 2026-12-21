@@ -486,7 +486,7 @@ export function IconPicker({
         ) : null}
       </div>
       {said ? (
-        <p className="icon-picker-problem" role="alert" data-testid={`${testId}-problem`}>
+        <p className="pm-problem" role="alert" data-testid={`${testId}-problem`}>
           {said}
         </p>
       ) : null}

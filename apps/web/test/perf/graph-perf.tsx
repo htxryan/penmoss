@@ -6,7 +6,7 @@
 import { GraphView } from '@penmoss/ui/graph/GraphView';
 import { syntheticGraph } from '@penmoss/ui/graph/model';
 import { createRoot } from 'react-dom/client';
-import '@penmoss/ui/app/styles.css';
+import '../../src/styles.css';
 import '@penmoss/ui/app/graph/graph.css';
 
 const params = new URLSearchParams(location.search);

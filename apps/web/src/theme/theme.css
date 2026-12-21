@@ -22,43 +22,9 @@
 }
 
 /* Settings → Appearance → Fonts (T51 item 16, A944). */
-/* Its fields' own labels sit a little further under Fonts than a control would (A988). */
-.font-fields {
-  display: grid;
-  gap: 1rem;
-  max-width: 32rem;
-  padding-top: 0.25rem;
-}
-
-.font-field {
-  display: grid;
-  gap: 0.35rem;
-}
-
-.font-field > label {
-  font-size: var(--pm-text-row-label);
-  font-weight: var(--pm-weight-row-label);
-}
-
 .font-custom {
   display: grid;
   gap: 0.2rem;
-}
-
-.font-problem {
-  color: var(--pm-danger);
-  font-size: var(--pm-text-help);
-}
-
-/* Each choice as it will look, a line of it. */
-.font-sample {
-  margin: 0;
-  overflow: hidden;
-  color: var(--pm-muted);
-  font-size: var(--pm-text-md);
-  line-height: var(--pm-leading-snug);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .font-size-row {

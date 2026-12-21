@@ -39,18 +39,6 @@
   margin: 0 4px;
 }
 
-/* A page's title with its one action at the end (Add Notebook…). */
-.nset-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-}
-
-.nset-title > :is(h2, h3) {
-  margin-right: auto;
-}
-
 .nset-danger {
   color: var(--pm-danger);
 }
@@ -317,4 +305,32 @@
 
 .nset-activity .trash-list {
   margin-top: 0.75rem;
+}
+
+/* Sign in with GitHub (T82, A1170): the code to enter, large enough to read across a desk. */
+.repo-sign-in {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  margin-block: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--pm-border);
+}
+
+.repo-sign-in > p {
+  margin: 0;
+}
+
+.repo-sign-in-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.repo-sign-in-code code {
+  font-size: var(--pm-text-display);
+  font-weight: var(--pm-weight-display);
+  letter-spacing: 0.12em;
+  user-select: all;
 }

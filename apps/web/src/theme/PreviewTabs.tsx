@@ -12,6 +12,7 @@
 import { Icon } from '@penmoss/ui/icons';
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { PREVIEW_TABS, type PreviewTab } from './preview-tabs';
+import './look-settings.css';
 
 type Tab = PreviewTab;
 

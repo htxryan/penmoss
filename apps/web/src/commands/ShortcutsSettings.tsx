@@ -9,7 +9,7 @@ import { Icon } from '@penmoss/ui/icons';
 import { useId, useRef, useState, useSyncExternalStore } from 'react';
 import { desktop } from '@penmoss/host-api';
 import { GroupHead, settingId, SettingsHeader } from '../settings/kit';
-import '../journal/writing.css';
+import './shortcuts.css';
 import { linkHandler, settingsPath } from '../router';
 import { ConfirmBlock, ConfirmDialog, Segmented } from '../shell';
 import { useWorkspace } from '../workspace';

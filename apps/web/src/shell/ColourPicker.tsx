@@ -359,7 +359,7 @@ export function ColourPicker({
               </div>
             </div>
             {hexProblem ? (
-              <span id={`${id}-hex-problem`} className="colour-problem" role="alert">
+              <span id={`${id}-hex-problem`} className="pm-problem" role="alert">
                 {hexProblem}
               </span>
             ) : null}

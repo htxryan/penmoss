@@ -213,6 +213,9 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
+  margin: 18vh auto 0;
+  color: var(--pm-muted);
+  text-align: center;
 }
 
 .spinner {

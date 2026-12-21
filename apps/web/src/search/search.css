@@ -217,3 +217,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Search: which notebook a hit is in. */
+.search-notebook {
+  padding: 0 0.4rem;
+  border-radius: 0;
+  background: var(--pm-raised);
+  color: var(--pm-fg);
+  font-weight: var(--pm-weight-semibold);
+}

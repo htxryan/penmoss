@@ -1,0 +1,398 @@
+/* The Board (PEN-270): lanes side by side, scrolling sideways; cards scroll inside each lane
+   so headers stay pinned, and outer margins match the 12 px column gap. */
+.bx-lanes {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--bx-lane, 272px);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  height: 100%;
+  padding: 12px;
+  min-width: max-content;
+  box-sizing: border-box;
+}
+.bx-lane {
+  display: flex;
+  flex-direction: column;
+  max-height: 100%;
+  min-height: min(240px, 100%);
+  box-sizing: border-box;
+  background: var(--pm-sidebar);
+  border: 1px solid var(--pm-border-soft);
+}
+.bx-lane.bx-over {
+  box-shadow: inset 0 0 0 2px var(--pm-accent);
+}
+.bx-lanehead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--pm-border-soft);
+}
+.bx-lanehead .t-meta {
+  color: var(--pm-muted);
+  font-variant-numeric: tabular-nums;
+}
+.bx-lanecards {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+}
+.bx-lanecards:empty {
+  padding: 0;
+}
+.bx-card {
+  flex: none;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 10px;
+  background: var(--pm-raised);
+  border: 1px solid var(--pm-border);
+  box-shadow: var(--pm-shadow-1);
+  font-size: var(--pm-text-item);
+}
+.bx-card[draggable='true'] {
+  cursor: grab;
+}
+.bx-card.bx-dragging {
+  opacity: 0.45;
+}
+.bx-cardtitle {
+  display: block;
+  padding-right: 24px;
+  color: var(--pm-fg);
+  font-weight: var(--pm-weight-semibold);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.bx-cardtitle:hover {
+  text-decoration: underline;
+}
+.bx-cardfields {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.bx-cardfield {
+  color: var(--pm-muted);
+  overflow-wrap: anywhere;
+}
+.bx-cardmenu {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
+.bx-cardmore {
+  width: 26px;
+  height: 26px;
+  min-width: 0;
+  min-height: 0;
+  color: var(--pm-muted);
+}
+.bx-cardmenu .menu-anchor .menu {
+  min-width: 12rem;
+}
+.bx-menuhead {
+  margin: 4px 8px;
+  color: var(--pm-muted);
+}
+.bx-lanenew {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 8px 8px;
+  padding: 6px 4px;
+  border: 0;
+  background: none;
+  color: var(--pm-muted);
+  font: inherit;
+  font-size: var(--pm-text-item);
+  text-align: left;
+  cursor: pointer;
+}
+.bx-lanecards:not(:empty) + .bx-lanenew {
+  margin-top: 0;
+}
+.bx-lanenew:hover,
+.bx-lanenew:focus-visible {
+  background: var(--pm-hover);
+  color: var(--pm-fg);
+}
+
+/* Cards (PEN-270): a grid at the view's card size, each picture in the view's shape and fit. */
+.bx-cards {
+  display: grid;
+  /* Two across at the least, in a narrow window. */
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(var(--bx-card, 200px), calc(50% - 7px)), 1fr)
+  );
+  gap: 14px;
+  padding-top: 16px;
+}
+.bx-cardgroup + .bx-cardgroup {
+  margin-top: 20px;
+}
+.bx-cardgrouphead {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 16px 0 0;
+  color: var(--pm-muted);
+}
+.bx-gcard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: var(--pm-raised);
+  border: 1px solid var(--pm-border);
+  box-shadow: var(--pm-shadow-1);
+  font-size: var(--pm-text-item);
+}
+
+/* Multi-select checkboxes, highlights and floating bulk bar (PEN-352). */
+.bx-sel-th,
+.bx-sel-td {
+  justify-content: center;
+  padding: 0;
+}
+.bx-selcheck {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--pm-accent);
+  cursor: pointer;
+}
+.bx-row[data-selected='true'] {
+  background: var(--pm-accent-softer);
+}
+.bx-card[data-selected='true'],
+.bx-gcard[data-selected='true'] {
+  border-color: var(--pm-accent);
+  background: var(--pm-accent-softer);
+}
+.bx-card-sel {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  z-index: 2;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--pm-accent);
+  cursor: pointer;
+  opacity: 0;
+}
+.bx-card:hover .bx-card-sel,
+.bx-gcard:hover .bx-card-sel,
+.bx-card-sel:focus-visible,
+.bx-card[data-selecting='true'] .bx-card-sel,
+.bx-gcard[data-selecting='true'] .bx-card-sel,
+.bx-card[data-selected='true'] .bx-card-sel,
+.bx-gcard[data-selected='true'] .bx-card-sel {
+  opacity: 1;
+}
+.bx-card:hover .bx-cardtitle,
+.bx-card[data-selecting='true'] .bx-cardtitle,
+.bx-card[data-selected='true'] .bx-cardtitle {
+  padding-left: 22px;
+}
+.bx-bulkbar {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 2rem);
+  padding: 8px 12px;
+  border: 1px solid var(--pm-border);
+  background: var(--pm-raised);
+  box-shadow: var(--pm-shadow);
+}
+/* The bar sits at the foot of the window, so its Tags menu opens upward, not off-screen. */
+.bx-bulkbar .menu-anchor > .menu {
+  top: auto;
+  right: auto;
+  bottom: calc(100% + 0.25rem);
+  left: 0;
+}
+.bx-bulkcount {
+  padding: 0 4px;
+  white-space: nowrap;
+}
+.bx-bulksep {
+  width: 1px;
+  height: 18px;
+  background: var(--pm-border-soft);
+}
+.bx-bulkprop {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.bx-bulkfield {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bx-bulkcheck {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.bx-bulkchoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bx-picture {
+  aspect-ratio: var(--bx-shape, 0.667);
+  background: var(--pm-sidebar);
+  border-bottom: 1px solid var(--pm-border-soft);
+  overflow: hidden;
+}
+.bx-picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: var(--bx-fit, cover);
+}
+.bx-nopicture {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+}
+.bx-gbody {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 10px 10px;
+}
+
+/* List (PEN-376): bullets, numbers or none; the first property is the item's link, the rest
+   follow on the line or as indented lines. */
+.bx-list {
+  margin: 12px 0 0;
+  padding-left: 22px;
+  font-size: var(--pm-text-item);
+}
+.bx-list-none {
+  padding-left: 0;
+  list-style: none;
+}
+.bx-litem {
+  padding: 3px 0;
+  overflow-wrap: anywhere;
+}
+.bx-litem::marker {
+  color: var(--pm-muted);
+}
+.bx-litemlink {
+  color: var(--pm-fg);
+  text-decoration: none;
+}
+.bx-litemlink:hover {
+  text-decoration: underline;
+}
+.bx-lprops {
+  margin: 2px 0 0;
+  padding-left: 18px;
+  list-style: none;
+}
+.bx-linline .bx-chips,
+.bx-lprops .bx-chips {
+  display: inline-flex;
+  vertical-align: middle;
+}
+.bx-sepinput {
+  width: 72px;
+}
+
+/* A plugin's layout (PEN-376): its frame fills the body, edge to edge. */
+.bx-layoutbody {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+.bx-layoutframe {
+  flex: 1 1 0;
+  min-height: 0;
+  border-top: 1px solid var(--pm-border-soft);
+}
+.bx-numinput {
+  width: 88px;
+}
+.bx-textinput {
+  width: 180px;
+}
+
+/* The phone layout's app bar names the base (PEN-278): the header keeps the stats, Options and
+   New Note, and Base Actions at its end. */
+@media (max-width: 700px) {
+  .bx-head h2 {
+    display: none;
+  }
+  .bx-head .note-actions {
+    min-height: 40px;
+    margin-left: auto;
+  }
+}
+
+/* A narrow window: the stats and Base Actions keep the first row; Options and New Note share the
+   next, half each. */
+@media (max-width: 600px) {
+  .bx-head {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .bx-head > .bx-fill {
+    display: none;
+  }
+  .bx-stats {
+    flex: 1 1 0;
+  }
+  .bx-tools {
+    order: 1;
+    display: grid;
+    flex: 1 1 calc(100% + 16px);
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    min-height: 40px;
+    margin-left: -16px;
+    border-top: 1px solid var(--pm-border-soft);
+  }
+  .bx-tools .bx-anchor > .menu-anchor,
+  .bx-tools .bx-anchor > .menu-anchor > .bx-tool {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .bx-tools .bx-tool {
+    justify-content: center;
+  }
+  .bx-tools .bx-anchor > .menu-anchor > .bx-tool {
+    border-left: 0;
+  }
+  .bx-tools .bx-anchor .menu {
+    right: auto;
+    left: 0;
+  }
+}

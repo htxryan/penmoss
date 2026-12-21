@@ -1,0 +1,302 @@
+/* Off-screen drag preview pill for dataTransfer.setDragImage. */
+.tree-drag-ghost {
+  position: fixed;
+  top: -9999px;
+  left: -9999px;
+  z-index: -1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 16rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--pm-border-strong);
+  border-radius: 0;
+  background: var(--pm-raised);
+  color: var(--pm-fg);
+  font-family: var(--pm-font);
+  font-size: var(--pm-text-sidebar-item);
+  font-weight: var(--pm-weight-medium);
+  pointer-events: none;
+}
+
+.tree-drag-ghost-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tree-drag-ghost-count {
+  flex: none;
+  padding: 0 0.3rem;
+  border-radius: 0;
+  background: var(--pm-accent);
+  color: var(--pm-on-accent);
+  font-size: var(--pm-text-badge);
+  font-weight: var(--pm-weight-badge);
+  line-height: var(--pm-leading-tight);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .twisty,
+  .tree-guide {
+    transition: none;
+  }
+}
+
+.confirm {
+  max-width: 24rem;
+  padding: 1.1rem 1.25rem 1rem;
+  border: 1px solid var(--pm-border);
+  border-radius: 0;
+  background: var(--pm-raised);
+  color: var(--pm-fg);
+  box-shadow: 0 18px 48px color-mix(in oklab, var(--pm-shadow-color) 20%, transparent);
+}
+
+.confirm::backdrop {
+  background: color-mix(in oklab, var(--pm-shadow-color) 30%, transparent);
+}
+
+.confirm h2 {
+  margin: 0 0 0.5rem;
+  font-size: var(--pm-text-dialog-title);
+  font-weight: var(--pm-weight-dialog-title);
+}
+
+.confirm p {
+  margin: 0 0 1rem;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-body);
+  line-height: var(--pm-leading-body);
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+/*
+ * Settings and Feedback as icons (T51, A935), flush with the row's start and as tall as the row,
+ * square, with no margin or gap, as a notebook's buttons and a section's tools are (T63; Quanta
+ * feedback 2, A1121).
+ */
+.sb-foot {
+  --sb-foot-height: 2.25rem;
+  /* The update notice's action and ✕ (PEN-135 item 10). */
+  --sb-update-hit: 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  padding: 0 0 env(safe-area-inset-bottom);
+  border-top: 1px solid var(--pm-border);
+}
+
+.sb-foot .icon-btn {
+  flex: none;
+  width: var(--sb-foot-height);
+  height: var(--sb-foot-height);
+}
+
+/*
+ * The update notice in the bottom panel, above Settings and Feedback (PEN-135 item 10; it was a
+ * toast, A1305): the refresh icon in the accent, what it says in the small size and ✕ on the first
+ * line, its action in the accent under the text, flush like the row below (A1121).
+ */
+.sb-update {
+  display: grid;
+  flex: 1 0 100%;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.4rem;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 0.25rem 0 0.25rem 0.6rem;
+  border-bottom: 1px solid var(--pm-border-soft);
+  color: var(--pm-fg);
+  font-size: var(--pm-text-item);
+  line-height: var(--pm-leading-tight);
+}
+
+.sb-update > .i {
+  grid-area: 1 / 1;
+  color: var(--pm-accent);
+}
+
+.sb-update-text {
+  grid-area: 1 / 2;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sb-update-action {
+  grid-area: 2 / 2;
+  justify-self: start;
+  min-height: var(--sb-update-hit);
+  margin-inline-start: -0.4rem;
+  padding: 0 0.4rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--pm-accent);
+  font: inherit;
+  font-weight: var(--pm-weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sb-update-action:hover {
+  background: var(--pm-hover);
+}
+
+.sb-update-action:focus-visible {
+  outline: none;
+  box-shadow: var(--pm-ring);
+}
+
+.sb-foot .sb-update .sb-update-close {
+  grid-area: 1 / 3;
+  width: 2rem;
+  height: var(--sb-update-hit);
+  color: var(--pm-muted);
+}
+
+/* On the rail: the icon, with a dot in the accent at its corner. */
+.sb-update-dot {
+  position: relative;
+  color: var(--pm-accent);
+}
+
+.sb-update-badge {
+  position: absolute;
+  top: 22%;
+  right: 22%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--pm-accent);
+  box-shadow: 0 0 0 2px var(--pm-sidebar);
+}
+
+@media (max-width: 700px), (pointer: coarse) {
+  .sb-foot {
+    --sb-foot-height: var(--pm-hit);
+    --sb-update-hit: var(--pm-hit);
+  }
+}
+
+.back {
+  margin: 0 0 1rem;
+}
+
+/* "← Notes": the way back from Settings and the sign-in pages. */
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: var(--pm-control);
+  margin-left: -0.5rem;
+  padding: 0 0.5rem;
+  border-radius: 0;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-item);
+  font-weight: var(--pm-weight-medium);
+  text-decoration: none;
+}
+
+.back-link:hover {
+  background: var(--pm-hover);
+  color: var(--pm-fg);
+}
+
+.note-main {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.empty-state {
+  max-width: 28rem;
+  margin: 16vh auto 0;
+  padding: 0 1.5rem;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-body);
+  line-height: var(--pm-leading-relaxed);
+  text-align: center;
+}
+
+.empty-state h2,
+.empty-state h3 {
+  margin: 0.25rem 0 0.4rem;
+  color: var(--pm-fg);
+  font-size: var(--pm-text-group-head);
+  font-weight: var(--pm-weight-group-head);
+}
+
+.empty-state p {
+  margin: 0;
+}
+
+/* The dad joke (A1576): the heading, which wraps however long it runs. */
+.empty-state .empty-joke {
+  margin-bottom: 0.75rem;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.empty-state.compact {
+  margin: 2.5rem auto;
+}
+
+.empty-art {
+  width: 72px;
+  height: 72px;
+}
+
+.empty-art .art-page {
+  fill: var(--pm-raised);
+  stroke: var(--pm-border-strong);
+}
+
+.empty-art .art-lines {
+  fill: none;
+  stroke: var(--pm-border-strong);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.empty-art .art-moss {
+  fill: var(--pm-accent-soft);
+}
+
+.empty-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 0;
+  background: var(--pm-hover);
+  color: var(--pm-muted);
+}
+
+/* Rows not drawn (A1793, virtual-rows.ts): their height, so the scroll bar and positions hold. */
+.tree-gap {
+  flex: none;
+}
+
+/*
+ * An icon set on a note, folder or tag (PEN-371): a Lucide icon in the row's own muted colour,
+ * or a character at the icon's size, wherever the item is named.
+ */
+.item-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+.item-icon > svg {
+  display: block;
+}
+.item-icon-glyph {
+  line-height: var(--pm-leading-none);
+  overflow: hidden;
+}

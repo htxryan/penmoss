@@ -1,0 +1,538 @@
+/*
+ * The first run (T59, A1030; Ryan's review of #192, findings 2–4, First Run C): no git notebook
+ * yet, so the window holds one screen at a time, a column in the middle of it: the "Step n of 3"
+ * bar, a title, the one thing the screen asks, and a footer with Back and its button.
+ */
+.first-run {
+  display: flex;
+  box-sizing: border-box;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  padding: 1.5rem 1rem;
+}
+
+.first-run-plain {
+  max-width: 34rem;
+}
+
+/* The flow's screen stack: the screen itself is the column's child. */
+.fr-steps {
+  display: contents;
+}
+
+/*
+ * Add Notebook from Settings (A1562): the first run's screens over Settings, on the dialogs' scrim,
+ * the card in the middle as on the first run. It scrolls itself when the window is short.
+ */
+.fr-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: auto;
+  background: var(--pm-scrim);
+}
+
+.fr-sheet > .first-run {
+  min-height: 100%;
+}
+
+.fr-screen {
+  display: flex;
+  box-sizing: border-box;
+  flex-direction: column;
+  width: min(100%, 30rem);
+  min-height: min(36rem, calc(100vh - 6rem));
+  border: 1px solid var(--pm-border);
+  background: var(--pm-raised);
+  box-shadow: var(--pm-shadow);
+  font-size: var(--pm-text-body);
+  /* A page's title in a card this size is a step smaller, as on a phone (A1561). */
+  --pm-text-page-title: var(--pm-text-3xl);
+}
+
+.fr-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.8rem;
+  min-width: 0;
+  padding: 1.25rem 1.6rem 1.4rem;
+}
+
+.fr-centered {
+  justify-content: center;
+  gap: 0.9rem;
+  padding-bottom: 2.5rem;
+}
+
+.fr-screen h2 {
+  margin: 0;
+  font-size: var(--pm-text-page-title);
+  font-weight: var(--pm-weight-page-title);
+  letter-spacing: -0.01em;
+  line-height: var(--pm-leading-page-title);
+}
+
+.fr-screen h2:focus {
+  outline: none;
+}
+
+.fr-brand {
+  display: flex;
+}
+
+.fr-foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.75rem 1.6rem;
+  border-top: 1px solid var(--pm-border-soft);
+}
+
+.fr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  margin-inline-start: auto;
+}
+
+.fr-progress {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.fr-step {
+  margin: 0;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-list-head);
+  font-weight: var(--pm-weight-list-head);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.fr-bars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.fr-bars > span {
+  height: 3px;
+  background: var(--pm-border);
+}
+
+.fr-bars > .on {
+  background: var(--pm-accent);
+}
+
+.fr-lead {
+  margin: 0;
+  color: var(--pm-muted);
+  line-height: var(--pm-leading-body);
+}
+
+.fr-welcome {
+  font-size: var(--pm-text-body);
+}
+
+.fr-small {
+  font-size: var(--pm-text-help);
+}
+
+/* A button that reads as a link (Try Again, Use field-notes-2, Start One Here). */
+.fr-link {
+  display: inline;
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.fr-learn,
+.fr-link {
+  color: var(--pm-link);
+  font-size: var(--pm-text-item);
+}
+
+/* Inside a line of words, a link is the line's size. */
+:is(.fr-lead, .fr-warn, .fr-invalid-words, .fr-tree-none) .fr-link {
+  align-self: auto;
+  font-size: inherit;
+}
+
+/* The choices of 1.2 and 1.3: wide rows, each a radio button. */
+.fr-options {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.fr-option {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.4rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--pm-border);
+  background: var(--pm-raised);
+  cursor: pointer;
+}
+
+.fr-option:hover {
+  border-color: var(--pm-border-strong);
+}
+
+.fr-option:has(input:checked) {
+  border-color: var(--pm-accent);
+  background: var(--pm-accent-softer);
+  box-shadow: inset 0 0 0 1px var(--pm-accent);
+}
+
+.fr-option:has(input:focus-visible),
+.fr-choice:has(input:focus-visible) {
+  outline: 2px solid var(--pm-focus);
+  outline-offset: 2px;
+}
+
+.fr-option input,
+.fr-choice input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--pm-accent);
+}
+
+.fr-option-text {
+  display: grid;
+  flex: 1;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.fr-option-text strong {
+  font-weight: var(--pm-weight-semibold);
+}
+
+.fr-option-text > span {
+  color: var(--pm-muted);
+  font-size: var(--pm-text-help);
+}
+
+/*
+ * The account switcher above Pick Repository and Create New Repo (option 2, A1617): the account
+ * as a wide button, its menu as wide as it.
+ */
+.menu-anchor:has(> .fr-switcher) {
+  display: grid;
+}
+
+.fr-switcher {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.4rem;
+  padding: 0.55rem 0.9rem;
+  border: 1px solid var(--pm-border);
+  background: var(--pm-raised);
+  color: var(--pm-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fr-switcher:hover,
+.fr-switcher[aria-expanded='true'] {
+  border-color: var(--pm-border-strong);
+}
+
+.fr-switcher:focus-visible {
+  outline: 2px solid var(--pm-focus);
+  outline-offset: 2px;
+}
+
+.fr-switcher > .i {
+  color: var(--pm-muted);
+}
+
+.fr-switcher-initial {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  background: var(--pm-accent);
+  color: var(--pm-on-accent);
+  font-weight: var(--pm-weight-semibold);
+}
+
+.fr-switcher-text {
+  display: grid;
+  flex: 1;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.fr-switcher-text strong {
+  overflow: hidden;
+  font-weight: var(--pm-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fr-switcher-text > span {
+  color: var(--pm-muted);
+  font-size: var(--pm-text-help);
+}
+
+.menu-anchor > .fr-switcher ~ .menu {
+  left: 0;
+}
+
+.menu-item .fr-switcher-line {
+  margin-left: 0.6rem;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-help);
+}
+
+/* Work going on, and what went wrong. */
+.fr-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+}
+
+.fr-spin {
+  box-sizing: border-box;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--pm-border);
+  border-top-color: var(--pm-accent);
+  border-radius: 50%;
+  animation: fr-spin 0.8s linear infinite;
+}
+
+.btn.primary .fr-spin {
+  border-color: color-mix(in oklab, var(--pm-on-accent) 40%, transparent);
+  border-top-color: var(--pm-on-accent);
+}
+
+.fr-spin-lg {
+  width: 18px;
+  height: 18px;
+}
+
+@keyframes fr-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fr-spin {
+    animation-duration: 2.4s;
+  }
+}
+
+.fr-error {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid color-mix(in oklab, var(--pm-danger) 35%, transparent);
+  background: var(--pm-danger-soft);
+  line-height: var(--pm-leading-snug);
+}
+
+.fr-error > .i {
+  flex: none;
+  margin-top: 0.1rem;
+  color: var(--pm-danger);
+}
+
+.fr-ok {
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid color-mix(in oklab, var(--pm-accent) 35%, transparent);
+  background: var(--pm-accent-softer);
+}
+
+.fr-empty {
+  margin: 0;
+  padding: 1.75rem 1rem;
+  border: 1px dashed var(--pm-border-strong);
+  color: var(--pm-muted);
+  text-align: center;
+}
+
+/* The device code (2.4): large enough to read across a desk, and copied whole. */
+.fr-code {
+  display: block;
+  padding: 1rem;
+  border: 1px solid var(--pm-border);
+  background: var(--pm-bg);
+  font-family: var(--pm-mono);
+  font-size: var(--pm-text-display);
+  font-weight: var(--pm-weight-display);
+  line-height: var(--pm-leading-none);
+  letter-spacing: 0.12em;
+  text-align: center;
+  user-select: all;
+}
+
+.fr-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* Copy Code and Open GitHub's Page, side by side, each half the row. */
+.fr-row.fr-even > .btn {
+  flex: 1 1 0;
+}
+
+.fr-grow {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+/* Fields: the settings field, without its margins. */
+.fr-form,
+.fr-fields {
+  display: grid;
+  gap: 0.8rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fr-screen .fr-field {
+  margin: 0;
+}
+
+.fr-field .input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/*
+ * The card is the raised colour, as a field is, so a field on it read as none (Ryan's review of
+ * #193): every field on the card takes the page's colour and a stronger edge, in either theme.
+ */
+.fr-screen :is(.input, .pm-select) {
+  background-color: var(--pm-bg);
+}
+
+.fr-screen :is(.input, .pm-select):not(:focus, .fr-invalid) {
+  border-color: var(--pm-border-strong);
+}
+
+.fr-repo-name {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: var(--pm-weight-regular);
+}
+
+.fr-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--pm-text-meta);
+  font-weight: var(--pm-weight-regular);
+}
+
+.fr-owner {
+  font-weight: var(--pm-weight-regular);
+}
+
+.input.fr-invalid {
+  border-color: var(--pm-danger);
+}
+
+.fr-invalid-words {
+  color: var(--pm-danger);
+  font-size: var(--pm-text-help);
+  font-weight: var(--pm-weight-regular);
+}
+
+.fr-warn {
+  padding: 0.4rem 0.5rem;
+  background: var(--pm-warn-bg);
+  font-size: var(--pm-text-help);
+  font-weight: var(--pm-weight-regular);
+}
+
+.fr-more > summary {
+  color: var(--pm-link);
+  font-size: var(--pm-text-item);
+  cursor: pointer;
+}
+
+.fr-more .settings-field {
+  margin: 0.6rem 0 0;
+}
+
+/* Where a notebook is or goes: its folder and branch, each with its icon. */
+.fr-loc {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+  font-weight: var(--pm-weight-regular);
+}
+
+.fr-loc > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.fr-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--pm-border);
+  background: var(--pm-bg);
+  overflow-wrap: anywhere;
+}
+
+.fr-card-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  background: var(--pm-accent-soft);
+  color: var(--pm-accent);
+}
+
+.fr-card-text {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.fr-card-title {
+  font-weight: var(--pm-weight-semibold);
+}

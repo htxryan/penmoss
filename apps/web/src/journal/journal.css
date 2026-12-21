@@ -212,11 +212,6 @@
   font-weight: var(--pm-weight-row-label);
 }
 
-/* A small number (Notes in Recent Notes): a field its size, not the column's width (T53 pass). */
-.settings-field > .settings-count {
-  width: 6rem;
-}
-
 /* A short choice (Show Tooltips After, PEN-70): as wide as its longest option needs. */
 .settings-field > .settings-choice {
   width: 13rem;

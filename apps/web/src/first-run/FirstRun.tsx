@@ -63,7 +63,8 @@ import { RepoTree } from './FirstRunRepos';
 import { AiProviderStep, AiQuestion } from './FirstRunAi';
 import { SettingUp } from './FirstRunSetup';
 import { hostWords, isOpen, useAllSources } from '../sources';
-import '../sources/sources.css';
+import './first-run.css';
+import './first-run-steps.css';
 import { bestEffort } from '@penmoss/core/best-effort';
 
 /** Renders `children` once there is a notebook; the first run (or a wait) until then. */

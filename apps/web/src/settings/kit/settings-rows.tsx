@@ -8,7 +8,7 @@
 import { Icon } from '@penmoss/ui/icons';
 import type { InputHTMLAttributes, MouseEvent, ReactNode } from 'react';
 import { deviceOnlyTip } from '../../theme';
-import '../../theme/look-settings.css';
+import './settings-rows.css';
 
 /**
  * A setting (or, with `many`, a group of them) kept on this device alone (A1559): a laptop. Its

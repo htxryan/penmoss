@@ -11,6 +11,7 @@
  */
 import { useId, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { fontLabel } from './specimen-label';
+import './look-settings.css';
 
 interface Sample {
   readonly role: string;

@@ -25,6 +25,7 @@ import { PreviewZoom } from './PreviewZoom';
 import { TypeSpecimen } from './TypeSpecimen';
 import { useThemeController, useThemeState } from './hooks';
 import { pluralise } from '@penmoss/core/words';
+import './look-settings.css';
 
 /** Edits are saved (and synced) once they pause this long; the page shows them at once. */
 const SAVE_DELAY_MS = 400;

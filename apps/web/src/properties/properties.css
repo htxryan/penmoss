@@ -37,9 +37,9 @@
   min-width: 0;
 }
 
-.props-problem {
+.props-rename .pm-problem,
+.props-rename .props-note {
   flex-basis: 100%;
-  font-size: var(--pm-text-help);
 }
 
 .props-notes {

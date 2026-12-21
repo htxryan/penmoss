@@ -5,7 +5,7 @@
  * lights hidden) and the native title bar keep the layout as it was. The rows keep their
  * height: the note starts higher by the native title bar's 28 px.
  */
-:root {
+html {
   /* The room for the lights: 16 px, three buttons (60 px on macOS 26), and 12 px after them. */
   --pm-titlebar-inset: 88px;
   /* The first row, where the lights are centred (TITLE_BAR_ROW in apps/desktop). */

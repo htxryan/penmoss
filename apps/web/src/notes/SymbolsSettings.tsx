@@ -23,7 +23,7 @@ import { Icon, type IconName } from '@penmoss/ui/icons';
 import { useId, useState } from 'react';
 import { useCommands, useCommandsVersion, useKeys } from '../commands';
 import { ColourPicker, type ColourSwatch, Menu, MenuItem, useReorder } from '../shell';
-import '../theme/look-settings.css';
+import './symbols-settings.css';
 import { GlyphPicker } from '../icons';
 import { SPACES_CLASH, symbolKeysMayClash, useLineSymbols } from './symbols';
 import { SettingsHeader } from '../settings/kit';
