@@ -8,7 +8,8 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.AutoMigrationSpec
 import androidx.sqlite.db.SupportSQLiteDatabase
-import app.penmoss.feedback.FeedbackDao
+import app.penmoss.feedback.FeedbackContextDao
+import app.penmoss.feedback.FeedbackOutboxDao
 import app.penmoss.feedback.FeedbackOutboxEntity
 
 /** The device's cache (T32): note metadata, the folder tree, and each note's opaque updates. */
@@ -200,15 +201,20 @@ abstract class PenmossDatabase : RoomDatabase() {
 
     abstract fun backlinksCache(): BacklinksCacheDao
 
-    /** Feedback's outbox (T49, A796) and the counts its captured context reads. */
-    abstract fun feedback(): FeedbackDao
+    /** Feedback's outbox (T49, A796) for a notebook graph. */
+    abstract fun feedbackOutbox(): FeedbackOutboxDao
+
+    /** Captured feedback context counts from this notebook's tables (T49, A791). */
+    abstract fun feedbackContext(): FeedbackContextDao
 
     companion object {
+        const val NAME = "penmoss.db"
+
         /**
-         * The app's own database (device settings since T59, A1041), or ([name]) a git notebook's own (T50 G7, A880): the same
-         * schema in a file of its own, so nothing crosses sources (A826) and no key needs a source.
+         * A git notebook's own database (T50 G7, A880), or the legacy `penmoss.db` schema: the
+         * same schema in a file of its own, so nothing crosses sources (A826) and no key needs a source.
          */
-        fun open(context: Context, name: String = "penmoss.db"): PenmossDatabase =
+        fun open(context: Context, name: String = NAME): PenmossDatabase =
             Room.databaseBuilder(context, PenmossDatabase::class.java, name)
                 .addCallback(KEEP_STATEMENTS)
                 .build()

@@ -31,7 +31,7 @@ import kotlinx.coroutines.sync.withLock
  *   tried again when another token is saved.
  */
 class FeedbackOutbox(
-    private val dao: FeedbackDao,
+    private val dao: FeedbackOutboxDao,
     /** `filesDir/feedback/outbox`: a folder per submission holding its screenshots. */
     private val dir: File,
     private val api: PenmossFeedbackApi,

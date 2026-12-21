@@ -27,7 +27,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * over it, the queue that sends them, where quick capture goes (A336), and a git notebook's
  * device map (A1014).
  */
-class SettingsStore(private val db: PenmossDatabase) {
+class SettingsStore(private val db: PenmossDatabase) : DeviceSettingsMirror {
     private val settings = db.settings()
     private val pendingSettings = db.pendingSettings()
 
@@ -106,7 +106,7 @@ class SettingsStore(private val db: PenmossDatabase) {
     // --- quick capture (A336) ---
 
     /** Where captures go unless the person picks the other: the last pass's word, or today's note. */
-    suspend fun captureDestination(): String =
+    override suspend fun captureDestination(): String =
         settings.get(CAPTURE_DESTINATION)?.takeIf { it == CaptureRequest.INBOX } ?: CaptureRequest.DAILY
 
     /** The synced time zone the last pass brought, or null before one did (A344). */
@@ -130,12 +130,12 @@ class SettingsStore(private val db: PenmossDatabase) {
     /** Settings changed here that the server would not take (400, 413 or 403), and its reason. */
     data class SettingsRefusal(val keys: List<String>, val message: String)
 
-    fun observeSettings(): Flow<SettingsState> =
+    override fun observeSettings(): Flow<SettingsState> =
         combine(settings.observe(SYNCED_SETTINGS), pendingSettings.observeAll(), settings.observe(SETTINGS_REFUSED)) { synced, pending, refused ->
             settingsOf(synced, pending, refused)
         }
 
-    suspend fun settingsNow(): SettingsState =
+    override suspend fun settingsNow(): SettingsState =
         db.withTransaction { settingsOf(settings.get(SYNCED_SETTINGS), pendingSettings.all(), settings.get(SETTINGS_REFUSED)) }
 
     // --- a git notebook's device map (A1014) ---
@@ -154,12 +154,12 @@ class SettingsStore(private val db: PenmossDatabase) {
      * The look and layout this phone keeps alone: never sent, never in a notebook. A JsonNull is
      * "back to the default here", whatever the Journal notebook holds.
      */
-    fun observeLocalSettings(): Flow<JsonObject> = settings.observe(LOCAL_SETTINGS).map(::objectOf)
+    override fun observeLocalSettings(): Flow<JsonObject> = settings.observe(LOCAL_SETTINGS).map(::objectOf)
 
-    suspend fun localSettingsNow(): JsonObject = objectOf(settings.get(LOCAL_SETTINGS))
+    override suspend fun localSettingsNow(): JsonObject = objectOf(settings.get(LOCAL_SETTINGS))
 
     /** Keeps [changes] on this phone alone (a null: its default here). */
-    suspend fun keepLocally(changes: Map<String, JsonElement?>) = db.withTransaction {
+    override suspend fun keepLocally(changes: Map<String, JsonElement?>) = db.withTransaction {
         val now = objectOf(settings.get(LOCAL_SETTINGS)).toMutableMap()
         for ((key, value) in changes) now[key] = value ?: JsonNull
         settings.put(SettingEntity(LOCAL_SETTINGS, JsonObject(now).toString()))
@@ -191,18 +191,18 @@ class SettingsStore(private val db: PenmossDatabase) {
     }
 
     /** The synced settings as stored, to compare with what they should be. */
-    fun observeSyncedSettings(): Flow<JsonObject?> = settings.observe(SYNCED_SETTINGS).map { it?.let(::objectOf) }
+    override fun observeSyncedSettings(): Flow<JsonObject?> = settings.observe(SYNCED_SETTINGS).map { it?.let(::objectOf) }
 
-    suspend fun syncedSettingsNow(): JsonObject? = settings.get(SYNCED_SETTINGS)?.let(::objectOf)
+    override suspend fun syncedSettingsNow(): JsonObject? = settings.get(SYNCED_SETTINGS)?.let(::objectOf)
 
     /**
      * The device's settings from the Journal notebook's device map, with no account (A1014): they
      * stand where the account's would, so every screen reads and changes them as before.
      */
-    suspend fun useDeviceSettings(map: JsonObject) = settings.put(SettingEntity(SYNCED_SETTINGS, map.toString()))
+    override suspend fun useDeviceSettings(map: JsonObject) = settings.put(SettingEntity(SYNCED_SETTINGS, map.toString()))
 
     /** [changes] shown at once over the settings (a null removes one), while they are written. */
-    suspend fun showSettingChanges(changes: Map<String, JsonElement?>) = db.withTransaction {
+    override suspend fun showSettingChanges(changes: Map<String, JsonElement?>) = db.withTransaction {
         val now = objectOf(settings.get(SYNCED_SETTINGS)).toMutableMap()
         for ((key, value) in changes) if (value == null || value is JsonNull) now.remove(key) else now[key] = value
         settings.put(SettingEntity(SYNCED_SETTINGS, JsonObject(now).toString()))
@@ -334,7 +334,7 @@ class SettingsStore(private val db: PenmossDatabase) {
         settings.put(SettingEntity(SETTINGS_REFUSED, stored.toString()))
     }
 
-    suspend fun dismissSettingsRefusal() = db.withTransaction { settings.delete(SETTINGS_REFUSED) }
+    override suspend fun dismissSettingsRefusal() = db.withTransaction { settings.delete(SETTINGS_REFUSED) }
 
     /** Drops these changes without a word. */
     @VisibleForTesting

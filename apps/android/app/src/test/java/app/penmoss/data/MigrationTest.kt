@@ -508,7 +508,7 @@ class MigrationTest {
         val db = Room.databaseBuilder(context, PenmossDatabase::class.java, name).build()
         try {
             assertEquals("Trip", NoteStore(db).editor.note("kept")!!.title)
-            val outbox = db.feedback()
+            val outbox = db.feedbackOutbox()
             assertEquals(0, outbox.count())
             assertEquals(1L, outbox.insert(app.penmoss.feedback.FeedbackOutboxEntity("01JBXYZ0000000000000000001", "{}", "Sync broke", createdAt = 5)))
             assertEquals(-1L, outbox.insert(app.penmoss.feedback.FeedbackOutboxEntity("01JBXYZ0000000000000000001", "{}", "again")))

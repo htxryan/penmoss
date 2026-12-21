@@ -11,7 +11,8 @@ import app.penmoss.analytics.SettingEvents
 import app.penmoss.capture.ClipRenderClient
 import app.penmoss.capture.PageFetcher
 import app.penmoss.capture.PageRenderer
-import app.penmoss.data.PenmossDatabase
+import app.penmoss.data.DeviceDatabase
+import app.penmoss.data.DeviceSettingsStore
 import app.penmoss.data.SettingsStore
 import app.penmoss.editor.NotePages
 import app.penmoss.editor.PluginPages
@@ -84,10 +85,10 @@ import okhttp3.OkHttpClient
 class DeviceGraph(
     context: Context,
     /**
-     * The phone's own database (`penmoss.db`): the device settings' mirror and feedback that was
-     * waiting before T59 only. The personal notes it kept are left untouched (A1041).
+     * The phone's own database (`device.db`, PEN-414, A1996): the device settings mirror and
+     * device-level queued feedback only. Legacy personal notes in `penmoss.db` are left untouched (A1041).
      */
-    val database: PenmossDatabase = PenmossDatabase.open(context),
+    val database: DeviceDatabase = DeviceDatabase.open(context),
     box: SecretBox = KeystoreSecretBox(),
     val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     /** The activity on screen, which the owner check prompts over (A421). */
@@ -188,7 +189,7 @@ class DeviceGraph(
     )
 
     /** The device's settings as the screens read them: the Journal notebook's device map, laid here (A1014). */
-    val store: SettingsStore = SettingsStore(database)
+    val store: DeviceSettingsStore = DeviceSettingsStore(database)
 
     /**
      * Proof specs only: web clips may reach this phone's own loopback, where a spec's fixture site
@@ -345,7 +346,7 @@ class DeviceGraph(
      * New feedback waits in the notebook's graph it was sent from.
      */
     val feedbackOutbox = FeedbackOutbox(
-        database.feedback(),
+        database.feedbackOutbox(),
         File(context.filesDir, "feedback/outbox"),
         githubFeedback,
         onRetry = { sendFeedbackSoon() },

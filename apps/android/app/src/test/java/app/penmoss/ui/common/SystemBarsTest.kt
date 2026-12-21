@@ -11,7 +11,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.penmoss.PenmossApp
 import app.penmoss.TestGraphs
 import app.penmoss.capture.CaptureActivity
-import app.penmoss.engine.api.SyncTree
 import app.penmoss.engine.settings.SettingKeys
 import app.penmoss.stopMainScope
 import app.penmoss.ui.MainActivity
@@ -59,8 +58,8 @@ class SystemBarsTest {
     }
 
     /** The device settings read again, now saying [mode]. */
-    private fun settle(mode: String, hash: String) {
-        runBlocking { graph.store.saveTreeSettings(SyncTree(hash = hash, settings = JsonObject(mapOf(SettingKeys.MODE to JsonPrimitive(mode))))) }
+    private fun settle(mode: String, @Suppress("UNUSED_PARAMETER") hash: String) {
+        runBlocking { graph.store.useDeviceSettings(JsonObject(mapOf(SettingKeys.MODE to JsonPrimitive(mode)))) }
         // Room answers on its own thread and the app's flows collect on the main looper: wait until
         // the appearance the screen will read has the settings, however slow the machine.
         compose.waitUntil(5_000) {

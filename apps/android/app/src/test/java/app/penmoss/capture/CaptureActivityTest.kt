@@ -35,10 +35,11 @@ import app.penmoss.NotebookGraph
 import app.penmoss.PenmossApp
 import app.penmoss.TestGraphs
 import app.penmoss.engine.api.CaptureRequest
-import app.penmoss.engine.api.CaptureSetting
-import app.penmoss.engine.api.SyncTree
+import app.penmoss.engine.settings.SettingKeys
 import app.penmoss.stopMainScope
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -211,7 +212,9 @@ class CaptureActivityTest {
     fun theSheetStartsOnTheDestinationTheOtherAppsRemember() {
         phone()
         // The device's setting, as the Journal notebook's device map last gave it (A1014).
-        runBlocking { main.store.saveTreeSettings(SyncTree(hash = "h", capture = CaptureSetting(CaptureRequest.INBOX))) }
+        runBlocking {
+            main.store.useDeviceSettings(JsonObject(mapOf(SettingKeys.CAPTURE to JsonPrimitive(CaptureRequest.INBOX))))
+        }
         launch(Intent(ShareIntents.ACTION_CAPTURE))
         compose.onNodeWithTag("captureInbox").assertIsSelected()
     }
@@ -372,8 +375,8 @@ class CaptureActivityTest {
         compose.onNodeWithTag("captureOpenApp").performClick()
         awaitClosed()
         assertEquals("app.penmoss.ui.MainActivity", shadowOf(app).nextStartedActivity.component?.className)
-        // Nothing was kept anywhere: the app's own database holds no captures.
-        assertEquals(0, runBlocking { main.database.captures().all() }.size)
+        // Nothing was kept anywhere: no git notebook exists, and DeviceDatabase has no captures table (A1996).
+        assertTrue(main.git.list.value.isEmpty())
     }
 
     @Test
