@@ -1,4 +1,4 @@
-// The UI audit's Title Case rule (@penmoss/core/title-case; A938, A1645): `task ports:test`.
+// The UI audit's Title Case rule (@penmoss/core/title-case; A938, A1645): `task scripts:test`.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { auditTitleCase, isTitleLike } from '../packages/core/src/ui-data/title-case.ts';
