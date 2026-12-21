@@ -204,7 +204,7 @@ class TrashModel(
                     // The server never had it, or has dropped it already: only this copy goes.
                     // Only when it says so: another 404 (a proxy's page) leaves the copy.
                     error is ApiException && error.noSuchNote -> Said(gone(entry), SnackbarTone.Trash)
-                    error is ApiException && error.status == 409 ->
+                    error is ApiException && (error.code == "not_in_trash" || error.code == "conflict") ->
                         Said("Penmoss doesn’t have “${entry.title}” in Trash yet. Try again in a moment.", SnackbarTone.Info)
                     else -> Said(purgeFailure(error), SnackbarTone.Error)
                 }

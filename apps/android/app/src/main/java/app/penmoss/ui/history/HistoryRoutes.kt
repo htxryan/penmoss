@@ -308,7 +308,7 @@ class HistoryModel(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: ApiException) {
-                state.update { it.copy(detailLoading = false, detailError = "That version could not be loaded (error ${error.status}).") }
+                state.update { it.copy(detailLoading = false, detailError = "That version could not be loaded (${error.code}).") }
             } catch (error: IOException) {
                 state.update { it.copy(detailLoading = false, detailError = "That version didn’t load. Try again.") }
             }

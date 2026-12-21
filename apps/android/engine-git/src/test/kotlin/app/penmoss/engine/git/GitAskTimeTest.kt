@@ -133,7 +133,7 @@ class GitAskTimeTest {
                     val answer = if (ok) {
                         mapOf("ok" to JsonPrimitive(true), "value" to JsonNull)
                     } else {
-                        mapOf("ok" to JsonPrimitive(false), "status" to JsonPrimitive(403), "code" to JsonPrimitive("not_confirmed"), "message" to JsonPrimitive("Not confirmed on this phone."))
+                        mapOf("ok" to JsonPrimitive(false), "code" to JsonPrimitive("not_confirmed"), "message" to JsonPrimitive("Not confirmed on this phone."))
                     }
                     app(frame(mapOf("k" to JsonPrimitive("ok"), "id" to JsonPrimitive(id), "v" to JsonObject(answer))))
                 }

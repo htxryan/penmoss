@@ -63,6 +63,7 @@ import app.penmoss.engine.api.SetNoteKeyReply
 import app.penmoss.engine.api.NoteHistory
 import app.penmoss.engine.api.NotePlace
 import app.penmoss.engine.api.NotebookApi
+import app.penmoss.engine.api.NotebookOps
 import app.penmoss.engine.api.PenmossJson
 import app.penmoss.engine.api.RemovedItems
 import app.penmoss.engine.api.RestoredFolder
@@ -135,90 +136,90 @@ class GitNotebookApi(
     )
 
     override suspend fun changes(since: Long): ChangesPage =
-        read("changes", ChangesPage.serializer()) { put("since", since) }
+        read(NotebookOps.CHANGES, ChangesPage.serializer()) { put("since", since) }
 
     override suspend fun batch(notes: List<BatchEntry>): BatchReply =
-        read("batch", BatchReply.serializer(), encode(BatchRequest.serializer(), BatchRequest(notes)))
+        read(NotebookOps.BATCH, BatchReply.serializer(), encode(BatchRequest.serializer(), BatchRequest(notes)))
 
     override suspend fun tree(since: String?): SyncTree =
-        read("tree", SyncTree.serializer()) { if (since != null) put("since", since) }
+        read(NotebookOps.TREE, SyncTree.serializer()) { if (since != null) put("since", since) }
 
     override suspend fun dailyNote(date: String?, period: String): DailyNoteRef =
-        read("dailyNote", DailyNoteRef.serializer()) {
+        read(NotebookOps.DAILY_NOTE, DailyNoteRef.serializer()) {
             if (date != null) put("date", date)
             put("period", period)
         }
 
     override suspend fun capture(request: CaptureRequest): CaptureReply =
-        read("capture", CaptureReply.serializer(), encode(CaptureRequest.serializer(), request))
+        read(NotebookOps.CAPTURE, CaptureReply.serializer(), encode(CaptureRequest.serializer(), request))
 
     override suspend fun clipRead(url: String, contentType: String?, bytes: ByteArray): ClipRead {
         val args = buildJsonObject {
             put("url", url)
             if (contentType != null) put("contentType", contentType)
         }
-        return decode(ClipRead.serializer(), call("clipRead", args, bytes))
+        return decode(ClipRead.serializer(), call(NotebookOps.CLIP_READ, args, bytes))
     }
 
     override suspend fun clipCompose(request: ClipComposeRequest): ClipNote =
-        read("clipCompose", ClipNote.serializer(), encode(ClipComposeRequest.serializer(), request))
+        read(NotebookOps.CLIP_COMPOSE, ClipNote.serializer(), encode(ClipComposeRequest.serializer(), request))
 
-    override suspend fun sampleNotes(): String? = read("sampleNotes", SampleNotesRef.serializer()).id
+    override suspend fun sampleNotes(): String? = read(NotebookOps.SAMPLE_NOTES, SampleNotesRef.serializer()).id
 
-    override suspend fun tags(): List<TagCount> = read("tags", TagList.serializer()).tags
+    override suspend fun tags(): List<TagCount> = read(NotebookOps.TAGS, TagList.serializer()).tags
 
     override suspend fun propertyNames(): List<PropertyName> =
-        read("propertyNames", PropertyNameList.serializer()).properties
+        read(NotebookOps.PROPERTY_NAMES, PropertyNameList.serializer()).properties
 
     override suspend fun listProperties(): List<PropertyRow> =
-        read("listProperties", PropertyRowList.serializer()).properties
+        read(NotebookOps.LIST_PROPERTIES, PropertyRowList.serializer()).properties
 
     override suspend fun propertyNotes(name: String): List<PropertyNote> =
-        read("propertyNotes", PropertyNoteList.serializer()) { put("name", name) }.notes
+        read(NotebookOps.PROPERTY_NOTES, PropertyNoteList.serializer()) { put("name", name) }.notes
 
     override suspend fun renameProperty(from: String, to: String): PropertyRenamed =
-        read("renameProperty", PropertyRenamed.serializer()) {
+        read(NotebookOps.RENAME_PROPERTY, PropertyRenamed.serializer()) {
             put("from", from)
             put("to", to)
         }
 
     override suspend fun deleteProperty(name: String): PropertyDeleted =
-        read("deleteProperty", PropertyDeleted.serializer()) { put("name", name) }
+        read(NotebookOps.DELETE_PROPERTY, PropertyDeleted.serializer()) { put("name", name) }
 
     override suspend fun undoPropertyChange(undo: String): PropertyUndone =
-        read("undoPropertyChange", PropertyUndone.serializer()) { put("undo", undo) }
+        read(NotebookOps.UNDO_PROPERTY_CHANGE, PropertyUndone.serializer()) { put("undo", undo) }
 
     override suspend fun renameTag(from: String, to: String, noteIds: List<String>): TagRenameReply =
-        read("renameTag", TagRenameReply.serializer()) {
+        read(NotebookOps.RENAME_TAG, TagRenameReply.serializer()) {
             put("from", from)
             put("to", to)
             put("noteIds", JsonArray(noteIds.map(::JsonPrimitive)))
         }
 
     override suspend fun duplicateNote(noteId: String): DuplicatedNote =
-        read("duplicateNote", DuplicatedNote.serializer()) { put("id", noteId) }
+        read(NotebookOps.DUPLICATE_NOTE, DuplicatedNote.serializer()) { put("id", noteId) }
 
-    override suspend fun templates(): TemplateList = read("templates", TemplateList.serializer()) {}
+    override suspend fun templates(): TemplateList = read(NotebookOps.TEMPLATES, TemplateList.serializer()) {}
 
     override suspend fun templateContent(templateId: String): TemplateContent =
-        read("templateContent", TemplateContent.serializer()) { put("id", templateId) }
+        read(NotebookOps.TEMPLATE_CONTENT, TemplateContent.serializer()) { put("id", templateId) }
 
     override suspend fun mergeNotes(noteId: String, intoId: String, start: Boolean): MergedNote =
-        read("mergeNotes", MergedNote.serializer()) {
+        read(NotebookOps.MERGE_NOTES, MergedNote.serializer()) {
             put("id", noteId)
             put("into", intoId)
             put("place", if (start) "start" else "end")
         }
 
     override suspend fun randomNote(except: String?, folderId: String?, tag: String?): RandomNote =
-        read("randomNote", RandomNote.serializer()) {
+        read(NotebookOps.RANDOM_NOTE, RandomNote.serializer()) {
             except?.let { put("except", it) }
             folderId?.let { put("folderId", it) }
             tag?.let { put("tag", it) }
         }
 
     override suspend fun createBase(folderId: String?, title: String?, choice: NewBaseChoice?): CreatedBase =
-        read("createBase", CreatedBase.serializer()) {
+        read(NotebookOps.CREATE_BASE, CreatedBase.serializer()) {
             put("folderId", folderId?.let(::JsonPrimitive) ?: JsonNull)
             title?.let { put("title", it) }
             choice?.let { put("choice", it.json) }
@@ -232,7 +233,7 @@ class GitNotebookApi(
         describe: String?,
         target: app.penmoss.engine.bridge.CommentTarget?,
     ): CreatedBase =
-        read("createItem", CreatedBase.serializer()) {
+        read(NotebookOps.CREATE_ITEM, CreatedBase.serializer()) {
             put("folderId", folderId?.let(::JsonPrimitive) ?: JsonNull)
             put("kind", kind)
             put("ext", ext)
@@ -251,36 +252,36 @@ class GitNotebookApi(
         }
 
     override suspend fun plugins(states: String): PluginsSummary =
-        read("plugins", PluginsSummary.serializer()) { put("states", states) }
+        read(NotebookOps.PLUGINS, PluginsSummary.serializer()) { put("states", states) }
 
     override suspend fun pluginBundle(folder: String): JsonArray =
-        (call("pluginBundle") { put("folder", folder) }.value as? JsonObject)?.get("files") as? JsonArray
+        (call(NotebookOps.PLUGIN_BUNDLE) { put("folder", folder) }.value as? JsonObject)?.get("files") as? JsonArray
             ?: JsonArray(emptyList())
 
     override suspend fun pluginSources(): JsonArray =
-        (call("pluginSources", JsonObject(emptyMap())).value as? JsonObject)?.get("sources") as? JsonArray ?: JsonArray(emptyList())
+        (call(NotebookOps.PLUGIN_SOURCES, JsonObject(emptyMap())).value as? JsonObject)?.get("sources") as? JsonArray ?: JsonArray(emptyList())
 
     override suspend fun pluginFoldersToCopy(sources: JsonArray): List<String> =
-        ((call("pluginFoldersToCopy") { put("sources", sources) }.value as? JsonObject)?.get("folders") as? JsonArray)
+        ((call(NotebookOps.PLUGIN_FOLDERS_TO_COPY) { put("sources", sources) }.value as? JsonObject)?.get("folders") as? JsonArray)
             ?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }
             .orEmpty()
 
     override suspend fun putPluginFolder(folder: String, files: JsonArray) {
-        call("putPluginFolder") {
+        call(NotebookOps.PUT_PLUGIN_FOLDER) {
             put("folder", folder)
             put("files", files)
         }
     }
 
     override suspend fun renameItem(id: String, title: String) {
-        call("renameItem") {
+        call(NotebookOps.RENAME_ITEM) {
             put("id", id)
             put("title", title)
         }
     }
 
     override suspend fun setNoteKey(id: String, key: String?, reassign: Boolean): SetNoteKeyReply =
-        read("setNoteKey", SetNoteKeyReply.serializer()) {
+        read(NotebookOps.SET_NOTE_KEY, SetNoteKeyReply.serializer()) {
             put("id", id)
             if (reassign) put("reassign", true)
             else put("key", key?.let(::JsonPrimitive) ?: JsonNull)
@@ -292,7 +293,7 @@ class GitNotebookApi(
         floor: Int?,
         inherit: Boolean?,
     ): SetFolderKeysReply =
-        read("setFolderKeys", SetFolderKeysReply.serializer()) {
+        read(NotebookOps.SET_FOLDER_KEYS, SetFolderKeysReply.serializer()) {
             put("id", folderId)
             put("prefix", prefix?.let(::JsonPrimitive) ?: JsonNull)
             floor?.let { put("floor", it) }
@@ -304,18 +305,18 @@ class GitNotebookApi(
         prefix: String?,
         apply: Boolean,
     ): MigrateFolderKeysReply =
-        read("migrateFolderKeys", MigrateFolderKeysReply.serializer()) {
+        read(NotebookOps.MIGRATE_FOLDER_KEYS, MigrateFolderKeysReply.serializer()) {
             put("id", folderId)
             prefix?.let { put("prefix", it) }
             put("apply", apply)
         }
 
     override suspend fun removePlugin(folder: String) {
-        call("removePlugin") { put("folder", folder) }
+        call(NotebookOps.REMOVE_PLUGIN) { put("folder", folder) }
     }
 
     override suspend fun pluginPreview(archive: ByteArray, kind: String, origin: String, states: String): PluginPreview =
-        decode(PluginPreview.serializer(), call("pluginPreview", pluginArgs(kind, origin, states), archive))
+        decode(PluginPreview.serializer(), call(NotebookOps.PLUGIN_PREVIEW, pluginArgs(kind, origin, states), archive))
 
     /**
      * Installs the preview the page kept, so the archive crosses once; if the page has not kept it
@@ -324,7 +325,7 @@ class GitNotebookApi(
     override suspend fun installPlugin(archive: ByteArray, kind: String, origin: String, states: String, staged: String?): PluginInstalled {
         if (staged != null) {
             try {
-                return read("installPlugin", PluginInstalled.serializer()) {
+                return read(NotebookOps.INSTALL_PLUGIN, PluginInstalled.serializer()) {
                     put("staged", staged)
                     put("states", states)
                 }
@@ -332,7 +333,7 @@ class GitNotebookApi(
                 if (error.code != "plugin_preview_gone") throw error
             }
         }
-        return decode(PluginInstalled.serializer(), call("installPlugin", pluginArgs(kind, origin, states), archive))
+        return decode(PluginInstalled.serializer(), call(NotebookOps.INSTALL_PLUGIN, pluginArgs(kind, origin, states), archive))
     }
 
     /** What the engine page needs beside an archive from GitHub, whose bytes go as the call's own. */
@@ -343,16 +344,16 @@ class GitNotebookApi(
     }
 
     override suspend fun guideNewBase(source: NewBaseSource, choice: NewBaseChoice?): NewBaseGuide =
-        read("guideNewBase", NewBaseGuide.serializer()) {
+        read(NotebookOps.GUIDE_NEW_BASE, NewBaseGuide.serializer()) {
             put("source", source.json)
             choice?.let { put("choice", it.json) }
         }
 
     override suspend fun propertySchema(): List<SchemaProperty> =
-        read("propertySchema", PropertySchemaList.serializer()).properties
+        read(NotebookOps.PROPERTY_SCHEMA, PropertySchemaList.serializer()).properties
 
     override suspend fun queryBase(baseId: String, view: String?, offset: Int, limit: Int?, thisId: String?): BaseQueryReply =
-        read("queryBase", BaseQueryReply.serializer()) {
+        read(NotebookOps.QUERY_BASE, BaseQueryReply.serializer()) {
             put("id", baseId)
             view?.let { put("view", it) }
             put("offset", offset)
@@ -361,13 +362,13 @@ class GitNotebookApi(
         }
 
     override suspend fun pageData(method: String, params: String): String =
-        call("pageData") {
+        call(NotebookOps.PAGE_DATA) {
             put("method", method)
             put("params", PenmossJson.parseToJsonElement(params))
         }.value.toString()
 
     override suspend fun baseScreen(baseId: String, view: String?, offset: Int, limit: Int?): BaseScreenReply =
-        read("baseScreen", BaseScreenReply.serializer()) {
+        read(NotebookOps.BASE_SCREEN, BaseScreenReply.serializer()) {
             put("id", baseId)
             view?.let { put("view", it) }
             put("offset", offset)
@@ -375,7 +376,7 @@ class GitNotebookApi(
         }
 
     override suspend fun baseLayout(baseId: String, view: String, options: List<JsonObject>): JsonObject =
-        read("baseLayout", JsonObject.serializer()) {
+        read(NotebookOps.BASE_LAYOUT, JsonObject.serializer()) {
             put("id", baseId)
             put("view", view)
             put("options", JsonArray(options))
@@ -388,7 +389,7 @@ class GitNotebookApi(
         thisId: String,
         layouts: Map<String, List<JsonObject>>,
     ): JsonObject =
-        read("baseEmbed", JsonObject.serializer()) {
+        read(NotebookOps.BASE_EMBED, JsonObject.serializer()) {
             target?.let { put("target", it) }
             yaml?.let { put("yaml", it) }
             view?.let { put("view", it) }
@@ -397,22 +398,22 @@ class GitNotebookApi(
         }
 
     override suspend fun changeBase(baseId: String, change: JsonObject): BaseChanged =
-        read("changeBase", BaseChanged.serializer()) {
+        read(NotebookOps.CHANGE_BASE, BaseChanged.serializer()) {
             put("id", baseId)
             put("change", change)
         }
 
     override suspend fun baseThreads(baseId: String): JsonObject =
-        read("baseThreads", JsonObject.serializer()) { put("id", baseId) }
+        read(NotebookOps.BASE_THREADS, JsonObject.serializer()) { put("id", baseId) }
 
     override suspend fun changeBaseComments(baseId: String, change: JsonObject): JsonObject =
-        read("changeBaseComments", JsonObject.serializer()) {
+        read(NotebookOps.CHANGE_BASE_COMMENTS, JsonObject.serializer()) {
             put("id", baseId)
             put("change", change)
         }
 
     override suspend fun checkBaseFormula(baseId: String, view: String?, name: String, expression: String): BaseFormulaCheck =
-        read("checkBaseFormula", BaseFormulaCheck.serializer()) {
+        read(NotebookOps.CHECK_BASE_FORMULA, BaseFormulaCheck.serializer()) {
             put("id", baseId)
             view?.let { put("view", it) }
             put("name", name)
@@ -420,21 +421,21 @@ class GitNotebookApi(
         }
 
     override suspend fun exportBase(baseId: String, view: String?, format: String): BaseExport =
-        read("exportBase", BaseExport.serializer()) {
+        read(NotebookOps.EXPORT_BASE, BaseExport.serializer()) {
             put("id", baseId)
             view?.let { put("view", it) }
             put("format", format)
         }
 
     override suspend fun newNoteInBase(baseId: String, view: String?, lane: JsonElement?): BaseNoteMade =
-        read("newNoteInBase", BaseNoteMade.serializer()) {
+        read(NotebookOps.NEW_NOTE_IN_BASE, BaseNoteMade.serializer()) {
             put("id", baseId)
             view?.let { put("view", it) }
             lane?.let { put("lane", it) }
         }
 
     override suspend fun moveBaseCard(baseId: String, view: String?, noteId: String, lane: JsonElement) {
-        call("moveBaseCard") {
+        call(NotebookOps.MOVE_BASE_CARD) {
             put("id", baseId)
             view?.let { put("view", it) }
             put("note", noteId)
@@ -443,7 +444,7 @@ class GitNotebookApi(
     }
 
     override suspend fun setBaseCell(noteId: String, name: String, value: JsonElement) {
-        call("setBaseCell") {
+        call(NotebookOps.SET_BASE_CELL) {
             put("note", noteId)
             put("name", name)
             put("value", value)
@@ -455,7 +456,7 @@ class GitNotebookApi(
         type: String?,
         options: List<PropertyOption>?,
         renames: Map<String, String>,
-    ): PropertySchemaSet = read("setPropertySchema", PropertySchemaSet.serializer()) {
+    ): PropertySchemaSet = read(NotebookOps.SET_PROPERTY_SCHEMA, PropertySchemaSet.serializer()) {
         put("name", name)
         put("type", type?.let(::JsonPrimitive) ?: JsonNull)
         if (options != null) {
@@ -465,24 +466,24 @@ class GitNotebookApi(
     }
 
     override suspend fun addPropertyOptions(name: String, values: List<String>) {
-        call("addPropertyOptions", buildJsonObject {
+        call(NotebookOps.ADD_PROPERTY_OPTIONS, buildJsonObject {
             put("name", name)
             put("values", JsonArray(values.map(::JsonPrimitive)))
         })
     }
 
     override suspend fun transferBundle(notes: List<String>, folders: List<String>): JsonObject =
-        read("transferBundle", TransferBundleReply.serializer(), transferItems(notes, folders)).bundle
+        read(NotebookOps.TRANSFER_BUNDLE, TransferBundleReply.serializer(), transferItems(notes, folders)).bundle
 
     override suspend fun transferTake(bundle: JsonObject, folderId: String?, tags: Boolean): TakenBundle =
-        read("transferTake", TakenBundle.serializer()) {
+        read(NotebookOps.TRANSFER_TAKE, TakenBundle.serializer()) {
             put("bundle", bundle)
             put("folderId", nullable(folderId))
             put("tags", tags)
         }
 
     override suspend fun transferRemove(notes: List<String>, folders: List<String>): RemovedItems =
-        read("transferRemove", RemovedItems.serializer(), transferItems(notes, folders))
+        read(NotebookOps.TRANSFER_REMOVE, RemovedItems.serializer(), transferItems(notes, folders))
 
     private fun transferItems(notes: List<String>, folders: List<String>) = buildJsonObject {
         put("notes", JsonArray(notes.map(::JsonPrimitive)))
@@ -490,19 +491,19 @@ class GitNotebookApi(
     }
 
     override suspend fun putSettings(change: SettingsChange): SettingsReply =
-        read("putSettings", SettingsReply.serializer(), encode(SettingsChange.serializer(), change))
+        read(NotebookOps.PUT_SETTINGS, SettingsReply.serializer(), encode(SettingsChange.serializer(), change))
 
-    override suspend fun deviceSettings(): DeviceSettingsReply = read("deviceSettings", DeviceSettingsReply.serializer())
+    override suspend fun deviceSettings(): DeviceSettingsReply = read(NotebookOps.DEVICE_SETTINGS, DeviceSettingsReply.serializer())
 
     override suspend fun changeDeviceSettings(set: JsonObject): DeviceSettingsReply =
-        read("changeDeviceSettings", DeviceSettingsReply.serializer()) { put("set", set) }
+        read(NotebookOps.CHANGE_DEVICE_SETTINGS, DeviceSettingsReply.serializer()) { put("set", set) }
 
-    override suspend fun agentSessions(): AgentSessionList = read("agentSessions", AgentSessionList.serializer())
+    override suspend fun agentSessions(): AgentSessionList = read(NotebookOps.AGENT_SESSIONS, AgentSessionList.serializer())
 
     override suspend fun moveNote(noteId: String, folderId: String?, from: InFolder?, place: NotePlace?): FiledNote {
         // `folderId` is sent even when null, which files the note at the top level; so is
         // `fromFolderId` when there is one, null meaning the top level.
-        val reply = call("moveNote") {
+        val reply = call(NotebookOps.MOVE_NOTE) {
             put("id", noteId)
             put("folderId", nullable(folderId))
             if (from != null) put("fromFolderId", nullable(from.folderId))
@@ -514,7 +515,7 @@ class GitNotebookApi(
     }
 
     override suspend fun createFolder(id: String, name: String, parentId: String?): FolderRef =
-        read("createFolder", FolderRef.serializer()) {
+        read(NotebookOps.CREATE_FOLDER, FolderRef.serializer()) {
             put("id", id)
             put("name", name)
             put("parentId", nullable(parentId))
@@ -525,7 +526,7 @@ class GitNotebookApi(
             if (patch.checkName) put("name", patch.fromName ?: "")
             if (patch.checkParent) put("parentId", nullable(patch.fromParentId))
         }
-        return read("patchFolder", FolderRef.serializer()) {
+        return read(NotebookOps.PATCH_FOLDER, FolderRef.serializer()) {
             put("id", id)
             patch.name?.let { put("name", it) }
             if (patch.changeParent) put("parentId", nullable(patch.parentId))
@@ -536,113 +537,113 @@ class GitNotebookApi(
     }
 
     override suspend fun setRootSortMode(sortMode: String) {
-        call("setRootSortMode") { put("sortMode", sortMode) }
+        call(NotebookOps.SET_ROOT_SORT_MODE) { put("sortMode", sortMode) }
     }
 
     override suspend fun aiSetting(folderId: String?): String =
-        read("aiSetting", AiValue.serializer()) { if (folderId != null) put("folderId", folderId) }.value
+        read(NotebookOps.AI_SETTING, AiValue.serializer()) { if (folderId != null) put("folderId", folderId) }.value
 
     override suspend fun setAiSetting(folderId: String?, value: String): String =
-        read("setAiSetting", AiValue.serializer()) {
+        read(NotebookOps.SET_AI_SETTING, AiValue.serializer()) {
             if (folderId != null) put("folderId", folderId)
             put("value", value)
         }.value
 
-    override suspend fun aiNote(noteId: String): AiNoteStatus = read("aiNote", AiNoteStatus.serializer()) { put("id", noteId) }
+    override suspend fun aiNote(noteId: String): AiNoteStatus = read(NotebookOps.AI_NOTE, AiNoteStatus.serializer()) { put("id", noteId) }
 
     override suspend fun describeNow(noteId: String): AiNowAnswer =
-        read("describeNow", AiNowAnswer.serializer()) { put("id", noteId) }
+        read(NotebookOps.DESCRIBE_NOW, AiNowAnswer.serializer()) { put("id", noteId) }
 
     override suspend fun describeAll(folderId: String?): Int =
-        read("describeAll", AiCount.serializer()) { put("folderId", nullable(folderId)) }.count
+        read(NotebookOps.DESCRIBE_ALL, AiCount.serializer()) { put("folderId", nullable(folderId)) }.count
 
     override suspend fun setTagDescription(tag: String, description: String): String? =
-        read("setTagDescription", TagDescribed.serializer()) {
+        read(NotebookOps.SET_TAG_DESCRIPTION, TagDescribed.serializer()) {
             put("tag", tag)
             put("description", description)
         }.description
 
     override suspend fun changeTags(changes: List<TagChange>): TagChangeReply =
-        read("changeTags", TagChangeReply.serializer(), encode(TagChanges.serializer(), TagChanges(changes)))
+        read(NotebookOps.CHANGE_TAGS, TagChangeReply.serializer(), encode(TagChanges.serializer(), TagChanges(changes)))
 
     override suspend fun undoTagChange(undo: String): TagChangeReply =
-        read("undoTagChange", TagChangeReply.serializer()) { put("undo", undo) }
+        read(NotebookOps.UNDO_TAG_CHANGE, TagChangeReply.serializer()) { put("undo", undo) }
 
-    override suspend fun describeTag(tag: String): AiNowAnswer = read("describeTag", AiNowAnswer.serializer()) { put("tag", tag) }
+    override suspend fun describeTag(tag: String): AiNowAnswer = read(NotebookOps.DESCRIBE_TAG, AiNowAnswer.serializer()) { put("tag", tag) }
 
     override suspend fun describeAllTags(replace: Boolean): Int =
-        read("describeAllTags", AiCount.serializer()) { put("replace", replace) }.count
+        read(NotebookOps.DESCRIBE_ALL_TAGS, AiCount.serializer()) { put("replace", replace) }.count
 
-    override suspend fun tagsToDescribe(): TagsToDescribe = read("tagsToDescribe", TagsToDescribe.serializer())
+    override suspend fun tagsToDescribe(): TagsToDescribe = read(NotebookOps.TAGS_TO_DESCRIBE, TagsToDescribe.serializer())
 
     override suspend fun mergeFolder(id: String, into: String): Boolean =
-        read("mergeFolder", FolderMerged.serializer()) {
+        read(NotebookOps.MERGE_FOLDER, FolderMerged.serializer()) {
             put("id", id)
             put("into", into)
         }.merged
 
     override suspend fun tagNotes(ids: List<String>, tag: String, add: Boolean): List<String> =
-        read("tagNotes", TaggedNotes.serializer()) {
+        read(NotebookOps.TAG_NOTES, TaggedNotes.serializer()) {
             put("ids", kotlinx.serialization.json.JsonArray(ids.map { kotlinx.serialization.json.JsonPrimitive(it) }))
             put("tag", tag)
             put("add", add)
         }.notes
 
     override suspend fun listTasks(status: String, query: String?, limit: Int?): TaskListReply =
-        read("listTasks", TaskListReply.serializer()) {
+        read(NotebookOps.LIST_TASKS, TaskListReply.serializer()) {
             put("status", status)
             if (query != null) put("query", query)
             if (limit != null) put("limit", limit)
         }
 
     override suspend fun toggleTask(noteId: String, index: Int, checked: Boolean?, expectedText: String?): ToggleTaskReply =
-        read("toggleTask", ToggleTaskReply.serializer()) {
+        read(NotebookOps.TOGGLE_TASK, ToggleTaskReply.serializer()) {
             put("id", noteId)
             put("index", index)
             if (checked != null) put("checked", checked)
             if (expectedText != null) put("expectedText", expectedText)
         }
 
-    override suspend fun deleteFolder(id: String, trashNotes: List<String>): Boolean = read("deleteFolder", FolderDeleted.serializer()) {
+    override suspend fun deleteFolder(id: String, trashNotes: List<String>): Boolean = read(NotebookOps.DELETE_FOLDER, FolderDeleted.serializer()) {
         put("id", id)
         if (trashNotes.isNotEmpty()) put("trashNotes", kotlinx.serialization.json.JsonArray(trashNotes.map { kotlinx.serialization.json.JsonPrimitive(it) }))
     }.deleted
 
     override suspend fun trashNote(noteId: String, knownSeq: Long): TrashedNote =
-        read("trashNote", TrashedNote.serializer()) {
+        read(NotebookOps.TRASH_NOTE, TrashedNote.serializer()) {
             put("id", noteId)
             put("knownSeq", knownSeq)
         }
 
-    override suspend fun restoreNote(noteId: String): RestoredNote = read("restoreNote", RestoredNote.serializer()) { put("id", noteId) }
+    override suspend fun restoreNote(noteId: String): RestoredNote = read(NotebookOps.RESTORE_NOTE, RestoredNote.serializer()) { put("id", noteId) }
 
-    override suspend fun trash(): List<TrashListed> = read("trash", TrashList.serializer()).notes
+    override suspend fun trash(): List<TrashListed> = read(NotebookOps.TRASH, TrashList.serializer()).notes
 
-    override suspend fun folderTrash(): List<TrashedFolderListed> = read("folderTrash", FolderTrashList.serializer()).folders
+    override suspend fun folderTrash(): List<TrashedFolderListed> = read(NotebookOps.FOLDER_TRASH, FolderTrashList.serializer()).folders
 
-    override suspend fun restoreFolder(id: String): RestoredFolder = read("restoreFolder", RestoredFolder.serializer()) { put("id", id) }
+    override suspend fun restoreFolder(id: String): RestoredFolder = read(NotebookOps.RESTORE_FOLDER, RestoredFolder.serializer()) { put("id", id) }
 
-    override suspend fun agentActivity(): List<AgentActivityEntry> = read("agentActivity", AgentActivityList.serializer()).entries
+    override suspend fun agentActivity(): List<AgentActivityEntry> = read(NotebookOps.AGENT_ACTIVITY, AgentActivityList.serializer()).entries
 
     override suspend fun undoAgentActivity(id: Long): ActivityUndone =
-        read("undoAgentActivity", ActivityUndone.serializer()) { put("id", id) }
+        read(NotebookOps.UNDO_AGENT_ACTIVITY, ActivityUndone.serializer()) { put("id", id) }
 
-    override suspend fun history(noteId: String): NoteHistory = read("history", NoteHistory.serializer()) { put("id", noteId) }
+    override suspend fun history(noteId: String): NoteHistory = read(NotebookOps.HISTORY, NoteHistory.serializer()) { put("id", noteId) }
 
     override suspend fun versionList(noteId: String): NoteHistory =
-        read("history", NoteHistory.serializer()) {
+        read(NotebookOps.HISTORY, NoteHistory.serializer()) {
             put("id", noteId)
             put("summaries", false)
         }
 
     override suspend fun versionSummaries(noteId: String, commits: List<String>): Map<String, String> =
-        read("versionSummaries", app.penmoss.engine.api.VersionSummaries.serializer()) {
+        read(NotebookOps.VERSION_SUMMARIES, app.penmoss.engine.api.VersionSummaries.serializer()) {
             put("id", noteId)
             put("commits", kotlinx.serialization.json.JsonArray(commits.map(::JsonPrimitive)))
         }.summaries
 
     override suspend fun backlinks(noteId: String, title: String): BacklinksReply =
-        read("backlinks", BacklinksReply.serializer()) { put("id", noteId) }
+        read(NotebookOps.BACKLINKS, BacklinksReply.serializer()) { put("id", noteId) }
 
     override suspend fun searchNotes(
         query: String,
@@ -652,7 +653,7 @@ class GitNotebookApi(
         after: Long?,
         limit: Int,
     ): NoteSearchReply =
-        read("searchNotes", NoteSearchReply.serializer()) {
+        read(NotebookOps.SEARCH_NOTES, NoteSearchReply.serializer()) {
             put("q", query)
             if (matchCase) put("matchCase", true)
             if (folderId != null) put("folderId", folderId)
@@ -661,37 +662,37 @@ class GitNotebookApi(
             put("limit", limit)
         }
 
-    override suspend fun graphExtras(): GraphExtrasReply = read("graphExtras", GraphExtrasReply.serializer())
+    override suspend fun graphExtras(): GraphExtrasReply = read(NotebookOps.GRAPH_EXTRAS, GraphExtrasReply.serializer())
 
     override suspend fun graphMatches(queries: List<String>): GraphMatchesReply =
-        read("graphMatches", GraphMatchesReply.serializer()) {
+        read(NotebookOps.GRAPH_MATCHES, GraphMatchesReply.serializer()) {
             put("queries", JsonArray(queries.map(::JsonPrimitive)))
         }
 
     override suspend fun versionDetail(noteId: String, version: Long): VersionDetail =
-        read("versionDetail", VersionDetail.serializer(), version(noteId, version))
+        read(NotebookOps.VERSION_DETAIL, VersionDetail.serializer(), version(noteId, version))
 
     override suspend fun restoreVersion(noteId: String, version: Long): RestoredVersion =
-        decode(RestoredVersion.serializer(), call("restoreVersion", version(noteId, version), ask = OwnerAsks.restore(noteId, version)))
+        decode(RestoredVersion.serializer(), call(NotebookOps.RESTORE_VERSION, version(noteId, version), ask = OwnerAsks.restore(noteId, version)))
 
     override suspend fun revertVersion(noteId: String, version: Long): RevertedVersion =
-        decode(RevertedVersion.serializer(), call("revertVersion", version(noteId, version), ask = OwnerAsks.restore(noteId, version)))
+        decode(RevertedVersion.serializer(), call(NotebookOps.REVERT_VERSION, version(noteId, version), ask = OwnerAsks.restore(noteId, version)))
 
     override suspend fun versionDetailAt(noteId: String, version: Long, commit: String): VersionDetail =
-        read("versionDetail", VersionDetail.serializer(), version(noteId, version, commit))
+        read(NotebookOps.VERSION_DETAIL, VersionDetail.serializer(), version(noteId, version, commit))
 
     override suspend fun restoreVersionAt(noteId: String, version: Long, commit: String): RestoredVersion =
-        decode(RestoredVersion.serializer(), call("restoreVersion", version(noteId, version, commit), ask = OwnerAsks.restore(noteId, version)))
+        decode(RestoredVersion.serializer(), call(NotebookOps.RESTORE_VERSION, version(noteId, version, commit), ask = OwnerAsks.restore(noteId, version)))
 
     override suspend fun revertVersionAt(noteId: String, version: Long, commit: String): RevertedVersion =
-        decode(RevertedVersion.serializer(), call("revertVersion", version(noteId, version, commit), ask = OwnerAsks.restore(noteId, version)))
+        decode(RevertedVersion.serializer(), call(NotebookOps.REVERT_VERSION, version(noteId, version, commit), ask = OwnerAsks.restore(noteId, version)))
 
     override suspend fun saveVersion(noteId: String) {
-        call("saveVersion") { put("id", noteId) }
+        call(NotebookOps.SAVE_VERSION) { put("id", noteId) }
     }
 
     override suspend fun purgeNote(noteId: String) {
-        call("purgeNote", buildJsonObject { put("id", noteId) }, ask = OwnerAsks.purge(noteId))
+        call(NotebookOps.PURGE_NOTE, buildJsonObject { put("id", noteId) }, ask = OwnerAsks.purge(noteId))
     }
 
     /** A version by its id, and by the [commit] that made it when known (a windowed list's, PEN-298). */
@@ -707,14 +708,14 @@ class GitNotebookApi(
             if (noteId != null) put("note", noteId)
             if (ext != null) put("ext", ext)
         }
-        call("putAttachment", args, file.readBytes())
+        call(NotebookOps.PUT_ATTACHMENT, args, file.readBytes())
     }
 
     override suspend fun attachmentSize(sha256: String): Long? =
-        read("attachmentSize", AttachmentSize.serializer()) { put("sha256", sha256) }.size?.takeIf { it >= 0 }
+        read(NotebookOps.ATTACHMENT_SIZE, AttachmentSize.serializer()) { put("sha256", sha256) }.size?.takeIf { it >= 0 }
 
     override suspend fun attachment(sha256: String): ByteArray =
-        call("attachment") { put("sha256", sha256) }.bytes ?: ByteArray(0)
+        call(NotebookOps.ATTACHMENT) { put("sha256", sha256) }.bytes ?: ByteArray(0)
 
     private suspend fun <T> read(op: String, serializer: KSerializer<T>, args: JsonObject = EMPTY): T =
         decode(serializer, call(op, args))

@@ -120,7 +120,7 @@ class AgentActivityTest {
         other.activityList = { emptyList() }
         model.load()
         model.until { it.items != null }
-        api.onUndoActivity = { throw ApiException(409, "changed_since", "“Ideas” was renamed again since, to “Later”") }
+        api.onUndoActivity = { throw ApiException("changed_since", "“Ideas” was renamed again since, to “Later”") }
         model.undo(personal(rename))
         assertEquals("“Ideas” was renamed again since, to “Later”", model.until { it.message != null }.message?.text)
         assertEquals(0, syncs)

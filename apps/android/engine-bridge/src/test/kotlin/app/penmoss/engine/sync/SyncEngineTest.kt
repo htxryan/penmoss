@@ -180,7 +180,14 @@ class SyncEngineTest {
     /** A server that applies whatever it is sent and echoes it, saying how much it applied. */
     private fun applyingServer(refuse: (List<JsonObject>) -> Int? = { null }): (RecordedRequest) -> MockResponse = { request ->
         val entries = entriesOf(request)
-        refuse(entries)?.let { code -> json("""{"error":{"code":"refused"}}""", code) } ?: json(
+        refuse(entries)?.let { status ->
+            val code = when (status) {
+                413 -> ApiException.TOO_LARGE
+                400 -> ApiException.INVALID_REQUEST
+                else -> "refused"
+            }
+            json("""{"error":{"code":"$code"}}""", status)
+        } ?: json(
             """{"notes":[${entries.joinToString(",") {
                 val id = it.getValue("id").jsonPrimitive.content
                 """{"id":"$id","epoch":"e","update":"ECHO","stateVector":"SV-$id","error":null,"applied":${uploadsOf(it)}}"""

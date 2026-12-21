@@ -151,7 +151,7 @@ class TrashFoldersTest {
         model.messageShown()
         // The state is derived: the cleared message shows before the next one is awaited.
         model.until { it.message == null }
-        api.onRestoreFolder = { throw ApiException(401, "unauthorized", "Unauthorized") }
+        api.onRestoreFolder = { throw ApiException("unauthorized", "Unauthorized") }
         model.restore(listed.folders[0])
         assertEquals("Penmoss couldn’t restore “Projects”: Unauthorized.", model.until { it.message != null }.message?.text)
         assertEquals(1, model.ui.value.folders.size)

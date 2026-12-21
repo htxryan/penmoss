@@ -56,12 +56,12 @@ class FolderSender(private val store: NoteStore, private val api: PenmossApi) {
             api.createFolder(id, op.name ?: Items.UNTITLED_FOLDER, op.parentId)
         } catch (error: ApiException) {
             if (error.unauthorized) throw error
-            if (error.code == FOLDER_NOT_FOUND && op.parentId != null) {
+            if (error.code == ApiException.PARENT_NOT_FOUND && op.parentId != null) {
                 // No safe place for it (A757): dropped with the folder's other changes, said once.
                 store.folders.dropFolderOpsFor(id, op.label, NoteStore.FolderDropReason.PARENT_GONE)
                 return true
             }
-            if (error.status == 404 || error.status >= 500 || error.status == 429) return null
+            if (error.isTransient || error.code == ApiException.NOT_FOUND) return null
             store.folders.dropFolderOp(op.rowId)
             return true
         } catch (error: IOException) {
@@ -91,33 +91,33 @@ class FolderSender(private val store: NoteStore, private val api: PenmossApi) {
             api.patchFolder(id, patch)
         } catch (error: ApiException) {
             if (error.unauthorized) throw error
-            if (error.status == 422 && error.code == FOLDER_NOT_FOUND && op.kind == FolderOpEntity.MOVE && patch.parentId != null) {
-                // A move into a parent gone since with no safe place for it (A757): the server
+            if (error.code == ApiException.PARENT_NOT_FOUND && op.kind == FolderOpEntity.MOVE && patch.parentId != null) {
+                // A move into a parent gone since with no safe place for it (A757): the notebook
                 // already tried the nearest folder above. The move is dropped, said once, and the
                 // tree's place stands; the folder's other changes go on.
                 store.folders.dropFolderOp(op.rowId, op.label, NoteStore.FolderDropReason.PARENT_GONE)
                 return true
             }
             if (error.code == "folder_changed") {
-                // Overtaken by a rename elsewhere (409): the tree's place
+                // Overtaken by a rename elsewhere: the tree's place
                 // stands (A359). The rest of the folder's changes are based on this one, so
                 // they go with it. The notice names the rename (T40 P4 review B2).
                 store.folders.dropFolderOpsFor(id, op.label, NoteStore.FolderDropReason.RENAMED)
                 return true
             }
             if (error.code == "folder_moved") {
-                // Overtaken by a move elsewhere (409): as above, naming the move.
+                // Overtaken by a move elsewhere: as above, naming the move.
                 store.folders.dropFolderOpsFor(id, op.label, NoteStore.FolderDropReason.MOVED)
                 return true
             }
-            if (error.status == 404 && error.code == FOLDER_NOT_FOUND) {
-                // Gone there (404 `folder_not_found`): the tree's place
+            if (error.code == FOLDER_NOT_FOUND) {
+                // Gone there (`folder_not_found`): the tree's place
                 // stands (A359). The rest of the folder's changes are based on this one, so
-                // they go with it. Any other 404 names no folder: the change waits (A449).
+                // they go with it. Any other `not_found` names no folder: the change waits (A449).
                 store.folders.dropFolderOpsFor(id, op.label)
                 return true
             }
-            if (error.status == 404 || error.status >= 500 || error.status == 429) return null
+            if (error.isTransient || error.code == ApiException.NOT_FOUND) return null
             store.folders.dropFolderOp(op.rowId)
             return true
         } catch (error: IOException) {
@@ -135,7 +135,7 @@ class FolderSender(private val store: NoteStore, private val api: PenmossApi) {
             api.mergeFolder(id, into)
         } catch (error: ApiException) {
             if (error.unauthorized) throw error
-            if (error.status >= 500 || error.status == 429) return null
+            if (error.isTransient) return null
         } catch (error: IOException) {
             return null
         }
@@ -153,7 +153,7 @@ class FolderSender(private val store: NoteStore, private val api: PenmossApi) {
         } catch (error: ApiException) {
             return when {
                 error.unauthorized -> throw error
-                error.status == 404 || error.status >= 500 || error.status == 429 -> null
+                error.isTransient || error.code == ApiException.NOT_FOUND -> null
                 else -> {
                     store.folders.dropFolderOp(op.rowId)
                     true
@@ -174,8 +174,8 @@ class FolderSender(private val store: NoteStore, private val api: PenmossApi) {
         } catch (error: ApiException) {
             return when {
                 error.unauthorized -> throw error
-                // A 404 waits, as the folders' changes do (A449).
-                error.status == 404 || error.status >= 500 || error.status == 429 -> null
+                // A `not_found` waits, as the folders' changes do (A449).
+                error.isTransient || error.code == ApiException.NOT_FOUND -> null
                 else -> {
                     store.folders.dropFolderOp(op.rowId)
                     true

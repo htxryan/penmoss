@@ -50,7 +50,7 @@ class FolderParentGoneTest {
     fun aCreateUnderAParentGoneWithNoSafePlaceIsDroppedNeverRetriedAtTheTopLevel() = runTest {
         val id = store.folders.createFolder("Drafts", "p")!!
         store.folders.renameFolder(id, "Drafts 2")
-        api.onCreateFolder = { _, _, _ -> throw ApiException(422, "folder_not_found", "No such folder") }
+        api.onCreateFolder = { _, _, _ -> throw ApiException("parent_not_found", "No such folder") }
         FolderSender(store, api).sendDue()
         // Asked once, under its parent; never again at the top level, nor its rename sent.
         assertEquals(listOf(Triple(id, "Drafts", "p")), api.createdFolders.toList())
@@ -87,7 +87,7 @@ class FolderParentGoneTest {
         store.folders.moveFolder("p", "a")
         store.folders.renameFolder("p", "Old projects")
         api.onPatchFolder = { id, patch ->
-            if (patch.changeParent) throw ApiException(422, "folder_not_found", "No such folder")
+            if (patch.changeParent) throw ApiException("parent_not_found", "No such folder")
             app.penmoss.engine.api.FolderRef(id, patch.name ?: "Projects")
         }
         FolderSender(store, api).sendDue()

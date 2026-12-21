@@ -124,7 +124,7 @@ class AgentActivityModel(
             } catch (error: Exception) {
                 when (error) {
                     is CancellationException -> throw error
-                    is ApiException -> Said(error.message?.takeIf { it.isNotBlank() } ?: "Could not undo it (${error.status}).", SnackbarTone.Error)
+                    is ApiException -> Said(error.message?.takeIf { it.isNotBlank() } ?: "Could not undo it (${error.code}).", SnackbarTone.Error)
                     else -> Said("Couldn’t undo it just now: ${error.message?.trimEnd('.') ?: "try again in a moment"}.", SnackbarTone.Error)
                 }
             }

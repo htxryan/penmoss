@@ -581,38 +581,47 @@ interface PenmossPurgeApi {
 class UploadInterrupted(cause: IOException) : IOException("The upload was cut short", cause)
 
 /**
- * A reply other than 2xx: the status and the API's `error.code`, and the settings `error.keys`
- * names (a settings change refused, A410).
+ * A refusal from the notebook RPC: the machine-readable [code], the human-readable [message],
+ * and any settings `keys` / current [settings] sent with a refused settings change (A410, A1984).
  */
 class ApiException(
-    val status: Int,
-    val code: String?,
+    val code: String,
     message: String,
     val keys: List<String> = emptyList(),
-    /** The settings as the server holds them, sent with a refused settings change (A410). */
+    /** The settings as the notebook holds them, sent with a refused settings change (A410). */
     val settings: JsonObject? = null,
 ) : IOException(message) {
-    /** A 401: the sync stops its pass and tries again later (no notes server on the phone asks for one). */
-    val unauthorized: Boolean get() = status == 401
+    /** A refusal that may clear on a later pass (not a permanent rejection of the caller's request). */
+    val isTransient: Boolean get() = code in TRANSIENT_CODES
+
+    /** An unauthorized refusal: the sync stops its pass and tries again later. */
+    val unauthorized: Boolean get() = code == UNAUTHORIZED
 
     /**
-     * The server says the note itself is not there (deleted for good, or never there): only a
-     * positive match, `note_not_found` from the Trash routes (T40 P3a) or an older server's
-     * `not_found` "No such note". Any other 404 says nothing about the note, so nothing is
-     * dropped for it (second review of #94): a proxy's page, or a route the server does not have,
-     * which it answers with Hono's plain "404 Not Found" (its JSON catch-all is never reached).
+     * The notebook says the note itself is not there (deleted for good, or never there): only a
+     * positive match (`note_not_found`, or `not_found` with "No such note").
      */
     val noSuchNote: Boolean
-        get() = status == 404 && message == NO_SUCH_NOTE && (code == NOTE_NOT_FOUND || code == NOT_FOUND)
+        get() = code == NOTE_NOT_FOUND || (code == NOT_FOUND && message == NO_SUCH_NOTE)
 
     companion object {
-        /** What the server says for a note it does not have. */
+        /** What the notebook says for a note it does not have. */
         const val NO_SUCH_NOTE = "No such note"
 
-        /** The Trash routes' code for a note the server does not have (T40 P3a, A431). */
+        /** The Trash operations' code for a note the notebook does not have (T40 P3a, A431). */
         const val NOTE_NOT_FOUND = "note_not_found"
 
         const val NOT_FOUND = "not_found"
+
+        /** The target parent folder is gone (A1984: distinct from [FOLDER_NOT_FOUND] for the folder itself). */
+        const val PARENT_NOT_FOUND = "parent_not_found"
+
+        const val FOLDER_NOT_FOUND = "folder_not_found"
+        const val UNAUTHORIZED = "unauthorized"
+        const val TOO_LARGE = "too_large"
+        const val INVALID_REQUEST = "invalid_request"
+
+        val TRANSIENT_CODES = setOf("error", "internal", "unavailable", "starting", "rate_limited", "timeout")
     }
 }
 

@@ -291,9 +291,8 @@ class Attachments(
                 uploaded++
             } catch (error: ApiException) {
                 if (error.unauthorized) throw error
-                // Only a timeout or a busy server passes. The upload needs no note on the server, so a
-                // 404 means this is not the API the phone thinks (A313): not worth 50 MB an hour.
-                val forGood = error.status in 400..499 && error.status !in RETRIED
+                // Only a transient failure passes (A313): a permanent refusal is not worth retrying 50 MB an hour.
+                val forGood = !error.isTransient
                 dao.attempted(picture.sha256, now() + backoff(picture.attempts), failed = forGood)
             } catch (error: UploadInterrupted) {
                 // Cut short once its bytes were going out (a slow uplink's timeout): an attempt, so a
@@ -436,9 +435,6 @@ class Attachments(
 
         /** The type a stored file is served as (the server's rule): pictures and PDFs as themselves. */
         fun typeOf(ext: String): String = TYPES[ext] ?: if (ext == PDF_EXT) PDF_TYPE else GENERIC_TYPE
-
-        /** Refusals worth trying again: a timeout, too many requests. */
-        private val RETRIED = setOf(408, 429)
 
         /** Answers short of success before a picture is given up (A313): about half a day of tries. */
         const val MAX_ATTEMPTS = 20

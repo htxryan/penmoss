@@ -178,7 +178,7 @@ internal fun tagRenamedMessage(from: String, to: String, merge: Boolean, notes: 
 
 /** The words for a rename that did not start: the server's own for a refusal. */
 internal fun tagRenameError(error: Throwable): String = when (error) {
-    is ApiException -> error.message ?: "Could not rename (HTTP ${error.status})"
+    is ApiException -> error.message ?: "Could not rename (${error.code})"
     is IOException -> "The notebook didn’t answer. Try renaming again."
     else -> "Could not rename: ${error.message}"
 }

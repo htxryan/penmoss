@@ -198,15 +198,15 @@ class GitNotebookApiTest {
     fun aRefusalIsTheNotebooksApiExceptionWithItsKeysAndSettings() = runBlocking {
         val page = ScriptedPage()
         val api = api(page)
-        page.refuse("""{"ok":false,"status":404,"code":"note_not_found","message":"No such note"}""")
+        page.refuse("""{"ok":false,"code":"note_not_found","message":"No such note"}""")
         val gone = runCatching { api.trashNote("n", 3) }.exceptionOrNull() as ApiException
         assertTrue(gone.noSuchNote)
-        page.refuse("""{"ok":false,"status":409,"code":"settings_conflict","message":"Changed meanwhile","keys":["theme"],"settings":{"theme":"dark"}}""")
+        page.refuse("""{"ok":false,"code":"setting_changed","message":"Changed meanwhile","keys":["theme"],"settings":{"theme":"dark"}}""")
         val refused = runCatching { api.putSettings(SettingsChange(JsonObject(emptyMap()), JsonObject(emptyMap()))) }.exceptionOrNull() as ApiException
-        assertEquals(409, refused.status)
+        assertEquals("setting_changed", refused.code)
         assertEquals(listOf("theme"), refused.keys)
         assertEquals("dark", refused.settings!!["theme"]!!.jsonPrimitive.content)
-        page.refuse("""{"ok":false,"status":503,"code":"starting","message":"The notebook is opening"}""")
+        page.refuse("""{"ok":false,"code":"starting","message":"The notebook is opening"}""")
         assertEquals("starting", (runCatching { api.agentSessions() }.exceptionOrNull() as ApiException).code)
     }
 
@@ -249,7 +249,7 @@ class GitNotebookApiTest {
         assertEquals("s-1", installed.args["staged"]!!.jsonPrimitive.content)
         assertNull(installed.bytes)
         // A page that lost the preview (it reloaded) gets the archive again.
-        page.refuse("""{"ok":false,"status":410,"code":"plugin_preview_gone","message":"This preview is no longer here"}""")
+        page.refuse("""{"ok":false,"code":"plugin_preview_gone","message":"This preview is no longer here"}""")
         page.answer("""{"id":"com.example.timeline","folder":"timeline"}""")
         assertEquals("timeline", api.installPlugin(zip, "zip", origin, "{}", "s-1").folder)
         assertEquals("s-1", page.take().args["staged"]!!.jsonPrimitive.content)
@@ -257,7 +257,7 @@ class GitNotebookApiTest {
         assertArrayEquals(zip, again.bytes)
         assertEquals("zip", again.args["kind"]!!.jsonPrimitive.content)
         // Any other refusal is the notebook's.
-        page.refuse("""{"ok":false,"status":409,"code":"plugin_clash","message":"Another repository's"}""")
+        page.refuse("""{"ok":false,"code":"plugin_clash","message":"Another repository's"}""")
         assertEquals("plugin_clash", (runCatching { api.installPlugin(zip, "zip", origin, "{}", "s-2") }.exceptionOrNull() as ApiException).code)
     }
 
@@ -268,4 +268,19 @@ class GitNotebookApiTest {
         assertTrue(error.toString(), error is IOException)
     }
 
+    /** Two-way drift guard (A1984): GitNotebookApi uses every NotebookOps constant and zero raw op strings. */
+    @Test
+    fun gitNotebookApiUsesEveryGeneratedOpConstantWithoutRawStrings() {
+        val root = java.io.File("src/main/kotlin/app/penmoss/engine/git/GitNotebookApi.kt")
+        val source = root.readText()
+        val rawStrings = Regex("""\b(?:read|call)\("[^"]+"""").findAll(source).map { it.value }.toList()
+        assertEquals("GitNotebookApi must use NotebookOps.* instead of raw op strings", emptyList<String>(), rawStrings)
+        val referenced = Regex("""NotebookOps\.([A-Z0-9_]+)""").findAll(source).map { it.groupValues[1] }.toSet()
+        val fields = app.penmoss.engine.api.NotebookOps::class.java.declaredFields
+            .filter { it.type == String::class.java }
+            .map { it.name }
+            .toSet()
+        assertEquals("Every generated NotebookOps constant must be called by GitNotebookApi", fields, referenced)
+        assertEquals(fields.size, app.penmoss.engine.api.NotebookOps.ALL.size)
+    }
 }
