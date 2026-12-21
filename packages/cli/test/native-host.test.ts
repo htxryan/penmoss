@@ -2,7 +2,14 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { decodeWire, encodeWire, MemoryRemote, MemoryTransport } from '@penmoss/git-notebook';
+import {
+  decodeWire,
+  encodeWire,
+  MemoryRemote,
+  MemoryTransport,
+  PULL_EVERY_MIN,
+  PUSH_DELAY_S,
+} from '@penmoss/git-notebook';
 import { ulid } from '@penmoss/core/ids';
 import {
   decodeNativeFrames,
@@ -188,7 +195,14 @@ describe('penmoss native-host protocol & operations (PEN-256 T3)', () => {
       result: {
         version: '0.9.0',
         appRunning: true,
-        notebooks: [expect.objectContaining({ localId: 'local-nb-1', name: 'Personal' })],
+        notebooks: [
+          expect.objectContaining({
+            localId: 'local-nb-1',
+            name: 'Personal',
+            pushDelayS: PUSH_DELAY_S,
+            pullEveryMin: PULL_EVERY_MIN,
+          }),
+        ],
       },
     });
 

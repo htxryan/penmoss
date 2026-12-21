@@ -8,6 +8,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { writeFileAtomic } from './atomic-file';
 import { bestEffort } from '@penmoss/core/best-effort';
+import { PULL_EVERY_MIN, PUSH_DELAY_S } from '@penmoss/git-notebook';
 
 /** What `git-notebooks.json` keeps of each notebook on this Mac. */
 export interface GitNotebookEntry {
@@ -71,7 +72,7 @@ export const NOTEBOOK_ID = /^[0-9A-Z]{26}$/;
 /** A note's id, as the layout takes it. */
 export const NOTE_ID = /^[0-9A-Z]{26}$/;
 /** The sync cadence a new notebook gets (A1013; A825's 60 s and 2 min before T57). */
-export const CADENCE = { pushDelayS: 12, pullEveryMin: 1 } as const;
+export const CADENCE = { pushDelayS: PUSH_DELAY_S, pullEveryMin: PULL_EVERY_MIN } as const;
 const OLD_CADENCE = { pushDelayS: 60, pullEveryMin: 2 } as const;
 
 /**
