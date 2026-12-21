@@ -48,6 +48,7 @@ import {
   createFolder,
   deleteFolder,
   fileJournalNote,
+  mergeFolder,
   moveFolder,
   moveNote,
   NOTEBOOK_MAP,
@@ -55,7 +56,6 @@ import {
   readSettings,
   readWorkspace,
   registerNote,
-  removeEmptyFolder,
   renameFolder,
   restoreFolder,
   setFolderKeys as setWorkspaceFolderKeys,
@@ -568,32 +568,7 @@ export class NotebookOps {
    * emptied folder goes (not to Trash: nothing in it is lost). False when either is gone.
    */
   mergeFolder(sourceId: string, targetId: string): boolean {
-    const now = readWorkspace(this.workspace);
-    if (sourceId === targetId) return false;
-    if (!now.folders.some((folder) => folder.id === sourceId)) return false;
-    if (!now.folders.some((folder) => folder.id === targetId)) return false;
-    for (const note of now.notes.filter((each) => each.folderId === sourceId)) {
-      this.move(note.id, targetId);
-    }
-    const key = (name: string) => name.trim().toLocaleLowerCase();
-    for (const sub of now.folders.filter((folder) => folder.parentId === sourceId)) {
-      const fresh = readWorkspace(this.workspace).folders;
-      const twin = fresh.find(
-        (folder) => folder.parentId === targetId && key(folder.name) === key(sub.name),
-      );
-      if (twin) {
-        this.mergeFolder(sub.id, twin.id);
-        continue;
-      }
-      const last = fresh
-        .filter((folder) => folder.parentId === targetId)
-        .map((folder) => folder.position)
-        .sort()
-        .at(-1);
-      moveFolder(this.workspace, sub.id, targetId, keyBetween(last ?? null, null));
-    }
-    removeEmptyFolder(this.workspace, sourceId);
-    return true;
+    return mergeFolder(this.workspace, sourceId, targetId);
   }
 
   /**

@@ -591,3 +591,8 @@ function placeIn(
   }
   return { type: 'move', item, parentId, position: keys[index - lower - 1]!, respace };
 }
+
+/** Every note in a folder and its subfolders. */
+export function notesIn(folder: FolderNode): string[] {
+  return [...folder.notes.map((note) => note.id), ...folder.folders.flatMap(notesIn)];
+}

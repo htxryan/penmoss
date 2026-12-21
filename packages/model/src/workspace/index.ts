@@ -28,6 +28,8 @@
  * re-exports both.
  */
 import {
+  compareOrder,
+  isOrderKey,
   isWithin,
   keyBetween,
   SORT_MODES,
@@ -307,20 +309,86 @@ export function renameFolder(doc: Y.Doc, id: string, name: string, origin: unkno
   doc.transact(() => node.setAttr('name', name), origin);
 }
 
-/**
- * Removes a folder that holds nothing: what is left of one merged into another (PEN-311 item 10).
- * Not Trash: nothing in it is lost. Refuses a folder with notes or subfolders.
- */
-export function removeEmptyFolder(doc: Y.Doc, id: string, origin: unknown = null): void {
-  requireFolder(doc, id);
-  const { folders, notes } = readWorkspace(doc);
-  if (
-    folders.some((folder) => folder.parentId === id) ||
-    notes.some((note) => note.folderId === id)
-  ) {
-    throw new WorkspaceError('The folder is not empty');
+/** The highest valid order key in `positions`, or null when none are valid. */
+function lastValidKey(positions: readonly string[]): string | null {
+  let last: string | null = null;
+  for (const position of positions) {
+    if (isOrderKey(position) && (last === null || position > last)) last = position;
   }
-  doc.transact(() => doc.get(WORKSPACE_FOLDERS).deleteAttr(id), origin);
+  return last;
+}
+
+/**
+ * Merges `sourceId` into `targetId` in one transaction (PEN-311 item 10, PEN-409): every note and
+ * subfolder moves to the end of `targetId` in manual order (respecting `together`), any subfolder
+ * whose trimmed, case-folded name matches one in `targetId` merges recursively, and the emptied
+ * `sourceId` is removed (not to Trash: nothing in it is lost). Returns false without mutating when
+ * either folder is missing, `sourceId === targetId`, or `targetId` is inside `sourceId`.
+ */
+export function mergeFolder(
+  doc: Y.Doc,
+  sourceId: string,
+  targetId: string,
+  origin: unknown = null,
+): boolean {
+  if (sourceId === targetId) return false;
+  const initial = readWorkspace(doc);
+  if (!initial.folders.some((folder) => folder.id === sourceId)) return false;
+  if (!initial.folders.some((folder) => folder.id === targetId)) return false;
+  if (isWithin(initial.folders, targetId, sourceId)) return false;
+
+  const norm = (name: string) => name.trim().toLocaleLowerCase();
+  const merge = (src: string, dst: string): void => {
+    const { folders, notes } = readWorkspace(doc);
+    const dstTogether = child(doc, WORKSPACE_FOLDERS, dst)?.getAttr('together') === true;
+    const dstFolders = folders.filter((folder) => folder.parentId === dst);
+    const dstNotes = notes.filter((note) => note.folderId === dst);
+
+    const srcNotes = notes.filter((note) => note.folderId === src).sort(compareOrder);
+    let lastNotePos = lastValidKey(
+      dstTogether
+        ? [...dstFolders.map((folder) => folder.position), ...dstNotes.map((note) => note.position)]
+        : dstNotes.map((note) => note.position),
+    );
+    for (const note of srcNotes) {
+      const node = child(doc, WORKSPACE_NOTES, note.id);
+      if (!node) continue;
+      const position = keyBetween(lastNotePos, null);
+      lastNotePos = position;
+      node.setAttr('folder', dst);
+      node.setAttr('position', position);
+    }
+
+    const srcFolders = folders.filter((folder) => folder.parentId === src).sort(compareOrder);
+    let lastFolderPos = dstTogether
+      ? lastNotePos
+      : lastValidKey(dstFolders.map((folder) => folder.position));
+    const dstByName = new Map<string, FolderRecord>();
+    for (const folder of dstFolders) {
+      const key = norm(folder.name);
+      if (!dstByName.has(key)) dstByName.set(key, folder);
+    }
+    for (const sub of srcFolders) {
+      const key = norm(sub.name);
+      const twin = dstByName.get(key);
+      if (twin) {
+        merge(sub.id, twin.id);
+        continue;
+      }
+      const node = child(doc, WORKSPACE_FOLDERS, sub.id);
+      if (!node) continue;
+      const position = keyBetween(lastFolderPos, null);
+      lastFolderPos = position;
+      node.setAttr('parent', dst);
+      node.setAttr('position', position);
+      dstByName.set(key, sub);
+    }
+
+    doc.get(WORKSPACE_FOLDERS).deleteAttr(src);
+  };
+
+  doc.transact(() => merge(sourceId, targetId), origin);
+  return true;
 }
 
 /** Moves a folder; refuses to put it inside itself (concurrent moves are resolved on read). */
