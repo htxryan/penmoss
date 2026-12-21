@@ -115,4 +115,64 @@ describe('an edit to the open note', () => {
       expect(drew.get(name) ?? 0, name).toBe(0);
     }
   }, 60_000);
+
+  it('draws neither NoteView nor its metadata when another note is edited (PEN-408)', async () => {
+    const { act } = await import('react');
+    const { createRoot } = await import('react-dom/client');
+    const { App } = await import('../../src/App');
+    const { InSources, oneSource } = await import('./support/one-source');
+    const Y = await import('@y/y');
+    const { NOTE_ROOT } = await import('@penmoss/model/replica');
+    const one = await oneSource();
+    const ids = Array.from({ length: 20 }, (_, i) =>
+      one.source.notes.create(new Date(Date.UTC(2026, 11, 5, 9, 0, i)), { title: `Note ${i}` }),
+    );
+    const id = ids[0]!;
+    const otherId = ids[1]!;
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    stop = () => {
+      act(() => root.unmount());
+      host.remove();
+      one.stop();
+    };
+    const settle = async () => {
+      for (let i = 0; i < 10; i++) {
+        await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+      }
+    };
+    act(() =>
+      root.render(
+        <InSources sources={one.sources}>
+          <App location={{ pathname: `/notes/${id}`, search: '' }} />
+        </InSources>,
+      ),
+    );
+    await settle();
+    expect(host.querySelectorAll('.note-row')).toHaveLength(20);
+
+    drew.clear();
+    for (let n = 0; n < 3; n++) {
+      await act(() =>
+        one.source.notes.editNote(otherId, (doc) => {
+          const paragraph = new Y.Node('paragraph');
+          const body = doc.get(NOTE_ROOT);
+          body.insert(body.length, [paragraph]);
+          paragraph.insert(0, `Other edit ${n}`);
+        }),
+      );
+      await act(() => one.source.notes.refreshLocal());
+      await settle();
+    }
+    for (const name of [
+      'NoteView',
+      'StatusBar',
+      'PinnedMetadata',
+      'NoteKeyChip',
+      'NoteKeyConflictBanner',
+    ]) {
+      expect(drew.get(name) ?? 0, name).toBe(0);
+    }
+  }, 60_000);
 });

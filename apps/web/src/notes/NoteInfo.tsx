@@ -26,7 +26,7 @@ import { useTypedLength } from '../analytics';
 import { NoteTags } from '../tags';
 import { useAllSources, useSource } from '../sources';
 import { useNoteMetadataSettings } from './metadata-state';
-import { useNoteList, useNotes } from './hooks';
+import { useNoteEntry, useNotes } from './hooks';
 import { showToast } from '../toasts';
 import { useNoteCounts, useSaveStatus, type NoteStats } from './note-stats';
 import { noteFields } from '@penmoss/model/note-fields';
@@ -191,7 +191,7 @@ export function PinnedMetadata({
 }) {
   const { underTitle } = useNoteMetadataSettings();
   const texts = useFieldTexts(noteId, replica, folder, stats);
-  const entry = useNoteList().find((item) => item.id === noteId);
+  const entry = useNoteEntry(noteId);
   const fields = useNoteDetails(noteId, replica)?.fields ?? {};
   if (underTitle.length === 0) return null;
   const frontmatterTags = Array.isArray(fields['tags']) ? (fields['tags'] as string[]) : [];
@@ -280,7 +280,7 @@ function useFieldTexts(
   folder: readonly string[],
   stats: NoteStats,
 ): Readonly<Record<TextField, string | undefined>> {
-  const entry = useNoteList().find((item) => item.id === noteId);
+  const entry = useNoteEntry(noteId);
   const notebook = useNoteNotebookName();
   const details = useNoteDetails(noteId, replica);
   const { doc, fields } = useNoteCounts(stats);
@@ -327,8 +327,7 @@ export function InfoPanel({
 }) {
   const id = useId();
   const notes = useNotes();
-  const noteList = useNoteList();
-  const entry = noteList.find((item) => item.id === noteId);
+  const entry = useNoteEntry(noteId);
   const currentKey = entry?.key ?? null;
   // The Key row while Note Keys is on in the note's notebook (PEN-389).
   const keysOn = useFeatureOn('noteKeys');

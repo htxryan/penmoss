@@ -184,3 +184,38 @@ export function sameListing(a: NoteMeta, b: NoteMeta): boolean {
     JSON.stringify(a.tasks ?? null) === JSON.stringify(b.tasks ?? null)
   );
 }
+
+/** Whether two merged `NoteListEntry` snapshots carry the exact same fields (for reference reuse). */
+export function sameEntry(a: NoteListEntry, b: NoteListEntry): boolean {
+  if (
+    a.id !== b.id ||
+    a.key !== b.key ||
+    a.title !== b.title ||
+    a.excerpt !== b.excerpt ||
+    a.updatedAt !== b.updatedAt ||
+    a.unsynced !== b.unsynced ||
+    a.kind !== b.kind ||
+    a.tags.length !== b.tags.length
+  ) {
+    return false;
+  }
+  for (let i = 0; i < a.tags.length; i++) {
+    if (a.tags[i] !== b.tags[i]) return false;
+  }
+  if (
+    a.properties !== b.properties &&
+    JSON.stringify(a.properties ?? null) !== JSON.stringify(b.properties ?? null)
+  ) {
+    return false;
+  }
+  if (
+    a.propertyTypes !== b.propertyTypes &&
+    JSON.stringify(a.propertyTypes ?? null) !== JSON.stringify(b.propertyTypes ?? null)
+  ) {
+    return false;
+  }
+  if (a.tasks !== b.tasks && JSON.stringify(a.tasks ?? null) !== JSON.stringify(b.tasks ?? null)) {
+    return false;
+  }
+  return true;
+}

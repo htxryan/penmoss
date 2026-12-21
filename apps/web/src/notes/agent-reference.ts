@@ -12,8 +12,8 @@ import { copyAppText } from '../clipboard';
 import type { WorkspaceSnapshot } from '@penmoss/model/workspace';
 import { useCallback } from 'react';
 import { useSource } from '../sources';
-import { useWorkspaceState } from '../workspace';
-import { useNoteList } from './hooks';
+import { useWorkspace } from '../workspace';
+import { useNotes } from './hooks';
 
 /** What the status says once it is copied. */
 export const COPIED_AGENT_REFERENCE = 'Copied Agent Reference';
@@ -46,20 +46,20 @@ function agentReferenceInput(
  * one; resolves with whether it was written.
  */
 export function useCopyAgentReference(): (id: string) => Promise<boolean> {
-  const { snapshot } = useWorkspaceState();
+  const workspace = useWorkspace();
   const source = useSource();
-  const notes = useNoteList();
+  const notes = useNotes();
   const gitId = source?.id ?? null;
   return useCallback(
     (id) => {
-      const listed = notes.find((note) => note.id === id);
+      const listed = notes.entry(id);
       const updatedAt = listed?.updatedAt ?? null;
       // Pushed now, so the agent's copy can pull what is shown here (PEN-279).
       source?.syncNow();
       return copyAppText(
         agentReference(
           agentReferenceInput(
-            snapshot,
+            workspace.getState().snapshot,
             id,
             gitId !== null ? { id: gitId } : null,
             updatedAt,
@@ -68,6 +68,6 @@ export function useCopyAgentReference(): (id: string) => Promise<boolean> {
         ),
       );
     },
-    [snapshot, gitId, notes, source],
+    [workspace, gitId, notes, source],
   );
 }

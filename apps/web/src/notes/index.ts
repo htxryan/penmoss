@@ -12,7 +12,7 @@ export {
 } from './comments';
 export { folderTrail } from './crumbs';
 export { NoteDirectory } from './directory';
-export { useNoteList, useNotes, useSyncState } from './hooks';
+export { useNoteEntry, useNoteList, useNotes, useSyncState } from './hooks';
 export { resolveInAppLink } from './in-app-link';
 export { setTabNotes } from './kept-editors';
 export { displayTitle, type NoteListEntry } from './list';
