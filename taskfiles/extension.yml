@@ -17,5 +17,5 @@ tasks:
   extension:e2e:run:
     dir: apps/extension
     cmds:
-      - node scripts/build.mjs
+      - node scripts/build.mjs --e2e
       - pnpm exec playwright test --config test/e2e/playwright.config.ts {{.CLI_ARGS}}

@@ -23,7 +23,7 @@ import { registerNote } from '@penmoss/model/workspace';
 import { CHROME_EXTENSION_ID } from '../../src/extension-id';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const extensionDir = join(here, '../../dist/chrome');
+const extensionDir = join(here, '../../dist/e2e/chrome');
 
 // Two distinct valid 1x1 PNGs (red for inline picture, blue for screenshot) so SHA-256 hashes differ.
 const TINY_PNG = Buffer.from(

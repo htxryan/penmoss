@@ -32,7 +32,7 @@ import { registerNote } from '@penmoss/model/workspace';
 import { CHROME_EXTENSION_ID } from '../../src/extension-id';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const extensionDir = join(here, '../../dist/chrome');
+const extensionDir = join(here, '../../dist/e2e/chrome');
 const CHROME_ORIGIN = `chrome-extension://${CHROME_EXTENSION_ID}`;
 const TEST_TOKEN = 'c0'.repeat(24);
 const TEST_BROWSER_ID = 'd1'.repeat(16);

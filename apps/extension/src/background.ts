@@ -125,7 +125,7 @@ const api = g.browser ?? g.chrome;
 if (api?.runtime) {
   const controller = createBackgroundController({
     api,
-    testHooks: createTestHooks(api),
+    testHooks: __PENMOSS_TEST_HOOKS__ ? createTestHooks(api) : null,
   });
   void controller.selector.probeMac(true);
   setInterval(() => {
