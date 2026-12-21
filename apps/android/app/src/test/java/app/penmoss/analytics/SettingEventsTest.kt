@@ -17,7 +17,7 @@ import org.junit.Test
  */
 class SettingEventsTest {
     private val catalogue = AnalyticsCatalogue.parse(
-        Contracts.read("analytics-v1.json"),
+        Contracts.read("analytics-catalogue-v1.json"),
     )
 
     private fun event(key: String, value: kotlinx.serialization.json.JsonElement?) = SettingEvents.eventOf(key, value, catalogue)

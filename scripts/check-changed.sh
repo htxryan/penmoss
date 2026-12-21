@@ -124,7 +124,7 @@ if echo "$existing" | grep -qE '^(apps/web/src/|packages/core/src/(settings|ui-d
 fi
 if echo "$existing" | grep -qE '\.kts?$'; then
   task lint:kotlin lint:conventions
-elif echo "$existing" | grep -qE '^apps/android/contract/analytics-v1\.json$'; then
+elif echo "$existing" | grep -qE '^apps/android/contract/analytics(-catalogue)?-v1\.json$'; then
   task lint:conventions
 fi
 

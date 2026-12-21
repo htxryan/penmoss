@@ -32,6 +32,10 @@ import {
   CAPTURE_DESTINATION_SETTING,
   CAPTURE_PAGE_TEXT_SETTING,
   CAPTURE_SCREENSHOT_SETTING,
+  CUSTOM_THEME_PREFIX,
+  DEFAULT_THEME_ID,
+  DEFAULT_THEME_MODE,
+  THEME_MODE_CHOICES,
   captureDestinationOf,
   capturePageTextOf,
   captureScreenshotOf,
@@ -57,7 +61,13 @@ import {
   SECTION_ORDER_SETTING,
   sectionOrderOf,
 } from '@penmoss/core/sidebar-layout';
-import { MODE_SETTING, resolveThemeSettings, THEME_SETTING } from '@penmoss/ui/theme';
+import {
+  CUSTOM_THEME_PREFIX as UI_CUSTOM_THEME_PREFIX,
+  MODE_SETTING,
+  resolveThemeSettings,
+  THEME_MODES,
+  THEME_SETTING,
+} from '@penmoss/ui/theme';
 import { describe, expect, it } from 'vitest';
 
 const FILE = fileURLToPath(new URL('../../../android/contract/settings-v1.json', import.meta.url));
@@ -108,6 +118,10 @@ describe('apps/android/contract/settings-v1.json (A1014)', () => {
   });
 
   it('gives each key the default the Mac shows while it is unset', () => {
+    expect(DEFAULT_THEME_ID).toBe(resolveThemeSettings(unset).theme.id);
+    expect(DEFAULT_THEME_MODE).toBe(resolveThemeSettings(unset).mode);
+    expect(THEME_MODE_CHOICES).toEqual(THEME_MODES);
+    expect(CUSTOM_THEME_PREFIX).toBe(UI_CUSTOM_THEME_PREFIX);
     for (const [key, read] of READERS) {
       expect(contract.defaults[key], key).toEqual(read());
     }

@@ -42,6 +42,7 @@
     "./settings-index": "./src/settings/settings-index.ts",
     "./settings-pages": "./src/settings/settings-pages.ts",
     "./commands": "./src/ui-data/commands.ts",
+    "./comment-delivery": "./src/ui-data/comment-delivery.ts",
     "./panel-tabs": "./src/ui-data/panel-tabs.ts",
     "./sidebar-shortcuts": "./src/ui-data/sidebar-shortcuts.ts",
     "./note-bar-buttons": "./src/ui-data/note-bar-buttons.ts",
