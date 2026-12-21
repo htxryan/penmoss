@@ -5,7 +5,7 @@
  * GET /api/<view> answers JSON from the named queries (api.ts), cached for 5 minutes, and
  * anything else is the page's static files. It only reads: GET and HEAD, nothing else.
  */
-import { dayOf } from '@penmoss/telemetry/day';
+import { dayOf } from '@penmoss/analytics/d1/day';
 import type { AccessEnv, AccessVerifier } from './access';
 import { BadRequest, VIEWS, freshness, readFilters, viewData, type View } from './api';
 

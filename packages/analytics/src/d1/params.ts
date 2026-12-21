@@ -1,8 +1,8 @@
 /**
- * The named queries' parameters (PEN-137, PEN-173), defined once for the Worker (queries.ts), the
- * dashboard (apps/telemetry-dashboard) and `task telemetry:query` (scripts/query.mjs). Node runs
- * this file as it is, stripping its types, so it imports nothing (no `.sql`) and uses only
- * TypeScript that erases.
+ * The named queries' parameters (PEN-137, PEN-173), defined once for the ingest Worker
+ * (`apps/telemetry`), the dashboard (`apps/telemetry-dashboard`) and `task telemetry:query`.
+ * Node runs this file as it is, stripping its types, so it imports nothing (no `.sql`) and uses
+ * only TypeScript that erases.
  */
 
 /** The periods a query covers, in days ending today; the last is 13 months, the retention. */
@@ -14,8 +14,8 @@ export function isDays(days: number): days is Days {
 }
 
 /**
- * An install's id, 32 hex characters, and a session's, 16: core's `INSTALL_PATTERN` and
- * `SESSION_PATTERN` (test/queries.test.ts keeps them the same), here for Node.
+ * An install's id, 32 hex characters, and a session's, 16: analytics' `INSTALL_PATTERN` and
+ * `SESSION_PATTERN` (queries.test.ts keeps them the same), here for Node.
  */
 export const INSTALL_HEX = /^[0-9a-f]{32}$/;
 export const SESSION_HEX = /^[0-9a-f]{16}$/;

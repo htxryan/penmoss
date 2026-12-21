@@ -1,6 +1,6 @@
 /**
  * The named queries (PEN-137): one SELECT each in queries/*.sql, run by the dashboard
- * (apps/telemetry-dashboard) and by `task telemetry:query -- <name>` (scripts/query.mjs).
+ * (apps/telemetry-dashboard) and by `task telemetry:query -- <name>`.
  *
  * Every query takes the same parameters, ?1 to ?6 (QueryParams, in params.ts); next.sql also
  * takes ?7 and ?8, the start event's kind and name, and the Sessions tab's queries (PEN-173) ?9
@@ -8,30 +8,31 @@
  * query through `wrangler d1 execute`, writes them in as checked literals.
  */
 import { queryValues, type QueryParams } from './params';
-import activeTotals from '../queries/active-totals.sql';
-import active from '../queries/active.sql';
-import actors from '../queries/actors.sql';
-import adoption from '../queries/adoption.sql';
-import agents from '../queries/agents.sql';
-import commands from '../queries/commands.sql';
-import feedback from '../queries/feedback.sql';
-import firstrun from '../queries/firstrun.sql';
-import freshness from '../queries/freshness.sql';
-import gaveUp from '../queries/gave-up.sql';
-import health from '../queries/health.sql';
-import installSessions from '../queries/install-sessions.sql';
-import next from '../queries/next.sql';
-import platforms from '../queries/platforms.sql';
-import session from '../queries/session.sql';
-import sessions from '../queries/sessions.sql';
-import settings from '../queries/settings.sql';
-import shortcuts from '../queries/shortcuts.sql';
-import sizes from '../queries/sizes.sql';
-import starts from '../queries/starts.sql';
-import sync from '../queries/sync.sql';
-import unused from '../queries/unused.sql';
-import versions from '../queries/versions.sql';
-import windowSizes from '../queries/window-sizes.sql';
+import type { D1DatabaseLike } from './types';
+import activeTotals from '../../queries/active-totals.sql';
+import active from '../../queries/active.sql';
+import actors from '../../queries/actors.sql';
+import adoption from '../../queries/adoption.sql';
+import agents from '../../queries/agents.sql';
+import commands from '../../queries/commands.sql';
+import feedback from '../../queries/feedback.sql';
+import firstrun from '../../queries/firstrun.sql';
+import freshness from '../../queries/freshness.sql';
+import gaveUp from '../../queries/gave-up.sql';
+import health from '../../queries/health.sql';
+import installSessions from '../../queries/install-sessions.sql';
+import next from '../../queries/next.sql';
+import platforms from '../../queries/platforms.sql';
+import session from '../../queries/session.sql';
+import sessions from '../../queries/sessions.sql';
+import settings from '../../queries/settings.sql';
+import shortcuts from '../../queries/shortcuts.sql';
+import sizes from '../../queries/sizes.sql';
+import starts from '../../queries/starts.sql';
+import sync from '../../queries/sync.sql';
+import unused from '../../queries/unused.sql';
+import versions from '../../queries/versions.sql';
+import windowSizes from '../../queries/window-sizes.sql';
 
 /** Every named query's SQL, by name. */
 export const NAMED_QUERIES = {
@@ -82,7 +83,7 @@ export function bindingsFor(sql: string, params: QueryParams): (string | number)
 
 /** Runs the named query `name` with `params`. */
 export async function runQuery<Row = Record<string, unknown>>(
-  db: D1Database,
+  db: D1DatabaseLike,
   name: QueryName,
   params: QueryParams,
 ): Promise<Row[]> {

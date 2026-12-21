@@ -6,8 +6,8 @@
 import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { INSTALL_PATTERN, SESSION_PATTERN } from '@penmoss/analytics';
-import { dayOf } from '../../src/day';
-import { INSTALL_HEX, SESSION_HEX, isDays, queryValues } from '../../src/params';
+import { dayOf } from '@penmoss/analytics/d1/day';
+import { INSTALL_HEX, SESSION_HEX, isDays, queryValues } from '@penmoss/analytics/d1/params';
 import {
   NAMED_QUERIES,
   QUERY_NAMES,
@@ -15,8 +15,8 @@ import {
   parameterCount,
   runQuery,
   type QueryParams,
-} from '../../src/queries';
-import { seedFixture } from '../fixture';
+} from '@penmoss/analytics/d1/queries';
+import { seedFixture } from '@penmoss/analytics/testing/d1-fixture';
 
 const NOW = Date.UTC(2026, 10, 19, 18, 0);
 const ALL: QueryParams = {

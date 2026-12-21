@@ -1,23 +1,12 @@
 /**
  * The nightly cron (PEN-137, 02:15 UTC): roll the last days' events up into daily_counts and
  * daily_installs, delete what is past its keeping time in batches, and refresh the catalogue.
- *
- * Rolling up is idempotent: a day's rows are deleted and rebuilt from its events. The last
- * ROLL_DAYS days are rebuilt each night, not only yesterday, because a device that was offline,
- * or a first run answered Yes to later, sends its events days after they happened.
- *
- * Session detail (PEN-177, O8): note, input and tree events are kept 90 days, the dashboard's
- * raw window (the Sessions tab, A1661), so every session it can open can also be played back;
- * every other kind stays 13 months, and the rollups count the new kinds for 25 months. They are
- * pruned first, with their own budget. When D1 nears its limit (its size, read from the night's
- * first query, past PRUNE_FIRST_BYTES), the oldest of them go too: as many as bring the estimate
- * back to PRUNE_TO_BYTES, worked out once from the size and the events' row count, never by
- * reading the size again in a loop (a SQLite delete frees pages for reuse without shrinking the
- * file, so new rows reuse them and the file stops growing). No other kind is pruned early: with
- * no session detail left, the night logs it, so it needs a decision.
+ * Shared in `@penmoss/analytics/d1/nightly` so both the ingest Worker and D1 test fixtures use
+ * one implementation.
  */
-import { CATALOGUE } from '@penmoss/analytics';
+import { CATALOGUE } from '../catalogue';
 import { addDays, dayOf, monthsBefore } from './day';
+import type { D1DatabaseLike, D1PreparedStatementLike } from './types';
 
 /** How many days before today are rebuilt each night. */
 const ROLL_DAYS = 7;
@@ -80,7 +69,7 @@ interface NightlyReport {
  * in bytes after the first of its queries (the night's first), or null when D1 didn't say.
  */
 export async function rollUp(
-  db: D1Database,
+  db: D1DatabaseLike,
   today: string,
   count = ROLL_DAYS,
 ): Promise<{ days: string[]; sizeBytes: number | null }> {
@@ -103,7 +92,7 @@ export async function rollUp(
 
 /** Runs `statement` (a delete of at most `batch` rows) until it deletes fewer, or `rounds` run out. */
 async function deleteRounds(
-  next: (limit: number) => D1PreparedStatement,
+  next: (limit: number) => D1PreparedStatementLike,
   budget: { rounds: number },
   wanted = Number.POSITIVE_INFINITY,
 ): Promise<{ deleted: number; exhausted: boolean }> {
@@ -119,19 +108,12 @@ async function deleteRounds(
   return { deleted, exhausted: false };
 }
 
-/**
- * Prunes session detail (PEN-177, O8): note, input and tree events older than DETAIL_DAYS; then,
- * when D1 is past PRUNE_FIRST_BYTES, as many of the oldest as bring the estimate back to
- * PRUNE_TO_BYTES: (size − PRUNE_TO_BYTES) ÷ (size ÷ the events' row count), worked out once.
- * Both share one budget of MAX_DETAIL_ROUNDS statements; what is left waits for the next night.
- */
 async function pruneDetail(
-  db: D1Database,
+  db: D1DatabaseLike,
   today: string,
   sizeBytes: number | null,
   log: (line: string) => void = () => undefined,
 ): Promise<{ aged: number; forSize: number }> {
-  // The row count the estimate divides by, read with the size, before anything is deleted.
   let perRow: number | null = null;
   if (sizeBytes !== null && sizeBytes > PRUNE_FIRST_BYTES) {
     const counted = await db.prepare('SELECT COUNT(*) AS n FROM events').first<{ n: number }>();
@@ -150,7 +132,6 @@ async function pruneDetail(
     log(NOTHING_LEFT_LOG);
     return { aged, forSize: 0 };
   }
-  // What the aged prune already took counts towards the estimate.
   const wanted = Math.max(0, Math.ceil((sizeBytes - PRUNE_TO_BYTES) / perRow) - aged);
   if (wanted === 0) return { aged, forSize: 0 };
   const oldestStatement = db.prepare(
@@ -162,9 +143,8 @@ async function pruneDetail(
   return { aged, forSize: sized.deleted };
 }
 
-/** Deletes `table`'s rows from before `cutoff`, PRUNE_BATCH at a time. */
 async function pruneTable(
-  db: D1Database,
+  db: D1DatabaseLike,
   table: 'events' | 'daily_counts' | 'daily_installs' | 'ingest_daily',
   cutoff: string,
 ): Promise<number> {
@@ -176,8 +156,10 @@ async function pruneTable(
   return (await deleteRounds(() => statement.bind(cutoff), budget)).deleted;
 }
 
-/** Deletes events older than 13 months and rollups older than 25. */
-async function prune(db: D1Database, today: string): Promise<{ events: number; rollups: number }> {
+async function prune(
+  db: D1DatabaseLike,
+  today: string,
+): Promise<{ events: number; rollups: number }> {
   const events = await pruneTable(db, 'events', monthsBefore(today, EVENT_MONTHS));
   const rollupCutoff = monthsBefore(today, ROLLUP_MONTHS);
   let rollups = 0;
@@ -188,11 +170,11 @@ async function prune(db: D1Database, today: string): Promise<{ events: number; r
 }
 
 /** Adds every catalogued name to the catalogue table (the catalogue only grows). */
-export async function refreshCatalogue(db: D1Database): Promise<number> {
+export async function refreshCatalogue(db: D1DatabaseLike): Promise<number> {
   const pairs = Object.entries(CATALOGUE).flatMap(([kind, names]) =>
     names.map((name) => [kind, name] as const),
   );
-  const statements: D1PreparedStatement[] = [];
+  const statements: D1PreparedStatementLike[] = [];
   for (let start = 0; start < pairs.length; start += CATALOGUE_CHUNK) {
     const chunk = pairs.slice(start, start + CATALOGUE_CHUNK);
     statements.push(
@@ -212,7 +194,7 @@ export async function refreshCatalogue(db: D1Database): Promise<number> {
  * session detail's prune (first), then the other kinds' and the rollups'.
  */
 export async function nightly(
-  db: D1Database,
+  db: D1DatabaseLike,
   now: number,
   log: (line: string) => void = (line) => console.log(line),
 ): Promise<NightlyReport> {

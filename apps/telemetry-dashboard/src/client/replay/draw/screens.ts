@@ -1,13 +1,16 @@
 /** The replay frame's other screens (PEN-178): the empty state, and Settings with its pages. */
+import { analyticsCopy } from '@penmoss/analytics';
 import { BUILT_IN_THEMES } from '@penmoss/ui/theme';
-import { PREVIEW_TABS } from '@penmoss/web/src/theme/preview-tabs';
+import { PREVIEW_TABS } from '@penmoss/core/preview-tabs';
 import {
   PRIVACY_DATA_ICON,
   SETTINGS_GROUPS,
-  SETTINGS_INDEX,
   SETTINGS_PAGES,
-} from '@penmoss/web/src/settings/settings-index';
+  buildSettingsIndex,
+} from '@penmoss/core/settings-index';
 import { SETTINGS_GROUP_SPECS, groupLabelOn } from '@penmoss/core/settings-pages';
+
+const SETTINGS_INDEX = buildSettingsIndex((key) => analyticsCopy(key, 'mac'));
 import { displayName } from '../../names';
 import { loremOf } from '../lorem';
 import {

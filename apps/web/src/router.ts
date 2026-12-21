@@ -10,9 +10,12 @@
  */
 import { isUlid } from '@penmoss/core/ids';
 import { isShortNoteRef } from '@penmoss/core/note-ref';
+import { SETTINGS_SECTIONS, type SettingsSection } from '@penmoss/core/settings-index';
 import { useLayoutEffect, useReducer, useSyncExternalStore, type MouseEvent } from 'react';
 import { noteWindowPath, openInMain, openNoteWindow } from './window';
 import { addressOf, appLocation, appPath } from './address';
+
+export { SETTINGS_SECTIONS, type SettingsSection };
 
 export type Route =
   | { readonly name: 'home' }
@@ -33,44 +36,6 @@ export type Route =
       readonly item?: string;
     }
   | { readonly name: 'not-found' };
-
-/**
- * Sections of Settings (T20 onwards), in the nav's order (PEN-146): five groups, Look and Feel,
- * Writing, Notebooks, Agents and This Mac. Appearance first, so `/settings` opens there, as the
- * phone's Settings lists it first (T39 pass 3, A551).
- */
-export const SETTINGS_SECTIONS = [
-  // Look and Feel.
-  'appearance',
-  'sidebar',
-  'note',
-  'symbols',
-  // Writing.
-  'journal',
-  // PEN-363: each notebook's Templates folder.
-  'templates',
-  'quick-capture',
-  'shortcuts',
-  // AI Descriptions (PEN-161): a short description of each note, for agents.
-  'ai-descriptions',
-  // Notebooks: the Mac app's git notebooks (T50, A856), each with a page of its own (A1098).
-  'git-notebooks',
-  // Plugins (PEN-296): each notebook's, on this device.
-  'plugins',
-  // Agents: the agents that reach them (A1098), and what they changed.
-  'agents',
-  'agent-activity',
-  // This Mac: search by meaning (T78, A1158), the GitHub sign-in (T57, T82), Auto-Update
-  // (T64 item 2, A1196) and Privacy, usage analytics and the logs (PEN-137). In a browser at a
-  // relay's /app, This Browser (PEN-202) heads the group.
-  'this-browser',
-  'browser-extension',
-  'meaning',
-  'github',
-  'updates',
-  'privacy',
-] as const;
-export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 /**
  * Sections that were renamed (PEN-146): an old link, bookmark or command still lands. Display

@@ -1,4 +1,4 @@
-/** UTC days as D1 stores them: YYYY-MM-DD. */
+/** UTC days as D1 stores them: YYYY-MM-DD. Zero imports so Node 24 runs it directly. */
 
 /** The UTC day of `ms` milliseconds since the epoch. */
 export function dayOf(ms: number): string {

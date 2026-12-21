@@ -9,7 +9,13 @@
     ".": "./src/index.ts",
     "./node": "./src/node/index.ts",
     "./store": "./src/store-entry.ts",
-    "./host": "./src/host.ts"
+    "./host": "./src/host.ts",
+    "./d1/day": "./src/d1/day.ts",
+    "./d1/params": "./src/d1/params.ts",
+    "./d1/queries": "./src/d1/queries.ts",
+    "./d1/insert": "./src/d1/insert.ts",
+    "./d1/nightly": "./src/d1/nightly.ts",
+    "./testing/d1-fixture": "./test/support/d1-fixture.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",

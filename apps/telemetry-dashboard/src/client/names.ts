@@ -5,8 +5,8 @@
  * for it, and anything else by its id in Title Case. The id stays beside it, muted, in a table's
  * cell, a chart's tooltip and a path's node.
  */
+import { COMMAND_SPECS } from '@penmoss/core/commands';
 import { titleCase } from '@penmoss/core/title-case';
-import shortcutsContract from '../../../android/contract/shortcuts-v1.json';
 
 /** Words that keep their own case (including ids whose word is the English name, not a CLI). */
 const OWN_CASE: Record<string, string> = {
@@ -37,12 +37,9 @@ export function titled(id: string): string {
   return titleCase(spaced);
 }
 
-/** Each command's title in the shortcut contract, without the ellipsis a menu gives it. */
+/** Each command's title in the command registry, without the ellipsis a menu gives it. */
 const COMMAND_TITLES: ReadonlyMap<string, string> = new Map(
-  shortcutsContract.commands.map((command) => [
-    command.id,
-    command.title.replace(/(…|\.\.\.)$/, '').trim(),
-  ]),
+  COMMAND_SPECS.map((command) => [command.id, command.title.replace(/(…|\.\.\.)$/, '').trim()]),
 );
 
 /** The first run's screens (FIRSTRUN_STEPS), as the funnel names them. */

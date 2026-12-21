@@ -17,13 +17,11 @@
   },
   "dependencies": {
     "@penmoss/analytics": "workspace:*",
-    "@penmoss/core": "workspace:*",
-    "@penmoss/telemetry": "workspace:*"
+    "@penmoss/core": "workspace:*"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.4.6",
     "@penmoss/ui": "workspace:*",
-    "@penmoss/web": "workspace:*",
     "@playwright/test": "1.64.1",
     "@types/node": "24.19.2",
     "@types/react": "19.3.0",

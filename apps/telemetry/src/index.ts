@@ -4,7 +4,7 @@
  * Cloudflare Access; this Worker has no route that returns an event.
  */
 import { handle, type TelemetryEnv } from './ingest';
-import { nightly } from './nightly';
+import { nightly } from '@penmoss/analytics/d1/nightly';
 
 export default {
   fetch(request: Request, env: TelemetryEnv): Promise<Response> {
