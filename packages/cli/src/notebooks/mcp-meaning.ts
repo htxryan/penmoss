@@ -1,24 +1,30 @@
 /**
- * Search by meaning for `penmoss mcp` over every notebook (PEN-153, A1157, A1350, A1355): the
- * model opens once in a worker thread, however many notebooks are served, and each notebook has
- * a meaning index of its own over the one vector cache. While this process holds the Mac's one
- * indexing lease it indexes every served notebook, a slice at a time, in turn; without the lease
- * a search embeds only within its small budget. Whoever holds the lease, each notebook claims the
- * vectors its notes use every ten minutes, so the app's compaction keeps them.
+ * Search by meaning for `penmoss mcp` over every notebook (PEN-153, A1157, A1350, A1355, A1995):
+ * the model opens once in a worker thread, however many notebooks are served, and each notebook
+ * has a meaning index of its own over the one vector cache. While this process holds the Mac's one
+ * indexing lease, `MeaningIndexer` indexes every served notebook, a slice at a time, in turn;
+ * without the lease a search embeds only within its small budget. Whoever holds the lease, each
+ * notebook claims the vectors its notes use every ten minutes, so the app's compaction keeps them.
  */
 import { MeaningIndex } from '@penmoss/core/search';
-import { LEASE_RETRY_MS, LeaseKeeper } from '@penmoss/embed/lease-keeper';
+import {
+  INDEX_BATCH,
+  INDEX_SLICE_MS,
+  MeaningIndexer,
+  RoundRobinQueue,
+} from '@penmoss/embed/indexer';
+import { LEASE_RETRY_MS } from '@penmoss/embed/lease-keeper';
 import type { LocalMeaning, LocalNotebook } from '@penmoss/git-notebook/local';
 import type { MeaningIo, OpenedMeaning } from '../io';
-import {
-  CLAIM_EVERY_MS,
-  EDIT_INDEX_DELAY_MS,
-  errorMessage,
-  INDEX_EVERY_MS,
-  INDEX_SLICE_MS,
-  MCP_MEANING_BUDGET_MS,
-  Timers,
-} from './mcp-shared';
+import { errorMessage } from './mcp-shared';
+
+/** A search without the lease embeds at most this long of the chunks the cache lacks (A1157). */
+const MCP_MEANING_BUDGET_MS = 300;
+/** How long after an agent's edit the holder indexes it. */
+const EDIT_INDEX_DELAY_MS = 1_000;
+const INDEX_EVERY_MS = 30_000;
+/** How often an MCP server renews its notebook's claim on the vectors it uses (PEN-134). */
+const CLAIM_EVERY_MS = 10 * 60_000;
 
 /** A notebook the model serves: a slot of `McpNotebooks`. */
 export interface MeaningTarget {
@@ -41,15 +47,12 @@ export interface SharedMeaningOptions {
 
 export class SharedMeaning {
   private opened: OpenedMeaning | null = null;
-  private keeper: LeaseKeeper | null = null;
-  private holder = false;
+  private indexer: MeaningIndexer | null = null;
+  private claimTimer: ReturnType<typeof setInterval> | null = null;
   private serving = true;
   private readonly indexes = new Map<string, MeaningIndex>();
-  /** The notebooks with notes still to index, by key. */
-  private readonly waiting = new Set<string>();
-  /** Where the turn is: the key indexed last. */
-  private last: string | null = null;
-  private readonly timers = new Timers();
+  /** The notebooks with notes still to index, serviced round-robin. */
+  private readonly queue = new RoundRobinQueue<string>();
   private opening: Promise<void> | null = null;
 
   constructor(
@@ -67,7 +70,7 @@ export class SharedMeaning {
 
   /** Whether this process indexes now (tests, logs). */
   get indexing(): boolean {
-    return this.holder;
+    return this.indexer?.held ?? false;
   }
 
   /** The notebooks served changed: the new ones search by meaning and are indexed. */
@@ -76,16 +79,16 @@ export class SharedMeaning {
     for (const target of this.targets()) {
       if (this.indexes.has(target.key)) continue;
       this.give(target);
-      this.waiting.add(target.key);
+      this.queue.add(target.key);
       void this.claim(target);
     }
-    this.soon(0);
+    this.indexer?.schedule(0);
   }
 
   /** An agent's edit is found by meaning a moment after it settles (A1160). */
   edited(key: string): void {
-    this.waiting.add(key);
-    this.soon(EDIT_INDEX_DELAY_MS);
+    this.queue.add(key);
+    this.indexer?.schedule(EDIT_INDEX_DELAY_MS);
   }
 
   /**
@@ -97,24 +100,30 @@ export class SharedMeaning {
     const status = await this.meaning.status().catch(() => null);
     if (status?.enabled && status.state === 'ready') return;
     const opened = this.opened;
+    const indexer = this.indexer;
     if (!opened) return;
     this.opened = null;
+    this.indexer = null;
+    this.stopClaims();
     for (const target of this.targets()) target.give(null);
     this.indexes.clear();
-    this.waiting.clear();
-    this.timers.clear();
+    this.queue.clear();
     this.log('penmoss: Semantic Search is off: searching by words only');
-    await this.keeper?.stop();
+    await indexer?.stop();
     await opened.close();
   }
 
   async close(): Promise<void> {
     this.serving = false;
-    this.timers.clear();
+    this.stopClaims();
     await this.opening;
-    await this.keeper?.stop();
-    await this.opened?.close();
+    const indexer = this.indexer;
+    const opened = this.opened;
+    this.indexer = null;
     this.opened = null;
+    // Drain any in-flight indexing slice before closing the model/cache (A1995).
+    await indexer?.stop();
+    await opened?.close();
   }
 
   private async openModel(): Promise<void> {
@@ -128,11 +137,12 @@ export class SharedMeaning {
       this.opened = opened;
       // Tried for at once and again every retryMs, so a holder that dies or quits is replaced
       // (A1350).
-      this.keeper = new LeaseKeeper(() => opened.lease(), {
-        retryMs: this.options.leaseRetryMs ?? LEASE_RETRY_MS,
-        onChange: (held) => {
+      const indexer = new MeaningIndexer({
+        takeLease: () => opened.lease(),
+        leaseRetryMs: this.options.leaseRetryMs ?? LEASE_RETRY_MS,
+        errorRetryMs: null,
+        onLeaseChange: (held) => {
           if (this.opened !== opened) return;
-          this.holder = held;
           for (const target of this.targets()) this.give(target);
           if (held) {
             this.log(
@@ -140,26 +150,30 @@ export class SharedMeaning {
                 .map((each) => each.name)
                 .join(', ')} for meaning`,
             );
-            for (const target of this.targets()) this.waiting.add(target.key);
-            this.soon(0);
+            for (const target of this.targets()) this.queue.add(target.key);
           } else {
             this.log('penmoss: another process indexes for meaning now');
-            this.timers.cancel('index');
           }
         },
+        onSlice: () => this.slice(opened),
         log: (text) => this.log(`penmoss: ${text}`),
       });
-      await this.keeper.start();
+      this.indexer = indexer;
+      await indexer.start();
       this.served();
-      this.timers.every(
-        'claim',
-        this.options.claimEveryMs ?? CLAIM_EVERY_MS,
+      this.claimTimer = setInterval(
         () => void this.claimAll(),
-        true,
+        this.options.claimEveryMs ?? CLAIM_EVERY_MS,
       );
+      this.claimTimer.unref?.();
     } catch (error) {
       this.log(`penmoss: searching by words only: ${errorMessage(error)}`);
     }
+  }
+
+  private stopClaims(): void {
+    if (this.claimTimer) clearInterval(this.claimTimer);
+    this.claimTimer = null;
   }
 
   private indexOf(target: MeaningTarget): MeaningIndex {
@@ -175,52 +189,34 @@ export class SharedMeaning {
     if (!this.opened) return;
     target.give({
       index: this.indexOf(target),
-      budgetMs: this.holder ? 0 : MCP_MEANING_BUDGET_MS,
+      budgetMs: this.indexing ? 0 : MCP_MEANING_BUDGET_MS,
     });
   }
 
-  private soon(ms: number): void {
-    if (!this.serving || !this.holder || !this.opened) return;
-    this.timers.later('index', ms, () => void this.slice(), true);
-  }
-
-  /** The next notebook in turn with notes to index, after the one indexed last. */
-  private next(): MeaningTarget | null {
-    const targets = this.targets().filter((each) => this.waiting.has(each.key));
-    if (targets.length === 0) return null;
-    const keys = this.targets().map((each) => each.key);
-    const after = this.last === null ? -1 : keys.indexOf(this.last);
-    return targets.find((each) => keys.indexOf(each.key) > after) ?? targets[0] ?? null;
-  }
-
   /** One slice of one notebook, then the next notebook's turn. */
-  private async slice(): Promise<void> {
-    const opened = this.opened;
-    const keeper = this.keeper;
-    if (!opened || !keeper || !this.serving) return;
+  private async slice(opened: OpenedMeaning): Promise<number | null> {
+    if (this.opened !== opened || !this.serving) return null;
     const every = this.options.indexEveryMs ?? INDEX_EVERY_MS;
-    const target = this.next();
+    const targets = this.targets();
+    const target = this.queue.next(targets, (each) => each.key);
     if (!target) {
       // Every notebook indexed: look again later for what other writers pushed.
-      for (const each of this.targets()) this.waiting.add(each.key);
-      this.soon(every);
-      return;
+      for (const each of targets) this.queue.add(each.key);
+      return every;
     }
     try {
-      // The app's service may have taken the lease (A1350): then this one only searches.
-      if (!(await keeper.check())) return;
       const index = this.indexOf(target);
       const notes = await target.read((notebook) => notebook.meaningNotes());
-      if (this.opened !== opened) return;
-      await index.update(notes, { budgetMs: INDEX_SLICE_MS, batch: 2 });
-      this.last = target.key;
-      if (index.waiting === 0) this.waiting.delete(target.key);
-      this.soon(this.waiting.size > 0 ? 0 : every);
+      if (this.opened !== opened || !this.serving) return null;
+      await index.update(notes, { budgetMs: INDEX_SLICE_MS, batch: INDEX_BATCH });
+      this.queue.markServiced(target.key);
+      if (index.waiting === 0) this.queue.delete(target.key);
+      return this.queue.size > 0 ? 0 : every;
     } catch (error) {
       this.log(`penmoss: indexing ${target.name} for meaning stopped: ${errorMessage(error)}`);
-      this.last = target.key;
-      this.waiting.delete(target.key);
-      this.soon(this.waiting.size > 0 ? 0 : every);
+      this.queue.markServiced(target.key);
+      this.queue.delete(target.key);
+      return this.queue.size > 0 ? 0 : every;
     }
   }
 
