@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, GITHUB_TOKEN, test, type GitHost, type Page } from './fixtures';
 import { crc32, deflateSync } from 'node:zlib';
-import { collectErrors, newNote } from './support/app';
+import { collectErrors, expectCleanLayout, newNote } from './support/app';
 
 // T49: Send feedback files a GitHub issue. On the Mac (T57, A1010–A1012) main files it with the
 // person's own GitHub token: here apps/desktop's GitHubToken against core's fake GitHub, in the
@@ -252,10 +252,7 @@ test('at phone width, from the palette: fits the screen, keeps its draft, closes
   const box = await form.boundingBox();
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(PHONE.width);
-  const scrolls = await page.evaluate(
-    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
-  );
-  expect(scrolls).toBe(false);
+  await expectCleanLayout(page, 'feedback dialog on phone', ['overflow', 'touch-target']);
 
   const title = `[e2e] Draft ${RUN}`;
   // Typed once the form has read the draft (focus on its first field): before then, the form

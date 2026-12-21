@@ -154,6 +154,8 @@ function collect(selector) {
     }
   }
   const pageWider = document.documentElement.scrollWidth - window.innerWidth;
+  const noteMain = document.querySelector('.note-main');
+  const mainWider = noteMain ? noteMain.scrollWidth - noteMain.clientWidth : 0;
 
   const collapsed = [];
   for (const el of document.querySelectorAll('body *')) {
@@ -200,6 +202,7 @@ function collect(selector) {
       '.app-bar button',
       '.btn',
       '.icon-btn',
+      '.kb-key-btn',
       '.settings-nav a',
       '.sb-item',
       '.menu-item',
@@ -233,7 +236,7 @@ function collect(selector) {
         r.top >= window.innerHeight
       )
         continue;
-      const square = el.matches('.icon-btn, .app-bar button, [data-touch-target]');
+      const square = el.matches('.icon-btn, .app-bar button, .kb-key-btn, [data-touch-target]');
       const minW = square ? 43.5 : 32;
       if (r.width < minW || r.height < 43.5) {
         touchTargets.push({
@@ -355,7 +358,17 @@ function collect(selector) {
     }
   }
 
-  return { labels, overflow, pageWider, rows, collapsed, touchTargets, barControls, typeRoles };
+  return {
+    labels,
+    overflow,
+    pageWider,
+    mainWider,
+    rows,
+    collapsed,
+    touchTargets,
+    barControls,
+    typeRoles,
+  };
 }
 /* c8 ignore stop */
 
@@ -374,6 +387,12 @@ async function audit(page) {
       kind: 'overflow',
       where: 'the page',
       detail: `is ${found.pageWider} px wider than the window (sideways scrolling)`,
+    });
+  if (found.mainWider > 1)
+    findings.push({
+      kind: 'overflow',
+      where: 'main.note-main',
+      detail: `scrolls sideways by ${found.mainWider} px`,
     });
   for (const c of found.collapsed)
     findings.push({

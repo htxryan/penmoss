@@ -351,6 +351,14 @@ html body {
 }
 
 @media (max-width: 700px), (pointer: coarse) {
+  .notes-app:not([data-sidebar='collapsed']) .sb-head {
+    height: calc(var(--pm-hit) + 1px);
+  }
+
+  .notes-app:not([data-sidebar='collapsed']) .sb-head > .icon-btn {
+    width: var(--pm-hit);
+  }
+
   .notes-app:not([data-sidebar='collapsed']) .sb-shortcuts .sb-shortcut,
   .note-columns .note-rail-icons .note-rail-btn {
     height: var(--pm-hit);

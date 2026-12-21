@@ -7,7 +7,7 @@
  * base's document and the notes' own.
  */
 import { expect, type Locator, type Page, seeded, test } from './fixtures';
-import { collectErrors } from './support/app';
+import { collectErrors, expectCleanLayout } from './support/app';
 import { remoteFiles, remoteMarkdown, remoteText } from './support/remote';
 import { syncNow } from './support/sync';
 
@@ -200,7 +200,7 @@ test('the header is one docked row: the name, the view’s stats, Options and Ne
   const optionsBox = (await page.getByTestId('base-options').boundingBox())!;
   const newNoteBox = (await page.getByTestId('base-new-note').boundingBox())!;
   expect(Math.round(optionsBox.width)).toBe(Math.round(newNoteBox.width));
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(520);
+  await expectCleanLayout(page, 'base header narrow', ['overflow']);
   await page.screenshot({ path: test.info().outputPath('header-narrow.png') });
 
   // New Note still makes a note in the base, from the header.
