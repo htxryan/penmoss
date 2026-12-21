@@ -20,8 +20,7 @@ import app.penmoss.data.NoteStore
 import app.penmoss.data.TrashRow
 import app.penmoss.engine.api.ApiException
 import app.penmoss.engine.api.FolderDeleter
-import app.penmoss.engine.api.PenmossApi
-import app.penmoss.engine.api.PenmossPurgeApi
+import app.penmoss.engine.api.NotebookApi
 import app.penmoss.engine.api.RestoredFolder
 import app.penmoss.engine.api.TrashListed
 import app.penmoss.engine.api.TrashedFolderListed
@@ -135,8 +134,8 @@ private fun entry(id: String, title: String, deletedAt: Long, waiting: Boolean, 
  */
 class TrashModel(
     private val store: NoteStore,
-    private val api: PenmossApi,
-    private val purge: PenmossPurgeApi,
+    private val api: NotebookApi,
+    private val purge: NotebookApi,
     private val requestSync: () -> Unit,
     scope: CoroutineScope? = null,
     private val now: () -> Long = System::currentTimeMillis,
@@ -245,7 +244,7 @@ internal fun TrashRoute(graph: NotebookGraph, onOpen: (String) -> Unit, onBack: 
         TrashModel(
             graph.store,
             graph.api,
-            graph.purge,
+            graph.api,
             requestSync = { graph.sync.requestSync() },
         )
     }
@@ -376,7 +375,7 @@ internal fun restoredFolderMessage(name: String, result: RestoredFolder, folderN
  */
 class TrashFoldersModel(
     private val store: NoteStore,
-    private val api: PenmossApi,
+    private val api: NotebookApi,
     private val requestSync: () -> Unit,
     scope: CoroutineScope? = null,
     private val now: () -> Long = System::currentTimeMillis,

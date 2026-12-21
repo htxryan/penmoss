@@ -9,7 +9,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.penmoss.engine.api.AgentActivityEntry
 import app.penmoss.engine.api.ApiException
-import app.penmoss.engine.api.PenmossApi
+import app.penmoss.engine.api.NotebookApi
 import app.penmoss.git.GitNotebookHub
 import app.penmoss.ui.common.Said
 import app.penmoss.ui.common.SnackbarTone
@@ -43,8 +43,8 @@ internal fun activityDetail(entry: AgentActivityEntry, now: Long, notebook: Stri
     return "✦ ${entry.actor.label}${notebook?.let { " · $it" }.orEmpty()} · ${shortWhen(entry.at, now)}$undone"
 }
 
-/** A notebook whose agents' changes the list reads: its branch, through its own notes server. */
-class ActivitySource(val id: String, val name: String, val api: () -> PenmossApi, val requestSync: () -> Unit = {})
+/** A notebook whose agents' changes the list reads: its branch, through its own engine API. */
+class ActivitySource(val id: String, val name: String, val api: () -> NotebookApi, val requestSync: () -> Unit = {})
 
 /** One change, and the notebook it was made in. */
 data class ActivityItem(val notebook: String, val notebookName: String, val entry: AgentActivityEntry) {

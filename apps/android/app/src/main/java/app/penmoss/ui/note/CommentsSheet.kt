@@ -59,7 +59,7 @@ import app.penmoss.editor.NoteComments
 import app.penmoss.engine.api.AgentSession
 import app.penmoss.engine.api.AgentSessionList
 import app.penmoss.engine.api.ApiException
-import app.penmoss.engine.api.PenmossCommentsApi
+import app.penmoss.engine.api.NotebookApi
 import app.penmoss.engine.bridge.CommentEntry
 import app.penmoss.engine.bridge.CommentLimits
 import app.penmoss.engine.bridge.CommentTarget
@@ -117,11 +117,11 @@ internal fun sessionRow(session: AgentSession, now: Long): String =
 internal const val NO_SESSIONS_HINT = "No agent sessions yet: start one with penmoss mcp --channel."
 
 /**
- * Send to…'s list, read from the notebook's notes server (A1076). [onListed] has every list read:
+ * Send to…'s list, read from the notebook's engine (A1076). [onListed] has every list read:
  * the sheet hands the sessions to the page for the gone check (A1077).
  */
 class SendToModel(
-    private val api: PenmossCommentsApi,
+    private val api: NotebookApi,
     private val scope: CoroutineScope,
     private val onListed: (AgentSessionList) -> Unit = {},
 ) {

@@ -2,9 +2,8 @@ package app.penmoss.engine.settings
 
 import app.penmoss.engine.Contracts
 import app.penmoss.engine.api.ApiException
-import app.penmoss.engine.api.HttpPenmossApi
 import app.penmoss.engine.api.SettingsChange
-import kotlinx.coroutines.test.runTest
+import app.penmoss.engine.api.SettingsReply
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -14,9 +13,6 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import mockwebserver3.MockResponse
-import mockwebserver3.MockWebServer
-import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -260,26 +256,25 @@ class SettingsContractTest {
     }
 
     @Test
-    fun sendsAChangeAndReadsARefusalInTheContractsShape() = runTest {
-        MockWebServer().use { server ->
-            server.start()
-            val api = HttpPenmossApi(server.url("/").toString(), OkHttpClient())
-            val request = settings.getValue("request").jsonObject
-            server.enqueue(json("""{"settings":{"timeZone":"Asia/Tokyo"},"changed":true}"""))
-            val reply = api.putSettings(SettingsChange(request.getValue("set").jsonObject, request.getValue("base").jsonObject))
-            assertEquals(JsonObject(mapOf(SettingKeys.TIME_ZONE to JsonPrimitive("Asia/Tokyo"))), reply.settings)
-            val sent = server.takeRequest()
-            assertEquals("PUT", sent.method)
-            assertEquals("/api/settings", sent.url.encodedPath)
-            assertEquals(request, Json.parseToJsonElement(sent.body!!.utf8()))
+    fun encodesChangeAndReadsRefusalInTheContractsShape() {
+        val request = settings.getValue("request").jsonObject
+        val change = SettingsChange(request.getValue("set").jsonObject, request.getValue("base").jsonObject)
+        assertEquals(request.getValue("set"), change.set)
+        assertEquals(request.getValue("base"), change.base)
 
-            val conflict = settings.getValue("conflict").jsonObject
-            server.enqueue(json(conflict.getValue("body").toString(), conflict.getValue("status").jsonPrimitive.int))
-            val refused = runCatching { api.putSettings(SettingsChange(JsonObject(emptyMap()), JsonObject(emptyMap()))) }
-                .exceptionOrNull() as ApiException
-            assertEquals("setting_changed", refused.code)
-            assertEquals(listOf(SettingKeys.TIME_ZONE, SettingKeys.DAILY_TEMPLATE), refused.keys)
-        }
+        val reply = SettingsReply(JsonObject(mapOf(SettingKeys.TIME_ZONE to JsonPrimitive("Asia/Tokyo"))), changed = true)
+        assertEquals(JsonObject(mapOf(SettingKeys.TIME_ZONE to JsonPrimitive("Asia/Tokyo"))), reply.settings)
+
+        val conflictBody = settings.getValue("conflict").jsonObject.getValue("body").jsonObject
+        val err = conflictBody.getValue("error").jsonObject
+        val refused = ApiException(
+            code = err.getValue("code").jsonPrimitive.content,
+            message = err.getValue("message").jsonPrimitive.content,
+            keys = err.getValue("keys").jsonArray.map { it.jsonPrimitive.content },
+            settings = conflictBody["settings"]?.jsonObject,
+        )
+        assertEquals("setting_changed", refused.code)
+        assertEquals(listOf(SettingKeys.TIME_ZONE, SettingKeys.DAILY_TEMPLATE), refused.keys)
     }
 
     @Test
@@ -384,7 +379,4 @@ class SettingsContractTest {
         assertEquals(LineSymbols.PRESET_GLYPHS.size, LineSymbols.PRESET_GLYPHS.map(LineSymbols::glyphKey).toSet().size)
         assertEquals("Symbols", SettingLabels.of(SettingKeys.SYMBOLS))
     }
-
-    private fun json(body: String, code: Int = 200) =
-        MockResponse.Builder().code(code).addHeader("Content-Type", "application/json").body(body).build()
 }

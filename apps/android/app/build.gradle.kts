@@ -295,6 +295,7 @@ dependencies {
     implementation(libs.browser)
     implementation(libs.webkit)
     implementation(libs.coroutines.android)
+    implementation(libs.okhttp)
     implementation(libs.work.runtime)
     implementation(libs.datastore.preferences)
     implementation(libs.paging.runtime)
@@ -306,7 +307,7 @@ dependencies {
     testImplementation(libs.androidx.test.junit)
     testImplementation(libs.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
-    // HttpPenmossApi: the tests' scripted notebook on a MockWebServer (A1753).
+    // FakeNotebookApi & InMemorySyncStore (A1753, PEN-413).
     testImplementation(testFixtures(project(":engine-bridge")))
     testImplementation(libs.work.testing)
     testImplementation(platform(libs.compose.bom))

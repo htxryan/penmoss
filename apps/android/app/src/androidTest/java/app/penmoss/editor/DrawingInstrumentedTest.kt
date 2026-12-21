@@ -71,7 +71,7 @@ class DrawingInstrumentedTest {
     private lateinit var controller: NoteEditorController
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    private object NoServer : NoteSync {
+    private object NoSync : NoteSync {
         override val exchanges = MutableSharedFlow<ExchangeResult>()
 
         override val foreground = MutableStateFlow(true)
@@ -131,7 +131,7 @@ class DrawingInstrumentedTest {
         scenario = ActivityScenario.launch(ComponentActivity::class.java)
         scenario.onActivity { activity ->
             channel = EditorWebView.Channel()
-            controller = NoteEditorController(NOTE, store, NoServer, scope, channel::send, onOpenNote = {}, files = KeptFiles())
+            controller = NoteEditorController(NOTE, store, NoSync, scope, channel::send, onOpenNote = {}, files = KeptFiles())
             webView = EditorWebView.create(
                 activity,
                 channel,

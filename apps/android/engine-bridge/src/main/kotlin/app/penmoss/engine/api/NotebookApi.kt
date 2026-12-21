@@ -6,12 +6,10 @@ import java.io.File
 import java.io.IOException
 
 /**
- * What the app asks of a git notebook (A874, A1753): `GitNotebookApi` calls the engine page's
- * notebook by each method's name, in the shapes the Penmoss server used (T59: the server and its
- * sign-in are gone). The route a method names is where its shape came from, and what the tests'
- * scripted `HttpPenmossApi` answers; nothing on the phone speaks HTTP to the notebook.
+ * Everything the Android app asks of a git notebook (A874, A1753, A1984): `GitNotebookApi` calls
+ * the notebook's in-process engine page through its typed `NotebookRpc` table (`NotebookOps`).
  */
-interface PenmossApi {
+interface NotebookApi {
     suspend fun changes(since: Long): ChangesPage
 
     suspend fun batch(notes: List<BatchEntry>): BatchReply
@@ -19,40 +17,35 @@ interface PenmossApi {
     suspend fun tree(since: String?): SyncTree
 
     /**
-     * Files a daily or weekly note in the Journal (`POST /api/daily`, T40 P5): `{ date?, period }`,
-     * where `date` is an explicit day (a calendar tap) or null for today in the user's time
-     * zone setting, and `period` is `daily` or `weekly`. The server files it under
-     * `Journal/<year>/<month>` (or `/Weekly`) and creates or merges it with A144 semantics:
-     * one note, one copy of the template; a daily note in Trash is restored.
+     * Files a daily or weekly note in the Journal (T40 P5): `date` is an explicit day (a calendar
+     * tap) or null for today in the user's time zone setting, and `period` is `daily` or `weekly`.
+     * The notebook files it under `Journal/<year>/<month>` (or `/Weekly`) and creates or merges it
+     * with A144 semantics: one note, one copy of the template; a daily note in Trash is restored.
      */
     suspend fun dailyNote(date: String?, period: String): DailyNoteRef
 
     /**
-     * Every tag in the workspace with how many notes carry it (`GET /api/tags`, T18), from the
-     * server's index: the suggestions the tag sheet offers (T38). Tags themselves live in each
-     * note's document, which only the editor page reads.
+     * Every tag in the workspace with how many notes carry it (T18): the suggestions the tag sheet
+     * offers (T38). Tags themselves live in each note's document, which only the editor page reads.
      */
     suspend fun tags(): List<TagCount>
 
     /**
      * The properties the notebook's notes use, each with its usual type and how many notes have it
-     * (PEN-208): Add Property…'s suggestions. A git notebook's page answers; none elsewhere.
+     * (PEN-208): Add Property…'s suggestions.
      */
     suspend fun propertyNames(): List<PropertyName> = emptyList()
 
     /**
-     * Renames a tag, or merges it into another, in every note that has it (`POST /api/tags/rename`,
-     * T24; T40 P6, TG3): the server rewrites each note through its own document, in the background,
-     * and the phone gets the changes by sync like any other edit. [noteIds]: the notes this phone
-     * holds with the tag, so the rename covers them whatever the server's index says. Refused with
-     * the server's message (400 an invalid tag or one moved inside itself, 422 too many notes,
-     * 429 too many renames running).
+     * Renames a tag, or merges it into another, in every note that has it (T24; T40 P6, TG3):
+     * rewrites each note through its own document, and the phone gets the changes by sync like any
+     * other edit. [noteIds]: the notes this phone holds with the tag.
      */
     suspend fun renameTag(from: String, to: String, noteIds: List<String>): TagRenameReply
 
     /**
      * Duplicate (PEN-217): a copy of the note just after it in its folder, titled "<title> (copy)",
-     * with its tags, as the Mac's Duplicate (`POST /api/notes/:id/duplicate`, the engine page's).
+     * with its tags, as the Mac's Duplicate.
      */
     suspend fun duplicateNote(noteId: String): DuplicatedNote = throw UnsupportedOperationException("duplicateNote")
 
@@ -195,17 +188,17 @@ interface PenmossApi {
     suspend fun undoPropertyChange(undo: String): PropertyUndone = throw UnsupportedOperationException("undoPropertyChange")
 
     /**
-     * A base's view (PEN-268, `/bases/:id/rows`): its rows, groups and summaries as the engine
-     * page's query engine works them out, [limit] rows from [offset]. [view] is its name or id
-     * (the first view when null); [thisId] the note the base is seen beside.
-     */
-    /**
      * One of a page's calls for the notebook's data (PEN-297 T7: `bases.query`, `notes.search`,
      * `notes.read`, `tags.list`), [params] and the answer as JSON, unread here.
      */
     suspend fun pageData(method: String, params: String): String =
         throw UnsupportedOperationException("Pages' data needs a git notebook's engine page")
 
+    /**
+     * A base's view (PEN-268): its rows, groups and summaries as the engine page's query engine
+     * works them out, [limit] rows from [offset]. [view] is its name or id (the first view when
+     * null); [thisId] the note the base is seen beside.
+     */
     suspend fun queryBase(baseId: String, view: String? = null, offset: Int = 0, limit: Int? = null, thisId: String? = null): BaseQueryReply =
         throw UnsupportedOperationException("Bases need a git notebook's engine page")
 
@@ -283,8 +276,8 @@ interface PenmossApi {
 
     /**
      * Move to Notebook… and Copy to Notebook… (PEN-217), in three steps on two notebooks' engine
-     * pages: what crosses from this notebook (`POST /api/transfer/bundle`: the notes, folders with
-     * everything in them, and the files they show), passed as it is to the other's [transferTake].
+     * pages: exports notes, folders with everything in them, and the files they show, passed as it
+     * is to the other notebook's [transferTake].
      */
     suspend fun transferBundle(notes: List<String>, folders: List<String>): JsonObject = throw UnsupportedOperationException("transferBundle")
 
@@ -295,14 +288,14 @@ interface PenmossApi {
     suspend fun transferRemove(notes: List<String>, folders: List<String>): RemovedItems = throw UnsupportedOperationException("transferRemove")
 
     /**
-     * Files a note in a folder (null: the top level): a note made on the phone (a link's
-     * new note, a conflict copy) joins the workspace's tree once it is uploaded (A303). With
-     * [from], only if the note is still in that folder (or already in [folderId]): one moved
-     * since is refused, 409 `note_moved` (A359). With [place] (T40 P4, NT7), the note also
-     * takes its manual order from the server's live document; a missing anchor means the end.
-     * A note in Trash is refused, 409 `in_trash`. A folder gone since (A757): the notes server
-     * files it in the nearest folder above it and answers that folder ([FiledNote.folderId]); a
-     * note already filed with no safe place is 422 `folder_not_found` and stays put.
+     * Files a note in a folder (null: the top level): a note made on the phone (a link's new note,
+     * a conflict copy) joins the workspace's tree once it is uploaded (A303). With [from], only if
+     * the note is still in that folder (or already in [folderId]): one moved since is refused with
+     * `note_moved` (A359). With [place] (T40 P4, NT7), the note also takes its manual order from
+     * the notebook's live document; a missing anchor means the end. A note in Trash is refused with
+     * `in_trash`. When a folder is gone since (A757), the notebook files it in the nearest folder
+     * above it and answers that folder ([FiledNote.folderId]); a note already filed with no safe
+     * place is refused with `parent_not_found` and stays put.
      */
     suspend fun moveNote(
         noteId: String,
@@ -312,26 +305,24 @@ interface PenmossApi {
     ): FiledNote
 
     /**
-     * Makes a folder (`POST /api/folders`, T40 P4, NT2): [id] is this phone's ULID, so a retry
-     * answers the folder it made. A parent gone since is 422 `folder_not_found`, and the phone
-     * drops it.
+     * Makes a folder (T40 P4, NT2): [id] is this phone's ULID, so a retry answers the folder it
+     * made. A parent gone since is refused with `parent_not_found`, and the phone drops it.
      */
     suspend fun createFolder(id: String, name: String, parentId: String?): FolderRef
 
     /**
-     * Renames, moves, sorts and reorders a folder (`PATCH /api/folders/:id`, T40 P4, NT3–NT7).
-     * A change overtaken elsewhere is refused (409 `folder_changed` or `folder_moved`), and a
-     * move into the folder itself or a subfolder is 422 `folder_cycle`. A move into a parent
-     * gone since is 422 `folder_not_found`: the folder stays.
+     * Renames, moves, sorts and reorders a folder (T40 P4, NT3–NT7). A change overtaken elsewhere
+     * is refused (`folder_changed` or `folder_moved`), and a move into the folder itself or a
+     * subfolder is `folder_cycle`. A move into a parent gone since is `parent_not_found`.
      */
     suspend fun patchFolder(id: String, patch: FolderPatch): FolderRef
 
-    /** The top level's sort mode (`PATCH /api/folders/root`, T40 P4, NT6). */
+    /** The top level's sort mode (T40 P4, NT6). */
     suspend fun setRootSortMode(sortMode: String)
 
     /**
-     * AI Descriptions (PEN-161): a folder's setting, or the notebook's when [folderId] is null
-     * (`GET /api/ai/folders/:id`, `GET /api/ai/notebook`): `inherit`, `on` or `off`.
+     * AI Descriptions (PEN-161): a folder's setting, or the notebook's when [folderId] is null:
+     * `inherit`, `on` or `off`.
      */
     suspend fun aiSetting(folderId: String?): String = throw UnsupportedOperationException("aiSetting")
 
@@ -341,22 +332,22 @@ interface PenmossApi {
     /** Whether this phone can describe, and what the note's setting comes to and from where. */
     suspend fun aiNote(noteId: String): AiNoteStatus = throw UnsupportedOperationException("aiNote")
 
-    /** Describe Now (`POST /api/ai/notes/:id/describe`): what came of it, in plain words. */
+    /** Describe Now: what came of it, in plain words. */
     suspend fun describeNow(noteId: String): AiNowAnswer = throw UnsupportedOperationException("describeNow")
 
     /** Describe Notes Now, in a folder (null: the whole notebook): how many notes go. */
     suspend fun describeAll(folderId: String?): Int = throw UnsupportedOperationException("describeAll")
 
     /**
-     * What a tag means (PEN-68, A1677; `PUT /api/tags/description`): written into the notebook's
-     * WorkspaceDoc by its engine page; blank text clears it. The description as kept, or null.
+     * What a tag means (PEN-68, A1677): written into the notebook's WorkspaceDoc by its engine
+     * page; blank text clears it. The description as kept, or null.
      */
     suspend fun setTagDescription(tag: String, description: String): String? = throw UnsupportedOperationException("setTagDescription")
 
     /**
-     * Delete… and Merge Into… on the Tags screen (PEN-216; `POST /api/tags/change`): each change
-     * (a [TagChange.to] of null deletes) in every note that has the tag, the descriptions moved as
-     * the Mac's, with an undo id for [undoTagChange] while the notebook's page stays open.
+     * Delete… and Merge Into… on the Tags screen (PEN-216): each change (a [TagChange.to] of null
+     * deletes) in every note that has the tag, the descriptions moved as the Mac's, with an undo
+     * id for [undoTagChange] while the notebook's page stays open.
      */
     suspend fun changeTags(changes: List<TagChange>): TagChangeReply = throw UnsupportedOperationException("changeTags")
 
@@ -374,28 +365,28 @@ interface PenmossApi {
     suspend fun toggleTask(noteId: String, index: Int, checked: Boolean? = null, expectedText: String? = null): ToggleTaskReply =
         throw UnsupportedOperationException("toggleTask")
 
-    /** The Undo of a [changeTags] (`POST /api/tags/undo`): the notes and descriptions put back. */
+    /** The Undo of a [changeTags]: the notes and descriptions put back. */
     suspend fun undoTagChange(undo: String): TagChangeReply = throw UnsupportedOperationException("undoTagChange")
 
-    /** Generate AI Description for a tag (`POST /api/ai/tags/describe`): what came of it, written when it worked. */
+    /** Generate AI Description for a tag: what came of it, written when it worked. */
     suspend fun describeTag(tag: String): AiNowAnswer = throw UnsupportedOperationException("describeTag")
 
     /**
-     * Generate All (`POST /api/ai/tags/describe-all`): the notebook's tags with no description, or
-     * every tag when [replace], described in the background. How many go.
+     * Generate All: the notebook's tags with no description, or every tag when [replace],
+     * described in the background. How many go.
      */
     suspend fun describeAllTags(replace: Boolean): Int = throw UnsupportedOperationException("describeAllTags")
 
     /**
-     * What Generate All covers (`GET /api/ai/tags/to-describe`), asked before its dialog shows:
-     * how many tags have no description, and how many there are, by core's set on the engine page.
+     * What Generate All covers, asked before its dialog shows: how many tags have no description,
+     * and how many there are, by core's set on the engine page.
      */
     suspend fun tagsToDescribe(): TagsToDescribe = throw UnsupportedOperationException("tagsToDescribe")
 
     /**
-     * Deletes a folder and its subfolders (`DELETE /api/folders/:id`, T40 P4, NT4): their notes
-     * move up. Idempotent: a missing folder answers false. [trashNotes] (Move to Trash, PEN-311
-     * item 5) go to Trash with it, and restoring the folder brings them back.
+     * Deletes a folder and its subfolders (T40 P4, NT4): their notes move up. Idempotent: a
+     * missing folder answers false. [trashNotes] (Move to Trash, PEN-311 item 5) go to Trash with
+     * it, and restoring the folder brings them back.
      */
     suspend fun deleteFolder(id: String, trashNotes: List<String> = emptyList()): Boolean
 
@@ -406,45 +397,43 @@ interface PenmossApi {
     suspend fun mergeFolder(id: String, into: String): Boolean = throw UnsupportedOperationException("mergeFolder")
 
     /**
-     * Moves a note to Trash (`POST /api/notes/:id/trash`, T40 P3a, NT12): the server records
-     * the deletion in the note's document as a device's own would, and takes the note out of the
-     * tree; the content stays on the server. [knownSeq] is the newest index seq this phone has
-     * seen for the note: a restore made elsewhere after it wins, 409 `restored_since`. No clock
-     * is sent. Idempotent.
+     * Moves a note to Trash (T40 P3a, NT12): records the deletion in the note's document and takes
+     * the note out of the tree while keeping its content. [knownSeq] is the newest index seq this
+     * phone has seen for the note: a restore made elsewhere after it wins (`restored_since`).
      */
     suspend fun trashNote(noteId: String, knownSeq: Long): TrashedNote
 
     /**
-     * Takes a note out of Trash (`POST /api/notes/:id/restore`, T21): the folder it was deleted
-     * from, which the phone files it back in (null: the top level, or not recorded), whether it
-     * was in Trash, and the index seq the restore was made after.
+     * Takes a note out of Trash (T21): the folder it was deleted from, which the phone files it
+     * back in (null: the top level, or not recorded), whether it was in Trash, and the index seq
+     * the restore was made after.
      */
     suspend fun restoreNote(noteId: String): RestoredNote
 
-    /** Notes in Trash, newest deletion first (`GET /api/trash`, T21). */
+    /** Notes in Trash, newest deletion first (T21). */
     suspend fun trash(): List<TrashListed>
 
-    /** Deleted folders in Trash, newest first (`GET /api/folders/trash`, T40 P9, NT25). */
+    /** Deleted folders in Trash, newest first (T40 P9, NT25). */
     suspend fun folderTrash(): List<TrashedFolderListed>
 
     /**
-     * Restores a folder from Trash with its subfolders and notes (`POST /api/folders/:id/restore`).
-     * Its parent gone, it comes back in the nearest folder above that still exists (A757).
+     * Restores a folder from Trash with its subfolders and notes. Its parent gone, it comes back
+     * in the nearest folder above that still exists (A757).
      */
     suspend fun restoreFolder(id: String): RestoredFolder
 
-    /** What agent tokens changed in the last 30 days, newest first (`GET /api/agent-activity`, AC11). */
+    /** What agent tokens changed in the last 30 days, newest first (AC11). */
     suspend fun agentActivity(): List<AgentActivityEntry>
 
     /**
-     * Undoes an agent's change as this person's (`POST /api/agent-activity/:id/undo`, AC11); a
-     * 409 `changed_since` [ApiException] says what changed since, and nothing was changed.
+     * Undoes an agent's change as this person's (AC11); a `changed_since` [ApiException] says what
+     * changed since, and nothing was changed.
      */
     suspend fun undoAgentActivity(id: Long): ActivityUndone
 
     /**
-     * A note's versions, newest first (`GET /api/notes/:id/versions`, T21; T40 P3b, NT16):
-     * each with its time, authors (device or agent) and summary. Read scope.
+     * A note's versions, newest first (T21; T40 P3b, NT16): each with its time, authors (device or
+     * agent) and summary.
      */
     suspend fun history(noteId: String): NoteHistory
 
@@ -460,7 +449,7 @@ interface PenmossApi {
     suspend fun versionSummaries(noteId: String, commits: List<String>): Map<String, String> =
         history(noteId).versions.filter { it.commit in commits }.associate { it.commit to it.summary }
 
-    /** One version's markdown and its line diff against the version before it (NT17). Read scope. */
+    /** One version's markdown and its line diff against the version before it (NT17). */
     suspend fun versionDetail(noteId: String, version: Long): VersionDetail
 
     /**
@@ -470,15 +459,14 @@ interface PenmossApi {
     suspend fun versionDetailAt(noteId: String, version: Long, commit: String): VersionDetail = versionDetail(noteId, version)
 
     /**
-     * The notes linking to a note and those mentioning [title] without a link
-     * (`GET /api/notes/:id/backlinks`, T16; T40 P7, LK5, LK6). [title] is the title as the phone
-     * has it, which can be newer than the index. Read scope.
+     * The notes linking to a note and those mentioning [title] without a link (T16; T40 P7, LK5,
+     * LK6). [title] is the title as the phone has it, which can be newer than the index.
      */
     suspend fun backlinks(noteId: String, title: String): BacklinksReply
 
     /**
      * Searches with operators, Match Case and aliases (PEN-378, PEN-365), read by the engine
-     * page's search as every client reads them; a notebook without one finds nothing. Read scope.
+     * page's search as every client reads them.
      */
     suspend fun searchNotes(
         query: String,
@@ -489,15 +477,15 @@ interface PenmossApi {
         limit: Int = 50,
     ): NoteSearchReply = NoteSearchReply()
 
-    /** Unresolved links and attachments for the graph (PEN-379); none without an engine page. Read scope. */
+    /** Unresolved links and attachments for the graph (PEN-379). */
     suspend fun graphExtras(): GraphExtrasReply = GraphExtrasReply()
 
-    /** Every note each of [queries] finds, for the graph's Filter and colour groups (PEN-379). Read scope. */
+    /** Every note each of [queries] finds, for the graph's Filter and colour groups (PEN-379). */
     suspend fun graphMatches(queries: List<String>): GraphMatchesReply = GraphMatchesReply()
 
     /**
-     * Brings a version's content back as a new change (`POST …/versions/:version/restore`, NT18;
-     * the epoch stays, so pending edits merge as usual). Write scope.
+     * Brings a version's content back as a new change (NT18; the epoch stays, so pending edits
+     * merge as usual).
      */
     suspend fun restoreVersion(noteId: String, version: Long): RestoredVersion
 
@@ -505,42 +493,34 @@ interface PenmossApi {
     suspend fun restoreVersionAt(noteId: String, version: Long, commit: String): RestoredVersion = restoreVersion(noteId, version)
 
     /**
-     * Undoes what a version changed (`POST …/versions/:version/revert`, NT19): a three-way merge
-     * keeping later edits, reporting overlaps. Write scope.
+     * Undoes what a version changed (NT19): a three-way merge keeping later edits, reporting
+     * overlaps.
      */
     suspend fun revertVersion(noteId: String, version: Long): RevertedVersion
 
     /** [revertVersion], named by its [commit] as well (as [versionDetailAt]). */
     suspend fun revertVersionAt(noteId: String, version: Long, commit: String): RevertedVersion = revertVersion(noteId, version)
 
-    /**
-     * Saves the note's current state as a version now (`POST …/versions`, NT20). Answers 201.
-     * Write scope.
-     */
+    /** Saves the note's current state as a version now (NT20). */
     suspend fun saveVersion(noteId: String)
 
     /**
-     * Uploads a picture or a file (`PUT /api/attachments/:sha256`, A304, T13). The server checks
-     * the bytes against the hash and sniffs the type; `noteId` records where it was first used,
-     * and `ext` the extension of a file that is not a picture or a PDF (T40 P8, ED12). The file
-     * is streamed, never read whole (review PS2). A failure once its bytes had started going out
-     * is [UploadInterrupted]: the upload was tried, not the phone offline.
+     * Stores a picture or a file (A304, T13). Checks the bytes against the hash and sniffs the
+     * type; `noteId` records where it was first used, and `ext` the extension of a file that is
+     * not a picture or a PDF (T40 P8, ED12). A failure once bytes had started going out is
+     * [UploadInterrupted]: the upload was tried, not the phone offline.
      */
     suspend fun putAttachment(sha256: String, file: File, noteId: String?, ext: String? = null)
 
-    /**
-     * A stored file's size (`HEAD /api/attachments/:sha256`, no bytes), as the web's chips ask
-     * for a file added elsewhere (review PS3); null when the server has no such file.
-     */
+    /** A stored file's size in bytes (review PS3); null when the notebook has no such file. */
     suspend fun attachmentSize(sha256: String): Long?
 
-    /** A picture's bytes (`GET /api/attachments/:sha256`), for the editor to show. */
+    /** A picture's bytes, for the editor to show. */
     suspend fun attachment(sha256: String): ByteArray
 
     /**
-     * Saves a quick capture the phone stored, possibly while offline (`POST /api/capture`,
-     * T34, A335): the server adds it to the day's note or a new Inbox note as the apps do. A
-     * retry with the same id adds nothing.
+     * Saves a quick capture the phone stored, possibly while offline (T34, A335): adds it to the
+     * day's note or a new Inbox note as the apps do. A retry with the same id adds nothing.
      */
     suspend fun capture(request: CaptureRequest): CaptureReply
 
@@ -555,29 +535,40 @@ interface PenmossApi {
     suspend fun clipCompose(request: ClipComposeRequest): ClipNote = throw UnsupportedOperationException("clipCompose")
 
     /**
-     * The sample notes the first run's new git notebook starts with (`POST /api/sample-notes`,
-     * PEN-211): the notebook page writes them as the Mac does. The guide's id, or null when the
-     * notebook had notes already and nothing was written.
+     * The sample notes the first run's new git notebook starts with (PEN-211): the notebook page
+     * writes them as the Mac does. The guide's id, or null when the notebook had notes already and
+     * nothing was written.
      */
     suspend fun sampleNotes(): String?
 
     /**
-     * Changes the user's synced settings (`PUT /api/settings`, T40 P1, A410), as the web's
-     * Settings does in the WorkspaceDoc. Refused with 409 `setting_changed` when one was
-     * changed elsewhere since its base, naming those in [ApiException.keys].
+     * Changes the user's synced settings (T40 P1, A410), as the web's Settings does in the
+     * WorkspaceDoc. Refused with `setting_changed` when one was changed elsewhere since its base,
+     * naming those in [ApiException.keys].
      */
     suspend fun putSettings(change: SettingsChange): SettingsReply
-}
 
-/**
- * Deletes a note in Trash for good (`DELETE /api/notes/:id`, T40 P3a, NT15; A83). In a git
- * notebook the engine page asks the person first, in the notebook's own words (A877).
- */
-interface PenmossPurgeApi {
+    /**
+     * Deletes a note in Trash for good (T40 P3a, NT15; A83). In a git notebook the engine page
+     * asks the person first, in the notebook's own words (A877).
+     */
     suspend fun purgeNote(noteId: String)
+
+    /**
+     * Send to… (T60, D50, A1060, A1076): the agent sessions a git notebook's WorkspaceDoc lists.
+     * Comment threads themselves live in each note's own document, which the editor page reads and
+     * writes; only the list of sessions is the notebook's.
+     */
+    suspend fun agentSessions(): AgentSessionList
+
+    /** The device's settings in the notebook's device map (A1014). */
+    suspend fun deviceSettings(): DeviceSettingsReply
+
+    /** Changes the device's settings in the device map (A1014), a null removing one; the map after. */
+    suspend fun changeDeviceSettings(set: JsonObject): DeviceSettingsReply
 }
 
-/** An upload cut short after its bytes had started going out (a slow uplink's timeout): an attempt, not offline (review PS2). */
+/** An upload cut short after its bytes had started going out: an attempt, not offline (review PS2). */
 class UploadInterrupted(cause: IOException) : IOException("The upload was cut short", cause)
 
 /**
@@ -623,17 +614,4 @@ class ApiException(
 
         val TRANSIENT_CODES = setOf("error", "internal", "unavailable", "starting", "rate_limited", "timeout")
     }
-}
-
-/**
- * Everything the app asks of a git notebook (A1753): the notes API, Delete for good, Send to…'s
- * sessions, and the device's settings in the notebook's device map (A1014). [GitNotebookApi] in
- * engine-git answers it through the notebook's engine page.
- */
-interface NotebookApi : PenmossApi, PenmossPurgeApi, PenmossCommentsApi {
-    /** The device's settings in the notebook's device map (A1014). */
-    suspend fun deviceSettings(): DeviceSettingsReply
-
-    /** Changes the device's settings in the device map (A1014), a null removing one; the map after. */
-    suspend fun changeDeviceSettings(set: JsonObject): DeviceSettingsReply
 }

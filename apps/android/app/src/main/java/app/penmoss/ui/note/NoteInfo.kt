@@ -66,7 +66,7 @@ import app.penmoss.editor.OutgoingState
 import app.penmoss.engine.api.AiNoteStatus
 import app.penmoss.engine.api.ApiException
 import app.penmoss.engine.api.BacklinksReply
-import app.penmoss.engine.api.PenmossApi
+import app.penmoss.engine.api.NotebookApi
 import app.penmoss.engine.api.PenmossJson
 import app.penmoss.engine.attempt
 import app.penmoss.engine.bridge.BridgeProtocol
@@ -228,7 +228,7 @@ data class BacklinksUi(val loading: Boolean = true, val view: BacklinksView? = n
 class BacklinksModel(
     private val noteId: String,
     private val store: NoteStore,
-    private val api: PenmossApi,
+    private val api: NotebookApi,
     private val scope: CoroutineScope,
 ) {
     private val state = MutableStateFlow(BacklinksUi())

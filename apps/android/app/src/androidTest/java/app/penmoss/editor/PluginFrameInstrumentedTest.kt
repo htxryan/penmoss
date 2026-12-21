@@ -63,7 +63,7 @@ class PluginFrameInstrumentedTest {
     private val grants = CopyOnWriteArrayList<String>()
     @Volatile private var allow = false
 
-    private object NoServer : NoteSync {
+    private object NoSync : NoteSync {
         override val exchanges = MutableSharedFlow<ExchangeResult>()
 
         override val foreground = MutableStateFlow(true)
@@ -82,7 +82,7 @@ class PluginFrameInstrumentedTest {
         scenario = ActivityScenario.launch(ComponentActivity::class.java)
         scenario.onActivity { activity ->
             channel = EditorWebView.Channel()
-            controller = NoteEditorController(NOTE, store, NoServer, scope, channel::send, onOpenNote = {})
+            controller = NoteEditorController(NOTE, store, NoSync, scope, channel::send, onOpenNote = {})
             webView = PluginPage.create(
                 activity,
                 channel,

@@ -1,7 +1,7 @@
 package app.penmoss.editor
 
 import app.penmoss.data.NoteStore
-import app.penmoss.engine.api.PenmossApi
+import app.penmoss.engine.api.NotebookApi
 import app.penmoss.engine.api.TemplateContent
 import app.penmoss.engine.attempt
 import app.penmoss.engine.bridge.BridgeProtocol
@@ -45,7 +45,7 @@ class NoteComposer(
     private val noteId: String,
     private val store: NoteStore,
     private val sync: NoteSync,
-    private val api: () -> PenmossApi,
+    private val api: () -> NotebookApi,
     private val scope: CoroutineScope,
     /** Posts one JSON message to the page. */
     private val send: (String) -> Unit,

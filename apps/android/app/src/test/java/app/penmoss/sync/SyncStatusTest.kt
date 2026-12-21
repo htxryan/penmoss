@@ -91,19 +91,19 @@ class SyncStatusTest {
 
     @Test
     fun noNetworkIsOffline() {
-        assertEquals(SyncStatus.Offline(42L, serverError = false), statusAfterAPassWhere(IOException("no route to host")))
+        assertEquals(SyncStatus.Offline(42L, engineError = false), statusAfterAPassWhere(IOException("no route to host")))
     }
 
     @Test
     fun aServerFailureIsNotCalledOffline() {
-        assertEquals(SyncStatus.Offline(42L, serverError = true), statusAfterAPassWhere(ApiException("internal", "Internal error")))
+        assertEquals(SyncStatus.Offline(42L, engineError = true), statusAfterAPassWhere(ApiException("internal", "Internal error")))
     }
 
     /** A 401 is a refusal like any other since T59 (A1040): no sign-in to lose, so the pass failed and says so. */
     @Test
     fun anUnauthorizedAnswerIsAServerFailure() {
         val status = statusAfterAPassWhere(ApiException("unauthorized", "Unauthorized"))
-        assertEquals(SyncStatus.Offline(42L, serverError = true), status)
+        assertEquals(SyncStatus.Offline(42L, engineError = true), status)
         assertEquals("unauthorized", (lastFailure as ApiException).code)
     }
 

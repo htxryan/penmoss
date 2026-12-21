@@ -5,7 +5,8 @@ import android.content.Intent
 import androidx.work.WorkManager
 import app.penmoss.data.PenmossDatabase
 import app.penmoss.editor.NotePages
-import app.penmoss.engine.api.HttpPenmossApi
+import app.penmoss.engine.api.FakeNotebookApi
+import app.penmoss.engine.api.NotebookApi
 import app.penmoss.engine.git.AddResult
 import app.penmoss.engine.git.FramePort
 import app.penmoss.engine.git.OwnerAnswer
@@ -15,7 +16,6 @@ import app.penmoss.git.GitNotebookHub
 import app.penmoss.git.GitScheduler
 import app.penmoss.security.SecretBox
 import kotlinx.coroutines.runBlocking
-import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import java.io.File
 
@@ -90,11 +90,11 @@ object TestGraphs {
         localId = "local-test",
         notebookId = "01JBN00000000000000000TEST",
         name = name,
-        notesServer = offline(),
+        api = offline(),
     )
 
-    /** A notes server nothing answers at, as a phone in airplane mode. */
-    private fun offline() = HttpPenmossApi("http://127.0.0.1:9/", OkHttpClient())
+    /** An offline notebook API, as a phone in airplane mode. */
+    private fun offline(): NotebookApi = FakeNotebookApi()
 
     /** The intent that opens notebook [localId]'s screens in the app's activity, with [note] to open in it. */
     fun opening(context: Context, localId: String, note: String? = null): Intent =

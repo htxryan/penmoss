@@ -5,7 +5,7 @@ import app.penmoss.data.NoteStore
 import app.penmoss.engine.api.ApiException
 import app.penmoss.engine.api.FolderPatch
 import app.penmoss.engine.api.FolderPlace
-import app.penmoss.engine.api.PenmossApi
+import app.penmoss.engine.api.NotebookApi
 import app.penmoss.ui.common.Items
 import java.io.IOException
 
@@ -14,15 +14,15 @@ import java.io.IOException
  * order they were asked: a create before a rename of it, before a note filed
  * into it (the filer runs after this, in the same pass). The tree lays waiting
  * changes over what it reads, so an older tree never undoes one (as moves do,
- * A359). A 409 drops the change and the rest of its folder's (overtaken
- * elsewhere), and a 404 for its folder drops them with a notice (deleted
- * elsewhere). Signing out keeps them.
+ * A359). A conflict drops the change and the rest of its folder's (overtaken
+ * elsewhere), and `folder_not_found` drops them with a notice (deleted
+ * elsewhere).
  *
- * A parent gone since is the notes server's to place (A352, A757): it makes or moves the folder
- * into the nearest live folder above it. Its 422 `folder_not_found` means there is no safe place:
+ * A parent gone since is the notebook engine's to place (A352, A757): it makes or moves the folder
+ * into the nearest live folder above it. `parent_not_found` means there is no safe place:
  * the change is dropped with a notice, never sent again at the top level.
  */
-class FolderSender(private val store: NoteStore, private val api: PenmossApi) {
+class FolderSender(private val store: NoteStore, private val api: NotebookApi) {
     private companion object {
         const val FOLDER_NOT_FOUND = "folder_not_found"
     }
@@ -143,7 +143,7 @@ class FolderSender(private val store: NoteStore, private val api: PenmossApi) {
         return true
     }
 
-    // The notes server's delete is idempotent, so a retry is always safe: a 404 waits (A449).
+    // The notebook's delete is idempotent, so a retry is always safe: an untyped `not_found` waits (A449).
     private suspend fun sendDelete(op: FolderOpEntity): Boolean? {
         val id = op.folderId ?: return true
         // As a create: tried with no answer, the server may hold it (T40 P4 review B3).

@@ -21,7 +21,6 @@ import app.penmoss.editor.NoteComments
 import app.penmoss.engine.api.AgentSession
 import app.penmoss.engine.api.AgentSessionList
 import app.penmoss.engine.api.ApiException
-import app.penmoss.engine.api.PenmossCommentsApi
 import app.penmoss.engine.bridge.CommentAuthor
 import app.penmoss.engine.bridge.CommentDelivery
 import app.penmoss.engine.bridge.CommentEntry
@@ -234,7 +233,7 @@ class CommentsSheetTest {
     @Test
     fun sendToReadsTheSessionsHandsThemOnAndSaysWhenItCannot() = runBlocking {
         var fail: Exception? = null
-        val api = object : PenmossCommentsApi {
+        val api = object : app.penmoss.engine.api.FakeNotebookApi() {
             override suspend fun agentSessions(): AgentSessionList {
                 fail?.let { throw it }
                 return listed

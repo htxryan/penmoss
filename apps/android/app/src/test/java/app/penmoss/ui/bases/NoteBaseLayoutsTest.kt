@@ -13,8 +13,7 @@ import app.penmoss.NotebookGraph
 import app.penmoss.TestGraphs
 import app.penmoss.data.PenmossDatabase
 import app.penmoss.editor.EditorWebView
-import app.penmoss.engine.api.HttpPenmossApi
-import app.penmoss.engine.api.NotebookApi
+import app.penmoss.engine.api.FakeNotebookApi
 import app.penmoss.engine.api.PluginLayoutSummary
 import app.penmoss.engine.api.PluginSummary
 import app.penmoss.engine.api.PluginsSummary
@@ -29,7 +28,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -60,7 +58,7 @@ class NoteBaseLayoutsTest {
         layouts = listOf(PluginLayoutSummary("map", "Map", options = listOf(JsonObject(mapOf("key" to JsonPrimitive("coordinates"), "type" to JsonPrimitive("property")))))),
     )
     private var plugins = listOf(maps)
-    private val api = object : NotebookApi by HttpPenmossApi("http://127.0.0.1:9/", OkHttpClient()) {
+    private val api = object : FakeNotebookApi() {
         override suspend fun plugins(states: String) = PluginsSummary(plugins)
     }
 

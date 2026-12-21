@@ -22,15 +22,13 @@ import app.penmoss.TestGraphs
 import app.penmoss.data.PenmossDatabase
 import app.penmoss.engine.api.BaseChanged
 import app.penmoss.engine.api.BaseScreenReply
-import app.penmoss.engine.api.HttpPenmossApi
-import app.penmoss.engine.api.NotebookApi
+import app.penmoss.engine.api.FakeNotebookApi
 import app.penmoss.stopMainScope
 import app.penmoss.ui.common.PenmossTheme
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
-import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -62,7 +60,7 @@ class BaseScreenTest {
     private val changes = CopyOnWriteArrayList<JsonObject>()
     private val asked = CopyOnWriteArrayList<String?>()
 
-    private val api = object : NotebookApi by HttpPenmossApi("http://127.0.0.1:9/", OkHttpClient()) {
+    private val api = object : FakeNotebookApi() {
         override suspend fun baseScreen(baseId: String, view: String?, offset: Int, limit: Int?): BaseScreenReply {
             asked += view
             return byView[view] ?: byView.getValue("view-table")

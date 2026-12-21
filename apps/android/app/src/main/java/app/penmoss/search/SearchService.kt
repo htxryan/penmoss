@@ -1,7 +1,7 @@
 package app.penmoss.search
 
 import app.penmoss.data.OfflineSearch
-import app.penmoss.engine.api.PenmossApi
+import app.penmoss.engine.api.NotebookApi
 import app.penmoss.engine.api.SearchFilters
 import app.penmoss.engine.search.NoteAliases
 import kotlinx.coroutines.async
@@ -67,7 +67,7 @@ suspend fun searchNotebooks(notebooks: List<NotebookSearch>, request: SearchRequ
 class SearchService(
     private val local: OfflineSearch,
     /** The notebook's engine page, which reads operators and Match Case (PEN-378). */
-    private val page: PenmossApi? = null,
+    private val page: NotebookApi? = null,
 ) {
     suspend fun search(request: SearchRequest): List<SearchResult> = answer(request).results
 

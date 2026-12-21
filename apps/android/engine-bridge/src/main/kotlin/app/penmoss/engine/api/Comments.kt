@@ -3,16 +3,6 @@ package app.penmoss.engine.api
 import kotlinx.serialization.Serializable
 
 /**
- * Send to… (T60, D50, A1060, A1076): the agent sessions a git notebook's WorkspaceDoc lists,
- * the `agentSessions` call to the notebook in its engine page (A1753), never a Penmoss server.
- * The threads themselves live in the note's own document, which the editor page reads and
- * writes; only the list of sessions is the notebook's.
- */
-interface PenmossCommentsApi {
-    suspend fun agentSessions(): AgentSessionList
-}
-
-/**
  * Every listed session, Send to…'s ([AgentSession.offered]) first, running ones before them;
  * [synced]: a sync has landed since the engine page opened, so a session missing here is gone.
  */

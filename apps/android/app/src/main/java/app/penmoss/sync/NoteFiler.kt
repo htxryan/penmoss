@@ -4,7 +4,7 @@ import app.penmoss.data.NoteStore
 import app.penmoss.engine.api.ApiException
 import app.penmoss.engine.api.InFolder
 import app.penmoss.engine.api.NotePlace
-import app.penmoss.engine.api.PenmossApi
+import app.penmoss.engine.api.NotebookApi
 
 /**
  * Files notes made on the phone (T33, A303, A306) in the workspace's tree once
@@ -15,12 +15,12 @@ import app.penmoss.engine.api.PenmossApi
  * never reads Yjs, asks the API. A note in Trash is never filed (A358), and a move
  * made here never undoes one made elsewhere since (A359).
  *
- * A folder gone since is the notes server's to place (A352, A757): it files the note in the
+ * A folder gone since is the notebook engine's to place (A352, A757): it files the note in the
  * nearest folder above that still exists and answers that folder. A note already filed with no
- * safe place is refused (422 `folder_not_found`) and stays where it is. The phone never retries
- * at the top level.
+ * safe place is refused (`folder_not_found` / `parent_not_found`) and stays where it is. The phone
+ * never retries at the top level.
  */
-class NoteFiler(private val store: NoteStore, private val api: PenmossApi) {
+class NoteFiler(private val store: NoteStore, private val api: NotebookApi) {
     suspend fun fileDue(): Int {
         var filed = 0
         for (note in store.placement.readyToFile()) {

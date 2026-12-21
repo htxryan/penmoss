@@ -58,7 +58,7 @@ internal fun NewItemHost(root: RootUi, ask: NewItemAsk) {
     NewItemDialog(
         ask.kind,
         goesIn = ask.path ?: "${root.graph.name} (Top Level)",
-        sessions = root.graph.comments,
+        sessions = root.graph.api,
         onDismiss = { root.newItemAsk = null },
         onCreate = { choice -> root.makeItem(ask, choice) },
     )
