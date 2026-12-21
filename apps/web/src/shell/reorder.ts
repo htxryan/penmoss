@@ -47,6 +47,7 @@ export function useReorder<T extends string>({
   describe,
   disabled = false,
   rowKeys = true,
+  axis = 'vertical',
   stepPast,
 }: {
   readonly ids: readonly T[];
@@ -56,10 +57,12 @@ export function useReorder<T extends string>({
   readonly describe?: (id: T, index: number, total: number) => string;
   readonly disabled?: boolean;
   /**
-   * Alt+↑ and Alt+↓ anywhere in a row; false where the rows hold lists of their own that take
-   * those keys (the sidebar's sections), leaving ↑ and ↓ on the handle.
+   * Alt+↑ and Alt+↓ (or Alt+← and Alt+→ for horizontal) anywhere in a row; false where the rows
+   * hold lists of their own that take those keys (the sidebar's sections), leaving arrows on the handle.
    */
   readonly rowKeys?: boolean;
+  /** Drag and keyboard direction; vertical by default. */
+  readonly axis?: 'vertical' | 'horizontal';
   /** The row a step from the keyboard moves past; the next row in `ids` unless given. */
   readonly stepPast?: (id: T, by: -1 | 1) => T | undefined;
 }): Reorder<T> {
@@ -74,9 +77,16 @@ export function useReorder<T extends string>({
     if (describe) setSaid(describe(id, at, ids.length));
   };
 
+  const prevKey = axis === 'horizontal' ? 'ArrowLeft' : 'ArrowUp';
+  const nextKey = axis === 'horizontal' ? 'ArrowRight' : 'ArrowDown';
+
   const place = (event: DragEvent<HTMLElement>, id: T) => {
     const rect = event.currentTarget.getBoundingClientRect();
-    return { id, after: event.clientY > rect.top + rect.height / 2 };
+    const after =
+      axis === 'horizontal'
+        ? event.clientX > rect.left + rect.width / 2
+        : event.clientY > rect.top + rect.height / 2;
+    return { id, after };
   };
 
   const rowProps = (id: T): ReorderRowProps => ({
@@ -106,7 +116,7 @@ export function useReorder<T extends string>({
       move(dragging, rest.indexOf(id) + (after ? 1 : 0));
     },
     onKeyDown: (event) => {
-      if (disabled || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+      if (disabled || (event.key !== prevKey && event.key !== nextKey)) return;
       const target = event.target as HTMLElement;
       const onHandle = target.hasAttribute('data-reorder-handle');
       if (!onHandle && (!event.altKey || !rowKeys)) return;
@@ -115,7 +125,7 @@ export function useReorder<T extends string>({
       if (event.metaKey || event.ctrlKey || event.shiftKey) return;
       event.preventDefault();
       event.stopPropagation();
-      const by = event.key === 'ArrowUp' ? -1 : 1;
+      const by = event.key === prevKey ? -1 : 1;
       const past = stepPast ? stepPast(id, by) : ids[ids.indexOf(id) + by];
       if (past === undefined) return;
       const rest = ids.filter((each) => each !== id);
@@ -131,7 +141,7 @@ export function useReorder<T extends string>({
   const handleProps = (id: T): ReorderHandleProps => ({
     draggable: true,
     'data-reorder-handle': '',
-    'aria-keyshortcuts': rowKeys ? 'Alt+ArrowUp Alt+ArrowDown' : 'ArrowUp ArrowDown',
+    'aria-keyshortcuts': rowKeys ? `Alt+${prevKey} Alt+${nextKey}` : `${prevKey} ${nextKey}`,
     onDragStart: (event) => {
       if (disabled) {
         event.preventDefault();
