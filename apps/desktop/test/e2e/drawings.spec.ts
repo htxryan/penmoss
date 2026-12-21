@@ -276,7 +276,7 @@ test('a drawing made from the slash menu shows in the note and is kept as files 
     .toEqual([0x89, 0x50, 0x4e, 0x47]);
   await closeExcalidrawDialog(page);
 
-  await page.waitForTimeout(2_000);
+  await holdForProof(page);
   await editor(page).getByRole('button', { name: 'Cancel' }).click();
   await expect(editor(page)).toBeHidden();
 

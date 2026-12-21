@@ -126,7 +126,13 @@ test('search operators, Match Case, aliases and a saved search in Quick Access',
   );
   await expect(overlay(page).getByTestId('search-save')).toHaveAttribute('aria-pressed', 'true');
   if (SHOTS) await overlay(page).screenshot({ path: `${SHOTS}/search-operators-saved.png` });
+  // Escape closes Search from its buttons too, not only from the field.
+  await overlay(page).getByTestId('search-save').focus();
+  await page.keyboard.press('Escape');
+  await expect(overlay(page)).toBeHidden();
   // An empty search lists the saved searches.
+  await page.keyboard.press('ControlOrMeta+Shift+KeyF');
+  await expect(input(page)).toBeFocused();
   await input(page).fill('');
   await expect(overlay(page).getByTestId('search-saved-item')).toHaveText([/path:Projects\/Work/]);
   await page.keyboard.press('Escape');

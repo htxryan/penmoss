@@ -4,6 +4,7 @@ import { TITLE_BAR_INSET, TITLE_BAR_ROW } from '../../src/mac-window';
 import {
   body,
   gitNotebook,
+  holdForProof,
   launch,
   type Launched,
   mainBounds,
@@ -256,7 +257,7 @@ test('tabs in the Mac app: the File menu, the keys, the title bar, and a relaunc
     timeout: 30_000,
   });
   await expect(again.page.getByTestId('note-title')).toHaveValue(c);
-  await again.page.waitForTimeout(2_000);
+  await holdForProof(again.page);
   await expect(strip(again.page).getByRole('tab', { selected: true })).toBeVisible();
 
   // The menu bar icon's Open Today's Journal: a new tab in front, never in place of C (AC11).
@@ -291,7 +292,7 @@ test('tabs in the Mac app: the File menu, the keys, the title bar, and a relaunc
   await again.app.evaluate(() =>
     (globalThis as unknown as Hooks).penmossDesktop.mainWindow()!.focus(),
   );
-  await shown.waitForTimeout(2_000);
+  await holdForProof(shown);
   await expect(strip(shown).getByRole('tab', { selected: true })).toBeVisible();
   expect(again.errors).toEqual([]);
 });

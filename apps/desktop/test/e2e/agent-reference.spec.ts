@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   body,
   gitNotebook,
+  holdForProof,
   launch,
   mainBounds,
   notebookSection,
@@ -64,7 +65,7 @@ test('Copy Agent Reference copies one short line with the note’s short id', as
   await page.keyboard.insertText(copied);
   await expect(body(page)).toContainText(`-${id.slice(-8)}","asOf":"`);
   await body(page).scrollIntoViewIfNeeded();
-  await page.waitForTimeout(2000);
+  await holdForProof(page);
   await expect(body(page)).toContainText('Reference note via Penmoss MCP tool read_note');
   expect(errors).toEqual([]);
 });

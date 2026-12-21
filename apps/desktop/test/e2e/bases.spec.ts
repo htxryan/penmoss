@@ -12,8 +12,9 @@ import {
   type Launched,
 } from './support';
 
-// PEN-269 (Bases T6) in the Mac app: a base made from the palette, its columns shown, a column's
-// filter, a cell edited in the Table, and the note's file and the .base file in the repository.
+// PEN-269 (Bases T6) Mac smoke: a base made from the palette, a cell edited, and both the note's
+// .md file and the .base file committed to the real git repository. Full Bases UI interactions
+// (columns, filters, Board drag-drop) live in apps/web/test/e2e/bases.spec.ts.
 
 const opened: Launched[] = [];
 
@@ -25,8 +26,6 @@ test.afterAll(() => removeDataDirs());
 const metadata = (page: Page) => page.getByRole('complementary', { name: 'Metadata' });
 const table = (page: Page) => page.getByTestId('base-table');
 const names = (page: Page) => table(page).getByTestId('base-row').locator('.bx-title span');
-const column = (page: Page, id: string) =>
-  table(page).locator(`[data-testid="base-column"][data-column="${id}"]`);
 const cell = (page: Page, title: string, id: string): Locator =>
   table(page)
     .getByTestId('base-row')
@@ -58,8 +57,8 @@ async function runCommand(page: Page, name: string) {
   await expect(palette).toBeHidden();
 }
 
-test('a base: made, its columns shown, filtered, a cell edited, and both files in git', async () => {
-  test.setTimeout(240_000);
+test('a base: made, a cell edited, and both .md and .base files pushed to real git', async () => {
+  test.setTimeout(180_000);
   const launched = await launch();
   opened.push(launched);
   const { app, page, errors } = launched;
@@ -67,13 +66,9 @@ test('a base: made, its columns shown, filtered, a cell edited, and both files i
   const { name, remote } = await gitNotebook(launched, 'Personal');
 
   const dune = await newNote(page, 'Dune', 'A desert planet.');
-  await addProperty(page, 'status', 'Text', 'Reading');
   await addProperty(page, 'rating', 'Number', '4');
-  await newNote(page, 'Piranesi', 'A house of halls.');
-  await addProperty(page, 'status', 'Text', 'Finished');
 
-  // New Base, from the palette: its steps (PEN-274), skipped for the blank Table of the
-  // notebook's notes, then named.
+  // New Base, from the palette: skipped for the blank Table, then named.
   await runCommand(page, 'New Base');
   await expect(page.getByTestId('new-base-dialog')).toBeVisible();
   await page.getByTestId('new-base-blank').click();
@@ -85,61 +80,24 @@ test('a base: made, its columns shown, filtered, a cell edited, and both files i
   await expect(
     page.getByTestId('base-page').getByRole('heading', { name: 'Reading' }),
   ).toBeVisible();
-  await expect(names(page)).toContainText(['Dune', 'Piranesi'], { timeout: 30_000 });
-  // The header (PEN-278): the view's stats, every note in the notebook (the two books and the
-  // first run's two).
-  await expect(page.getByTestId('base-count')).toHaveText(/^4 Notes · Updated /);
-  await page.screenshot({ path: test.info().outputPath('base-header.png') });
+  await expect(names(page)).toContainText(['Dune'], { timeout: 30_000 });
 
-  // Properties…: status and rating as columns.
+  // Show rating column and edit Dune's rating in the table cell.
   await page.getByTestId('base-options').click();
   await page.getByRole('menuitem', { name: /^Properties…/ }).click();
-  const props = page.getByTestId('base-properties');
-  await props.locator('[data-property="status"]').getByRole('checkbox').check();
-  await props.locator('[data-property="rating"]').getByRole('checkbox').check();
+  await page
+    .getByTestId('base-properties')
+    .locator('[data-property="rating"]')
+    .getByRole('checkbox')
+    .check();
   await page.keyboard.press('Escape');
-  await expect(column(page, 'status')).toBeVisible();
-
-  // The status column's filter: contains "Read", so only Dune.
-  await column(page, 'status')
-    .getByRole('button', { name: /^Filter status/ })
-    .click();
-  const filter = page.getByTestId('base-column-filter');
-  await filter.getByRole('button', { name: 'Add Condition' }).click();
-  await filter.getByRole('combobox', { name: 'Operator' }).selectOption('Contains');
-  await filter.getByRole('textbox', { name: 'Value' }).fill('Read');
-  await filter.getByRole('textbox', { name: 'Value' }).press('Enter');
-  await expect(names(page)).toHaveText(['Dune']);
-  await page.keyboard.press('Escape');
-  await holdForProof(page);
-
-  // Dune's rating, edited in its cell.
   await cell(page, 'Dune', 'rating').getByRole('button').click();
   await cell(page, 'Dune', 'rating').getByRole('spinbutton').fill('5');
   await cell(page, 'Dune', 'rating').getByRole('spinbutton').press('Enter');
   await expect(cell(page, 'Dune', 'rating')).toHaveText('5');
   await holdForProof(page);
 
-  // A Board, lanes from status: Piranesi dragged from Finished to Reading (PEN-270).
-  await page.getByTestId('base-add-view').click();
-  const box = page.getByTestId('base-new-view');
-  await box.getByRole('textbox', { name: 'View Name' }).fill('By Status');
-  await box.locator('label', { hasText: 'Board' }).click();
-  await box.getByRole('button', { name: 'Add View' }).click();
-  await page.getByRole('button', { name: 'Choose Lanes From…' }).click();
-  await page.getByTestId('base-view-settings').getByLabel('Lanes From').selectOption('status');
-  await page.keyboard.press('Escape');
-  const lane = (value: string) => page.locator(`[data-testid="base-lane"][data-lane="${value}"]`);
-  await expect(lane('Finished').getByTestId('base-card')).toHaveText(/Piranesi/);
-  await lane('Finished')
-    .getByTestId('base-card')
-    .filter({ hasText: 'Piranesi' })
-    .dragTo(lane('Reading'));
-  await expect(lane('Reading').getByTestId('base-card')).toHaveCount(2);
-  await expect(lane('Finished')).toHaveCount(0);
-  await holdForProof(page);
-
-  // In the repository: the note's file with the new rating, and the base's file with its filter.
+  // In the real git repository: the note's file with the new rating, and the .base file.
   await go(page, '/settings/git-notebooks');
   await page.getByTestId('git-notebook-row').filter({ hasText: name }).click();
   const card = page.getByTestId('git-notebook').filter({ hasText: name });
@@ -158,14 +116,7 @@ test('a base: made, its columns shown, filtered, a cell edited, and both files i
   await expect
     .poll(() => repositoryFile(remote, 'Dune.md'), { timeout: 60_000 })
     .toMatch(/^rating: 5$/m);
-  expect(repositoryFile(remote, 'Dune.md')).toMatch(/^status: Reading$/m);
-  await expect
-    .poll(() => repositoryFile(remote, 'Piranesi.md'), { timeout: 60_000 })
-    .toMatch(/^status: Reading$/m);
-  const base = repositoryFile(remote, 'Reading.base');
-  expect(base).toContain('status.contains("Read")');
-  expect(base).toContain('- rating');
-  expect(base).toContain('type: kanban');
+  expect(repositoryFile(remote, 'Reading.base')).toContain('- rating');
   await go(page, `/notes/${dune}`);
   expect(errors).toEqual([]);
 });

@@ -9,10 +9,9 @@ import {
   type Launched,
 } from './support';
 
-// PEN-360, PEN-361, PEN-364 in the Mac app: Find and Replace sits in Edit's find group and
-// Fold, Unfold, Fold All and Unfold All in View, each with its keys, and the menu items act on the
-// note in front as the keys do. A table shows its grips and toolbar. The web suite
-// (apps/web/test/e2e/find.spec.ts, folding.spec.ts, tables.spec.ts) covers the details.
+// PEN-360, PEN-361 Mac smoke: Find and Replace sits in Edit's find group and Fold, Unfold, Fold
+// All and Unfold All in View, each with its keys, and the menu items act on the note in front.
+// Detailed editor interactions (tables, folding edge cases, find) live in apps/web/test/e2e/.
 
 const mac = process.platform === 'darwin';
 const FIND = mac ? 'Meta+KeyF' : 'Control+KeyF';
@@ -47,7 +46,7 @@ const menuItems = (app: ElectronApplication, top: string) =>
 const shot = async (page: Page, name: string) =>
   test.info().attach(name, { body: await page.screenshot(), contentType: 'image/png' });
 
-test('find, folding and tables: the Edit and View menu items with their keys act on the note', async () => {
+test('find and folding: the Edit and View menu items with their keys act on the note', async () => {
   const launched = await launch();
   opened.push(launched);
   const { app, page } = launched;
@@ -118,24 +117,4 @@ test('find, folding and tables: the Edit and View menu items with their keys act
   await shot(page, 'fold-all');
   await chooseMenu(app, 'editor.unfoldAll');
   await expect(editor.getByText('A pepper on the step.')).toBeVisible();
-
-  // A table: Enter goes down the column; its grips and toolbar show.
-  await editor.getByText('A pepper on the step.').click();
-  await page.keyboard.press('End');
-  await page.keyboard.press('Enter');
-  await page.keyboard.type('| Bed | Crop |');
-  await page.keyboard.press('Enter');
-  for (const bed of ['North', 'South']) {
-    await page.keyboard.type(bed);
-    await page.keyboard.press('Enter');
-  }
-  const table = editor.locator('.pm-table');
-  await expect(table.locator('tr td:first-child')).toHaveText(['North', 'South', '']);
-  await expect(table.locator('.pm-table-grip-row')).toHaveCount(3);
-  await expect(table.locator('.pm-table-grip-column')).toHaveCount(2);
-  await table.locator('tr').nth(1).locator('td').nth(1).click();
-  await expect(page.getByRole('button', { name: 'Move Row Down' })).toBeEnabled();
-  await page.getByRole('button', { name: 'Move Row Down' }).click();
-  await expect(table.locator('tr td:first-child')).toHaveText(['South', 'North', '']);
-  await shot(page, 'table');
 });

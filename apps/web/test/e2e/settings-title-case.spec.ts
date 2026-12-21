@@ -2,16 +2,16 @@ import { titleCaseProblem } from '@penmoss/core/title-case';
 import { BUILT_IN_THEMES } from '@penmoss/ui/theme';
 import { SETTINGS_PAGES } from '../../src/settings/settings-index';
 import { expect, seeded, test, type Page } from './fixtures';
+import { holdForProof } from './support/app';
 
 // PEN-137 ac42 (A938 amended): every Settings section names its labels, legends, headings,
-// switches, buttons, tabs and status chips in Title Case. Each page is opened (a notebook's own
-// page, its agents and the theme editor too), every control and heading is read by its
-// accessible name, and each name is held to the core rule (`@penmoss/core/title-case`). Hints
-// and sentences are not read. The proof ends on Agents, at Receive Comments Sent to Claude Code
-// Sessions.
+// switches, buttons, tabs and status chips in Title Case. Each page is opened (Privacy's Advanced,
+// a notebook's own page, its agents and the theme editor too), every control and heading is read by
+// its accessible name, and each name is held to the core rule (`@penmoss/core/title-case`). Hints
+// and sentences are not read.
 
-// The stand-in Mac with every section: Semantic Search and the compact title bar too.
-test.use({ meaning: true, macWindow: true });
+// The stand-in Mac with every section: Semantic Search, Privacy, and the compact title bar too.
+test.use({ meaning: true, macWindow: true, analytics: { consent: 'yes' } });
 
 /** The roles whose names are labels; links are mostly words in a sentence, so not read. */
 const ROLES = new Set([
@@ -120,10 +120,16 @@ test('every Settings section names its controls in Title Case', async ({ page, n
         .filter((href) => /^\/settings\/[a-z-]+$/.test(href)),
     );
   expect(paths.length).toBeGreaterThanOrEqual(13);
+  expect(paths).toContain('/settings/privacy');
   for (const path of paths) {
     await open(page, path);
     found.push(...(await names(page, path.slice('/settings/'.length))));
   }
+  // Privacy's Advanced, opened.
+  await open(page, '/settings/privacy');
+  await page.getByTestId('privacy-advanced-summary').click();
+  await expect(page.getByTestId('privacy-advanced')).toHaveAttribute('open', '');
+  found.push(...(await names(page, 'privacy › advanced')));
   // A notebook's own page, each of its tabs, and its agents unfolded.
   const id = seeded(notebook).info.notebookId;
   await open(page, `/settings/git-notebooks/${id}`);
@@ -147,6 +153,12 @@ test('every Settings section names its controls in Title Case', async ({ page, n
       (each) => each.label,
     ),
     'Receive Comments Sent to Claude Code Sessions',
+    'Share Usage Data',
+    'Reset My Analytics ID',
+    'Delete My Shared Data',
+    'Show Log File',
+    'Keep Events For',
+    'Attach Logs from the Last',
     'Shortcut from Any App',
     'Search Shortcuts',
     'Page Background, Hex',
@@ -164,5 +176,5 @@ test('every Settings section names its controls in Title Case', async ({ page, n
   });
   await channel.scrollIntoViewIfNeeded();
   await expect(channel).toBeInViewport();
-  await page.waitForTimeout(2000);
+  await holdForProof(page, 2_000);
 });
