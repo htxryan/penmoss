@@ -13,6 +13,7 @@
       "title": "Mermaid Diagram",
       "insert": {
         "title": "Diagram: Mermaid",
+        "command": "editor.insert.mermaid",
         "keywords": ["flowchart", "chart", "graph", "sequence"]
       }
     }

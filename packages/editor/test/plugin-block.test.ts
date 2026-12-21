@@ -14,27 +14,28 @@ import { BLOCK_PLACEHOLDER_PATH } from '@penmoss/core/block-picture';
 import type { CollabEditor } from '../src/collab';
 import { availableBlockItems, BLOCK_ITEMS, filterBlockItems } from '../src/extensions/block-items';
 import {
-  drawingNode,
-  drawingOf as blockOf,
-  placeDrawing,
-  replaceDrawing,
-  type BlockType,
-  type DrawingFiles,
-  type DrawingServices,
-} from '../src/extensions/drawing';
+  placePluginBlock,
+  pluginBlockNode,
+  pluginBlockOf as blockOf,
+  replacePluginBlock,
+  type PluginBlock,
+  type PluginBlockFiles,
+  type PluginBlockServices,
+} from '../src/extensions/plugin-block';
 import type { ImageServices } from '../src/extensions/image';
 import { noteBody } from '@penmoss/model/markdown';
 import { openEditor, press, type } from './support/editor';
 import { fakeDiagrams } from './support/diagrams';
 
 /** Excalidraw's block, as its plugin declares it (PEN-296 T11). */
-const EXCALIDRAW: BlockType = {
+const EXCALIDRAW: PluginBlock = {
   id: 'app.penmoss.excalidraw/excalidraw',
   name: 'Excalidraw Diagram',
   source: 'excalidraw',
   picture: 'svg',
   insert: {
     title: 'Diagram: Excalidraw',
+    command: 'editor.insert.drawing',
     keywords: ['draw', 'drawing', 'sketch', 'whiteboard', 'canvas'],
   },
   item: 'drawing',
@@ -43,13 +44,14 @@ const TYPES = [EXCALIDRAW];
 /** The drawing's files when a node is one, as before blocks were a plugin's. */
 const drawingOf = (node: Parameters<typeof blockOf>[0]) => blockOf(node, TYPES)?.files ?? null;
 
-const pair = (svg: string, scene: string): DrawingFiles => ({
+const pair = (svg: string, scene: string): PluginBlockFiles => ({
   picture: `attachments/${svg.repeat(64)}.svg`,
   source: `attachments/${scene.repeat(64)}.excalidraw`,
 });
 const FIRST = pair('a', 'b');
 const SECOND = pair('c', 'd');
-const LINE = (files: DrawingFiles) => `[![Excalidraw Diagram](${files.picture})](${files.source})`;
+const LINE = (files: PluginBlockFiles) =>
+  `[![Excalidraw Diagram](${files.picture})](${files.source})`;
 
 const images = (): ImageServices => ({
   add: vi.fn(() => Promise.resolve({ path: 'attachments/x.png' })),
@@ -57,17 +59,17 @@ const images = (): ImageServices => ({
   release: vi.fn(),
 });
 
-/** Drawing services whose editor resolves when the test says. */
+/** Plugin block services whose editor resolves when the test says. */
 function drawings() {
-  let finish: (files: DrawingFiles | null) => void = () => undefined;
-  const edit = vi.fn<DrawingServices['edit']>(
+  let finish: (files: PluginBlockFiles | null) => void = () => undefined;
+  const edit = vi.fn<PluginBlockServices['edit']>(
     () =>
-      new Promise<DrawingFiles | null>((resolve) => {
+      new Promise<PluginBlockFiles | null>((resolve) => {
         finish = resolve;
       }),
   );
-  const services: DrawingServices = { types: () => TYPES, edit };
-  return { services, edit, finish: (files: DrawingFiles | null) => finish(files) };
+  const services: PluginBlockServices = { types: () => TYPES, edit };
+  return { services, edit, finish: (files: PluginBlockFiles | null) => finish(files) };
 }
 
 const markdownOf = (collab: CollabEditor) =>
@@ -101,7 +103,7 @@ function withDrawing(options: Parameters<typeof openEditor>[1] = {}) {
   });
   const { view } = collab.editor;
   const tr = view.state.tr;
-  placeDrawing(tr, view.state.doc.content.size - 1, EXCALIDRAW, FIRST);
+  placePluginBlock(tr, view.state.doc.content.size - 1, EXCALIDRAW, FIRST);
   view.dispatch(tr);
   return collab;
 }
@@ -113,10 +115,10 @@ describe('what a drawing is', () => {
     schema.nodes['image']!.create({ src }, null, marks);
 
   it('is an SVG attachment linked to an .excalidraw attachment, with any folder before them', () => {
-    expect(drawingOf(drawingNode(schema, EXCALIDRAW, FIRST))).toEqual(FIRST);
+    expect(drawingOf(pluginBlockNode(schema, EXCALIDRAW, FIRST))).toEqual(FIRST);
     const nested = pair('e', 'f');
     const relative = { picture: `../${nested.picture}`, source: `../${nested.source}` };
-    expect(drawingOf(drawingNode(schema, EXCALIDRAW, relative))).toEqual(relative);
+    expect(drawingOf(pluginBlockNode(schema, EXCALIDRAW, relative))).toEqual(relative);
   });
 
   it('is not a picture of another type, an unlinked SVG, or a web address', () => {
@@ -135,7 +137,7 @@ describe('a new drawing from the slash menu', () => {
     const without = openEditor(undefined, { images: images() });
     expect(availableBlockItems(without.editor).map((item) => item.id)).not.toContain('drawing');
     const { services } = drawings();
-    const collab = openEditor(undefined, { images: images(), drawings: services });
+    const collab = openEditor(undefined, { images: images(), pluginBlocks: services });
     expect(availableBlockItems(collab.editor).map((item) => item.id)).toContain('drawing');
     type(collab.editor.view, '| a | b |\n');
     expect(availableBlockItems(collab.editor).map((item) => item.id)).not.toContain('drawing');
@@ -145,7 +147,7 @@ describe('a new drawing from the slash menu', () => {
     const { services } = drawings();
     const collab = openEditor(undefined, {
       images: images(),
-      drawings: services,
+      pluginBlocks: services,
       plugins: fakeDiagrams(),
     });
     const items = availableBlockItems(collab.editor);
@@ -170,7 +172,7 @@ describe('a new drawing from the slash menu', () => {
 
   it('opens the drawing editor at once and, on Done, puts the drawing on its own line', async () => {
     const { services, edit, finish } = drawings();
-    const collab = openEditor(undefined, { images: images(), drawings: services });
+    const collab = openEditor(undefined, { images: images(), pluginBlocks: services });
     const { view } = collab.editor;
     type(view, 'The beds:\n/drawing');
     expect(press(view, 'Enter')).toBe(true);
@@ -189,7 +191,7 @@ describe('a new drawing from the slash menu', () => {
 
   it('puts nothing in the note when cancelled, and drops the typed /drawing', async () => {
     const { services, finish } = drawings();
-    const collab = openEditor(undefined, { images: images(), drawings: services });
+    const collab = openEditor(undefined, { images: images(), pluginBlocks: services });
     const { view } = collab.editor;
     type(view, 'Text\n/drawing');
     press(view, 'Enter');
@@ -200,7 +202,7 @@ describe('a new drawing from the slash menu', () => {
 
   it('after text in the same line, goes in a paragraph of its own below it', async () => {
     const { services, finish } = drawings();
-    const collab = openEditor(undefined, { images: images(), drawings: services });
+    const collab = openEditor(undefined, { images: images(), pluginBlocks: services });
     const { view } = collab.editor;
     type(view, 'Sketch here /drawing');
     press(view, 'Enter');
@@ -213,7 +215,7 @@ describe('a new drawing from the slash menu', () => {
 describe('a drawing in a note', () => {
   it('shows its SVG and opens its scene from its Edit button; Done points it at the new pair', async () => {
     const { services, edit, finish } = drawings();
-    const collab = withDrawing({ drawings: services });
+    const collab = withDrawing({ pluginBlocks: services });
     const { view } = collab.editor;
     const shown = view.dom.querySelector<HTMLElement>('[data-testid="drawing"]')!;
     await flush();
@@ -242,7 +244,7 @@ describe('a drawing in a note', () => {
 
   it('is selected by a click, which does not open it or follow its link', () => {
     const { services, edit } = drawings();
-    const collab = withDrawing({ drawings: services });
+    const collab = withDrawing({ pluginBlocks: services });
     const { view } = collab.editor;
     const shown = view.dom.querySelector<HTMLElement>('[data-testid="drawing"]')!;
     const event = click(shown.querySelector('img')!);
@@ -256,7 +258,7 @@ describe('a drawing in a note', () => {
 
   it('goes with its Delete button, the caret left where it was, and ⌘Z brings it back', () => {
     const { services } = drawings();
-    const collab = withDrawing({ drawings: services });
+    const collab = withDrawing({ pluginBlocks: services });
     const { view } = collab.editor;
     // A pause: the delete is an undo step of its own.
     yUndoPluginKey.getState(view.state)?.undoManager.stopCapturing();
@@ -273,7 +275,7 @@ describe('a drawing in a note', () => {
   it('goes with Backspace or Delete while selected, as a picture does', () => {
     for (const key of ['Backspace', 'Delete']) {
       const { services } = drawings();
-      const collab = withDrawing({ drawings: services });
+      const collab = withDrawing({ pluginBlocks: services });
       const { view } = collab.editor;
       click(view.dom.querySelector('[data-testid="drawing"] img')!);
       expect(view.state.selection).toBeInstanceOf(NodeSelection);
@@ -284,7 +286,7 @@ describe('a drawing in a note', () => {
 
   it('in a read-only note, has no buttons and does nothing on a click', () => {
     const { services, edit } = drawings();
-    const collab = withDrawing({ drawings: services });
+    const collab = withDrawing({ pluginBlocks: services });
     const { view } = collab.editor;
     const shown = view.dom.querySelector<HTMLElement>('[data-testid="drawing"]')!;
     // Selected while the note could be edited, then the note turns read-only: its buttons go.
@@ -302,7 +304,7 @@ describe('a drawing in a note', () => {
     expect(edit).not.toHaveBeenCalled();
     expect(markdownOf(collab)).toBe(`Beds\n\n${LINE(FIRST)}\n`);
     // A drawing first shown in a read-only note has them hidden.
-    const readOnly = openEditor(undefined, { images: images(), drawings: services });
+    const readOnly = openEditor(undefined, { images: images(), pluginBlocks: services });
     readOnly.editor.setEditable(false);
     readOnly.editor.commands.setContent(collab.editor.getJSON());
     expect(button(readOnly.editor.view, 'edit').parentElement!.hidden).toBe(true);
@@ -310,7 +312,7 @@ describe('a drawing in a note', () => {
 
   it('opens with Enter while selected', () => {
     const { services, edit } = drawings();
-    const collab = withDrawing({ drawings: services });
+    const collab = withDrawing({ pluginBlocks: services });
     const { view } = collab.editor;
     let at = -1;
     view.state.doc.descendants((node, pos) => {
@@ -336,7 +338,7 @@ describe('a drawing in a note', () => {
         width: 480,
       }),
     );
-    expect(replaceDrawing(view, at, SECOND, TYPES)).toBe(true);
+    expect(replacePluginBlock(view, at, SECOND, TYPES)).toBe(true);
     expect(markdownOf(collab)).toBe(
       `Beds\n\n[![Beds plan|480](${SECOND.picture})](${SECOND.source})\n`,
     );
@@ -365,19 +367,19 @@ describe('a drawing in a note', () => {
 describe('a block an agent made', () => {
   const AGENT = { picture: BLOCK_PLACEHOLDER_PATH, source: FIRST.source };
   /** A note with a block whose picture is the placeholder, and services that draw it. */
-  function agentDrawing(render: DrawingServices['render'], editable = true) {
-    const services: DrawingServices = {
+  function agentDrawing(render: PluginBlockServices['render'], editable = true) {
+    const services: PluginBlockServices = {
       types: () => TYPES,
       edit: vi.fn(),
       ...(render ? { render } : {}),
     };
     const collab = openEditor([{ type: 'paragraph', content: [{ type: 'text', text: 'Beds' }] }], {
       images: images(),
-      drawings: services,
+      pluginBlocks: services,
     });
     const { view } = collab.editor;
     const tr = view.state.tr;
-    placeDrawing(tr, view.state.doc.content.size - 1, EXCALIDRAW, AGENT);
+    placePluginBlock(tr, view.state.doc.content.size - 1, EXCALIDRAW, AGENT);
     view.dispatch(tr);
     if (!editable) collab.editor.setEditable(false);
     return collab;
@@ -387,12 +389,12 @@ describe('a block an agent made', () => {
     const { schema } = openEditor().editor;
 
     expect(
-      blockOf(drawingNode(schema, EXCALIDRAW, AGENT), [{ ...EXCALIDRAW, picture: 'png' }]),
+      blockOf(pluginBlockNode(schema, EXCALIDRAW, AGENT), [{ ...EXCALIDRAW, picture: 'png' }]),
     ).not.toBeNull();
   });
 
   it('is drawn when the note shows it, once, and Undo leaves the picture', async () => {
-    const render = vi.fn<NonNullable<DrawingServices['render']>>(() =>
+    const render = vi.fn<NonNullable<PluginBlockServices['render']>>(() =>
       Promise.resolve(SECOND.picture),
     );
     const collab = agentDrawing(render);
@@ -410,12 +412,12 @@ describe('a block an agent made', () => {
   });
 
   it('keeps the placeholder when it can’t be drawn, and in a read-only note', async () => {
-    const failing = vi.fn<NonNullable<DrawingServices['render']>>(() => Promise.resolve(null));
+    const failing = vi.fn<NonNullable<PluginBlockServices['render']>>(() => Promise.resolve(null));
     const collab = agentDrawing(failing);
     await flush();
     await flush();
     expect(markdownOf(collab)).toContain(BLOCK_PLACEHOLDER_PATH);
-    const readOnly = vi.fn<NonNullable<DrawingServices['render']>>(() =>
+    const readOnly = vi.fn<NonNullable<PluginBlockServices['render']>>(() =>
       Promise.resolve(SECOND.picture),
     );
     agentDrawing(readOnly, false);

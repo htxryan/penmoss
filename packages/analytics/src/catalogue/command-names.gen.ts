@@ -201,8 +201,6 @@ export const COMMAND_NAMES: readonly string[] = [
   'editor.insert.callout-example',
   'editor.insert.callout-quote',
   'editor.insert.toggle',
-  'editor.insert.mermaid',
-  'editor.insert.drawing',
   'editor.insert.base',
   'editor.insert.blockMath',
   'editor.insert.inlineMath',
@@ -213,6 +211,8 @@ export const COMMAND_NAMES: readonly string[] = [
   'editor.insert.image',
   'editor.insert.file',
   'editor.insert.symbol',
+  'editor.insert.drawing',
+  'editor.insert.mermaid',
   'plugin.command',
   'app.timeMachine',
 ];

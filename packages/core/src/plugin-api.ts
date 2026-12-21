@@ -128,7 +128,11 @@ export interface EditorCodeBlock {
   /** Its name in the language list, e.g. `Mermaid Diagram`. */
   readonly title: string;
   /** The slash menu's item, when the plugin offers one. */
-  readonly insert?: { readonly title: string; readonly keywords?: readonly string[] };
+  readonly insert?: {
+    readonly title: string;
+    readonly command?: string;
+    readonly keywords?: readonly string[];
+  };
 }
 
 /** What a code block's plugin is asked to draw (`codeblock:render`). */

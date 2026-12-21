@@ -13,12 +13,7 @@
  * working as the user expects.
  */
 import type { CollabEditor } from '@penmoss/editor';
-import {
-  EDITOR_COMMANDS,
-  insertBlockOfType,
-  paletteBlockTypes,
-  type EditorCommandContext,
-} from '@penmoss/editor/commands';
+import { EDITOR_COMMANDS, type EditorCommandContext } from '@penmoss/editor/commands';
 import {
   bindingProblem,
   comboFromEvent,
@@ -89,12 +84,6 @@ export interface CommandScope {
   register(id: string, handler: CommandHandler): () => void;
   keysOf(id: string): readonly string[];
   isCustom(id: string): boolean;
-  blockInserts(): readonly {
-    readonly id: string;
-    readonly title: string;
-    readonly plugin: string;
-  }[];
-  insertBlock(id: string): boolean;
   available(id: string): boolean;
   run(id: string, context?: RunContext): boolean;
   conflicts(id: string, combo: string): CommandDefinition[];
@@ -326,33 +315,6 @@ export class CommandCenter implements CommandScope {
     return this.bindings[id] !== undefined;
   }
 
-  /** Other plugins' blocks the focused note offers (PEN-296 T10), for the palette's Insert: …. */
-  blockInserts(): readonly {
-    readonly id: string;
-    readonly title: string;
-    readonly plugin: string;
-  }[] {
-    if (!this.active) return [];
-    return paletteBlockTypes(this.active.editor).map((type) => ({
-      id: type.id,
-      title: `Insert: ${type.insert.title}`,
-      plugin: type.id.slice(0, type.id.lastIndexOf('/')),
-    }));
-  }
-
-  /** Inserts a block of type `id` in the focused note: counted as a plugin's command (P9). */
-  insertBlock(id: string): boolean {
-    const active = this.active;
-    const ran = active
-      ? insertBlockOfType(
-          { editor: active.editor, images: active.images, files: active.files, source: 'palette' },
-          id,
-        )
-      : false;
-    recordCommand({ id: 'plugin.command', source: 'palette', ran });
-    return ran;
-  }
-
   /** Whether the command can run now (palette, buttons). */
   available(id: string): boolean {
     const definition = this.definitions.get(id);
@@ -401,8 +363,9 @@ export class CommandCenter implements CommandScope {
   /** Records a run; for a key, its combination and whether it is the person's own binding. */
   private recordRun(id: string, context: RunContext, ran: boolean, combo?: string): void {
     recordCommand({
-      // A plugin's action is counted as a plugin's command (P9): its id is the plugin's own.
-      id: this.extra.has(id) ? 'plugin.command' : id,
+      // A plugin's own command (`plugin.*`) is counted as `plugin.command` (P9); a built-in
+      // plugin's catalogued `editor.insert.*` command keeps its own id.
+      id: this.extra.has(id) && id.startsWith('plugin.') ? 'plugin.command' : id,
       source: context.source,
       ran,
       combo,

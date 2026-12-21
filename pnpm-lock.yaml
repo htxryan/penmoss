@@ -954,39 +954,18 @@ importers:
       '@penmoss/model':
         specifier: workspace:*
         version: link:../model
-      '@penmoss/plugin-dad-jokes':
-        specifier: workspace:*
-        version: link:../../plugins/dad-jokes
       '@penmoss/plugin-dates':
         specifier: workspace:*
         version: link:../../plugins/dates
       '@penmoss/plugin-excalidraw':
         specifier: workspace:*
         version: link:../../plugins/excalidraw
-      '@penmoss/plugin-footnotes-tab':
-        specifier: workspace:*
-        version: link:../../plugins/footnotes-tab
-      '@penmoss/plugin-homepage':
-        specifier: workspace:*
-        version: link:../../plugins/homepage
-      '@penmoss/plugin-hover-previews':
-        specifier: workspace:*
-        version: link:../../plugins/hover-previews
-      '@penmoss/plugin-icons':
-        specifier: workspace:*
-        version: link:../../plugins/icons
-      '@penmoss/plugin-line-symbols':
-        specifier: workspace:*
-        version: link:../../plugins/line-symbols
       '@penmoss/plugin-maps':
         specifier: workspace:*
         version: link:../../plugins/maps
       '@penmoss/plugin-mermaid':
         specifier: workspace:*
         version: link:../../plugins/mermaid
-      '@penmoss/plugin-note-keys':
-        specifier: workspace:*
-        version: link:../../plugins/note-keys
       '@penmoss/plugin-outliner':
         specifier: workspace:*
         version: link:../../plugins/outliner
@@ -1005,9 +984,6 @@ importers:
       '@penmoss/plugin-token-count':
         specifier: workspace:*
         version: link:../../plugins/token-count
-      '@penmoss/plugin-workspaces':
-        specifier: workspace:*
-        version: link:../../plugins/workspaces
       '@y/y':
         specifier: 14.0.0-rc.29
         version: 14.0.0-rc.29
@@ -1084,8 +1060,6 @@ importers:
         specifier: 5.0.5
         version: 5.0.5(@types/node@24.19.2)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
-  plugins/dad-jokes: {}
-
   plugins/dates:
     dependencies:
       '@penmoss/core':
@@ -1139,16 +1113,6 @@ importers:
         specifier: 5.0.5
         version: 5.0.5(@types/node@24.19.2)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
-  plugins/footnotes-tab: {}
-
-  plugins/homepage: {}
-
-  plugins/hover-previews: {}
-
-  plugins/icons: {}
-
-  plugins/line-symbols: {}
-
   plugins/maps:
     dependencies:
       '@penmoss/core':
@@ -1189,8 +1153,6 @@ importers:
       vitest:
         specifier: 5.0.5
         version: 5.0.5(@types/node@24.19.2)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
-
-  plugins/note-keys: {}
 
   plugins/outliner:
     dependencies:
@@ -1292,8 +1254,6 @@ importers:
       vitest:
         specifier: 5.0.5
         version: 5.0.5(@types/node@24.19.2)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
-
-  plugins/workspaces: {}
 
   site:
     dependencies:

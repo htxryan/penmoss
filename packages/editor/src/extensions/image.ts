@@ -22,7 +22,7 @@ import {
   type LightboxHooks,
   type LightboxImage,
 } from '../lightbox';
-import { drawingOf, DrawingView, type DrawingServices } from './drawing';
+import { pluginBlockOf, PluginBlockView, type PluginBlockServices } from './plugin-block';
 
 export interface ImageServices {
   /** Stores an image and returns the path to put in the note; rejects with a message to show. */
@@ -100,11 +100,11 @@ const imageShortcut = () =>
 /**
  * The image node; without services, attachment images show their alt text. A picture that is a
  * plugin's block (a picture linked to its source, PEN-28, PEN-296 T10) shows as a block, which
- * opens in its plugin's editor through `drawings`, when that plugin is on here.
+ * opens in its plugin's editor through `pluginBlocks`, when that plugin is on here.
  */
 export function imageExtension(
   services?: ImageServices,
-  drawings?: DrawingServices,
+  pluginBlocks?: PluginBlockServices,
   lightbox?: LightboxHooks,
 ) {
   const spec = nodeSpecs.image;
@@ -119,15 +119,15 @@ export function imageExtension(
     addNodeView:
       () =>
       ({ node, view, getPos }) => {
-        const block = drawings ? drawingOf(node, drawings.types()) : null;
-        return block && drawings
-          ? new DrawingView(node, view, getPos, services, drawings, block.type)
+        const block = pluginBlocks ? pluginBlockOf(node, pluginBlocks.types()) : null;
+        return block && pluginBlocks
+          ? new PluginBlockView(node, view, getPos, services, pluginBlocks, block.type)
           : new ImageView(
               node,
               view,
               getPos,
               services,
-              (next) => (drawings ? drawingOf(next, drawings.types()) !== null : false),
+              (next) => (pluginBlocks ? pluginBlockOf(next, pluginBlocks.types()) !== null : false),
               lightbox,
             );
       },

@@ -48,8 +48,10 @@ function sourceHash(dir: string): string {
 
 /** Whether the plugin has a build (a `build` script). */
 function hasBuild(dir: string): boolean {
+  const pkg = join(dir, 'package.json');
+  if (!existsSync(pkg)) return false;
   const scripts = (
-    JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
+    JSON.parse(readFileSync(pkg, 'utf8')) as {
       scripts?: Record<string, string>;
     }
   ).scripts;

@@ -1785,24 +1785,6 @@
       }
     },
     {
-      "id": "editor.insert.mermaid",
-      "title": "Insert: Diagram: Mermaid",
-      "area": "Insert",
-      "scope": "editor",
-      "android": {
-        "elsewhere": "A note's slash menu (ED3)"
-      }
-    },
-    {
-      "id": "editor.insert.drawing",
-      "title": "Insert: Diagram: Excalidraw",
-      "area": "Insert",
-      "scope": "editor",
-      "android": {
-        "elsewhere": "A note's slash menu (ED3)"
-      }
-    },
-    {
       "id": "editor.insert.base",
       "title": "Insert: Base",
       "area": "Insert",

@@ -1,5 +1,5 @@
 /**
- * Plugin blocks on Android (PEN-296 T10, P12; drawings, PEN-189): the editor's `DrawingServices`
+ * Plugin blocks on Android (PEN-296 T10, P12; drawings, PEN-189): the editor's `PluginBlockServices`
  * for the note's page, as apps/web/src/blocks is the Mac's. The block types are the plugins'
  * that are on here, which the app sends (`blockPlugins`); opening one shows its plugin's editor,
  * a runner frame sandboxed to scripts, over the note, under the note screen's drawing bar (its
@@ -7,7 +7,7 @@
  * its picture through the app, as any file, and the note points at the new pair. The frame never
  * gets the app's bridge: its origin is opaque, and only this page, the main frame, may speak.
  */
-import type { DrawingFiles, DrawingServices } from '@penmoss/editor';
+import type { PluginBlockFiles, PluginBlockServices } from '@penmoss/editor';
 import {
   blockTypes,
   MANIFEST_FILE,
@@ -44,7 +44,7 @@ type BlockFinish = 'done' | 'cancel';
 export const BLOCK_SAVE_CLOSE_MS = 10_000;
 
 export interface AndroidBlocks {
-  readonly services: DrawingServices;
+  readonly services: PluginBlockServices;
   /** The app's drawing bar: Done keeps the block, Cancel leaves the note as it was. */
   finish(action: BlockFinish): void;
   /** Whether a block's editor is open now. */
@@ -127,7 +127,7 @@ export function androidBlocks(hooks: BlockHooks): AndroidBlocks {
     return assets ? { assets } : null;
   };
 
-  const services: DrawingServices = {
+  const services: PluginBlockServices = {
     types: () => plugins.types,
     // A block an agent made or changed (PEN-296 T5): drawn by its plugin where no one sees it.
     async render(asked, path): Promise<string | null> {
@@ -151,14 +151,14 @@ export function androidBlocks(hooks: BlockHooks): AndroidBlocks {
         return null;
       }
     },
-    async edit(asked, path): Promise<DrawingFiles | null> {
+    async edit(asked, path): Promise<PluginBlockFiles | null> {
       if (busy) return null;
       const type = plugins.types.find((each) => each.id === asked.id);
       if (!type) return null;
       busy = true;
       const title = `${path ? 'Edit' : 'New'} ${type.name}`;
       let shown = false;
-      let kept: DrawingFiles | null = null;
+      let kept: PluginBlockFiles | null = null;
       let dispose: (() => void) | null = null;
       let element: HTMLElement | null = null;
       let frame: HTMLIFrameElement | null = null;
@@ -182,7 +182,7 @@ export function androidBlocks(hooks: BlockHooks): AndroidBlocks {
           hooks.notice(DRAWING_EDITOR_UNLOADED);
           return null;
         }
-        const outcome = new Promise<DrawingFiles | null>((resolve) => {
+        const outcome = new Promise<PluginBlockFiles | null>((resolve) => {
           let finish: (() => boolean) | null = null;
           current = {
             finish: (action) => {

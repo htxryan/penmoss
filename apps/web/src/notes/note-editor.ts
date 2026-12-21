@@ -290,7 +290,7 @@ export function useNoteEditor({
         };
         // Plugin blocks (PEN-296 T10), drawings among them (PEN-28): each in its plugin's
         // editor; their files are attachments like the rest.
-        const drawings = source
+        const pluginBlocks = source
           ? blockServices(source, notes.attachments, {
               onError: (message) => created?.host?.notice(message),
               suspendShortcuts: () => commands.suspend(),
@@ -310,7 +310,7 @@ export function useNoteEditor({
             extensions: noteExtensions({
               images: files,
               files,
-              ...(drawings ? { drawings } : {}),
+              ...(pluginBlocks ? { pluginBlocks } : {}),
               // A right-click with nothing selected opens the block menu there (Mac and web).
               blockContextMenu: true,
               // Plugins' suggesters, `@` dates among them (Plugin API 2, PEN-367).

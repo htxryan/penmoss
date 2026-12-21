@@ -69,13 +69,18 @@ fi
 # finds tracked changes by itself; untracked files count only through this list.
 packages="$(echo "$changed" | while IFS= read -r f; do
   d="$(dirname "$f")"
+  found=''
   while [ "$d" != '.' ] && [ "$d" != '/' ]; do
     if [ -f "$d/package.json" ]; then
       echo "$d"
+      found=1
       break
     fi
     d="$(dirname "$d")"
   done
+  if [ -z "$found" ] && echo "$f" | grep -qE '^plugins/[^/]+/penmoss-plugin\.json$'; then
+    echo 'packages/plugins'
+  fi
 done | sort -u)"
 
 count="$(echo "$changed" | wc -l | tr -d ' ')"
