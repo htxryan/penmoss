@@ -18,6 +18,12 @@
  * - `collapsed`: a region that scrolls up and down squeezed to a sliver (under 120 px) with its
  *   content cut off, while the window has room under it: a list that shows a row or none
  *   (the Tags page on a phone, PEN-20).
+ * - `touch-target`: on phone viewports (<= 500 px wide), primary interactive controls must be at
+ *   least 44 px tall (and 44 px wide for icon/bar buttons), matching `touch.css` (A183, PEN-416).
+ * - `bar-control`: a control inside a bar (`.tab-strip`, `.status-bar`, `.app-bar`, `[data-bar]`)
+ *   fills the bar vertically with zero vertical margin and square corners (docs/ux-conventions.md).
+ * - `type-role`: when `:root` defines `--pm-text-*` scale tokens, visible chrome text outside note
+ *   content and previews must use a size from the type scale (`type.css`, A1561, PEN-416).
  *
  * Content inside something that scrolls sideways (a phone's strip of Settings sections) is never
  * overflow: it is there to be scrolled to.
@@ -186,7 +192,159 @@ function collect(selector) {
     if (spread > 4 && spread / Math.max(...widths) > 0.05)
       rows.push({ buttons: buttons.map(name), widths });
   }
-  return { labels, overflow, pageWider, rows, collapsed };
+
+  // Phone touch targets (A183, PEN-416): primary touch controls >= 44 px on phone widths.
+  const touchTargets = [];
+  if (window.innerWidth <= 500) {
+    const TOUCH_SELECTOR = [
+      '.app-bar button',
+      '.btn',
+      '.icon-btn',
+      '.settings-nav a',
+      '.sb-item',
+      '.menu-item',
+      '.back-link',
+      '[data-touch-target]',
+    ].join(', ');
+    const DENSE_SELECTOR = [
+      '[contenteditable="true"]',
+      '.row-actions',
+      '.period-nav',
+      '.history-half',
+      '.tag-more',
+      '.tags-more-cell',
+      '.symbol-row',
+      '.ai-tokens',
+      '.sync-dot',
+      '.pm-select-sm',
+      '[data-dense-target]',
+    ].join(', ');
+    for (const el of document.querySelectorAll(TOUCH_SELECTOR)) {
+      if (!visible(el) || el.closest(DENSE_SELECTOR)) continue;
+      const r = el.getBoundingClientRect();
+      const square = el.matches('.icon-btn, .app-bar button, [data-touch-target]');
+      const minW = square ? 43.5 : 32;
+      if (r.width < minW || r.height < 43.5) {
+        touchTargets.push({
+          where: name(el),
+          width: Math.round(r.width),
+          height: Math.round(r.height),
+        });
+      }
+    }
+  }
+
+  // Bar controls fill their bar vertically with no vertical margin or corner radius (ux-conventions.md).
+  const barControls = [];
+  const BAR_SELECTOR = '[data-bar], .tab-strip, .status-bar';
+  const BAR_CONTROL_SKIP =
+    '.badge-preview-strip, .theme-preview, [role=menu], [role=listbox], .sync-dot, [data-bar-pill]';
+  for (const bar of document.querySelectorAll(BAR_SELECTOR)) {
+    if (!visible(bar) || bar.closest('.badge-preview-strip, .theme-preview')) continue;
+    for (const ctrl of bar.querySelectorAll('button, [role=tab], [role=button], a')) {
+      if (!visible(ctrl) || ctrl.closest(BAR_CONTROL_SKIP)) continue;
+      if (ctrl.closest(BAR_SELECTOR) !== bar) continue;
+      // Tabs sit inside `.tab-list` (whose top padding is A1631's strip gap); other controls fill the bar.
+      const host = ctrl.getAttribute('role') === 'tab' ? (ctrl.closest('.tab-list') ?? bar) : bar;
+      const hr = host.getBoundingClientRect();
+      const hs = getComputedStyle(host);
+      const topEdge =
+        hr.top + (parseFloat(hs.borderTopWidth) || 0) + (parseFloat(hs.paddingTop) || 0);
+      const bottomEdge =
+        hr.bottom - (parseFloat(hs.borderBottomWidth) || 0) - (parseFloat(hs.paddingBottom) || 0);
+      const innerH = bottomEdge - topEdge;
+      if (innerH < 16) continue;
+      const cr = ctrl.getBoundingClientRect();
+      const cs = getComputedStyle(ctrl);
+      const mt = parseFloat(cs.marginTop) || 0;
+      const mb = parseFloat(cs.marginBottom) || 0;
+      const radii = [
+        parseFloat(cs.borderTopLeftRadius) || 0,
+        parseFloat(cs.borderTopRightRadius) || 0,
+        parseFloat(cs.borderBottomRightRadius) || 0,
+        parseFloat(cs.borderBottomLeftRadius) || 0,
+      ];
+      const gapTop = Math.abs(cr.top - topEdge);
+      const gapBottom = Math.abs(bottomEdge - cr.bottom);
+      if (gapTop > 2.5 || gapBottom > 2.5 || mt > 0.5 || mb > 0.5 || Math.max(...radii) > 0.5) {
+        barControls.push({
+          where: name(ctrl),
+          bar: name(bar),
+          height: Math.round(cr.height),
+          barHeight: Math.round(innerH),
+          radius: Math.round(Math.max(...radii)),
+        });
+      }
+    }
+  }
+
+  // Chrome text sizes come from --pm-text-* type roles only (A1561, PEN-416).
+  const typeRoles = [];
+  const rootStyle = getComputedStyle(document.documentElement);
+  const scaleTokens = [
+    '--pm-text-2xs',
+    '--pm-text-xs',
+    '--pm-text-sm',
+    '--pm-text-md',
+    '--pm-text-lg',
+    '--pm-text-xl',
+    '--pm-text-2xl',
+    '--pm-text-3xl',
+    '--pm-text-4xl',
+    '--pm-text-5xl',
+  ];
+  const rootPx = parseFloat(rootStyle.fontSize) || 16;
+  const allowedSizes = [];
+  for (const token of scaleTokens) {
+    const raw = rootStyle.getPropertyValue(token).trim();
+    if (!raw) continue;
+    if (raw.endsWith('rem')) allowedSizes.push(parseFloat(raw) * rootPx);
+    else if (raw.endsWith('px')) allowedSizes.push(parseFloat(raw));
+  }
+  if (allowedSizes.length > 0) {
+    const SKIP_TYPE = [
+      '[contenteditable="true"]',
+      '.note-body',
+      '.doc-title',
+      '.ProseMirror',
+      '.cm-editor',
+      '.theme-preview',
+      '.note-preview',
+      '.pm-badge',
+      '.badge-icon',
+      '.badge-preview',
+      '.sr-only',
+      'svg',
+      'canvas',
+      'code',
+      'kbd',
+      'pre',
+      '[data-user-text]',
+      '[aria-hidden="true"]',
+    ].join(', ');
+    const seenSize = new Set();
+    for (const el of document.querySelectorAll(
+      'h1, h2, h3, h4, p, button, label, a, th, td, legend, summary, dt, dd',
+    )) {
+      if (!visible(el) || el.closest(SKIP_TYPE)) continue;
+      const hasOwnText = [...el.childNodes].some(
+        (n) => n.nodeType === 3 && n.textContent && n.textContent.trim().length > 0,
+      );
+      if (!hasOwnText) continue;
+      const fs = parseFloat(getComputedStyle(el).fontSize);
+      if (!Number.isFinite(fs) || fs <= 0) continue;
+      const ok = allowedSizes.some((allowed) => Math.abs(fs - allowed) <= 0.75);
+      if (!ok) {
+        const key = `${name(el)}@${fs.toFixed(1)}`;
+        if (!seenSize.has(key)) {
+          seenSize.add(key);
+          typeRoles.push({ where: name(el), size: Number(fs.toFixed(1)) });
+        }
+      }
+    }
+  }
+
+  return { labels, overflow, pageWider, rows, collapsed, touchTargets, barControls, typeRoles };
 }
 /* c8 ignore stop */
 
@@ -229,6 +387,24 @@ async function audit(page) {
       kind: 'unequal-choices',
       where: r.buttons.join(' | '),
       detail: `buttons side by side with widths ${r.widths.join(' / ')} px`,
+    });
+  for (const t of found.touchTargets ?? [])
+    findings.push({
+      kind: 'touch-target',
+      where: t.where,
+      detail: `is ${t.width}×${t.height} px on a phone viewport (minimum 44×44 px)`,
+    });
+  for (const b of found.barControls ?? [])
+    findings.push({
+      kind: 'bar-control',
+      where: b.where,
+      detail: `does not fill ${b.bar} flush (${b.height}/${b.barHeight} px, radius ${b.radius} px)`,
+    });
+  for (const tr of found.typeRoles ?? [])
+    findings.push({
+      kind: 'type-role',
+      where: tr.where,
+      detail: `uses off-scale font size ${tr.size} px (must come from --pm-text-* roles)`,
     });
   return { url: page.url(), viewport: page.viewportSize(), findings };
 }
