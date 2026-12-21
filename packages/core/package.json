@@ -88,7 +88,8 @@
     "./penmoss-links": "./src/penmoss-links.ts",
     "./tasks": "./src/tasks.ts",
     "./block-picture": "./src/block-picture.ts",
-    "./extension": "./src/extension.ts",
+    "./extension": "./src/extension/index.ts",
+    "./extension/native": "./src/extension/native.ts",
     "./whole-word": "./src/whole-word.ts",
     "./testing/search-vault-docs": "./test/support/search-vault-docs.ts",
     "./testing/sqlite-fts": "./test/support/sqlite-fts.ts"

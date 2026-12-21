@@ -36,8 +36,9 @@ import {
 } from '@penmoss/git-notebook';
 import { isTokenText } from '@penmoss/git-notebook/identity';
 import { lockNotebook, redactRemote, remoteParts } from '@penmoss/git-notebook/node';
+import type { NativeHostHandler } from '@penmoss/core/extension/native';
+import type { GitAnswer, GitNotebookInfo } from '@penmoss/host-api';
 import type { AnalyticsIo, TokenStore } from './io';
-import type { NativeHostHandler, NativeHostNotebook } from './native-host';
 import { Clones, type ClonesOptions } from './notebooks/clone';
 import { githubAccountOf } from './github-api';
 import { NotebookRegistry } from './notebooks/registry';
@@ -78,7 +79,9 @@ async function defaultIsAppRunning(platform: NodeJS.Platform): Promise<boolean> 
 const BROWSER_ID = /^[0-9a-f]{16,64}$/i;
 
 /** Builds the Node-backed handler for `penmoss native-host`. */
-export function nodeNativeHostHandler(options: NodeNativeHostOptions): NativeHostHandler {
+export function nodeNativeHostHandler(
+  options: NodeNativeHostOptions,
+): NativeHostHandler<GitNotebookInfo, GitAnswer<unknown>> {
   const secrets: TokenStore =
     options.secrets ??
     nodeTokenStore({
@@ -120,7 +123,7 @@ export function nodeNativeHostHandler(options: NodeNativeHostOptions): NativeHos
         registry.read(),
         (options.isAppRunning ?? (() => defaultIsAppRunning(options.platform)))(),
       ]);
-      const notebooks: NativeHostNotebook[] = [];
+      const notebooks: GitNotebookInfo[] = [];
       for (const entry of reg.notebooks) {
         const parts = remoteParts(entry.remote);
         const token = await clones.tokenOf(entry);

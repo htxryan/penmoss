@@ -4,7 +4,7 @@
  */
 import type { Command } from '../command';
 import { CliError, EXIT } from '../errors';
-import { serveNativeHost } from '../native-host';
+import { serveNativeHost } from '@penmoss/core/extension/native';
 
 export const nativeHost: Command = {
   name: 'native-host',
