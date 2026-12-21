@@ -9,6 +9,7 @@
 import { Icon } from '@penmoss/ui/icons';
 import type { DesktopGitHubSignIn } from '@penmoss/host-api';
 import { useDeviceSignIn } from '../../first-run';
+import './notebook-settings.css';
 
 export function GitHubSignIn({
   signIn,

@@ -49,13 +49,17 @@ const RELAY_CSS_SOURCES = [
   'packages/ui/src/app/shell/editor-tokens.css',
   'packages/ui/src/app/shell/sr-only.css',
   'packages/ui/src/app/shell/type.css',
-  'packages/ui/src/app/shell/shell.css',
-  'packages/ui/src/app/shell/controls.css',
+  'apps/web/src/shell/shell.css',
+  'apps/web/src/shell/controls.css',
   'packages/ui/src/app/shell/select.css',
+  'apps/web/src/settings/kit/settings-rows.css',
   'apps/web/src/theme/look-settings.css',
-  'packages/ui/src/app/pages/settings.css',
+  'apps/web/src/settings/settings.css',
+  'apps/web/src/settings/settings-sections.css',
   // Add Notebook's screens are the app's (A1701).
   'apps/web/src/sources/sources.css',
+  'apps/web/src/first-run/first-run.css',
+  'apps/web/src/first-run/first-run-steps.css',
 ];
 
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();

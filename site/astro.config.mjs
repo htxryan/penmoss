@@ -36,7 +36,11 @@ export default defineConfig({
         { tag: 'meta', attrs: { property: 'og:image:alt', content: SOCIAL_IMAGE_ALT } },
         { tag: 'meta', attrs: { name: 'twitter:image', content: SOCIAL_IMAGE } },
       ],
-      customCss: ['./src/styles/tokens.css', './src/styles/docs.css'],
+      customCss: [
+        './src/styles/tokens.css',
+        './src/styles/docs.css',
+        './src/styles/docs-content.css',
+      ],
       // The header, theme menu and page foot as drawn on the design canvas (Docs.dc.html).
       components: {
         Header: './src/components/docs/Header.astro',

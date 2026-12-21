@@ -935,13 +935,17 @@ describe('the title against a first heading (T39 pass 3, A554)', () => {
   // Read from the stylesheets themselves: happy-dom lays nothing out. The note's text is 1rem.
   const css = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
   /** The app's stylesheet as the page gets it: `styles.css` lists its files in cascade order. */
-  const APP = '../../../../packages/ui/src/app/';
+  const WEB = '../../../web/src/';
+  const UI_APP = '../../../../packages/ui/src/app/';
   const EDITOR = '../../../../packages/editor/src/styles/';
   const webCss = () =>
     [
-      ...[...css(`${APP}styles.css`).matchAll(/^@import '\.\/([^']+)';/gm)].map((match) =>
-        css(`${APP}${match[1]!}`),
-      ),
+      ...[...css(`${WEB}styles.css`).matchAll(/^@import '([^']+)';/gm)].map((match) => {
+        const spec = match[1]!;
+        return spec.startsWith('@penmoss/ui/app/')
+          ? css(`${UI_APP}${spec.slice('@penmoss/ui/app/'.length)}`)
+          : css(`${WEB}${spec.replace(/^\.\//, '')}`);
+      }),
       ...[...css(`${EDITOR}index.css`).matchAll(/^@import '\.\/([^']+)';/gm)].map((match) =>
         css(`${EDITOR}${match[1]!}`),
       ),

@@ -6,6 +6,8 @@
  */
 import Mark from './Mark.astro';
 import siteCss from '../styles/site.css?raw';
+import siteHomeCss from '../styles/site-home.css?raw';
+import sitePagesCss from '../styles/site-pages.css?raw';
 import tokensCss from '../styles/tokens.css?raw';
 import { REPOSITORY } from '../site';
 
@@ -51,7 +53,7 @@ const year = 2026;
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={socialImage} />
-    <style is:inline set:html={tokensCss + siteCss}></style>
+    <style is:inline set:html={tokensCss + siteCss + siteHomeCss + sitePagesCss}></style>
   </head>
   <body>
     <a class="skip" href="#content">Skip to content</a>

@@ -29,6 +29,7 @@ import { pluginFiles } from './bundle';
 import type { ItemPanelControl } from '../host/ItemPanel';
 import { frameOpened } from './open-frames';
 import { useFrameHost } from './use-frame-host';
+import '../plugins.css';
 
 export function PluginFrame({
   plugin,

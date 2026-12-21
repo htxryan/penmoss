@@ -1,0 +1,307 @@
+/* The page: the canvas's padding at every width, and no "On this page" bar on narrow screens
+   (the canvas hides the column there) */
+:root {
+  --sl-mobile-toc-height: 0rem;
+}
+
+mobile-starlight-toc {
+  display: none;
+}
+
+.content-panel {
+  padding: 0 56px;
+}
+
+.content-panel:first-child {
+  padding-top: 44px;
+}
+
+.content-panel + .content-panel {
+  border-top: 0;
+  padding-top: 14px;
+  padding-bottom: 64px;
+}
+
+.content-panel .sl-container {
+  max-width: none;
+  margin-inline: 0;
+}
+
+.main-pane {
+  max-width: 900px;
+}
+
+@media (max-width: 359px) {
+  .content-panel {
+    padding-inline: 24px;
+  }
+}
+
+h1#_top {
+  margin: 0;
+  font-size: 40px;
+  line-height: normal;
+  letter-spacing: -0.03em;
+  font-weight: 750;
+  color: var(--pm-ink);
+}
+
+.sl-markdown-content {
+  color: var(--pm-nav);
+}
+
+.sl-markdown-content .lede,
+.sl-markdown-content .lede p {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--pm-body);
+}
+
+.sl-markdown-content :is(h2, h3, h4, h5, h6):not(:where(.not-content *)) {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--pm-ink);
+}
+
+.sl-markdown-content :is(h2, .sl-heading-wrapper.level-h2):not(:where(.not-content *)) {
+  margin: 40px 0 12px;
+}
+
+.sl-markdown-content .sl-heading-wrapper > h2 {
+  margin: 0;
+}
+
+.sl-markdown-content :is(h2, .sl-heading-wrapper.level-h2) + :not(.pm-start-cards) {
+  margin-top: 0;
+}
+
+.sl-markdown-content code:not(:where(.not-content *)) {
+  font-size: 14px;
+  background: var(--pm-hover);
+  padding: 1px 5px;
+  margin: 0;
+  border-radius: 4px;
+}
+
+.sl-markdown-content :is(h1, h2, h3, h4, h5, h6) code {
+  font-size: inherit;
+}
+
+/* "Start here" on the docs home */
+.sl-markdown-content .pm-start-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.sl-markdown-content .pm-start-cards + :is(h2, .sl-heading-wrapper.level-h2) {
+  margin-top: 44px;
+}
+
+.pm-start-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 22px;
+  background: var(--pm-surface);
+  border: 1px solid var(--pm-border-card);
+  border-radius: 14px;
+  text-decoration: none;
+  color: var(--pm-ink);
+  line-height: normal;
+}
+
+.pm-start-card:hover {
+  color: var(--pm-ink);
+  border-color: var(--pm-border-green);
+}
+
+.pm-start-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pm-start-head b {
+  font-size: 17px;
+}
+
+.pm-start-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--pm-accent-low);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pm-start-desc {
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--pm-body);
+}
+
+/* Every feature on the docs home (FeaturesList.astro): its capabilities in columns */
+.pm-every {
+  columns: 3 200px;
+  column-gap: 32px;
+}
+
+.pm-every-group {
+  break-inside: avoid;
+  margin-bottom: 20px;
+}
+
+.sl-markdown-content .pm-every-group h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pm-muted);
+}
+
+.sl-markdown-content .pm-every-group ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sl-markdown-content .pm-every-group li {
+  margin: 0;
+  padding: 3px 0;
+}
+
+.sl-markdown-content .pm-every-group li ul {
+  padding: 2px 0 0 16px;
+}
+
+.sl-markdown-content .pm-every-group li li {
+  padding: 2px 0;
+}
+
+/* The foot of the page */
+.pm-doc-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 48px;
+  padding-top: 20px;
+  border-top: 1px solid var(--pm-rule);
+  font-size: 14.5px;
+  line-height: normal;
+}
+
+.pm-doc-footer a {
+  text-decoration: none;
+  color: var(--pm-accent);
+}
+
+.pm-doc-footer a:hover {
+  color: var(--pm-accent-deep);
+}
+
+.pm-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pm-pages {
+  display: flex;
+  gap: 24px;
+  margin-inline-start: auto;
+}
+
+.pm-pages .pm-next {
+  text-align: right;
+}
+
+.pm-pages span {
+  display: block;
+  font-size: 12.5px;
+  color: var(--pm-faint);
+}
+
+/* Release Notes, Privacy and Send Feedback, under the foot (A1351) */
+.pm-doc-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 20px;
+  font-size: 13.5px;
+  line-height: normal;
+}
+
+.pm-doc-links a {
+  text-decoration: none;
+  color: var(--pm-muted);
+}
+
+.pm-doc-links a:hover,
+.pm-doc-links a[aria-current='page'] {
+  color: var(--pm-accent);
+}
+
+/* On this page */
+@media (min-width: 72rem) {
+  .right-sidebar-container {
+    width: 220px;
+    flex: 0 0 220px;
+    margin-inline-start: 0;
+  }
+
+  .right-sidebar {
+    position: sticky;
+    top: var(--sl-nav-height);
+    width: 220px;
+    height: auto;
+    max-height: calc(100vh - var(--sl-nav-height));
+    padding-top: 0;
+    border-inline-start: 0;
+  }
+
+  [data-has-sidebar][data-has-toc] .main-pane {
+    width: auto;
+    flex: 0 1 900px;
+    min-width: 0;
+  }
+}
+
+.right-sidebar-panel {
+  padding: 44px 24px;
+}
+
+.right-sidebar-panel .sl-container {
+  width: auto;
+  max-width: none;
+}
+
+.right-sidebar-panel h2 {
+  margin: 0 0 10px;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: normal;
+  color: var(--pm-ink);
+}
+
+.right-sidebar-panel starlight-toc a {
+  --pad-inline: 0;
+
+  padding-block: 3px;
+  font-size: 13.5px;
+  line-height: normal;
+  color: var(--pm-body);
+}
+
+.right-sidebar-panel starlight-toc a:hover {
+  color: var(--pm-accent);
+}
+
+.right-sidebar-panel starlight-toc a[aria-current='true'] {
+  color: var(--pm-accent);
+  font-weight: 600;
+}

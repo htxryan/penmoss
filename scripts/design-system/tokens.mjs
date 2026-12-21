@@ -8,6 +8,7 @@ import {
   NOTEBOOK_BADGE_COLOURS,
   NOTEBOOK_BADGE_INK,
   PENMOSS,
+  SITE_BROCHURE_STYLES,
   SITE_CSS,
   SOURCES,
   VARIANTS,
@@ -300,9 +301,9 @@ function sectionNotes(css) {
 /** @param {string} cssName */
 export const siteName = (cssName) => cssName.replace(/^--pm-/, 'site-').replace(/^--/, 'site-');
 
-/** The site's corner radii: each literal radius in site.css, with the selectors that use it. */
+/** The site's corner radii: each literal radius in site.css (and its splits), with selectors. */
 function siteRadii() {
-  const css = stripComments(read(SITE_CSS));
+  const css = stripComments(SITE_BROCHURE_STYLES.map(read).join('\n'));
   /** @type {Map<string, string[]>} */
   const uses = new Map();
   for (const rule of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
@@ -390,7 +391,7 @@ export function buildTokens() {
   const derived = appDerived();
   const type = appType();
   const site = siteTokens();
-  const siteCss = stripComments(read(SITE_CSS));
+  const siteCss = stripComments(SITE_BROCHURE_STYLES.map(read).join('\n'));
   const siteBody = /body\s*\{[^}]*font-family:\s*([^;]+);/.exec(siteCss)?.[1];
   const siteMono = /font-family:\s*(ui-monospace[^;]+);/.exec(siteCss)?.[1];
   if (!siteBody || !siteMono) throw new Error(`${SITE_CSS}: no font families`);

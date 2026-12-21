@@ -249,7 +249,7 @@ describe('Settings → Note (PEN-146)', () => {
     }
     // The grid's cells never wrap the switch under the name (PEN-148), in either column.
     // Run from the package, as `pnpm --filter` does.
-    const css = readFileSync(resolve(process.cwd(), 'src/theme/look-settings.css'), 'utf8');
+    const css = readFileSync(resolve(process.cwd(), 'src/settings/kit/settings-rows.css'), 'utf8');
     expect(css).toMatch(/\.settings-group-two > \.settings-row \{\s*flex-wrap: nowrap;/);
   });
 

@@ -57,10 +57,8 @@
   outline-offset: 1px;
 }
 
-.colour-problem {
+.colour-popover .pm-problem {
   max-width: 16rem;
-  color: var(--pm-danger);
-  font-size: var(--pm-text-help);
 }
 
 .colour-popover {

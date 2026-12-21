@@ -74,7 +74,7 @@ test('type.css, where the values are written, and the site are left alone', asyn
   );
   assert.deepEqual(await lint('h1 { font-size: 2rem; }', 'site/src/styles/site.css'), []);
   assert.equal(
-    (await lint('h1 { font-size: 2rem; }', 'packages/ui/src/app/pages/settings.css')).length,
+    (await lint('h1 { font-size: 2rem; }', 'apps/web/src/settings/settings.css')).length,
     1,
   );
   assert.equal((await lint('h1 { font-size: 2rem; }', 'apps/android/editor/src/x.css')).length, 1);

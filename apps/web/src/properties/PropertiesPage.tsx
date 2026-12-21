@@ -518,11 +518,11 @@ function RenameField({
         <Icon name="close" size={14} />
       </button>
       {problem ? (
-        <span className="kb-error props-problem" role="alert">
+        <span className="pm-problem" role="alert">
           {problem}
         </span>
       ) : merges ? (
-        <span className="props-problem t-help" data-testid="property-rename-merges">
+        <span className="props-note t-help" data-testid="property-rename-merges">
           {`${clean} exists already: renaming merges the two.`}
         </span>
       ) : null}

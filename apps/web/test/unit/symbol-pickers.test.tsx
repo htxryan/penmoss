@@ -219,7 +219,7 @@ describe('the colour picker (item 10)', () => {
       });
     type('#12');
     key(hex, 'Enter');
-    expect($('.colour-problem').textContent).toBe('Use #RGB, #RRGGBB or #RRGGBBAA.');
+    expect($('.pm-problem').textContent).toBe('Use #RGB, #RRGGBB or #RRGGBBAA.');
     expect(onChange).not.toHaveBeenCalled();
     type('#F80');
     key(hex, 'Enter');

@@ -117,7 +117,7 @@ export function ImportObsidianDialog({
           in, in a new folder named after it.
         </p>
         {step.problem ? (
-          <p className="import-problem" role="alert">
+          <p className="pm-problem" role="alert">
             {step.problem}
           </p>
         ) : null}
@@ -197,7 +197,7 @@ export function ImportObsidianDialog({
           as they are.
         </p>
         {step.problem ? (
-          <p className="import-problem" role="alert">
+          <p className="pm-problem" role="alert">
             {step.problem}
           </p>
         ) : null}

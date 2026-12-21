@@ -1,0 +1,431 @@
+/* The timeline: a column header row, then each stretch under its pinned heading. */
+.timeline {
+  border-top: 1px solid var(--border);
+}
+
+/* Event wide enough that an id wraps only at a '.' or ':' (its <wbr>s), never mid-word. */
+.ev {
+  display: grid;
+  grid-template-columns: 76px 64px 96px minmax(220px, 1.3fr) minmax(0, 1.5fr);
+  gap: 12px;
+  align-items: start;
+  padding: 7px 16px;
+  border-bottom: 1px solid var(--grid);
+  font-size: var(--text-sm);
+  /* The pinned stretch heading's measured height (timeline.ts): a row under it is out of view. */
+  scroll-margin-top: var(--head-height, 0);
+}
+
+/* Since Start and Gap, right-aligned so their figures line up. */
+.ev-time {
+  text-align: right;
+}
+
+.ev-cols {
+  white-space: nowrap;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  color: var(--ink-2);
+  font-weight: var(--weight-medium);
+}
+
+.ev-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li.ev {
+  position: relative;
+  cursor: default;
+}
+
+/* A row picked with the mouse shows no focus ring; the keyboard's focus does. */
+.timeline[data-pointer] li.ev:focus-visible {
+  outline: none;
+}
+
+li.ev:hover,
+li.ev[aria-current='true'] {
+  background: var(--hover);
+}
+
+/* The current event: the hover ground and an accent bar at its left. */
+li.ev[aria-current='true']::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  background: var(--s1);
+  content: '';
+}
+
+.ev-since,
+.ev-gap {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.ev-kind {
+  color: var(--ink-2);
+}
+
+.ev-name {
+  min-width: 0;
+  font-weight: var(--weight-medium);
+  overflow-wrap: break-word;
+}
+
+.ev-name .cell-id {
+  overflow-wrap: normal;
+}
+
+.ev-name .cell-id {
+  font-weight: var(--weight-regular);
+}
+
+/* The title, its id and the summary on one baseline, wrapping only when they don't fit. */
+.stretch-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--band);
+}
+
+.stretch-title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+}
+
+.stretch-title .cell-id {
+  display: inline;
+  margin-left: 4px;
+  font-weight: var(--weight-regular);
+}
+
+.stretch-summary {
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+
+/* An event's props: a label, muted, and its value. */
+.prop-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.prop-chip {
+  max-width: 100%;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.prop-label {
+  color: var(--ink-2);
+}
+
+.prop-value {
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+  /* A note's shape (PEN-177) is a long list of tokens: it wraps inside its chip, between tokens. */
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* This Install's Sessions: a list that scrolls in its card. */
+.cut {
+  margin: 0 16px 6px;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+
+.ss {
+  position: relative;
+  max-height: 560px;
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border);
+  list-style: none;
+}
+
+.side .chart-body {
+  padding: 0;
+}
+
+/* Each entry on two lines: its start, its client at the right; then its length and events. */
+.ss-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 8px;
+  padding: 6px 16px;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+.ss-item:hover,
+.ss-item[aria-current='page'] {
+  background: var(--hover);
+}
+
+.ss-item[aria-current='page'] {
+  font-weight: var(--weight-bold);
+}
+
+.ss-item[aria-current='page']::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  background: var(--s1);
+  content: '';
+}
+
+.ss-when {
+  font-variant-numeric: tabular-nums;
+}
+
+.ss-meta {
+  grid-column: 1 / -1;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
+}
+
+@media (max-width: 600px) {
+  .session-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ev-cols {
+    display: none;
+  }
+
+  /* Each event on three lines: since start, gap and kind; its name; its chips. */
+  li.ev {
+    grid-template-columns: auto auto 1fr;
+    gap: 2px 10px;
+  }
+
+  li.ev .ev-name,
+  li.ev .prop-chips {
+    grid-column: 1 / -1;
+  }
+
+  .ev-time {
+    text-align: left;
+  }
+}
+
+/* Playback (PEN-178): the session drawn as the app looked, the card and the timeline in one box,
+   so the card can stick over the timeline while it plays. */
+.session-play {
+  display: flex;
+  flex-direction: column;
+  grid-column: 1 / -1;
+  gap: 16px;
+  min-width: 0;
+}
+
+.card.pb-pinned {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+/* While it is pinned, a stretch heading pins just under it, and a played row comes into view
+   below both. */
+.session-play[data-playing] .stretch-head {
+  top: var(--pb-height, 0);
+}
+
+.session-play[data-playing] .ev {
+  scroll-margin-top: calc(var(--pb-height, 0px) + var(--head-height, 0px));
+}
+
+.pb-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px 20px;
+  padding: 8px 16px 16px;
+}
+
+/* The notices across the card, over the stage and the list. */
+.pb-notices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 16px 0;
+}
+
+.pb-notice {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--band);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+/* The stage is the scaled frame's width (player.ts sets it), so the list sits beside it. */
+.pb-stage {
+  position: relative;
+  flex: 0 0 auto;
+  max-width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--axis);
+  border-radius: 6px;
+  background: var(--page);
+}
+
+.pb-scaler {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+.pb-frame {
+  display: block;
+  border: 0;
+  pointer-events: none;
+}
+
+.pb-skip {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--page);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.pb-skip[hidden] {
+  display: none;
+}
+
+/* As Recorded: the frame in words, beside it, under it on a narrow window. */
+.pb-list {
+  display: grid;
+  flex: 1 1 240px;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.pb-list dt {
+  color: var(--ink-2);
+}
+
+.pb-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.pb-sub {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+/* The controls fill the card's foot: Play, the three speeds, the scrubber, the time. */
+.tools .pb-play {
+  min-width: 6.5em;
+}
+
+.tools .pb-speed {
+  width: 3.25em;
+  padding-inline: 0;
+}
+
+.pb-scrub {
+  display: flex;
+  flex: 1 1 200px;
+  align-items: center;
+  min-width: 0;
+  padding: 0 14px;
+  border-right: 1px solid var(--border);
+}
+
+.pb-scrubber {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--s1);
+}
+
+.pb-time {
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .card.pb-pinned {
+    position: static;
+  }
+
+  .pb-list {
+    flex-basis: 100%;
+  }
+
+  .tools:has(.pb-scrub) {
+    flex-wrap: wrap;
+  }
+
+  /* The scrubber on its own row, under the buttons and the time. */
+  .pb-scrub {
+    flex-basis: 100%;
+    order: 1;
+    padding: 10px 14px;
+    border-top: 1px solid var(--border);
+    border-right: 0;
+  }
+
+  .tools .pb-time {
+    margin-left: auto;
+  }
+}

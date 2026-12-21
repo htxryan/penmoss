@@ -8,10 +8,8 @@
   margin: 0.75rem 0;
 }
 
-.import-problem {
+.import-dialog .pm-problem {
   margin: 0.5rem 0;
-  color: var(--pm-danger);
-  font-size: var(--pm-text-help);
 }
 
 .import-left-out {

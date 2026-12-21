@@ -196,7 +196,7 @@
  * text, release notes, a notebook's facts, error messages, and anything
  * marked `.selectable`. `:where`, so a control's own cursor still wins.
  */
-body {
+html body {
   cursor: default;
   user-select: none;
 }

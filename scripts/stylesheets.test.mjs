@@ -52,25 +52,8 @@ const CODE_EXTS = new Set([
   '.mdx',
 ]);
 
-/** Max line budget per source stylesheet (T14 / PEN-416). */
+/** Max line budget per source stylesheet (T14 / PEN-416, A1994). */
 const MAX_STYLESHEET_LINES = 600;
-
-/**
- * Ratcheted allowlist for pre-existing stylesheets > 600 lines (PR 1 of T14).
- * PR 3 of T14 splits every file here and removes this list.
- */
-const OVER_LIMIT_ALLOWLIST = new Map([
-  ['apps/web/src/sources/sources.css', 1694],
-  ['site/src/styles/site.css', 1465],
-  ['apps/web/src/bases/base.css', 1263],
-  ['apps/telemetry-dashboard/src/client/styles.css', 1239],
-  ['packages/ui/src/app/history/history.css', 880],
-  ['packages/ui/src/app/tabs/tabs.css', 878],
-  ['apps/web/src/theme/look-settings.css', 874],
-  ['packages/ui/src/app/workspace/tree.css', 723],
-  ['packages/ui/src/app/pages/settings.css', 632],
-  ['site/src/styles/docs.css', 604],
-]);
 
 /**
  * Third-party / editor-runtime class prefixes injected outside repo source files.
@@ -258,33 +241,6 @@ function classesInSelector(selector) {
   return found;
 }
 
-/**
- * Ratcheted allowlist for pre-existing cross-package duplicate selectors (PR 1 of T14).
- * PR 2 and PR 3 of T14 eliminate these and empty this set.
- */
-const DUPLICATE_SELECTOR_ALLOWLIST = new Set([
-  '.sb-section-toggle',
-  '.settings-sidebar-preview > .sidebar',
-  '.settings-tabs',
-  '.sidebar',
-]);
-
-/**
- * Ratcheted allowlist for pre-existing unused stylesheet classes (PR 1 of T14).
- * PR 3 of T14 deletes dead rules and empties this set.
- */
-const UNUSED_CLASS_ALLOWLIST = new Set([
-  'font-field',
-  'font-fields',
-  'font-sample',
-  'fr-another',
-  'fr-choice-text',
-  'fr-or',
-  'note-strip',
-  'nset-title',
-  'settings-count',
-]);
-
 describe('stylesheets invariants (PEN-416 / T14)', () => {
   const allCssFiles = CSS_SCAN_ROOTS.flatMap((dir) =>
     walkFiles(join(REPO_ROOT, dir), new Set(['.css'])),
@@ -296,19 +252,18 @@ describe('stylesheets invariants (PEN-416 / T14)', () => {
     }))
     .filter(({ rel }) => !rel.includes('/test/') && !rel.includes('/fixtures/'));
 
-  it('keeps every source stylesheet at or under 600 lines (with ratcheted pre-T14 baseline)', () => {
+  it('keeps every source stylesheet at or under 600 lines', () => {
     const violations = [];
     for (const { rel, text } of allCssFiles) {
       const lines = text.trimEnd().split('\n').length;
-      const limit = OVER_LIMIT_ALLOWLIST.get(rel) ?? MAX_STYLESHEET_LINES;
-      if (lines > limit) {
-        violations.push(`${rel}: ${lines} lines (limit ${limit})`);
+      if (lines > MAX_STYLESHEET_LINES) {
+        violations.push(`${rel}: ${lines} lines (limit ${MAX_STYLESHEET_LINES})`);
       }
     }
     assert.deepEqual(violations, []);
   });
 
-  it('defines no selector in two app packages (with ratcheted pre-T14 baseline)', () => {
+  it('defines no selector in two app packages', () => {
     const appCss = allCssFiles.filter(({ rel }) =>
       APP_SURFACE_ROOTS.some((root) => rel.startsWith(`${root}/`) || rel === root),
     );
@@ -327,14 +282,14 @@ describe('stylesheets invariants (PEN-416 / T14)', () => {
     }
     const duplicates = [];
     for (const [sel, pkgs] of owners) {
-      if (pkgs.size > 1 && !DUPLICATE_SELECTOR_ALLOWLIST.has(sel)) {
+      if (pkgs.size > 1) {
         duplicates.push(`${sel} -> ${[...pkgs].sort().join(', ')}`);
       }
     }
     assert.deepEqual(duplicates.sort(), []);
   });
 
-  it('references every stylesheet class in source code (with ratcheted pre-T14 baseline)', () => {
+  it('references every stylesheet class in source code', () => {
     const codeFiles = CODE_SCAN_ROOTS.flatMap((dir) => walkFiles(join(REPO_ROOT, dir), CODE_EXTS));
     const corpus = codeFiles.map((f) => readFileSync(f, 'utf8')).join('\n');
     const tokens = new Set(corpus.match(/[A-Za-z_][A-Za-z0-9_-]*/g) ?? []);
@@ -359,7 +314,6 @@ describe('stylesheets invariants (PEN-416 / T14)', () => {
 
     const unused = [];
     for (const [cls, rel] of defined) {
-      if (UNUSED_CLASS_ALLOWLIST.has(cls)) continue;
       if ([...dynamicPrefixes].some((prefix) => cls.startsWith(prefix))) continue;
       if (!tokens.has(cls)) {
         unused.push(`${cls} (${rel})`);

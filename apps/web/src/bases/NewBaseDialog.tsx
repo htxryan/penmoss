@@ -37,7 +37,6 @@ import { ancestors, folderTreeShape } from '../first-run';
 import { useWorkspace, useWorkspaceState } from '../workspace';
 import { FolderStep } from './NewBaseFolderStep';
 import { useBaseFiles } from './query';
-import '../sources/sources.css';
 import './new-base.css';
 
 const STEPS = ['Notes', 'Properties', 'Layout', 'Name'] as const;

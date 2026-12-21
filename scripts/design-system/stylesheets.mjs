@@ -21,17 +21,11 @@ import { familyTokens, siteName } from './tokens.mjs';
 export function appStylesheets() {
   /** @type {string[]} */
   const out = [];
-  /** @param {string} path */
-  const add = (path) => {
-    if (path.endsWith('theme/defaults.css')) return; // The Penmoss theme's colours: tokens.json.
-    if (path.endsWith('/styles.css') || path.endsWith('/styles/index.css')) {
-      for (const i of read(path).matchAll(/^@import '\.\/([\w/.-]+\.css)';/gm))
-        add(join(dirname(path), String(i[1])));
-    } else if (!out.includes(path)) out.push(path);
-  };
   // A stylesheet a module imports: by its path, from `@penmoss/ui/app/`, or `@penmoss/editor/styles.css`.
   const imported =
     /^import '((?:\.\.?|@penmoss\/ui\/app)\/[\w/.-]+\.css|@penmoss\/editor\/styles\.css)';/gm;
+  const cssImported =
+    /^@import '((?:\.\.?|@penmoss\/ui\/app)\/[\w/.-]+\.css|@penmoss\/editor\/styles\.css)';/gm;
   /** @param {string} file @param {string} spec */
   const resolve = (file, spec) =>
     spec === '@penmoss/editor/styles.css'
@@ -39,6 +33,15 @@ export function appStylesheets() {
       : spec.startsWith('@penmoss/ui/app/')
         ? join('packages/ui/src/app', spec.slice('@penmoss/ui/app/'.length))
         : join(dirname(file), spec);
+  /** @param {string} path */
+  const add = (path) => {
+    if (path.endsWith('theme/defaults.css')) return; // The Penmoss theme's colours: tokens.json.
+    const text = read(path);
+    const imports = [...text.matchAll(cssImported)];
+    for (const i of imports) add(resolve(path, String(i[1])));
+    const own = stripComments(text).replace(cssImported, '').trim();
+    if ((imports.length === 0 || own.length > 0) && !out.includes(path)) out.push(path);
+  };
   for (const m of read(SOURCES.appEntry).matchAll(imported)) {
     add(resolve(SOURCES.appEntry, String(m[1])));
   }

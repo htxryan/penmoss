@@ -9,6 +9,7 @@ import { Icon, type IconName } from '@penmoss/ui/icons';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { copy } from '../privacy';
 import { folderWords } from './first-run-flow';
+import './first-run.css';
 
 export function Frame({
   name,

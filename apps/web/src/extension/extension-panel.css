@@ -193,7 +193,6 @@
 /* Keep the side panel editor compact and focused without redundant desktop or phone chrome. */
 .ext-panel-body .note-top,
 .ext-panel-body .app-bar,
-.ext-panel-body .note-strip,
 .ext-panel-body .phone-format {
   display: none;
 }
@@ -521,7 +520,6 @@
 
 .ext-newtab-main .note-top,
 .ext-newtab-main .app-bar,
-.ext-newtab-main .note-strip,
 .ext-newtab-main .phone-format {
   display: none;
 }

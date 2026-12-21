@@ -457,7 +457,7 @@ export default defineConfig(
             ...NO_PACKAGE_INTERNALS,
             ...NO_APP_TO_APP,
             {
-              group: ['../*/*', '!../*/*.css', '!../settings/kit', '!../sources/settings'],
+              group: ['../*/*', '!../settings/kit', '!../sources/settings'],
               message:
                 'Import another web feature folder through its index.ts barrel (or settings/kit, sources/settings) (A1971).',
             },
@@ -477,7 +477,7 @@ export default defineConfig(
             ...NO_PACKAGE_INTERNALS,
             ...NO_APP_TO_APP,
             {
-              group: ['../*/*', '!../*/*.css', '!../sources/settings', './kit/*'],
+              group: ['../*/*', '!../sources/settings', './kit/*'],
               message:
                 'Import another web feature folder or settings/kit through its index.ts barrel (A1971).',
             },
@@ -497,7 +497,7 @@ export default defineConfig(
             ...NO_PACKAGE_INTERNALS,
             ...NO_APP_TO_APP,
             {
-              group: ['../*/*', '!../*/*.css', '!../settings/kit', './settings/*'],
+              group: ['../*/*', '!../settings/kit', './settings/*'],
               message:
                 'Import another web feature folder or sources/settings through its index.ts barrel (A1971).',
             },
@@ -517,12 +517,7 @@ export default defineConfig(
             ...NO_PACKAGE_INTERNALS,
             ...NO_APP_TO_APP,
             {
-              group: [
-                '../../*/*',
-                '!../../*/*.css',
-                '!../../settings/kit',
-                '!../../sources/settings',
-              ],
+              group: ['../../*/*', '!../../settings/kit', '!../../sources/settings'],
               message:
                 'Import another web feature folder through its index.ts barrel (or settings/kit, sources/settings) (A1971).',
             },

@@ -8,7 +8,6 @@ import { useEffect, useState } from 'react';
 import { PluginFrame, usePluginRegistry } from '../../plugins';
 import { type GitSource, SourceScope } from '../../sources';
 import type { OpenNote } from '../open-note';
-import '../../plugins/plugins.css';
 
 /** Opens the item's document while the preview shows; null until it is ready. */
 function useOpenItem(source: GitSource, id: string): OpenNote | null {

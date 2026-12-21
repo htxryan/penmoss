@@ -101,7 +101,7 @@ describe('Settings → Appearance → Text', () => {
     act(() => {
       field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     });
-    expect($('.font-problem').textContent).toBe(
+    expect($('.pm-problem').textContent).toBe(
       'Font name may hold only letters, digits, spaces, . _ and -.',
     );
     expect(writes).toEqual([]);
