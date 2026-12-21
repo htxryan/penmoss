@@ -84,19 +84,19 @@ Text takes its size, weight and line height from the role it plays, never from a
   Material's scale, with `item`, `field`, `code`, `glyph` and `display` beside them;
   `TextRolesTest` refuses a `fontSize = N.sp` and any `MaterialTheme.typography` outside
   `TextRoles.kt`.
-- On Android, `task lint` (`task lint:kotlin`, detekt with `apps/android/detekt.yml`) refuses an
-  unused import and an unused private function, property or class, and checks nothing else.
+- On Android, `task lint` (`task lint:kotlin`, detekt with `apps/android/detekt.yml`) enforces unused code, square/dialog wrappers, size limits and generic/swallowed exceptions against a shrinking baseline, and `task lint:conventions` checks Android Kotlin source conventions (analytics tracking, dialog Title Case, `TextRoles`, wrappers, no Yjs in Kotlin, no suspending `runCatching`, no composable `graph.api` calls; PEN-412).
 
 ## Testing
 
-| Level             | What                                                                | Where                                                  |
-| ----------------- | ------------------------------------------------------------------- | ------------------------------------------------------ |
-| Unit and property | Codec round-trips, merge cases, the engine, sorting, periodic notes | `packages/*/test`, `apps/*/test` (Vitest, fast-check)  |
-| End to end        | User flows on git notebooks, offline and online, clipboard, axe     | `apps/web/test/e2e` (Playwright)                       |
-| Browser app       | The relay's /app signed in, every screen audited, phone and laptop  | `apps/relay/test/e2e` (Playwright, `task relay:e2e`)   |
-| Mac app           | Launch, edit, capture, menus, git notebooks, local agents           | `apps/desktop/test` (Playwright for Electron, in a VM) |
-| Android           | The sync engine, the bridge, Room and Compose UI                    | `apps/android` (JVM and Robolectric)                   |
-| Manual            | The running app on the Mac and the Pixel                            | Evidence in the issue or pull request                  |
+| Level                | What                                                                                           | Where                                                                                     |
+| -------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Unit and property    | Codec round-trips, merge cases, the engine, sorting, periodic notes                            | `packages/*/test`, `apps/*/test` (Vitest, fast-check)                                     |
+| End to end           | User flows on git notebooks, offline and online, clipboard, axe                                | `apps/web/test/e2e` (Playwright)                                                          |
+| Browser app          | The relay's /app signed in, every screen audited, phone and laptop                             | `apps/relay/test/e2e` (Playwright, `task relay:e2e`)                                      |
+| Mac app              | Launch, edit, capture, menus, git notebooks, local agents                                      | `apps/desktop/test` (Playwright for Electron, in a VM)                                    |
+| Android              | The sync engine, the bridge, shared rules, Room and Compose UI                                 | `apps/android` (JVM and Robolectric)                                                      |
+| Android instrumented | Typing, drawings, search, sync off main, launch and round-trip budgets on API 37 (Pixel: jank) | `apps/android/app/src/androidTest` (headless emulator in CI, `task proof:android`, Pixel) |
+| Manual               | The running app on the Mac and the Pixel                                                       | Evidence in the issue or pull request                                                     |
 
 In `apps/web/test/e2e`, a spec is named for the feature it checks, and a ticket goes in a comment
 above its tests, never in a file name (A1527). The helpers most specs need are in `support/`:
