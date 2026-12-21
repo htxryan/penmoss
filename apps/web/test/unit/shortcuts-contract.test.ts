@@ -166,7 +166,7 @@ function shortcutsContract() {
 
 const KOTLIN = resolve(
   import.meta.dirname,
-  '../../../android/engine-bridge/src/main/kotlin/app/penmoss/engine/keys/ShortcutsCore.kt',
+  '../../../android/shared-rules/src/main/kotlin/app/penmoss/engine/keys/ShortcutsCore.kt',
 );
 const INDENT = '    ';
 

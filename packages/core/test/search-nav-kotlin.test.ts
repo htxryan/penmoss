@@ -18,7 +18,7 @@ import { looksLikeOperators, OPERATOR_SHAPE } from '../src/search/operators';
 
 const FILE = resolve(
   import.meta.dirname,
-  '../../../apps/android/engine-bridge/src/main/kotlin/app/penmoss/engine/search/SearchNavCore.kt',
+  '../../../apps/android/shared-rules/src/main/kotlin/app/penmoss/engine/search/SearchNavCore.kt',
 );
 const INDENT = '    ';
 /** A number as a Kotlin Double literal. */

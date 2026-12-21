@@ -1,7 +1,7 @@
 package app.penmoss.ui.plugins
 
 import app.penmoss.engine.bridge.CommentAuthor
-import app.penmoss.engine.bridge.CommentTarget
+import app.penmoss.engine.api.CommentTarget
 import app.penmoss.engine.bridge.CommentThread
 import app.penmoss.engine.bridge.ThreadStatus
 import org.junit.Assert.assertEquals

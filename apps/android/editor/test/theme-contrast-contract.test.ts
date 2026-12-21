@@ -95,7 +95,7 @@ function contrastContract() {
 
 const KOTLIN = resolve(
   import.meta.dirname,
-  '../../engine-bridge/src/main/kotlin/app/penmoss/engine/settings/ContrastCore.kt',
+  '../../shared-rules/src/main/kotlin/app/penmoss/engine/settings/ContrastCore.kt',
 );
 const INDENT = '    ';
 

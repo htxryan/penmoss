@@ -46,7 +46,7 @@ import { LUCIDE_PREFIX } from '../../src/icons/lucide';
 const FILE = fileURLToPath(new URL('../../../android/contract/badge-v1.json', import.meta.url));
 const KOTLIN = fileURLToPath(
   new URL(
-    '../../../android/engine-bridge/src/main/kotlin/app/penmoss/engine/settings/BadgeCore.kt',
+    '../../../android/shared-rules/src/main/kotlin/app/penmoss/engine/settings/BadgeCore.kt',
     import.meta.url,
   ),
 );

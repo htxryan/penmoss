@@ -29,7 +29,7 @@ const FILE = fileURLToPath(
 );
 const KOTLIN = fileURLToPath(
   new URL(
-    '../../../apps/android/engine-bridge/src/main/kotlin/app/penmoss/engine/bridge/PropertiesCore.kt',
+    '../../../apps/android/shared-rules/src/main/kotlin/app/penmoss/engine/bridge/PropertiesCore.kt',
     import.meta.url,
   ),
 );

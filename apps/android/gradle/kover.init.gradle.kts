@@ -9,7 +9,7 @@ initscript {
 }
 
 allprojects {
-    if (name == "engine-bridge" || name == "engine-git") {
+    if (name in setOf("notebook-api", "bridge", "shared-rules", "engine-git")) {
         apply<kotlinx.kover.gradle.plugin.KoverGradlePlugin>()
     }
 }

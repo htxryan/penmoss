@@ -3,7 +3,7 @@
  * (A1736, PEN-222): the longest tag either side sends (A361), the depths a local graph offers
  * (LK8), and the bridge's enums (the formatting bar's commands, period kinds, content states and
  * copy failures), which the app's `BridgeProtocol` reads and writes by the page's names.
- * `apps/android/engine-bridge/…/EditorPageCore.kt` is written from `src/protocol.ts` and
+ * `apps/android/bridge/…/EditorPageCore.kt` is written from `src/protocol.ts` and
  * `src/graph-protocol.ts`, so the page and the app cannot disagree.
  *
  * After changing either, write it again:
@@ -28,7 +28,7 @@ import {
 
 const KOTLIN = resolve(
   import.meta.dirname,
-  '../../engine-bridge/src/main/kotlin/app/penmoss/engine/bridge/EditorPageCore.kt',
+  '../../bridge/src/main/kotlin/app/penmoss/engine/bridge/EditorPageCore.kt',
 );
 
 const INDENT = '    ';
