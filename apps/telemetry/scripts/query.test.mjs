@@ -2,7 +2,7 @@
 // the rows printed as a table. Running them is the workerd tests' (test/queries.test.ts).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DAYS } from '../src/params.ts';
+import { DAYS } from '@penmoss/analytics/d1/params';
 import { inline, parseArgs, queryNames, querySql, table } from './query.mjs';
 
 test('every named query is listed, and each comes out with every ?N written in', () => {

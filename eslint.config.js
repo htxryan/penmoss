@@ -101,30 +101,6 @@ const NO_APP_TO_APP = [
   },
 ];
 
-/** The dashboard Worker shares D1 query modules with @penmoss/telemetry until PEN-411 (T9). */
-const NO_APP_TO_APP_EXCEPT_TELEMETRY = [
-  {
-    group: [
-      ...APP_PACKAGES.filter((p) => p !== '@penmoss/telemetry' && p !== '@penmoss/telemetry/*'),
-      ...RELATIVE_APPS,
-    ],
-    message:
-      'Apps must not import another app; move shared code into a package under packages/ (A1970).',
-  },
-];
-
-/** Eight dashboard files that still read apps/web/src/* or apps/android/contract/*; removed in PEN-411 (T9). */
-const T9_DASHBOARD_LEGACY_FILES = [
-  'apps/telemetry-dashboard/src/api.ts',
-  'apps/telemetry-dashboard/src/client/names.ts',
-  'apps/telemetry-dashboard/src/client/replay/draw/bars.ts',
-  'apps/telemetry-dashboard/src/client/replay/draw/note.ts',
-  'apps/telemetry-dashboard/src/client/replay/draw/screens.ts',
-  'apps/telemetry-dashboard/src/client/replay/draw/sidebar.ts',
-  'apps/telemetry-dashboard/src/client/replay/frame-data.ts',
-  'apps/telemetry-dashboard/test/client/frame.test.ts',
-];
-
 export default defineConfig(
   globalIgnores([
     // A shipped plug-in's build, copied into each app (A1850).
@@ -178,8 +154,9 @@ export default defineConfig(
       'apps/relay/test/e2e/global-setup.ts',
       'apps/telemetry/src/index.ts',
       'apps/telemetry-dashboard/src/index.ts',
-      // Stand-ins for modules with default exports: a Worker's wasm, Excalidraw's view's left-outs.
+      // Stand-ins for modules with default exports: a Worker's wasm, D1 SQL assets, Excalidraw's view's left-outs.
       'apps/relay/src/wasm.d.ts',
+      'packages/analytics/src/d1/sql.d.ts',
       'plugins/excalidraw/src/no-locale.ts',
       'plugins/excalidraw/src/no-mermaid.ts',
       // An agent tool's script: the runner calls its default export (PEN-296 T5).
@@ -277,7 +254,6 @@ export default defineConfig(
       'plugins/**/*.{ts,tsx,js,mjs,cjs}',
       'site/**/*.{ts,tsx,js,mjs,cjs}',
     ],
-    ignores: [...T9_DASHBOARD_LEGACY_FILES, 'apps/telemetry-dashboard/test/workers/api.test.ts'],
     rules: {
       'no-restricted-imports': ['error', { patterns: NO_PACKAGE_INTERNALS }],
     },
@@ -289,20 +265,8 @@ export default defineConfig(
       'apps/android/editor/src/**/*.{ts,tsx,js,mjs}',
       'site/src/**/*.{ts,tsx,js,mjs}',
     ],
-    ignores: ['apps/telemetry-dashboard/src/**'],
     rules: {
       'no-restricted-imports': ['error', { patterns: [...NO_PACKAGE_INTERNALS, ...NO_APP_TO_APP] }],
-    },
-  },
-  {
-    // The dashboard shares D1 query helpers with @penmoss/telemetry; its legacy web/contract imports move in PEN-411 (T9).
-    files: ['apps/telemetry-dashboard/src/**/*.{ts,tsx,js,mjs}'],
-    ignores: T9_DASHBOARD_LEGACY_FILES,
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        { patterns: [...NO_PACKAGE_INTERNALS, ...NO_APP_TO_APP_EXCEPT_TELEMETRY] },
-      ],
     },
   },
   {

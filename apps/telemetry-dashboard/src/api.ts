@@ -18,14 +18,14 @@ import {
   KINDS,
   isCatalogued,
 } from '@penmoss/analytics';
-import { dayOf } from '@penmoss/telemetry/day';
-import { DAYS, INSTALL_HEX, SESSION_HEX, isDays, type Days } from '@penmoss/telemetry/params';
-import { runQuery, type QueryName, type QueryParams } from '@penmoss/telemetry/queries';
-import shortcutsContract from '../../android/contract/shortcuts-v1.json';
+import { dayOf } from '@penmoss/analytics/d1/day';
+import { DAYS, INSTALL_HEX, SESSION_HEX, isDays, type Days } from '@penmoss/analytics/d1/params';
+import { runQuery, type QueryName, type QueryParams } from '@penmoss/analytics/d1/queries';
+import { COMMAND_SPECS, resolveCommandKeys } from '@penmoss/core/commands';
 
-/** Each command's default combinations, from the shortcut map every client shares. */
+/** Each command's default combinations, from the command registry every client shares. */
 const DEFAULT_KEYS: ReadonlyMap<string, readonly string[]> = new Map(
-  shortcutsContract.commands.map((command) => [command.id, command.keys]),
+  COMMAND_SPECS.map((command) => [command.id, resolveCommandKeys(command.keys, false)]),
 );
 
 /** First Run and Paths read events, not rollups: at most this many days. */

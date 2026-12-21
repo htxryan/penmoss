@@ -2,7 +2,7 @@
  * The dashboard's cards (PEN-137): a chart or a table with its legend, Table toggle and Download
  * CSV, tiles of figures, and the pivots that turn an answer's rows into series.
  */
-import { dayOf } from '@penmoss/telemetry/day';
+import { dayOf } from '@penmoss/analytics/d1/day';
 import { formatNumber, stackedColumns, type Series } from './charts';
 import { ACTOR_LABELS, fullNumber, type EventName } from './names';
 import { type Player } from './replay/player';

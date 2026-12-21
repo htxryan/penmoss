@@ -1,7 +1,7 @@
 // What the dashboard calls an event (PEN-137, review round 2): a display name in Title Case from
 // the shortcut contract or the app's own names, never the raw id alone, with the id kept beside it.
 import { describe, expect, it } from 'vitest';
-import shortcutsContract from '../../android/contract/shortcuts-v1.json';
+import { COMMAND_SPECS } from '@penmoss/core/commands';
 import { NAME_PROP_SPECS, PROP_SPECS, SCREEN_NAMES, SCROLL_NAMES } from '@penmoss/analytics';
 import {
   NAME_PROP_WORDS,
@@ -30,7 +30,7 @@ describe('event names', () => {
     expect(commandName('note.new')).toEqual({ title: 'New Note', id: 'note.new' });
     // A menu's ellipsis is left off.
     expect(displayName('command', 'app.quickOpen')).toBe('Quick Open Note');
-    for (const command of shortcutsContract.commands) {
+    for (const command of COMMAND_SPECS) {
       expect(displayName('command', command.id), command.id).not.toMatch(/…$|\.\.\.$/);
     }
   });

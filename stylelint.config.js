@@ -49,7 +49,7 @@ export default {
     {
       // The usage dashboard's own palette (PEN-137): its series colours, validated for
       // colour-blind readers in light and dark, are not the app's themes.
-      files: ['apps/telemetry-dashboard/src/client/styles.css'],
+      files: ['apps/telemetry-dashboard/src/client/tokens.css'],
       rules: { 'color-no-hex': null },
     },
     {

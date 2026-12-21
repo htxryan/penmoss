@@ -295,7 +295,11 @@ function sourceText(dir: string, extensions: readonly string[]): string {
     .replace(/\s+/g, ' ');
 }
 
-const WEB = sourceText(join(ROOT, 'apps/web/src'), ['.ts', '.tsx']);
+const WEB = [
+  sourceText(join(ROOT, 'apps/web/src'), ['.ts', '.tsx']),
+  sourceText(join(ROOT, 'packages/core/src/settings'), ['.ts']),
+  sourceText(join(ROOT, 'packages/core/src/ui-data'), ['.ts']),
+].join('\n');
 const ANDROID = sourceText(join(ROOT, 'apps/android/app/src/main/java'), ['.kt']);
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

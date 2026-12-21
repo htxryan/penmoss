@@ -5,15 +5,14 @@
  * where the sidebar and the note came to rest (PEN-175) after the palette and the note. The named-query tests, the dashboard's tests and its Playwright spec
  * all read it. Every event passes core's checks, so nothing here could not have been sent.
  */
-import { isValidEvent, type AnalyticsEvent } from '@penmoss/analytics';
-import { addDays, dayOf } from '../src/day';
-import { insertEvent } from '../src/ingest';
-import { refreshCatalogue, rollUp } from '../src/nightly';
+import { isValidEvent, type AnalyticsEvent } from '../../src/index';
+import { addDays, dayOf } from '../../src/d1/day';
+import { insertEvent } from '../../src/d1/insert';
+import { refreshCatalogue, rollUp } from '../../src/d1/nightly';
+import type { D1DatabaseLike } from '../../src/d1/types';
 
 /** How many days back the fixture's usage goes. */
-export const FIXTURE_DAYS = 35;
-/** The Paths start every fixture session has, and the next events most of them have. */
-export const FIXTURE_START = 'command:app.palette';
+const FIXTURE_DAYS = 35;
 
 export interface FixtureInstall {
   readonly install: string;
@@ -264,7 +263,7 @@ export function fixtureInstalls(now: number): FixtureInstall[] {
 }
 
 /** Fills `db` (migrated, empty) with the fixture as it stands at `now`, rolled up. */
-export async function seedFixture(db: D1Database, now: number): Promise<void> {
+export async function seedFixture(db: D1DatabaseLike, now: number): Promise<void> {
   const statements = fixtureInstalls(now).flatMap(({ install, events }) =>
     events.map((event) => insertEvent(db, install, event, now)),
   );
@@ -299,10 +298,10 @@ export async function seedFixture(db: D1Database, now: number): Promise<void> {
  * minutes from 75 days back, so all are older than 30 days and the views' 30-day periods never
  * see them. Each is a CLI run of one event, but the last, an agent's MCP connection.
  */
-export const BIG_INSTALL = 'b5'.repeat(16);
-export const BIG_SESSIONS = 520;
+const BIG_INSTALL = 'b5'.repeat(16);
+const BIG_SESSIONS = 520;
 
-export function bigInstallEvents(now: number): AnalyticsEvent[] {
+function bigInstallEvents(now: number): AnalyticsEvent[] {
   const start = now - 75 * 86_400_000;
   return Array.from({ length: BIG_SESSIONS }, (_, i): AnalyticsEvent[] => {
     const session = i.toString(16).padStart(16, '0');
@@ -342,7 +341,7 @@ export function bigInstallEvents(now: number): AnalyticsEvent[] {
 }
 
 /** Adds BIG_INSTALL's sessions to `db`, after seedFixture (its rollups leave them out). */
-export async function seedBigInstall(db: D1Database, now: number): Promise<void> {
+export async function seedBigInstall(db: D1DatabaseLike, now: number): Promise<void> {
   const statements = bigInstallEvents(now).map((event) => {
     const { kind, name } = event;
     if (!isValidEvent(event)) throw new Error(`fixture event ${kind}:${name} is not valid`);

@@ -1,5 +1,5 @@
 /** The replay frame's note (PEN-178): NoteView, its blocks drawn as lorem of recorded lengths. */
-import { PHONE_FORMAT_BUTTONS } from '@penmoss/web/src/notes/phone-format-buttons';
+import { PHONE_FORMAT_BUTTONS } from '@penmoss/core/phone-format-buttons';
 import { displayName, fullNumber } from '../../names';
 import { loremOf } from '../lorem';
 import type { FrameNote } from '../state';

@@ -84,27 +84,14 @@ export async function startDashboard(): Promise<Dashboard> {
   const ready = await mf.ready;
   const db = await mf.getD1Database('DB');
   await db.batch(migration().map((statement) => db.prepare(statement)));
-  // The fixture is apps/telemetry's, typed for workerd; loaded by path, it stays out of this
-  // Node project's types (Playwright compiles it all the same).
-  const fixture = join(app, '..', 'telemetry', 'test', 'fixture.ts');
-  const { seedFixture, seedBigInstall } = (await import(fixture)) as {
-    seedFixture: (database: typeof db, now: number) => Promise<void>;
-    seedBigInstall: (database: typeof db, now: number) => Promise<void>;
-  };
+  const { seedFixture, seedBigInstall } = await import('@penmoss/analytics/testing/d1-fixture');
   const now = Date.now();
   await seedFixture(db, now);
   // An install with more sessions than Sessions' side list holds, all older than 30 days.
   await seedBigInstall(db, now);
   // Playback's recorded sessions (PEN-178, test/fixtures, shared with the player's unit tests),
   // 43 to 46 days back: outside every 30-day view, inside a session page's 90 days.
-  const { insertEvent } = (await import(join(app, '..', 'telemetry', 'src', 'ingest.ts'))) as {
-    insertEvent: (
-      database: typeof db,
-      install: string,
-      event: unknown,
-      now: number,
-    ) => ReturnType<typeof db.prepare>;
-  };
+  const { insertEvent } = await import('@penmoss/analytics/d1/insert');
   for (const fixture of Object.values(FIXTURE_SESSIONS)) {
     const statements = analyticsEvents(fixture, startOf(fixture, now)).map((event) =>
       insertEvent(db, fixture.install, event, now),

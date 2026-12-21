@@ -10,8 +10,8 @@ import { describe, expect, it } from 'vitest';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SOURCE = join(here, '..', 'src');
-const QUERIES = join(here, '..', '..', 'telemetry', 'queries');
-const RUNNER = join(here, '..', '..', 'telemetry', 'src', 'queries.ts');
+const QUERIES = join(here, '..', '..', '..', 'packages', 'analytics', 'queries');
+const RUNNER = join(here, '..', '..', '..', 'packages', 'analytics', 'src', 'd1', 'queries.ts');
 
 /** Every statement keyword that writes, changes the schema or the connection. */
 const WRITES =

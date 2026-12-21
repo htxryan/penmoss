@@ -3,7 +3,7 @@ import {
   NOTE_BAR_BUTTONS,
   NOTE_BAR_BUTTON_INFO,
   noteBarShows,
-} from '@penmoss/web/src/notes/note-bar-buttons';
+} from '@penmoss/core/note-bar-buttons';
 import { displayName } from '../../names';
 import { bucketFloor, isNoteScreen } from '../state';
 import {

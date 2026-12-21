@@ -6,9 +6,9 @@
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { fixtureInstalls, seedFixture } from '../../../telemetry/test/fixture';
+import { insertEvent } from '@penmoss/analytics/d1/insert';
+import { fixtureInstalls, seedFixture } from '@penmoss/analytics/testing/d1-fixture';
 import { ACCESS_HEADER, AccessVerifier } from '../../src/access';
-import { insertEvent } from '../../../telemetry/src/ingest';
 import { MIN_SESSIONS, pathTree } from '../../src/api';
 import { handle, type Deps } from '../../src/handler';
 import { createSigner } from '../signer';
