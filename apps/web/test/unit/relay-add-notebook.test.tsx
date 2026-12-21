@@ -16,7 +16,6 @@ import {
 } from '../../src/relay/bridge';
 import { SourcesProvider } from '../../src/sources/context';
 import { AddNotebook } from '../../src/first-run/FirstRun';
-import { MAC_WORDS, RELAY_WORDS, setHostWords } from '../../src/sources/host-words';
 import { Sources } from '../../src/sources/registry';
 
 const repo = (fullName: string, extra: Record<string, unknown> = {}) => ({
@@ -156,7 +155,6 @@ let root: Root;
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.stubGlobal('IntersectionObserver', SeeingObserver);
-  setHostWords(RELAY_WORDS);
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -165,7 +163,6 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
-  setHostWords(MAC_WORDS);
   Reflect.deleteProperty(window, 'penmossDesktop');
   vi.unstubAllGlobals();
   vi.restoreAllMocks();

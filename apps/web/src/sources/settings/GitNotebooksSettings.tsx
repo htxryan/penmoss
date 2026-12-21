@@ -28,7 +28,7 @@ import { Icon } from '@penmoss/ui/icons';
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import {
   desktop,
-  onRelay,
+  host,
   type HostGit,
   type HostGitManage,
   type HostNotebookList,
@@ -196,7 +196,7 @@ function AllNotebooks({
       {sources.length > 0 ? (
         <>
           <BetweenNotebooks />
-          {onRelay() ? null : (
+          {host().capabilities.localGitConfig ? (
             <>
               <GroupHead scope>Commit Identity</GroupHead>
               <div className="settings-group">
@@ -212,7 +212,7 @@ function AllNotebooks({
                 />
               </div>
             </>
-          )}
+          ) : null}
         </>
       ) : null}
     </section>
@@ -282,7 +282,7 @@ function GitNotebookCard({
   const location = useLocation();
   const asked = notebookTab(location.search);
   // No Git tab in a browser: its address shows the Overview.
-  const tab = asked === 'git' && onRelay() ? 'overview' : asked;
+  const tab = asked === 'git' && !host().capabilities.localGitConfig ? 'overview' : asked;
   const now = useNow(TICK_MS);
   const card = useRef<HTMLElement>(null);
   /** The control a command asked for, focused once its tab shows. */
@@ -337,7 +337,7 @@ function GitNotebookCard({
 
   // A browser's notebook commits as the relay's owner, through its App or token (PEN-201): no
   // Git tab.
-  const tabs = onRelay() ? TABS.filter((each) => each.id !== 'git') : TABS;
+  const tabs = host().capabilities.localGitConfig ? TABS : TABS.filter((each) => each.id !== 'git');
   const choose = (next: NotebookTab) =>
     navigate(notebookTabPath(source.id, next), { replace: true });
   /** Arrow keys move between the tabs, as a tab list's do. */

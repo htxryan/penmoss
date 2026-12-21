@@ -9,7 +9,6 @@ import { isClipReason, type ClipHost, type ClipPictureAnswer } from '@penmoss/co
 import { decodeWire, encodeWire, type WriterRecord } from '@penmoss/git-notebook';
 import type { DesktopAnalyticsStatus, GitAnswer, GitNotebookInfo } from '@penmoss/host-api';
 import { browserAnalytics } from '../relay';
-import { EXTENSION_WORDS, setHostWords } from '../sources';
 import {
   emptyExtensionBackend,
   type ExtensionBackend,
@@ -244,7 +243,6 @@ export function currentExtensionBackend(): ExtensionBackend {
 
 /** Installs `window.penmossDesktop` for `VITE_PENMOSS_HOST=extension`. */
 export async function startInExtension(): Promise<void> {
-  setHostWords(EXTENSION_WORDS);
   const runtime = browserRuntime();
   activeBackend = runtime ? await runtimeBackend(runtime) : emptyExtensionBackend();
   window.penmossDesktop = extensionDesktop({ backend: activeBackend });

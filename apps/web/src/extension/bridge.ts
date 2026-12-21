@@ -1,11 +1,16 @@
 /**
  * `window.penmossDesktop` for the browser extension host (PEN-254, A1899).
  *
- * Modelled on `appDesktop()` (`apps/web/src/relay/app-bridge.ts`): installs `platform: 'extension'`
+ * Modelled on `appDesktop()` (`apps/web/src/relay/app-bridge.ts`): installs `host: EXTENSION_HOST`
  * with a pluggable `ExtensionBackend` (git ops, writers, clip, analytics) and coordinates changes
  * across extension pages (panel, popup, new tab, options, note) via a `BroadcastChannel`.
  */
-import type { DesktopAnalyticsStatus, HostGit, PenmossDesktop } from '@penmoss/host-api';
+import {
+  EXTENSION_HOST,
+  type DesktopAnalyticsStatus,
+  type HostGit,
+  type PenmossDesktop,
+} from '@penmoss/host-api';
 import type { ExtensionBackend } from './backend';
 
 const CHANNEL_NAME = 'penmoss-extension';
@@ -15,7 +20,7 @@ interface ExtensionDesktopOptions {
   readonly channel?: BroadcastChannel | null;
 }
 
-/** Builds `window.penmossDesktop` (`platform: 'extension'`) over a pluggable backend. */
+/** Builds `window.penmossDesktop` (`host: EXTENSION_HOST`) over a pluggable backend. */
 export function extensionDesktop(options: ExtensionDesktopOptions): PenmossDesktop {
   const { backend } = options;
   const tabs =
@@ -76,7 +81,7 @@ export function extensionDesktop(options: ExtensionDesktopOptions): PenmossDeskt
   };
 
   return {
-    platform: 'extension',
+    host: EXTENSION_HOST,
     version: backend.version,
     window: 'main',
     git,

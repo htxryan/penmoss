@@ -34,13 +34,7 @@ export {
   useSourcesRegistry,
   useSourcesState,
 } from './hooks';
-export {
-  EXTENSION_WORDS,
-  RELAY_WORDS,
-  alreadyHereLead,
-  hostWords,
-  setHostWords,
-} from './host-words';
+export { alreadyHereLead, hostWords } from './host-words';
 export { useListed } from './listed';
 export { useEveryOpenNoteList } from './lists';
 export { freeName, nameClash, useNotebookRename, useOtherNotebookNames } from './notebook-names';

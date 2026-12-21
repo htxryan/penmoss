@@ -4,7 +4,7 @@
  * agents, updates, meaning, GitHub and privacy need the Mac app's bridges; a browser at a relay's
  * /app has This Browser and no agents or AI of its own (PEN-201, A1711).
  */
-import { desktop, onRelay } from '@penmoss/host-api';
+import { desktop, host } from '@penmoss/host-api';
 import type { SettingsSection } from '../router';
 import { SETTINGS_PAGES } from './settings-index';
 
@@ -17,11 +17,11 @@ export function sectionAvailable(id: SettingsSection): boolean {
     case 'plugins':
       return Boolean(bridge?.git);
     case 'agents':
-      return Boolean(bridge?.git) && !onRelay(bridge);
+      return Boolean(bridge?.agents || bridge?.cli);
     case 'ai-descriptions':
-      return !onRelay(bridge);
+      return host(bridge).capabilities.aiDescriptions;
     case 'this-browser':
-      return onRelay(bridge);
+      return host(bridge).capabilities.thisBrowserSettings;
     case 'browser-extension':
       return Boolean(bridge?.extensionHost);
     case 'updates':

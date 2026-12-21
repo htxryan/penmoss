@@ -7,7 +7,7 @@ import { relayNoteUrl } from '@penmoss/core/penmoss-links';
 import { relayUrlOf } from '@penmoss/core/settings';
 import { useSyncExternalStore } from 'react';
 import { useCommand } from '../commands';
-import { onRelay } from '@penmoss/host-api';
+import { host } from '@penmoss/host-api';
 import { useSource } from '../sources';
 
 export function useOpenInBrowser(id: string): boolean {
@@ -17,7 +17,8 @@ export function useOpenInBrowser(id: string): boolean {
     source ? source.workspace.getState : noopState,
     source ? source.workspace.getState : noopState,
   );
-  const relayUrl = !onRelay() && source ? relayUrlOf(source.workspace.settings()) : null;
+  const relayUrl =
+    host().capabilities.openInBrowser && source ? relayUrlOf(source.workspace.settings()) : null;
   useCommand(
     'note.openInBrowser',
     () => {

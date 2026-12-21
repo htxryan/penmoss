@@ -96,6 +96,7 @@ test('edits a note in a git notebook, opens it again with the network blocked, a
       'github',
       'githubSignIn',
       'githubToken',
+      'host',
       // The Mac's window behaviours (A720–A725) and its menu bar icon (T51, A945): a Mac only.
       ...(mac ? ['macWindow'] : []),
       // Search by meaning's service, through main's named calls (T76, A1152).
@@ -107,7 +108,6 @@ test('edits a note in a git notebook, opens it again with the network blocked, a
       'onStoreChanged',
       // A page's folder (PEN-334, PEN-333): Open In and Launch Claude Code, each page checked in main.
       'pageFolder',
-      'platform',
       'stored',
       'theme',
       // Auto-Update's switch and Install and Restart (T64, A1196).

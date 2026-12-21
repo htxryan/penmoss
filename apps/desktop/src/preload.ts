@@ -11,17 +11,18 @@
  * where a page script cannot change it; the main process decides with it.
  */
 import { contextBridge, ipcRenderer } from 'electron';
-import type {
-  DesktopAgents,
-  DesktopCli,
-  DesktopGitHubBrowse,
-  DesktopGitHubSignIn,
-  HostGit,
-  HostGitManage,
-  HostGitOwnerChecks,
-  HostNotebookList,
-  MenuBarPin,
-  PenmossDesktop,
+import {
+  MAC_HOST,
+  type DesktopAgents,
+  type DesktopCli,
+  type DesktopGitHubBrowse,
+  type DesktopGitHubSignIn,
+  type HostGit,
+  type HostGitManage,
+  type HostGitOwnerChecks,
+  type HostNotebookList,
+  type MenuBarPin,
+  type PenmossDesktop,
 } from '@penmoss/host-api';
 import {
   EVENT,
@@ -321,7 +322,7 @@ const menuBar = {
 } satisfies NonNullable<PenmossDesktop['menuBar']>;
 
 const api = {
-  platform: process.platform,
+  host: MAC_HOST,
   version: arg(VERSION_ARG),
   window: windowKind,
   menu: {

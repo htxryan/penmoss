@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CommandCenter, memoryBindings } from '../../src/commands/center';
 import { COMMANDS } from '../../src/commands/definitions';
 import { CommandsContext, useCommand } from '../../src/commands/hooks';
-import type { DesktopMenu, PenmossDesktop } from '@penmoss/host-api';
+import { MAC_HOST, type DesktopMenu, type PenmossDesktop } from '@penmoss/host-api';
 import { DesktopIntegration } from '../../src/desktop/DesktopIntegration';
 
 // A526 after review: a menu item whose availability follows a screen's own state (a git
@@ -41,7 +41,7 @@ beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   sent = [];
   const bridge = {
-    platform: 'darwin',
+    host: MAC_HOST,
     version: '0.0.0',
     window: 'main',
     menu: {

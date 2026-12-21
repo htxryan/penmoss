@@ -1,7 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { WriterRecord } from '@penmoss/git-notebook';
 import { extensionContentSecurityPolicy } from '@penmoss/host-api/csp';
-import { isHostGit, onExtension, onMac, onRelay, type GitNotebookInfo } from '@penmoss/host-api';
+import {
+  EXTENSION_HOST,
+  MAC_HOST,
+  RELAY_HOST,
+  WEB_HOST,
+  host,
+  isHostGit,
+  type GitNotebookInfo,
+  type PenmossDesktop,
+} from '@penmoss/host-api';
 import { emptyExtensionBackend, type ExtensionBackend } from '../../src/extension/backend';
 import { extensionDesktop } from '../../src/extension/bridge';
 
@@ -48,13 +57,16 @@ function makeChannelPair() {
 }
 
 describe('extensionDesktop (PEN-254 T1)', () => {
-  it('sets platform to extension and keeps onMac false', () => {
+  it('exposes EXTENSION_HOST descriptor and no Mac-only shell stubs', () => {
     const bridge = extensionDesktop({ backend: emptyExtensionBackend('0.1.0'), channel: null });
-    expect(bridge.platform).toBe('extension');
+    expect(bridge.host).toBe(EXTENSION_HOST);
     expect(bridge.version).toBe('0.1.0');
-    expect(onExtension(bridge)).toBe(true);
-    expect(onMac(bridge)).toBe(false);
-    expect(onRelay(bridge)).toBe(false);
+    expect(host(bridge).kind).toBe('extension');
+    expect(host(bridge).capabilities.extensionPages).toBe(true);
+    expect(host(bridge).capabilities.feedback).toBe(false);
+    expect(host(bridge).capabilities.thisBrowserSettings).toBe(false);
+    expect(host(bridge).words.here).toBe('this extension');
+    expect(host(bridge).words.device).toBe('this browser');
     // Extension host exposes only the portable git core, never Mac-only shell stubs.
     expect(bridge.menu).toBeUndefined();
     expect(bridge.theme).toBeUndefined();
@@ -64,6 +76,21 @@ describe('extensionDesktop (PEN-254 T1)', () => {
     expect(bridge.github).toBeUndefined();
     expect(bridge.agents).toBeUndefined();
     expect(bridge.cli).toBeUndefined();
+  });
+
+  it('resolves host() descriptors for Mac, Relay, Extension, Web, and partial bridges (A1711)', () => {
+    expect(host(null)).toBe(WEB_HOST);
+    expect(host({ host: MAC_HOST } as PenmossDesktop)).toBe(MAC_HOST);
+    expect(host({ host: RELAY_HOST } as PenmossDesktop)).toBe(RELAY_HOST);
+    expect(host({ host: EXTENSION_HOST } as PenmossDesktop)).toBe(EXTENSION_HOST);
+    // Partial Mac test fixtures omitting `host` default to MAC_HOST.
+    expect(host({} as PenmossDesktop)).toBe(MAC_HOST);
+    expect(MAC_HOST.capabilities.feedback).toBe(true);
+    expect(RELAY_HOST.capabilities.thisBrowserSettings).toBe(true);
+    expect(RELAY_HOST.capabilities.openInApp).toBe(true);
+    expect(RELAY_HOST.capabilities.openInBrowser).toBe(false);
+    expect(WEB_HOST.words.device).toBe('this device');
+    expect(WEB_HOST.words.devicePossessive).toBe('This Device’s');
   });
 
   it('delegates list, git.op, writerSecret, writers and cancel to the pluggable backend', async () => {

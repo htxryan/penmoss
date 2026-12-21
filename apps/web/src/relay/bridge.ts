@@ -4,24 +4,25 @@
  * the GitHub accounts of Manage GitHub Accounts), each a call to the relay
  * (`apps/relay/src/add-bridge.ts`). The flow and its screens are the app's, unchanged.
  */
-import type {
-  DesktopGitHubBrowse,
-  DesktopGitHubToken,
-  DesktopGitHubTokenStatus,
-  GitAddResult,
-  GitAnswer,
-  GitHubAnswer,
-  GitHubOwner,
-  GitHubPluginAnswer,
-  GitHubRepo,
-  GitNotebookInfo,
-  HostGitManage,
-  HostNotebookList,
-  PenmossDesktop,
-  PluginOrigin,
-  RelayNotebookInfo,
-  RepoFolders,
-  RepoList,
+import {
+  RELAY_HOST,
+  type DesktopGitHubBrowse,
+  type DesktopGitHubToken,
+  type DesktopGitHubTokenStatus,
+  type GitAddResult,
+  type GitAnswer,
+  type GitHubAnswer,
+  type GitHubOwner,
+  type GitHubPluginAnswer,
+  type GitHubRepo,
+  type GitNotebookInfo,
+  type HostGitManage,
+  type HostNotebookList,
+  type PenmossDesktop,
+  type PluginOrigin,
+  type RelayNotebookInfo,
+  type RepoFolders,
+  type RepoList,
 } from '@penmoss/host-api';
 import { pluginFromWire, type WirePlugin } from '@penmoss/git-notebook/github-browse';
 import type { GitSource, GitSyncStatus } from '../sources';
@@ -165,7 +166,7 @@ export function relayDesktop(call: RelayCall): {
   };
   return {
     desktop: {
-      platform: 'relay',
+      host: RELAY_HOST,
       version: '',
       window: 'main',
       git,

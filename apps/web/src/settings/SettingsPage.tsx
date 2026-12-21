@@ -2,7 +2,7 @@ import { Icon } from '@penmoss/ui/icons';
 import { PluginsSettings, useFeaturesAnywhere } from '../plugins';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ShortcutsSettings } from '../commands';
-import { desktop, onRelay } from '@penmoss/host-api';
+import { desktop, host } from '@penmoss/host-api';
 import { availableSections } from './settings-sections';
 import { ThisBrowserSettings } from '../relay';
 import { BrowserExtensionSettings } from '../extension';
@@ -147,7 +147,7 @@ export function SettingsPage({
                     data-group={group.id}
                   >
                     <p id={headingId} className="settings-nav-heading">
-                      {group.id === 'device' && onRelay() ? 'This Browser' : group.label}
+                      {group.id === 'device' ? host().words.deviceGroupLabel : group.label}
                       {group.scope ? (
                         <span className="settings-nav-scope"> · {group.scope}</span>
                       ) : null}

@@ -3,7 +3,12 @@
  * someone else's, then Penmoss's, the first first. Add Notebook lists the first one's
  * repositories, and the account switcher above Pick Repository and Create New Repo offers them.
  */
-import { desktop, type DesktopGitHubBrowse, type GitHubAccountChoice } from '@penmoss/host-api';
+import {
+  desktop,
+  host,
+  type DesktopGitHubBrowse,
+  type GitHubAccountChoice,
+} from '@penmoss/host-api';
 import { accountsOf } from '../feedback';
 import { hostWords } from '../sources';
 
@@ -47,7 +52,7 @@ export async function accountChoices(
       login: each.login,
       title: each.login ? `@${each.login}` : 'Token (Account Not Named)',
       line:
-        each.primary && hostWords().feedback
+        each.primary && host().capabilities.feedback
           ? 'Your first account; Send Feedback uses it'
           : each.primary
             ? 'Your first account'

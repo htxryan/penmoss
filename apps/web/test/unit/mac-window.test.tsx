@@ -5,12 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommandCenter, memoryBindings } from '../../src/commands/center';
 import { COMMANDS } from '../../src/commands/definitions';
 import { CommandsContext } from '../../src/commands/hooks';
-import type {
-  DesktopMenu,
-  MacWindow,
-  MacWindowState,
-  MenuCommandEvent,
-  PenmossDesktop,
+import {
+  MAC_HOST,
+  type DesktopMenu,
+  type MacWindow,
+  type MacWindowState,
+  type MenuCommandEvent,
+  type PenmossDesktop,
 } from '@penmoss/host-api';
 import { DesktopIntegration } from '../../src/desktop/DesktopIntegration';
 import { KeepOnTopButton } from '../../src/desktop/KeepOnTopButton';
@@ -61,7 +62,7 @@ function fakeMac(titleBar: MacWindow['titleBar'] = 'compact') {
 
 function install(mac: MacWindow | undefined) {
   const bridge = {
-    platform: 'darwin',
+    host: MAC_HOST,
     version: '0.0.0',
     window: 'note',
     menu: {

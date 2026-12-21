@@ -3,7 +3,7 @@ import { act } from 'react';
 import { SourceServices } from './support/source-scope';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { PenmossDesktop } from '@penmoss/host-api';
+import { MAC_HOST, type PenmossDesktop } from '@penmoss/host-api';
 import { QuickCaptureSettings } from '../../src/journal/QuickCaptureSettings';
 import { SourcesContext } from '../../src/sources/hooks';
 import type { Sources, SourcesState } from '../../src/sources/registry';
@@ -109,7 +109,7 @@ describe('Settings → Quick Capture', () => {
 
   it('shows the hotkey and the menu bar icon under This Mac in the Mac app', async () => {
     const bridge = {
-      platform: 'darwin',
+      host: MAC_HOST,
       window: 'main',
       capture: {
         hotkey: () =>
