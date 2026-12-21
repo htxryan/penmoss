@@ -1015,12 +1015,18 @@ importers:
       '@codemirror/state':
         specifier: 6.7.6
         version: 6.7.6
+      '@penmoss/editor':
+        specifier: workspace:*
+        version: link:../editor
       '@penmoss/test-kit':
         specifier: workspace:*
         version: link:../test-kit
       '@types/node':
         specifier: 24.19.2
         version: 24.19.2
+      happy-dom:
+        specifier: 21.0.4
+        version: 21.0.4
       vite:
         specifier: 8.3.5
         version: 8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
@@ -1142,6 +1148,9 @@ importers:
 
   plugins/maps:
     dependencies:
+      '@penmoss/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       maplibre-gl:
         specifier: 6.20.0
         version: 6.20.0(@types/react@19.3.0)(immer@11.2.14)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
@@ -1161,6 +1170,9 @@ importers:
 
   plugins/mermaid:
     dependencies:
+      '@penmoss/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       mermaid:
         specifier: 12.2.0
         version: 12.2.0
@@ -1178,6 +1190,10 @@ importers:
   plugins/note-keys: {}
 
   plugins/outliner:
+    dependencies:
+      '@penmoss/core':
+        specifier: workspace:*
+        version: link:../../packages/core
     devDependencies:
       '@types/node':
         specifier: 24.19.2
@@ -1190,6 +1206,10 @@ importers:
         version: 5.0.5(@types/node@24.19.2)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
   plugins/pages:
+    dependencies:
+      '@penmoss/core':
+        specifier: workspace:*
+        version: link:../../packages/core
     devDependencies:
       '@tailwindcss/browser':
         specifier: 4.3.5
@@ -1220,6 +1240,10 @@ importers:
         version: 8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
 
   plugins/tables:
+    dependencies:
+      '@penmoss/core':
+        specifier: workspace:*
+        version: link:../../packages/core
     devDependencies:
       '@types/node':
         specifier: 24.19.2

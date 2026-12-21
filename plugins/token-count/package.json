@@ -6,7 +6,8 @@
   "type": "module",
   "description": "Token Count (PEN-392), a plugin shipped with the app: a note's token count, worked out in its service frame",
   "exports": {
-    "./manifest": "./penmoss-plugin.json"
+    "./manifest": "./penmoss-plugin.json",
+    "./service": "./src/service.ts"
   },
   "scripts": {
     "build": "vite build",

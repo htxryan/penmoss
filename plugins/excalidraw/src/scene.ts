@@ -20,7 +20,7 @@ export interface DrawingResult {
 }
 
 /** A `.excalidraw` file's text as Excalidraw's initial data; throws when it isn't one. */
-export function parseScene(text: string): ExcalidrawInitialDataState {
+function parseScene(text: string): ExcalidrawInitialDataState {
   const data = JSON.parse(text) as {
     type?: unknown;
     elements?: unknown;

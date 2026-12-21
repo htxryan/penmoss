@@ -5,22 +5,15 @@
  * plugin that fails, is slow or answers wrongly is skipped: the template as filled so far stands,
  * and the app says so.
  */
+import { TEMPLATE_FILL, type TemplateQuestion } from '@penmoss/core/plugin-api';
 import type { Manifest } from './manifest';
+
+export type { TemplateQuestion };
 
 /** One plugin on, and how to ask its service something. */
 export interface TemplatePlugin {
   readonly manifest: Pick<Manifest, 'id' | 'name' | 'templates'>;
   ask(name: string, data: Readonly<Record<string, unknown>>): Promise<unknown>;
-}
-
-/** A question a plugin asks before it fills a template (Templater's `{{prompt:…}}`). */
-export interface TemplateQuestion {
-  /** Its key in the answers. */
-  readonly name: string;
-  /** What the dialog shows, as the template wrote it. */
-  readonly label: string;
-  /** What the field starts with. */
-  readonly value: string;
 }
 
 /** What a template is filled for. */
@@ -72,7 +65,7 @@ export async function fillWithTemplatePlugins(
     const name = plugin.manifest.name;
     try {
       const request = { markdown, title: input.title, folder: input.folder };
-      let answer = await plugin.ask('template:fill', request);
+      let answer = await plugin.ask(TEMPLATE_FILL, request);
       const asked =
         answer && typeof answer === 'object'
           ? questionsOf(answer as Record<string, unknown>)
@@ -80,7 +73,7 @@ export async function fillWithTemplatePlugins(
       if (asked) {
         const answers = await askQuestions(name, asked);
         if (answers === null) return null;
-        answer = await plugin.ask('template:fill', { ...request, answers });
+        answer = await plugin.ask(TEMPLATE_FILL, { ...request, answers });
       }
       const next = (answer as { markdown?: unknown } | null)?.markdown;
       if (typeof next !== 'string') throw new Error('Its answer has no markdown');

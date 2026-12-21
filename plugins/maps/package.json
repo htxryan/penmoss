@@ -6,7 +6,8 @@
   "type": "module",
   "description": "Map views for bases (PEN-376): each note with coordinates as a pin, drawn with MapLibre over OpenFreeMap's tiles",
   "exports": {
-    "./manifest": "./penmoss-plugin.json"
+    "./manifest": "./penmoss-plugin.json",
+    "./start": "./src/start.ts"
   },
   "scripts": {
     "build": "vite build",
@@ -14,6 +15,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@penmoss/core": "workspace:*",
     "maplibre-gl": "6.20.0"
   },
   "devDependencies": {

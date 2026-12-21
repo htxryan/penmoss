@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { saveDownloads } from '../src/downloads';
 import { facesFor, fontFamilies, prepareExcalidraw } from '../src/font-faces';
-import type { Penmoss } from '../src/penmoss';
+import type { PenmossFrame } from '@penmoss/core/plugin-api';
 
 // PEN-296 T11: what Excalidraw's frame changes in its window, so it works sealed off.
 
@@ -43,7 +43,7 @@ describe('Save To… and Export Image… (A1447)', () => {
 
   it('hands a download link’s file to the app, and leaves any other link alone', async () => {
     const calls: Array<[string, unknown]> = [];
-    const penmoss: Penmoss = {
+    const penmoss: PenmossFrame = {
       call: (method, params) => {
         calls.push([method, params]);
         return Promise.resolve(null);

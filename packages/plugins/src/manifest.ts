@@ -8,6 +8,12 @@
  */
 import { ICON_TARGETS, type IconTarget } from '@penmoss/core/item-icons';
 import {
+  ACTION_SCOPES,
+  SUGGEST_TRIGGERS,
+  type ActionScope,
+  type SuggestTrigger,
+} from '@penmoss/core/plugin-api';
+import {
   FEATURE_PLUGIN_PREFIX,
   PLUGIN_FEATURE_NAMES,
   isPluginFeature,
@@ -27,14 +33,6 @@ export const MANIFEST_FILE = 'penmoss-plugin.json';
  * older Penmoss refuses it whole rather than loading half of it.
  */
 export const API_VERSION = 2;
-
-/** The characters a suggester may start on; `/`, `[` and `#` stay the app's own. */
-const SUGGEST_TRIGGERS = ['@', '!', ';', '~', ':'] as const;
-type SuggestTrigger = (typeof SUGGEST_TRIGGERS)[number];
-
-/** What an editor action works on: the table, the list or the selected text at the caret. */
-const ACTION_SCOPES = ['table', 'list', 'selection'] as const;
-type ActionScope = (typeof ACTION_SCOPES)[number];
 
 /** What a plugin's icons go on: core's ICON_TARGETS (PEN-371). */
 const DECORATION_TARGETS = ICON_TARGETS;

@@ -10,24 +10,9 @@
  * changes.
  */
 
-/** A code block a plugin on here draws, as the editor offers it. */
-export interface EditorCodeBlock {
-  /** The fence's language, `mermaid`. */
-  readonly language: string;
-  /** Its name in the language list, `Mermaid Diagram`. */
-  readonly title: string;
-  /** The slash menu's item, when the plugin offers one. */
-  readonly insert?: { readonly title: string; readonly keywords?: readonly string[] };
-}
+import type { CodeBlockPicture, CodeBlockTheme, EditorCodeBlock } from '@penmoss/core/plugin-api';
 
-/** The theme a picture is drawn in: its colours by token name, and whether it's dark. */
-export interface CodeBlockTheme {
-  readonly colours: Readonly<Record<string, string>>;
-  readonly dark: boolean;
-}
-
-/** A plugin's answer: the picture, or what's wrong with the block's text. */
-export type CodeBlockPicture = { readonly svg: string } | { readonly error: string };
+export type { CodeBlockPicture, CodeBlockTheme, EditorCodeBlock };
 
 /** What the code block's view asks of the plugins (`PluginEditorServices`). */
 export interface CodeBlockRenderers {
