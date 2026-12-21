@@ -49,7 +49,7 @@ describe('Settings → GitHub (PEN-146)', () => {
   const bridge = (available: boolean) => {
     (window as { penmossDesktop?: Partial<PenmossDesktop> }).penmossDesktop = {
       githubToken: token,
-      git: { github: { signIn: signIn(available) } } as unknown as PenmossDesktop['git'],
+      githubSignIn: signIn(available),
     };
   };
   const shown = async () => {
@@ -150,7 +150,7 @@ describe('Settings → GitHub (PEN-146)', () => {
     };
     (window as { penmossDesktop?: Partial<PenmossDesktop> }).penmossDesktop = {
       githubToken: many,
-      git: { github: { signIn: signIn(true) } } as unknown as PenmossDesktop['git'],
+      githubSignIn: signIn(true),
     };
     await shown();
     expect(byTestId('github-account')?.textContent).toContain('htxryan');

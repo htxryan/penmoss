@@ -8,7 +8,7 @@
 import { fromBase64 } from '@penmoss/core/base64';
 import { browserName } from '@penmoss/core/browser-label';
 import { NATIVE_HOST_NAME } from '@penmoss/core/extension';
-import type { ExtensionGitNotebookInfo } from './relay-backend';
+import type { GitAnswer, GitNotebookInfo } from '@penmoss/host-api';
 
 export interface NativePort {
   postMessage(message: unknown): void;
@@ -26,7 +26,7 @@ export interface NativePort {
 export interface NativeHelloResult {
   readonly version: string;
   readonly appRunning: boolean;
-  readonly notebooks: readonly ExtensionGitNotebookInfo[];
+  readonly notebooks: readonly GitNotebookInfo[];
 }
 
 interface PendingCall {
@@ -177,11 +177,7 @@ export class NativeBackendClient {
     localId: string,
     browserId: string,
     call: Record<string, unknown>,
-  ): Promise<{
-    readonly ok: boolean;
-    readonly value?: unknown;
-    readonly error?: { readonly code: string; readonly message: string };
-  }> {
+  ): Promise<GitAnswer<unknown>> {
     return this.request('writer', { localId, browserId, call });
   }
 

@@ -32,7 +32,7 @@ export interface StoreSync {
 export function storeSync(bridge: PenmossDesktop | null): StoreSync {
   let pending = new Set<string>();
   let timer: ReturnType<typeof setTimeout> | null = null;
-  const send = bridge ? bridge.stored.bind(bridge) : null;
+  const send = bridge?.stored ? bridge.stored.bind(bridge) : null;
 
   const flush = () => {
     if (timer) clearTimeout(timer);
@@ -51,7 +51,9 @@ export function storeSync(bridge: PenmossDesktop | null): StoreSync {
     flush,
     onChanged(listener) {
       // A save that names nothing (the capture window's, T30): read everything.
-      return bridge ? bridge.onStoreChanged((ids) => listener(ids ?? null)) : () => undefined;
+      return bridge?.onStoreChanged
+        ? bridge.onStoreChanged((ids) => listener(ids ?? null))
+        : () => undefined;
     },
     close() {
       if (timer) clearTimeout(timer);

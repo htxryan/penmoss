@@ -3,7 +3,13 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ActivityEntry } from '../../src/agents/activity';
-import type { CliInfo, DesktopGit, LocalAgentInfo } from '@penmoss/host-api';
+import type {
+  CliInfo,
+  DesktopAgents,
+  DesktopCli,
+  HostNotebookList,
+  LocalAgentInfo,
+} from '@penmoss/host-api';
 import { AgentActivitySettings } from '../../src/sources/settings/AgentActivitySettings';
 import { AgentsSettings } from '../../src/sources/settings/AgentsSettings';
 import { NotebookNavEntries } from '../../src/sources/settings/NotebookNavEntries';
@@ -91,15 +97,28 @@ function setUp(cli: CliInfo) {
     loaded: true,
   } as unknown as SourcesState;
   const sources = { subscribe: () => () => undefined, getState: () => state } as unknown as Sources;
-  const git = {
-    agents: (localId: string) =>
+  const git: HostNotebookList = {
+    list: () => Promise.resolve([]),
+    onChange: () => () => undefined,
+  };
+  const agents: DesktopAgents = {
+    list: (localId: string) =>
       Promise.resolve({
         ok: true,
         value: localId === `local-${A}` ? [agent('Claude Code', 'personal-claude-code')] : [],
       }),
-    cli: () => Promise.resolve(cli),
-  } as unknown as DesktopGit;
-  (window as unknown as { penmossDesktop: unknown }).penmossDesktop = { git };
+    disconnect: () => Promise.resolve(null),
+  };
+  const cliBridge: DesktopCli = {
+    status: () => Promise.resolve(cli),
+    install: () => Promise.resolve(null),
+    remove: () => Promise.resolve(null),
+  };
+  (window as unknown as { penmossDesktop: unknown }).penmossDesktop = {
+    git,
+    agents,
+    cli: cliBridge,
+  };
   return sources;
 }
 

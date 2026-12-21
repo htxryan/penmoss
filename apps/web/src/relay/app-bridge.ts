@@ -30,9 +30,10 @@ import { decodeWire, encodeWire, placeKey, type WriterRecord } from '@penmoss/gi
 import type {
   DesktopAnalytics,
   DesktopAnalyticsStatus,
-  DesktopGit,
   GitAnswer,
   GitNotebookInfo,
+  HostGit,
+  HostGitManage,
   PageEvent,
   PenmossDesktop,
 } from '@penmoss/host-api';
@@ -196,11 +197,36 @@ export function appDesktop(options: Options): PenmossDesktop {
     for (const listener of [...changed]) listener();
   });
 
-  const git: DesktopGit = {
-    ...relay.git,
+  const git: HostGit = {
     list: async () => (await relay.notebooks()).map((each) => appNotebook(each, !browser)),
+    onChange: (listener) => {
+      changed.add(listener);
+      return () => changed.delete(listener);
+    },
+    writerSecret: (localId, value) =>
+      value === undefined
+        ? writer<string | null>(localId, { action: 'get' })
+        : writer<null>(localId, { action: 'set', secret: value }),
+    writers: {
+      label,
+      resume: async (localId) => {
+        const answer = await writer<WriterRecord | null>(localId, { action: 'resume' });
+        return answer.ok ? answer.value : null;
+      },
+      keep: async (localId, record) => {
+        await writer<null>(localId, { action: 'keep', record });
+      },
+    },
+    op,
+    cancel: (localId) => {
+      for (const controller of inFlight.get(localId) ?? []) controller.abort();
+      return Promise.resolve(null);
+    },
+  };
+
+  const gitManage: HostGitManage = {
     add: async (input) => {
-      const answer = await relay.git.add(input);
+      const answer = await relay.gitManage.add(input);
       const added = answer?.ok ? answer.value : null;
       if (added?.kind === 'added') {
         listChanged();
@@ -212,10 +238,6 @@ export function appDesktop(options: Options): PenmossDesktop {
         }
       }
       return answer;
-    },
-    onChange: (listener) => {
-      changed.add(listener);
-      return () => changed.delete(listener);
     },
     remove: async (localId) => {
       const answer = await call<GitAnswer<{ readonly notebookId: string }>>('removeNotebook', [
@@ -241,30 +263,6 @@ export function appDesktop(options: Options): PenmossDesktop {
       if (answer?.ok) listChanged();
       return answer ?? OFFLINE;
     },
-    // The page is the owner's own, with no Touch ID to ask: Delete for Good asks in the page.
-    purgeCheck: () => Promise.resolve({ ok: true, value: null }),
-    restoreCheck: () => Promise.resolve({ ok: true, value: null }),
-    purgesToConfirm: () => Promise.resolve({ ok: true, value: [] }),
-    writerSecret: (localId, value) =>
-      value === undefined
-        ? writer<string | null>(localId, { action: 'get' })
-        : writer<null>(localId, { action: 'set', secret: value }),
-    writers: {
-      label,
-      resume: async (localId) => {
-        const answer = await writer<WriterRecord | null>(localId, { action: 'resume' });
-        return answer.ok ? answer.value : null;
-      },
-      keep: async (localId, record) => {
-        await writer<null>(localId, { action: 'keep', record });
-      },
-    },
-    op,
-    cancel: (localId) => {
-      for (const controller of inFlight.get(localId) ?? []) controller.abort();
-      return Promise.resolve(null);
-    },
-    identity: () => Promise.resolve(null),
   };
 
   const analytics = browser
@@ -299,13 +297,9 @@ export function appDesktop(options: Options): PenmossDesktop {
     platform: 'relay',
     version: session.version,
     window: 'main',
-    menu: {
-      set: () => undefined,
-      onCommand: () => () => undefined,
-      takePending: () => Promise.resolve(null),
-    },
-    theme: { set: () => undefined },
     git,
+    gitManage,
+    github: relay.github,
     ...(analytics ? { analytics } : {}),
     clip,
     // Plugin frames (PEN-296 T3): the relay signs each frame's grant and serves its runner.
@@ -367,13 +361,6 @@ export function appDesktop(options: Options): PenmossDesktop {
       return () => storeListeners.delete(listener);
     },
     stored: (ids) => tabs.postMessage({ kind: 'stored', ids }),
-    onOpenPath: () => () => undefined,
-    capture: {
-      done: () => undefined,
-      onShow: () => () => undefined,
-      hotkey: () => Promise.resolve(null),
-      setHotkey: () => Promise.resolve(null),
-    },
   };
 }
 

@@ -571,11 +571,12 @@ test('two git notebooks side by side, one over HTTP; two windows, History, a tag
     app,
     `(async () => {
       const git = window.penmossDesktop.git;
+      const manage = window.penmossDesktop.gitManage;
       const entry = (await git.list()).find((each) => each.name === 'team');
       return [
         typeof git.confirmPrivate,
-        await git.remove(entry.localId),
-        await git.update(entry.localId, { author: { name: 'Agent', email: 'agent@example.invalid' } }),
+        await manage.remove(entry.localId),
+        await manage.update(entry.localId, { author: { name: 'Agent', email: 'agent@example.invalid' } }),
       ];
     })()`,
     false,

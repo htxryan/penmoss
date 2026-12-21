@@ -74,7 +74,7 @@ export function InstallFromGitHub({
   /** A new plugin is in the notebook: Settings asks to turn it on here (PEN-339). */
   readonly onInstalled?: (plugin: RegisteredPlugin) => void;
 }) {
-  const github = desktop()?.git?.github ?? null;
+  const github = desktop()?.github ?? null;
   const [stage, setStage] = useState<Stage>(
     start.at === 'pick' ? { at: 'pick' } : { at: 'loading', repo: start.repo },
   );
@@ -324,7 +324,7 @@ function RepoPicker({
 }) {
   const tracked = useTrackedDialog('pluginInstall');
   const [query, setQuery] = useState('');
-  const [github] = useState(() => desktop()?.git?.github ?? null);
+  const [github] = useState(() => desktop()?.github ?? null);
   const [repos, setRepos] = useState<readonly GitHubRepo[] | null>(() => (github ? null : []));
   const [note, setNote] = useState<string | null>(null);
   useEffect(() => {

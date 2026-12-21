@@ -49,6 +49,7 @@ import {
   type GitNotebookEntry,
 } from './git-notebook-store';
 import { fitWords, repositoryName, repositoryWords } from './owner-words';
+import type { GitNotebookInfo } from '@penmoss/host-api';
 import { refuse, type GitAnswer, type GitRefusal, type OwnerCheck } from './git-answers';
 import { GitNotebookConfirms, type PendingPurge } from './git-notebook-confirms';
 
@@ -58,42 +59,7 @@ export { checkWords, fitWords, noteWords, repositoryName } from './owner-words';
 export type { GitAnswer, GitRefusal, OwnerCheck } from './git-answers';
 
 /** What the page is told about a notebook: never its token. */
-export interface GitNotebookView {
-  readonly localId: string;
-  readonly notebookId: string;
-  readonly salt?: string;
-  readonly name: string;
-  /** Renamed here and not yet in `notebook.json` (Ryan's review of PR #192); null: none. */
-  readonly pendingName: string | null;
-  readonly create: boolean;
-  /** Credentials in a remote are refused at add, so this is the remote as given. */
-  readonly remote: string;
-  /** `github.com/owner/repo`, or the host and path: how Status names the repository. */
-  readonly repository: string;
-  /** The host as the remote names it (an SSH alias stays the alias); 'this Mac' for a path. */
-  readonly host: string;
-  /**
-   * The host's real name, where its pages are on the web (A1565): an SSH alias resolved to the
-   * `HostName` SSH uses for it, else `host`; '' for a repository on this Mac.
-   */
-  readonly webHost: string;
-  readonly branch: string;
-  readonly dir: string;
-  readonly pushDelayS: number;
-  readonly pullEveryMin: number;
-  readonly sign: boolean;
-  /** This notebook's own commit identity (#170 F6), or null for git's. */
-  readonly author: { readonly name: string; readonly email: string } | null;
-  /**
-   * Who it commits as without its own identity (PEN-399): its GitHub account's no-reply address
-   * once Penmoss knows the account; null for git's own.
-   */
-  readonly github: { readonly name: string; readonly email: string } | null;
-  readonly hasToken: boolean;
-  /** The GitHub account whose token it keeps: the one it was added with (PEN-311 item 6). */
-  readonly account?: string | null;
-  readonly filterIgnored: boolean;
-}
+export type GitNotebookView = GitNotebookInfo;
 
 export interface GitNotebooksOptions {
   /** The app's data directory. */

@@ -1,9 +1,8 @@
 /**
- * The Mac app's preload API (T29, apps/desktop/src/preload.ts), as the web
- * app sees it on `window.penmossDesktop`. Absent in a browser. Every call
- * goes to the main process over IPC; the page never gets Node or Electron.
- * Since T59 (D49, A1037) it has no session, sign-in, open-in-browser or admin
- * requests: there is no server to sign in to.
+ * The host bridge API (`window.penmossDesktop`): portable git transport & sync core, with
+ * optional Mac-only shell capabilities (`menu`, `theme`, `capture`, `agents`, `cli`,
+ * `githubSignIn`, `gitOwnerChecks`, etc.) so Relay, Extension, and capture windows never fake
+ * stubs for features they do not implement.
  */
 import type { ClipHost } from '@penmoss/core/clip';
 import type { DesktopAi, DesktopAiAnswer, DesktopAiProvider, DesktopAiStatus } from './ai';
@@ -25,15 +24,23 @@ import type {
   PageFolderChange,
   PageFolderOpened,
 } from './frames';
-import type {
-  AgentServerInfo,
-  CliInfo,
-  DesktopGit,
-  GitAddResult,
-  GitAnswer,
-  GitNotebookInfo,
-  GitPendingPurge,
-  LocalAgentInfo,
+import {
+  isHostGit,
+  type AgentServerInfo,
+  type CliInfo,
+  type DesktopAgents,
+  type DesktopCli,
+  type GitAddResult,
+  type GitAnswer,
+  type GitNotebookInfo,
+  type GitPendingPurge,
+  type GitRefusal,
+  type HostGit,
+  type HostGitManage,
+  type HostGitOwnerChecks,
+  type HostNotebookList,
+  type LocalAgentInfo,
+  type RelayNotebookInfo,
 } from './git';
 import type {
   BrowseError,
@@ -83,20 +90,22 @@ import type {
   MenuCommandEvent,
 } from './window';
 
+export { isHostGit };
 export type {
   AgentServerInfo,
   BrowseError,
   CaptureHotkey,
   CliInfo,
   ClipboardWrite,
+  DesktopAgents,
   DesktopAiAnswer,
   DesktopAiProvider,
   DesktopAiStatus,
   DesktopAnalytics,
   DesktopAnalyticsStatus,
+  DesktopCli,
   DesktopFeedbackAnswer,
   DesktopFrameRequest,
-  DesktopGit,
   DesktopGitHubAccount,
   DesktopGitHubBrowse,
   DesktopGitHubSignIn,
@@ -129,6 +138,11 @@ export type {
   GitHubVia,
   GitNotebookInfo,
   GitPendingPurge,
+  GitRefusal,
+  HostGit,
+  HostGitManage,
+  HostGitOwnerChecks,
+  HostNotebookList,
   LimitsPreview,
   LocalAgentInfo,
   MacWindow,
@@ -143,6 +157,7 @@ export type {
   PageFolderChange,
   PageFolderOpened,
   PluginOrigin,
+  RelayNotebookInfo,
   RepoFolder,
   RepoFolders,
   RepoList,
@@ -157,7 +172,8 @@ export interface PenmossDesktop {
    * window.
    */
   readonly window: 'main' | 'note' | 'capture';
-  readonly menu: {
+  /** Native application menu (Mac app only). */
+  readonly menu?: {
     set(menus: readonly DesktopMenu[]): void;
     onCommand(listener: (event: MenuCommandEvent) => void): () => void;
     /**
@@ -168,10 +184,10 @@ export interface PenmossDesktop {
     takePending(): Promise<string | { readonly path: string } | null>;
   };
   /**
-   * The theme on screen (T28): its two backgrounds and the mode. The windows
+   * The theme on screen (T28, Mac app only): its two backgrounds and the mode. The windows
    * behind the page take the variant macOS shows, and the next launch opens in it.
    */
-  readonly theme: {
+  readonly theme?: {
     set(theme: DesktopTheme): void;
   };
   readonly macWindow?: MacWindow;
@@ -179,10 +195,22 @@ export interface PenmossDesktop {
   readonly extensionHost?: DesktopExtensionHost;
   readonly menuBar?: MenuBar;
   /**
-   * Git notebooks (T50). The capture window has `list` and `onChange` only: it files captures in
-   * the Journal notebook and never runs an engine.
+   * Git notebooks (T50): portable transport on Mac/Relay/Extension, or list-only in the capture
+   * window and Relay Add Notebook flow.
    */
-  readonly git: DesktopGit;
+  readonly git?: HostGit | HostNotebookList;
+  /** Optional notebook management (add/remove/update/setToken/identity): Mac and Relay. */
+  readonly gitManage?: HostGitManage;
+  /** Optional Touch ID / OS owner checks for purge and history restore (Mac only). */
+  readonly gitOwnerChecks?: HostGitOwnerChecks;
+  /** Browsing GitHub repositories/branches/folders/plugins (Mac main window & Relay). */
+  readonly github?: DesktopGitHubBrowse;
+  /** GitHub device sign-in for Penmoss's OAuth app (Mac only, T82, A1170). */
+  readonly githubSignIn?: DesktopGitHubSignIn;
+  /** Local agents connected to git notebooks on this Mac (T54, A993). */
+  readonly agents?: DesktopAgents;
+  /** The `penmoss` CLI command installer on this Mac (A992). */
+  readonly cli?: DesktopCli;
   /**
    * Send feedback (T49, A798): `capturePage()` of this window as a PNG, taken as the form
    * opens, so it shows the screen behind the form. Null when it could not be taken. Absent in
@@ -214,28 +242,28 @@ export interface PenmossDesktop {
    * when the request is refused. Main and note windows; in a browser, the relay signs it.
    */
   readonly frames?: DesktopFrames;
-  readonly clipboard: {
+  readonly clipboard?: {
     /** Only just after a key press or click, or a menu command (false otherwise). */
     write(data: ClipboardWrite): Promise<boolean>;
   };
   /**
    * Runs `save` before the window closes or the app quits, so the last
    * keystrokes are stored (the app waits up to 3 s).
+   * `close`: a window closes or the app quits; `flush`: store only (#174 review).
    */
-  /** `close`: a window closes or the app quits; `flush`: store only (#174 review). */
-  onBeforeClose(save: (reason: 'close' | 'flush') => Promise<void>): () => void;
+  onBeforeClose?(save: (reason: 'close' | 'flush') => Promise<void>): () => void;
   /**
    * Another window stored changes: read them from IndexedDB. `ids` names the records it wrote
    * (T45, A711); absent, read everything (the capture window's save).
    */
-  onStoreChanged(listener: (ids?: readonly string[]) => void): () => void;
+  onStoreChanged?(listener: (ids?: readonly string[]) => void): () => void;
   /**
    * This window stored these records (null: too many to name): the main process tells every
    * other window (T45, A711).
    */
-  stored(ids: readonly string[] | null): void;
-  /** In-app paths to open (deep links: `penmoss://note/<id>`). */
-  onOpenPath(listener: (path: string) => void): () => void;
+  stored?(ids: readonly string[] | null): void;
+  /** In-app paths to open (deep links: `penmoss://note/<id>`, Mac app only). */
+  onOpenPath?(listener: (path: string) => void): () => void;
   /**
    * Web clips (PEN-213): the host fetches a captured link's page, its pictures and, where it
    * has a web view, a screenshot. Absent on a host that cannot fetch.
@@ -263,7 +291,8 @@ export interface PenmossDesktop {
       }) => void,
     ): () => void;
   };
-  readonly capture: {
+  /** Quick Capture window & global hotkey (Mac app only). */
+  readonly capture?: {
     /** Hides the capture window (after Escape, or a save: `saved` tells the main window). */
     done(saved: boolean): void;
     onShow(listener: () => void): () => void;
@@ -281,7 +310,9 @@ declare global {
 }
 
 export function desktop(): PenmossDesktop | null {
-  return typeof window === 'undefined' ? null : (window.penmossDesktop ?? null);
+  const win = (globalThis as { readonly window?: { readonly penmossDesktop?: PenmossDesktop } })
+    .window;
+  return win?.penmossDesktop ?? null;
 }
 
 /** The app in a browser, served by a relay at `/app` (PEN-201, A1711). */

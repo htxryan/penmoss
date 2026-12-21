@@ -17,7 +17,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import {
   type AgentServerInfo,
   type CliInfo,
-  type DesktopGit,
+  type DesktopAgents,
+  type DesktopCli,
   type GitAnswer,
   type LocalAgentInfo,
 } from '@penmoss/host-api';
@@ -56,20 +57,20 @@ function said<T>(result: GitAnswer<T> | null): string | null {
  * Settings → Agents → The MCP Server (PEN-155): the one server for every notebook, and how to
  * give it to Claude Code (with its channel, if wanted) and Codex.
  */
-export function AgentServer({ git }: { git: DesktopGit }) {
+export function AgentServer({ cli }: { cli: DesktopCli }) {
   const id = useId();
   const [server, setServer] = useState<AgentServerInfo | null>(null);
   const [channel, setChannel] = useState(false);
   useEffect(() => {
     let cancelled = false;
-    void git.cli().then(
-      (cli) => !cancelled && setServer(cli?.server ?? null),
+    void cli.status().then(
+      (info) => !cancelled && setServer(info?.server ?? null),
       () => undefined,
     );
     return () => {
       cancelled = true;
     };
-  }, [git]);
+  }, [cli]);
   if (!server) return null;
   return (
     <section
@@ -124,11 +125,11 @@ export function AgentServer({ git }: { git: DesktopGit }) {
 }
 
 export function GitLocalAgents({
-  git,
+  agents: agentsBridge,
   localId,
   onAgents,
 }: {
-  git: DesktopGit;
+  agents: DesktopAgents;
   localId: string;
   /** The agent copies, each time they are read. */
   onAgents?: (agents: readonly LocalAgentInfo[]) => void;
@@ -147,7 +148,7 @@ export function GitLocalAgents({
 
   useEffect(() => {
     let cancelled = false;
-    void git.agents(localId).then(
+    void agentsBridge.list(localId).then(
       (result) => {
         if (cancelled) return;
         if (result?.ok) {
@@ -163,13 +164,13 @@ export function GitLocalAgents({
     return () => {
       cancelled = true;
     };
-  }, [git, localId, version]);
+  }, [agentsBridge, localId, version]);
 
   const remove = async (agent: LocalAgentInfo, force: boolean) => {
     setBusy(true);
     setMessage(null);
     try {
-      const result = await git.disconnectAgent(agent.name, force);
+      const result = await agentsBridge.disconnect(agent.name, force);
       if (result && !result.ok && result.error.code === 'unsynced_changes') {
         setUnsynced(agent);
         return;
@@ -269,7 +270,7 @@ export function GitLocalAgents({
 }
 
 /** Settings → Agents → The penmoss Command (A992, A1098). */
-export function CommandLine({ git }: { git: DesktopGit }) {
+export function CommandLine({ cli: cliBridge }: { cli: DesktopCli }) {
   const id = useId();
   /** Undefined until main answers; null when this window cannot ask (not the main window). */
   const [cli, setCli] = useState<CliInfo | null | undefined>(undefined);
@@ -281,7 +282,7 @@ export function CommandLine({ git }: { git: DesktopGit }) {
   useEffect(() => {
     let cancelled = false;
     const read = () =>
-      void git.cli().then(
+      void cliBridge.status().then(
         (value) => !cancelled && setCli(value),
         () => undefined,
       );
@@ -300,7 +301,7 @@ export function CommandLine({ git }: { git: DesktopGit }) {
       clearTimeout(again);
       window.removeEventListener('focus', onFocus);
     };
-  }, [git]);
+  }, [cliBridge]);
 
   const change = async (run: () => Promise<GitAnswer<CliInfo> | null>, done: string) => {
     setBusy(true);
@@ -420,7 +421,7 @@ export function CommandLine({ git }: { git: DesktopGit }) {
             disabled={busy}
             onClick={() =>
               void change(
-                () => git.installCli(),
+                () => cliBridge.install(),
                 cli.state === 'missing' ? 'Installed.' : 'Updated: it runs this copy of Penmoss.',
               )
             }
@@ -441,7 +442,7 @@ export function CommandLine({ git }: { git: DesktopGit }) {
             className="btn"
             data-testid="git-cli-remove"
             disabled={busy}
-            onClick={() => void change(() => git.removeCli(), 'Removed.')}
+            onClick={() => void change(() => cliBridge.remove(), 'Removed.')}
           >
             Remove Command
           </button>

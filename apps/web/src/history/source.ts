@@ -15,6 +15,7 @@ import { revertChange } from '@penmoss/model/revert';
 import { restoreContent } from '@penmoss/model/history';
 import { versionMarkdown } from '@penmoss/model/markdown';
 import { createYjs14Replica } from '@penmoss/model/yjs14';
+import { isHostGit } from '@penmoss/host-api';
 import type { Notes } from '../notes';
 import type { GitSource } from '../sources';
 import { IpcGitTransport } from '@penmoss/host-api/ipc-transport';
@@ -147,6 +148,9 @@ function keptIn(notes: Notes): KeptSummaries {
 function readerOf(source: GitSource, notes: Notes): NotebookHistory {
   let reader = readers.get(source);
   if (!reader) {
+    if (!isHostGit(source.git)) {
+      throw new HistoryError('no-notebook', 'This window cannot read git history.');
+    }
     const info = source.info;
     const root = info.dir ? `${info.dir}/` : '';
     reader = new NotebookHistory(

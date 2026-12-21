@@ -1,6 +1,6 @@
 /** A notebook page's Git tab (GitNotebooksSettings.tsx). */
 import { useId, useState, type FormEvent } from 'react';
-import { type DesktopGit, type GitNotebookInfo } from '@penmoss/host-api';
+import { type GitNotebookInfo, type HostGitManage } from '@penmoss/host-api';
 import { type GitSource, useGitInfo } from '..';
 import { SettingRow, Switch } from '../../settings/kit';
 import { type Answer } from './notebook-settings-shared';
@@ -8,13 +8,13 @@ import { type Answer } from './notebook-settings-shared';
 /** Git: this notebook's commit name and email, signing, and the sign-in it uses. */
 export function GitTab({
   source,
-  git,
+  manage,
   identity,
   answer,
   busy,
 }: {
   source: GitSource;
-  git: DesktopGit;
+  manage: HostGitManage | undefined;
   identity: { name: string; email: string } | null;
   answer: Answer;
   busy: boolean;
@@ -28,7 +28,13 @@ export function GitTab({
         <div className="settings-row-text">
           <span className="settings-row-label">Commit Name and Email</span>
         </div>
-        <CommitIdentity info={info} git={git} identity={identity} answer={answer} busy={busy} />
+        <CommitIdentity
+          info={info}
+          manage={manage}
+          identity={identity}
+          answer={answer}
+          busy={busy}
+        />
       </div>
       <SettingRow setting="sign-commits" label="Sign Commits" labelFor={`${id}-sign`}>
         <Switch
@@ -38,7 +44,10 @@ export function GitTab({
           data-testid="git-sign"
           onChange={(event) =>
             void answer(
-              () => git.update(info.localId, { sign: event.target.checked }),
+              () =>
+                manage?.update
+                  ? manage.update(info.localId, { sign: event.target.checked })
+                  : Promise.resolve(null),
               () =>
                 event.target.checked
                   ? 'Signs commits as git’s configuration says.'
@@ -67,7 +76,8 @@ export function GitTab({
             const value = token.trim();
             setToken('');
             void answer(
-              () => git.setToken(info.localId, value),
+              () =>
+                manage?.setToken ? manage.setToken(info.localId, value) : Promise.resolve(null),
               () => 'Kept in the Keychain. Penmoss never shows it again.',
             ).then(() => source.syncNow());
           }}
@@ -108,7 +118,10 @@ export function GitTab({
                 disabled={busy}
                 onClick={() =>
                   void answer(
-                    () => git.setToken(info.localId, null),
+                    () =>
+                      manage?.setToken
+                        ? manage.setToken(info.localId, null)
+                        : Promise.resolve(null),
                     () => 'Forgot the token: git’s own credentials are used.',
                   )
                 }
@@ -130,13 +143,13 @@ export function GitTab({
  */
 function CommitIdentity({
   info,
-  git,
+  manage,
   identity,
   answer,
   busy,
 }: {
   info: GitNotebookInfo;
-  git: DesktopGit;
+  manage: HostGitManage | undefined;
   identity: { name: string; email: string } | null;
   answer: <T>(
     run: () => Promise<
@@ -163,7 +176,7 @@ function CommitIdentity({
             ? null
             : { name: name.trim() || (fallback?.name ?? ''), email: email.trim() };
         void answer(
-          () => git.update(info.localId, { author }),
+          () => (manage?.update ? manage.update(info.localId, { author }) : Promise.resolve(null)),
           () =>
             author
               ? `Commits as ${author.name} <${author.email}> from the next one.`

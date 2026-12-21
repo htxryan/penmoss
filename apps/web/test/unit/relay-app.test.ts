@@ -103,11 +103,13 @@ async function visit(fetch: (input: RequestInfo | URL, init?: RequestInit) => Pr
     fetch,
     userAgent: CHROME_ON_WINDOWS,
   });
-  const [info] = await desktop.git.list();
+  const git = desktop.git!;
+  const [info] = await git.list();
   const store = connection(memoryNotes());
   const kv = memoryEngineKv();
   const source = new GitSource(info!, {
-    git: desktop.git,
+    git,
+    ...(desktop.gitManage ? { manage: desktop.gitManage } : {}),
     directory,
     canHost: true,
     notices: false,

@@ -73,11 +73,15 @@ test('edits a note in a git notebook, opens it again with the network blocked, a
     'undefined',
     'undefined',
     [
+      // Local agents connected to git notebooks on this Mac (T54, A993).
+      'agents',
       // AI Descriptions (PEN-161): the providers' status and the call; the key never comes back.
       'ai',
       // Usage analytics and the log file (PEN-137): events by name, never note data.
       'analytics',
       'capture',
+      // The `penmoss` CLI command installer on this Mac (A992).
+      'cli',
       // Web clips (PEN-213): main fetches a captured link's page, its pictures and a screenshot.
       'clip',
       'clipboard',
@@ -87,6 +91,10 @@ test('edits a note in a git notebook, opens it again with the network blocked, a
       // Plugin frames (PEN-296): main signs each frame's grant and serves its runner.
       'frames',
       'git',
+      'gitManage',
+      'gitOwnerChecks',
+      'github',
+      'githubSignIn',
       'githubToken',
       // The Mac's window behaviours (A720–A725) and its menu bar icon (T51, A945): a Mac only.
       ...(mac ? ['macWindow'] : []),

@@ -46,11 +46,11 @@ import {
   saveRelayAuth,
   signInToRelay,
   signOutOfRelay,
-  type ExtensionGitNotebookInfo,
   type ExtensionIdentityApi,
   type ExtensionStorageArea,
   type StoredRelayAuth,
 } from './relay-backend';
+import type { GitNotebookInfo } from '@penmoss/host-api';
 
 interface ExtensionGlobal {
   readonly chrome?: BrowserApi;
@@ -123,7 +123,7 @@ interface BrowserApi extends ClipBrowserApi {
 }
 
 interface FakeNotebookState {
-  readonly info: Record<string, unknown>;
+  readonly info: GitNotebookInfo;
   readonly branch: string;
   readonly remote: MemoryRemote;
   readonly transport: MemoryTransport;
@@ -155,7 +155,7 @@ let testScreenshotBase64: string | null = null;
 interface SeedMessage {
   readonly type: 'penmoss:test:seed';
   readonly label?: string;
-  readonly notebook: Record<string, unknown> & { readonly localId: string };
+  readonly notebook: GitNotebookInfo;
   readonly files: Readonly<Record<string, string>>;
 }
 
@@ -230,9 +230,7 @@ function makeSimulatedPort(sim: SimulatedNativeHost): NativePort | null {
                 result: {
                   version: sim.version,
                   appRunning: sim.appRunning,
-                  notebooks: [...sim.notebooks.values()].map(
-                    (e) => e.info as unknown as ExtensionGitNotebookInfo,
-                  ),
+                  notebooks: [...sim.notebooks.values()].map((e) => e.info),
                 },
               });
               return;
@@ -539,15 +537,11 @@ function isLocalhostUrl(raw: string): boolean {
 }
 
 async function seedEntry(
-  notebook: Record<string, unknown> & { readonly localId: string },
+  notebook: GitNotebookInfo,
   files: Readonly<Record<string, string>>,
 ): Promise<FakeNotebookState> {
-  const branch =
-    typeof notebook['branch'] === 'string' && notebook['branch'] ? notebook['branch'] : 'main';
-  const dir =
-    typeof notebook['dir'] === 'string' && notebook['dir']
-      ? `${notebook['dir'].replace(/^\/+|\/+$/g, '')}/`
-      : '';
+  const branch = notebook.branch || 'main';
+  const dir = notebook.dir ? `${notebook.dir.replace(/^\/+|\/+$/g, '')}/` : '';
   const remote = new MemoryRemote();
   const tree = new Map<string, string>();
   for (const [path, b64] of Object.entries(files)) {
@@ -580,7 +574,7 @@ async function handleMessage(
     case 'penmoss:test:native': {
       const action = msg['action'];
       if (action === 'seed') {
-        const notebook = msg['notebook'] as Record<string, unknown> & { readonly localId: string };
+        const notebook = msg['notebook'] as GitNotebookInfo;
         const files = msg['files'] as Readonly<Record<string, string>>;
         const entry = await seedEntry(notebook, files);
         const notebooks = simulatedNative?.notebooks ?? new Map<string, FakeNotebookState>();

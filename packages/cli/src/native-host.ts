@@ -17,6 +17,7 @@
  */
 import { toBase64 } from '@penmoss/core/base64';
 import { isShortNoteRef } from '@penmoss/core/note-ref';
+import type { GitAnswer, GitNotebookInfo } from '@penmoss/host-api';
 
 /** Outgoing JSON frame limit (bytes), leaving generous headroom below the 1 MiB browser cap. */
 export const NATIVE_CHUNK_LIMIT = 700_000;
@@ -25,40 +26,20 @@ const MAX_INCOMING_BYTES = 32 * 1024 * 1024;
 
 const NOTE_ULID = /^[0-9A-HJKMNP-TV-Z]{26}$/i;
 
-export interface NativeHostNotebook {
-  readonly localId: string;
-  readonly notebookId: string;
-  readonly name: string;
-  readonly create: boolean;
-  readonly remote: string;
-  readonly repository: string;
-  readonly host: string;
-  readonly branch: string;
-  readonly dir: string;
-  readonly pushDelayS: number;
-  readonly pullEveryMin: number;
-  readonly sign: boolean;
-  readonly author: null;
-  readonly hasToken: boolean;
-  readonly filterIgnored: boolean;
-}
+export type NativeHostNotebook = GitNotebookInfo;
 
 export interface NativeHostHandler {
   hello(): Promise<{
     readonly version: string;
     readonly appRunning: boolean;
-    readonly notebooks: readonly NativeHostNotebook[];
+    readonly notebooks: readonly GitNotebookInfo[];
   }>;
   gitOp(localId: string, wireBase64: string): Promise<{ readonly wire: string }>;
   writer(
     localId: string,
     browserId: string,
     call: Record<string, unknown>,
-  ): Promise<{
-    readonly ok: boolean;
-    readonly value?: unknown;
-    readonly error?: { readonly code: string; readonly message: string };
-  }>;
+  ): Promise<GitAnswer<unknown>>;
   clipPicture(
     url: string,
   ): Promise<

@@ -25,7 +25,11 @@ if (root && start) {
   setHostWords(RELAY_WORDS);
   const relay = relayDesktop(relayCall(start.csrf));
   window.penmossDesktop = relay.desktop;
-  const sources = new Sources({ git: relay.git, makeGit: relaySource(relay.notebooks) });
+  const sources = new Sources({
+    git: relay.git,
+    gitManage: relay.gitManage,
+    makeGit: relaySource(relay.notebooks),
+  });
   void sources.load();
   const toNotebooks = (added?: string) =>
     location.assign(added ? `/notebooks?added=${encodeURIComponent(added)}` : '/notebooks');
@@ -34,6 +38,8 @@ if (root && start) {
       <SourcesProvider sources={sources}>
         <AddNotebook
           git={relay.git}
+          gitManage={relay.gitManage}
+          github={relay.github}
           onClose={() => toNotebooks()}
           onAdded={(notebookId) =>
             toNotebooks((notebookId ? sources.gitSource(notebookId)?.name : undefined) ?? undefined)

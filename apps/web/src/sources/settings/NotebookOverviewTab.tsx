@@ -1,7 +1,7 @@
 /** A notebook page's Overview tab (GitNotebooksSettings.tsx). */
 import { Icon } from '@penmoss/ui/icons';
 import { useId, useState, useSyncExternalStore, type FormEvent } from 'react';
-import { type DesktopGit } from '@penmoss/host-api';
+import { type HostGitManage } from '@penmoss/host-api';
 import { navigate, settingsPath } from '../../router';
 import { BadgeSettings } from './BadgeSettings';
 import { repositoryLink } from './repository-link';
@@ -41,13 +41,13 @@ function useNoteCount(source: GitSource): number {
 /** Overview: Name, Repository, its notes, Copy Settings…, and Remove from This Mac… at the foot. */
 export function OverviewTab({
   source,
-  git,
+  manage,
   answer,
   busy,
   onMessage,
 }: {
   source: GitSource;
-  git: DesktopGit;
+  manage: HostGitManage | undefined;
   answer: Answer;
   busy: boolean;
   onMessage: (message: string) => void;
@@ -69,7 +69,10 @@ export function OverviewTab({
 
   const removeNow = (lost: { notes: number; folders: boolean } | null) =>
     void answer(
-      () => git.remove(info.localId, lost ? lost.notes + (lost.folders ? 1 : 0) : null),
+      () =>
+        manage?.remove
+          ? manage.remove(info.localId, lost ? lost.notes + (lost.folders ? 1 : 0) : null)
+          : Promise.resolve(null),
       () =>
         lost && lost.notes === 0 && !lost.folders
           ? `Removed “${info.name}” from ${hostWords().here}. Everything was pushed: the repository keeps it all.`

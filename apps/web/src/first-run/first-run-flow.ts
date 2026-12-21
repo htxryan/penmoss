@@ -7,6 +7,7 @@ import { nameFromRepo } from '@penmoss/core/repo-names';
 import type {
   BrowseError,
   DesktopGitHubBrowse,
+  DesktopGitHubSignIn,
   GitAddResult,
   GitAnswer,
   GitHubAccountChoice,
@@ -138,6 +139,7 @@ export function asAccount(
 export async function readHub(
   github: DesktopGitHubBrowse,
   account?: GitHubAccountChoice,
+  signIn?: DesktopGitHubSignIn | null,
 ): Promise<{ ok: true; hub: Hub } | { ok: false; error: BrowseError }> {
   const answer = await github.repos(...(account === undefined ? [] : [account])).catch(() => null);
   if (!answer) {
@@ -148,7 +150,7 @@ export async function readHub(
   const list = owners?.ok ? owners.value : null;
   let login = list?.find((each) => each.kind === 'user')?.login ?? null;
   if (!login && answer.via === 'penmoss') {
-    login = account ?? (await github.signIn.status().catch(() => null))?.login ?? null;
+    login = account ?? (await signIn?.status().catch(() => null))?.login ?? null;
   }
   return {
     ok: true,

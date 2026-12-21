@@ -9,7 +9,13 @@
  */
 import { Icon } from '@penmoss/ui/icons';
 import { useEffect, useState } from 'react';
-import type { BrowseError, DesktopGitHubBrowse, GitHubAccountChoice } from '@penmoss/host-api';
+import {
+  desktop,
+  type BrowseError,
+  type DesktopGitHubBrowse,
+  type DesktopGitHubSignIn,
+  type GitHubAccountChoice,
+} from '@penmoss/host-api';
 import { accountChoices } from './github-choices';
 import { useDeviceSignIn } from './device-sign-in';
 import { FIRST_RUN_DOCS, readHub, type Hub } from './first-run-flow';
@@ -22,6 +28,7 @@ type Check =
 
 export function GitHubAccess({
   github,
+  signIn = desktop()?.githubSignIn ?? null,
   onReady,
   onUrl,
   back,
@@ -29,6 +36,7 @@ export function GitHubAccess({
   add = false,
 }: {
   github: DesktopGitHubBrowse;
+  signIn?: DesktopGitHubSignIn | null;
   onReady: (hub: Hub) => void;
   onUrl: () => void;
   back: () => void;
@@ -42,7 +50,7 @@ export function GitHubAccess({
   const [asked, setAsked] = useState(add ? -1 : 0);
   /** Penmoss's own sign-in just finished: 2.5, then Continue. */
   const [signedIn, setSignedIn] = useState(false);
-  const device = useDeviceSignIn(github.signIn, () => setSignedIn(true));
+  const device = useDeviceSignIn(signIn, () => setSignedIn(true));
   /** The account picked, or just signed in to: its repositories are read (A1617). */
   const [picked, setPicked] = useState<{ account: GitHubAccountChoice | undefined } | null>(
     keep ?? null,
@@ -60,7 +68,7 @@ export function GitHubAccess({
       const kept = picked && choices.some((each) => each.account === picked.account);
       // With one account or none, no choice: git's sign-in, else Penmoss's.
       const account = kept ? picked.account : choices.length >= 2 ? choices[0]!.account : undefined;
-      const answer = await readHub(github, account);
+      const answer = await readHub(github, account, signIn);
       if (!live) return;
       if (answer.ok) onReady(answer.hub);
       else setCheck({ state: 'failed', error: answer.error });

@@ -1,6 +1,6 @@
 /** Git notebooks, local agents and CLI host contracts (T50, T54). */
 import type { WriterRecord } from '@penmoss/git-notebook';
-import type { DesktopGitHubBrowse, GitHubAccountChoice } from './github';
+import type { GitHubAccountChoice } from './github';
 
 /** A note a sync would delete for good, as main names it from the branch (A855). */
 export interface GitPendingPurge {
@@ -56,8 +56,23 @@ export interface GitNotebookInfo {
   readonly filterIgnored: boolean;
 }
 
+/** A served notebook as the relay lists it, with its sync status. */
+export interface RelayNotebookInfo {
+  readonly notebookId: string;
+  readonly name: string;
+  readonly remote: string;
+  readonly repository: string;
+  readonly branch: string;
+  readonly dir: string;
+  readonly hasToken: boolean;
+  /** When it last synced (ms), or null for not yet. */
+  readonly syncedAt: number | null;
+  /** What went wrong with its last sync, in a sentence. */
+  readonly problem: string | null;
+}
+
 /** A refusal from the main process, shown as it is (A824: with the host's own words). */
-interface GitRefusal {
+export interface GitRefusal {
   readonly code: string;
   readonly message: string;
   readonly hostMessage?: string;
@@ -119,11 +134,43 @@ export interface CliInfo {
 }
 
 /**
- * Git notebooks (T50 G3, G5; A853–A857): main runs git and keeps each notebook's token; the page
- * runs the engine. Main and note windows only.
+ * Where a host keeps the writer's record too (PEN-201, A1709): a browser's page keeps nothing
+ * of its own between visits, so the relay keeps its writer, which each visit resumes. `label`
+ * names the writer in History ("Chrome on Windows"). The Mac keeps them in the profile.
  */
-export interface DesktopGit {
+interface HostWriters {
+  readonly label: string;
+  resume(localId: string): Promise<WriterRecord | null>;
+  keep(localId: string, record: WriterRecord): Promise<void>;
+}
+
+/** Minimal list-only view of git notebooks (capture window and Relay Add Notebook page). */
+export interface HostNotebookList {
   list(): Promise<GitNotebookInfo[]>;
+  /** The list changed (added, removed, a token set): read it again. */
+  onChange(listener: () => void): () => void;
+}
+
+/**
+ * Portable git transport and notebook list (T50 G3, G5; A853–A857): every host that runs a git
+ * engine (Mac, Relay `/app`, browser extension) implements this and nothing else is required.
+ */
+export interface HostGit extends HostNotebookList {
+  writerSecret(localId: string, value?: string): Promise<GitAnswer<string | null> | null>;
+  readonly writers?: HostWriters;
+  /** One transport call for the engine (A836): the host checks its arguments first. */
+  op(localId: string, op: string, args: readonly unknown[]): Promise<GitAnswer<unknown> | null>;
+  /** Stops every git of the notebook now (a sync out of time, A852); resolves once stopped. */
+  cancel(localId: string): Promise<unknown>;
+}
+
+/** Type guard distinguishing a full `HostGit` transport from a list-only `HostNotebookList`. */
+export function isHostGit(git: HostGit | HostNotebookList | null | undefined): git is HostGit {
+  return git !== null && git !== undefined && 'op' in git;
+}
+
+/** Optional notebook lifecycle operations (Mac + Relay; absent on the browser extension). */
+export interface HostGitManage {
   add(input: {
     readonly remote: string;
     readonly branch: string;
@@ -141,11 +188,11 @@ export interface DesktopGit {
    * Asks the Mac's owner first (Touch ID); only just after a key press or click. `unpushed`:
    * how many notes have changes not pushed (null: not known), which the owner check names.
    */
-  remove(
+  remove?(
     localId: string,
     unpushed: number | null,
   ): Promise<GitAnswer<{ readonly notebookId: string }> | null>;
-  update(
+  update?(
     localId: string,
     patch: {
       readonly pushDelayS?: number;
@@ -161,57 +208,37 @@ export interface DesktopGit {
     },
   ): Promise<GitAnswer<GitNotebookInfo> | null>;
   /** Written only: the token never comes back (A857). Null forgets it. */
-  setToken(localId: string, token: string | null): Promise<GitAnswer<null> | null>;
-  /**
-   * Delete for good of one note asks the Mac's owner first (D34, A828); main then lets a commit
-   * delete that note for good, and no other, for 10 minutes (A855). A list confirms again, in one
-   * check, those of its notes not deleted on the branch yet whose confirmation ran out; main
-   * refuses the whole list if any note in it was never confirmed on this Mac.
-   */
+  setToken?(localId: string, token: string | null): Promise<GitAnswer<null> | null>;
+  identity?(): Promise<{ readonly name: string; readonly email: string } | null>;
+}
+
+/**
+ * Optional OS owner confirmation checks (Touch ID on Mac, D34, A828, A855). Absent on Relay and
+ * the browser extension, where confirmations stay in-page.
+ */
+export interface HostGitOwnerChecks {
   purgeCheck(localId: string, noteId: string | readonly string[]): Promise<GitAnswer<null> | null>;
-  /**
-   * History's restore or revert asks the Mac's owner first, naming the note from the branch, as
-   * Android's does (A877, A901). Nothing is recorded: the page waits for the answer.
-   */
   restoreCheck(localId: string, noteId: string, revert: boolean): Promise<GitAnswer<null> | null>;
-  /**
-   * What confirming Delete for good again would take, named by main from the branch (A855);
-   * `also` adds notes by id (listed unless deleted for good on the branch).
-   */
   purgesToConfirm(
     localId: string,
     also?: readonly string[],
   ): Promise<GitAnswer<readonly GitPendingPurge[]> | null>;
-  writerSecret(localId: string, value?: string): Promise<GitAnswer<string | null> | null>;
-  /**
-   * Where a host keeps the writer's record too (PEN-201, A1709): a browser's page keeps nothing
-   * of its own between visits, so the relay keeps its writer, which each visit resumes. `label`
-   * names the writer in History ("Chrome on Windows"). The Mac keeps them in the profile.
-   */
-  readonly writers?: {
-    readonly label: string;
-    resume(localId: string): Promise<WriterRecord | null>;
-    keep(localId: string, record: WriterRecord): Promise<void>;
-  };
-  /** One transport call for the engine (A836): main checks its arguments first. */
-  op(localId: string, op: string, args: readonly unknown[]): Promise<GitAnswer<unknown> | null>;
-  /** Stops every git of the notebook now (a sync out of time, A852); resolves once stopped. */
-  cancel(localId: string): Promise<unknown>;
-  identity(): Promise<{ readonly name: string; readonly email: string } | null>;
-  /** The list changed (added, removed, a token set): read it again. */
-  onChange(listener: () => void): () => void;
-  /** Agents connected to this notebook on this Mac: their clones in `~/.penmoss` (T54, A993). */
-  agents(localId: string): Promise<GitAnswer<readonly LocalAgentInfo[]> | null>;
+}
+
+/** Local agents connected to git notebooks on this Mac (T54, A993). */
+export interface DesktopAgents {
+  list(localId: string): Promise<GitAnswer<readonly LocalAgentInfo[]> | null>;
   /**
    * Removes an agent's clone; refuses `unsynced_changes` when it has changes not pushed. `force`
    * loses them, after Touch ID. Only just after a click.
    */
-  disconnectAgent(name: string, force: boolean): Promise<GitAnswer<null> | null>;
-  /** The `penmoss` command on this Mac (A992). */
-  cli(): Promise<CliInfo | null>;
+  disconnect(name: string, force: boolean): Promise<GitAnswer<null> | null>;
+}
+
+/** The `penmoss` CLI installer on this Mac (A992). */
+export interface DesktopCli {
+  status(): Promise<CliInfo | null>;
   /** Writes `~/.local/bin/penmoss`; never over another program's. Only just after a click. */
-  installCli(): Promise<GitAnswer<CliInfo> | null>;
-  removeCli(): Promise<GitAnswer<CliInfo> | null>;
-  /** Browsing GitHub in Add a Git Notebook (T81, A1165): main answers the main window only. */
-  readonly github: DesktopGitHubBrowse;
+  install(): Promise<GitAnswer<CliInfo> | null>;
+  remove(): Promise<GitAnswer<CliInfo> | null>;
 }

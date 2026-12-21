@@ -5,23 +5,10 @@
  * with a pluggable `ExtensionBackend` (git ops, writers, clip, analytics) and coordinates changes
  * across extension pages (panel, popup, new tab, options, note) via a `BroadcastChannel`.
  */
-import type {
-  DesktopAnalyticsStatus,
-  DesktopGit,
-  GitAnswer,
-  PenmossDesktop,
-} from '@penmoss/host-api';
+import type { DesktopAnalyticsStatus, HostGit, PenmossDesktop } from '@penmoss/host-api';
 import type { ExtensionBackend } from './backend';
 
 const CHANNEL_NAME = 'penmoss-extension';
-
-const UNSUPPORTED_IN_EXTENSION: GitAnswer<never> = {
-  ok: false,
-  error: {
-    code: 'unsupported',
-    message: 'Manage notebooks in the Penmoss Mac app or on your relay.',
-  },
-};
 
 interface ExtensionDesktopOptions {
   readonly backend: ExtensionBackend;
@@ -67,15 +54,8 @@ export function extensionDesktop(options: ExtensionDesktopOptions): PenmossDeskt
     tabs?.postMessage({ kind: 'list' });
   });
 
-  const git: DesktopGit = {
+  const git: HostGit = {
     list: async () => [...(await backend.listNotebooks())],
-    add: () => Promise.resolve(UNSUPPORTED_IN_EXTENSION),
-    remove: () => Promise.resolve(UNSUPPORTED_IN_EXTENSION),
-    update: () => Promise.resolve(UNSUPPORTED_IN_EXTENSION),
-    setToken: () => Promise.resolve(UNSUPPORTED_IN_EXTENSION),
-    purgeCheck: () => Promise.resolve({ ok: true, value: null }),
-    restoreCheck: () => Promise.resolve({ ok: true, value: null }),
-    purgesToConfirm: () => Promise.resolve({ ok: true, value: [] }),
     writerSecret: (localId, value) => backend.writerSecret(localId, value),
     writers: {
       label: backend.writerLabel,
@@ -87,33 +67,11 @@ export function extensionDesktop(options: ExtensionDesktopOptions): PenmossDeskt
       await backend.cancel?.(localId);
       return null;
     },
-    identity: () => Promise.resolve(null),
     onChange: (listener) => {
       changed.add(listener);
       return () => {
         changed.delete(listener);
       };
-    },
-    agents: () => Promise.resolve(UNSUPPORTED_IN_EXTENSION),
-    disconnectAgent: () => Promise.resolve(UNSUPPORTED_IN_EXTENSION),
-    cli: () => Promise.resolve(null),
-    installCli: () => Promise.resolve(UNSUPPORTED_IN_EXTENSION),
-    removeCli: () => Promise.resolve(UNSUPPORTED_IN_EXTENSION),
-    github: {
-      repos: () => Promise.resolve(null),
-      folders: () => Promise.resolve(null),
-      branches: () => Promise.resolve(null),
-      owners: () => Promise.resolve(null),
-      create: () => Promise.resolve(null),
-      gitLogin: () => Promise.resolve(null),
-      pluginLatest: () => Promise.resolve(null),
-      plugin: () => Promise.resolve(null),
-      signIn: {
-        status: () => Promise.resolve({ available: false, state: { state: 'idle' }, login: null }),
-        start: () => Promise.resolve(null),
-        cancel: () => Promise.resolve(null),
-        onChange: () => () => undefined,
-      },
     },
   };
 
@@ -121,12 +79,6 @@ export function extensionDesktop(options: ExtensionDesktopOptions): PenmossDeskt
     platform: 'extension',
     version: backend.version,
     window: 'main',
-    menu: {
-      set: () => undefined,
-      onCommand: () => () => undefined,
-      takePending: () => Promise.resolve(null),
-    },
-    theme: { set: () => undefined },
     git,
     ...(backend.analytics ? { analytics: backend.analytics } : {}),
     ...(backend.clip ? { clip: backend.clip } : {}),
@@ -172,13 +124,6 @@ export function extensionDesktop(options: ExtensionDesktopOptions): PenmossDeskt
     },
     stored: (ids) => {
       tabs?.postMessage({ kind: 'stored', ids });
-    },
-    onOpenPath: () => () => undefined,
-    capture: {
-      done: () => undefined,
-      onShow: () => () => undefined,
-      hotkey: () => Promise.resolve(null),
-      setHotkey: () => Promise.resolve(null),
     },
   };
 }

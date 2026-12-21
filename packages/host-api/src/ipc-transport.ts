@@ -5,11 +5,11 @@
  * page never reaches a git host and never holds a token.
  */
 import { OpTransport } from '@penmoss/git-notebook';
-import type { DesktopGit } from './git';
+import type { HostGit } from './git';
 
 export class IpcGitTransport extends OpTransport {
   constructor(
-    private readonly git: DesktopGit,
+    private readonly git: HostGit,
     private readonly localId: string,
     /** `docs/notes/` (with the slash) or ''. */
     root: string,

@@ -28,9 +28,13 @@ import { record } from '../analytics';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   desktop,
-  type DesktopGit,
+  type DesktopGitHubBrowse,
+  type DesktopGitHubSignIn,
   type GitHubAccountChoice,
   type GitHubRepo,
+  type HostGit,
+  type HostGitManage,
+  type HostNotebookList,
 } from '@penmoss/host-api';
 import { GitHubSettings } from '../feedback';
 import { gitNotebookPath, navigate } from '../router';
@@ -113,8 +117,11 @@ type Way = 'create' | 'existing' | 'url';
 
 /** The first run, or, outside the Mac app's bridge, where to find it. */
 function FirstRun({ onHold }: { onHold?: (hold: boolean) => void }) {
-  const git = desktop()?.git ?? null;
-  if (!git) {
+  const bridge = desktop();
+  const git = bridge?.git ?? null;
+  const gitManage = bridge?.gitManage ?? null;
+  const github = bridge?.github ?? null;
+  if (!git || !gitManage || !github) {
     return (
       <main className="app-shell first-run-plain" data-testid="first-run">
         <h1 className="brand">
@@ -130,7 +137,14 @@ function FirstRun({ onHold }: { onHold?: (hold: boolean) => void }) {
   }
   return (
     <main className="first-run" data-testid="first-run" data-flow="first-run">
-      <NotebookSteps git={git} firstRun onHold={onHold} />
+      <NotebookSteps
+        git={git}
+        gitManage={gitManage}
+        github={github}
+        githubSignIn={bridge?.githubSignIn ?? null}
+        firstRun
+        onHold={onHold}
+      />
     </main>
   );
 }
@@ -142,10 +156,16 @@ function FirstRun({ onHold }: { onHold?: (hold: boolean) => void }) {
  */
 export function AddNotebook({
   git,
+  gitManage = desktop()?.gitManage,
+  github = desktop()?.github,
+  githubSignIn = desktop()?.githubSignIn ?? null,
   onClose,
   onAdded,
 }: {
-  git: DesktopGit;
+  git: HostGit | HostNotebookList;
+  gitManage?: HostGitManage | undefined;
+  github?: DesktopGitHubBrowse | undefined;
+  githubSignIn?: DesktopGitHubSignIn | null;
   onClose: () => void;
   /** Where a set-up notebook opens; the notebook's page in Settings unless given (the relay's). */
   onAdded?: (notebookId: string | null) => void;
@@ -159,11 +179,15 @@ export function AddNotebook({
     window.addEventListener('keydown', escape);
     return () => window.removeEventListener('keydown', escape);
   }, [onClose]);
+  if (!gitManage || !github) return null;
   return (
     <div className="fr-sheet" role="dialog" aria-modal="true" aria-label="Add Notebook">
       <div className="first-run" data-testid="add-notebook" data-flow="add">
         <NotebookSteps
           git={git}
+          gitManage={gitManage}
+          github={github}
+          githubSignIn={githubSignIn}
           firstRun={false}
           onCancel={onClose}
           onDone={(notebookId) => {
@@ -188,19 +212,24 @@ export function AddNotebook({
  */
 function NotebookSteps({
   git,
+  gitManage,
+  github,
+  githubSignIn,
   firstRun,
   onHold,
   onCancel,
   onDone,
 }: {
-  git: DesktopGit;
+  git: HostGit | HostNotebookList;
+  gitManage: HostGitManage;
+  github: DesktopGitHubBrowse;
+  githubSignIn: DesktopGitHubSignIn | null;
   /** The first run: the welcome, the sample notes, and the first notebook's words. */
   firstRun: boolean;
   onHold?: ((hold: boolean) => void) | undefined;
   onCancel?: (() => void) | undefined;
   onDone?: ((notebookId: string | null) => void) | undefined;
 }) {
-  const github = git.github;
   const [stack, setStack] = useState<readonly Screen[]>([
     firstRun ? { at: 'welcome' } : { at: 'goal' },
   ]);
@@ -339,13 +368,13 @@ function NotebookSteps({
     [browse],
   );
 
-  /** git.add, holding the first run while it works and after it adds (until the first sync). */
+  /** gitManage.add, holding the first run while it works and after it adds (until the first sync). */
   const add: AddNotebook = async (input) => {
     onHold?.(true);
     // The account picked gives the notebook its token (A1617).
     const withAccount =
       input.githubSignIn && account !== undefined ? { ...input, githubAccount: account } : input;
-    const result = await git.add(withAccount).catch(() => null);
+    const result = await gitManage.add(withAccount).catch(() => null);
     if (!(result?.ok && result.value.kind === 'added')) onHold?.(false);
     return result;
   };
@@ -493,6 +522,7 @@ function NotebookSteps({
       body = (
         <GitHubAccess
           github={github}
+          signIn={githubSignIn}
           {...(screen.keep ? { keep: screen.keep } : {})}
           add={screen.add === true}
           onReady={(answer) => {
