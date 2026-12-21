@@ -21,7 +21,7 @@ import {
 import { mountServiceFrame, startServiceFrame } from '@penmoss/plugins/frame';
 import type { GitSource } from '../../sources';
 import { showToast } from '../../toasts';
-import { frameHost, frameTheme, signFrame } from '../frame/frames';
+import { webFramePlatform } from '../frame/frames';
 import { pluginFiles } from '../frame/bundle';
 import { plugins } from './service';
 
@@ -74,12 +74,7 @@ function servicePool(source: GitSource): ServicePool {
         if (!plugin || !grant || !manifest.service) throw new Error(`${manifest.name} is off`);
         return startServiceFrame({
           ...(await pluginFiles(source, plugin)),
-          platform: {
-            host: frameHost,
-            sign: signFrame,
-            theme: frameTheme,
-            attachment: () => Promise.resolve(null),
-          },
+          platform: webFramePlatform(),
           plugin: { id: plugin.id, name: plugin.manifest.name },
           grant,
           entry: manifest.service,

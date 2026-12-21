@@ -6,16 +6,11 @@
  */
 import type { JsonValue, LayoutState } from '@penmoss/core/bases';
 import type { BaseViewManifest, RegisteredPlugin } from '@penmoss/plugins';
-import { startBaseViewFrame, type FramePlatform } from '@penmoss/plugins/frame';
-import { useEffect, useRef, useState } from 'react';
+import { startBaseViewFrame } from '@penmoss/plugins/frame';
+import { useEffect, useRef } from 'react';
 import { useSource } from '../sources';
-import { frameHost, frameTheme, OpenLinkDialog, pluginFiles, plugins, signFrame } from '../plugins';
+import { pluginFiles, plugins, useFrameHost } from '../plugins';
 import { showToast } from '../toasts';
-
-type Shown =
-  | { readonly at: 'opening' }
-  | { readonly at: 'shown'; readonly url: string }
-  | { readonly at: 'failed'; readonly why: string };
 
 export function PluginLayoutView({
   plugin,
@@ -35,13 +30,6 @@ export function PluginLayoutView({
   const source = useSource();
   const grant = source ? plugins.grantOf(source.id, plugin.id) : null;
   const key = JSON.stringify([source?.id, plugin.id, layout.type, state.view.id, grant]);
-  const [shown, setShown] = useState<{ key: string; shown: Shown }>({
-    key,
-    shown: { at: 'opening' },
-  });
-  const now: Shown = shown.key === key ? shown.shown : { at: 'opening' };
-  const [link, setLink] = useState<string | null>(null);
-  const asking = useRef(false);
   const latest = useRef({ state, onOpenNote, onSettings });
   const changed = useRef<(() => void) | null>(null);
   useEffect(() => {
@@ -49,68 +37,42 @@ export function PluginLayoutView({
     changed.current?.();
   }, [state, onOpenNote, onSettings]);
 
-  useEffect(() => {
-    if (!source || !grant) return;
-    let live = true;
-    let dispose: (() => void) | null = null;
-    const platform: FramePlatform = {
-      host: frameHost,
-      sign: signFrame,
-      theme: frameTheme,
-      attachment: () => Promise.resolve(null),
-    };
-    void (async () => {
-      try {
-        const files = await pluginFiles(source, plugin);
-        if (!live) return;
-        const started = await startBaseViewFrame({
-          platform,
-          plugin: { id: plugin.id, name: plugin.manifest.name },
-          grant,
-          ...files,
-          manifest: layout,
-          state: () => latest.current.state,
-          actions: {
-            openNote: (id, where) => latest.current.onOpenNote(id, where),
-            setSettings: (settings) => latest.current.onSettings?.(settings),
-          },
-          ui: {
-            toast: (text, tone) => showToast({ text, tone }),
-            openNote: (id) => latest.current.onOpenNote(id, 'here'),
-            openLink: (url) => {
-              if (asking.current) return;
-              asking.current = true;
-              setLink(url);
-            },
-          },
-        });
-        if (!live) {
-          started.dispose();
-          return;
-        }
-        dispose = started.dispose;
-        changed.current = started.changed;
-        setShown({
-          key,
-          shown: started.url
-            ? { at: 'shown', url: started.url }
-            : { at: 'failed', why: 'Plugins can’t open here.' },
-        });
-      } catch (error) {
-        if (live)
-          setShown({
-            key,
-            shown: { at: 'failed', why: error instanceof Error ? error.message : String(error) },
-          });
+  const { state: now, linkDialog } = useFrameHost({
+    key,
+    enabled: Boolean(source && grant),
+    pluginName: plugin.manifest.name,
+    start: async ({ platform, openLink, isLive, onCleanup }) => {
+      if (!source || !grant) return null;
+      onCleanup(() => {
+        changed.current = null;
+      });
+      const files = await pluginFiles(source, plugin);
+      if (!isLive()) return null;
+      const started = await startBaseViewFrame({
+        platform,
+        plugin: { id: plugin.id, name: plugin.manifest.name },
+        grant,
+        ...files,
+        manifest: layout,
+        state: () => latest.current.state,
+        actions: {
+          openNote: (id, where) => latest.current.onOpenNote(id, where),
+          setSettings: (settings) => latest.current.onSettings?.(settings),
+        },
+        ui: {
+          toast: (text, tone) => showToast({ text, tone }),
+          openNote: (id) => latest.current.onOpenNote(id, 'here'),
+          openLink,
+        },
+      });
+      if (!isLive()) {
+        started.dispose();
+        return null;
       }
-    })();
-    return () => {
-      live = false;
-      changed.current = null;
-      dispose?.();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` names what it depends on.
-  }, [key]);
+      changed.current = started.changed;
+      return started;
+    },
+  });
 
   if (now.at === 'failed') {
     return (
@@ -127,11 +89,6 @@ export function PluginLayoutView({
       </p>
     );
   }
-  const answered = (open: boolean) => {
-    if (open && link) window.open(link, '_blank', 'noopener');
-    asking.current = false;
-    setLink(null);
-  };
   return (
     <>
       <iframe
@@ -143,14 +100,7 @@ export function PluginLayoutView({
         data-plugin={plugin.id}
         data-layout={layout.type}
       />
-      {link && (
-        <OpenLinkDialog
-          name={plugin.manifest.name}
-          link={link}
-          onCancel={() => answered(false)}
-          onOpen={() => answered(true)}
-        />
-      )}
+      {linkDialog}
     </>
   );
 }
