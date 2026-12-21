@@ -60,6 +60,12 @@ export function useFolderTree(enabled: boolean): FolderTreeData | null {
   return enabled ? folderTreeOf(snapshot, list) : null;
 }
 
+/** The folder note `id` sits in, or null at the top level. */
+export function useNoteFolderId(id: string): string | null {
+  const { snapshot } = useWorkspaceState();
+  return snapshot.notes.find((entry) => entry.id === id)?.folderId ?? null;
+}
+
 /** The folders note `id` sits in, outermost first; empty at the top level. */
 export function useNoteFolders(id: string): readonly string[] {
   const { snapshot } = useWorkspaceState();

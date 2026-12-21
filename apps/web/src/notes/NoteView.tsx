@@ -29,7 +29,7 @@ import { useNoteUsage, useScrollArea } from '../analytics';
 import { NoteActions } from './NoteActions';
 import { NoteTopBar } from './NoteTopBar';
 import { NoteSidePanel } from './NoteSidePanel';
-import { useNoteFolders, useWorkspace } from '../workspace';
+import { useNoteFolderId, useNoteFolders, useWorkspace } from '../workspace';
 import { useSource, useSourcesState } from '../sources';
 import { noteFieldAsker, useFeatureOn } from '../plugins';
 import { PhoneFormatBar } from './PhoneFormatBar';
@@ -115,6 +115,7 @@ export function NoteView({
   const title = entry?.title ?? '';
   const keysOn = useFeatureOn('noteKeys');
   const noteKey = keysOn ? (entry?.key ?? null) : null;
+  const folderId = useNoteFolderId(id);
   const trail = useNoteFolders(id);
 
   const noteNotebookId = noteSource?.id ?? null;
@@ -218,7 +219,7 @@ export function NoteView({
 
   useTabScroll(panel.tabPage, scrollRef, ready, heading !== null || task !== null);
   useScrollArea(preview ? null : 'note', scrollRef, id);
-  useNoteUsage(preview ? null : editor, id, titleRef);
+  useNoteUsage(preview ? null : editor, id, titleRef, folderId);
   useNoteJumps({ ready, heading, task, editorRef });
 
   return (

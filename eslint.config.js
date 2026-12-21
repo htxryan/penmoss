@@ -531,5 +531,25 @@ export default defineConfig(
       ],
     },
   },
+  // Web analytics stays decoupled from web feature folders (PEN-409): pass data in as arguments.
+  {
+    files: ['apps/web/src/analytics/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...NO_PACKAGE_INTERNALS,
+            ...NO_APP_TO_APP,
+            {
+              group: ['../*', '!../router'],
+              message:
+                'apps/web/src/analytics/ must stay decoupled from web feature folders; pass data in as arguments (PEN-409).',
+            },
+          ],
+        },
+      ],
+    },
+  },
   prettier,
 );

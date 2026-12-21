@@ -6,7 +6,7 @@ export { folderChoices, planMoveTo } from './model';
 export { revealFolder } from './reveal-folder';
 export { moveSummary } from './selection';
 export { Workspace, type RestorePlace } from './service';
-export { folderTreeOf, useFolderTree, useNoteFolders } from './tree';
+export { folderTreeOf, useFolderTree, useNoteFolderId, useNoteFolders } from './tree';
 export { FolderPicker } from './FolderPicker';
 export { FolderTree } from './FolderTree';
 export { ImportObsidianDialog } from './ImportObsidianDialog';

@@ -273,9 +273,9 @@ export function useVirtualWindow(
     const element = options.ref.current;
     if (!element) return;
     const top = element.scrollTop;
-    const height = element.clientHeight || initialHeight;
+    const height = element.clientHeight;
     setScroll((prev) => (prev.top === top && prev.height === height ? prev : { top, height }));
-  }, [options.ref, initialHeight]);
+  }, [options.ref]);
 
   // Before the first paint and whenever the rows change: no flash of rows in the wrong place.
   useLayoutEffect(() => {
