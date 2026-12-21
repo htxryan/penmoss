@@ -130,9 +130,13 @@ function collect(selector) {
     return border || (ownBg && parseFloat(s.borderTopLeftRadius) > 0);
   };
   const scrolls = (el) => /(auto|scroll)/.test(getComputedStyle(el).overflowX);
+  const ellipsises = (el) => {
+    const s = getComputedStyle(el);
+    return /(hidden|clip)/.test(s.overflowX) && s.textOverflow === 'ellipsis';
+  };
   const inScroller = (el) => {
     for (let a = el.parentElement; a && a !== document.body; a = a.parentElement)
-      if (scrolls(a)) return true;
+      if (scrolls(a) || ellipsises(a)) return true;
     return false;
   };
   const overflow = [];
@@ -140,7 +144,7 @@ function collect(selector) {
     if (!visible(el) || getComputedStyle(el).position === 'fixed') continue;
     let box = el.parentElement;
     while (box && !isBox(box)) box = box.parentElement;
-    if (!box || scrolls(box) || inScroller(el)) continue;
+    if (!box || scrolls(box) || ellipsises(box) || inScroller(el)) continue;
     const r = el.getBoundingClientRect();
     const b = box.getBoundingClientRect();
     const out = Math.max(b.left - r.left, r.right - b.right);

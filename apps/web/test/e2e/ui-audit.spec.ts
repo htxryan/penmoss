@@ -88,7 +88,9 @@ test('finds nothing on a screen that keeps the conventions', async ({ page }) =>
   await page.setContent(`<!doctype html><body><fieldset style="border:1px solid #ccc;width:400px">
       <legend>Analytics ID</legend><div style="display:flex;gap:8px">
       <button style="width:150px">Share Usage Data</button><button style="width:150px">Don't Share</button>
-      </div></fieldset></body>`);
+      </div>
+      <span style="display:inline-block;max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid #ccc"><bdi>A Very Long Truncated Title</bdi></span>
+      </fieldset></body>`);
   expect((await audit(page)).findings).toEqual([]);
 });
 
