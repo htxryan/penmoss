@@ -15,13 +15,25 @@
  * this file's tests and the Kotlin `BridgeProtocol` tests both check it.
  */
 
+import { createProtocolParser } from './bridge-schema/codec';
+import { TO_EDITOR_PROTOCOL } from './bridge-schema/editor-to';
+import { BRIDGE_LIMITS } from './bridge-schema/patterns';
 import { BRIDGE_VERSION } from './protocol-basics';
 import { type FromEditor } from './from-editor';
+import { type ToEditor } from './to-editor';
 
 export * from './protocol-basics';
 export * from './to-editor';
 export * from './from-editor';
-export * from './parse-to-editor';
+
+export const MAX_TAG_CHARS = BRIDGE_LIMITS.MAX_TAG_CHARS;
+
+/**
+ * Reads a message from the app; null for anything malformed or from another
+ * protocol version (the page ignores it and reports an error).
+ */
+export const parseToEditor: (raw: string) => ToEditor | null =
+  createProtocolParser<ToEditor>(TO_EDITOR_PROTOCOL);
 
 /**
  * The `click` message for one use of a tracked control in the note (PEN-175): its id, and for a
