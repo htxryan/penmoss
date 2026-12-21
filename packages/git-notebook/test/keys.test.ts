@@ -197,4 +197,31 @@ describe('auto-incrementing note keys in a git notebook', () => {
     const next = notebook.create({ title: 'Brand new', markdown: '', folderId: plan });
     expect(next.reply.key).toBe('PEN-13');
   });
+
+  it('migration skips bases, respects trashed keys for floor, and raises inherited ancestor floor (A1979)', async () => {
+    const nb = testNotebook();
+    const a = await nb.open('A', { create: true });
+    const root = a.ops.createFolder({ name: 'Root', parentId: null });
+    const child = a.ops.createFolder({ name: 'Child', parentId: root });
+    // Legacy notes created before the ancestor counter was configured
+    const noteId = a.ops.createNote({ title: 'PEN-10: Real note', folderId: child });
+    const baseId = a.ops.createNote({ title: 'PEN-11: Board', folderId: child, kind: 'base' });
+    a.ops.setFolderKeys(root, { prefix: 'PEN', floor: 5, inherit: true });
+    const trashedId = a.ops.createNote({ title: 'Old trashed', folderId: root, key: 'PEN-40' });
+    a.ops.trash(trashedId);
+
+    const notebook = new LocalNotebook(a.ops, nb.clock);
+    const applied = notebook.migrateFolderKeys(child, { apply: true });
+    expect(applied.prefix).toBe('PEN');
+    // Base is skipped; only the note is migrated
+    expect(applied.items.map((i) => i.id)).toEqual([noteId]);
+    expect(readKey(a.engine.replica.note(baseId)!)).toBeNull();
+    // Floor accounts for trashed PEN-40
+    expect(applied.floor).toBe(40);
+    expect(applied.nextNumber).toBe(41);
+
+    // Ancestor counter was raised to 40, and child did not shadow it
+    const next = notebook.create({ title: 'After migration', markdown: '', folderId: child });
+    expect(next.reply.key).toBe('PEN-41');
+  });
 });
