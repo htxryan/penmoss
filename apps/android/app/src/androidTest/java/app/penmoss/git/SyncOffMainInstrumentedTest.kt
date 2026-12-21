@@ -126,7 +126,7 @@ class SyncOffMainInstrumentedTest {
      */
     private fun isSyncs(violation: Throwable): Boolean = violation.stackTrace.any { frame ->
         SYNC_CODE.any { frame.className.startsWith(it) } ||
-            (frame.className == "app.penmoss.engine.git.GitNotebooks" && frame.methodName == "loadRegistry")
+            (frame.className == "app.penmoss.engine.git.GitNotebookStore" && frame.methodName == "loadRegistry")
     }
 
     /** A new notebook in an empty repository on the phone, as Setting Up makes one. */
