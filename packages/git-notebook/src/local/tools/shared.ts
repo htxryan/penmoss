@@ -3,6 +3,7 @@
  * `ToolSpec`s (T3 of PEN-401). Every tool carries its definition, handler, routing, merge and
  * freshness metadata in one spec; a tool without a handler fails to compile.
  */
+import { bestEffort } from '@penmoss/core/best-effort';
 import type { EditOp } from '@penmoss/model/edit-engine';
 import { LocalError, type LocalNotebook } from '../notebook';
 import type { LocalToolOutcome } from '../outcome';
@@ -293,13 +294,9 @@ export function onNotebook(outcome: LocalToolOutcome, notebook: string): LocalTo
   const images = outcome.images ? { images: outcome.images } : {};
   if (!outcome.text) return { data, ...images };
   const [first, ...rest] = outcome.text;
-  try {
-    const meta = JSON.parse(first ?? '') as unknown;
-    if (typeof meta === 'object' && meta !== null && !Array.isArray(meta)) {
-      return { data, text: [JSON.stringify({ notebook, ...meta }), ...rest], ...images };
-    }
-  } catch {
-    // Not JSON: the text stays as it is.
+  const meta = bestEffort(() => JSON.parse(first ?? '') as unknown);
+  if (typeof meta === 'object' && meta !== null && !Array.isArray(meta)) {
+    return { data, text: [JSON.stringify({ notebook, ...meta }), ...rest], ...images };
   }
   return { data, text: outcome.text, ...images };
 }

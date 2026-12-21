@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import type { ExtensionBackend } from './backend';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export type OpenNotesIn = 'mac-if-running' | 'browser-app' | 'extension-page';
 
@@ -69,50 +70,40 @@ function parseDesignated(value: unknown): DesignatedNote | null {
 }
 
 function notifyPrefsChanged(): void {
-  try {
+  bestEffort(() => {
     const channel = new BroadcastChannel('penmoss-extension');
     channel.postMessage({ kind: 'prefs' });
     channel.close();
-  } catch {
-    // Ignore when BroadcastChannel is unavailable.
-  }
+  });
 }
 
 async function readKey(key: string): Promise<unknown> {
   const area = browserStorage();
   if (area) {
-    try {
+    const found = await bestEffort(async () => {
       const result = await area.get(key);
-      if (key in result) return result[key];
-    } catch {
-      // Fall through to localStorage.
-    }
+      return key in result ? { value: result[key] } : undefined;
+    });
+    if (found) return found.value;
   }
-  try {
+  return bestEffort(() => {
     const raw = globalThis.localStorage?.getItem(key);
-    if (raw !== null && raw !== undefined) return JSON.parse(raw) as unknown;
-  } catch {
-    // Ignore storage read errors.
-  }
-  return undefined;
+    return raw !== null && raw !== undefined ? (JSON.parse(raw) as unknown) : undefined;
+  });
 }
 
 async function writeKey(key: string, value: unknown): Promise<void> {
   const area = browserStorage();
   if (area) {
-    try {
+    await bestEffort(async () => {
       if (value === null || value === undefined) await area.remove(key);
       else await area.set({ [key]: value });
-    } catch {
-      // Fall through to localStorage.
-    }
+    });
   }
-  try {
+  bestEffort(() => {
     if (value === null || value === undefined) globalThis.localStorage?.removeItem(key);
     else globalThis.localStorage?.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore storage write errors.
-  }
+  });
   notifyPrefsChanged();
 }
 
@@ -238,15 +229,13 @@ export function useOpenNotesIn(): readonly [OpenNotesIn, (next: OpenNotesIn) => 
     };
     refresh();
     let channel: BroadcastChannel | null = null;
-    try {
+    bestEffort(() => {
       channel = new BroadcastChannel('penmoss-extension');
       channel.addEventListener('message', (event: MessageEvent<unknown>) => {
         const data = event.data as { kind?: unknown } | null;
         if (data?.kind === 'prefs') refresh();
       });
-    } catch {
-      // Ignore if BroadcastChannel is unavailable.
-    }
+    });
     return () => {
       alive = false;
       channel?.close();
@@ -305,15 +294,13 @@ export function useJournalNewTab(): readonly [boolean, (next: boolean) => void] 
     };
     refresh();
     let channel: BroadcastChannel | null = null;
-    try {
+    bestEffort(() => {
       channel = new BroadcastChannel('penmoss-extension');
       channel.addEventListener('message', (event: MessageEvent<unknown>) => {
         const data = event.data as { kind?: unknown } | null;
         if (data?.kind === 'prefs') refresh();
       });
-    } catch {
-      // Ignore if BroadcastChannel is unavailable.
-    }
+    });
     return () => {
       alive = false;
       channel?.close();

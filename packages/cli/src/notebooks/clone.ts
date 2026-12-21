@@ -32,6 +32,7 @@ import { CliError, EXIT } from '../errors';
 import type { NotebookEntry, NotebookSyncSummary, TokenStore } from '../io';
 import { cliError } from './errors';
 import { renamedTo, type NotebookRegistry, type StoredNotebook } from './registry';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** How long signing may wait where nobody can answer it (the local MCP, a detached sync). */
 const SIGN_UNATTENDED_MS = 5_000;
@@ -174,14 +175,14 @@ export class Clones {
     }
     const github = { id: account.id, login: account.login, name: account.name ?? null };
     this.accounts.set(entry.localId, github);
-    await this.registry
-      .change((registry) => ({
+    await bestEffort(
+      this.registry.change((registry) => ({
         ...registry,
         notebooks: registry.notebooks.map((each) =>
           each.localId === entry.localId ? { ...each, github } : each,
         ),
-      }))
-      .catch(() => undefined);
+      })),
+    );
     return github;
   }
 
@@ -298,9 +299,7 @@ export class Clones {
     try {
       const report = await opened.engine.sync({ full, ...(signal ? { signal } : {}) });
       // When any process last synced this clone: `penmoss mcp` skips a pull it would repeat.
-      await writeFile(this.syncedAtPath(entry), `${new Date().toISOString()}\n`).catch(
-        () => undefined,
-      );
+      await bestEffort(writeFile(this.syncedAtPath(entry), `${new Date().toISOString()}\n`));
       const info = opened.engine.info;
       const filterIgnored = opened.transport.notes.filterIgnored;
       if (

@@ -12,6 +12,7 @@
  * and path, `import/obsidian`), skips them, and links the new notes to them.
  */
 import type { Node as PMNode } from 'prosemirror-model';
+import { bestEffort } from '../best-effort';
 import {
   filePath,
   isImageType,
@@ -390,17 +391,15 @@ function vaultTags(raw: readonly string[] | undefined): string[] {
 function readTypes(text: string | null): Map<string, Exclude<PropertyType, 'other'>> {
   const out = new Map<string, Exclude<PropertyType, 'other'>>();
   if (!text) return out;
-  try {
+  bestEffort(() => {
     const parsed: unknown = JSON.parse(text);
     const types = (parsed as { types?: unknown } | null)?.types;
-    if (!types || typeof types !== 'object') return out;
+    if (!types || typeof types !== 'object') return;
     for (const [name, type] of Object.entries(types)) {
       const ours = typeof type === 'string' ? OBSIDIAN_TYPES[type] : undefined;
       if (ours) out.set(name, ours);
     }
-  } catch {
-    // Not JSON: the values' own types stand.
-  }
+  });
   return out;
 }
 

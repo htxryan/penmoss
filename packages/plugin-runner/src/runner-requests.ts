@@ -1,3 +1,4 @@
+import { bestEffort } from '@penmoss/core/best-effort';
 /**
  * Service request channel (API 2, PEN-367): handles incoming `request` events from the host,
  * waits briefly after the page loads for handlers to register, and posts `request.answer`.
@@ -47,7 +48,7 @@ export function createRequestChannel(deps: {
     if (!request || typeof request.rid !== 'number' || typeof request.name !== 'string') return;
     const { rid, name } = request;
     const answer = (reply: Record<string, unknown>) =>
-      void deps.call('request.answer', { rid, ...reply }).catch(() => undefined);
+      void bestEffort(deps.call('request.answer', { rid, ...reply }));
     // The app may ask as soon as the frame starts, before the page's script has said what it
     // handles: a request waits for its handler, and is unknown only a moment after the page has
     // loaded without one.

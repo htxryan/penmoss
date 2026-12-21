@@ -15,6 +15,7 @@ import { keepOnceOn, type PluginStates } from '@penmoss/plugins/state';
 import { notebookAgentSpecs, type NotebookAgentSpecs } from '@penmoss/plugins/agent';
 import type { NotebookPlugins } from './io';
 import { NotebookRegistry } from './notebooks/registry';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 interface StatesFile {
   readonly version: 1;
@@ -63,7 +64,7 @@ export class PluginStatesFile {
       notebooks[id] = keepOnceOn(notebooks[id] ?? {}, SHIPPED);
     }
     const next: StatesFile = { version: 1, notebooks, beganOff: true };
-    await this.write(next).catch(() => undefined);
+    await bestEffort(this.write(next));
     return next;
   }
 

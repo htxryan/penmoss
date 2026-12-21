@@ -53,6 +53,7 @@ import {
 } from './index';
 import { refOf } from './ref';
 import { Backoff, forgetShared, sendNext, type SendOutcome } from './sender';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** An event to insert, with the state it was recorded in. */
 export interface Inserted {
@@ -305,7 +306,7 @@ export class Analytics {
     if (this.started) return;
     this.started = true;
     this.options.store.setLimits(this.limits);
-    void this.options.logs.apply(this.limits).catch(() => undefined);
+    void bestEffort(this.options.logs.apply(this.limits));
     this.schedule(SEND_EVERY_MS);
   }
 
@@ -442,11 +443,9 @@ export class Analytics {
   private renewKey(): void {
     this.retire(this.keyOrNull());
     this.refKey = null;
-    try {
+    bestEffort(() => {
       this.options.keeping.renewRefKey();
-    } catch {
-      // A home that cannot be written: the next read makes one for this run.
-    }
+    });
   }
 
   /** The page's events: stamped, checked and stored in the order they came; how many kept. */
@@ -601,7 +600,7 @@ export class Analytics {
     this.options.store.setLimits(limits);
     await Promise.all([
       this.options.store.prune(limits, this.now()),
-      this.options.logs.apply(limits).catch(() => undefined),
+      bestEffort(this.options.logs.apply(limits)),
     ]);
   }
 
@@ -673,11 +672,9 @@ export class Analytics {
   /** Tells the windows (and answers the caller with) the status now. */
   async changed(): Promise<AnalyticsStatus> {
     const status = await this.status();
-    try {
+    bestEffort(() => {
       this.options.onChange?.(status);
-    } catch {
-      // A window going away.
-    }
+    });
     return status;
   }
 

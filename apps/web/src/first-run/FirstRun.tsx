@@ -64,6 +64,7 @@ import { AiProviderStep, AiQuestion } from './FirstRunAi';
 import { SettingUp } from './FirstRunSetup';
 import { hostWords, isOpen, useAllSources } from '../sources';
 import '../sources/sources.css';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** Renders `children` once there is a notebook; the first run (or a wait) until then. */
 export function FirstRunGate({
@@ -241,12 +242,11 @@ function NotebookSteps({
   const [added, setAdded] = useState<ReadonlySet<string>>(() => new Set());
   useEffect(() => {
     let live = true;
-    void git
-      .list()
-      .then((list) => {
+    void bestEffort(
+      git.list().then((list) => {
         if (live) setAdded(new Set(list.map((each) => each.notebookId)));
-      })
-      .catch(() => undefined);
+      }),
+    );
     return () => {
       live = false;
     };

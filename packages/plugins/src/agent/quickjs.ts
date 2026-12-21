@@ -17,6 +17,7 @@ import {
   type QuickJSWASMModule,
 } from 'quickjs-emscripten-core';
 import variant from '@jitl/quickjs-wasmfile-release-sync';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** How long and how much a code tool may take (P7). */
 export interface CodeLimits {
@@ -201,11 +202,9 @@ export async function runCodeTool(options: {
   } catch (error) {
     return { error: stopped(error, limits, deadline) };
   } finally {
-    try {
+    bestEffort(() => {
       vm.dispose();
       runtime.dispose();
-    } catch {
-      // A run stopped mid-way may leave handles: the runtime goes with the process's next GC.
-    }
+    });
   }
 }

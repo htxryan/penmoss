@@ -17,6 +17,7 @@ import {
   type MacWindowState,
   type PenmossDesktop,
 } from '@penmoss/host-api';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 const UNPINNED: MacWindowState = { keepOnTop: false, fullScreen: false };
 
@@ -31,12 +32,11 @@ export class MacWindowStore {
   start(): void {
     if (this.stop) return;
     this.stop = this.bridge.onState((state) => this.set(state));
-    void this.bridge
-      .state()
-      .then((state) => {
+    void bestEffort(
+      this.bridge.state().then((state) => {
         if (state) this.set(state);
-      })
-      .catch(() => undefined);
+      }),
+    );
   }
 
   get titleBar(): MacWindow['titleBar'] {

@@ -24,6 +24,7 @@ import { SettingsHeader } from '../settings/kit';
 import { analyticsBridge, copy, shortId, useAnalyticsStatus } from './status';
 import './privacy.css';
 import { Segmented } from '../shell';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 const PAGE_SIZE = 100;
 
@@ -130,12 +131,11 @@ export function AnalyticsData() {
   useEffect(() => {
     if (!analytics) return;
     let live = true;
-    void analytics
-      .page({ state, client, limit: PAGE_SIZE, ...at })
-      .then((next) => {
+    void bestEffort(
+      analytics.page({ state, client, limit: PAGE_SIZE, ...at }).then((next) => {
         if (live) setPage(next);
-      })
-      .catch(() => undefined);
+      }),
+    );
     return () => {
       live = false;
     };

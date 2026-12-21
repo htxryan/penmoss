@@ -51,6 +51,7 @@ import {
   type StoredRelayAuth,
 } from './relay-backend';
 import type { GitNotebookInfo } from '@penmoss/host-api';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 interface ExtensionGlobal {
   readonly chrome?: BrowserApi;
@@ -195,14 +196,12 @@ async function ensureMacBrowserId(storage: ExtensionStorageArea): Promise<string
 }
 
 function broadcastBackendChanged(): void {
-  try {
+  bestEffort(() => {
     const channel = new BroadcastChannel('penmoss-extension');
     channel.postMessage({ kind: 'backend' });
     channel.postMessage({ kind: 'list' });
     channel.close();
-  } catch {
-    // Ignore if BroadcastChannel is unavailable.
-  }
+  });
 }
 
 function makeSimulatedPort(sim: SimulatedNativeHost): NativePort | null {
@@ -434,12 +433,12 @@ async function findTargetHttpTab(
 
 async function openClipPopup(api: BrowserApi | undefined): Promise<void> {
   if (api?.action?.openPopup) {
-    try {
-      await api.action.openPopup();
-      return;
-    } catch {
-      // Fall through to opening popup.html?clip=1 in a tab if popup cannot be opened programmatically.
-    }
+    const openPopup = api.action.openPopup.bind(api.action);
+    const opened = await bestEffort(async () => {
+      await openPopup();
+      return true;
+    });
+    if (opened) return;
   }
   if (api?.tabs?.create && api.runtime?.getURL) {
     await api.tabs.create({ url: api.runtime.getURL('popup.html?clip=1') }).catch(() => null);
@@ -1099,11 +1098,10 @@ async function handleMessage(
       const call = msg['call'];
       if (!call || typeof call !== 'object') return null;
       if (lastMacHello) {
-        try {
-          return await getNativeClient(api).analytics(call as Record<string, unknown>);
-        } catch {
-          // Fall through to relay if available.
-        }
+        const native = await bestEffort(() =>
+          getNativeClient(api).analytics(call as Record<string, unknown>),
+        );
+        if (native !== undefined) return native;
       }
       const relayAuth = await readRelayAuth(storage);
       if (!relayAuth) return null;
@@ -1133,7 +1131,7 @@ function registerContextMenus(browserApi: BrowserApi | undefined): void {
   };
   const maybePromise = browserApi.contextMenus.removeAll(createAll);
   if (maybePromise && typeof maybePromise.then === 'function') {
-    void maybePromise.then(createAll).catch(() => undefined);
+    void bestEffort(maybePromise.then(createAll));
   }
 }
 

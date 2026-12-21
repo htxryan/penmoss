@@ -8,6 +8,7 @@
  * (`.pm-lightbox` in packages/ui/src/app/notes/note.css).
  */
 import { lineIcon, type EditorIconName } from './icons';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export interface LightboxImage {
   /** A URL the `<img>` can show (the node view's resolved one). */
@@ -285,12 +286,10 @@ export function openLightbox(options: LightboxOptions): Lightbox {
 
   async function toggleFullScreen() {
     if (!canFullScreen) return;
-    try {
+    await bestEffort(async () => {
       if (doc.fullscreenElement) await doc.exitFullscreen();
       else await root.requestFullscreen();
-    } catch {
-      // Refused (no user gesture, a policy): the lightbox stays as it is.
-    }
+    });
   }
   const onFullScreenChange = () => {
     const full = doc.fullscreenElement === root;
@@ -312,7 +311,7 @@ export function openLightbox(options: LightboxOptions): Lightbox {
     if (key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      if (doc.fullscreenElement) void doc.exitFullscreen().catch(() => undefined);
+      if (doc.fullscreenElement) void bestEffort(doc.exitFullscreen());
       else close();
     } else if (key === 'ArrowLeft' || key === 'ArrowRight') {
       event.preventDefault();
@@ -420,11 +419,9 @@ export function openLightbox(options: LightboxOptions): Lightbox {
   /** Keeps the pointers' moves on the stage while a drag or pinch runs off the picture. */
   const capture = () => {
     for (const id of pointers.keys()) {
-      try {
+      bestEffort(() => {
         stage.setPointerCapture?.(id);
-      } catch {
-        // A pointer that has already gone: nothing to capture.
-      }
+      });
     }
   };
   /** Whether a click landed on the picture (it is not the backdrop's). */
@@ -509,7 +506,7 @@ export function openLightbox(options: LightboxOptions): Lightbox {
     offDouble();
     doc.removeEventListener('focusin', onFocusIn);
     doc.removeEventListener('fullscreenchange', onFullScreenChange);
-    if (doc.fullscreenElement === root) void doc.exitFullscreen().catch(() => undefined);
+    if (doc.fullscreenElement === root) void bestEffort(doc.exitFullscreen());
     root.remove();
     if (opener?.isConnected) opener.focus({ preventScroll: true });
     afterClose?.();

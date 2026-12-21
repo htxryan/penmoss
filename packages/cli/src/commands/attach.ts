@@ -7,6 +7,7 @@ import type { Command } from '../command';
 import { CliError, EXIT } from '../errors';
 import { named } from '../format';
 import { resolveNote } from '../refs';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 const NOTE_HELP =
   'A note is its id or its exact title, ignoring the case of A–Z only; a note in Trash is named by its id.';
@@ -40,7 +41,7 @@ export const attach: Command = {
         'file_too_large',
       );
     // Its size first, so a large file is refused without reading it (T42 review N9).
-    const size = await context.io.fileSize?.(file!).catch(() => undefined);
+    const size = await bestEffort(context.io.fileSize?.(file!));
     if (size !== undefined && size > MAX_ATTACHMENT_BYTES) throw tooLarge(size);
     let bytes: Uint8Array;
     try {

@@ -11,6 +11,7 @@ import {
   type PushOutcome,
 } from '@penmoss/git-notebook';
 import { ChannelError, type Channel } from './channel';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** Reads go in parts of at most this many bytes, so no frame gets large. */
 const READ_PART_BYTES = 8 * 1024 * 1024;
@@ -192,6 +193,6 @@ export class BridgeTransport implements GitTransport {
 
   /** Stops the git running now, and what waits (A859): the app answers once it has. */
   async cancel(): Promise<void> {
-    await this.channel.call('git.cancel', [], 10_000).catch(() => undefined);
+    await bestEffort(this.channel.call('git.cancel', [], 10_000));
   }
 }

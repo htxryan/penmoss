@@ -7,6 +7,7 @@
  * A reading call with `pull: true` pulls first: the agent's first call of a turn (A1784).
  */
 import type { LocalToolOutcome } from './outcome';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** How a host keeps one notebook's copy fresh: the local `penmoss mcp` (its clones). */
 export interface Freshness {
@@ -115,10 +116,8 @@ function withData(outcome: LocalToolOutcome, more: Record<string, unknown>): Loc
   if (!outcome.text) return { ...outcome, data };
   const [meta, ...rest] = outcome.text;
   let first = meta;
-  try {
+  bestEffort(() => {
     first = JSON.stringify({ ...(JSON.parse(meta ?? '{}') as object), ...more });
-  } catch {
-    // A text that isn't JSON metadata keeps its words.
-  }
+  });
   return { ...outcome, data, text: [first ?? '', ...rest] };
 }

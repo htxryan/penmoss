@@ -32,6 +32,7 @@ import { type TagDone, TagDoneToast } from '../tags';
 import { showToast } from '../toasts';
 import { useWorkspace, useWorkspaceState } from '../workspace';
 import './properties.css';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 const notesText = (n: number) => counted(n, 'note');
 
@@ -162,7 +163,7 @@ function NotebookProperties({ name, query }: { readonly name: string; readonly q
       row.name,
       isChoiceType(type) ? withOptions({ type, options: [...row.options] }, held) : { type },
     );
-    void workspace.flush().catch(() => undefined);
+    void bestEffort(workspace.flush());
     showToast({ text: `${row.name} is ${PROPERTY_TYPE_NAMES[type]} in every note.` });
   };
 
@@ -172,7 +173,7 @@ function NotebookProperties({ name, query }: { readonly name: string; readonly q
   const putSchema = (entries: Record<string, PropertySchemaEntry | null>) => {
     for (const [each, entry] of Object.entries(entries))
       workspace.setPropertySchemaEntry(each, entry);
-    void workspace.flush().catch(() => undefined);
+    void bestEffort(workspace.flush());
   };
 
   const rename = async (row: PropertyRow, to: string) => {
@@ -182,7 +183,7 @@ function NotebookProperties({ name, query }: { readonly name: string; readonly q
     if (entry) {
       if (!schema?.[to]) workspace.setPropertySchemaEntry(to, entry);
       workspace.setPropertySchemaEntry(row.name, null);
-      void workspace.flush().catch(() => undefined);
+      void bestEffort(workspace.flush());
     }
     setRenaming(null);
     setDone({
@@ -200,7 +201,7 @@ function NotebookProperties({ name, query }: { readonly name: string; readonly q
     const done = await notes.deleteProperty(row.name);
     if (schema?.[row.name]) {
       workspace.setPropertySchemaEntry(row.name, null);
-      void workspace.flush().catch(() => undefined);
+      void bestEffort(workspace.flush());
     }
     setDeleting(null);
     setDone({
@@ -397,7 +398,7 @@ function NotebookProperties({ name, query }: { readonly name: string; readonly q
               type: row.type as SettablePropertyType,
               options,
             });
-            void workspace.flush().catch(() => undefined);
+            void bestEffort(workspace.flush());
             if (Object.keys(renames).length === 0 && deleted.size === 0) return;
             notes
               .changeOptions(row.name, renames, deleted)

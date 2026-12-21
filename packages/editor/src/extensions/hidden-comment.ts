@@ -10,6 +10,7 @@
  * line a block. Toggle Hidden Comment wraps the selection (its blocks' markdown, for a block)
  * or unwraps the comment at the caret.
  */
+import { bestEffort } from '@penmoss/core/best-effort';
 import { type Editor, InputRule, Node as TipTapNode, mergeAttributes } from '@tiptap/core';
 import { Fragment, type Node as PMNode, type Schema } from '@tiptap/pm/model';
 import { NodeSelection, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
@@ -164,15 +165,14 @@ function blockFromMarkers(editor: Editor): boolean {
 function blocksMarkdown(blocks: Fragment): string {
   const codec = readyCodec();
   if (codec) {
-    try {
+    const markdown = bestEffort(() => {
       const doc = codec.schema.nodeFromJSON({
         type: 'doc',
         content: (blocks.toJSON() as unknown[] | null) ?? [],
       });
       return codec.serializeMarkdown({ frontmatter: null, doc }).replace(/\n$/, '');
-    } catch {
-      // A block the codec cannot write: its text below.
-    }
+    });
+    if (markdown !== undefined) return markdown;
   }
   const parts: string[] = [];
   blocks.forEach((block) => parts.push(block.textContent));
@@ -183,14 +183,13 @@ function blocksMarkdown(blocks: Fragment): string {
 function markdownBlocks(schema: Schema, markdown: string): PMNode[] {
   const codec = readyCodec();
   if (codec) {
-    try {
+    const blocks = bestEffort(() => {
       const { doc } = codec.parseMarkdown(markdown);
-      const blocks: PMNode[] = [];
-      doc.forEach((block) => blocks.push(schema.nodeFromJSON(block.toJSON())));
-      if (blocks.length > 0) return blocks;
-    } catch {
-      // Paragraphs below.
-    }
+      const out: PMNode[] = [];
+      doc.forEach((block) => out.push(schema.nodeFromJSON(block.toJSON())));
+      return out;
+    });
+    if (blocks && blocks.length > 0) return blocks;
   }
   return markdown
     .split(/\n{2,}/)

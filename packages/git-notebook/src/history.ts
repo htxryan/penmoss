@@ -28,6 +28,7 @@ import type { CommitInfo, GitTransport } from './transport';
 import { commitWriter } from './writer';
 import { commitSessions, sessionLabel } from './sessions';
 import type { WriterKind } from './writer';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export interface HistoryAuthor {
   /** The writer's id (or the commit author's email where a commit names no writer). */
@@ -363,7 +364,7 @@ export class NotebookHistory {
       const more = Object.fromEntries(
         todo.map((version) => [version.commit, out.get(version.id)!] as const),
       );
-      await this.kept.add(noteId, more).catch(() => undefined);
+      await bestEffort(this.kept.add(noteId, more));
     }
     return out;
   }

@@ -22,6 +22,7 @@ import {
 import type * as Y from '@y/y';
 import { desktop, type PageFolderChange } from '@penmoss/host-api';
 import type { GitSource } from '../../sources';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** The origin of a write that came from the folder, so it isn't written back to it. */
 const FROM_FOLDER = { pageFolder: true };
@@ -140,7 +141,7 @@ export function openPageFolder(
           continue;
         }
         const text = asText(bytes);
-        try {
+        await bestEffort(async () => {
           if (text !== null) {
             if (at === PAGE_DATA_FILE) {
               if (serializePageData(doc) !== text && importPageDataJson(doc, text, FROM_FOLDER)) {
@@ -159,9 +160,7 @@ export function openPageFolder(
             writeItemAttachment(doc, at, ref, FROM_FOLDER);
             stamps.set(at, `a:${ref}`);
           }
-        } catch {
-          // Too big for a page, or not a path it may hold: the folder keeps it alone.
-        }
+        });
       }
     };
     /**

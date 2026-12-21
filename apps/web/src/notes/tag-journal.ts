@@ -11,6 +11,7 @@ import {
   type TagEditLog,
 } from '@penmoss/model/tags';
 import type { LocalNotes, TagChangeResult } from './service-types';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** Where tag changes (renames, merges, deletes) wait until every note on this device has them (T18). */
 const TAG_RENAMES_KEY = 'tagRenames';
@@ -74,7 +75,7 @@ export class TagChanges {
         undo: () => this.undo(logs),
       };
     });
-    this.running = run.catch(() => undefined);
+    this.running = bestEffort(run);
     return run;
   }
 
@@ -162,7 +163,7 @@ export class TagChanges {
       await this.host.refreshLocal();
       return changed;
     });
-    this.running = run.catch(() => undefined);
+    this.running = bestEffort(run);
     return run;
   }
 

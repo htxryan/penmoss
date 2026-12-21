@@ -5,6 +5,7 @@
  */
 import type { ReplicaSnapshot } from '../store';
 import type { LocalNotes } from './service-types';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** The source of a closed note's in-flight snapshot kept as the page goes (A626, A640). */
 const SNAPSHOT_SOURCE = 'snapshot';
@@ -41,7 +42,7 @@ export class NoteWriteTracker {
 
   /** Resolves once this note's local writes in flight have finished. */
   settled(id: string): Promise<void> {
-    return (this.writes.get(id) ?? Promise.resolve()).catch(() => undefined);
+    return bestEffort(this.writes.get(id) ?? Promise.resolve());
   }
 
   /** Latest in-memory snapshot for a note with a write in flight, if any. */

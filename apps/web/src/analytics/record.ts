@@ -14,6 +14,7 @@
  * the props too, and never sends anything, so the web suite can check no prop holds an id.
  */
 import { eventProblem, sizeClassOf, type EventKind, type Props } from '@penmoss/analytics';
+import { bestEffort } from '@penmoss/core/best-effort';
 import { desktop } from '@penmoss/host-api';
 import type { PageEvent, PageEventRefs } from '@penmoss/host-api';
 
@@ -47,7 +48,7 @@ function flush(): void {
   const events = queue;
   queue = [];
   if (events.length === 0) return;
-  try {
+  bestEffort(() => {
     const analytics = desktop()?.analytics;
     if (analytics) {
       analytics.record(events);
@@ -56,9 +57,7 @@ function flush(): void {
     const memory = (window.__penmossAnalytics ??= []);
     memory.push(...events);
     if (memory.length > MEMORY_CAP) memory.splice(0, memory.length - MEMORY_CAP);
-  } catch {
-    // Recording never breaks the page.
-  }
+  });
 }
 
 /** Flushes now (before the page unloads, and in tests). */
@@ -77,7 +76,7 @@ export function record(
   props: Props = {},
   refs?: PageEventRefs,
 ): void {
-  try {
+  bestEffort(() => {
     const clean = Object.fromEntries(
       Object.entries(props).filter(([, value]) => value !== undefined),
     ) as Props;
@@ -98,9 +97,7 @@ export function record(
     });
     if (queue.length >= 50) flushRecorded();
     else timer ??= setTimeout(flush, FLUSH_MS);
-  } catch {
-    // Recording never breaks the page.
-  }
+  });
 }
 
 /** Only the ids that are there. */

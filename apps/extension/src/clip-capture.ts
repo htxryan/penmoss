@@ -9,6 +9,7 @@
  * viewport fallback if a page cannot be captured beyond the viewport.
  */
 import { CLIP_LIMITS, type ClipReason } from '@penmoss/core/clip';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export type ContextMenuActionId =
   | 'penmoss.save-selection'
@@ -265,7 +266,7 @@ export async function captureFullPageScreenshot(
       return { ok: false, reason: 'screenshot' };
     } finally {
       if (attached) {
-        await api.debugger.detach(target).catch(() => undefined);
+        await bestEffort(api.debugger.detach(target));
       }
     }
   }
@@ -278,25 +279,23 @@ export async function captureFullPageScreenshot(
     );
     const height = Math.min(CLIP_LIMITS.screenshotHeight, Math.max(1, options.height ?? 900));
     const cut = options.cut === true || (options.height ?? 0) > CLIP_LIMITS.screenshotHeight;
-    try {
-      const dataUrl = await api.tabs.captureTab(tabId, {
+    const captureTab = api.tabs.captureTab.bind(api.tabs);
+    const dataUrl = await bestEffort(() =>
+      captureTab(tabId, {
         format: 'jpeg',
         quality: 82,
         rect: { x: 0, y: 0, width, height },
-      });
-      if (dataUrl) return { ok: true, base64: stripDataUrlPrefix(dataUrl), cut };
-    } catch {
-      // Fall through to visible-tab fallback below.
-    }
+      }),
+    );
+    if (dataUrl) return { ok: true, base64: stripDataUrlPrefix(dataUrl), cut };
   }
 
   if (api.tabs?.captureVisibleTab) {
-    try {
-      const dataUrl = await api.tabs.captureVisibleTab(undefined, { format: 'jpeg', quality: 82 });
-      if (dataUrl) return { ok: true, base64: stripDataUrlPrefix(dataUrl), cut: true };
-    } catch {
-      // Ignore and report screenshot failure below.
-    }
+    const captureVisibleTab = api.tabs.captureVisibleTab.bind(api.tabs);
+    const dataUrl = await bestEffort(() =>
+      captureVisibleTab(undefined, { format: 'jpeg', quality: 82 }),
+    );
+    if (dataUrl) return { ok: true, base64: stripDataUrlPrefix(dataUrl), cut: true };
   }
 
   return { ok: false, reason: 'screenshot' };

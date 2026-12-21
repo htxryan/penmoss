@@ -1,3 +1,4 @@
+import { bestEffort } from '@penmoss/core/best-effort';
 /**
  * Reading a tar stream without holding it (PEN-196): the GitHub transport's first sync reads a
  * notebook from one tarball of its commit, not one API call per file. Only the files `keep` asks
@@ -162,7 +163,7 @@ export async function readTar(
       }
     }
   } finally {
-    await reader.cancel().catch(() => {});
+    await bestEffort(reader.cancel());
   }
   return out;
 }

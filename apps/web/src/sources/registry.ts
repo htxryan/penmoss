@@ -22,6 +22,7 @@ import { createEmitter } from '../store';
 import type { ChangedRecords, StoreSync } from '../window';
 import { GitSource, type GitSourceDeps } from './git-source';
 import { plugins } from '../plugins';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export interface SourcesState {
   /** Every git notebook this window holds, in the order they were added. */
@@ -191,11 +192,9 @@ export class Sources {
 
   /** Sets this device's Journal notebook (A827); unknown ids fall back to the default. */
   setJournal(id: string): void {
-    try {
+    bestEffort(() => {
       this.options.storage?.setItem(JOURNAL_KEY, id);
-    } catch {
-      // Remembering is a convenience: the default stands.
-    }
+    });
     this.changed();
   }
 
@@ -230,7 +229,7 @@ export class Sources {
    * (A825); `flush`, it only stores them.
    */
   async store(reason: 'close' | 'flush' = 'close'): Promise<void> {
-    await Promise.all(this.git.map((source) => source.store(reason).catch(() => undefined)));
+    await Promise.all(this.git.map((source) => bestEffort(source.store(reason))));
   }
 
   stop(): void {

@@ -33,6 +33,7 @@ import {
 } from '@penmoss/analytics/host';
 import { analyticsBase, AnalyticsStore, type StoreDatabase } from '@penmoss/analytics/store';
 import type { Blobs, SqlStorageLike } from './storage';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** What a browser's page asks of its record. */
 export type AnalyticsCall =
@@ -128,7 +129,7 @@ function objectStore(store: AnalyticsStore): StoreApi {
     setLimits: (next) => {
       const first = limits === null;
       limits = next;
-      if (first) void store.prune(next, Date.now()).catch(() => undefined);
+      if (first) void bestEffort(store.prune(next, Date.now()));
     },
     counts: () => Promise.resolve(store.counts()),
     page: (query) => Promise.resolve(store.page(query)),

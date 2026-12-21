@@ -27,6 +27,7 @@ import {
   type TokenCheck,
 } from '@penmoss/core/feedback-github';
 import { writeFileAtomic } from './atomic-file';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 type Fetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
@@ -309,7 +310,7 @@ export class GitHubToken {
     const next = kept.map((each) =>
       each === was ? { token: each.token, account: { ...each.account, problem } } : each,
     );
-    await this.keepAll(next).catch(() => undefined);
+    await bestEffort(this.keepAll(next));
     this.options.onChange?.();
   }
 }

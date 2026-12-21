@@ -21,6 +21,7 @@ import {
 } from './events';
 import type { Limits } from './limits';
 import type { Cursor, Page, PageQuery, StoredEvent } from './viewer';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export type { Cursor, Page, PageQuery, StoredEvent } from './viewer';
 
@@ -613,11 +614,9 @@ export class AnalyticsStore {
 
   /** Writes the WAL back without waiting for readers; another process's lock skips it. */
   private checkpoint(): void {
-    try {
+    bestEffort(() => {
       this.db.exec('PRAGMA wal_checkpoint(PASSIVE)');
-    } catch {
-      // Another process holds the database; its own checkpoint or the next one catches up.
-    }
+    });
   }
 
   private freePages(): number {
@@ -660,6 +659,7 @@ export class AnalyticsStore {
       }
     } catch {
       // Another process holds the database; the next prune tries again.
+      return;
     }
   }
 

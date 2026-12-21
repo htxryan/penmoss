@@ -3,6 +3,7 @@
  * holding/releasing Room's old-epoch copies, recovering unsent edits after WebView IndexedDB
  * eviction, keeping/forgetting withheld copies, and extracting readable markdown from old copies.
  */
+import { bestEffort } from '@penmoss/core/best-effort';
 import { ulid } from '@penmoss/core/ids';
 import { displayTitle } from '@penmoss/core/titles';
 import {
@@ -220,13 +221,11 @@ export class RpcRecovery {
     try {
       let read = 0;
       for (const bytes of updates) {
-        try {
-          if (!isUpdate(bytes)) continue;
+        if (!isUpdate(bytes)) continue;
+        bestEffort(() => {
           Y.applyUpdate(old, bytes);
           read++;
-        } catch {
-          // Unreadable: the rest may still be read.
-        }
+        });
       }
       if (read === 0) return null;
       const markdown = mirrorMarkdown(readNoteState(old), noteId, this.hooks.now(), {

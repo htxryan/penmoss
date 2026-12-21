@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { bestEffort } from '../../packages/core/src/best-effort.ts';
 
 export const root = join(import.meta.dirname, '../..');
 /** @typedef {{ name: string, value: string | Record<string, string | null>, usage: string }} Token */
@@ -17,11 +18,8 @@ export const read = (path) => readFileSync(join(root, path), 'utf8');
 registerHooks({
   resolve(specifier, context, next) {
     if (/^\.\.?\//.test(specifier) && !/\.[cm]?[jt]s$/.test(specifier)) {
-      try {
-        return next(`${specifier}.ts`, context);
-      } catch {
-        /* not a .ts file: resolve as written */
-      }
+      const resolved = bestEffort(() => next(`${specifier}.ts`, context));
+      if (resolved !== undefined) return resolved;
     }
     return next(specifier, context);
   },

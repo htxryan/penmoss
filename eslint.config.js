@@ -205,6 +205,14 @@ export default defineConfig(
     plugins: { penmoss: penmossLintPlugin },
   },
   {
+    // PEN-411: no silent empty catches; use bestEffort() from @penmoss/core/best-effort instead.
+    // Inline browser scripts (theme-boot.js) and plain non-bundled scripts are exempt where they
+    // cannot import @penmoss/core/best-effort.
+    files: ['**/*.{ts,tsx,js,mjs,cjs}'],
+    ignores: ['apps/web/public/theme-boot.js', '**/test/**', '**/*.test.{ts,tsx,js,mjs}'],
+    rules: { 'penmoss/no-empty-catch': 'error' },
+  },
+  {
     // T28 (A244): UI colours come from theme tokens. The built-in themes are the one place
     // colours are written as literals; stylesheets get the same rule from stylelint.
     files: [

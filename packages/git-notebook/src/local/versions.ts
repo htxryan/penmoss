@@ -10,6 +10,7 @@ import { restoreContent } from '@penmoss/model/history';
 import { AgentActivity, type ActivityEntry } from '../agent-activity';
 import { NotebookHistory, type GitHistory, type GitVersion } from '../history';
 import { LocalError, fail, type NoteCatalog } from './catalog';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** Who a notebook is served to: the apps (the person), or the CLI and `penmoss mcp` (agents). */
 export interface ServedTo {
@@ -89,7 +90,7 @@ export class LocalVersions {
    */
   private async saveCurrentFirst(id: string): Promise<void> {
     if (this.engine.replica.state.dirty[id] === undefined) return;
-    if (this.commitNow) await this.commitNow().catch(() => undefined);
+    if (this.commitNow) await bestEffort(this.commitNow());
     if (this.engine.replica.state.dirty[id] !== undefined) {
       throw new LocalError(
         409,

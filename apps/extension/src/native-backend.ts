@@ -9,6 +9,7 @@ import { fromBase64 } from '@penmoss/core/base64';
 import { browserName } from '@penmoss/core/browser-label';
 import { NATIVE_HOST_NAME } from '@penmoss/core/extension';
 import type { GitAnswer, GitNotebookInfo } from '@penmoss/host-api';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export interface NativePort {
   postMessage(message: unknown): void;
@@ -114,12 +115,11 @@ export class NativeBackendClient {
   }
 
   disconnect(): void {
-    if (this.port) {
-      try {
-        this.port.disconnect();
-      } catch {
-        // Already disconnected.
-      }
+    const port = this.port;
+    if (port) {
+      bestEffort(() => {
+        port.disconnect();
+      });
       this.port = null;
     }
     this.failAll(new Error('Native host disconnected.'));

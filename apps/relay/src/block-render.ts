@@ -10,6 +10,7 @@
 import { fromBase64, toBase64 } from '@penmoss/core/base64';
 import { isPicture, MAX_BLOCK_BYTES } from '@penmoss/plugins/block-picture';
 import type { BlockPicture } from '@penmoss/plugins/manifest';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export interface BlockRequest {
   url(): string;
@@ -148,7 +149,7 @@ export async function renderBlock(
           headers: { 'content-type': type, 'content-security-policy': CSP },
           body: bytes,
         });
-      })().catch(() => request.abort('failed').catch(() => undefined));
+      })().catch(() => bestEffort(request.abort('failed')));
     });
     await page.evaluateOnNewDocument(bridgeScript(job.source, job.picture));
     await page.goto(`${PLUGIN_ORIGIN}/${job.editor.split('/').map(encodeURIComponent).join('/')}`, {
@@ -171,6 +172,6 @@ export async function renderBlock(
   } catch {
     return null;
   } finally {
-    await browser?.close().catch(() => undefined);
+    await bestEffort(browser?.close());
   }
 }

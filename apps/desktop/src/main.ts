@@ -125,6 +125,7 @@ import {
   storeNow,
   windowState,
 } from './windows/window-common';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 // --- main-process controllers (acyclic composition) ---
 
@@ -448,9 +449,9 @@ if (!app.requestSingleInstanceLock()) {
       event.preventDefault();
       recordsClosed = true;
       consentWatcher.close();
-      void Promise.all([analytics.close(1500), logFile.close()])
-        .catch(() => undefined)
-        .finally(() => app.quit());
+      void bestEffort(Promise.all([analytics.close(1500), logFile.close()])).finally(() =>
+        app.quit(),
+      );
       return;
     }
     // No git outlives the app (A853): a sync still running is stopped, the notebook keeps it.

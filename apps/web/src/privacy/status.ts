@@ -13,6 +13,7 @@ import {
   type DesktopAnalytics,
   type DesktopAnalyticsStatus,
 } from '@penmoss/host-api';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** The Mac's analytics bridge, or null (the web build, a Mac app before PEN-137). */
 export function analyticsBridge(): DesktopAnalytics | null {
@@ -40,12 +41,11 @@ export function useAnalyticsStatus(): DesktopAnalyticsStatus | null {
     const stop = analytics.onChange((next) => {
       if (live) setStatus(next);
     });
-    void analytics
-      .status()
-      .then((next) => {
+    void bestEffort(
+      analytics.status().then((next) => {
         if (live) setStatus(next);
-      })
-      .catch(() => undefined);
+      }),
+    );
     return () => {
       live = false;
       stop();

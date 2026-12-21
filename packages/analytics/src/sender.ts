@@ -14,6 +14,7 @@ import {
   type AnalyticsBatch,
 } from './events';
 import { wireEvent, type StoredEvent } from './store';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export const ANALYTICS_BASE = 'https://t.penmoss.app';
 
@@ -98,14 +99,12 @@ export async function sendNext(
     const status = response.status;
     if (status === 202 || status === 200) {
       let refusedIndexes: number[] = [];
-      try {
+      await bestEffort(async () => {
         const answer = (await response.json()) as { refused?: unknown };
         if (Array.isArray(answer.refused)) {
           refusedIndexes = answer.refused.filter((n): n is number => typeof n === 'number');
         }
-      } catch {
-        // An answer without a body: every event was taken.
-      }
+      });
       // `refused` holds the index in the batch of each event the Worker dropped.
       const refusedSet = new Set(refusedIndexes);
       const refused = events.filter((_event, index) => refusedSet.has(index));

@@ -3,6 +3,7 @@ import { isDeleted } from '@penmoss/model/note';
 import type { NoteDirectory } from './directory';
 import type { Notes } from './service';
 import type { OpenNote } from './open-note';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** The note view showing an editor: where the editor's messages go. */
 export interface EditorHost {
@@ -121,7 +122,7 @@ export function keepEditor(notes: Notes, editor: NoteEditor): void {
   if (editor.stale || isDeleted(replica.doc)) return editor.dispose();
   // Stored with its text and links as they are now, as closing it would: while typing they
   // are refreshed only every few seconds, and the next note's Backlinks read them.
-  editor.note.saveNow().catch(() => undefined); // Retried with backoff by the provider.
+  void bestEffort(editor.note.saveNow()); // Retried with backoff by the provider.
   const shelf = shelfOf(notes);
   shelf.kept.unshift(editor);
   // Moved to Trash while kept (here, from the sidebar, or on another device; purging takes

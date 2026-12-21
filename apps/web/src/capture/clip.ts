@@ -14,6 +14,7 @@ import { record } from '../analytics';
 import type { Notes } from '../notes';
 import type { Workspace } from '../workspace';
 import type { SavedCapture } from './save';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** What the form asks for: the capture, its link, and the boxes ticked. */
 export interface ClipAsk {
@@ -114,11 +115,9 @@ async function clip(
   for (const src of read?.pictures ?? []) {
     const got = await host.picture(src);
     if (!got.ok) continue;
-    try {
+    await bestEffort(async () => {
       stored.set(src, (await notes.attachments.add(new Uint8Array(got.bytes))).path);
-    } catch {
-      // Not a picture the notebook keeps (an SVG, too large): left out.
-    }
+    });
   }
   let screenshot: { readonly path: string; readonly cut: boolean } | null = null;
   if (shot) {

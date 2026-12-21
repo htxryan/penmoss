@@ -16,6 +16,7 @@ import { gitHubAccount, type GitHubAccount } from './identity';
 import { encodeNotebookInfo, Layout, RENDER_VERSION } from './layout';
 import { unpackPlugin, type PluginArchiveKind, type UnpackedPlugin } from './plugin-archive';
 import { MAX_PLUGIN_BYTES } from './plugins';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** A fetch as this module needs it: `globalThis.fetch` and Electron's `net.fetch` both fit. */
 export type BrowseFetch = (
@@ -285,7 +286,7 @@ async function readCapped(
         if (next.done) break;
         total += next.value.byteLength;
         if (total > limit) {
-          await reader.cancel().catch(() => {});
+          await bestEffort(reader.cancel());
           return 'too_big';
         }
         chunks.push(next.value);
@@ -558,7 +559,7 @@ export class GitHubBrowse {
     for (const [folder, sha] of [...notebookBlobs].slice(0, MAX_NOTEBOOKS)) {
       const blob = await this.call(`${base}/git/blobs/${encodeURIComponent(sha)}`, token);
       if (!blob.ok) continue;
-      try {
+      await bestEffort(async () => {
         const content = (await blob.response.json()) as { content?: unknown };
         const parsed = JSON.parse(
           new TextDecoder().decode(fromBase64(text(content.content) ?? '')),
@@ -568,9 +569,7 @@ export class GitHubBrowse {
         };
         const id = text(parsed.id);
         if (id) notebooks.set(folder, { id, name: text(parsed.name) || 'Notebook' });
-      } catch {
-        // A notebook.json Penmoss cannot read is listed as a plain folder.
-      }
+      });
     }
     const hidden = (path: string) =>
       path.split('/').some((part) => part.startsWith('.')) ||

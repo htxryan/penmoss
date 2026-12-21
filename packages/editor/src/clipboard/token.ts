@@ -1,3 +1,4 @@
+import { bestEffort } from '@penmoss/core/best-effort';
 /**
  * The value of Penmoss's clipboard marker (T15, A51): a random token per
  * install, kept in localStorage, that a copy writes and a paste checks. Any
@@ -35,11 +36,10 @@ export function clipboardToken(): string {
   }
   const bytes = new Uint8Array(16);
   crypto.getRandomValues(bytes);
-  token = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-  try {
-    store?.setItem(KEY, token);
-  } catch {
-    // Not stored: this session's copies still match its pastes.
-  }
-  return token;
+  const created = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  token = created;
+  bestEffort(() => {
+    store?.setItem(KEY, created);
+  });
+  return created;
 }

@@ -25,6 +25,7 @@ import type { AnalyticsStore } from '@penmoss/analytics/node';
 import type { ToolCallRecord } from '@penmoss/git-notebook/local';
 import { EXIT } from './errors';
 import type { AnalyticsIo, Io } from './io';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** What a run did, as `run` learns it: its command (null for none known) and its flags' names. */
 export interface RunSeen {
@@ -73,13 +74,14 @@ function write(
  */
 export function recordRun(io: Io, seen: RunSeen, code: number, started: number): void {
   const analytics = io.analytics;
-  if (!analytics || seen.command === null) return;
-  try {
+  const command = seen.command;
+  if (!analytics || command === null) return;
+  bestEffort(() => {
     const tty = io.stdout.isTTY;
     // The MCP server is always an agent's (N5).
-    const actor = seen.command === 'mcp' ? 'agent' : cliActor(io.env, tty);
+    const actor = command === 'mcp' ? 'agent' : cliActor(io.env, tty);
     const events: AnalyticsEvent[] = [];
-    recorder(analytics, 'cli', actor, (event) => events.push(event)).record('cli', seen.command, {
+    recorder(analytics, 'cli', actor, (event) => events.push(event)).record('cli', command, {
       flags: [...new Set(seen.flags)].sort().slice(0, 16),
       exit: exitName(code),
       took: durationBucket(analytics.now() - started),
@@ -92,9 +94,7 @@ export function recordRun(io: Io, seen: RunSeen, code: number, started: number):
     } finally {
       record.close();
     }
-  } catch {
-    // No record here (no node:sqlite, a locked or read-only home): the command is unchanged.
-  }
+  });
 }
 
 /** How often the MCP server writes what it has recorded. */
@@ -155,11 +155,9 @@ export class ToolRecorder {
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
     this.flush();
-    try {
+    bestEffort(() => {
       this.opened?.close();
-    } catch {
-      // Already closed.
-    }
+    });
     this.opened = null;
   }
 }

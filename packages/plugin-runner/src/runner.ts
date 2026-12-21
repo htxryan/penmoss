@@ -19,6 +19,7 @@ import {
 } from './runner-runtime';
 import { seal } from './seal';
 import { UrlMap } from './url-map';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 interface FrameMeta {
   readonly token: string;
@@ -209,12 +210,10 @@ async function startFromAssets(data: Start, assets: string, port: MessagePort): 
 
   async function open(entry: string, hash?: string): Promise<void> {
     let html = `<!doctype html><p>${escapeHtml(entry)} isn’t one of this frame’s files.</p>`;
-    try {
+    await bestEffort(async () => {
       const response = await fetch(new URL(entry, assets), { credentials: 'omit' });
       if (response.ok) html = await response.text();
-    } catch {
-      // Not found: the page says so.
-    }
+    });
     const doc = new DOMParser().parseFromString(html, 'text/html');
     const base = doc.createElement('base');
     base.href = new URL(dirOf(entry), assets).href;
@@ -307,11 +306,9 @@ function scrollToFragment(raw: string): void {
     return;
   }
   let id = stripped;
-  try {
+  bestEffort(() => {
     id = decodeURIComponent(stripped);
-  } catch {
-    // Keep raw fragment if percent-encoding is malformed.
-  }
+  });
   const byId = document.getElementById(id);
   if (byId) {
     byId.scrollIntoView({ block: 'start' });

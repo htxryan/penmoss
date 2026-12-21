@@ -44,6 +44,7 @@ import {
   type FailureWords,
 } from '@penmoss/git-notebook/host';
 import type { LocalNotes } from '../notes';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** What Settings → Notebooks and the pill show of a notebook's sync (A860). */
 export interface GitSyncStatus {
@@ -399,7 +400,7 @@ export class GitEngineHost {
     }
     this.startPulling();
     // A push the last quit could not finish (#170 F8) goes first, and says so.
-    if ((await this.options.kv.get(OWED_KEY).catch(() => undefined)) !== undefined) {
+    if ((await bestEffort(this.options.kv.get(OWED_KEY))) !== undefined) {
       this.set({ detail: 'Pushing what was not pushed when Penmoss last quit.' });
     }
     void this.syncNow('start');
@@ -712,9 +713,9 @@ export class GitEngineHost {
             // Stopped for good: no git call after this one (the engine checks the signal), and
             // the one running is killed in main before this counts as offline.
             stop.abort();
-            void Promise.resolve(this.options.transport.cancel?.())
-              .catch(() => undefined)
-              .then(() => reject(new SyncTimeout(limitMs)));
+            void bestEffort(Promise.resolve(this.options.transport.cancel?.())).then(() =>
+              reject(new SyncTimeout(limitMs)),
+            );
           }, limitMs);
         }),
       ]);
@@ -750,8 +751,7 @@ export class GitEngineHost {
     this.failures = 0;
     if (this.retryTimer) clearTimeout(this.retryTimer);
     this.retryTimer = null;
-    if (pendingOf(engine).length === 0)
-      void this.options.kv.write([], [OWED_KEY]).catch(() => undefined);
+    if (pendingOf(engine).length === 0) void bestEffort(this.options.kv.write([], [OWED_KEY]));
     this.set({
       phase: 'synced',
       stoppedAt: null,
@@ -906,11 +906,11 @@ export class GitEngineHost {
       // Out of time: a push with something waiting is stopped and owed. A sync with nothing
       // waiting (a pull) is never stopped: there is nothing to lose (#174 review).
       if (!finished && pendingOf(engine).length > 0) {
-        await Promise.resolve(this.options.transport.cancel?.()).catch(() => undefined);
+        await bestEffort(Promise.resolve(this.options.transport.cancel?.()));
       }
     } finally {
       if (pendingOf(engine).length > 0) {
-        await this.options.kv.write([[OWED_KEY, this.now()]]).catch(() => undefined);
+        await bestEffort(this.options.kv.write([[OWED_KEY, this.now()]]));
       }
       this.set({ closing: false });
     }

@@ -23,6 +23,7 @@ import {
 } from '@penmoss/model/record';
 import type { Replica, UpdateInfo } from '@penmoss/model/replica';
 import { createEmitter } from './observable';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** A note's state held in memory, e.g. while its last write is still in flight. */
 export interface ReplicaSnapshot {
@@ -237,7 +238,7 @@ export class ReplicaKeeper {
           throw error;
         },
       );
-    this.persistChain = write.catch(() => undefined);
+    this.persistChain = bestEffort(write);
     this.lastWrite = write;
     return write;
   }
@@ -273,7 +274,7 @@ export class ReplicaKeeper {
       },
     );
     const before = this.persistChain;
-    this.persistChain = Promise.all([before, write.catch(() => undefined)]).then(() => undefined);
+    this.persistChain = Promise.all([before, bestEffort(write)]).then(() => undefined);
     this.lastWrite = write;
     this.savingNow = { seq, write };
     return write;
@@ -304,7 +305,7 @@ export class ReplicaKeeper {
         updatedAt: this.contentAt ?? Date.now(),
       }) ?? false;
     if (kept) this.unloadSeq = this.changeSeq;
-    else void this.saveNow().catch(() => undefined);
+    else void bestEffort(this.saveNow());
   }
 
   /**
@@ -337,7 +338,7 @@ export class ReplicaKeeper {
     this.describeStale = false;
     while (this.savedSeq < this.changeSeq) {
       const target = this.changeSeq;
-      this.flush().catch(() => undefined); // Retried with backoff by persistFailed.
+      void bestEffort(this.flush()); // Retried with backoff by persistFailed.
       await new Promise<void>((resolve) => {
         if (this.savedSeq >= target) resolve();
         else this.savedWaiters.push(resolve);
@@ -507,7 +508,7 @@ export class ReplicaKeeper {
     this.persistTimer = setTimeout(() => {
       this.persistTimer = null;
       this.persistRetry = false;
-      this.flush().catch(() => undefined); // Reported through persistError.
+      void bestEffort(this.flush()); // Reported through persistError.
     }, delay);
   }
 

@@ -15,6 +15,7 @@ import type { ItemPreviewAnswer, ItemPreviewInput } from '@penmoss/git-notebook/
 import { PENMOSS } from '@penmoss/ui/theme/builtins';
 import { themeVariables } from '@penmoss/ui/theme/css';
 import { desktopConfig } from './config';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 const SCHEME = 'penmoss-preview';
 const ORIGIN = `${SCHEME}://page/`;
@@ -511,6 +512,6 @@ export async function previewPage(input: ItemPreviewInput): Promise<ItemPreviewA
   } finally {
     if (!window.isDestroyed()) window.destroy();
     ses.protocol.unhandle(SCHEME);
-    void ses.clearStorageData().catch(() => undefined);
+    void bestEffort(ses.clearStorageData());
   }
 }

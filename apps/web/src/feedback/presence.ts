@@ -1,3 +1,4 @@
+import { bestEffort } from '@penmoss/core/best-effort';
 /**
  * Which note each Penmoss window or tab shows, for Send feedback's "Open in windows" (T49,
  * A791): every window says what it shows on a BroadcastChannel when that changes, answers a
@@ -34,11 +35,9 @@ export class Presence {
   }
 
   private post(message: Message): void {
-    try {
+    bestEffort(() => {
       this.channel?.postMessage(message);
-    } catch {
-      // A closed channel: this window is going.
-    }
+    });
   }
 
   private receive(message: Message): void {

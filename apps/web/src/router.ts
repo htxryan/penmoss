@@ -14,6 +14,7 @@ import { SETTINGS_SECTIONS, type SettingsSection } from '@penmoss/core/settings-
 import { useLayoutEffect, useReducer, useSyncExternalStore, type MouseEvent } from 'react';
 import { noteWindowPath, openInMain, openNoteWindow } from './window';
 import { addressOf, appLocation, appPath } from './address';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export { SETTINGS_SECTIONS, type SettingsSection };
 
@@ -192,11 +193,9 @@ function readLast(): number {
 }
 
 function writeLast(last: number): void {
-  try {
+  bestEffort(() => {
     window.sessionStorage.setItem(LAST_KEY, String(last));
-  } catch {
-    // Private mode: Forward knows only this page's entries.
-  }
+  });
 }
 
 /**
