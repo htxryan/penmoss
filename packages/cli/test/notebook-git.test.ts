@@ -429,6 +429,49 @@ describe('penmoss notebook over system git', () => {
     );
   });
 
+  it('uses the GitHub no-reply address and recovers from GH007 for an SSH host alias (PEN-415)', async () => {
+    const remote = bare('pen415-ssh-alias');
+    writeFileSync(
+      join(remote, 'hooks', 'pre-receive'),
+      '#!/bin/sh\nwhile read old new ref; do\n  if git log --format=%ae "$new" | grep -q "^ryan@private.invalid$"; then echo "error: GH007: Your push would publish a private email address." >&2; exit 1; fi\ndone\n',
+      { mode: 0o755 },
+    );
+    const global = join(root.path, 'gitconfig-415');
+    writeFileSync(
+      global,
+      `[user]\n\tname = Ryan\n\temail = ryan@private.invalid\n[url "file://${remote}"]\n\tinsteadOf = git@github-work:ryan/notes.git\n`,
+    );
+    const asked: string[] = [];
+    const cli = machine('m', {
+      env: { PENMOSS_GIT_TOKEN: 'ghp_pen415token' },
+      gitEnv: { GIT_CONFIG_GLOBAL: global },
+      resolveSshHost: (host) => Promise.resolve(host === 'github-work' ? 'github.com' : host),
+      githubAccount: (token) => {
+        asked.push(token);
+        return Promise.resolve({ id: 1234, login: 'ryan', name: 'Ryan H' });
+      },
+    });
+    const lastEmail = () => git(remote, ['log', '-1', '--format=%an <%ae>', 'main']);
+    const added = await cli([
+      'notebook',
+      'add',
+      'git@github-work:ryan/notes.git',
+      '--name',
+      'work',
+    ]);
+    expect(added.code, added.stderr).toBe(0);
+    expect(lastEmail()).toBe('Ryan H <1234+ryan@users.noreply.github.com>');
+    expect(asked).toEqual(['ghp_pen415token']);
+
+    expect(
+      (await cli(['notebook', 'set', 'work', '--author-email', 'ryan@private.invalid'])).code,
+    ).toBe(0);
+    const made = await cli(['new', 'Alias Note', '--notebook', 'work']);
+    expect(made.code, made.stderr).toBe(0);
+    expect(made.stderr).not.toContain('GH007');
+    expect(lastEmail()).toBe('Ryan H <1234+ryan@users.noreply.github.com>');
+  });
+
   it('says to add again with --author-email when GitHub refuses add’s first push, and add takes it (#198)', async () => {
     const remote = bare('gh007-add');
     const global = join(root.path, 'gitconfig-198');

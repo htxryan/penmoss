@@ -63,6 +63,7 @@ export interface NodeNativeHostOptions {
   readonly isAppRunning?: () => Promise<boolean>;
   readonly fetch?: typeof fetch;
   readonly resolveDns?: Resolve;
+  readonly resolveSshHost?: ClonesOptions['resolveSshHost'];
 }
 
 const defaultResolveDns: Resolve = async (host) =>
@@ -101,6 +102,7 @@ export function nodeNativeHostHandler(
       env: options.env,
       ...(options.gitEnv ? { gitEnv: options.gitEnv } : {}),
       ...(options.transport ? { transport: options.transport } : {}),
+      ...(options.resolveSshHost ? { resolveSshHost: options.resolveSshHost } : {}),
       githubAccount: githubAccountOf(options.env),
     },
     secrets,

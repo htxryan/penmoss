@@ -19,7 +19,7 @@
     "./github": "./src/github.ts",
     "./github-browse": "./src/github-browse.ts",
     "./plugin-archive": "./src/plugin-archive.ts",
-    "./remote": "./src/node/remote.ts",
+    "./remote": "./src/remote.ts",
     "./testing/archives": "./test/support/archives.ts",
     "./testing/comments": "./test/support/comments.ts",
     "./testing/fake-github": "./test/support/fake-github.ts",

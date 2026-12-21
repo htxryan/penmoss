@@ -6,4 +6,5 @@
 export * from './git';
 export * from './transport';
 export * from './remote';
+export * from './ssh-host';
 export { GitTransportError } from '../transport';

@@ -36,7 +36,7 @@ import { NativeHostInstaller } from './native-host-install';
 import { ReleaseNotes } from './release-notes';
 import { createSettingRecorder, type SettingRecorder } from './setting-events';
 import { createSealer } from './sealing';
-import { sshHostResolver } from './ssh-host';
+import { sshHostResolver } from '@penmoss/git-notebook/system-git';
 import { Updates, updateMode } from './updater';
 
 /** Every request main makes for the page goes through Chromium's network stack, as it takes one. */
@@ -75,8 +75,10 @@ export const gitNotebooks = new GitNotebooks({
   unseal: sealer.unseal,
   ownerCheck: (words) => adminCheck.confirmOwn(words),
   platform: process.platform,
-  // An SSH alias's real host, for Open on GitHub (A1565).
-  resolveSshHost: sshHostResolver(),
+  // An SSH alias's real host, for Open on GitHub (A1565), bounded through Desktop's process group.
+  resolveSshHost: sshHostResolver((args) =>
+    boundedExec({ command: 'ssh', args, timeoutMs: 3000, env: process.env }),
+  ),
   // Commits default to the account's no-reply address, never git's private email (PEN-399).
   githubAccount: (_entry, token) => githubBrowse.account(token),
   ...(config.gitEnv ? { gitEnv: config.gitEnv } : {}),

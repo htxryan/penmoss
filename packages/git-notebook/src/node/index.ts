@@ -7,3 +7,4 @@ export * from './lock';
 export * from './storage';
 export * from './transport';
 export * from './remote';
+export * from './ssh-host';
