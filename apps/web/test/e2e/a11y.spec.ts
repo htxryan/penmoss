@@ -157,11 +157,21 @@ async function openNote(page: Page, id: string) {
 }
 
 async function settings(page: Page, path: string) {
-  await page.goto(path);
-  // A whole load of the app, the last of a dozen on this page: on a loaded two-worker runner it
-  // took more than the default 5 s in 3 of 79 CI runs (PEN-402). This suite checks contrast and
-  // roles, not load time, which the budgets measure.
+  const target = path === '/settings' ? '/settings/appearance' : path;
+  const nav = page.getByRole('navigation', { name: 'Settings Sections' });
+  const link = nav.locator(`a[href="${target}"]`);
+  // Navigate in-app via ⌘, and the section nav instead of full page.goto() reloads: the serial
+  // axe suite visits 34 Settings pages across 4 passes, and cold reloads under 2-worker CI load
+  // collided with concurrent CLI/git tests and stalled >15 s on "Opening Penmoss…" (W11).
+  if (await link.isVisible()) {
+    if ((await link.getAttribute('aria-current')) !== 'page') await link.click();
+  } else {
+    await page.keyboard.press('ControlOrMeta+Comma');
+    await expect(page.getByTestId('settings')).toBeVisible({ timeout: 15_000 });
+    if ((await link.getAttribute('aria-current')) !== 'page') await link.click();
+  }
   await expect(page.getByTestId('settings')).toBeVisible({ timeout: 15_000 });
+  await expect(link).toHaveAttribute('aria-current', 'page');
   if (path.endsWith('/git-notebooks')) {
     // Checked once loaded: the notebook's row, with its sync state (A1098).
     await expect(page.getByTestId('git-notebook-row')).toBeVisible();
