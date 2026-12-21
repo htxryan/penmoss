@@ -3,7 +3,6 @@
   <ManuallySuppressedIssues/>
   <CurrentIssues>
     <ID>LargeClass:GitCrossEngineTest.kt$GitCrossEngineTest</ID>
-    <ID>LargeClass:GitNotebooks.kt$GitNotebooks</ID>
     <ID>LargeClass:NoteEditorControllerTest.kt$NoteEditorControllerTest</ID>
     <ID>LongMethod:BadgeSettings.kt$@Composable fun BadgeSettings( badge: NotebookBadge, notebookId: String, name: String, onChange: (key: String, value: JsonElement?) -&gt; Unit, )</ID>
     <ID>LongMethod:BaseBoard.kt$@Composable internal fun BaseBoard( state: BaseScreenState, reply: BaseScreenReply, view: BaseViewSpec, selected: Set&lt;String&gt; = emptySet(), onToggleSelect: (String) -&gt; Unit = {}, onOpenNote: (String) -&gt; Unit, onSheet: (BaseSheet) -&gt; Unit, )</ID>
@@ -38,7 +37,6 @@
     <ID>LongMethod:GitCrossEngineTest.kt$GitCrossEngineTest$@Test fun clearedOfflineNothingComesBackUntilASyncFetchedTheHeadThenOnlyWhatGitLacksAndTrashStaysTrash()</ID>
     <ID>LongMethod:GitHubScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun GitHubScreen( /** The accounts, the primary (Send Feedback's) first. */ accounts: List&lt;GitHubAccount&gt;, signIn: SignInState, canSignIn: Boolean, onSignIn: () -&gt; Unit, onCancelSignIn: () -&gt; Unit, onSignOut: (login: String?) -&gt; Unit, onToken: () -&gt; Unit, onBack: () -&gt; Unit, repo: String = "htxryan/penmoss", /** Send Feedback's form, where it can open (a notebook's screens); null on the app's home. */ onSendFeedback: (() -&gt; Unit)? = null, /** The feedback outbox ([FeedbackOutboxRoute]): nothing while it is empty. */ outbox: @Composable () -&gt; Unit = {}, /** Makes an account the primary one: Send Feedback files with it. */ onMakePrimary: (login: String?) -&gt; Unit = {}, /** Copies the waiting code and opens GitHub's page for it. */ onOpenGitHub: (code: String, uri: String) -&gt; Unit = { _, _ -&gt; }, )</ID>
     <ID>LongMethod:GitHubTokenScreen.kt$@Composable fun GitHubTokenForm( accounts: () -&gt; List&lt;GitHubAccount&gt;, /** Send Feedback's repository: its permissions are named when this token would file feedback. */ feedbackRepo: String?, onSave: suspend (String) -&gt; GitHubTokenModel.Saved, modifier: Modifier = Modifier, onAdded: ((GitHubTokenModel.Saved) -&gt; Unit)? = null, )</ID>
-    <ID>LongMethod:GitNotebooks.kt$GitNotebooks$suspend fun add(remoteInput: String, branchInput: String?, dirInput: String?, nameInput: String?, tokenInput: String? = null): AddResult</ID>
     <ID>LongMethod:GitNotebooksRoute.kt$@Composable internal fun rememberGitNotebooks( hub: GitNotebookHub, onOpen: (String) -&gt; Unit, home: Boolean = false, onPage: (String) -&gt; Unit = {}, copyTags: Boolean? = null, onCopyTags: (Boolean) -&gt; Unit = {}, ): Pair&lt;GitNotebooksUi, GitNotebooksActions&gt;</ID>
     <ID>LongMethod:GitNotebooksScreen.kt$@Composable fun GitNotebooksScreen( ui: GitNotebooksUi, actions: GitNotebooksActions, onBack: () -&gt; Unit, onSettings: (() -&gt; Unit)? = null, /** Add Notebook's flow, the first run's own screens (A1562); null: the form here. */ onAddNotebook: (() -&gt; Unit)? = null, )</ID>
     <ID>LongMethod:GraphProtocol.kt$GraphProtocol$fun encode(message: ToGraph): String</ID>
@@ -130,8 +128,6 @@
     <ID>SwallowedException:GitHubFeedback.kt$FeedbackGitHub$error: InterruptedIOException</ID>
     <ID>SwallowedException:GitHubFeedback.kt$GitHubFeedbackApi$error: GitHubFeedbackError</ID>
     <ID>SwallowedException:GitHubFeedback.kt$GitHubFeedbackApi$error: IOException</ID>
-    <ID>SwallowedException:GitNotebooks.kt$GitNotebooks$error: Exception</ID>
-    <ID>SwallowedException:GitNotebooks.kt$GitNotebooks$error: GitException</ID>
     <ID>SwallowedException:GitPages.kt$GitPages.&lt;no name provided&gt;$error: Exception</ID>
     <ID>SwallowedException:GitTestRepos.kt$GitTestRepos$error: Exception</ID>
     <ID>SwallowedException:HistoryRoutes.kt$HistoryModel$error: ApiException</ID>
@@ -189,7 +185,6 @@
     <ID>TooGenericExceptionCaught:GitHubFeedback.kt$FeedbackGitHub$error: Exception</ID>
     <ID>TooGenericExceptionCaught:GitHubSignIn.kt$GitHubDeviceSignIn$error: Exception</ID>
     <ID>TooGenericExceptionCaught:GitNotebookHub.kt$GitNotebookHub$error: Throwable</ID>
-    <ID>TooGenericExceptionCaught:GitNotebooks.kt$GitNotebooks$error: Exception</ID>
     <ID>TooGenericExceptionCaught:GitNotebooksRoute.kt$error: Exception</ID>
     <ID>TooGenericExceptionCaught:GitPages.kt$GitPages.&lt;no name provided&gt;$error: Exception</ID>
     <ID>TooGenericExceptionCaught:GitRecovery.kt$GitRecovery$error: Exception</ID>
