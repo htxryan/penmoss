@@ -81,9 +81,24 @@ export interface GitRefusal {
 export type GitAnswer<T> =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: GitRefusal };
 
-export type GitAddResult =
-  | { readonly kind: 'added'; readonly notebook: GitNotebookInfo; readonly created: boolean }
+export type GitAddResult<TNotebook = GitNotebookInfo> =
+  | { readonly kind: 'added'; readonly notebook: TNotebook; readonly created: boolean }
   | { readonly kind: 'needs-name' };
+
+/** Input accepted by `HostGitManage.add` and the relay's `AddBridge.add`. */
+export interface GitAddInput {
+  readonly remote: string;
+  readonly branch: string;
+  readonly dir: string;
+  readonly name?: string;
+  /**
+   * Picked through Penmoss's GitHub sign-in (T82, A1171): main gives the notebook that token,
+   * for a github.com address over HTTPS.
+   */
+  readonly githubSignIn?: boolean;
+  /** Which of Penmoss's accounts' token it gets (A1617); the first with none. */
+  readonly githubAccount?: GitHubAccountChoice;
+}
 
 /** How to give an agent an MCP server: Claude Code's commands and Codex's lines. */
 export interface AgentServerInfo {
@@ -171,19 +186,7 @@ export function isHostGit(git: HostGit | HostNotebookList | null | undefined): g
 
 /** Optional notebook lifecycle operations (Mac + Relay; absent on the browser extension). */
 export interface HostGitManage {
-  add(input: {
-    readonly remote: string;
-    readonly branch: string;
-    readonly dir: string;
-    readonly name?: string;
-    /**
-     * Picked through Penmoss's GitHub sign-in (T82, A1171): main gives the notebook that token,
-     * for a github.com address over HTTPS.
-     */
-    readonly githubSignIn?: boolean;
-    /** Which of Penmoss's accounts' token it gets (A1617); the first with none. */
-    readonly githubAccount?: GitHubAccountChoice;
-  }): Promise<GitAnswer<GitAddResult> | null>;
+  add(input: GitAddInput): Promise<GitAnswer<GitAddResult> | null>;
   /**
    * Asks the Mac's owner first (Touch ID); only just after a key press or click. `unpushed`:
    * how many notes have changes not pushed (null: not known), which the owner check names.

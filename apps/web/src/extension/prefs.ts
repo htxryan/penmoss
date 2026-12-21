@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import type { ExtensionBackend } from './backend';
+import { extensionBroadcastHub } from './hub';
 import { bestEffort } from '@penmoss/core/best-effort';
 
 export type OpenNotesIn = 'mac-if-running' | 'browser-app' | 'extension-page';
@@ -70,11 +71,7 @@ function parseDesignated(value: unknown): DesignatedNote | null {
 }
 
 function notifyPrefsChanged(): void {
-  bestEffort(() => {
-    const channel = new BroadcastChannel('penmoss-extension');
-    channel.postMessage({ kind: 'prefs' });
-    channel.close();
-  });
+  extensionBroadcastHub().post({ kind: 'prefs' });
 }
 
 async function readKey(key: string): Promise<unknown> {
@@ -228,17 +225,10 @@ export function useOpenNotesIn(): readonly [OpenNotesIn, (next: OpenNotesIn) => 
       });
     };
     refresh();
-    let channel: BroadcastChannel | null = null;
-    bestEffort(() => {
-      channel = new BroadcastChannel('penmoss-extension');
-      channel.addEventListener('message', (event: MessageEvent<unknown>) => {
-        const data = event.data as { kind?: unknown } | null;
-        if (data?.kind === 'prefs') refresh();
-      });
-    });
+    const off = extensionBroadcastHub().subscribe('prefs', refresh);
     return () => {
       alive = false;
-      channel?.close();
+      off();
     };
   }, []);
 
@@ -293,17 +283,10 @@ export function useJournalNewTab(): readonly [boolean, (next: boolean) => void] 
       });
     };
     refresh();
-    let channel: BroadcastChannel | null = null;
-    bestEffort(() => {
-      channel = new BroadcastChannel('penmoss-extension');
-      channel.addEventListener('message', (event: MessageEvent<unknown>) => {
-        const data = event.data as { kind?: unknown } | null;
-        if (data?.kind === 'prefs') refresh();
-      });
-    });
+    const off = extensionBroadcastHub().subscribe('prefs', refresh);
     return () => {
       alive = false;
-      channel?.close();
+      off();
     };
   }, []);
 

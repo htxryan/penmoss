@@ -17,18 +17,11 @@
  * - What needs the Mac is left off: Send Feedback, search by meaning, AI Descriptions, agents and
  *   the CLI, updates, the menu bar, the capture window (A1037). `menu` and `capture` answer nothing.
  */
-import { fromBase64 } from '@penmoss/core/base64';
-import {
-  isClipReason,
-  type ClipHost,
-  type ClipPageAnswer,
-  type ClipPictureAnswer,
-  type ClipRefusal,
-  type ClipRenderAnswer,
-} from '@penmoss/core/clip';
-import { decodeWire, encodeWire, placeKey, type WriterRecord } from '@penmoss/git-notebook';
+import type { ClipHost } from '@penmoss/core/clip';
+import type { WriterRecord } from '@penmoss/git-notebook';
 import {
   RELAY_HOST,
+  type AppSession,
   type DesktopAnalytics,
   type DesktopAnalyticsStatus,
   type GitAnswer,
@@ -38,36 +31,27 @@ import {
   type PageEvent,
   type PenmossDesktop,
 } from '@penmoss/host-api';
+import {
+  createTabBroadcastHub,
+  RELAY_APP_BROADCAST_CHANNEL,
+  type TabBroadcastHub,
+} from '@penmoss/host-api/broadcast';
+import {
+  createRelayAppClient,
+  RELAY_BROWSER_CADENCE,
+  RELAY_SHARED_CADENCE,
+  relayNotebookKey,
+  relayNotebookToGitInfo,
+} from '@penmoss/host-api/relay-client';
 import { relayCall, relayDesktop, type RelayCall, type RelayNotebook } from './bridge';
 import { analyticsOs, browserLabel } from '@penmoss/core/browser-label';
 import { keepSaving } from './this-browser';
 import { bestEffort } from '@penmoss/core/best-effort';
 
-/** What `/app/session` tells the page. */
-export interface AppSession {
-  readonly login: string;
-  readonly csrf: string;
-  /** Is This Your Computer?'s answer (A1712), null until it is asked. */
-  readonly mode: 'kept' | 'shared' | null;
-  readonly relay: string;
-  readonly version: string;
-  readonly app: string | null;
-  /** Whether the relay can draw a clip's page (Browser Rendering): Save Screenshot (PEN-213). */
-  readonly screenshots?: boolean;
-}
-
-/** How often a browser pushes after edits settle, and pulls (minutes). */
-const CADENCE = { pushDelayS: 5, pullEveryMin: 1 } as const;
-/** A shared computer keeps nothing past the tab: it pushes at once (A1712). */
-const SHARED_CADENCE = { pushDelayS: 1, pullEveryMin: 1 } as const;
+export type { AppSession };
 
 /** The notebook's key on the relay (its `placeKey`): its git's address there. */
-export const notebookKey = (each: Pick<RelayNotebook, 'repository' | 'branch' | 'dir'>): string =>
-  placeKey({
-    repository: each.repository.replace(/^github\.com\//, ''),
-    branch: each.branch,
-    root: each.dir ? `${each.dir}/` : '',
-  });
+export const notebookKey = relayNotebookKey;
 
 /** Push After and Pull Every, per notebook, as this browser keeps them (Settings → Sync). */
 type Cadence = Partial<Record<'pushDelayS' | 'pullEveryMin', number>>;
@@ -93,22 +77,10 @@ function keepCadence(localId: string, patch: Cadence): void {
 /** The relay's notebook as the app's list has one: its local id is its key on the relay. */
 function appNotebook(each: RelayNotebook, shared: boolean): GitNotebookInfo {
   const key = notebookKey(each);
-  return {
-    localId: key,
-    notebookId: each.notebookId,
-    name: each.name,
-    create: false,
-    remote: each.remote,
-    repository: each.repository,
-    host: 'github.com',
-    branch: each.branch,
-    dir: each.dir,
-    ...(shared ? SHARED_CADENCE : { ...CADENCE, ...readCadence()[key] }),
-    sign: false,
-    author: null,
-    hasToken: each.hasToken,
-    filterIgnored: false,
-  };
+  const cadence = shared
+    ? RELAY_SHARED_CADENCE
+    : { ...RELAY_BROWSER_CADENCE, ...readCadence()[key] };
+  return relayNotebookToGitInfo(each, cadence);
 }
 
 const refusal = (code: string, message: string) =>
@@ -129,12 +101,15 @@ interface Options {
 export function appDesktop(options: Options): PenmossDesktop {
   const { session, browser } = options;
   const http = options.fetch ?? ((input, init) => fetch(input, init));
+  const client = createRelayAppClient({
+    auth: { kind: 'cookie', csrf: session.csrf },
+    fetch: http,
+  });
   const call: RelayCall = relayCall(session.csrf, http);
   const relay = relayDesktop(call);
   const label = browser
     ? browserLabel(options.userAgent ?? navigator.userAgent, options.touchPoints ?? 0)
     : 'Shared Computer';
-  const own = { 'x-penmoss-csrf': session.csrf };
   const inFlight = new Map<string, Set<AbortController>>();
 
   const op = async (localId: string, name: string, args: readonly unknown[]) => {
@@ -142,56 +117,34 @@ export function appDesktop(options: Options): PenmossDesktop {
     const running = inFlight.get(localId) ?? new Set();
     inFlight.set(localId, running.add(controller));
     try {
-      const response = await http(`/app/git/${encodeURIComponent(localId)}`, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { ...own, 'content-type': 'application/octet-stream' },
-        body: encodeWire({ op: name, args }),
-        signal: controller.signal,
-      });
-      return decodeWire(new Uint8Array(await response.arrayBuffer())) as GitAnswer<unknown>;
-    } catch {
-      return controller.signal.aborted ? refusal('cancelled', 'Stopped.') : OFFLINE;
+      return await client.gitOp(localId, name, args, controller.signal);
     } finally {
       running.delete(controller);
     }
   };
 
-  const writer = async <T>(localId: string, request: Record<string, unknown>) => {
-    try {
-      const response = await http('/app/writer', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { ...own, 'content-type': 'application/json' },
-        body: JSON.stringify({ notebook: localId, browser, call: request }),
-      });
-      return (await response.json()) as GitAnswer<T>;
-    } catch {
-      return OFFLINE;
-    }
-  };
+  const writer = <T>(localId: string, request: Record<string, unknown>) =>
+    client.writerCall<T>(localId, browser, request);
 
   const changed = new Set<() => void>();
+  const tabs = createTabBroadcastHub(RELAY_APP_BROADCAST_CHANNEL);
   const listChanged = () => {
     for (const listener of [...changed]) listener();
-    tabs.postMessage({ kind: 'list' });
+    tabs.post({ kind: 'list' });
   };
 
   // Another tab stored records, or changed the list.
-  const tabs = new BroadcastChannel('penmoss-app');
   const storeListeners = new Set<(ids?: readonly string[]) => void>();
   const analyticsListeners = new Set<(status: DesktopAnalyticsStatus) => void>();
-  tabs.onmessage = (
-    event: MessageEvent<{ kind: string; ids?: readonly string[] | null; status?: unknown }>,
-  ) => {
-    if (event.data.kind === 'analytics') {
-      for (const listener of [...analyticsListeners]) listener(event.data.status as never);
-    } else if (event.data.kind === 'stored') {
-      for (const listener of [...storeListeners]) listener(event.data.ids ?? undefined);
-    } else if (event.data.kind === 'list') {
-      for (const listener of [...changed]) listener();
-    }
-  };
+  tabs.subscribe('analytics', (msg) => {
+    for (const listener of [...analyticsListeners]) listener(msg.status);
+  });
+  tabs.subscribe('stored', (msg) => {
+    for (const listener of [...storeListeners]) listener(msg.ids ?? undefined);
+  });
+  tabs.subscribe('list', () => {
+    for (const listener of [...changed]) listener();
+  });
   // Another browser or the relay's page may have changed the list meanwhile.
   window.addEventListener('focus', () => {
     for (const listener of [...changed]) listener();
@@ -268,30 +221,24 @@ export function appDesktop(options: Options): PenmossDesktop {
   const analytics = browser
     ? browserAnalytics({
         call: async <T>(request: Record<string, unknown>, keepalive = false) => {
-          const response = await http('/app/analytics', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { ...own, 'content-type': 'application/json' },
-            body: JSON.stringify({
-              browser,
-              os: analyticsOs(
-                options.userAgent ?? navigator.userAgent,
-                options.touchPoints ?? navigator.maxTouchPoints,
-              ),
-              call: request,
-            }),
+          const answer = await client.analyticsCall<T>(
+            browser,
+            analyticsOs(
+              options.userAgent ?? navigator.userAgent,
+              options.touchPoints ?? navigator.maxTouchPoints,
+            ),
+            request,
             keepalive,
-          });
-          const answer = (await response.json()) as { ok: boolean; value?: T };
+          );
           if (!answer.ok) throw new Error('The relay keeps no record for this browser.');
-          return answer.value as T;
+          return answer.value;
         },
         tabs,
         listeners: analyticsListeners,
       })
     : null;
 
-  const clip = clipHost(http, own, session.screenshots === true);
+  const clip = client.clipHost(session.screenshots === true);
 
   return {
     host: RELAY_HOST,
@@ -304,21 +251,7 @@ export function appDesktop(options: Options): PenmossDesktop {
     clip,
     // Plugin frames (PEN-296 T3): the relay signs each frame's grant and serves its runner.
     frames: {
-      sign: async (request) => {
-        try {
-          const response = await http('/app/frame-grant', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { ...own, 'content-type': 'application/json' },
-            body: JSON.stringify(request),
-          });
-          return response.ok
-            ? ((await response.json()) as { readonly url: string; readonly token: string })
-            : null;
-        } catch {
-          return null;
-        }
-      },
+      sign: (request) => client.signFrameGrant(request),
     },
     ...(relay.desktop.githubToken ? { githubToken: relay.desktop.githubToken } : {}),
     clipboard: {
@@ -360,7 +293,7 @@ export function appDesktop(options: Options): PenmossDesktop {
       storeListeners.add(listener);
       return () => storeListeners.delete(listener);
     },
-    stored: (ids) => tabs.postMessage({ kind: 'stored', ids }),
+    stored: (ids) => tabs.post({ kind: 'stored', ids }),
   };
 }
 
@@ -370,7 +303,7 @@ const RECORD_AT = 50;
 
 interface AnalyticsPort {
   call<T>(request: Record<string, unknown>, keepalive?: boolean): Promise<T>;
-  readonly tabs: BroadcastChannel;
+  readonly tabs: TabBroadcastHub;
   readonly listeners: Set<(status: DesktopAnalyticsStatus) => void>;
 }
 
@@ -396,7 +329,7 @@ export function browserAnalytics(port: AnalyticsPort): DesktopAnalytics {
   });
   const changed = (status: DesktopAnalyticsStatus) => {
     for (const listener of [...port.listeners]) listener(status);
-    port.tabs.postMessage({ kind: 'analytics', status });
+    port.tabs.post({ kind: 'analytics', status });
     return status;
   };
   const status = (request: Record<string, unknown>) =>
@@ -440,76 +373,8 @@ export function clipHost(
   own: Record<string, string>,
   screenshots: boolean,
 ): ClipHost {
-  const ask = async (path: string, body: Record<string, unknown>) => {
-    try {
-      return await http(`/app/clip/${path}`, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { ...own, 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-    } catch {
-      return null;
-    }
-  };
-  const refusalIn = async (response: Response | null): Promise<ClipRefusal> => {
-    const answer = (await response?.json().catch(() => null)) as {
-      reason?: unknown;
-      status?: unknown;
-    } | null;
-    if (!isClipReason(answer?.reason)) return { ok: false, reason: 'network' };
-    return typeof answer.status === 'number'
-      ? { ok: false, reason: answer.reason, status: answer.status }
-      : { ok: false, reason: answer.reason };
-  };
-  const isBytes = (response: Response | null): response is Response =>
-    response !== null &&
-    response.ok &&
-    response.headers.get('content-type') === 'application/octet-stream';
-  const host: ClipHost = {
-    page: async (url): Promise<ClipPageAnswer> => {
-      const response = await ask('page', { url });
-      if (!isBytes(response)) return refusalIn(response);
-      const header = (name: string) => decodeURIComponent(response.headers.get(name) ?? '');
-      return {
-        ok: true,
-        url: header('x-penmoss-clip-url') || url,
-        contentType: header('x-penmoss-clip-type') || null,
-        bytes: new Uint8Array(await response.arrayBuffer()),
-      };
-    },
-    picture: async (url): Promise<ClipPictureAnswer> => {
-      const response = await ask('picture', { url });
-      if (!isBytes(response)) return refusalIn(response);
-      return { ok: true, bytes: new Uint8Array(await response.arrayBuffer()) };
-    },
-  };
-  if (!screenshots) return host;
-  return {
-    ...host,
-    render: async (url, want): Promise<ClipRenderAnswer> => {
-      const response = await ask('render', { url, html: want.html, screenshot: want.screenshot });
-      const answer = (await response?.json().catch(() => null)) as {
-        ok?: unknown;
-        url?: unknown;
-        html?: unknown;
-        shot?: { jpeg?: unknown; cut?: unknown } | null;
-      } | null;
-      if (answer?.ok !== true || typeof answer.url !== 'string') {
-        return refusalIn(new Response(JSON.stringify(answer)));
-      }
-      const jpeg = typeof answer.shot?.jpeg === 'string' ? answer.shot.jpeg : null;
-      return {
-        ok: true,
-        url: answer.url,
-        html: typeof answer.html === 'string' ? answer.html : null,
-        shot: jpeg
-          ? {
-              bytes: fromBase64(jpeg),
-              cut: answer.shot?.cut === true,
-            }
-          : null,
-      };
-    },
-  };
+  return createRelayAppClient({
+    auth: { kind: 'cookie', csrf: own['x-penmoss-csrf'] ?? '' },
+    fetch: http,
+  }).clipHost(screenshots);
 }

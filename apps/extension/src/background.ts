@@ -40,6 +40,7 @@ import {
   listRelayNotebooks,
   readRelayAuth,
   relayAnalyticsCall,
+  relayClipPage,
   relayClipPicture,
   relayGitOp,
   relayWriterCall,
@@ -51,6 +52,7 @@ import {
   type StoredRelayAuth,
 } from './relay-backend';
 import type { GitNotebookInfo } from '@penmoss/host-api';
+import { EXTENSION_BROADCAST_CHANNEL, postTabBroadcast } from '@penmoss/host-api/broadcast';
 import { bestEffort } from '@penmoss/core/best-effort';
 
 interface ExtensionGlobal {
@@ -196,12 +198,8 @@ async function ensureMacBrowserId(storage: ExtensionStorageArea): Promise<string
 }
 
 function broadcastBackendChanged(): void {
-  bestEffort(() => {
-    const channel = new BroadcastChannel('penmoss-extension');
-    channel.postMessage({ kind: 'backend' });
-    channel.postMessage({ kind: 'list' });
-    channel.close();
-  });
+  postTabBroadcast(EXTENSION_BROADCAST_CHANNEL, { kind: 'backend' });
+  postTabBroadcast(EXTENSION_BROADCAST_CHANNEL, { kind: 'list' });
 }
 
 function makeSimulatedPort(sim: SimulatedNativeHost): NativePort | null {
@@ -1021,26 +1019,14 @@ async function handleMessage(
       }
       const relayAuth = await readRelayAuth(storage);
       if (relayAuth) {
-        try {
-          const response = await fetch(`${relayAuth.relayUrl}/app/clip/page`, {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${relayAuth.token}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ url }),
-          });
-          if (!response.ok) return { ok: false, reason: 'status', status: response.status };
-          const bytes = new Uint8Array(await response.arrayBuffer());
-          return {
-            ok: true,
-            url: response.headers.get('x-penmoss-clip-url') ?? url,
-            contentType: response.headers.get('content-type'),
-            base64: bytesToBase64(bytes),
-          };
-        } catch {
-          return { ok: false, reason: 'network' };
-        }
+        const fetched = await relayClipPage(relayAuth, url);
+        if (!fetched.ok) return fetched;
+        return {
+          ok: true,
+          url: fetched.url,
+          contentType: fetched.contentType,
+          base64: bytesToBase64(fetched.bytes),
+        };
       }
       return { ok: false, reason: 'network' };
     }
