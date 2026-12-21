@@ -178,6 +178,14 @@
   animation: pm-rise var(--pm-medium) var(--pm-ease);
 }
 
+.menu[data-fixed] {
+  position: fixed;
+  right: auto;
+  bottom: auto;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+}
+
 .menu-item {
   display: flex;
   align-items: center;

@@ -1,10 +1,10 @@
 import type { ReactNode, RefObject } from 'react';
 import { ariaKeyShortcuts } from '@penmoss/editor/keys';
+import { useVirtualWindow } from '../shell';
 import { rowKey, type Row } from './model';
 import type { DropHint } from './tree-drop';
 import { EmptyFolderRow, FolderTreeRow, NewFolderRow, NoteTreeRow, type RowPlace } from './TreeRow';
 import type { FolderDraft } from './use-folder-tree-actions';
-import { useDrawnRows } from './virtual-rows';
 
 /** The new folder's row while its name is typed. */
 const DRAFT_KEY = 'draft';
@@ -179,7 +179,13 @@ export function useVirtualTreeRows({
   items.forEach((item, index) => {
     if (pinnedKeys.has(item.key)) pinned.push(index);
   });
-  const { spans, rowHeight } = useDrawnRows(treeRef, items.length, pinned);
+  const { spans, rowHeight } = useVirtualWindow({
+    mode: 'ancestor',
+    ref: treeRef,
+    count: items.length,
+    rowSelector: '.tree-row',
+    pinned,
+  });
   const content: ReactNode[] = [];
   let drawnTo = 0;
   const gap = (to: number) => {

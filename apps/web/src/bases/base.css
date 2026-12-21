@@ -814,14 +814,8 @@
   font-size: var(--pm-text-meta);
   overflow: visible;
 }
-.bx-winmenu .menu-anchor .menu {
-  position: fixed;
-  top: var(--bx-mt, auto);
-  bottom: var(--bx-mb, auto);
-  left: var(--bx-ml, auto);
-  right: var(--bx-mr, auto);
-  max-height: var(--bx-mh, 60vh);
-  overflow-y: auto;
+.bx-sum .menu[data-fixed],
+.bx-viewtab .menu[data-fixed] {
   min-width: 11rem;
 }
 .bx-sumbtn {
@@ -865,7 +859,7 @@
     transition: opacity 120ms ease;
   }
 }
-.bx-viewtab .bx-winmenu {
+.bx-viewtab .menu-anchor {
   display: flex;
 }
 

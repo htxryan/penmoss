@@ -101,6 +101,10 @@ Saved workspaces (**Window → Workspaces…**) are kept on this device only.
 
 With a folder focused, F2 renames it, Delete deletes it, and ⌥↑ and ⌥↓ (Alt+↑ and Alt+↓) move it.
 
+### In a base
+
+With a view tab focused, ⌥← and ⌥→ (Alt+← and Alt+→) reorder views.
+
 ### Browser extension
 
 | Action              | Mac | Windows, Linux |

@@ -18,6 +18,7 @@ export { useSidebarLayout } from './sidebar-layout-state';
 export { TitleBarLead } from './title-lead';
 export { useTooltipDelay } from './tooltip-state';
 export { useNow } from './use-now';
+export { useVirtualWindow } from './virtual-window';
 export { AppBar } from './AppBar';
 export { BatchDialog } from './BatchDialog';
 export { ColourPicker, type ColourSwatch } from './ColourPicker';
