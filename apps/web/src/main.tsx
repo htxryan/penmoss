@@ -85,18 +85,28 @@ const noteWindow = bridge?.window === 'note' || isNoteWindowPath(appPath());
 const windows = storeSync(bridge);
 
 // Wikilinks (T16): the registry as links see it, offline included; each source has its own.
-const makeDirectory = (notes: Notes, workspace: Workspace, notebookId: string) =>
-  new NoteDirectory({
+const makeDirectory = (notes: Notes, workspace: Workspace, notebookId: string) => {
+  type Snapshot = ReturnType<Workspace['getState']>['snapshot'];
+  let cachedSnapshot: Snapshot | null = null;
+  let notesById = new Map<string, Snapshot['notes'][number]>();
+  let foldersById = new Map<string, Snapshot['folders'][number]>();
+  const index = () => {
+    const snapshot = workspace.getState().snapshot;
+    if (snapshot !== cachedSnapshot) {
+      cachedSnapshot = snapshot;
+      notesById = new Map(snapshot.notes.map((entry) => [entry.id, entry]));
+      foldersById = new Map(snapshot.folders.map((folder) => [folder.id, folder]));
+    }
+    return { notesById, foldersById };
+  };
+  return new NoteDirectory({
     notes,
     // Bare keys link while Note Keys is on in this notebook (PEN-389).
     keysOn: () => featureOnIn('noteKeys', notebookId),
     subscribeKeys: plugins.subscribe,
-    folderOf: (id) =>
-      workspace.getState().snapshot.notes.find((entry) => entry.id === id)?.folderId ?? null,
-    folderName: (id) =>
-      workspace.getState().snapshot.folders.find((folder) => folder.id === id)?.name ?? null,
-    pathOf: (id) =>
-      workspace.getState().snapshot.notes.find((entry) => entry.id === id)?.path ?? null,
+    folderOf: (id) => index().notesById.get(id)?.folderId ?? null,
+    folderName: (id) => index().foldersById.get(id)?.name ?? null,
+    pathOf: (id) => index().notesById.get(id)?.path ?? null,
     register: (id, folderId) => workspace.registerNote(id, folderId),
     navigate: (path) => {
       if (onExtension(bridge)) {
@@ -130,6 +140,7 @@ const makeDirectory = (notes: Notes, workspace: Workspace, notebookId: string) =
         where === 'tab' ? { newTab: 'background' } : {},
       ),
   });
+};
 
 // Each git notebook on this Mac, side by side (T50, A862); the only kind (D48, A1030). The
 // capture window lists them only (it never runs an engine; its captures reach the engine's

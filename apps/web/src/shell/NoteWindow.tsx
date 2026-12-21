@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useCommand } from '../commands';
 import { KeepOnTopButton } from '../desktop';
-import { isKeyRepeat, NoteRoute, useNoteList, useNotes } from '../notes';
+import { isKeyRepeat, NoteRoute, useNoteEntry, useNotes } from '../notes';
 import { navigate, notePath } from '../router';
 import { HistoryNav } from './HistoryNav';
 import { useHistoryCommands } from './history';
@@ -20,7 +20,7 @@ import { useWorkspace } from '../workspace';
 export function NoteWindow({ id, heading }: { id: string; heading: string | null }) {
   const notes = useNotes();
   const workspace = useWorkspace();
-  const listed = useNoteList().some((entry) => entry.id === id);
+  const listed = useNoteEntry(id) !== undefined;
   /** The note this window moved to Trash (it shows so until the note is back). */
   const [trashed, setTrashed] = useState<string | null>(null);
 
