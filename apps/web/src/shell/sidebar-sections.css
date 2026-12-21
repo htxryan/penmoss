@@ -468,6 +468,12 @@
   white-space: nowrap;
 }
 
+@media (max-width: 700px), (pointer: coarse) {
+  .sb-quick-list .sb-item {
+    min-height: var(--pm-hit);
+  }
+}
+
 @media (max-width: 700px) {
   .sb-head .sb-collapse {
     display: none;

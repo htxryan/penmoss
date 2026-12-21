@@ -3,8 +3,41 @@
  * editor, a new note made from the keyboard, and a plugin turned on or off. A spec keeps its own
  * only where it differs.
  */
+import { createRequire } from 'node:module';
 import { expect, type Page } from '@playwright/test';
 import { NEW_NOTE } from '../keys';
+
+export type LayoutFindingKind =
+  | 'overflow'
+  | 'collapsed'
+  | 'title-case'
+  | 'unequal-choices'
+  | 'touch-target'
+  | 'bar-control'
+  | 'type-role';
+
+const { audit } = createRequire(import.meta.url)('../../../../../scripts/ui-audit.cjs') as {
+  audit: (page: Page) => Promise<{
+    findings: Array<{ kind: LayoutFindingKind; where: string; detail: string }>;
+  }>;
+};
+
+/**
+ * Checks the shared layout invariants from `scripts/ui-audit.cjs` (PEN-416): sideways overflow,
+ * phone touch targets (>= 44 px), flush bar controls, and on-scale type roles.
+ */
+export async function expectCleanLayout(
+  page: Page,
+  where: string,
+  kinds: readonly LayoutFindingKind[] = ['overflow', 'touch-target', 'bar-control', 'type-role'],
+): Promise<void> {
+  const wanted = new Set(kinds);
+  const { findings } = await audit(page);
+  const problems = findings
+    .filter((finding) => wanted.has(finding.kind))
+    .map((finding) => `${finding.kind}: ${finding.where} ${finding.detail}`);
+  expect(problems, where).toEqual([]);
+}
 
 /** A note's page: its id in the path. */
 export const ULID = /\/notes\/([0-9A-HJKMNP-TV-Z]{26})$/;

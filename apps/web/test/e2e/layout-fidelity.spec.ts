@@ -1,7 +1,7 @@
 // Pixel geometry: rows, titles and buttons that sit flush and keep their columns.
 import { BUILT_IN_THEMES } from '@penmoss/ui/theme';
 import { expect, type Page, test } from './fixtures';
-import { collectErrors, newNote, ULID } from './support/app';
+import { collectErrors, expectCleanLayout, newNote, ULID } from './support/app';
 
 const RUN = `h${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 // T53, items 8, fidelity.
@@ -628,7 +628,7 @@ test.describe('in Quanta, with a folder, a long note and a source', () => {
     const top = await box(page, '.tab-strip');
     const menu = await box(page, '.tab-strip [data-testid="note-menu"]');
     expect(Math.round(menu.x + menu.width)).toBe(Math.round(top.x + top.width));
-    expect(Math.round(menu.height)).toBe(Math.round(top.height) - 1);
+    await expectCleanLayout(page, 'compact flush tab strip', ['bar-control']);
     // The panel's tabs: from the top of their strip, no gap between them.
     const rail = page.locator('.note-rail-icons .note-rail-btn');
     const tab0 = (await rail.nth(0).boundingBox())!;

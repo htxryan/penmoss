@@ -1,4 +1,7 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,7 +20,6 @@ import { DesktopIntegration } from '../../src/desktop/DesktopIntegration';
 import { KeepOnTopButton } from '../../src/desktop/KeepOnTopButton';
 import { macWindowStore, startTitleBar } from '../../src/desktop/mac-window';
 import { menuOf } from '../../src/desktop/menu';
-import { appCss } from './support/app-css';
 import {
   NO_DRAG_CONTROLS,
   NO_DRAG_SURFACES,
@@ -201,9 +203,15 @@ describe('the compact title bar in the page (T47, A722, A723)', () => {
     expect(document.documentElement.dataset['titlebar']).toBeUndefined();
   });
 
-  /** The selectors of the compact rule in the app's styles that sets `value`. */
+  const titlebarCss = () =>
+    readFileSync(
+      resolve(dirname(fileURLToPath(import.meta.url)), '../../src/desktop/titlebar.css'),
+      'utf8',
+    );
+
+  /** The selectors of the compact rule in `desktop/titlebar.css` that sets `value`. */
   function cssList(value: 'drag' | 'no-drag'): string[][] {
-    const css = appCss();
+    const css = titlebarCss();
     const rules = [
       ...css.matchAll(
         /:root\[data-titlebar='compact'\]\s*:is\(([^{]*)\)\s*\{\s*-webkit-app-region: ([a-z-]+);/g,
@@ -236,7 +244,7 @@ describe('the compact title bar in the page (T47, A722, A723)', () => {
   it('lets no row drag inside a picture of the app, a Settings preview (A1564)', () => {
     const rule =
       /:root\[data-titlebar='compact'\]\s*:is\(([^)]*)\)\s*:is\(([^{]*?)\)\s*\{\s*-webkit-app-region: no-drag;/.exec(
-        appCss(),
+        titlebarCss(),
       );
     expect(rule).not.toBeNull();
     const list = (text: string) =>
@@ -249,7 +257,7 @@ describe('the compact title bar in the page (T47, A722, A723)', () => {
   });
 
   it('gives what scrolls under a row no region, but its floating surfaces (A1123)', () => {
-    const css = appCss();
+    const css = titlebarCss();
     const rule =
       /:root\[data-titlebar='compact'\]\s*:is\(([^)]*)\)\s*:is\(([^{]*?)\):not\(([^{]*)\)\s*\{\s*-webkit-app-region: unset;/.exec(
         css,

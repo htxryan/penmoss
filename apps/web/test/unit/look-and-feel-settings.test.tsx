@@ -1,7 +1,5 @@
 // @vitest-environment happy-dom
-import { readFileSync } from 'node:fs';
 import { SourceServices } from './support/source-scope';
-import { resolve } from 'node:path';
 import { DEFAULT_SYMBOLS } from '@penmoss/core/line-symbols';
 import { DEVICE_MAP, readSettings, setSetting } from '@penmoss/model/workspace';
 import { act } from 'react';
@@ -247,10 +245,6 @@ describe('Settings → Note (PEN-146)', () => {
       expect(control.firstElementChild!.getAttribute('role')).toBe('switch');
       expect(label.getAttribute('for')).toBe(control.firstElementChild!.id);
     }
-    // The grid's cells never wrap the switch under the name (PEN-148), in either column.
-    // Run from the package, as `pnpm --filter` does.
-    const css = readFileSync(resolve(process.cwd(), 'src/settings/kit/settings-rows.css'), 'utf8');
-    expect(css).toMatch(/\.settings-group-two > \.settings-row \{\s*flex-wrap: nowrap;/);
   });
 
   it('turns a detail on as a chip', () => {

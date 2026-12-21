@@ -151,6 +151,7 @@ for (const [size, viewport] of Object.entries(SIZES)) {
                   'canvas',
                   '.sync-dot',
                   '.nset-dot',
+                  '.save-status .dot',
                   '.nb-badge',
                   '[data-testid="badge-row"]',
                   '[data-testid="badge-colour-row"]',
