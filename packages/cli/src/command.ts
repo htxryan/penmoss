@@ -25,7 +25,12 @@ export interface Command {
    */
   readonly onNotebook?: 'read' | 'change';
   /** For a 'read' command, whether these arguments change the notebook after all (`plugin install`). */
-  readonly changes?: (positionals: readonly string[]) => boolean;
+  readonly changes?: (
+    positionals: readonly string[],
+    flags: Readonly<Record<string, FlagValue>>,
+  ) => boolean;
+  /** Subcommands for a grouped command (`group()`), for help and parity checks. */
+  readonly subcommands?: readonly Subcommand[];
   run(context: Context): Promise<void>;
 }
 
@@ -153,7 +158,14 @@ export interface Subcommand {
   /** Older names it still answers to, never listed. */
   readonly aliases?: readonly string[];
   /** For a group that runs on a notebook: whether this one changes it (a read otherwise). */
-  readonly changes?: boolean;
+  readonly changes?:
+    | boolean
+    | ((positionals: readonly string[], flags: Readonly<Record<string, FlagValue>>) => boolean);
+  /**
+   * Command-specific flags this subcommand accepts (when set, any other flag from the group's
+   * `flags` list is rejected with a usage error).
+   */
+  readonly flags?: readonly string[];
   /** Runs with the positionals after its name. */
   run(context: Context): Promise<void>;
 }
@@ -164,36 +176,66 @@ export interface Subcommand {
  * that lists is `ls` and one that deletes is `rm` everywhere.
  */
 export function group(
-  spec: Omit<Command, 'run' | 'changes' | 'onNotebook'> & {
+  spec: Omit<Command, 'run' | 'changes' | 'onNotebook' | 'subcommands'> & {
     readonly onNotebook?: boolean;
+    /** Subcommand to run when no positional is given (`tasks` -> `ls`, `analytics` -> `status`). */
+    readonly default?: string;
     readonly subcommands: readonly Subcommand[];
   },
 ): Command {
-  const { subcommands, onNotebook, ...command } = spec;
+  const { subcommands, onNotebook, default: defaultSub, ...command } = spec;
   const names = subcommands.map((each) => each.name);
+  const groupFlagNames = command.flags.map((flag) => flag.name);
   const find = (name: string | undefined) =>
     name === undefined
       ? undefined
       : subcommands.find((each) => each.name === name || each.aliases?.includes(name));
-  const reads = subcommands.some((each) => !each.changes);
+  const subChanges = (
+    sub: Subcommand | undefined,
+    rest: readonly string[],
+    flags: Readonly<Record<string, FlagValue>>,
+  ): boolean => {
+    if (!sub?.changes) return false;
+    return typeof sub.changes === 'function' ? sub.changes(rest, flags) : true;
+  };
+  const alwaysChanges = subcommands.every((each) => each.changes === true);
   return {
     ...command,
+    subcommands,
     ...(onNotebook
       ? {
-          onNotebook: reads ? ('read' as const) : ('change' as const),
-          ...(reads
-            ? { changes: ([name]: readonly string[]) => find(name)?.changes === true }
+          onNotebook: alwaysChanges ? ('change' as const) : ('read' as const),
+          ...(!alwaysChanges
+            ? {
+                changes: (
+                  positionals: readonly string[],
+                  flags: Readonly<Record<string, FlagValue>>,
+                ) => {
+                  const [first, ...rest] = positionals;
+                  const sub = find(first ?? defaultSub);
+                  return subChanges(sub, first === undefined ? positionals : rest, flags);
+                },
+              }
             : {}),
         }
       : {}),
     async run(context) {
-      const [name] = context.positionals;
+      const [first] = context.positionals;
+      const usedDefault = first === undefined && defaultSub !== undefined;
+      const name = usedDefault ? defaultSub : first;
       if (name === undefined) throw new UsageError(`missing what to do: ${names.join(', ')}`);
       const subcommand = find(name);
       if (!subcommand) {
         throw new UsageError(`unknown ${command.name} command “${name}” (${names.join(', ')})`);
       }
-      await subcommand.run(context.after());
+      if (subcommand.flags !== undefined) {
+        for (const flag of groupFlagNames) {
+          if (context.flags[flag] !== undefined && !subcommand.flags.includes(flag)) {
+            throw new UsageError(`--${flag} does not go with ${command.name} ${subcommand.name}`);
+          }
+        }
+      }
+      await subcommand.run(usedDefault ? context : context.after());
     },
   };
 }

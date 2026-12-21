@@ -283,7 +283,7 @@ export const prop: Command = group({
     },
     {
       name: 'type',
-      changes: true,
+      changes: (positionals, flags) => positionals.length >= 2 || flags['unset'] === true,
       run: propertyType,
     },
     {

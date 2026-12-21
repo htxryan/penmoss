@@ -318,7 +318,7 @@ export const edit: Command = {
   },
 };
 
-/** Adds what to do next to a heading or text refusal. */
+/** Adds CLI-specific extras to a heading or text refusal (shared hints come from apiErrorOf). */
 export async function sectionErrors<T>(
   request: Promise<T>,
   id: string,
@@ -332,30 +332,14 @@ export async function sectionErrors<T>(
     return await request;
   } catch (error) {
     if (!(error instanceof ApiError)) throw error;
-    const headings = Array.isArray(error.details?.['headings'])
-      ? (error.details['headings'] as string[])
-      : null;
-    if (error.code === 'heading_not_found' || error.code === 'heading_ambiguous') {
-      throw withHints(error, [
-        headings && headings.length > 0
-          ? `The note’s headings: ${headings.join(' | ')}. Name one exactly; "## Plans" picks a level.`
-          : 'The note has no headings: append without --heading.',
-      ]);
-    }
-    if (error.code === 'text_ambiguous') {
-      throw withHints(error, [
-        'Make --replace longer so it occurs once, or add --all to replace every occurrence.',
-      ]);
-    }
     if (error.code === 'text_not_found') {
       // The title is the note's own property, not its text (#170 F10): say how to change it.
       const title = replacing?.title ?? null;
-      if (replacing && title !== null && title.includes(replacing.find)) {
-        throw withHints(error, [
-          `“${replacing.find}” is in the note’s title, which edit does not change. To change the title: penmoss rename ${id} ${shellWord(title.split(replacing.find).join(replacing.replacement))}`,
-        ]);
-      }
-      throw withHints(error, [`See the exact text with: penmoss cat ${id} --body`]);
+      const hint =
+        replacing && title !== null && title.includes(replacing.find)
+          ? `“${replacing.find}” is in the note’s title, which edit does not change. To change the title: penmoss rename ${id} ${shellWord(title.split(replacing.find).join(replacing.replacement))}`
+          : `See the exact text with: penmoss cat ${id} --body`;
+      throw new ApiError(error.status, error.code, error.message, error.details, [hint]);
     }
     throw error;
   }
@@ -399,13 +383,6 @@ async function conflictErrors<T>(
 }
 
 const trimEnd = (text: string) => text.replace(/\s+$/, '');
-
-function withHints(error: ApiError, hints: readonly string[]): ApiError {
-  return new ApiError(error.status, error.code, error.message, error.details, [
-    ...error.hints,
-    ...hints,
-  ]);
-}
 
 // --- rename ---
 
@@ -478,6 +455,65 @@ export const mv: Command = {
       reply,
       () =>
         `Moved ${named(note.title, note.id)} to ${folderId === null ? 'the top level' : folderRef!}.`,
+    );
+  },
+};
+
+// --- cp ---
+
+export const cp: Command = {
+  name: 'cp',
+  onNotebook: 'change',
+  summary: 'Copy or duplicate a note',
+  usage: ['cp <note> [<folder>] [--no-tags]', 'cp <note> --duplicate'],
+  description: [
+    'Copies <note> into <folder> (or the top level if omitted) as a new note with its own id, keeping its text, title, tags, and attached pictures and files. Comments stay with the original. --no-tags leaves its tags behind.',
+    'With --duplicate, makes a copy right after the note in its own folder titled "<title> (copy)", as Duplicate in the apps does. To copy a folder: penmoss folder cp.',
+    NOTE_HELP,
+  ],
+  flags: [
+    { name: 'no-tags', type: 'boolean', description: 'Leave the note’s tags behind' },
+    {
+      name: 'duplicate',
+      type: 'boolean',
+      description: 'Duplicate in place in the same folder with “(copy)” in the title',
+    },
+  ],
+  examples: [
+    'penmoss cp "Garden plan" Archive',
+    'penmoss cp "Garden plan" / --no-tags',
+    'penmoss cp "Garden plan" --duplicate',
+  ],
+  async run(context) {
+    const [ref, folderRef] = context.args(['note', 'folder'], 1);
+    const duplicate = context.bool('duplicate');
+    const noTags = context.bool('no-tags');
+    if (duplicate && (folderRef !== undefined || noTags)) {
+      throw new UsageError('--duplicate takes only <note> (no folder or --no-tags)');
+    }
+    const note = await resolveNote(context, ref!);
+    if (duplicate) {
+      const made = await context.write((notebook) => notebook.duplicateNote(note.id));
+      context.emit(
+        made,
+        () => `Duplicated ${named(note.title, note.id)} as ${named(made.title, made.id)}.`,
+      );
+      return;
+    }
+    const folderId = folderRef === undefined ? null : await resolveFolder(context, folderRef);
+    const copied = await context.write((notebook) =>
+      notebook.copyItems({ notes: [note.id] }, folderId, { tags: !noTags }),
+    );
+    const copyId = copied.notes[note.id]!;
+    context.emit(
+      {
+        id: copyId,
+        copiedFromId: note.id,
+        folderId,
+        ...(copied.missingFiles > 0 ? { missingFiles: copied.missingFiles } : {}),
+      },
+      () =>
+        `Copied ${named(note.title, note.id)} to ${folderId === null ? 'the top level' : folderRef!} (${copyId}).`,
     );
   },
 };

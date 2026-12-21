@@ -3,7 +3,7 @@
  * that carry them. A refusal from a notebook's notes API keeps its code,
  * message and details, so `--json` can pass them on to an agent.
  */
-import { LocalError } from '@penmoss/git-notebook/local';
+import { LocalError, refusalHints } from '@penmoss/git-notebook/local';
 
 export const EXIT = {
   /** Done. */
@@ -69,9 +69,11 @@ export class ApiError extends CliError {
 export function apiErrorOf(error: unknown): unknown {
   if (!(error instanceof LocalError)) return error;
   const details = error.details;
-  const hints =
-    error.code === 'unsupported_markdown' && typeof details?.['problem'] === 'string'
+  const hints = [
+    ...(error.code === 'unsupported_markdown' && typeof details?.['problem'] === 'string'
       ? [details['problem']]
-      : [];
+      : []),
+    ...refusalHints({ code: error.code, ...(details !== undefined ? { details } : {}) }, 'cli'),
+  ];
   return new ApiError(error.status, error.code, error.message, details, hints);
 }

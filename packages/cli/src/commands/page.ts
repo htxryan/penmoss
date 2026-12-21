@@ -10,13 +10,11 @@ import { PAGE_TEMPLATES } from '@penmoss/plugin-pages/templates';
 import { PAGES_ID } from '@penmoss/plugins/shipped';
 import type { AgentKind } from '@penmoss/plugins/agent';
 import { UsageError } from '../args';
-import type { Command, Context } from '../command';
+import { group, type Command, type Context } from '../command';
 import { CliError, EXIT } from '../errors';
 import { resolveFolder } from '../refs';
 
 const KIND = `${PAGES_ID}/page`;
-const SUBCOMMANDS = ['new', 'show', 'write', 'edit', 'rm', 'mv', 'check', 'data'] as const;
-type Subcommand = (typeof SUBCOMMANDS)[number];
 
 /** Pages' kind here, with its code tools, or why there is none. */
 async function pagesKind(context: Context): Promise<AgentKind> {
@@ -307,9 +305,9 @@ async function dataCmd(
   }
 }
 
-export const page: Command = {
+export const page: Command = group({
   name: 'page',
-  onNotebook: 'change',
+  onNotebook: true,
   summary: 'Make pages and change their files',
   usage: [
     'page new <title> [--folder <folder>] [--from <folder on disk>]',
@@ -349,47 +347,71 @@ export const page: Command = {
     'penmoss page edit "Garden Dashboard" index.html --find "<h1>New Page</h1>" --replace "<h1>Garden</h1>"',
     'penmoss page check "Garden Dashboard"',
   ],
-  async run(context) {
-    const [action, ref, a, b, c, extra] = context.positionals;
-    if (action === undefined) throw new UsageError(`missing what to do: ${SUBCOMMANDS.join(', ')}`);
-    if (!(SUBCOMMANDS as readonly string[]).includes(action)) {
-      throw new UsageError(`unknown page command “${action}” (${SUBCOMMANDS.join(', ')})`);
-    }
-    const allowed: Record<Subcommand, number> = {
-      new: 1,
-      show: 2,
-      write: 2,
-      edit: 2,
-      rm: 2,
-      mv: 3,
-      check: 1,
-      data: 4,
-    };
-    const given = [ref, a, b, c, extra].filter((each) => each !== undefined).length;
-    if (given > allowed[action as Subcommand]) {
-      throw new UsageError(`too many arguments for page ${action} (quote a title with spaces)`);
-    }
-    const need = (value: string | undefined, what: string) => {
-      if (value === undefined) throw new UsageError(`missing ${what}`);
-      return value;
-    };
-    switch (action as Subcommand) {
-      case 'new':
-        return make(context, need(ref, 'title'));
-      case 'show':
-        return show(context, need(ref, 'page'), a);
-      case 'write':
-        return write(context, need(ref, 'page'), need(a, 'file'));
-      case 'edit':
-        return edit(context, need(ref, 'page'), need(a, 'file'));
-      case 'rm':
-        return remove(context, need(ref, 'page'), need(a, 'file'));
-      case 'mv':
-        return move(context, need(ref, 'page'), need(a, 'file'), need(b, 'new path'));
-      case 'check':
-        return check(context, need(ref, 'page'));
-      case 'data':
-        return dataCmd(context, need(ref, 'page'), a, b, c);
-    }
-  },
-};
+  subcommands: [
+    {
+      name: 'new',
+      changes: true,
+      async run(context) {
+        const [title] = context.args(['title']);
+        return make(context, title!);
+      },
+    },
+    {
+      name: 'show',
+      async run(context) {
+        const [ref, file] = context.args(['page', 'file'], 1);
+        return show(context, ref!, file);
+      },
+    },
+    {
+      name: 'write',
+      changes: true,
+      async run(context) {
+        const [ref, file] = context.args(['page', 'file']);
+        return write(context, ref!, file!);
+      },
+    },
+    {
+      name: 'edit',
+      changes: true,
+      async run(context) {
+        const [ref, file] = context.args(['page', 'file']);
+        return edit(context, ref!, file!);
+      },
+    },
+    {
+      name: 'rm',
+      changes: true,
+      async run(context) {
+        const [ref, file] = context.args(['page', 'file']);
+        return remove(context, ref!, file!);
+      },
+    },
+    {
+      name: 'mv',
+      changes: true,
+      async run(context) {
+        const [ref, from, to] = context.args(['page', 'file', 'new path']);
+        return move(context, ref!, from!, to!);
+      },
+    },
+    {
+      name: 'check',
+      async run(context) {
+        const [ref] = context.args(['page']);
+        return check(context, ref!);
+      },
+    },
+    {
+      name: 'data',
+      changes: (positionals) => {
+        const op = positionals[1];
+        return op === 'set' || op === 'rm' || op === 'clear';
+      },
+      async run(context) {
+        const [ref, op, a, b] = context.args(['page', 'operation', 'arg1', 'arg2'], 3);
+        return dataCmd(context, ref!, op, a, b);
+      },
+    },
+  ],
+});
