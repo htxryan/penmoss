@@ -34,7 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.NotebookGraph
 import app.penmoss.analytics.trackedClick
 import app.penmoss.editor.NoteComments
-import app.penmoss.engine.bridge.CommentTarget
+import app.penmoss.engine.api.CommentTarget
 import app.penmoss.engine.bridge.CommentThread
 import app.penmoss.engine.bridge.DraftSource
 import app.penmoss.engine.bridge.ThreadStatus

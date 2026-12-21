@@ -24,7 +24,7 @@ import app.penmoss.engine.api.ApiException
 import app.penmoss.engine.bridge.CommentAuthor
 import app.penmoss.engine.bridge.CommentDelivery
 import app.penmoss.engine.bridge.CommentEntry
-import app.penmoss.engine.bridge.CommentTarget
+import app.penmoss.engine.api.CommentTarget
 import app.penmoss.engine.bridge.CommentThread
 import app.penmoss.engine.bridge.DeliveryFailure
 import app.penmoss.engine.bridge.DeliveryState

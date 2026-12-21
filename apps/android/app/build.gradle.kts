@@ -275,7 +275,9 @@ tasks.matching { it.name == "bundleRelease" || it.name == "assembleRelease" }.co
 }
 
 dependencies {
-    implementation(project(":engine-bridge"))
+    implementation(project(":notebook-api"))
+    implementation(project(":bridge"))
+    implementation(project(":shared-rules"))
     implementation(project(":engine-git"))
 
     implementation(platform(libs.compose.bom))
@@ -307,8 +309,8 @@ dependencies {
     testImplementation(libs.androidx.test.junit)
     testImplementation(libs.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
-    // FakeNotebookApi & InMemorySyncStore (A1753, PEN-413).
-    testImplementation(testFixtures(project(":engine-bridge")))
+    // FakeNotebookApi & InMemorySyncStore (A1753, PEN-413, A1986).
+    testImplementation(testFixtures(project(":notebook-api")))
     testImplementation(libs.work.testing)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)

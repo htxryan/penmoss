@@ -15,7 +15,7 @@ import kotlinx.serialization.json.longOrNull
 
 /**
  * The names an event may carry, by kind (PEN-137): core's `catalogue.ts`, shipped with the app as
- * `apps/android/contract/analytics-v1.json` (a resource of engine-bridge, as the shortcuts are).
+ * `apps/android/contract/analytics-v1.json` (a resource of shared-rules, as the shortcuts are).
  * An event whose name is not here, or whose props are not typed for its kind, is dropped before
  * it is stored (core's `validate.ts`), so the phone can never record free text.
  */

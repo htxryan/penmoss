@@ -688,7 +688,9 @@ export function runConventions(repoRoot) {
   const errors = [];
   const androidRoot = join(repoRoot, 'apps/android');
   const appSources = join(androidRoot, 'app/src/main/java');
-  const engineSources = join(androidRoot, 'engine-bridge/src/main/kotlin');
+  const engineModuleSources = ['notebook-api', 'bridge', 'shared-rules'].map((m) =>
+    join(androidRoot, `${m}/src/main/kotlin`),
+  );
   const analyticsContractPath = join(androidRoot, 'contract/analytics-v1.json');
 
   // 1. Tracked controls + catalogue + retired IDs + Android setting coverage.
@@ -733,9 +735,9 @@ export function runConventions(repoRoot) {
     }
   }
 
-  const engineFiles = walkFiles(engineSources, new Set(['kt'])).filter(
-    (f) => !['LocalSettings.kt', 'LocalSettingsCore.kt'].includes(basename(f)),
-  );
+  const engineFiles = engineModuleSources
+    .flatMap((dir) => walkFiles(dir, new Set(['kt'])))
+    .filter((f) => !['LocalSettings.kt', 'LocalSettingsCore.kt'].includes(basename(f)));
   const settingTexts = [
     ...appTexts.map((x) => x.text),
     ...engineFiles.map((f) => readFileSync(f, 'utf8')),
@@ -872,7 +874,7 @@ export function runConventions(repoRoot) {
   // 7. No `runCatching` inside suspending functions or coroutine builders (use `attempt {}`, A11, PEN-412).
   const mainKotlinFiles = [
     ...appFiles,
-    ...walkFiles(engineSources, new Set(['kt'])),
+    ...engineModuleSources.flatMap((dir) => walkFiles(dir, new Set(['kt']))),
     ...walkFiles(join(androidRoot, 'engine-git/src/main/kotlin'), new Set(['kt'])),
   ];
   for (const file of mainKotlinFiles) {

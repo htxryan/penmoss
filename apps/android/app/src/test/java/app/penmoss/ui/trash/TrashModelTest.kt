@@ -189,7 +189,7 @@ class TrashModelTest {
         inTrash("old", now - day, "Old")
         api.onTrash = { throw IOException("offline") }
         model.load()
-        val ui = until { it.problem != null && !it.loading }
+        val ui = until { it.problem != null && !it.loading && it.entries.isNotEmpty() }
         assertEquals(listOf("old"), ui.entries.map { it.id })
         assertEquals("The notebook didn’t answer: these are the notes this phone holds in Trash.", ui.problem)
     }

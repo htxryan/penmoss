@@ -1,6 +1,6 @@
 /**
  * Every notebook RPC operation the Android engine page answers, generated as Kotlin
- * (`apps/android/engine-bridge/.../NotebookOps.kt`) from `src/git/rpc/ops.ts` (A1736, PEN-413).
+ * (`apps/android/notebook-api/.../NotebookOps.kt`) from `src/git/rpc/ops.ts` (A1736, PEN-413, A1986).
  *
  * After changing `NOTEBOOK_OPS`, write it again:
  * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/android-editor exec vitest run test/notebook-ops-kotlin.test.ts`.
@@ -12,7 +12,7 @@ import { NOTEBOOK_OPS } from '../src/git/rpc/ops';
 
 const KOTLIN = resolve(
   import.meta.dirname,
-  '../../engine-bridge/src/main/kotlin/app/penmoss/engine/api/NotebookOps.kt',
+  '../../notebook-api/src/main/kotlin/app/penmoss/engine/api/NotebookOps.kt',
 );
 
 const INDENT = '    ';

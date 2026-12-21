@@ -247,7 +247,7 @@ class PluginScreensTest {
         val comments = app.penmoss.editor.NoteComments(page, {}, showing = { true }, notify = {})
         val ryan = app.penmoss.engine.bridge.CommentAuthor(agent = false, label = "Ryan")
         val claude = app.penmoss.engine.bridge.CommentAuthor(agent = true, label = "Claude Code · garden")
-        val session = app.penmoss.engine.bridge.CommentTarget(writer = "w", session = "s", label = "Claude Code · garden")
+        val session = app.penmoss.engine.api.CommentTarget(writer = "w", session = "s", label = "Claude Code · garden")
         val thread = app.penmoss.engine.bridge.CommentThread(
             "T1", app.penmoss.engine.bridge.ThreadStatus.OPEN, quote = "", orphaned = false, range = false, created = 1, author = ryan,
             comments = listOf(
@@ -528,7 +528,7 @@ class PluginScreensTest {
         )
         compose.onNodeWithTag("newItemCreate").performClick()
         assertEquals(
-            listOf(NewItemChoice("Weather", "A five-day forecast for Austin.", app.penmoss.engine.bridge.CommentTarget("w1", "a".repeat(24), "Claude Code · notes"))),
+            listOf(NewItemChoice("Weather", "A five-day forecast for Austin.", app.penmoss.engine.api.CommentTarget("w1", "a".repeat(24), "Claude Code · notes"))),
             made,
         )
         kind = page.copy(kind = "com.example.cards/card", name = "Card", describable = false)

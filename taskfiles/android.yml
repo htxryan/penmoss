@@ -36,19 +36,19 @@ tasks:
       - sh scripts/proof.sh {{.CLI_ARGS}}
 
   android:test:
-    desc: 'Android: JVM tests of the sync engine and bridge and of the git engine, and Robolectric tests of the app (Room, Compose UI)'
+    desc: 'Android: JVM tests of notebook-api, bridge, shared-rules and engine-git, and Robolectric tests of the app (Room, Compose UI)'
     deps: [android:editor]
     dir: apps/android
     env: *android-env
     cmds:
-      - ./gradlew --console=plain :engine-bridge:test :engine-git:test :app:testDebugUnitTest :app:assembleDebugAndroidTest {{.CLI_ARGS}}
+      - ./gradlew --console=plain :notebook-api:test :bridge:test :shared-rules:test :engine-git:test :app:testDebugUnitTest :app:assembleDebugAndroidTest {{.CLI_ARGS}}
 
   android:coverage:
-    desc: "Android: line and branch coverage of the engines' JVM tests (Kover, PEN-402): engine-bridge's and engine-git's build/reports/kover/report.xml, which `task coverage -- --kover <name>=<report.xml>` reads"
+    desc: "Android: line and branch coverage of the JVM modules' tests (Kover, PEN-402, A1986): notebook-api, bridge, shared-rules and engine-git build/reports/kover/report.xml, which `task coverage -- --kover <name>=<report.xml>` reads"
     dir: apps/android
     env: *android-env
     cmds:
-      - ./gradlew --console=plain --init-script gradle/kover.init.gradle.kts :engine-bridge:koverXmlReport :engine-git:koverXmlReport :engine-bridge:koverLog :engine-git:koverLog {{.CLI_ARGS}}
+      - ./gradlew --console=plain --init-script gradle/kover.init.gradle.kts :notebook-api:koverXmlReport :bridge:koverXmlReport :shared-rules:koverXmlReport :engine-git:koverXmlReport :notebook-api:koverLog :bridge:koverLog :shared-rules:koverLog :engine-git:koverLog {{.CLI_ARGS}}
 
   android:budgets:
     desc: 'Android: the wall-clock budgets (*BudgetTest, A1244, A1539) alone, in one fork, never in `android:test`'

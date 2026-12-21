@@ -231,7 +231,7 @@ class GitNotebookApi(
         ext: String,
         title: String?,
         describe: String?,
-        target: app.penmoss.engine.bridge.CommentTarget?,
+        target: app.penmoss.engine.api.CommentTarget?,
     ): CreatedBase =
         read(NotebookOps.CREATE_ITEM, CreatedBase.serializer()) {
             put("folderId", folderId?.let(::JsonPrimitive) ?: JsonNull)

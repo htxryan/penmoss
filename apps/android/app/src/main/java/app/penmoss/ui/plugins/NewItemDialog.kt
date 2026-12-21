@@ -27,7 +27,7 @@ import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.typedLength
 import app.penmoss.engine.api.NotebookApi
 import app.penmoss.engine.api.PluginKindSummary
-import app.penmoss.engine.bridge.CommentTarget
+import app.penmoss.engine.api.CommentTarget
 import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.PenmossDialog

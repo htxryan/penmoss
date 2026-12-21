@@ -7,7 +7,7 @@ import app.penmoss.engine.bridge.CommentDelivery
 import app.penmoss.engine.bridge.CommentEntry
 import app.penmoss.engine.bridge.CommentFromEditor
 import app.penmoss.engine.bridge.CommentLimits
-import app.penmoss.engine.bridge.CommentTarget
+import app.penmoss.engine.api.CommentTarget
 import app.penmoss.engine.bridge.CommentThread
 import app.penmoss.engine.bridge.CommentToEditor
 import app.penmoss.engine.bridge.DeliveryFailure

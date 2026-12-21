@@ -56,7 +56,7 @@ function presentationRanges(): Array<[number, number]> {
 
 const KOTLIN = resolve(
   import.meta.dirname,
-  '../../engine-bridge/src/main/kotlin/app/penmoss/engine/settings/ColourLockCore.kt',
+  '../../shared-rules/src/main/kotlin/app/penmoss/engine/settings/ColourLockCore.kt',
 );
 const INDENT = '    ';
 const PER_LINE = 8;

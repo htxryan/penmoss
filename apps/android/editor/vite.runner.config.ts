@@ -3,7 +3,7 @@ import { defineConfig } from 'vite';
 
 /**
  * The JVM tests' git runner (T50 G7, A878): the git engine page's code and the CLI, bundled for
- * Node into apps/android/build/git-runner (git ignores it), so `engine-bridge`'s cross-engine tests
+ * Node into apps/android/build/git-runner (git ignores it), so `engine-git`'s cross-engine tests
  * run the page the APK ships and the CLI's commands. Never shipped.
  */
 export default defineConfig({

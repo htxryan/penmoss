@@ -22,7 +22,7 @@ const ANDROID = resolve(import.meta.dirname, '../../../apps/android');
 const PAGES = resolve(ANDROID, 'app/src/main/java/app/penmoss/ui/settings/SettingsCore.kt');
 const LABELS = resolve(
   ANDROID,
-  'engine-bridge/src/main/kotlin/app/penmoss/engine/settings/SettingLabelsCore.kt',
+  'shared-rules/src/main/kotlin/app/penmoss/engine/settings/SettingLabelsCore.kt',
 );
 const INDENT = '    ';
 const WRITER = { package: '@penmoss/core', test: 'test/settings-pages.test.ts' };

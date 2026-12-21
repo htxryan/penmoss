@@ -62,7 +62,7 @@ import app.penmoss.engine.api.ApiException
 import app.penmoss.engine.api.NotebookApi
 import app.penmoss.engine.bridge.CommentEntry
 import app.penmoss.engine.bridge.CommentLimits
-import app.penmoss.engine.bridge.CommentTarget
+import app.penmoss.engine.api.CommentTarget
 import app.penmoss.engine.bridge.CommentThread
 import app.penmoss.engine.bridge.DeliveryState
 import app.penmoss.engine.bridge.ThreadStatus
