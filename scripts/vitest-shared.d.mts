@@ -23,3 +23,7 @@ export declare function sharedTest(files: {
   maxWorkers: number;
   env?: { PATH: string };
 };
+export declare function sqlAsTextPlugin(): {
+  name: string;
+  transform: (code: string, id: string) => { code: string; map: null } | null;
+};

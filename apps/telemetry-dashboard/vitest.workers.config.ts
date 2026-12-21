@@ -1,20 +1,13 @@
 import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin';
-import { defineConfig, type Plugin } from 'vitest/config';
-import { sharedTest } from '../../scripts/vitest-shared.mjs';
+import { defineConfig } from 'vitest/config';
+import { sharedTest, sqlAsTextPlugin } from '../../scripts/vitest-shared.mjs';
 
-/** apps/telemetry's queries/*.sql as text, as wrangler's Text rule imports them in the Worker. */
-const sqlAsText: Plugin = {
-  name: 'sql-as-text',
-  transform: (code, id) =>
-    id.endsWith('.sql') ? { code: `export default ${JSON.stringify(code)};`, map: null } : null,
-};
-
-// The dashboard Worker in workerd (test/*.test.ts): Access, every view's JSON against the fixture
-// D1 (apps/telemetry/test/fixture.ts), the filters, the small-numbers rule and the cache. Its
-// assets are the page `node build.mjs` builds into ./dist first (`pnpm test`).
+// The dashboard Worker in workerd (test/workers/**/*.test.ts): Access, every view's JSON against
+// the fixture D1 (apps/telemetry/test/fixture.ts), the filters, the small-numbers rule and the
+// cache. Its assets are the page `node build.mjs` builds into ./dist first (`pnpm test`).
 export default defineConfig(async () => ({
   plugins: [
-    sqlAsText,
+    sqlAsTextPlugin(),
     cloudflareTest({
       wrangler: { configPath: './wrangler.jsonc' },
       remoteBindings: false,
@@ -28,7 +21,7 @@ export default defineConfig(async () => ({
     }),
   ],
   test: {
-    ...sharedTest({ include: ['test/*.test.ts'], exclude: ['test/*.node.test.ts'], env: false }),
-    setupFiles: ['./test/apply-migrations.ts'],
+    ...sharedTest({ include: ['test/workers/**/*.test.ts'], env: false }),
+    setupFiles: ['../telemetry/test/apply-migrations.ts'],
   },
 }));

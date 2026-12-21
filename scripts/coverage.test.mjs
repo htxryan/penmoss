@@ -15,15 +15,17 @@ test('measures every package whose tests run under vitest', () => {
     'web',
     'desktop',
     'relay',
+    'telemetry',
+    'telemetry-dashboard',
     'android-editor',
   ]) {
     assert.ok(names.includes(name), `${name} is measured`);
   }
-  for (const { dir } of vitestPackages()) {
+  for (const { dir, config } of vitestPackages()) {
     assert.match(
-      readFileSync(`${dir}/vitest.config.ts`, 'utf8'),
+      readFileSync(`${dir}/${config}`, 'utf8'),
       /sharedTest\(/,
-      `${dir} turns coverage on through sharedTest`,
+      `${dir}/${config} turns coverage on through sharedTest`,
     );
   }
 });

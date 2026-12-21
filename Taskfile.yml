@@ -104,9 +104,9 @@ tasks:
       - node --test scripts/ports.test.mjs scripts/decision-next.test.mjs scripts/title-case.test.mjs
 
   budgets:test:
-    desc: 'Wall-clock budgets stay out of the unit run (A1244): only a *.budget.test.ts file times itself, and each package with one runs it in `budgets`; the shared vitest config they start from (A1513); and how each reports its number and CI gathers them (scripts/budget.mjs, scripts/perf.mjs, PEN-402)'
+    desc: 'Wall-clock budgets stay out of the unit run (A1244): only a *.budget.test.ts file times itself, and each package with one runs it in `budgets`; the shared vitest config they start from (A1513); how each reports its number and CI gathers them (scripts/budget.mjs, scripts/perf.mjs, PEN-402); and the shared Workers types check (PEN-411)'
     cmds:
-      - node --test scripts/budgets.test.mjs scripts/vitest-shared.test.mjs scripts/perf.test.mjs
+      - node --test scripts/budgets.test.mjs scripts/vitest-shared.test.mjs scripts/perf.test.mjs scripts/workers-types.test.mjs
 
   coverage:
     desc: "Line and branch coverage of the packages' unit tests (PEN-402): `task coverage -- core model` for some, every vitest package when none is named; writes coverage/packages.json and prints its table. `node scripts/coverage.mjs compare <base> <head>` says what fell. Android's engines: `task android:coverage`. Waits for a free heavy-job slot"
@@ -236,9 +236,20 @@ tasks:
     cmds:
       - pnpm exec prettier --write .
 
+  workers:types:
+    desc: "Regenerate the shared Cloudflare Workers runtime types (types/workers-runtime.d.ts) once and each Worker's worker-configuration.d.ts (PEN-411)"
+    cmds:
+      - node scripts/workers-types.mjs
+
+  workers:types:check:
+    desc: 'Verify all three Workers agree on compatibility_date/flags and that types/workers-runtime.d.ts and every worker-configuration.d.ts are current (PEN-411)'
+    cmds:
+      - node scripts/workers-types.mjs --check
+
   typecheck:
     desc: "Type-check every package with tsc, and the JavaScript tooling's JSDoc (tsconfig.tooling.json, A1484)"
     cmds:
+      - node scripts/workers-types.mjs --check --runtime-only
       - pnpm -r --workspace-concurrency=2 typecheck
       - pnpm exec tsc -p tsconfig.tooling.json
 

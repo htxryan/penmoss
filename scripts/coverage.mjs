@@ -22,10 +22,11 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /**
- * Every workspace package with a vitest config: its name without @penmoss/, and its folder.
+ * Every workspace package with a vitest config: its name without @penmoss/, its folder, and its
+ * primary vitest config file (`vitest.config.ts` or `vitest.workers.config.ts`).
  *
  * @param {string} [base]
- * @returns {{ name: string, dir: string }[]}
+ * @returns {{ name: string, dir: string, config: string }[]}
  */
 export function vitestPackages(base = root) {
   const dirs = ['apps', 'packages']
@@ -35,18 +36,26 @@ export function vitestPackages(base = root) {
         .map((entry) => join(base, top, entry.name)),
     )
     .concat(join(base, 'apps/android/editor'));
-  return dirs
-    .filter(
-      (dir) => existsSync(join(dir, 'vitest.config.ts')) && existsSync(join(dir, 'package.json')),
-    )
-    .map((dir) => ({
+  /** @type {{ name: string, dir: string, config: string }[]} */
+  const out = [];
+  for (const dir of dirs) {
+    if (!existsSync(join(dir, 'package.json'))) continue;
+    const config = existsSync(join(dir, 'vitest.config.ts'))
+      ? 'vitest.config.ts'
+      : existsSync(join(dir, 'vitest.workers.config.ts'))
+        ? 'vitest.workers.config.ts'
+        : null;
+    if (!config) continue;
+    out.push({
       name: String(JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).name).replace(
         /^@penmoss\//,
         '',
       ),
       dir,
-    }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+      config,
+    });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /**
@@ -159,10 +168,12 @@ const commit = () => {
 /**
  * Runs one package's unit tests with coverage and reads its summary.
  *
- * @param {{ name: string, dir: string }} pkg
+ * @param {{ name: string, dir: string, config?: string }} pkg
  * @returns {Totals | { failed: true }}
  */
 function measure(pkg) {
+  const configArgs =
+    pkg.config && pkg.config !== 'vitest.config.ts' ? ['--config', pkg.config] : [];
   const run = spawnSync(
     'pnpm',
     [
@@ -171,6 +182,7 @@ function measure(pkg) {
       'exec',
       'vitest',
       'run',
+      ...configArgs,
       '--coverage',
       '--coverage.reportOnFailure',
     ],

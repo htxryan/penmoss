@@ -277,7 +277,7 @@ export default defineConfig(
       'plugins/**/*.{ts,tsx,js,mjs,cjs}',
       'site/**/*.{ts,tsx,js,mjs,cjs}',
     ],
-    ignores: [...T9_DASHBOARD_LEGACY_FILES, 'apps/telemetry-dashboard/test/api.test.ts'],
+    ignores: [...T9_DASHBOARD_LEGACY_FILES, 'apps/telemetry-dashboard/test/workers/api.test.ts'],
     rules: {
       'no-restricted-imports': ['error', { patterns: NO_PACKAGE_INTERNALS }],
     },

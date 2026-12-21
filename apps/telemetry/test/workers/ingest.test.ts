@@ -7,7 +7,7 @@
 import { capShape, MAX_BATCH_BYTES, type AnalyticsEvent } from '@penmoss/analytics';
 import { env, exports } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
-import { handle } from '../src/ingest';
+import { handle } from '../../src/ingest';
 
 const ORIGIN = 'https://t.penmoss.test';
 let counter = 0;
@@ -525,6 +525,6 @@ describe('every other route', () => {
 });
 
 it('the Worker entry exports nothing but its handler, as workerd requires', async () => {
-  const entry = await import('../src/index');
+  const entry = await import('../../src/index');
   expect(Object.keys(entry)).toEqual(['default']);
 });

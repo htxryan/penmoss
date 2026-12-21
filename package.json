@@ -73,7 +73,7 @@
         "vitest": {
           "config": [],
           "entry": [
-            "test/**/*.test.ts",
+            "test/workers/**/*.test.ts",
             "test/apply-migrations.ts"
           ]
         }
@@ -82,8 +82,7 @@
         "entry": [
           "src/client/main.ts",
           "src/client/replay/frame.ts",
-          "test/*.test.ts",
-          "test/apply-migrations.ts"
+          "test/workers/*.test.ts"
         ],
         "vitest": {
           "config": [
