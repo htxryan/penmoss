@@ -6,7 +6,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import { reactRefresh } from 'eslint-plugin-react-refresh';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
-import { penmossLintPlugin } from './packages/ui/lint/no-literal-colours.js';
+import { penmossLintPlugin } from './packages/lint/src/index.js';
 
 /** Node built-ins forbidden in pure/portable packages outside `src/node/`. */
 const NODE_BUILTINS = [
@@ -201,6 +201,10 @@ export default defineConfig(
     extends: [reactRefresh.configs.vite()],
   },
   {
+    // Custom Penmoss lint rules (@penmoss/lint, A1983).
+    plugins: { penmoss: penmossLintPlugin },
+  },
+  {
     // T28 (A244): UI colours come from theme tokens. The built-in themes are the one place
     // colours are written as literals; stylesheets get the same rule from stylelint.
     files: [
@@ -213,14 +217,13 @@ export default defineConfig(
       'apps/android/editor/src/**/*.{ts,tsx}',
     ],
     ignores: ['packages/ui/src/theme/builtins.ts'],
-    plugins: { penmoss: penmossLintPlugin },
     rules: { 'penmoss/no-literal-colours': 'error' },
   },
   {
     // PEN-137, PEN-175: every control in the page has its own data-command or data-event id, or a
-    // data-untracked reason, so it is counted by name (packages/ui/lint/tracked-control.js). The
-    // plugin is the one above. The wrappers draw a control from the id they are given, so each
-    // call names one: `props` are the props that name it; `items`, an array whose each item does.
+    // data-untracked reason, so it is counted by name (packages/lint/src/tracked-control.js). The
+    // wrappers draw a control from the id they are given, so each call names one: `props` are the
+    // props that name it; `items`, an array whose each item does.
     files: [
       'apps/web/src/**/*.tsx',
       'packages/ui/src/**/*.tsx',
@@ -245,6 +248,18 @@ export default defineConfig(
         },
       ],
     },
+  },
+  {
+    // T20 (FR-NAV-1, A1983): every button and clickable link declares a known data-command (run
+    // through commands.run) or a data-ui kind (packages/lint/src/command-coverage.js).
+    files: ['apps/web/src/**/*.tsx'],
+    rules: { 'penmoss/command-coverage': 'error' },
+  },
+  {
+    // PEN-137 ac44 (A938 amended, A1983): confirmation titles, buttons, and native showMessageBox
+    // prompts use Title Case; no hand-made role="alertdialog" outside ConfirmBlock.
+    files: ['apps/web/src/**/*.{ts,tsx}', 'apps/desktop/src/**/*.ts'],
+    rules: { 'penmoss/confirm-title-case': 'error' },
   },
   {
     // PEN-403 (A1970): package and app module boundaries.

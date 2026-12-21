@@ -1,7 +1,7 @@
 import { RuleTester } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { describe, it } from 'vitest';
-import { trackedControl } from '../lint/tracked-control.js';
+import { trackedControl } from '../src/tracked-control.js';
 
 // PEN-137 ac15: a clickable control without a command or an event id fails the check, naming it.
 // PEN-175 ac2: so does a select, a slider, every link, the roles option, treeitem and slider, a

@@ -13,6 +13,8 @@
  * the Worker).
  */
 
+import { STATE_LABELS as RAW_STATE_LABELS } from './copy-strings';
+
 /** The batch format's version. */
 export const BATCH_VERSION = 1;
 
@@ -164,13 +166,7 @@ export type StateCode = (typeof STATES)[StateName];
 export const STATE_NAMES: readonly StateName[] = ['pending', 'local', 'waiting', 'sent', 'refused'];
 
 /** How the viewers name each state (Title Case, A938 as amended for PEN-137). */
-export const STATE_LABELS: Readonly<Record<StateName, string>> = {
-  pending: 'Waiting for Your Answer',
-  local: 'Not Shared',
-  waiting: 'Waiting to Send',
-  sent: 'Sent',
-  refused: 'Refused',
-};
+export const STATE_LABELS: Readonly<Record<StateName, string>> = RAW_STATE_LABELS;
 
 /** The order counts are written in: "Waiting to Send 2 · Sent 41 · Not Shared 212". */
 export const STATE_ORDER: readonly StateName[] = ['pending', 'waiting', 'sent', 'local', 'refused'];

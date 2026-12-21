@@ -58,7 +58,7 @@ if [ -z "$changed" ]; then
   exit 0
 fi
 
-if echo "$changed" | grep -qE '^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|tsconfig\.base\.json|eslint\.config\.js|stylelint\.config\.js|\.prettierrc[^/]*|\.prettierignore|Taskfile\.yml|scripts/vitest-shared\.mjs|types/workers-runtime\.d\.ts)$'; then
+if echo "$changed" | grep -qE '^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|tsconfig\.base\.json|eslint\.config\.js|stylelint\.config\.js|\.prettierrc[^/]*|\.prettierignore|Taskfile\.yml|scripts/vitest-shared\.mjs|types/workers-runtime\.d\.ts)$|^packages/lint/'; then
   plan 'full'
   echo '[check:changed] shared config changed: running the whole `task check`'
   exec task check
@@ -118,6 +118,9 @@ if [ -n "$styles" ]; then
 fi
 if [ -n "$existing" ]; then
   echo "$existing" | tr '\n' '\0' | xargs -0 pnpm exec prettier --check --ignore-unknown
+fi
+if echo "$existing" | grep -qE '^(apps/web/src/|packages/core/src/(settings|ui-data)/|apps/android/app/src/main/java/)'; then
+  node scripts/android-words.mjs
 fi
 if echo "$existing" | grep -qE '\.kts?$'; then
   task lint:kotlin lint:conventions

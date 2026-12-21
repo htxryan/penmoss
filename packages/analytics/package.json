@@ -7,6 +7,7 @@
   "description": "Usage analytics event format, catalogue, validation, consent, log scrubber, store, sender and host",
   "exports": {
     ".": "./src/index.ts",
+    "./copy-strings": "./src/copy-strings.ts",
     "./node": "./src/node/index.ts",
     "./store": "./src/store-entry.ts",
     "./host": "./src/host.ts",
