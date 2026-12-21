@@ -11,6 +11,7 @@ import androidx.webkit.WebViewOutcomeReceiver
 import app.penmoss.DeviceGraph
 import app.penmoss.NotebookGraph
 import app.penmoss.TestGraphs
+import app.penmoss.data.DeviceDatabase
 import app.penmoss.data.PenmossDatabase
 import app.penmoss.editor.EditorWebView
 import app.penmoss.engine.api.FakeNotebookApi
@@ -66,7 +67,7 @@ class NoteBaseLayoutsTest {
     private val pages = mutableListOf<Pair<View, EditorWebView.Channel>>()
     private val device = DeviceGraph(
         context,
-        database = PenmossDatabase.inMemory(context),
+        database = DeviceDatabase.inMemory(context),
         box = TestGraphs.box,
         pluginPages = app.penmoss.editor.PluginPages { made, channel, _, _, _, _, _ ->
             View(made).also { pages += it to channel }

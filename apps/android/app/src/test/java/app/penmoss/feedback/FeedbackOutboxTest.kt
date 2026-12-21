@@ -2,7 +2,7 @@ package app.penmoss.feedback
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import app.penmoss.data.PenmossDatabase
+import app.penmoss.data.DeviceDatabase
 import app.penmoss.engine.api.FeedbackAnswer
 import app.penmoss.engine.api.FeedbackImage
 import app.penmoss.engine.api.PenmossFeedbackApi
@@ -31,7 +31,7 @@ import java.nio.file.Files
  */
 @RunWith(AndroidJUnit4::class)
 class FeedbackOutboxTest {
-    private lateinit var db: PenmossDatabase
+    private lateinit var db: DeviceDatabase
     private lateinit var dir: File
     private var clock = 1_000_000L
     private val api = Fake()
@@ -60,9 +60,9 @@ class FeedbackOutboxTest {
 
     @Before
     fun open() {
-        db = PenmossDatabase.inMemory(ApplicationProvider.getApplicationContext())
+        db = DeviceDatabase.inMemory(ApplicationProvider.getApplicationContext())
         dir = Files.createTempDirectory("outbox").toFile()
-        outbox = FeedbackOutbox(db.feedback(), dir, api, now = { clock }, onRetry = { retried++ })
+        outbox = FeedbackOutbox(db.feedbackOutbox(), dir, api, now = { clock }, onRetry = { retried++ })
     }
 
     @After
@@ -75,7 +75,7 @@ class FeedbackOutboxTest {
         val folder = outbox.folder(id).apply { mkdirs() }
         for (shot in shots) File(folder, shot).writeBytes(byteArrayOf(1, 2, 3))
         assertTrue(outbox.enqueue(id, """{"submissionId":"$id"}""", "Title $id", shots.toList()))
-        return db.feedback().get(id)!!
+        return db.feedbackOutbox().get(id)!!
     }
 
     @Test
@@ -85,7 +85,7 @@ class FeedbackOutboxTest {
         val announced = async(start = CoroutineStart.UNDISPATCHED) { outbox.sent.first() }
         assertTrue(outbox.send("A") is FeedbackOutbox.Outcome.Sent)
         assertEquals(123L, announced.await().number)
-        assertNull(db.feedback().get("A"))
+        assertNull(db.feedbackOutbox().get("A"))
         assertFalse(outbox.folder("A").exists())
         // Its images went in order, each with its own type.
         val images = api.sent.single().second
@@ -98,7 +98,7 @@ class FeedbackOutboxTest {
         api.answers += { FeedbackAnswer.Refused(503, "github_failed", "GitHub failed") }
         val queued = outbox.send("A")
         assertTrue(queued is FeedbackOutbox.Outcome.Queued)
-        var row = db.feedback().get("A")!!
+        var row = db.feedbackOutbox().get("A")!!
         assertEquals(FeedbackOutboxEntity.QUEUED, row.state)
         assertEquals(1, row.attempts)
         assertEquals(503, row.lastStatus)
@@ -108,17 +108,17 @@ class FeedbackOutboxTest {
         clock = row.nextAttemptAt
         api.answers += { FeedbackAnswer.Refused(429, "too_many_requests", "Slow down", retryAfterMs = 600_000) }
         outbox.sendDue()
-        row = db.feedback().get("A")!!
+        row = db.feedbackOutbox().get("A")!!
         assertEquals(clock + 600_000, row.nextAttemptAt)
         assertEquals(2, row.attempts)
         clock = row.nextAttemptAt
         api.answers += { FeedbackAnswer.Refused(409, "in_progress", "Being filed") }
         outbox.sendDue()
-        assertEquals(clock + FeedbackOutbox.IN_PROGRESS_MS, db.feedback().get("A")!!.nextAttemptAt)
+        assertEquals(clock + FeedbackOutbox.IN_PROGRESS_MS, db.feedbackOutbox().get("A")!!.nextAttemptAt)
         clock += FeedbackOutbox.IN_PROGRESS_MS
         api.answers += filed(7)
         assertEquals(1, outbox.sendDue())
-        assertEquals(0, db.feedback().count())
+        assertEquals(0, db.feedbackOutbox().count())
         // The same submission each time.
         assertEquals(4, api.sent.size)
         assertEquals(1, api.sent.map { it.first }.distinct().size)
@@ -132,15 +132,15 @@ class FeedbackOutboxTest {
         assertEquals(0, outbox.sendDue())
         // B was not tried: the phone is offline.
         assertEquals(1, api.sent.size)
-        val row = db.feedback().get("A")!!
+        val row = db.feedbackOutbox().get("A")!!
         assertEquals(0, row.attempts)
         assertEquals(clock, row.nextAttemptAt)
         assertEquals(FeedbackOutbox.OFFLINE, row.lastError)
         api.answers += { throw InterruptedIOException("timeout") }
         api.answers += filed(2)
         assertEquals(1, outbox.sendDue())
-        assertEquals(1, db.feedback().get("A")!!.attempts)
-        assertNull(db.feedback().get("B"))
+        assertEquals(1, db.feedbackOutbox().get("A")!!.attempts)
+        assertNull(db.feedbackOutbox().get("B"))
     }
 
     @Test
@@ -149,7 +149,7 @@ class FeedbackOutboxTest {
         api.answers += { FeedbackAnswer.Refused(403, "device_only", "Feedback comes from the Penmoss apps only") }
         val failed = outbox.send("A") as FeedbackOutbox.Outcome.Failed
         assertEquals(403, failed.status)
-        var row = db.feedback().get("A")!!
+        var row = db.feedbackOutbox().get("A")!!
         assertEquals(FeedbackOutboxEntity.FAILED, row.state)
         assertEquals("Feedback comes from the Penmoss apps only", row.lastError)
         // Never sent again by itself.
@@ -161,13 +161,13 @@ class FeedbackOutboxTest {
         // Retry: from the start, and a sync is asked for.
         outbox.retry("A")
         assertEquals(1, retried)
-        row = db.feedback().get("A")!!
+        row = db.feedbackOutbox().get("A")!!
         assertEquals(FeedbackOutboxEntity.QUEUED, row.state)
         assertEquals(0, row.attempts)
         assertNull(row.lastError)
         api.answers += { FeedbackAnswer.Refused(400, "invalid_request", "title is required") }
         outbox.sendDue()
-        assertEquals(FeedbackOutboxEntity.FAILED, db.feedback().get("A")!!.state)
+        assertEquals(FeedbackOutboxEntity.FAILED, db.feedbackOutbox().get("A")!!.state)
         // Discard: the row and its screenshots go.
         outbox.discard("A")
         assertEquals(0, outbox.count())
@@ -191,12 +191,12 @@ class FeedbackOutboxTest {
             testScheduler.advanceUntilIdle()
             // The send holds the lock: the discard waits for its answer.
             assertFalse(discarding.isCompleted)
-            assertTrue(db.feedback().get(id) != null)
+            assertTrue(db.feedbackOutbox().get(id) != null)
             gate.complete(Unit)
             sending.await()
             discarding.await()
             // The failed send wrote its answer first; the discard came after and won.
-            assertNull(db.feedback().get(id))
+            assertNull(db.feedbackOutbox().get(id))
             assertFalse(outbox.folder(id).exists())
             api.gate = null
         }
@@ -209,9 +209,9 @@ class FeedbackOutboxTest {
     fun oneFormIsOneSubmissionAndARowLeftSendingIsSentAgain() = runTest {
         queue("A")
         assertFalse(outbox.enqueue("A", "{}", "again", emptyList()))
-        assertEquals("""{"submissionId":"A"}""", db.feedback().get("A")!!.payload)
+        assertEquals("""{"submissionId":"A"}""", db.feedbackOutbox().get("A")!!.payload)
         // A run stopped mid-send (the app was killed): the row says sending, and is due.
-        db.feedback().sending("A")
+        db.feedbackOutbox().sending("A")
         api.answers += filed(9)
         assertEquals(1, outbox.sendDue())
         assertEquals(FeedbackOutbox.Outcome.Gone, outbox.send("A"))

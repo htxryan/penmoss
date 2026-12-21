@@ -19,6 +19,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.penmoss.DeviceGraph
 import app.penmoss.NotebookGraph
 import app.penmoss.TestGraphs
+import app.penmoss.data.DeviceDatabase
 import app.penmoss.data.PenmossDatabase
 import app.penmoss.engine.api.BaseChanged
 import app.penmoss.engine.api.BaseScreenReply
@@ -72,7 +73,7 @@ class BaseScreenTest {
         }
     }
 
-    private val device = DeviceGraph(context, database = PenmossDatabase.inMemory(context), box = TestGraphs.box)
+    private val device = DeviceGraph(context, database = DeviceDatabase.inMemory(context), box = TestGraphs.box)
     private val graph = NotebookGraph(context, device, PenmossDatabase.inMemory(context), "local-test", "01JBN00000000000000000TEST", "Notes", api)
 
     @After

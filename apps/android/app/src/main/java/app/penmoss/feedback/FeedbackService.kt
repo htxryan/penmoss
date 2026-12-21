@@ -59,7 +59,7 @@ class FeedbackCollector(
     val gitNotebook: Boolean = false,
 ) {
     suspend fun collect(where: WhereFacts, noteId: String?, extras: NoteExtras? = null): FeedbackContextData = withContext(Dispatchers.IO) {
-        val dao = db.feedback()
+        val dao = db.feedbackContext()
         val note = noteId?.let { db.notes().note(it) }
         // Read only to count it and to drop errors quoting it; never sent.
         val text = note?.let { attempt { dao.text(it.id) }.getOrNull() }.orEmpty()

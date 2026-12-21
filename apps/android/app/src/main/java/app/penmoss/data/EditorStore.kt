@@ -138,7 +138,7 @@ class EditorStore(
     /**
      * Feedback reports not filed yet, waiting or refused (T49): counted in [unsentCount].
      */
-    suspend fun unsentFeedbackCount(): Int = db.feedback().count()
+    suspend fun unsentFeedbackCount(): Int = db.feedbackOutbox().count()
 
     /** Edits waiting to be sent, on every note (not those kept apart, which wait for an editor). */
     suspend fun pendingCount(): Int = updates.pendingCount()

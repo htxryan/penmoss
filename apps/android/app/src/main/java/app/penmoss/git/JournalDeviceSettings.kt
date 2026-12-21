@@ -1,5 +1,6 @@
 package app.penmoss.git
 
+import app.penmoss.data.DeviceSettingsMirror
 import app.penmoss.data.SettingsStore
 import app.penmoss.engine.attempt
 import app.penmoss.engine.settings.LocalSettings
@@ -29,7 +30,7 @@ import kotlinx.serialization.json.JsonObject
  */
 class JournalDeviceSettings(
     /** The device graph's settings: where the screens read them. */
-    private val device: SettingsStore,
+    private val device: DeviceSettingsMirror,
     /** The Journal notebook's settings: its tree's device map. */
     private val journal: SettingsStore,
     /** Writes `{ key: value | null }` to the Journal notebook's device map; answers the map after. */

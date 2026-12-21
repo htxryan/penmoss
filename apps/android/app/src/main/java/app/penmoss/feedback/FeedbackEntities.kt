@@ -41,8 +41,9 @@ data class FeedbackOutboxEntity(
     }
 }
 
+/** Outbox table access, shared by [app.penmoss.data.DeviceDatabase] and per-notebook [app.penmoss.data.PenmossDatabase]. */
 @Dao
-interface FeedbackDao {
+interface FeedbackOutboxDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(row: FeedbackOutboxEntity): Long
 
@@ -85,9 +86,11 @@ interface FeedbackDao {
 
     @Query("SELECT COUNT(*) FROM feedback_outbox")
     suspend fun count(): Int
+}
 
-    // --- the captured context's counts (T49, A791): numbers only, from the cache's own tables ---
-
+/** Captured feedback context counts (T49, A791): numbers only, from a notebook database's tables. */
+@Dao
+interface FeedbackContextDao {
     /** Notes with edits not sent yet (UpdateEntity.PENDING). */
     @Query("SELECT COUNT(DISTINCT noteId) FROM updates WHERE state = 1")
     suspend fun unsyncedNotes(): Int

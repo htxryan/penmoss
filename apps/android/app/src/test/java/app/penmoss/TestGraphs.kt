@@ -3,6 +3,7 @@ package app.penmoss
 import android.content.Context
 import android.content.Intent
 import androidx.work.WorkManager
+import app.penmoss.data.DeviceDatabase
 import app.penmoss.data.PenmossDatabase
 import app.penmoss.editor.NotePages
 import app.penmoss.engine.api.FakeNotebookApi
@@ -61,7 +62,7 @@ object TestGraphs {
         notebookDatabase: () -> PenmossDatabase = { PenmossDatabase.inMemory(context) },
     ): DeviceGraph = DeviceGraph(
         context,
-        database = PenmossDatabase.inMemory(context),
+        database = DeviceDatabase.inMemory(context),
         box = box,
         notePages = notePages,
         pluginPages = pluginPages,

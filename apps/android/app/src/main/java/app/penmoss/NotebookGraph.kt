@@ -144,7 +144,7 @@ class NotebookGraph(
      * is retried, and as soon as a GitHub token is saved (A1012).
      */
     val feedbackOutbox: FeedbackOutbox = FeedbackOutbox(
-        database.feedback(),
+        database.feedbackOutbox(),
         File(filesRoot, "feedback/outbox"),
         device.githubFeedback,
         onRetry = {
@@ -225,7 +225,7 @@ class NotebookGraph(
             sync = state,
             socket = "none (git notebooks pull and push, A825)",
             lastSynced = lastSynced.get().takeIf { it > 0 },
-            unsyncedNotes = database.feedback().unsyncedNotes(),
+            unsyncedNotes = database.feedbackContext().unsyncedNotes(),
             outbox = attachments.waitingCount() + captures.waitingCount(),
             feedbackOutbox = feedbackOutbox.waitingCount(),
             // The kind and the API's code only: a message can quote anything.

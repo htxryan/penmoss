@@ -24,6 +24,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.penmoss.DeviceGraph
 import app.penmoss.NotebookGraph
 import app.penmoss.TestGraphs
+import app.penmoss.data.DeviceDatabase
 import app.penmoss.data.PenmossDatabase
 import app.penmoss.engine.api.ChangedNote
 import app.penmoss.engine.api.ChangesPage
@@ -171,7 +172,7 @@ class PluginScreensTest {
     private val fromPage = mutableListOf<(String) -> Unit>()
     private val device = DeviceGraph(
         context,
-        database = PenmossDatabase.inMemory(context),
+        database = DeviceDatabase.inMemory(context),
         box = TestGraphs.box,
         githubApi = github.url("/").toString(),
         pluginPages = app.penmoss.editor.PluginPages { made, channel, _, onMessage, _, _, _ ->
