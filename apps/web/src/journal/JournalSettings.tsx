@@ -2,7 +2,7 @@ import { fillTemplate, longDate, type PeriodKind } from '@penmoss/core/periodic'
 import { templateOf, templateSetting, TIME_ZONE_SETTING, timeZoneOf } from '@penmoss/core/settings';
 import { Icon } from '@penmoss/ui/icons';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { onMac } from '@penmoss/host-api';
+import { host } from '@penmoss/host-api';
 import { Menu, MenuItem } from '../shell';
 import { useWorkspace, useWorkspaceState } from '../workspace';
 import { thisWeek, today } from './journal';
@@ -103,7 +103,7 @@ function TimeZoneRow({ settings }: { readonly settings: Record<string, unknown> 
       {open ? (
         <TimeZonePicker
           current={zone}
-          deviceLabel={onMac() ? 'This Mac’s' : 'This Device’s'}
+          deviceLabel={host().words.devicePossessive}
           onClose={close}
           onChoose={(next) => {
             workspace.setSetting(TIME_ZONE_SETTING, next);

@@ -9,7 +9,7 @@ import { analyticsCopy, type CopyKey, type CopyPlatform } from '@penmoss/analyti
 import { useEffect, useState } from 'react';
 import {
   desktop,
-  onRelay,
+  host,
   type DesktopAnalytics,
   type DesktopAnalyticsStatus,
 } from '@penmoss/host-api';
@@ -20,7 +20,7 @@ export function analyticsBridge(): DesktopAnalytics | null {
 }
 
 /** Whose words the analytics screens use: the Mac's, or a browser's at a relay's `/app`. */
-const platform = (): CopyPlatform => (onRelay() ? 'browser' : 'mac');
+const platform = (): CopyPlatform => host().words.analyticsPlatform;
 
 /** A string of the analytics screens, as this host says it. */
 export function copy(key: CopyKey, vars?: Readonly<Record<string, string | number>>): string {
@@ -28,7 +28,7 @@ export function copy(key: CopyKey, vars?: Readonly<Record<string, string | numbe
 }
 
 /** Whether this host keeps logs (a Mac does; a browser has no log file, and no bug reports). */
-export const keepsLogs = (): boolean => !onRelay();
+export const keepsLogs = (): boolean => host().capabilities.localLogs;
 
 /** The status, read once and again on each change; null until main answers (or with no bridge). */
 export function useAnalyticsStatus(): DesktopAnalyticsStatus | null {

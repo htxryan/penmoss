@@ -25,6 +25,14 @@ import type {
   PageFolderOpened,
 } from './frames';
 import {
+  EXTENSION_HOST,
+  MAC_HOST,
+  RELAY_HOST,
+  WEB_HOST,
+  type HostDescriptor,
+  type HostWords,
+} from './host';
+import {
   isHostGit,
   type AgentServerInfo,
   type CliInfo,
@@ -90,7 +98,7 @@ import type {
   MenuCommandEvent,
 } from './window';
 
-export { isHostGit };
+export { EXTENSION_HOST, isHostGit, MAC_HOST, RELAY_HOST, WEB_HOST };
 export type {
   AgentServerInfo,
   BrowseError,
@@ -139,10 +147,12 @@ export type {
   GitNotebookInfo,
   GitPendingPurge,
   GitRefusal,
+  HostDescriptor,
   HostGit,
   HostGitManage,
   HostGitOwnerChecks,
   HostNotebookList,
+  HostWords,
   LimitsPreview,
   LocalAgentInfo,
   MacWindow,
@@ -165,7 +175,8 @@ export type {
 };
 
 export interface PenmossDesktop {
-  readonly platform: string;
+  /** Host identity, device copy, and capabilities declared once by the host (A1711). */
+  readonly host: HostDescriptor;
   readonly version: string;
   /**
    * Which window this page is: the main window, a note window (T45, A712) or the capture
@@ -315,14 +326,11 @@ export function desktop(): PenmossDesktop | null {
   return win?.penmossDesktop ?? null;
 }
 
-/** The app in a browser, served by a relay at `/app` (PEN-201, A1711). */
-export const onRelay = (bridge: PenmossDesktop | null = desktop()): boolean =>
-  bridge?.platform === 'relay';
-
-/** The browser extension host (PEN-254, A1899). */
-export const onExtension = (bridge: PenmossDesktop | null = desktop()): boolean =>
-  bridge?.platform === 'extension';
-
-/** The Mac app: a bridge, and neither a relay's nor an extension's. Mac-only rows ask this. */
-export const onMac = (bridge: PenmossDesktop | null = desktop()): boolean =>
-  bridge !== null && bridge.platform !== 'relay' && bridge.platform !== 'extension';
+/**
+ * The active host's descriptor: `bridge.host` when installed, `MAC_HOST` for partial Mac test
+ * bridges that omit `host`, or `WEB_HOST` when running without a host bridge (A1711).
+ */
+export function host(bridge: PenmossDesktop | null = desktop()): HostDescriptor {
+  if (!bridge) return WEB_HOST;
+  return bridge.host ?? MAC_HOST;
+}

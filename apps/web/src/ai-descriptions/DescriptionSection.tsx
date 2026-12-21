@@ -29,7 +29,7 @@ import { useAppWorkspace, useSource } from '../sources';
 import { windowDescriber, type DescribeStatus } from './describer';
 import './ai-descriptions.css';
 import { addressOf } from '../address';
-import { onRelay } from '@penmoss/host-api';
+import { host } from '@penmoss/host-api';
 
 const MODES: readonly { readonly value: AiSetting; readonly label: string }[] = [
   { value: 'inherit', label: 'Inherit' },
@@ -191,7 +191,7 @@ export function DescriptionSection({
         </ConfirmBlock>
       ) : null}
       {/* AI Descriptions need the Mac (PEN-201): a browser keeps the description written here. */}
-      {onRelay() ? null : (
+      {host().capabilities.aiDescriptions ? (
         <>
           {/* Collapsed until opened, and remembered on this device (PEN-311 item 15). */}
           <h4 className="info-subsub">
@@ -280,7 +280,7 @@ export function DescriptionSection({
             </div>
           </div>
         </>
-      )}
+      ) : null}
     </>
   );
 }

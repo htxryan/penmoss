@@ -27,15 +27,16 @@ import {
   type ClipRenderAnswer,
 } from '@penmoss/core/clip';
 import { decodeWire, encodeWire, placeKey, type WriterRecord } from '@penmoss/git-notebook';
-import type {
-  DesktopAnalytics,
-  DesktopAnalyticsStatus,
-  GitAnswer,
-  GitNotebookInfo,
-  HostGit,
-  HostGitManage,
-  PageEvent,
-  PenmossDesktop,
+import {
+  RELAY_HOST,
+  type DesktopAnalytics,
+  type DesktopAnalyticsStatus,
+  type GitAnswer,
+  type GitNotebookInfo,
+  type HostGit,
+  type HostGitManage,
+  type PageEvent,
+  type PenmossDesktop,
 } from '@penmoss/host-api';
 import { relayCall, relayDesktop, type RelayCall, type RelayNotebook } from './bridge';
 import { analyticsOs, browserLabel } from '@penmoss/core/browser-label';
@@ -294,7 +295,7 @@ export function appDesktop(options: Options): PenmossDesktop {
   const clip = clipHost(http, own, session.screenshots === true);
 
   return {
-    platform: 'relay',
+    host: RELAY_HOST,
     version: session.version,
     window: 'main',
     git,

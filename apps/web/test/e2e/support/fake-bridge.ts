@@ -23,6 +23,7 @@
  */
 import type {
   DesktopAnalytics,
+  HostDescriptor,
   DesktopAnalyticsStatus,
   MenuCommandEvent,
   PageEvent,
@@ -98,7 +99,7 @@ declare global {
 }
 
 export function installFakeBridge(config: {
-  readonly platform: string;
+  readonly host: HostDescriptor;
   /** Search by meaning's service (T77): a Mac app from T76 on, with the model here. */
   readonly meaning?: boolean;
   /**
@@ -468,7 +469,7 @@ export function installFakeBridge(config: {
   };
 
   const bridge: PenmossDesktop = {
-    platform: config.platform,
+    host: config.host,
     version: '0.0.0-e2e',
     window: kind,
     menu: {

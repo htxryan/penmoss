@@ -5,12 +5,12 @@
  */
 import { penmossDeepLink } from '@penmoss/core/penmoss-links';
 import { Icon } from '@penmoss/ui/icons';
-import { onRelay } from '@penmoss/host-api';
+import { host } from '@penmoss/host-api';
 import { useLocation } from '../router';
 
 export function OpenInAppButton({ id }: { readonly id: string }) {
   const location = useLocation();
-  if (!onRelay()) return null;
+  if (!host().capabilities.openInApp) return null;
   const fragment = location.hash ? location.hash.slice(1) : null;
   return (
     <a

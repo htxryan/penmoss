@@ -7,7 +7,7 @@
  */
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { RELAY_WORDS, setHostWords, Sources, SourcesProvider } from '../sources';
+import { Sources, SourcesProvider } from '../sources';
 import { AddNotebook } from '../first-run';
 import { relayCall, relayDesktop, relaySource } from './bridge';
 
@@ -22,7 +22,6 @@ const start = JSON.parse(
 ) as Start | null;
 const root = document.getElementById('relay-add-root');
 if (root && start) {
-  setHostWords(RELAY_WORDS);
   const relay = relayDesktop(relayCall(start.csrf));
   window.penmossDesktop = relay.desktop;
   const sources = new Sources({

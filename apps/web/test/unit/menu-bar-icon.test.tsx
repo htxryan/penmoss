@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MenuBar, MenuBarPin, PenmossDesktop } from '@penmoss/host-api';
+import { MAC_HOST, type MenuBar, type MenuBarPin, type PenmossDesktop } from '@penmoss/host-api';
 import { MenuBarIconSetting } from '../../src/desktop/MenuBarIconSetting';
 import { QuickAccessMenuBar } from '../../src/desktop/QuickAccessMenuBar';
 import type { QuickAccessNote } from '../../src/sidebar/quick-access';
@@ -26,7 +26,7 @@ let root: Root;
 let host: HTMLElement;
 
 function install(window: PenmossDesktop['window'], menuBar: MenuBar | undefined) {
-  const bridge = { platform: 'darwin', version: '0.0.0', window, menuBar } as PenmossDesktop;
+  const bridge = { host: MAC_HOST, version: '0.0.0', window, menuBar } as PenmossDesktop;
   Object.assign(globalThis.window, { penmossDesktop: bridge });
 }
 

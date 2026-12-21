@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { CaptureWindow } from './capture';
-import { desktop, onExtension, onRelay } from '@penmoss/host-api';
+import { desktop, host } from '@penmoss/host-api';
 import { startTitleBar } from './desktop';
 import { NoteDirectory, type Notes, setTabNotes } from './notes';
 import { featureOnIn, plugins } from './plugins';
@@ -109,7 +109,7 @@ const makeDirectory = (notes: Notes, workspace: Workspace, notebookId: string) =
     pathOf: (id) => index().notesById.get(id)?.path ?? null,
     register: (id, folderId) => workspace.registerNote(id, folderId),
     navigate: (path) => {
-      if (onExtension(bridge)) {
+      if (host(bridge).capabilities.extensionPages) {
         const match = /^\/notes\/([^/?#]+)/.exec(path);
         if (match?.[1]) {
           window.dispatchEvent(
@@ -207,24 +207,23 @@ if (bridge) {
 // are the Journal notebook's (the app's own, A827).
 const rootNotes = () => sources.getState().journal?.notes ?? null;
 // Not in a browser or extension (PEN-20, PEN-254): no Send Feedback there, so no buttons show.
-const feedback =
-  onRelay(bridge) || onExtension(bridge)
-    ? null
-    : new FeedbackService({
-        syncState: () => rootNotes()?.syncState() ?? { phase: 'syncing', pending: 0, detail: null },
-        subscribeSync: (listener) => {
-          let offNotes = rootNotes()?.subscribeSync(listener) ?? null;
-          const offSources = sources.subscribe(() => {
-            offNotes?.();
-            offNotes = rootNotes()?.subscribeSync(listener) ?? null;
-            listener();
-          });
-          return () => {
-            offSources();
-            offNotes?.();
-          };
-        },
-      });
+const feedback = !host(bridge).capabilities.feedback
+  ? null
+  : new FeedbackService({
+      syncState: () => rootNotes()?.syncState() ?? { phase: 'syncing', pending: 0, detail: null },
+      subscribeSync: (listener) => {
+        let offNotes = rootNotes()?.subscribeSync(listener) ?? null;
+        const offSources = sources.subscribe(() => {
+          offNotes?.();
+          offNotes = rootNotes()?.subscribeSync(listener) ?? null;
+          listener();
+        });
+        return () => {
+          offSources();
+          offNotes?.();
+        };
+      },
+    });
 if (bridge?.window !== 'capture') feedback?.start(window);
 
 const capture = bridge?.window === 'capture';
@@ -252,7 +251,7 @@ const tabs =
       });
 // The kept editors favour the notes in tabs (A1500).
 if (tabs) setTabNotes(() => shownLayoutNotes(tabs.getLayout()));
-const extensionPage = onExtension(bridge)
+const extensionPage = host(bridge).capabilities.extensionPages
   ? (await import('./extension/start')).extensionPageKind()
   : null;
 const ExtensionOptionsPage =

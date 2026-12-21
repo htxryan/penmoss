@@ -9,7 +9,7 @@ import {
 } from '@penmoss/core/settings';
 import { Icon } from '@penmoss/ui/icons';
 import { useContext, useId, useSyncExternalStore } from 'react';
-import { onMac } from '@penmoss/host-api';
+import { desktop, host } from '@penmoss/host-api';
 import { CaptureHotkeySetting, MenuBarIconSetting } from '../desktop';
 import { gitNotebookPath, linkHandler } from '../router';
 import { SourcesContext, type SourcesState } from '../sources';
@@ -93,9 +93,9 @@ export function QuickCaptureSettings() {
       </div>
       <PrimaryNotebookRow />
       <ClipSettings />
-      {onMac() ? (
+      {desktop()?.capture || desktop()?.menuBar ? (
         <>
-          <GroupHead>This Mac</GroupHead>
+          <GroupHead>{host().words.deviceGroupLabel}</GroupHead>
           <div className="settings-group" data-testid="capture-this-mac">
             <CaptureHotkeySetting />
             <MenuBarIconSetting />
