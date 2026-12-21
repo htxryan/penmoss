@@ -162,9 +162,7 @@ export class LocalFolders {
         );
       if (same) return { status: 200, folder: folderReply(same) };
     }
-    this.notes.op(() =>
-      this.notes.ops.createFolder({ id: input.id, name, parentId: input.parentId }),
-    );
+    this.notes.ops.createFolder({ id: input.id, name, parentId: input.parentId });
     return { status: 201, folder: folderReply(this.notes.folder(input.id)!) };
   }
 
@@ -212,24 +210,22 @@ export class LocalFolders {
           : keyBetween(siblings[at]!.position, siblings[at + 1]?.position ?? null);
     }
     const ops = this.notes.ops;
-    this.notes.op(() => {
-      if (name !== undefined && name !== folder.name) ops.renameFolder(id, name);
-      if (patch.changeParent || position !== undefined) {
-        if (patch.changeParent && position === undefined && parentId !== folder.parentId) {
-          const last = this.notes
-            .folders()
-            .filter((each) => each.parentId === parentId)
-            .map((each) => each.position)
-            .sort()
-            .at(-1);
-          position = keyBetween(last ?? null, null);
-        }
-        if (position !== undefined || parentId !== folder.parentId) {
-          ops.moveFolder(id, parentId, position ?? folder.position);
-        }
+    if (name !== undefined && name !== folder.name) ops.renameFolder(id, name);
+    if (patch.changeParent || position !== undefined) {
+      if (patch.changeParent && position === undefined && parentId !== folder.parentId) {
+        const last = this.notes
+          .folders()
+          .filter((each) => each.parentId === parentId)
+          .map((each) => each.position)
+          .sort()
+          .at(-1);
+        position = keyBetween(last ?? null, null);
       }
-      if (patch.sortMode !== undefined) setSortMode(this.workspace, id, patch.sortMode);
-    });
+      if (position !== undefined || parentId !== folder.parentId) {
+        ops.moveFolder(id, parentId, position ?? folder.position);
+      }
+    }
+    if (patch.sortMode !== undefined) setSortMode(this.workspace, id, patch.sortMode);
     return folderReply(this.notes.folder(id)!);
   }
 
@@ -240,13 +236,13 @@ export class LocalFolders {
 
   /** Merge Them (PEN-311 item 10): `sourceId`'s notes and folders into `targetId`, then it goes. */
   mergeFolder(sourceId: string, targetId: string) {
-    return { merged: this.notes.op(() => this.notes.ops.mergeFolder(sourceId, targetId)) };
+    return { merged: this.notes.ops.mergeFolder(sourceId, targetId) };
   }
 
   /** `trashNotes`: Move to Trash's notes, which go to Trash with it (PEN-311 item 5). */
   deleteFolder(id: string, trashNotes: readonly string[] = []) {
     if (!this.notes.folder(id)) return { id, deleted: false, inTrash: false };
-    this.notes.op(() => this.notes.ops.deleteFolder(id, trashNotes));
+    this.notes.ops.deleteFolder(id, trashNotes);
     return { id, deleted: true, inTrash: true };
   }
 }

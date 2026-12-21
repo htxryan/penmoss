@@ -213,7 +213,7 @@ export const SETTINGS_TOOLS: readonly ToolSpec[] = [
     handler: (notebook, args) => {
       if (args['tag'] === undefined) return { data: notebook.tags() };
       const tag = normaliseTag(args['tag'] as string);
-      if (!tag) return { error: 'tag is not a valid tag name.' };
+      if (!tag) throw new LocalError(400, 'invalid_request', 'tag is not a valid tag name');
       const listed = notebook.tagged(tag);
       return {
         data: {
@@ -276,7 +276,10 @@ export const SETTINGS_TOOLS: readonly ToolSpec[] = [
         return { data: notebook.describeTags(args['tags'] as string[] | undefined) };
       } catch (error) {
         if (error instanceof LocalError && error.status === 400) {
-          return { error: `${error.message}. A tag is letters, digits, - and _, nested with /.` };
+          return {
+            result: 'invalid',
+            error: `${error.message}. A tag is letters, digits, - and _, nested with /.`,
+          };
         }
         throw error;
       }

@@ -121,29 +121,27 @@ export class LocalItems {
     const title = input.title?.replace(/[\r\n]+/g, ' ').trim() ?? '';
     const kind = input.kind;
     try {
-      return this.notes.op(() => {
-        const id = this.ops.createNote({
-          title,
-          folderId,
-          kind,
-          item: { ext: input.ext, files: input.files ?? {} },
-        });
-        const describe = input.describe;
-        const doc = describe?.body.trim() ? this.ops.note(id) : undefined;
-        if (describe && doc) {
-          const threadId = ulid();
-          const at = this.clock();
-          createNoteThread(doc, {
-            id: threadId,
-            author: { id: 'device:this-device', kind: 'device', label: 'You' },
-            at,
-            comment: { id: ulid(), body: describe.body.trim().slice(0, MAX_DESCRIBE) },
-            ...(describe.target ? { target: describe.target } : {}),
-          });
-          if (describe.target) markWaiting(doc, threadId, describe.target.session, at);
-        }
-        return id;
+      const id = this.ops.createNote({
+        title,
+        folderId,
+        kind,
+        item: { ext: input.ext, files: input.files ?? {} },
       });
+      const describe = input.describe;
+      const doc = describe?.body.trim() ? this.ops.note(id) : undefined;
+      if (describe && doc) {
+        const threadId = ulid();
+        const at = this.clock();
+        createNoteThread(doc, {
+          id: threadId,
+          author: { id: 'device:this-device', kind: 'device', label: 'You' },
+          at,
+          comment: { id: ulid(), body: describe.body.trim().slice(0, MAX_DESCRIBE) },
+          ...(describe.target ? { target: describe.target } : {}),
+        });
+        if (describe.target) markWaiting(doc, threadId, describe.target.session, at);
+      }
+      return id;
     } catch (error) {
       if (error instanceof ItemFileError) {
         throw new LocalError(400, 'invalid_request', error.message);
@@ -460,7 +458,7 @@ export class LocalItems {
 
   /** Renames a plugin's item (PEN-296): a note's title is its editor's, an item's is this. */
   renameItem(id: string, title: string): void {
-    const doc = this.notes.op(() => this.ops.requireNote(id));
+    const doc = this.ops.requireNote(id);
     if (!isItem(doc)) throw new LocalError(422, 'not_item', 'That is no plugin item');
     const clean = title.replace(/[\r\n]+/g, ' ').trim();
     if (!clean) throw new LocalError(400, 'invalid_request', 'A name needs at least one character');

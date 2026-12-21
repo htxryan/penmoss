@@ -167,7 +167,7 @@ export class LocalBlocks {
       );
     }
     const sha256 = await sha256Hex(bytes as Uint8Array<ArrayBuffer>);
-    await this.notes.op(() => this.ops.keepAttachment(bytes, ext));
+    await this.ops.keepAttachment(bytes, ext);
     return `attachments/${sha256}.${ext}`;
   }
 

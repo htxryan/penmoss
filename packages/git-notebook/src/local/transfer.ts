@@ -184,7 +184,7 @@ export class LocalTransfer {
     folderId: string | null,
     options: { readonly tags?: boolean } = {},
   ): Promise<TakenBundle> {
-    this.notes.op(() => this.ops.requireFolder(folderId));
+    this.ops.requireFolder(folderId);
     const placed = new Map<string | null, string | null>([[null, folderId]]);
     const place = (parent: string | null): string | null => {
       if (placed.has(parent)) return placed.get(parent)!;
@@ -193,9 +193,7 @@ export class LocalTransfer {
     };
     const folders: Record<string, string> = {};
     for (const folder of bundle.folders) {
-      const id = this.notes.op(() =>
-        this.ops.createFolder({ name: folder.name, parentId: place(folder.parent) }),
-      );
+      const id = this.ops.createFolder({ name: folder.name, parentId: place(folder.parent) });
       if (folder.sortMode !== 'manual') setSortMode(this.workspace, id, folder.sortMode);
       placed.set(folder.id, id);
       folders[folder.id] = id;
@@ -240,13 +238,13 @@ export class LocalTransfer {
     const notes: string[] = [];
     for (const id of items.notes ?? []) {
       if (!this.notes.heldIds().includes(id)) continue;
-      this.notes.op(() => this.ops.trash(id));
+      this.ops.trash(id);
       notes.push(id);
     }
     const folders: string[] = [];
     for (const id of items.folders ?? []) {
       if (!this.notes.folder(id)) continue;
-      this.notes.op(() => this.ops.deleteFolder(id));
+      this.ops.deleteFolder(id);
       folders.push(id);
     }
     return { notes, folders };

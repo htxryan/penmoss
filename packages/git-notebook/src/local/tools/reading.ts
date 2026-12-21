@@ -6,6 +6,7 @@ import { toBase64 } from '@penmoss/core/base64';
 import { SEARCH_MODES, reciprocalRankFusion } from '@penmoss/core/search';
 import { normaliseTag } from '@penmoss/core/tags';
 import { formatBytes } from '@penmoss/core/words';
+import { LocalError } from '../catalog';
 import { markdownMarks } from '../tool-args';
 import { MAX_PICTURE_BYTES, type Region, regionProblem, showPicture } from '../pictures';
 import {
@@ -112,16 +113,20 @@ export function readingToolSpecs(meaning: boolean): readonly ToolSpec[] {
       saysPulled: true,
       handler: async (notebook, args) => {
         const query = (args['query'] as string).trim();
-        if (!query) return { error: 'query must not be empty.' };
+        if (!query) throw new LocalError(400, 'invalid_request', 'query must not be empty');
         const after = time(args['updatedAfter']);
         const before = time(args['updatedBefore']);
         if (Number.isNaN(after) || Number.isNaN(before)) {
-          return {
-            error: 'updatedAfter and updatedBefore must be ISO 8601 dates, e.g. 2026-10-01.',
-          };
+          throw new LocalError(
+            400,
+            'invalid_request',
+            'updatedAfter and updatedBefore must be ISO 8601 dates, e.g. 2026-10-01',
+          );
         }
         const tag = args['tag'] === undefined ? null : normaliseTag(args['tag'] as string);
-        if (args['tag'] !== undefined && !tag) return { error: 'tag is not a valid tag name.' };
+        if (args['tag'] !== undefined && !tag) {
+          throw new LocalError(400, 'invalid_request', 'tag is not a valid tag name');
+        }
         const refName = notebook.refNamer();
         const found = await notebook.search({
           q: query,
@@ -305,7 +310,7 @@ export function readingToolSpecs(meaning: boolean): readonly ToolSpec[] {
         if (SHOWN_PICTURES.has(file.contentType)) {
           const region = args['region'] as number[] | undefined;
           const problem = region ? regionProblem(region) : null;
-          if (problem) return { error: problem };
+          if (problem) throw new LocalError(400, 'invalid_request', problem);
           const shown = await showPicture(
             file.bytes,
             file.contentType,
@@ -540,7 +545,9 @@ export function readingToolSpecs(meaning: boolean): readonly ToolSpec[] {
       route: { folder: 'folderId' },
       handler: (notebook, args) => {
         const tag = args['tag'] === undefined ? null : normaliseTag(args['tag'] as string);
-        if (args['tag'] !== undefined && !tag) return { error: 'tag is not a tag.' };
+        if (args['tag'] !== undefined && !tag) {
+          throw new LocalError(400, 'invalid_request', 'tag is not a tag');
+        }
         const id = notebook.randomNote({
           folderId: (args['folderId'] as string | undefined) ?? null,
           tag,

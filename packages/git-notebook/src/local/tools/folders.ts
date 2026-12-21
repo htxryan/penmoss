@@ -74,6 +74,7 @@ export const FOLDER_TOOLS: readonly ToolSpec[] = [
       } catch (error) {
         if (error instanceof LocalError && error.status === 404) {
           return {
+            result: 'notFound',
             error: `${error.message}. Call list_folder with no arguments to start at the top.`,
           };
         }
@@ -131,12 +132,13 @@ export const FOLDER_TOOLS: readonly ToolSpec[] = [
     route: { folder: 'folderId' },
     handler: (notebook, args) => {
       const name = (args['name'] as string).trim();
-      if (!name) return { error: 'name must not be blank.' };
+      if (!name) throw new LocalError(400, 'invalid_request', 'name must not be blank');
       if (name.includes('/')) {
-        return {
-          error:
-            'name is one folder’s name, without /: make nested folders one level at a time (pass folderPath).',
-        };
+        throw new LocalError(
+          400,
+          'invalid_request',
+          'name is one folder’s name, without /: make nested folders one level at a time (pass folderPath)',
+        );
       }
       let parentId = (args['folderId'] as string | undefined) ?? null;
       if (args['folderPath'] !== undefined) {
@@ -165,7 +167,7 @@ export const FOLDER_TOOLS: readonly ToolSpec[] = [
     route: { folder: 'id' },
     handler: (notebook, args) => {
       const name = (args['name'] as string).trim();
-      if (!name) return { error: 'name must not be blank.' };
+      if (!name) throw new LocalError(400, 'invalid_request', 'name must not be blank');
       const expected = args['expectedName'] as string | undefined;
       return {
         data: notebook.patchFolder(args['id'] as string, {
@@ -215,11 +217,16 @@ export const FOLDER_TOOLS: readonly ToolSpec[] = [
     handler: (notebook, args) => {
       const before = args['before'] as string | undefined;
       const after = args['after'] as string | undefined;
-      if (before !== undefined && after !== undefined)
-        return { error: 'Pass before or after, not both.' };
+      if (before !== undefined && after !== undefined) {
+        throw new LocalError(400, 'invalid_request', 'Pass before or after, not both');
+      }
       const moving = Object.hasOwn(args, 'folderId');
       if (!moving && before === undefined && after === undefined) {
-        return { error: 'Pass folderId to move the folder, or before or after to reorder it.' };
+        throw new LocalError(
+          400,
+          'invalid_request',
+          'Pass folderId to move the folder, or before or after to reorder it',
+        );
       }
       const expecting = Object.hasOwn(args, 'expectedFolderId');
       return {
@@ -326,7 +333,9 @@ export const FOLDER_TOOLS: readonly ToolSpec[] = [
       if (!folderId && typeof args['path'] === 'string') {
         folderId = notebook.listFolder({ path: args['path'] }, 0).folder?.id;
       }
-      if (!folderId) return { error: 'Pass folderId or path naming a folder.' };
+      if (!folderId) {
+        throw new LocalError(400, 'invalid_request', 'Pass folderId or path naming a folder');
+      }
       return {
         data: notebook.setFolderKeys(folderId, {
           prefix: (args['prefix'] as string | null | undefined) ?? null,
@@ -365,7 +374,9 @@ export const FOLDER_TOOLS: readonly ToolSpec[] = [
       if (!folderId && typeof args['path'] === 'string') {
         folderId = notebook.listFolder({ path: args['path'] }, 0).folder?.id;
       }
-      if (!folderId) return { error: 'Pass folderId or path naming a folder.' };
+      if (!folderId) {
+        throw new LocalError(400, 'invalid_request', 'Pass folderId or path naming a folder');
+      }
       return {
         data: notebook.migrateFolderKeys(folderId, {
           ...(typeof args['prefix'] === 'string' ? { prefix: args['prefix'] } : {}),

@@ -92,7 +92,7 @@ export class LocalAttachments {
     const dry = planEdit(doc, op, this.notes.resolver(doc));
     if (!dry.ok) return fail(dry);
     const ext = path.slice(path.lastIndexOf('.') + 1);
-    await this.notes.op(() => this.ops.keepAttachment(bytes, ext));
+    await this.ops.keepAttachment(bytes, ext);
     const reply = this.writes.edit(input.id, op, null);
     return { ...file, added: true, baseVersion: reply.baseVersion };
   }
