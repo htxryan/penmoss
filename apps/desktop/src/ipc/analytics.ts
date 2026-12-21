@@ -5,12 +5,27 @@
  * main window's. Turning sharing on needs a key press or click: without one the status comes
  * back unchanged. Every argument is checked here, whatever the contract says the page sends.
  */
-import { shell } from 'electron';
-import { logFile } from '../app-state';
-import { parseLimitChanges, parsePageQuery } from '../analytics';
+import { parseLimitChanges, parsePageQuery, type Analytics } from '../analytics';
 import type { IpcHandlers } from '../ipc';
-import { LineBudget } from '../log-file';
-import { analytics } from '../services';
+import { LineBudget, type LogFile } from '../log-file';
+
+export interface AnalyticsIpcDeps {
+  readonly analytics: Pick<
+    Analytics,
+    | 'recordPage'
+    | 'status'
+    | 'answer'
+    | 'setSharing'
+    | 'resetId'
+    | 'forget'
+    | 'page'
+    | 'preview'
+    | 'setLimits'
+    | 'limits'
+  >;
+  readonly logFile: Pick<LogFile, 'path' | 'write' | 'flushed' | 'report'>;
+  readonly showItemInFolder: (path: string) => void;
+}
 
 /** The page's lines in the log file: at most this many a minute, from every window together. */
 const PAGE_LINES_PER_MINUTE = 50;
@@ -27,45 +42,47 @@ function parseNames(value: unknown): string[] {
     .filter((name): name is string => typeof name === 'string' && name.length <= MAX_NAME);
 }
 
-export function registerAnalyticsIpc(ipc: IpcHandlers): void {
+export function registerAnalyticsIpc(ipc: IpcHandlers, deps: AnalyticsIpcDeps): void {
   const budget = new LineBudget(PAGE_LINES_PER_MINUTE);
   ipc.on('analyticsRecord', (_call, events) => {
-    analytics.recordPage(events);
+    deps.analytics.recordPage(events);
   });
   ipc.on('analyticsLog', (_call, level, message) => {
     if (typeof message !== 'string') return;
     if (!budget.take()) return;
     const dropped = budget.takeDropped();
-    if (dropped > 0) logFile.write('warn', 'page', `${dropped} lines left out (over 50 a minute)`);
-    logFile.write(level === 'error' ? 'error' : 'warn', 'page', message);
+    if (dropped > 0) {
+      deps.logFile.write('warn', 'page', `${dropped} lines left out (over 50 a minute)`);
+    }
+    deps.logFile.write(level === 'error' ? 'error' : 'warn', 'page', message);
   });
-  ipc.handle('analyticsStatus', () => analytics.status());
+  ipc.handle('analyticsStatus', () => deps.analytics.status());
   ipc.handle('analyticsAnswer', ({ gesture }, consent) => {
-    if (consent !== 'yes' && consent !== 'no') return analytics.status();
+    if (consent !== 'yes' && consent !== 'no') return deps.analytics.status();
     // Sharing goes on only with a person behind it; No never needs one.
-    if (consent === 'yes' && !gesture) return analytics.status();
-    return analytics.answer(consent);
+    if (consent === 'yes' && !gesture) return deps.analytics.status();
+    return deps.analytics.answer(consent);
   });
   ipc.handle('analyticsSetSharing', ({ gesture }, on) => {
-    if (typeof on !== 'boolean' || (on && !gesture)) return analytics.status();
-    return analytics.setSharing(on);
+    if (typeof on !== 'boolean' || (on && !gesture)) return deps.analytics.status();
+    return deps.analytics.setSharing(on);
   });
-  ipc.handle('analyticsResetId', () => analytics.resetId());
-  ipc.handle('analyticsForget', () => analytics.forget());
-  ipc.handle('analyticsPage', (_call, query) => analytics.page(parsePageQuery(query)));
+  ipc.handle('analyticsResetId', () => deps.analytics.resetId());
+  ipc.handle('analyticsForget', () => deps.analytics.forget());
+  ipc.handle('analyticsPage', (_call, query) => deps.analytics.page(parsePageQuery(query)));
   ipc.handle('analyticsPreview', (_call, changes) =>
-    analytics.preview(changes === null ? null : parseLimitChanges(changes)),
+    deps.analytics.preview(changes === null ? null : parseLimitChanges(changes)),
   );
   ipc.handle('analyticsSetLimits', (_call, changes) =>
-    analytics.setLimits(changes === null ? null : parseLimitChanges(changes)),
+    deps.analytics.setLimits(changes === null ? null : parseLimitChanges(changes)),
   );
   ipc.handle('analyticsShowLogFile', async () => {
     // The file is there to show, even before the first line reaches it.
-    await logFile.flushed();
-    shell.showItemInFolder(logFile.path);
+    await deps.logFile.flushed();
+    deps.showItemInFolder(deps.logFile.path);
     return true;
   });
   ipc.handle('analyticsReportLogs', (_call, names) =>
-    logFile.report(analytics.limits, parseNames(names)),
+    deps.logFile.report(deps.analytics.limits, parseNames(names)),
   );
 }

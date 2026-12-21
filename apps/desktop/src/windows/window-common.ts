@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { app, BrowserWindow, ipcMain, nativeTheme, type IpcMainEvent } from 'electron';
 import {
   config,
+  fullScreens,
   log,
   mac,
   macWindows,
@@ -15,16 +16,64 @@ import {
   titleBars,
   windows,
 } from '../app-state';
-import { setMenus } from '../app-menu';
 import { sendEvent } from '../ipc';
 import { SEND, TITLE_BAR_ARG, VERSION_ARG, WINDOW_ARG } from '../ipc-contract';
-import { watchWindowState } from '../mac-window-control';
-import { titleBarStyle, type StoreResult, type TitleBarStyle } from '../mac-window';
+import {
+  setKeepOnTop,
+  titleBarStyle,
+  type MacWindowState,
+  type StoreResult,
+  type TitleBarStyle,
+} from '../mac-window';
+import type { MenuModel } from '../menu';
 import { analytics, gitNotebooks } from '../services';
 import { StoreRequests, storeReply } from '../store-requests';
 import { windowBackground } from '../theme';
 import type { WindowKind } from '../window-registry';
 import { watchWindowEvents } from '../window-events';
+
+/** Wired once in `main.ts` so window tracking updates menus without importing `app-menu.ts`. */
+let menuUpdater: (menus: readonly MenuModel[]) => void = () => undefined;
+
+export function setMenuUpdater(fn: (menus: readonly MenuModel[]) => void): void {
+  menuUpdater = fn;
+}
+
+export function windowState(window: BrowserWindow): MacWindowState {
+  return {
+    keepOnTop: window.isAlwaysOnTop(),
+    fullScreen: fullScreens.get(window) ?? window.isFullScreen(),
+  };
+}
+
+/** Tells a window's page its state: the pin button, the menu's tick and the title bar follow. */
+function sendWindowState(window: BrowserWindow): void {
+  if (!window.isDestroyed()) {
+    sendEvent(window.webContents, 'windowStateChanged', windowState(window));
+  }
+}
+
+/** Full screen hides the lights, and the page the room it left for them (A722). */
+function watchWindowState(window: BrowserWindow): void {
+  window.on('enter-full-screen', () => {
+    fullScreens.set(window, true);
+    sendWindowState(window);
+  });
+  window.on('leave-full-screen', () => {
+    fullScreens.set(window, false);
+    sendWindowState(window);
+  });
+  // macOS and Windows say when something else changed it.
+  window.on('always-on-top-changed', () => sendWindowState(window));
+}
+
+/** Pins or unpins a main or note window (A720); the main window's pin is saved (A721). */
+export function keepOnTop(window: BrowserWindow, on: boolean): MacWindowState {
+  setKeepOnTop(window, on);
+  if (window === windows.main) state.saveMainState?.();
+  sendWindowState(window);
+  return windowState(window);
+}
 
 /**
  * Records `window`'s size and state as `app window` (PEN-174): as it shows, once a resize
@@ -145,7 +194,7 @@ export function track(
   window.on('focus', () => {
     windows.focused(window);
     const menus = windows.menusOf(window);
-    if (menus) setMenus(menus);
+    if (menus) menuUpdater(menus);
   });
   // The Dock icon brings back the window minimized last (PEN-67).
   window.on('minimize', () => windows.minimized(window));
@@ -167,7 +216,7 @@ function menusAfterClose(): void {
     if (front && windows.isOpen(front)) return;
     const next = windows.active;
     const menus = (next && windows.menusOf(next)) ?? state.mainMenus;
-    if (menus) setMenus(menus);
+    if (menus) menuUpdater(menus);
   });
 }
 

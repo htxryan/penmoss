@@ -14,23 +14,11 @@ import { homedir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { boundedExec } from './bounded-exec';
 import { EVENT } from './ipc-contract';
-import { asideName, reconcile } from './page-folder-sync';
+import { asideName, reconcile, TERMINALS, type TerminalId } from './page-folder-sync';
 
 import type { PageFolderApp, PageFolderApps, PageFolderChange } from '@penmoss/host-api';
 
-export type { PageFolderChange };
-
-/** The terminals Launch Claude Code knows how to start in a folder with a command. */
-export const TERMINALS = [
-  { id: 'terminal', name: 'Terminal', bundle: 'Utilities/Terminal.app' },
-  { id: 'iterm', name: 'iTerm', bundle: 'iTerm.app' },
-  { id: 'ghostty', name: 'Ghostty', bundle: 'Ghostty.app' },
-  { id: 'wezterm', name: 'WezTerm', bundle: 'WezTerm.app' },
-  { id: 'kitty', name: 'kitty', bundle: 'kitty.app' },
-  { id: 'alacritty', name: 'Alacritty', bundle: 'Alacritty.app' },
-] as const;
-
-export type TerminalId = (typeof TERMINALS)[number]['id'];
+export type { PageFolderChange, TerminalId };
 
 /** The biggest folder kept in step, in files: a page is a handful. */
 const MAX_FILES = 500;
