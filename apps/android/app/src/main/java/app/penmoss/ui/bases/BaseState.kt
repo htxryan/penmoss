@@ -252,7 +252,7 @@ internal class BaseScreenState(
                         writeCells(changed, name, prior)
                         load()
                         graph.sync.requestSync()
-                        Said("Restored $name.", SnackbarTone.Done)
+                        Said(bulkPropertyRestored(name), SnackbarTone.Done)
                     }.getOrElse { error ->
                         Said("Couldn’t restore $name: ${failed(error).removeSuffix(".")}.", SnackbarTone.Error)
                     }

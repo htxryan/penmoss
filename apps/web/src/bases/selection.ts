@@ -1,13 +1,9 @@
 /**
- * Multi-select state and bulk property merge rules for Bases (PEN-352):
+ * Multi-select state for Bases (PEN-352):
  * - Checkboxes, Select All, Shift-range select, and ⌘/Ctrl-click toggle across Table, Board, Cards
  * - Auto-prunes IDs that leave the current view, clears on view change or Escape
- * - Pure bulk property value transform supporting Set, Clear, Add, and Remove
  */
-import { type PropertyType, type PropertyValue, optionValuesOf } from '@penmoss/core/properties';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-
-export type BulkPropertyOp = 'set' | 'add' | 'remove' | 'clear';
 
 /** Pure range + toggle selection transition over an ordered list of visible IDs. */
 export function toggleSelection(
@@ -30,33 +26,6 @@ export function toggleSelection(
   if (next.has(id)) next.delete(id);
   else next.add(id);
   return { next, anchor: id };
-}
-
-/**
- * Computes the next property value (or `undefined` to remove the property) for a bulk update.
- * For `multiselect` and `list`, `add` merges unique items and `remove` drops matching items.
- */
-export function computeBulkPropertyValue(
-  current: PropertyValue | undefined,
-  op: BulkPropertyOp,
-  value: PropertyValue | undefined,
-  type: PropertyType,
-): PropertyValue | undefined {
-  if (op === 'clear') return undefined;
-  if (op === 'set') return value;
-  const listLike = type === 'multiselect' || type === 'list';
-  if (!listLike) return value;
-  const existing = current === undefined ? [] : optionValuesOf(current);
-  const incoming = value === undefined ? [] : optionValuesOf(value);
-  if (op === 'add') {
-    const out = [...existing];
-    for (const item of incoming) {
-      if (!out.includes(item)) out.push(item);
-    }
-    return out;
-  }
-  const drop = new Set(incoming);
-  return existing.filter((item) => !drop.has(item));
 }
 
 /** Fields where Escape belongs to the typing, not to the selection. */

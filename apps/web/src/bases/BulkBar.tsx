@@ -4,7 +4,13 @@
  * TagNotesDialog), Move to Folder (reusing FolderPicker), and Move to Trash (ConfirmDialog +
  * the app's Undo toast).
  */
-import type { BaseProperty } from '@penmoss/core/bases';
+import {
+  BULK_PROPERTY_COPY,
+  type BaseProperty,
+  type BulkPropertyOp,
+  bulkPropertySummary,
+  computeBulkPropertyValue,
+} from '@penmoss/core/bases';
 import {
   type PropertySchema,
   type PropertyType,
@@ -22,7 +28,6 @@ import { TagNotesDialog, type TagNotesTarget } from '../tags';
 import { ActionToast, showToast, ToastSlot, useHeldTimeout } from '../toasts';
 import { folderChoices, FolderPicker, useFolderTree, useWorkspace } from '../workspace';
 import { BulkPropertyDialog } from './BulkPropertyDialog';
-import { type BulkPropertyOp, computeBulkPropertyValue } from './selection';
 
 interface BulkUndoRecord {
   readonly label: string;
@@ -88,10 +93,7 @@ export function BulkBar({
     );
     setEditingProp(false);
     setUndoRecord({
-      label:
-        op === 'clear'
-          ? `Cleared ${name} on ${counted(ids.length, 'note')}`
-          : `Updated ${name} on ${counted(ids.length, 'note')}`,
+      label: bulkPropertySummary(op, name, ids.length).replace(/\.$/, ''),
       property: name,
       type,
       prior,
@@ -117,7 +119,10 @@ export function BulkBar({
         }),
       ),
     ).then(() => {
-      showToast({ text: `Restored ${record.property}.`, tone: 'done' });
+      showToast({
+        text: BULK_PROPERTY_COPY.restored.replace('{name}', record.property),
+        tone: 'done',
+      });
     });
   };
 

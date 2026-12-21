@@ -1,6 +1,13 @@
 import { Icon } from '@penmoss/ui/icons';
-import { normaliseTag } from '@penmoss/core/tags';
-import { counted } from '@penmoss/core/words';
+import {
+  normaliseTag,
+  TAG_INVALID_MESSAGE,
+  TAG_NOTES_COPY,
+  tagNotesChanges,
+  tagNotesLead,
+  tagNotesPreview,
+  tagNotesTitle,
+} from '@penmoss/core/tags';
 import { useMemo, useState } from 'react';
 
 import { ConfirmDialog } from '../shell';
@@ -63,33 +70,21 @@ export function TagNotesDialog({
   const fresh = typed !== null && !pool.has(typed) ? typed : null;
   const chosen = fresh !== null && picked === null ? fresh : picked;
   const total = target.ids.length;
+  const targetInfo = {
+    mode: target.mode,
+    count: total,
+    name: target.name,
+    folder: target.folder,
+  } as const;
   const changes =
-    chosen === null ? 0 : adding ? total - (carried.get(chosen) ?? 0) : (carried.get(chosen) ?? 0);
-
-  const subject = target.folder
-    ? `the ${counted(total, 'note')} in “${target.name ?? ''}”`
-    : target.name !== null
-      ? `“${target.name}”`
-      : counted(total, 'note');
-  const title = adding
-    ? `Add a Tag to ${target.name !== null && !target.folder ? `“${target.name}”` : counted(total, 'Note')}`
-    : `Remove a Tag from ${target.name !== null && !target.folder ? `“${target.name}”` : counted(total, 'Note')}`;
+    chosen === null ? 0 : tagNotesChanges(target.mode, total, carried.get(chosen) ?? 0);
+  const title = tagNotesTitle(targetInfo);
   const preview =
     chosen === null
-      ? adding
-        ? query.trim() && typed === null
-          ? 'A tag is letters, digits, - and _, with / for levels, and no spaces.'
-          : `Pick a tag for ${subject}, or type a new one.`
-        : rows.length === 0 && !key
-          ? `${target.name !== null && !target.folder ? 'It has' : 'They have'} no tags.`
-          : `Pick the tag to remove from ${subject}.`
-      : changes === 0
-        ? adding
-          ? `${total === 1 ? 'It has' : 'They all have'} #${chosen} already.`
-          : `None of them has #${chosen}.`
-        : adding
-          ? `#${chosen} will be added to ${notesText(changes)}.`
-          : `#${chosen} will be removed from ${notesText(changes)}, where it is written too.`;
+      ? adding && query.trim() && typed === null
+        ? TAG_INVALID_MESSAGE
+        : tagNotesLead(targetInfo, !(rows.length === 0 && !key))
+      : tagNotesPreview(target.mode, chosen, total, carried.get(chosen) ?? 0);
 
   const submit = () => {
     if (chosen === null || changes === 0 || busy) return;
@@ -115,7 +110,7 @@ export function TagNotesDialog({
           className="input"
           type="search"
           aria-label={adding ? 'Find or Type a Tag' : 'Find a Tag'}
-          placeholder={adding ? 'Find a tag, or type a new one' : 'Find a tag'}
+          placeholder={adding ? TAG_NOTES_COPY.addPlaceholder : TAG_NOTES_COPY.removePlaceholder}
           autoComplete="off"
           spellCheck={false}
           value={query}
@@ -141,7 +136,7 @@ export function TagNotesDialog({
               onChange={() => setPicked(null)}
             />
             <span className="tags-merge-tag">#{fresh}</span>
-            <span className="muted">New Tag</span>
+            <span className="muted">{TAG_NOTES_COPY.newTag}</span>
           </label>
         ) : null}
         {rows.map(([tag, count]) => (
@@ -186,7 +181,7 @@ export function TagNotesDialog({
           disabled={chosen === null || changes === 0 || busy}
         >
           <Icon name={adding ? 'plus' : 'close'} size={14} />
-          {adding ? 'Add Tag' : 'Remove Tag'}
+          {adding ? TAG_NOTES_COPY.addAction : TAG_NOTES_COPY.removeAction}
         </button>
       </div>
     </ConfirmDialog>

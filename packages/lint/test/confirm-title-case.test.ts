@@ -37,6 +37,10 @@ tester.run('confirm-title-case', confirmTitleCase, {
       code: `<BatchDialog title={props.title}><button>Cancel</button></BatchDialog>;`,
     },
     {
+      filename: 'apps/web/src/tags/TagNotesDialog.tsx',
+      code: `<ConfirmDialog title={tagNotesTitle(target)}><button>Cancel</button><button>{adding ? TAG_NOTES_COPY.addAction : TAG_NOTES_COPY.removeAction}</button></ConfirmDialog>;`,
+    },
+    {
       filename: 'apps/desktop/src/updates.ts',
       code: `dialog.showMessageBox(win, { message: 'Update Ready to Install', buttons: ['Install Now', 'Later'] });`,
     },

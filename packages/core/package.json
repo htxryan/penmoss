@@ -49,6 +49,7 @@
     "./guards": "./src/guards.ts",
     "./safe-href": "./src/markdown/safe-href.ts",
     "./tags": "./src/tags.ts",
+    "./tag-notes": "./src/tag-notes.ts",
     "./properties": "./src/properties.ts",
     "./bases": "./src/bases/index.ts",
     "./periodic": "./src/periodic.ts",

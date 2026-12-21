@@ -34,6 +34,7 @@ import app.penmoss.engine.notes.Tags
 import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.PenmossDialog
+import app.penmoss.ui.common.counted
 import app.penmoss.ui.common.noteCount
 import app.penmoss.ui.common.roles
 import kotlinx.coroutines.launch
@@ -47,25 +48,26 @@ data class TagNotesTarget(
     val folder: Boolean,
 )
 
-/** The Mac's words for Add Tag… and Remove Tag… (`TagNotesDialog.tsx`). */
+/** Shared Add Tag… and Remove Tag… wording from [TagNotesCore] (`packages/core/src/tag-notes.ts`, A1985). */
 internal object TagNotesWords {
     fun title(target: TagNotesTarget): String {
-        val what = if (target.name != null && !target.folder) "“${target.name}”" else noteCountTitle(target.ids.size)
-        return if (target.add) "Add a Tag to $what" else "Remove a Tag from $what"
+        val what = if (target.name != null && !target.folder) "“${target.name}”" else counted(target.ids.size, "Note")
+        val template = if (target.add) TagNotesCore.TITLE_ADD else TagNotesCore.TITLE_REMOVE
+        return template.replace("{what}", what)
     }
 
-    private fun noteCountTitle(count: Int) = if (count == 1) "1 Note" else "$count Notes"
-
     private fun subject(target: TagNotesTarget): String = when {
-        target.folder -> "the ${noteCount(target.ids.size)} in “${target.name.orEmpty()}”"
+        target.folder -> TagNotesCore.SUBJECT_FOLDER
+            .replace("{notes}", noteCount(target.ids.size))
+            .replace("{name}", target.name.orEmpty())
         target.name != null -> "“${target.name}”"
         else -> noteCount(target.ids.size)
     }
 
     fun lead(target: TagNotesTarget, carried: Map<String, Int>): String = when {
-        target.add -> "Pick a tag for ${subject(target)}, or type a new one."
-        carried.isEmpty() -> if (target.name != null && !target.folder) "It has no tags." else "They have no tags."
-        else -> "Pick the tag to remove from ${subject(target)}."
+        target.add -> TagNotesCore.LEAD_ADD.replace("{subject}", subject(target))
+        carried.isEmpty() -> if (target.name != null && !target.folder) TagNotesCore.LEAD_EMPTY_ONE else TagNotesCore.LEAD_EMPTY_MANY
+        else -> TagNotesCore.LEAD_REMOVE.replace("{subject}", subject(target))
     }
 
     /** How many notes the tag changes: those without it to add, those with it to remove. */
@@ -78,13 +80,21 @@ internal object TagNotesWords {
         tag ?: return ""
         val count = changes(target, tag, carried)
         if (count == 0) {
-            return if (target.add) "${if (target.ids.size == 1) "It has" else "They all have"} #$tag already." else "None of them has #$tag."
+            val template = if (target.add) {
+                if (target.ids.size == 1) TagNotesCore.PREVIEW_ALREADY_ONE else TagNotesCore.PREVIEW_ALREADY_MANY
+            } else {
+                TagNotesCore.PREVIEW_NONE_HAS
+            }
+            return template.replace("{tag}", tag)
         }
-        return if (target.add) "#$tag will be added to ${noteCount(count)}." else "#$tag will be removed from ${noteCount(count)}, where it is written too."
+        val template = if (target.add) TagNotesCore.PREVIEW_WILL_ADD else TagNotesCore.PREVIEW_WILL_REMOVE
+        return template.replace("{tag}", tag).replace("{notes}", noteCount(count))
     }
 
-    fun said(add: Boolean, tag: String, count: Int): String =
-        if (add) "Added #$tag to ${noteCount(count)}." else "Removed #$tag from ${noteCount(count)}."
+    fun said(add: Boolean, tag: String, count: Int): String {
+        val template = if (add) TagNotesCore.SAID_ADDED else TagNotesCore.SAID_REMOVED
+        return template.replace("{tag}", tag).replace("{notes}", noteCount(count))
+    }
 }
 
 /**
@@ -121,7 +131,7 @@ fun TagNotesDialog(
         content = {
             Column {
                 Text(
-                    if (invalid) Tags.INVALID else TagNotesWords.lead(target, carried),
+                    if (invalid) TagNotesCore.INVALID else TagNotesWords.lead(target, carried),
                     style = MaterialTheme.roles.body,
                     color = if (invalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                 )
@@ -129,14 +139,14 @@ fun TagNotesDialog(
                     OutlinedTextField(
                         value = query,
                         onValueChange = { query = it },
-                        placeholder = { Text(if (target.add) "Find a tag, or type a new one" else "Find a tag") },
+                        placeholder = { Text(if (target.add) TagNotesCore.ADD_PLACEHOLDER else TagNotesCore.REMOVE_PLACEHOLDER) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("tagNotesFind").typedLength("confirm", "query", query),
                     )
                 }
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 240.dp).testTag("tagNotesTags")) {
                     if (typed != null) {
-                        item(key = "typed") { TagChoice(typed, "New Tag", picked == typed) { picked = typed } }
+                        item(key = "typed") { TagChoice(typed, TagNotesCore.NEW_TAG, picked == typed) { picked = typed } }
                     }
                     items(shown, key = { it.key }) { (tag, count) ->
                         val label = if (target.add) noteCount(count) else if (target.ids.size == 1) "" else "$count of ${target.ids.size}"
@@ -156,7 +166,7 @@ fun TagNotesDialog(
         confirm = {
             val ready = chosen != null && TagNotesWords.changes(target, chosen, carried) > 0
             DialogButton(
-                if (target.add) "Add Tag" else "Remove Tag",
+                if (target.add) TagNotesCore.ADD_ACTION else TagNotesCore.REMOVE_ACTION,
                 event = if (target.add) "tags.notes.add" else "tags.notes.remove",
                 onClick = {
                     val tag = chosen ?: return@DialogButton

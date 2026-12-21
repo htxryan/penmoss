@@ -1,0 +1,199 @@
+{
+  "$comment": "Bulk property value cases (PEN-409, A1985); written by packages/core/test/bulk-property-kotlin.test.ts.",
+  "cases": [
+    {
+      "name": "clear text",
+      "current": "Reading",
+      "op": "clear",
+      "value": "Ignored",
+      "type": "text",
+      "expected": null
+    },
+    {
+      "name": "clear multiselect",
+      "current": ["a", "b"],
+      "op": "clear",
+      "value": null,
+      "type": "multiselect",
+      "expected": null
+    },
+    {
+      "name": "set text",
+      "current": "Old",
+      "op": "set",
+      "value": "New",
+      "type": "text",
+      "expected": "New"
+    },
+    {
+      "name": "set number",
+      "current": 1,
+      "op": "set",
+      "value": 42,
+      "type": "number",
+      "expected": 42
+    },
+    {
+      "name": "set checkbox",
+      "current": false,
+      "op": "set",
+      "value": true,
+      "type": "checkbox",
+      "expected": true
+    },
+    {
+      "name": "set select",
+      "current": "To Do",
+      "op": "set",
+      "value": "Done",
+      "type": "select",
+      "expected": "Done"
+    },
+    {
+      "name": "set date",
+      "current": null,
+      "op": "set",
+      "value": "2026-12-20",
+      "type": "date",
+      "expected": "2026-12-20"
+    },
+    {
+      "name": "set datetime",
+      "current": null,
+      "op": "set",
+      "value": "2026-12-20T10:30",
+      "type": "datetime",
+      "expected": "2026-12-20T10:30"
+    },
+    {
+      "name": "set multiselect replaces and dedupes",
+      "current": ["a"],
+      "op": "set",
+      "value": ["b", "c", "b"],
+      "type": "multiselect",
+      "expected": ["b", "c"]
+    },
+    {
+      "name": "set multiselect to empty clears property",
+      "current": ["a"],
+      "op": "set",
+      "value": [],
+      "type": "multiselect",
+      "expected": null
+    },
+    {
+      "name": "set list replaces preserving order",
+      "current": ["a"],
+      "op": "set",
+      "value": ["x", "y"],
+      "type": "list",
+      "expected": ["x", "y"]
+    },
+    {
+      "name": "set list to empty clears property",
+      "current": ["a"],
+      "op": "set",
+      "value": [],
+      "type": "list",
+      "expected": null
+    },
+    {
+      "name": "add multiselect appends unique items",
+      "current": ["a", "b"],
+      "op": "add",
+      "value": ["b", "c"],
+      "type": "multiselect",
+      "expected": ["a", "b", "c"]
+    },
+    {
+      "name": "add multiselect on unset starts list",
+      "current": null,
+      "op": "add",
+      "value": ["a", "b"],
+      "type": "multiselect",
+      "expected": ["a", "b"]
+    },
+    {
+      "name": "add empty to unset list stays cleared",
+      "current": null,
+      "op": "add",
+      "value": [],
+      "type": "list",
+      "expected": null
+    },
+    {
+      "name": "remove multiselect drops matching items",
+      "current": ["a", "b", "c"],
+      "op": "remove",
+      "value": ["b"],
+      "type": "multiselect",
+      "expected": ["a", "c"]
+    },
+    {
+      "name": "remove last multiselect item clears property (A1985)",
+      "current": ["a"],
+      "op": "remove",
+      "value": ["a"],
+      "type": "multiselect",
+      "expected": null
+    },
+    {
+      "name": "remove all list items clears property (A1985)",
+      "current": ["x", "y"],
+      "op": "remove",
+      "value": ["y", "x"],
+      "type": "list",
+      "expected": null
+    },
+    {
+      "name": "remove from unset multiselect stays cleared",
+      "current": null,
+      "op": "remove",
+      "value": ["a"],
+      "type": "multiselect",
+      "expected": null
+    },
+    {
+      "name": "scalar add falls back to set",
+      "current": "Old",
+      "op": "add",
+      "value": "New",
+      "type": "text",
+      "expected": "New"
+    },
+    {
+      "name": "scalar remove falls back to set",
+      "current": "Old",
+      "op": "remove",
+      "value": "New",
+      "type": "text",
+      "expected": "New"
+    }
+  ],
+  "summaries": [
+    {
+      "op": "clear",
+      "name": "status",
+      "count": 1,
+      "text": "Cleared status on 1 note."
+    },
+    {
+      "op": "clear",
+      "name": "status",
+      "count": 3,
+      "text": "Cleared status on 3 notes."
+    },
+    {
+      "op": "set",
+      "name": "tags",
+      "count": 1,
+      "text": "Updated tags on 1 note."
+    },
+    {
+      "op": "remove",
+      "name": "tags",
+      "count": 2,
+      "text": "Updated tags on 2 notes."
+    }
+  ]
+}
