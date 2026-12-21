@@ -28,6 +28,16 @@ export function asSentence(text: string): string {
   return `${capitalise(text)}.`;
 }
 
+/** A word wrapped in POSIX single quotes so the shell expands nothing inside it. */
+export function shellQuote(word: string): string {
+  return `'${word.replaceAll("'", `'\\''`)}'`;
+}
+
+/** A word for a POSIX shell: left bare when safe, single-quoted otherwise. */
+export function shellWord(word: string): string {
+  return /^[A-Za-z0-9_./:=@%+-]+$/.test(word) ? word : shellQuote(word);
+}
+
 /** Sizes, largest last: a size is never written in a unit above terabytes. */
 const SIZE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'] as const;
 

@@ -8,7 +8,12 @@
  */
 import { chmod, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { CliError, type NotebookEntry, type NotebookIo } from '@penmoss/cli/node';
+import {
+  CliError,
+  CLONE_NAME_PATTERN,
+  type NotebookEntry,
+  type NotebookIo,
+} from '@penmoss/cli/node';
 import type { GitAnswer, GitNotebookEntry, GitRefusal, OwnerCheck } from './git-notebooks';
 import { cliScript, MARKER, serverLines, shellWord, type AgentServerLines } from './cli-command';
 import { loginShellPath } from './login-path';
@@ -17,7 +22,7 @@ export { CLI_FLAG, cliCommand, cliScript, shellWord } from './cli-command';
 export { keptLoginPath, loginShellPath } from './login-path';
 
 /** The CLI's rule for a notebook's name. */
-const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+const NAME = CLONE_NAME_PATTERN;
 /** The agent the app connects to every one of its notebooks by itself (D52). */
 const AUTOMATIC_AGENT = 'Agent';
 /** How long an automatic clone that could not be made waits before the next try (D52). */

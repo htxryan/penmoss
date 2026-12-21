@@ -25,12 +25,19 @@ import {
 } from '@penmoss/core/clip';
 import { app, BrowserWindow, net, session, type Session, type WebContents } from 'electron';
 import { config } from './app-state';
-import { ClipGuard, Collected } from '@penmoss/core/clip-guard';
+import {
+  CLIP_PICTURE_BYTES,
+  ClipGuard,
+  Collected,
+  guardedClipGet,
+  type ClipHopAnswer,
+  type GuardedClipResult,
+} from '@penmoss/core/clip-guard';
 import { reasonOfError } from './clip-guard';
 
 const PARTITION = 'penmoss-clip';
 /** Pictures larger than this are refused here; the store's own limit may be lower. */
-const PICTURE_BYTES = 20 * 1024 * 1024;
+const PICTURE_BYTES = CLIP_PICTURE_BYTES;
 /** How long DevTools may take to draw the page before the window is drawn whole instead. */
 const DEVTOOLS_MS = 10_000;
 
@@ -76,48 +83,34 @@ function failure(error: unknown, since: number, signal: AbortSignal): ClipRefusa
   return refusal(reasonOfError(error instanceof Error ? `${error.name} ${error.message}` : ''));
 }
 
-type Got =
-  | { readonly ok: true; url: string; contentType: string | null; bytes: Uint8Array | null }
-  | ClipRefusal;
-
-/** One request's answer: where it redirects, or its status, type and bytes (null: too long). */
-type Asked =
-  | { readonly redirect: string }
-  | {
-      readonly status: number;
-      readonly contentType: string | null;
-      readonly bytes: Uint8Array | null;
-    };
-
-async function get(address: string, accept: string, limit: number, ms: number): Promise<Got> {
+async function get(
+  address: string,
+  accept: string,
+  limit: number,
+  ms: number,
+): Promise<GuardedClipResult> {
   if (!net.isOnline()) return refusal('offline');
   const since = Date.now();
-  const signal = AbortSignal.timeout(ms);
-  let url = address;
-  try {
-    // Redirects are followed here, each new address checked before it is asked for.
-    for (let hop = 0; ; hop++) {
-      const early = await guard.check(url);
-      if (early) return refusal(early);
-      const asked = await ask(url, accept, limit, signal);
-      if ('redirect' in asked) {
-        if (hop >= CLIP_LIMITS.redirects) return refusal('redirects');
-        url = new URL(asked.redirect, url).href;
-        continue;
-      }
-      if (asked.status < 200 || asked.status >= 300) return refusal('status', asked.status);
-      return { ok: true, url, contentType: asked.contentType, bytes: asked.bytes };
-    }
-  } catch (error) {
-    return failure(error, since, signal);
-  }
+  return guardedClipGet({
+    guard,
+    url: address,
+    limit,
+    timeoutMs: ms,
+    hop: (url, maxBytes, signal) => ask(url, accept, maxBytes, signal),
+    mapError: (error, signal) => failure(error, since, signal),
+  });
 }
 
 /**
  * Asks for `url` once, through the clip session: a redirect is answered, never followed (`net`'s
  * `fetch` gives a manual redirect no address), so `get` can check where it leads first.
  */
-function ask(url: string, accept: string, limit: number, signal: AbortSignal): Promise<Asked> {
+function ask(
+  url: string,
+  accept: string,
+  limit: number,
+  signal: AbortSignal,
+): Promise<ClipHopAnswer> {
   return new Promise((resolve, reject) => {
     const request = net.request({
       url,

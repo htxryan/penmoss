@@ -90,6 +90,7 @@ import {
   aiProviders,
   analytics,
   consentWatcher,
+  feedbackFiler,
   githubBrowse,
   githubSignIn,
   githubToken,
@@ -241,7 +242,7 @@ function registerIpc(): void {
   registerMeaningIpc(ipc, { meaning, recordSetting });
   registerUpdatesIpc(ipc, { updates, releaseNotes });
   registerFeedbackIpc(ipc, {
-    fileFeedback: (payload, screenshots) => githubToken.file(payload, screenshots),
+    fileFeedback: (payload, screenshots) => feedbackFiler.file(payload, screenshots),
     log,
   });
   registerClipIpc(ipc, { clipPage, clipPicture, clipRender });

@@ -16,15 +16,13 @@
  * - `analytics`: records usage events in local `~/.penmoss` analytics as `client: 'extension'`.
  */
 import { toBase64 } from '@penmoss/core/base64';
-import { isShortNoteRef } from '@penmoss/core/note-ref';
+import { parseDeepLinkUrl } from '@penmoss/core/penmoss-links';
 import type { GitAnswer, GitNotebookInfo } from '@penmoss/host-api';
 
 /** Outgoing JSON frame limit (bytes), leaving generous headroom below the 1 MiB browser cap. */
 export const NATIVE_CHUNK_LIMIT = 700_000;
 /** Incoming request frame cap (bytes) to protect against malformed length prefixes. */
 const MAX_INCOMING_BYTES = 32 * 1024 * 1024;
-
-const NOTE_ULID = /^[0-9A-HJKMNP-TV-Z]{26}$/i;
 
 export type NativeHostNotebook = GitNotebookInfo;
 
@@ -150,24 +148,7 @@ export async function* decodeNativeFrames(
 
 /** Validates an `open` deep-link target (`penmoss://note/<id>` or `penmoss://capture`). */
 export function isSafePenmossDeepLink(target: string): boolean {
-  let url: URL;
-  try {
-    url = new URL(target);
-  } catch {
-    return false;
-  }
-  if (url.protocol !== 'penmoss:') return false;
-  const parts = url.pathname.split('/').filter(Boolean);
-  if (url.hostname === 'capture' && parts.length === 0) return true;
-  if (url.hostname === 'note' && parts.length === 1) {
-    try {
-      const id = decodeURIComponent(parts[0]!);
-      return NOTE_ULID.test(id) || isShortNoteRef(id);
-    } catch {
-      return false;
-    }
-  }
-  return false;
+  return target.startsWith('penmoss://') && parseDeepLinkUrl(target) !== null;
 }
 
 /** Dispatches one parsed native messaging request to `handler`. */
