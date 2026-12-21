@@ -334,6 +334,8 @@ export interface Io {
   readonly openUrl: (url: string) => Promise<boolean>;
   /** A file's bytes (`penmoss attach`); absent where the CLI has no files to read. */
   readonly readFile?: (path: string) => Promise<Uint8Array>;
+  /** Writes a file's bytes (`penmoss attachment get --output`); absent where the CLI cannot write files. */
+  readonly writeFile?: (path: string, bytes: Uint8Array) => Promise<void>;
   /** A file's size in bytes, so `penmoss attach` refuses one too large before reading it. */
   readonly fileSize?: (path: string) => Promise<number>;
   /**

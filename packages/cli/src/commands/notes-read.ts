@@ -176,3 +176,50 @@ export const open: Command = {
     context.emit({ id: note.id, url, opened }, () => url);
   },
 };
+
+// --- backlinks ---
+
+export const backlinks: Command = {
+  name: 'backlinks',
+  onNotebook: 'read',
+  summary: 'List notes that link to or mention a note',
+  usage: ['backlinks <note>'],
+  description: [
+    'Lists every note that links to <note> with a [[wikilink]] (showing the target heading when present), and notes that mention its title without linking.',
+    NOTE_HELP,
+  ],
+  flags: [],
+  examples: ['penmoss backlinks "Garden plan"', 'penmoss backlinks PEN-12 --json'],
+  async run(context) {
+    const [ref] = context.args([NOTE]);
+    const note = await resolveNote(context, ref!);
+    const links = await context.read((notebook) => notebook.backlinks(note.id));
+    const { color } = context;
+    const linked = links.linked.map((link) => ({ ...link, updatedAt: iso(link.updatedAt) }));
+    const unlinked = links.unlinked.map((item) => ({ ...item, updatedAt: iso(item.updatedAt) }));
+    context.emit({ id: note.id, title: links.title, linked, unlinked }, () => {
+      if (links.linked.length === 0 && links.unlinked.length === 0) {
+        return `No notes link to or mention “${links.title || note.id}”.`;
+      }
+      const lines: string[] = [];
+      if (links.linked.length > 0) {
+        lines.push(`Linked (${links.linked.length}):`);
+        for (const item of links.linked) {
+          const where = item.heading ? ` › ${item.heading}` : '';
+          lines.push(
+            `  ${NOTE_ROW(item.id, `${item.title || '(untitled)'}${where}`, item.updatedAt, color, item.description, item.key)}`,
+          );
+        }
+      }
+      if (links.unlinked.length > 0) {
+        lines.push(`Unlinked mentions (${links.unlinked.length}):`);
+        for (const item of links.unlinked) {
+          lines.push(
+            `  ${NOTE_ROW(item.id, item.title || '(untitled)', item.updatedAt, color, item.snippet)}`,
+          );
+        }
+      }
+      return lines;
+    });
+  },
+};

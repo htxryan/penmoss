@@ -4,7 +4,7 @@
  */
 import { isNoReplyEmail, validCommitEmail, validCommitName } from '@penmoss/git-notebook/identity';
 import { UsageError } from '../args';
-import type { Command, Context } from '../command';
+import { group, type Command, type Context } from '../command';
 import { CliError, EXIT } from '../errors';
 import type { NotebookIo, NotebookSyncSummary } from '../io';
 import { counted, formatBytes } from '@penmoss/core/words';
@@ -68,9 +68,7 @@ async function tokenFrom(context: Context, value: string | undefined): Promise<s
   return token;
 }
 
-const SUBCOMMANDS = ['add', 'ls', 'sync', 'status', 'set', 'rm', 'token'];
-
-export const notebook: Command = {
+export const notebook: Command = group({
   name: 'notebook',
   summary: 'Add, list, sync and remove git notebooks',
   usage: [
@@ -176,19 +174,10 @@ export const notebook: Command = {
     'penmoss notebook add https://github.com/acme/notes.git --name work-agent --agent "Claude Code"',
     'penmoss search standup --notebook work',
   ],
-  async run(context) {
-    const [given, ...rest] = context.positionals;
-    // `remove` is the older name of `rm` (B9).
-    const sub = given === 'remove' ? 'rm' : given;
-    if (sub === undefined || !SUBCOMMANDS.includes(sub)) {
-      throw new UsageError(
-        sub === undefined
-          ? `missing subcommand: ${SUBCOMMANDS.join(', ')}`
-          : `unknown subcommand “${sub}” (${SUBCOMMANDS.join(', ')})`,
-      );
-    }
-    const allowed: Record<string, readonly string[]> = {
-      add: [
+  subcommands: [
+    {
+      name: 'add',
+      flags: [
         'branch',
         'dir',
         'name',
@@ -199,42 +188,9 @@ export const notebook: Command = {
         'author-name',
         'author-email',
       ],
-      sync: ['full', 'wait'],
-      rm: ['force'],
-      token: ['forget'],
-      set: ['sign', 'no-sign', 'author-name', 'author-email', 'git-author'],
-    };
-    for (const flag of [
-      'branch',
-      'dir',
-      'name',
-      'agent',
-      'token',
-      'token-user',
-      'no-sign',
-      'sign',
-      'author-name',
-      'author-email',
-      'git-author',
-      'forget',
-      'full',
-      'force',
-    ]) {
-      if (context.flags[flag] !== undefined && !(allowed[sub] ?? []).includes(flag)) {
-        throw new UsageError(`--${flag} does not go with notebook ${sub}`);
-      }
-    }
-    const io = notebooks(context);
-    const one = (what: string) => {
-      if (rest.length !== 1)
-        throw new UsageError(
-          rest.length === 0 ? `missing ${what}` : `unexpected argument “${rest[1]}”`,
-        );
-      return rest[0]!;
-    };
-    switch (sub) {
-      case 'add': {
-        const remote = one('remote');
+      async run(context) {
+        const io = notebooks(context);
+        const [remote] = context.args(['remote']);
         const dir = (context.string('dir') ?? '').replace(/^\/+|\/+$/g, '');
         if (dir.split('/').some((part) => part === '..' || part === '.')) {
           throw new UsageError('--dir must be a directory inside the repository');
@@ -256,7 +212,7 @@ export const notebook: Command = {
         const agent = context.string('agent');
         const tokenUser = context.string('token-user');
         const added = await io.add({
-          remote,
+          remote: remote!,
           branch: context.string('branch') ?? 'main',
           dir,
           ...(name !== undefined ? { name } : {}),
@@ -274,10 +230,14 @@ export const notebook: Command = {
             : `Added the git notebook “${added.entry.notebookName ?? added.entry.name}” from ${shown}${dir ? ` (${dir}/)` : ''}.`,
           `Use it with --notebook ${added.entry.name}, e.g. penmoss ls --notebook ${added.entry.name}`,
         ]);
-        return;
-      }
-      case 'ls': {
-        if (rest.length > 0) throw new UsageError(`unexpected argument “${rest[0]}”`);
+      },
+    },
+    {
+      name: 'ls',
+      flags: [],
+      async run(context) {
+        const io = notebooks(context);
+        context.args([]);
         const all = await io.list();
         context.emit({ notebooks: all }, () =>
           all.length === 0
@@ -287,15 +247,19 @@ export const notebook: Command = {
                   `${each.name}  ${each.remote}${each.dir ? ` ${each.dir}/` : ''} (${each.branch})  ${each.writer.kind === 'agent' ? `agent “${each.writer.label}”` : 'device'}`,
               ),
         );
-        return;
-      }
-      case 'sync': {
-        if (rest.length > 1) throw new UsageError(`unexpected argument “${rest[1]}”`);
+      },
+    },
+    {
+      name: 'sync',
+      flags: ['full', 'wait'],
+      async run(context) {
+        const io = notebooks(context);
+        const [given] = context.args(['name'], 1);
         const wait = context.number('wait');
         if (wait !== undefined && !(wait >= 0 && wait <= 3600)) {
           throw new UsageError('--wait takes 0 to 3600 seconds');
         }
-        const names = rest.length === 1 ? [rest[0]!] : (await io.list()).map((each) => each.name);
+        const names = given !== undefined ? [given] : (await io.list()).map((each) => each.name);
         const done: NotebookSyncSummary[] = [];
         for (const name of names) {
           const synced = await io.sync(name, {
@@ -308,10 +272,15 @@ export const notebook: Command = {
         context.emit({ synced: done }, () =>
           done.length === 0 ? 'No git notebooks to sync.' : done.flatMap(syncLines),
         );
-        return;
-      }
-      case 'status': {
-        const status = await io.status(one('name'));
+      },
+    },
+    {
+      name: 'status',
+      flags: [],
+      async run(context) {
+        const io = notebooks(context);
+        const [name] = context.args(['name']);
+        const status = await io.status(name!);
         context.emit(status, () => [
           `${status.name}: ${status.notebookName ?? '(not synced yet)'}`,
           `  repository  ${status.remote}${status.dir ? ` ${status.dir}/` : ''} (${status.branch})`,
@@ -327,36 +296,48 @@ export const notebook: Command = {
             ? ['  the host ignored the partial-clone filter: a full copy is kept']
             : []),
         ]);
-        return;
-      }
-      case 'rm': {
-        const removed = await io.remove(one('name'), context.bool('force'));
+      },
+    },
+    {
+      name: 'rm',
+      aliases: ['remove'],
+      flags: ['force'],
+      async run(context) {
+        const io = notebooks(context);
+        const [name] = context.args(['name']);
+        const removed = await io.remove(name!, context.bool('force'));
         context.emit(
           { removed: removed.name },
           () =>
             `Removed ${removed.name} from this machine (its clone and saved token). The repository is unchanged.`,
         );
-        return;
-      }
-      case 'token': {
-        const [name, dash, extra] = rest;
-        if (name === undefined) throw new UsageError('missing name');
-        if (extra !== undefined) throw new UsageError(`unexpected argument “${extra}”`);
+      },
+    },
+    {
+      name: 'token',
+      flags: ['forget'],
+      async run(context) {
+        const io = notebooks(context);
+        const [name, dash] = context.args(['name', '-'], 1);
         if (context.bool('forget')) {
           if (dash !== undefined) throw new UsageError('give - or --forget, not both');
-          await io.setToken(name, null);
-          context.emit({ name, token: false }, () => `Forgot the token for ${name}.`);
+          await io.setToken(name!, null);
+          context.emit({ name: name!, token: false }, () => `Forgot the token for ${name}.`);
           return;
         }
         if (dash !== '-')
           throw new UsageError('pass the token on stdin: penmoss notebook token <name> -');
         const token = await tokenFrom(context, '-');
-        await io.setToken(name, token!);
-        context.emit({ name, token: true }, () => `Saved the token for ${name}.`);
-        return;
-      }
-      case 'set': {
-        const name = one('name');
+        await io.setToken(name!, token!);
+        context.emit({ name: name!, token: true }, () => `Saved the token for ${name}.`);
+      },
+    },
+    {
+      name: 'set',
+      flags: ['sign', 'no-sign', 'author-name', 'author-email', 'git-author'],
+      async run(context) {
+        const io = notebooks(context);
+        const [name] = context.args(['name']);
         const sign = context.bool('sign');
         const noSign = context.bool('no-sign');
         if (sign && noSign) throw new UsageError('give --sign or --no-sign, not both');
@@ -372,12 +353,12 @@ export const notebook: Command = {
         const author = gitAuthor
           ? null
           : authorEmail !== undefined
-            ? commitIdentity(authorName ?? (await io.status(name)).author.name, authorEmail)
+            ? commitIdentity(authorName ?? (await io.status(name!)).author.name, authorEmail)
             : undefined;
         if (!sign && !noSign && author === undefined) {
           throw new UsageError('give --sign, --no-sign, --author-email or --git-author');
         }
-        await io.set(name, {
+        await io.set(name!, {
           ...(sign || noSign ? { sign } : {}),
           ...(author !== undefined ? { author } : {}),
         });
@@ -392,17 +373,16 @@ export const notebook: Command = {
         }
         context.emit(
           {
-            name,
+            name: name!,
             ...(sign || noSign ? { sign } : {}),
             ...(author !== undefined ? { author } : {}),
           },
           () => said,
         );
-        return;
-      }
-    }
-  },
-};
+      },
+    },
+  ],
+});
 
 /** A commit identity given on the command line (#170 F6): one line each, an email address. */
 function commitIdentity(name: string, email: string): { name: string; email: string } {

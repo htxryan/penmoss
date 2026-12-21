@@ -38,17 +38,20 @@ async function tagNote(context: Context, removing: boolean): Promise<void> {
 export const tag: Command = group({
   name: 'tag',
   onNotebook: true,
-  summary: 'List tags, tag a note, or rename a tag in every note',
+  summary: 'List, describe, apply, rename or delete tags',
   usage: [
     'tag ls [<tag>]',
+    'tag describe [<tag>…]',
     'tag add <note> <tag>…',
     'tag rm <note> <tag>…',
     'tag rename <from> <to> [--merge]',
+    'tag delete <tag>',
   ],
   description: [
-    'ls lists every tag with its note count, or with a tag the notes that have it (nested tags included).',
+    'ls lists every tag with its note count, or with a tag the notes that have it (nested tags included). describe shows each tag’s description (all tags, or the named ones and those nested under them).',
     'add and rm add and remove tags (with or without #) in the note’s properties. Tags nest with /, e.g. projects/garden. #tags written in the text stay.',
     'rename renames the tag in every note that has it, nested tags included (projects/garden follows projects). Renaming to a tag that exists merges the two, and needs --merge (exit 5 without it). The rename is an edit of each note, so it is not in the notebook’s Agent activity: each note’s History reverts its part (Revert this edit), and the repository’s history keeps every change.',
+    'delete removes a tag and any nested tags from every note in the notebook (Trash included), without deleting any note.',
     NOTE_HELP,
   ],
   flags: [
@@ -61,9 +64,11 @@ export const tag: Command = group({
   examples: [
     'penmoss tag ls',
     'penmoss tag ls homelab',
+    'penmoss tag describe projects/garden',
     'penmoss tag add "Garden plan" garden projects/2027',
     'penmoss tag rm "Garden plan" someday',
     'penmoss tag rename veg vegetables --merge',
+    'penmoss tag delete someday',
   ],
   subcommands: [
     {
@@ -97,6 +102,27 @@ export const tag: Command = group({
         );
       },
     },
+    {
+      name: 'describe',
+      async run(context) {
+        const wanted = context.positionals.map(tagName).filter(Boolean);
+        const { tags } = await context.read((notebook) =>
+          notebook.describeTags(wanted.length > 0 ? wanted : undefined),
+        );
+        const { color } = context;
+        context.emit({ tags }, () =>
+          tags.length === 0
+            ? wanted.length > 0
+              ? 'No matching tags.'
+              : 'No tags yet.'
+            : tags.map((each) =>
+                each.description
+                  ? `#${each.name}  ${dim(notesWord(each.notes), color)}  ${each.description}`
+                  : `#${each.name}  ${dim(notesWord(each.notes), color)}`,
+              ),
+        );
+      },
+    },
     { name: 'add', changes: true, run: (context) => tagNote(context, false) },
     { name: 'rm', aliases: ['remove'], changes: true, run: (context) => tagNote(context, true) },
     {
@@ -115,6 +141,17 @@ export const tag: Command = group({
           reply,
           () => `Renaming #${reply.from} to #${reply.to} in ${notesWord(reply.notes.length)}.`,
         );
+      },
+    },
+    {
+      name: 'delete',
+      changes: true,
+      async run(context) {
+        const [wanted] = context.args(['tag']);
+        const reply = await context.write((notebook) =>
+          notebook.deleteTag({ tag: tagName(wanted!) }),
+        );
+        context.emit(reply, () => `Deleted #${reply.tag} from ${notesWord(reply.notes.length)}.`);
       },
     },
   ],

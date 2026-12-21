@@ -2,7 +2,7 @@
 import type { ItemPreviewer } from '@penmoss/git-notebook/local';
 import { spawn } from 'node:child_process';
 import { closeSync, openSync, renameSync, statSync, writeSync } from 'node:fs';
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Io, MeaningIo, StdioIo } from './io';
@@ -44,6 +44,7 @@ export function nodeIo(
     stderr: { write: (text) => void process.stderr.write(text) },
     openUrl,
     readFile: async (path) => new Uint8Array(await readFile(path)),
+    writeFile: async (path, bytes) => writeFile(path, bytes),
     fileSize: async (path) => (await stat(path)).size,
     readFolder,
     stdio: nodeStdio(),

@@ -9,14 +9,15 @@ import { isUlid } from '@penmoss/core/ids';
 import { notebookTag, parseNoteRef } from '@penmoss/core/note-ref';
 import { parseArgs, UsageError, type FlagSpec, type FlagValue } from './args';
 import { Context, type Command } from './command';
-import { cat, ls, open } from './commands/notes-read';
+import { backlinks, cat, ls, open } from './commands/notes-read';
 import { search } from './commands/search';
 import { history } from './commands/history';
 import { folder } from './commands/folders';
 import { attach } from './commands/attach';
+import { attachment } from './commands/attachment';
 import { restore } from './commands/restore';
 import { settings } from './commands/settings';
-import { append, create, edit, mv, renameNote, trash } from './commands/notes-write';
+import { append, cp, create, edit, mv, renameNote, trash } from './commands/notes-write';
 import { daily } from './commands/daily';
 import { prop } from './commands/props';
 import { tag } from './commands/tags';
@@ -47,7 +48,9 @@ export const COMMANDS: readonly Command[] = [
   edit,
   daily,
   ls,
+  backlinks,
   mv,
+  cp,
   merge,
   random,
   template,
@@ -55,6 +58,7 @@ export const COMMANDS: readonly Command[] = [
   restore,
   renameNote,
   attach,
+  attachment,
   open,
   history,
   tag,
@@ -306,7 +310,7 @@ async function onNotebook(
 ): Promise<void> {
   const session = await notebooks.session(name, `penmoss ${command.name}`);
   const sync = flags['no-sync'] !== true;
-  const reads = command.onNotebook === 'read' && command.changes?.(positionals) !== true;
+  const reads = command.onNotebook === 'read' && command.changes?.(positionals, flags) !== true;
   const timeoutMs = notebookSyncTimeout(io.env);
   /** The host did not answer in time: the rest goes to a sync in the background (A852). */
   let stalled = false;

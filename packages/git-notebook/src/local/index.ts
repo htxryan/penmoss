@@ -16,5 +16,6 @@ export {
   type ItemPreviewer,
   type ItemPreviewInput,
 } from './tools';
+export { refusalHints } from './tools/refusals';
 export * from './transfer';
 export { withoutUndo } from './property-changes';

@@ -4,6 +4,7 @@
  * routes.
  */
 import { ulid } from '@penmoss/core/ids';
+import { counted } from '@penmoss/core/words';
 import type { LocalFolder } from '@penmoss/git-notebook/local';
 import { UsageError } from '../args';
 import { group, type Command, type Context } from '../command';
@@ -177,24 +178,49 @@ async function moveFolder(context: Context): Promise<void> {
   );
 }
 
-/** Folders (B9): one group, as notes' own verbs are top-level (`mv`, `rename`, `trash`). */
+async function copyFolderCmd(context: Context): Promise<void> {
+  const [ref, folderRef] = context.args(['folder', 'to'], 1);
+  const id = await changeable(context, ref!);
+  const parentId = folderRef === undefined ? null : await resolveFolder(context, folderRef);
+  const copied = await context.write((notebook) =>
+    notebook.copyItems({ folders: [id] }, parentId, { tags: !context.bool('no-tags') }),
+  );
+  const copyId = copied.folders[id]!;
+  const noteCount = Object.keys(copied.notes).length;
+  const folderCount = Object.keys(copied.folders).length;
+  context.emit(
+    {
+      id: copyId,
+      copiedFromId: id,
+      folderId: parentId,
+      notes: noteCount,
+      folders: folderCount,
+      ...(copied.missingFiles > 0 ? { missingFiles: copied.missingFiles } : {}),
+    },
+    () =>
+      `Copied ${ref} to ${parentId === null ? 'the top level' : folderRef!} (${copyId}, ${counted(noteCount, 'note')}, ${counted(folderCount, 'folder')}).`,
+  );
+}
+
+/** Folders (B9): one group, as notes' own verbs are top-level (`mv`, `cp`, `rename`, `trash`). */
 export const folder: Command = group({
   name: 'folder',
   onNotebook: true,
-  summary: 'List, make, delete, rename, move and sort folders',
+  summary: 'List, make, delete, rename, move, copy and sort folders',
   usage: [
     'folder ls [<folder>]',
     'folder new [-p] <path>',
     'folder rm <folder>',
     'folder rename <folder> <name>',
     'folder mv <folder> <to>',
+    'folder cp <folder> [<to>] [--no-tags]',
     'folder sort <folder> <manual|alpha|modified>',
   ],
   description: [
     'ls lists every folder by its path, each before its subfolders: all of them, or those inside a folder.',
     'new makes the folder at path, e.g. Projects/Garden: its parent must exist. With -p the missing folders along the path are made too, and a folder that is already there is fine. Names match ignoring case.',
     'rm deletes the folder and its subfolders. No note is deleted: their notes move up to the folder’s parent. The folder goes to the notebook’s Trash, where you can restore it with its subfolders and notes; for a clone added with --agent the change is also in the notebook’s Agent activity in the Mac and Android apps, with an Undo. Deleting a folder that is already gone is fine.',
-    'rename renames it; its notes and subfolders stay in it. If someone renamed it since this command looked it up, nothing changes and it says so (exit 5). mv moves it, with everything in it, into another folder (/ for the top level); a folder cannot move into itself or one of its subfolders.',
+    'rename renames it; its notes and subfolders stay in it. If someone renamed it since this command looked it up, nothing changes and it says so (exit 5). mv moves it, with everything in it, into another folder (/ for the top level); a folder cannot move into itself or one of its subfolders. cp copies it, with its subfolders and live notes, into another folder (or the top level if omitted); --no-tags leaves note tags behind.',
     'sort sets how the apps list a folder’s notes and subfolders: manual (your order), alpha (A–Z) or modified (latest first). / is the top level.',
     FOLDER_HELP,
   ],
@@ -205,6 +231,11 @@ export const folder: Command = group({
       type: 'boolean',
       description: 'With new: make the missing folders along the path; no error if it exists',
     },
+    {
+      name: 'no-tags',
+      type: 'boolean',
+      description: 'With cp: leave the copied notes’ tags behind',
+    },
   ],
   examples: [
     'penmoss folder ls',
@@ -212,6 +243,7 @@ export const folder: Command = group({
     'penmoss folder new -p Projects/2027/Garden',
     'penmoss folder rename Projects/Garden "Garden 2027"',
     'penmoss folder mv Projects/Garden Archive',
+    'penmoss folder cp Projects/Garden Archive',
     'penmoss folder sort Projects alpha',
     'penmoss folder rm Projects/Old',
   ],
@@ -221,6 +253,7 @@ export const folder: Command = group({
     { name: 'rm', aliases: ['rmdir', 'remove'], changes: true, run: deleteFolder },
     { name: 'rename', changes: true, run: renameFolder },
     { name: 'mv', changes: true, run: moveFolder },
+    { name: 'cp', aliases: ['copy'], changes: true, run: copyFolderCmd },
     { name: 'sort', changes: true, run: sortFolder },
   ],
 });

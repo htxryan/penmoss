@@ -90,9 +90,92 @@ const ADVICE: Readonly<Record<string, string>> = {
     'A key prefix is 1–12 uppercase letters or digits starting with a letter (e.g. PEN, ADR, DOC).',
 };
 
+/** CLI overrides for refusal codes whose MCP advice names MCP tools. */
+const CLI_ADVICE: Readonly<Record<string, string>> = {
+  not_found:
+    'No note with this id in this git notebook. Find notes with penmoss search or penmoss ls --recent.',
+  base_required: 'Read the note first with penmoss cat <note> --json and pass --base <version>.',
+  base_unknown:
+    'That base version is too old or unknown. Read the note again with penmoss cat and retry.',
+  in_trash:
+    'The note is in Trash. Restore it with penmoss restore first; it cannot be changed until then.',
+  folder_not_found: 'Find folders with penmoss folder ls or penmoss ls.',
+  text_not_found: 'Run penmoss cat --body to see the exact text.',
+  text_ambiguous:
+    'Make --replace longer so it occurs once, or add --all to replace every occurrence.',
+  folder_changed:
+    'Someone renamed the folder since you saw it: list folders with penmoss folder ls and retry.',
+  folder_moved:
+    'Someone moved the folder since you saw it: list folders with penmoss folder ls and retry.',
+  setting_changed: 'Run penmoss settings again, then retry.',
+  invalid_setting:
+    'Run penmoss settings to see this notebook’s settings: timeZone, template.daily and template.weekly. An icon is lucide:<name> or one character.',
+  version_not_found: 'Run penmoss history <note> to list the note’s versions.',
+  not_in_note:
+    'Pass a path the note links to, exactly as penmoss cat shows it (attachments/<hash>.<ext>).',
+  tag_exists: 'Pass --merge to penmoss tag rename to merge into the existing tag.',
+  is_base:
+    'That is a base: read it with penmoss base show or penmoss base query, change it with penmoss base set.',
+  is_item: 'That is a plugin item, such as a page: use penmoss page commands to read or change it.',
+  wrong_kind: 'Find the item with penmoss search or penmoss ls.',
+  file_not_found: 'List the item’s files with penmoss page show <page>.',
+  not_a_base: 'Find bases with penmoss base ls.',
+  view_not_found: 'Run penmoss base show <base> to see the base’s views by name.',
+  invalid_change:
+    'Fix the change as the message says (penmoss base show shows the base), then retry.',
+  invalid_base:
+    'Fix the YAML as the message says: a .base file as penmoss base show gives it, with at least one view and every view’s name different.',
+  no_views: 'Add a view with penmoss base set --change \'{"op":"addView",…}\'.',
+  semantic_unavailable: 'Search with --mode full-text (or --mode hybrid, which is the same here).',
+  ambiguous_key:
+    'More than one live note shares this key: run penmoss keys conflicts to see them, pass a note’s id or short id, or reassign one with penmoss keys note.',
+  no_key_counter:
+    'Neither this note’s folder nor any ancestor has a key counter: configure one with penmoss keys set first, or pass an explicit key.',
+};
+
 /** The advice for one refusal code, when there is some. */
-export function adviceFor(code: string): string | undefined {
+export function adviceFor(code: string, surface: 'mcp' | 'cli' = 'mcp'): string | undefined {
+  if (surface === 'cli' && Object.hasOwn(CLI_ADVICE, code)) return CLI_ADVICE[code];
   return Object.hasOwn(ADVICE, code) ? ADVICE[code] : undefined;
+}
+
+/**
+ * Actionable hints for a refusal (`LocalError`), shared by MCP (`describeRefusal`) and the CLI
+ * (`apiErrorOf`) so both surfaces explain every refusal code consistently.
+ */
+export function refusalHints(
+  error: {
+    readonly code?: string | undefined;
+    readonly details?: Record<string, unknown> | undefined;
+  },
+  surface: 'mcp' | 'cli' = 'mcp',
+): string[] {
+  const code = error.code ?? 'error';
+  const details = error.details ?? {};
+  if (code === 'conflict') {
+    if (surface === 'cli') return [];
+    const lines = [conflictAdvice(details)];
+    if (typeof details['current'] === 'string') {
+      lines.push(
+        `Current text of ${typeof details['target'] === 'string' ? details['target'] : 'the target'}:\n${details['current']}`,
+      );
+    }
+    return lines;
+  }
+  if (code === 'heading_not_found' || code === 'heading_ambiguous') {
+    const headings = Array.isArray(details['headings']) ? (details['headings'] as string[]) : [];
+    return [
+      headings.length > 0
+        ? surface === 'cli'
+          ? `The note’s headings: ${headings.join(' | ')}. Name one exactly; "## Plans" picks a level.`
+          : `The note's headings: ${headings.join(' | ')}. Name one exactly (e.g. "## Plans" to pick a level).`
+        : surface === 'cli'
+          ? 'The note has no headings: append without --heading.'
+          : 'The note has no headings: use append_to_note without a heading.',
+    ];
+  }
+  const advice = adviceFor(code, surface);
+  return advice ? [advice] : [];
 }
 
 /**
@@ -134,25 +217,9 @@ export function describeRefusal(error: {
   readonly details?: Record<string, unknown>;
 }): string {
   const code = error.code ?? 'error';
-  const lines = [`${error.message ?? 'The request failed'} (${code}).`];
-  const details = error.details ?? {};
-  if (code === 'conflict') {
-    lines.push(conflictAdvice(details));
-    if (typeof details['current'] === 'string') {
-      lines.push(
-        `Current text of ${typeof details['target'] === 'string' ? details['target'] : 'the target'}:\n${details['current']}`,
-      );
-    }
-  } else if (code === 'heading_not_found' || code === 'heading_ambiguous') {
-    const headings = Array.isArray(details['headings']) ? (details['headings'] as string[]) : [];
-    lines.push(
-      headings.length > 0
-        ? `The note's headings: ${headings.join(' | ')}. Name one exactly (e.g. "## Plans" to pick a level).`
-        : 'The note has no headings: use append_to_note without a heading.',
-    );
-  } else {
-    const advice = adviceFor(code);
-    if (advice) lines.push(advice);
-  }
+  const lines = [
+    `${error.message ?? 'The request failed'} (${code}).`,
+    ...refusalHints(error, 'mcp'),
+  ];
   return lines.join('\n');
 }
