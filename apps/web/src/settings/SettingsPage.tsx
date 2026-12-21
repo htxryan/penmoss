@@ -1,3 +1,4 @@
+import { featureOfSettingsSection } from '@penmoss/core/plugin-features';
 import { Icon } from '@penmoss/ui/icons';
 import { PluginsSettings, useFeaturesAnywhere } from '../plugins';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -57,8 +58,11 @@ export function SettingsPage({
   item?: string | undefined;
 }) {
   const featureOn = useFeaturesAnywhere();
-  // Symbols while Line Symbols is on in a notebook (PEN-389).
-  const shown = availableSections().filter((id) => id !== 'symbols' || featureOn('lineSymbols'));
+  // Feature-owned Settings sections show while their plugin is on in a notebook (PEN-389, PEN-410).
+  const shown = availableSections().filter((id) => {
+    const feature = featureOfSettingsSection(id);
+    return !feature || featureOn(feature);
+  });
   // A renamed section's old address (/settings/display, /settings/status) shows the new one's.
   useLayoutEffect(() => {
     const to = settingsRedirect(appPath());

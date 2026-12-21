@@ -72,8 +72,6 @@ export function paneScope(center: CommandScope, focused: boolean): PaneScope {
     register,
     keysOf: (id) => center.keysOf(id),
     isCustom: (id) => center.isCustom(id),
-    blockInserts: () => center.blockInserts(),
-    insertBlock: (id) => center.insertBlock(id),
     available: (id) => center.available(id),
     run: (id, context) => center.run(id, context),
     conflicts: (id, combo) => center.conflicts(id, combo),

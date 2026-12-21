@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import mermaid from '@penmoss/plugin-mermaid/manifest';
 import tokenCount from '@penmoss/plugin-token-count/manifest';
-import lineSymbols from '@penmoss/plugin-line-symbols/manifest';
+import lineSymbols from '../../../plugins/line-symbols/penmoss-plugin.json' with { type: 'json' };
 import { pluginAdds } from '../src/describe';
 import { parseManifest, type Manifest } from '../src/manifest';
 import {
@@ -42,6 +42,7 @@ describe('codeBlocks, noteFields and features in penmoss-plugin.json', () => {
         title: 'Mermaid Diagram',
         insert: {
           title: 'Diagram: Mermaid',
+          command: 'editor.insert.mermaid',
           keywords: ['flowchart', 'chart', 'graph', 'sequence'],
         },
       },
@@ -85,6 +86,32 @@ describe('codeBlocks, noteFields and features in penmoss-plugin.json', () => {
     ).toHaveLength(1);
     expect(
       problems({ ...base, id: 'app.penmoss.jokes', name: 'Jokes', features: ['dadJokes'] }),
+    ).toEqual([]);
+  });
+
+  it('keeps insert.command to Penmoss’s own plugins and editor.insert.* ids', () => {
+    const codeBlock = {
+      language: 'uml',
+      title: 'UML Diagram',
+      insert: { title: 'Diagram: UML', command: 'editor.insert.uml' },
+    };
+    expect(
+      problems({
+        ...base,
+        id: 'com.example.uml',
+        name: 'UML',
+        service: 'service.html',
+        codeBlocks: [codeBlock],
+      })[0],
+    ).toMatch(/^codeBlocks\[0\]\.insert\.command: is for Penmoss’s own plugins/);
+    expect(
+      problems({
+        ...base,
+        id: 'app.penmoss.uml',
+        name: 'UML',
+        service: 'service.html',
+        codeBlocks: [codeBlock],
+      }),
     ).toEqual([]);
   });
 

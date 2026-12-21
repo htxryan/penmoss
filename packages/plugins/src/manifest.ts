@@ -172,7 +172,11 @@ export interface BlockManifest {
   readonly picture: BlockPicture;
   /** The plugin's file that edits a block, full window. */
   readonly editor: string;
-  readonly insert: { readonly title: string; readonly keywords?: readonly string[] };
+  readonly insert: {
+    readonly title: string;
+    readonly command?: string;
+    readonly keywords?: readonly string[];
+  };
   /** A Markdown file of the plugin that tells agents how to make this block's source well. */
   readonly agentGuide?: string;
   /**
@@ -215,7 +219,11 @@ export interface CodeBlockManifest {
   /** Its name in the code block's language list, `Mermaid Diagram`. */
   readonly title: string;
   /** The slash menu's item that inserts one. */
-  readonly insert?: { readonly title: string; readonly keywords?: readonly string[] };
+  readonly insert?: {
+    readonly title: string;
+    readonly command?: string;
+    readonly keywords?: readonly string[];
+  };
 }
 /**
  * A fact about a note a plugin works out (API 2, PEN-389): its service answers `field:<id>` with
@@ -871,8 +879,14 @@ export function parseManifest(json: unknown): ManifestResult {
     const spec = check.object(block['insert'], `${field}.insert`);
     if (spec) {
       const title = check.title(spec, 'title', `${field}.insert`, 60);
+      const command = checkInsertCommand(check, spec, `${field}.insert`, id);
       const keywords = check.strings(spec['keywords'], `${field}.insert.keywords`);
-      if (title) insert = { title, ...(keywords ? { keywords } : {}) };
+      if (title)
+        insert = {
+          title,
+          ...(command ? { command } : {}),
+          ...(keywords ? { keywords } : {}),
+        };
     }
     const blockGuide = check.file(block, 'agentGuide', field, true);
     const blockView = check.file(block, 'agentView', field, true);
@@ -1066,7 +1080,7 @@ export function parseManifest(json: unknown): ManifestResult {
     'blocks',
   );
 
-  const extra = parseApi2(check, root);
+  const extra = parseApi2(check, root, id);
   if (extra.used.length > 0 && api === 1) {
     for (const field of extra.used) check.fail(field, 'needs "api": 2');
   }
@@ -1151,6 +1165,30 @@ export function parseManifest(json: unknown): ManifestResult {
   };
 }
 
+/** Built-in insert command id (`editor.insert.<slug>`), reserved for `app.penmoss.*` plugins (A1960). */
+const INSERT_COMMAND = /^editor\.insert\.[a-z][a-zA-Z0-9-]{0,39}$/;
+
+function checkInsertCommand(
+  check: Checker,
+  spec: Record<string, unknown>,
+  at: string,
+  pluginId: string | undefined,
+): string | undefined {
+  if (spec['command'] === undefined) return undefined;
+  const command = check.string(spec, 'command', at, {
+    max: 60,
+    pattern: INSERT_COMMAND,
+    patternText: 'must be a built-in insert command id, such as editor.insert.mermaid',
+  });
+  if (command && pluginId && !pluginId.startsWith(FEATURE_PLUGIN_PREFIX)) {
+    check.fail(
+      `${at}.command`,
+      'is for Penmoss’s own plugins: third-party inserts use their own command id',
+    );
+  }
+  return command;
+}
+
 /** A key as the app's shortcuts write it: modifiers, then one key (`Mod-Shift-ArrowUp`). */
 const KEY =
   /^(?:(?:Mod|Ctrl|Alt|Shift|Meta)-){1,4}(?:[a-z0-9.,;/\\[\]'`=-]|Arrow(?:Up|Down|Left|Right)|Enter|Backspace|Delete|Home|End|PageUp|PageDown|F(?:[1-9]|1[0-2]))$/;
@@ -1159,6 +1197,7 @@ const KEY =
 function parseApi2(
   check: Checker,
   root: Record<string, unknown>,
+  pluginId: string | undefined,
 ): {
   used: string[];
   service?: string;
@@ -1350,8 +1389,15 @@ function parseApi2(
       const at = `${field}.insert`;
       const each = check.object(record['insert'], at);
       const insertTitle = each ? check.title(each, 'title', at, 40) : undefined;
+      const command = each ? checkInsertCommand(check, each, at, pluginId) : undefined;
       const keywords = each ? check.strings(each['keywords'], `${at}.keywords`) : undefined;
-      if (insertTitle) insert = { title: insertTitle, ...(keywords ? { keywords } : {}) };
+      if (insertTitle) {
+        insert = {
+          title: insertTitle,
+          ...(command ? { command } : {}),
+          ...(keywords ? { keywords } : {}),
+        };
+      }
     }
     if (language && title) codeBlocks.push({ language, title, ...(insert ? { insert } : {}) });
   });

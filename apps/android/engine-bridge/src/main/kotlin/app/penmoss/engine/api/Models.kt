@@ -538,7 +538,11 @@ data class PluginSummary(
 data class PluginCodeBlockSummary(val language: String, val title: String, val insert: PluginCodeBlockInsert? = null)
 
 @Serializable
-data class PluginCodeBlockInsert(val title: String, val keywords: List<String> = emptyList())
+data class PluginCodeBlockInsert(
+    val title: String,
+    val command: String? = null,
+    val keywords: List<String> = emptyList(),
+)
 
 /** A note fact a plugin works out (PEN-389): its id and its name. */
 @Serializable

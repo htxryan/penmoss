@@ -52,7 +52,7 @@ import { PenmossTable, PenmossTableRow, TableShortcuts } from './extensions/tabl
 import { memoryTableWidths, type TableWidths } from './extensions/table-widths';
 import { imageExtension, type ImageServices } from './extensions/image';
 import type { LightboxHooks } from './lightbox';
-import { DrawingExtension, type DrawingServices } from './extensions/drawing';
+import { PluginBlockExtension, type PluginBlockServices } from './extensions/plugin-block';
 import { LinkShortcut } from './extensions/link-shortcut';
 import { SlashMenuExtension } from './extensions/slash-menu';
 import { SelectionToolbarExtension } from './extensions/bubble-toolbar';
@@ -233,10 +233,10 @@ export interface NoteExtensionsOptions {
   /** Comment threads (T48): highlights, and the toolbar's Comment button. Off by default. */
   readonly comments?: boolean;
   /**
-   * The drawing editor (PEN-28): the slash menu's Drawing, and drawings that open on a click.
-   * Without it, drawings show as pictures.
+   * Plugin blocks (PEN-28, PEN-296 T10): the slash menu's plugin blocks, and blocks that open on a
+   * click. Without it, plugin blocks show as pictures.
    */
-  readonly drawings?: DrawingServices;
+  readonly pluginBlocks?: PluginBlockServices;
   /**
    * A right-click in the note with nothing selected (or the context-menu key, Shift+F10) opens
    * the slash menu's blocks there, with no `/` typed. The Mac app and the web; off on Android,
@@ -389,8 +389,8 @@ export function noteExtensions(options: NoteExtensionsOptions = {}): AnyExtensio
     CodeHighlight,
     // Ahead of images: a paste or drop with any non-image file is handled here, all of it.
     alignNode(attachmentExtension(options.files), 'attachment'),
-    imageExtension(options.images, options.drawings, options.lightbox),
-    DrawingExtension.configure({ services: options.drawings }),
+    imageExtension(options.images, options.pluginBlocks, options.lightbox),
+    PluginBlockExtension.configure({ services: options.pluginBlocks }),
     alignNode(Callout.configure({ foldState }), 'callout'),
     Folding.configure({ foldState }),
     // PEN-360: Find and Replace's matches.

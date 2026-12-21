@@ -1399,20 +1399,6 @@
       "keys": []
     },
     {
-      "id": "editor.insert.mermaid",
-      "title": "Insert: Diagram: Mermaid",
-      "area": "Insert",
-      "scope": "editor",
-      "keys": []
-    },
-    {
-      "id": "editor.insert.drawing",
-      "title": "Insert: Diagram: Excalidraw",
-      "area": "Insert",
-      "scope": "editor",
-      "keys": []
-    },
-    {
       "id": "editor.insert.base",
       "title": "Insert: Base",
       "area": "Insert",

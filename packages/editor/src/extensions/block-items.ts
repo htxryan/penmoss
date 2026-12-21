@@ -11,7 +11,12 @@ import { CALLOUT_TYPES } from './callout';
 import { codeBlockInListItem, inListItemLine } from './code-block';
 import { LIST_TYPES } from './editor-utils';
 import { IMAGE_TYPES, insertImageFiles, type ImageServices } from './image';
-import { blockTypesOf, drawingServicesOf, insertDrawing, type BlockType } from './drawing';
+import {
+  blockTypesOf,
+  insertPluginBlock,
+  pluginBlockServicesOf,
+  type PluginBlock,
+} from './plugin-block';
 import { canHaveSymbols, lineSymbolsOf, openSymbolPicker } from './line-symbols';
 import { editFormulaAt } from './math';
 import { insertFootnote } from './footnotes';
@@ -340,15 +345,6 @@ export const BLOCK_ITEMS: readonly BlockItem[] = [
     },
   },
   {
-    id: 'mermaid',
-    label: 'Diagram: Mermaid',
-    keywords: ['flowchart', 'chart', 'graph', 'sequence'],
-    icon: '⧉',
-    hint: '```mermaid',
-    codeBlock: 'mermaid',
-    insert: (context) => codeBlock(context, 'mermaid'),
-  },
-  {
     id: 'base',
     label: 'Base',
     keywords: ['bases', 'query', 'database', 'view', 'table', 'backlinks'],
@@ -566,7 +562,7 @@ export function canTurnInto(editor: Editor): boolean {
  * A plugin block's item (PEN-296 T10): a new block, in its plugin's editor at once; it goes in
  * the note on Done. Excalidraw's is "Diagram: Excalidraw", beside Mermaid's (A1444).
  */
-export function blockItem(type: BlockType): BlockItem {
+export function blockItem(type: PluginBlock): BlockItem {
   return {
     id: type.item,
     label: type.insert.title,
@@ -574,9 +570,9 @@ export function blockItem(type: BlockType): BlockItem {
     icon: '✎',
     insert: (context) => {
       const { editor } = context;
-      if (!drawingServicesOf(editor)) return false;
+      if (!pluginBlockServicesOf(editor)) return false;
       const ok = start(context).run();
-      if (ok) void insertDrawing(editor, type, editor.state.selection.from);
+      if (ok) void insertPluginBlock(editor, type, editor.state.selection.from);
       return ok;
     },
   };
@@ -601,13 +597,19 @@ function templateItem(pick: () => void): BlockItem {
   };
 }
 
+const INSERT_COMMAND_PREFIX = 'editor.insert.';
+
 /**
- * A plugin's code block's item (PEN-389): inserts a block of its language. Mermaid's is
- * BLOCK_ITEMS' own "Diagram: Mermaid", so its commands and analytics stay as they were.
+ * A plugin's code block's item (PEN-389, PEN-410): inserts a block of its language. Built-in
+ * plugins with `insert.command` (`editor.insert.<slug>`) keep `<slug>` as their item id (e.g.
+ * `mermaid`), so slash-menu and Android item ids stay unchanged.
  */
 function codeBlockItem(block: EditorCodeBlock & { readonly insert: { readonly title: string } }) {
+  const slug = block.insert.command?.startsWith(INSERT_COMMAND_PREFIX)
+    ? block.insert.command.slice(INSERT_COMMAND_PREFIX.length)
+    : null;
   return {
-    id: `code-${block.language}`,
+    id: slug ?? `code-${block.language}`,
     label: block.insert.title,
     keywords: block.insert.keywords ?? [],
     icon: '⧉',
@@ -625,9 +627,11 @@ function drawnBlocks(editor: Editor): readonly EditorCodeBlock[] {
   return codeOptions?.plugins?.codeBlocks?.() ?? [];
 }
 
-/** Whether a plugin on here draws code blocks of `language` (PEN-389). */
-export function drawsCodeBlock(editor: Editor, language: string): boolean {
-  return drawnLanguages(editor).has(language);
+/** Inserts a fenced code block of `language` at the caret while a plugin on here draws it. */
+export function insertCodeBlockByLanguage(editor: Editor, language: string): boolean {
+  if (!drawnLanguages(editor).has(language)) return false;
+  const { from } = editor.state.selection;
+  return codeBlock({ editor, range: { from, to: from } }, language);
 }
 
 /** The languages the plugins on here draw. */
@@ -648,21 +652,18 @@ function activeLanguage(editor: Editor): string | null {
   return null;
 }
 
-/** Every item, with the plugin blocks on here after the Mermaid diagram, and Template… last. */
+/** Every item, with the plugins' code blocks and blocks after Toggle, and Template… last. */
 function itemsWithBlocks(editor: Editor): readonly BlockItem[] {
-  const own = new Set(BLOCK_ITEMS.flatMap((item) => (item.codeBlock ? [item.codeBlock] : [])));
   const blocks = [
     ...drawnBlocks(editor).flatMap((block) =>
-      block.insert && !own.has(block.language)
-        ? [codeBlockItem({ ...block, insert: block.insert })]
-        : [],
+      block.insert ? [codeBlockItem({ ...block, insert: block.insert })] : [],
     ),
     ...blockTypesOf(editor).map(blockItem),
   ];
   const pick = templatePickerOf(editor);
   const tail = pick ? [templateItem(pick)] : [];
   if (blocks.length === 0) return tail.length > 0 ? [...BLOCK_ITEMS, ...tail] : BLOCK_ITEMS;
-  const at = BLOCK_ITEMS.findIndex((item) => item.id === 'mermaid') + 1;
+  const at = BLOCK_ITEMS.findIndex((item) => item.id === 'toggle') + 1;
   return [...BLOCK_ITEMS.slice(0, at), ...blocks, ...BLOCK_ITEMS.slice(at), ...tail];
 }
 

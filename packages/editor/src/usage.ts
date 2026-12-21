@@ -50,7 +50,7 @@ import type { Fragment, Node as PMNode, ResolvedPos } from '@tiptap/pm/model';
 import type { EditorState, Transaction } from '@tiptap/pm/state';
 import { AddMarkStep, RemoveMarkStep, ReplaceStep } from '@tiptap/pm/transform';
 import { isRemoteTransaction } from './collab/binding';
-import { isBlockPicture } from './extensions/drawing';
+import { isBlockPicture } from './extensions/plugin-block';
 
 const LISTS: Readonly<Record<string, 'b' | 'n' | 't'>> = {
   bulletList: 'b',

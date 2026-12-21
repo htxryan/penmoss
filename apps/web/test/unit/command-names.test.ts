@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { writeContract } from '@penmoss/test-kit/contracts';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { SHIPPED } from '@penmoss/plugins';
 import { COMMANDS } from '../../src/commands/definitions';
 
 const GENERATED = fileURLToPath(
@@ -21,8 +22,18 @@ const EXTRA_COMMAND_NAMES: readonly string[] = [
   'app.timeMachine',
 ];
 
+/** Built-in plugin insert commands declared in shipped manifests (A1960 / PEN-410). */
+const SHIPPED_INSERT_COMMANDS: readonly string[] = SHIPPED.flatMap((manifest) => [
+  ...manifest.codeBlocks.flatMap((block) => (block.insert?.command ? [block.insert.command] : [])),
+  ...manifest.blocks.flatMap((block) => (block.insert.command ? [block.insert.command] : [])),
+]);
+
 function generated(): string {
-  const names = new Set([...COMMANDS.map((command) => command.id), ...EXTRA_COMMAND_NAMES]);
+  const names = new Set([
+    ...COMMANDS.map((command) => command.id),
+    ...SHIPPED_INSERT_COMMANDS,
+    ...EXTRA_COMMAND_NAMES,
+  ]);
   return [
     '// Written by apps/web/test/unit/command-names.test.ts from the command registry. After',
     '// adding a command: PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/web exec vitest run test/unit/command-names.test.ts',

@@ -11,7 +11,7 @@ import type {
   Permission,
   SettingManifest,
 } from './manifest';
-import { blockTypes, DRAWING_ITEM } from './blocks';
+import { blockTypes } from './blocks';
 import { originVersion, type PluginOrigin } from './origin';
 import type { PluginRegistry, RegisteredPlugin } from './registry';
 import { appWide, notOnAndroid } from '@penmoss/core/plugin-features';
@@ -350,7 +350,7 @@ export function describeRegistry(registry: PluginRegistry): RegistrySummary {
       settings: plugin.manifest.settings,
       icons: plugin.manifest.decorations?.icons.on ?? [],
       inserts: blockTypes(registry)
-        .filter((type) => type.plugin.id === plugin.id && type.item !== DRAWING_ITEM)
+        .filter((type) => type.plugin.id === plugin.id && !type.block.insert.command)
         .map((type) => ({ title: `Insert: ${type.insert.title}`, item: type.item })),
       layouts: plugin.manifest.baseViews,
       codeBlocks: plugin.manifest.codeBlocks,

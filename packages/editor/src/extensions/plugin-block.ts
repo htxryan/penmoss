@@ -12,9 +12,9 @@
  * are content-addressed attachments; an edit writes a new pair and points the picture at it.
  *
  * The editor shows such a picture as a block when a plugin that is on here declares its pair of
- * extensions (`BlockType`): the picture as wide as a picture. A click selects it, as it does a
+ * extensions (`PluginBlock`): the picture as wide as a picture. A click selects it, as it does a
  * picture; Edit and Delete buttons in its top-right corner (on hover, or while it is selected)
- * open it in the plugin's editor, through `DrawingServices`, or remove it, as Enter and Backspace
+ * open it in the plugin's editor, through `PluginBlockServices`, or remove it, as Enter and Backspace
  * do on the selected block. Without the services, in a read-only note, or with its plugin off,
  * a block is a picture you can look at, with no buttons.
  */
@@ -28,7 +28,7 @@ import type { ImageServices } from './image';
 import { lineIcon, type EditorIconName } from '../icons';
 
 /** A kind of block a plugin adds (its manifest's `blocks`), as the editor needs it. */
-export interface BlockType {
+export interface PluginBlock {
   /** `<plugin id>/<block id>`. */
   readonly id: string;
   /** Its name, and a new block's alt text: `Excalidraw Diagram`. */
@@ -38,16 +38,20 @@ export interface BlockType {
   /** The picture's: `svg`, `png` or `webp`. */
   readonly picture: string;
   /** Its entry in the slash menu, the block menu and the palette. */
-  readonly insert: { readonly title: string; readonly keywords: readonly string[] };
+  readonly insert: {
+    readonly title: string;
+    readonly command?: string;
+    readonly keywords: readonly string[];
+  };
   /**
-   * Its slash-menu item's id, and its palette command's (`editor.insert.<item>`): `drawing` for
-   * Excalidraw, whose names analytics has always had (A1444).
+   * Its slash-menu item's id: derived from `insert.command` (`editor.insert.<slug>` -> `<slug>`)
+   * when declared by a built-in plugin (such as `drawing` for Excalidraw), else `plugin-...`.
    */
   readonly item: string;
 }
 
 /** The pair of files one version of a block is: its picture and its source. */
-export interface DrawingFiles {
+export interface PluginBlockFiles {
   /** `attachments/<sha256>.svg`, what the note shows. */
   readonly picture: string;
   /** `attachments/<sha256>.excalidraw`, what the editor opens. */
@@ -57,20 +61,20 @@ export interface DrawingFiles {
 }
 
 /** The plugin blocks on here and their editors, from the app; without them, blocks are pictures. */
-export interface DrawingServices {
+export interface PluginBlockServices {
   /** The block types whose plugins are on here, read each time a block is shown or offered. */
-  types(): readonly BlockType[];
+  types(): readonly PluginBlock[];
   /**
    * Opens `type`'s editor on the source at `source` (an attachment path), or on nothing for a
    * new block. Resolves with the files Done stored, or null when it was cancelled (or a new
    * block was left empty).
    */
-  edit(type: BlockType, source: string | null): Promise<DrawingFiles | null>;
+  edit(type: PluginBlock, source: string | null): Promise<PluginBlockFiles | null>;
   /**
    * Draws a block an agent made or changed (PEN-296 T5), whose picture is the placeholder, with
    * its plugin's editor in a frame no one sees: the new picture's path, or null when it couldn't.
    */
-  render?(type: BlockType, source: string): Promise<string | null>;
+  render?(type: PluginBlock, source: string): Promise<string | null>;
 }
 
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
@@ -106,10 +110,10 @@ export function isBlockPicture(node: PMNode): boolean {
 }
 
 /** The block `node` is, of one of `types`, with its files; else null. */
-export function drawingOf(
+export function pluginBlockOf(
   node: PMNode,
-  types: readonly BlockType[],
-): { readonly type: BlockType; readonly files: DrawingFiles } | null {
+  types: readonly PluginBlock[],
+): { readonly type: PluginBlock; readonly files: PluginBlockFiles } | null {
   if (node.type.name !== 'image') return null;
   const pictureExt = attachmentExt(node.attrs['src']);
   const link = sourceLink(node.marks);
@@ -128,10 +132,10 @@ export function drawingOf(
 }
 
 /** A block's picture, linked to its source: what goes in the note. */
-export function drawingNode(
+export function pluginBlockNode(
   schema: Schema,
-  type: BlockType,
-  files: DrawingFiles,
+  type: PluginBlock,
+  files: PluginBlockFiles,
   attrs: Record<string, unknown> = {},
 ) {
   const link = schema.marks['link']!.create({ href: files.source, title: null });
@@ -146,17 +150,17 @@ export function drawingNode(
  * Two transactions: the picture, then the link. The Yjs binding (`@y/prosemirror`) writes a
  * change of both an inline node's attributes and its link in one transaction to its own document
  * but leaves the editor's with the old link, which would open the old source (PEN-28,
- * drawing.test.ts). The note is a block at every step, and Undo takes both back together (the
+ * plugin-block.test.ts). The note is a block at every step, and Undo takes both back together (the
  * undo manager merges changes this close).
  */
-export function replaceDrawing(
+export function replacePluginBlock(
   view: EditorView,
   pos: number,
-  files: DrawingFiles,
-  types: readonly BlockType[],
+  files: PluginBlockFiles,
+  types: readonly PluginBlock[],
 ): boolean {
   const node = view.state.doc.nodeAt(pos);
-  if (!node || !drawingOf(node, types)) return false;
+  if (!node || !pluginBlockOf(node, types)) return false;
   const link = view.state.schema.marks['link']!;
   view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, src: files.picture }));
   const tr = view.state.tr
@@ -171,14 +175,14 @@ export function replaceDrawing(
  * Puts a new block at `at`: in the paragraph there when it is empty, else in a paragraph of its
  * own after the textblock holding `at` (a block is never beside text). Selects it.
  */
-export function placeDrawing(
+export function placePluginBlock(
   tr: Transaction,
   at: number,
-  type: BlockType,
-  files: DrawingFiles,
+  type: PluginBlock,
+  files: PluginBlockFiles,
 ): void {
   const { schema } = tr.doc.type;
-  const node = drawingNode(schema, type, files);
+  const node = pluginBlockNode(schema, type, files);
   const $at = tr.doc.resolve(Math.min(Math.max(at, 0), tr.doc.content.size));
   const block = $at.parent;
   let pos: number;
@@ -197,15 +201,15 @@ export function placeDrawing(
   tr.scrollIntoView();
 }
 
-/** The block services an editor was made with (the Drawing extension's), if any. */
-export function drawingServicesOf(editor: Editor): DrawingServices | undefined {
-  const storage = editor.storage as unknown as { drawing?: DrawingStorage };
-  return storage.drawing?.services;
+/** The block services an editor was made with (the PluginBlock extension's), if any. */
+export function pluginBlockServicesOf(editor: Editor): PluginBlockServices | undefined {
+  const storage = editor.storage as unknown as { pluginBlock?: PluginBlockStorage };
+  return storage.pluginBlock?.services;
 }
 
 /** The block types on here, for an editor's menus: none without services. */
-export function blockTypesOf(editor: Editor): readonly BlockType[] {
-  return drawingServicesOf(editor)?.types() ?? [];
+export function blockTypesOf(editor: Editor): readonly PluginBlock[] {
+  return pluginBlockServicesOf(editor)?.types() ?? [];
 }
 
 /** One block editor at a time per editor: a second open while one is up does nothing. */
@@ -215,8 +219,12 @@ const editing = new WeakSet<EditorView>();
  * Opens a new block of `type` for the place `at` and, on Done, puts it there. The place is mapped
  * through every edit made while the block's editor is open (another device's, an agent's).
  */
-export async function insertDrawing(editor: Editor, type: BlockType, at: number): Promise<boolean> {
-  const services = drawingServicesOf(editor);
+export async function insertPluginBlock(
+  editor: Editor,
+  type: PluginBlock,
+  at: number,
+): Promise<boolean> {
+  const services = pluginBlockServicesOf(editor);
   const { view } = editor;
   if (!services || editing.has(view)) return false;
   editing.add(view);
@@ -232,7 +240,7 @@ export async function insertDrawing(editor: Editor, type: BlockType, at: number)
     view.focus();
     if (!files) return false;
     const tr = editor.state.tr;
-    placeDrawing(tr, point, type, files);
+    placePluginBlock(tr, point, type, files);
     view.dispatch(tr);
     return true;
   } finally {
@@ -245,15 +253,15 @@ export async function insertDrawing(editor: Editor, type: BlockType, at: number)
  * Opens the block at `getPos()` in its editor and, on Done, points it at the new files.
  * `getPos` is read again once the editor closes, so the block is found where it moved to.
  */
-async function editDrawing(
+async function editPluginBlock(
   view: EditorView,
-  services: DrawingServices,
+  services: PluginBlockServices,
   getPos: () => number | undefined,
 ): Promise<boolean> {
   const pos = getPos();
   const node = pos === undefined ? null : view.state.doc.nodeAt(pos);
   const types = services.types();
-  const found = node ? drawingOf(node, types) : null;
+  const found = node ? pluginBlockOf(node, types) : null;
   if (!found || !view.editable || editing.has(view)) return false;
   editing.add(view);
   try {
@@ -265,17 +273,17 @@ async function editDrawing(
     const current = now === undefined ? null : view.state.doc.nodeAt(now);
     // Still the block that was opened (not one another device changed meanwhile).
     if (now === undefined || !current) return false;
-    if (drawingOf(current, types)?.files.source !== found.files.source) return false;
-    return replaceDrawing(view, now, saved, types);
+    if (pluginBlockOf(current, types)?.files.source !== found.files.source) return false;
+    return replacePluginBlock(view, now, saved, types);
   } finally {
     editing.delete(view);
   }
 }
 
-/** Each drawing's view by its element, so Enter on a selected drawing opens that view's. */
-const views = new WeakMap<globalThis.Node, DrawingView>();
+/** Each block's view by its element, so Enter on a selected block opens that view's. */
+const views = new WeakMap<globalThis.Node, PluginBlockView>();
 
-/** One of a drawing's corner buttons: a line icon, named by its label (and its tooltip). */
+/** One of a block's corner buttons: a line icon, named by its label (and its tooltip). */
 function toolButton(
   doc: Document,
   label: string,
@@ -288,7 +296,7 @@ function toolButton(
   button.title = label;
   button.setAttribute('aria-label', label);
   button.dataset['testid'] = `drawing-${kind}`;
-  // The note keeps focus and its selection: Enter, Backspace and ⌘Z still act on the drawing.
+  // The note keeps focus and its selection: Enter, Backspace and ⌘Z still act on the block.
   button.tabIndex = -1;
   button.addEventListener('mousedown', (event) => event.preventDefault());
   button.append(lineIcon(doc, icon, 14));
@@ -296,16 +304,16 @@ function toolButton(
 }
 
 /**
- * Shows one drawing: its SVG as a picture (or its alt text while it loads or when it cannot be
- * had). A click selects it. Where the note is editable and the app has a drawing editor, Edit
+ * Shows one plugin block: its picture (or its alt text while it loads or when it cannot be
+ * had). A click selects it. Where the note is editable and the app has block services, Edit
  * and Delete buttons show in its top-right corner on hover and while it is selected; Enter on the
- * selected drawing edits it too, and Backspace or Delete removes it, as they do a picture.
+ * selected block edits it too, and Backspace or Delete removes it, as they do a picture.
  */
-export class DrawingView implements NodeView {
+export class PluginBlockView implements NodeView {
   readonly dom: HTMLSpanElement;
   private readonly img: HTMLImageElement;
   private readonly fallback: HTMLSpanElement;
-  /** Edit and Delete, only where the app has a drawing editor. */
+  /** Edit and Delete, only where the app has block services. */
   private readonly tools: HTMLSpanElement | null = null;
   private loading: AbortController | null = null;
   /** The source whose URL this view holds (given back on change and on destroy). */
@@ -316,11 +324,11 @@ export class DrawingView implements NodeView {
     private readonly view: EditorView,
     private readonly getPos: () => number | undefined,
     private readonly images: ImageServices | undefined,
-    private readonly drawings: DrawingServices,
-    private readonly type: BlockType,
+    private readonly blocks: PluginBlockServices,
+    private readonly type: PluginBlock,
   ) {
     const doc = view.dom.ownerDocument;
-    // `pm-image` too: a drawing sits on its own line exactly as a picture does (A506).
+    // `pm-image` too: a plugin block sits on its own line exactly as a picture does (A506).
     this.dom = doc.createElement('span');
     this.dom.className = 'pm-image pm-drawing';
     this.dom.contentEditable = 'false';
@@ -332,7 +340,7 @@ export class DrawingView implements NodeView {
     const frame = doc.createElement('span');
     frame.className = 'pm-image-frame';
     frame.append(this.img, this.fallback);
-    if (drawings) {
+    if (blocks) {
       // Laid over the picture in the frame's one grid cell, not positioned (A1283).
       const tools = doc.createElement('span');
       tools.className = 'pm-drawing-tools';
@@ -349,7 +357,7 @@ export class DrawingView implements NodeView {
     this.dom.append(frame);
     views.set(this.dom, this);
     this.dom.addEventListener('click', (event) => {
-      // The link around the picture is the scene's file, never followed from the note.
+      // The link around the picture is the source file, never followed from the note.
       event.preventDefault();
       if (event.button !== 0 || this.tools?.contains(event.target as globalThis.Node | null)) {
         return;
@@ -359,19 +367,19 @@ export class DrawingView implements NodeView {
     this.render(true);
   }
 
-  /** Whether the drawing can be edited or deleted here. */
+  /** Whether the block can be edited or deleted here. */
   private get editable(): boolean {
     return this.view.editable;
   }
 
-  /** Opens this drawing in the drawing editor (its Edit button, or Enter while it is selected). */
+  /** Opens this block in its plugin's editor (its Edit button, or Enter while it is selected). */
   open(): boolean {
     if (!this.editable) return false;
-    void editDrawing(this.view, this.drawings, this.getPos);
+    void editPluginBlock(this.view, this.blocks, this.getPos);
     return true;
   }
 
-  /** Selects the drawing, as a click selects a picture. */
+  /** Selects the block, as a click selects a picture. */
   private select(): void {
     const pos = this.getPos();
     if (pos === undefined) return;
@@ -381,14 +389,14 @@ export class DrawingView implements NodeView {
   }
 
   /**
-   * Takes the drawing out of the note (its Delete button), leaving the caret where it was, as
-   * Backspace on the selected drawing does; ⌘Z brings it back. Its files stay in the notebook's
+   * Takes the block out of the note (its Delete button), leaving the caret where it was, as
+   * Backspace on the selected block does; ⌘Z brings it back. Its files stay in the notebook's
    * attachments, as a removed picture's do.
    */
   remove(): boolean {
     const pos = this.getPos();
     const node = pos === undefined ? null : this.view.state.doc.nodeAt(pos);
-    if (!this.editable || pos === undefined || !node || !drawingOf(node, this.drawings.types()))
+    if (!this.editable || pos === undefined || !node || !pluginBlockOf(node, this.blocks.types()))
       return false;
     const tr = this.view.state.tr.delete(pos, pos + node.nodeSize);
     tr.setSelection(TextSelection.near(tr.doc.resolve(tr.mapping.map(pos))));
@@ -398,7 +406,10 @@ export class DrawingView implements NodeView {
   }
 
   update(node: PMNode): boolean {
-    if (node.type !== this.node.type || drawingOf(node, this.drawings.types())?.type !== this.type)
+    if (
+      node.type !== this.node.type ||
+      pluginBlockOf(node, this.blocks.types())?.type !== this.type
+    )
       return false;
     const reload = node.attrs['src'] !== this.node.attrs['src'];
     this.node = node;
@@ -408,7 +419,7 @@ export class DrawingView implements NodeView {
 
   selectNode(): void {
     this.dom.classList.add('ProseMirror-selectednode');
-    // The note may have turned read-only since the drawing was drawn.
+    // The note may have turned read-only since the block was drawn.
     if (this.tools) this.tools.hidden = !this.editable;
   }
 
@@ -422,8 +433,8 @@ export class DrawingView implements NodeView {
   }
 
   /**
-   * Clicks are the drawing's (they select it), not the editor's or the link's, which would open
-   * the scene's file; so are the buttons' events.
+   * Clicks are the block's (they select it), not the editor's or the link's, which would open
+   * the source file; so are the buttons' events.
    */
   stopEvent(event: Event): boolean {
     if (this.tools?.contains(event.target as globalThis.Node | null)) return true;
@@ -488,20 +499,20 @@ export class DrawingView implements NodeView {
   }
 }
 
-export interface DrawingOptions {
-  services: DrawingServices | undefined;
+export interface PluginBlockOptions {
+  services: PluginBlockServices | undefined;
 }
 
-export interface DrawingStorage {
-  services: DrawingServices | undefined;
+export interface PluginBlockStorage {
+  services: PluginBlockServices | undefined;
 }
 
 /**
- * Holds the drawing services for the slash menu and palette, and opens a selected drawing with
+ * Holds the plugin block services for the slash menu and palette, and opens a selected block with
  * Enter, ahead of the lists' and paragraphs' Enter.
  */
-export const DrawingExtension = Extension.create<DrawingOptions, DrawingStorage>({
-  name: 'drawing',
+export const PluginBlockExtension = Extension.create<PluginBlockOptions, PluginBlockStorage>({
+  name: 'pluginBlock',
   priority: 1000,
 
   addOptions() {
@@ -514,7 +525,7 @@ export const DrawingExtension = Extension.create<DrawingOptions, DrawingStorage>
 
   addProseMirrorPlugins() {
     const services = this.options.services;
-    // A note turning read-only (or editable again) re-renders no node view, so the drawings
+    // A note turning read-only (or editable again) re-renders no node view, so the blocks
     // shown are told: a selected one keeps no Edit or Delete, and no "press Enter to edit".
     return [
       ...(services?.render ? [redrawPlugin(services)] : []),
@@ -539,12 +550,12 @@ export const DrawingExtension = Extension.create<DrawingOptions, DrawingStorage>
         const services = this.options.services;
         const { selection } = editor.state;
         if (!services || !editor.isEditable || !(selection instanceof NodeSelection)) return false;
-        if (!drawingOf(selection.node, services.types())) return false;
+        if (!pluginBlockOf(selection.node, services.types())) return false;
         const dom = editor.view.nodeDOM(selection.from);
         const view = dom ? views.get(dom) : undefined;
         if (view) return view.open();
         const from = selection.from;
-        void editDrawing(editor.view, services, () => from);
+        void editPluginBlock(editor.view, services, () => from);
         return true;
       },
     };
@@ -557,7 +568,7 @@ export const DrawingExtension = Extension.create<DrawingOptions, DrawingStorage>
  * hidden frame and the picture replaces the placeholder (not an edit Undo takes back); a source
  * that couldn't be drawn isn't tried again in this editor.
  */
-function redrawPlugin(services: DrawingServices): Plugin {
+function redrawPlugin(services: PluginBlockServices): Plugin {
   const tried = new Set<string>();
   return new Plugin({
     view(view) {
@@ -570,7 +581,7 @@ function redrawPlugin(services: DrawingServices): Plugin {
         view.state.doc.descendants((node) => {
           if (node.type.name !== 'image' || !isBlockPlaceholder(String(node.attrs['src'] ?? '')))
             return;
-          const found = drawingOf(node, types);
+          const found = pluginBlockOf(node, types);
           if (!found || tried.has(found.files.source)) return;
           const source = found.files.source;
           tried.add(source);
@@ -578,7 +589,7 @@ function redrawPlugin(services: DrawingServices): Plugin {
             if (!picture || destroyed) return;
             const tr = view.state.tr;
             view.state.doc.descendants((each, pos) => {
-              const block = drawingOf(each, types);
+              const block = pluginBlockOf(each, types);
               if (block?.files.source === source && isBlockPlaceholder(block.files.picture)) {
                 tr.setNodeMarkup(pos, undefined, { ...each.attrs, src: picture });
               }
