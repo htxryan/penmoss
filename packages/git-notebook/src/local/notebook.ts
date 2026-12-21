@@ -103,7 +103,7 @@ export class LocalNotebook {
     this.searcher = new LocalSearch(this.notes);
     this.tagger = new LocalTags(this.notes, this.writes);
     this.properties = new LocalPropertyChanges(this.notes);
-    this.folderer = new LocalFolders(this.notes);
+    this.folderer = new LocalFolders(this.notes, clock);
     this.versioner = new LocalVersions(this.notes, clock, commitNow, served);
     this.comments = new LocalComments(this.notes, clock);
     this.files = new LocalAttachments(this.notes, ops, this.writes);
@@ -220,19 +220,24 @@ export class LocalNotebook {
   move(id: string, folderId: string | null) {
     return this.writes.move(id, folderId);
   }
-
+  moveNote(id: string, options: Parameters<LocalNoteWrites['moveNote']>[1]) {
+    return this.writes.moveNote(id, options);
+  }
   trash(id: string) {
     return this.writes.trash(id);
   }
-
-  restore(id: string) {
-    return this.writes.restore(id);
+  restore(id: string, folderId?: string | null) {
+    return this.writes.restore(id, folderId);
   }
-
+  listTrash() {
+    return this.writes.listTrash();
+  }
+  purge(id: string) {
+    return this.writes.purge(id);
+  }
   daily(input: Parameters<LocalNoteWrites['daily']>[0]) {
     return this.writes.daily(input);
   }
-
   mergeNotes(fromId: string, intoId: string, place: MergePlace = 'end') {
     return this.writes.mergeNotes(fromId, intoId, place);
   }
@@ -273,13 +278,17 @@ export class LocalNotebook {
   attachmentAt(path: string): Promise<Uint8Array | null> {
     return this.files.attachmentAt(path);
   }
-
   readAttachment(id: string, path: string) {
     return this.files.readAttachment(id, path);
   }
-
   attach(input: Parameters<LocalAttachments['attach']>[0]) {
     return this.files.attach(input);
+  }
+  keepAttachment(sha256: string, bytes: Uint8Array, ext: string) {
+    return this.files.keepAttachment(sha256, bytes, ext);
+  }
+  attachmentBySha(sha256: string): Promise<Uint8Array | null> {
+    return this.files.attachmentBySha(sha256);
   }
 
   duplicateNote(id: string) {
@@ -375,35 +384,33 @@ export class LocalNotebook {
   undoTagChange(undo: string) {
     return this.tagger.undoTagChange(undo);
   }
-
+  setTagDescription(tag: string, description: string) {
+    return this.tagger.setTagDescription(tag, description);
+  }
   propertyNames() {
     return this.propSchema.propertyNames();
   }
-
   propertySchema() {
     return this.propSchema.propertySchema();
   }
-
   setPropertySchema(input: Parameters<LocalPropertySchema['setPropertySchema']>[0]) {
     return this.propSchema.setPropertySchema(input);
   }
-
+  addPropertyOptions(name: string, values: readonly string[]) {
+    return this.propSchema.addPropertyOptions(name, values);
+  }
   listProperties() {
     return this.propSchema.listProperties();
   }
-
   propertyNotes(input: { readonly name: unknown }) {
     return this.propSchema.propertyNotes(input);
   }
-
   renameProperty(input: { readonly from: unknown; readonly to: unknown }): PropertyRenamed {
     return this.properties.renameProperty(input);
   }
-
   deleteProperty(input: { readonly name: unknown }) {
     return this.properties.deleteProperty(input);
   }
-
   undoPropertyChange(undo: string) {
     return this.properties.undoPropertyChange(undo);
   }
@@ -619,13 +626,23 @@ export class LocalNotebook {
   deleteFolder(id: string, trashNotes: readonly string[] = []) {
     return this.folderer.deleteFolder(id, trashNotes);
   }
-
+  folderTrash() {
+    return this.folderer.folderTrash();
+  }
+  restoreFolder(id: string) {
+    return this.folderer.restoreFolder(id);
+  }
   settings(): { settings: Record<string, unknown> } {
     return this.settingsOf.settings();
   }
-
   changeSettings(body: Parameters<LocalSettings['change']>[0]) {
     return this.settingsOf.change(body);
+  }
+  aiSetting(folderId: string | null = null) {
+    return this.settingsOf.aiSetting(folderId);
+  }
+  setAiSetting(value: unknown, folderId: string | null = null) {
+    return this.settingsOf.setAiSetting(value, folderId);
   }
 
   // --- history & agent activity ---
@@ -667,15 +684,15 @@ export class LocalNotebook {
   noteThreads(id: string, status?: StatusFilter) {
     return this.comments.noteThreads(id, status);
   }
-
+  orderedThreads(id: string) {
+    return this.comments.orderedThreads(id);
+  }
   allThreads(input: Parameters<LocalComments['allThreads']>[0]) {
     return this.comments.allThreads(input);
   }
-
   readCommentThread(id: string, threadId: string) {
     return this.comments.readCommentThread(id, threadId);
   }
-
   changeComments(id: string, change: CommentChange) {
     return this.comments.changeComments(id, change);
   }

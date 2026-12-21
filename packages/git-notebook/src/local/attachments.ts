@@ -20,6 +20,21 @@ import { LocalError, fail, type NoteCatalog } from './catalog';
 import type { LocalNoteWrites } from './note-writes';
 
 /** Attachments, for `LocalNotebook`. */
+const ATTACHMENT_EXTS = [
+  'png',
+  'jpg',
+  'jpeg',
+  'gif',
+  'webp',
+  'svg',
+  'pdf',
+  'bin',
+  'heic',
+  'avif',
+] as const;
+const SHA256_HEX = /^[0-9a-f]{64}$/;
+const EXT_RE = /^[a-z0-9]{1,10}$/;
+
 export class LocalAttachments {
   constructor(
     private readonly notes: NoteCatalog,
@@ -125,5 +140,61 @@ export class LocalAttachments {
       );
     }
     return { path: canonical, contentType: sniffFileType(bytes.subarray(0, 64)), bytes };
+  }
+
+  /** Stores attachment bytes verified against their expected SHA-256 hash (A828). */
+  async keepAttachment(
+    sha256: string,
+    bytes: Uint8Array,
+    ext: string,
+  ): Promise<{ sha256: string; path: string }> {
+    if (!SHA256_HEX.test(sha256)) {
+      throw new LocalError(400, 'invalid_request', 'Not an attachment');
+    }
+    const cleanExt = ext.toLowerCase();
+    if (!EXT_RE.test(cleanExt)) {
+      throw new LocalError(400, 'invalid_request', 'Not a file extension');
+    }
+    const kept = await this.ops.keepAttachment(bytes, cleanExt);
+    if (kept.sha256 !== sha256) {
+      throw new LocalError(400, 'hash_mismatch', 'The file does not have that SHA-256');
+    }
+    return { sha256, path: kept.path };
+  }
+
+  /**
+   * Finds an attachment by SHA-256 in the local store, else at the branch's head, caching
+   * verified bytes back into the local store so they survive offline and clone resets (A1625).
+   */
+  async attachmentBySha(sha256: string): Promise<Uint8Array | null> {
+    if (!SHA256_HEX.test(sha256)) {
+      throw new LocalError(400, 'invalid_request', 'Not an attachment');
+    }
+    const engine = this.ops.engine;
+    const storage = engine.storage;
+    for (const ext of ATTACHMENT_EXTS) {
+      const local = await storage.readAttachment(`${sha256}.${ext}`);
+      if (local) return local;
+    }
+    const lastHead = engine.replica.state.lastHead;
+    if (!lastHead) return null;
+    const root = engine.transport.root;
+    const folder = `${root}attachments/`;
+    let files: ReadonlyMap<string, string>;
+    try {
+      files = await engine.transport.list(lastHead);
+    } catch {
+      return null;
+    }
+    for (const path of files.keys()) {
+      const name = path.slice(folder.length);
+      if (!path.startsWith(folder) || !name.startsWith(`${sha256}.`)) continue;
+      const bytes = (await engine.transport.read(lastHead, [path])).get(path) ?? null;
+      if (bytes && (await sha256Hex(bytes as Uint8Array<ArrayBuffer>)) === sha256) {
+        await storage.writeAttachment(name, bytes).catch(() => undefined);
+      }
+      return bytes;
+    }
+    return null;
   }
 }

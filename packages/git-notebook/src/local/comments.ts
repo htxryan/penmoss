@@ -4,10 +4,12 @@
  * clone's writer (A775).
  */
 import {
+  orderThreads,
   readThread,
   readThreads,
   setThreadDelivery,
   type CommentAuthor,
+  type PlacedThread,
   type ThreadData,
 } from '@penmoss/model/comments';
 import {
@@ -64,6 +66,12 @@ export class LocalComments {
       status,
       threads: viewThreads(doc, status),
     };
+  }
+
+  /** Ordered placed threads for a note or base document (PEN-311 item 11). */
+  orderedThreads(id: string): PlacedThread[] {
+    const { doc } = this.notes.require(id);
+    return orderThreads(doc, readThreads(doc));
   }
 
   allThreads(input: {

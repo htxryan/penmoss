@@ -3,6 +3,11 @@
  * (A1504) and its AI Descriptions value: every key `isNotebookSetting` names, so a phone's badge
  * change is kept, not refused (PEN-311 item 4).
  */
+import {
+  AI_DESCRIPTION_NOTEBOOK_SETTING,
+  parseAiSetting,
+  type AiSetting,
+} from '@penmoss/core/ai-description';
 import { isRecord } from '@penmoss/core/guards';
 import { isTimeZone } from '@penmoss/core/periodic';
 import { ICON_SETTING_PREFIX, iconValueProblem } from '@penmoss/core/item-icons';
@@ -16,6 +21,12 @@ import {
   templateSetting,
 } from '@penmoss/core/settings';
 import { TEMPLATE_FOLDER_SETTING } from '@penmoss/core/templates';
+import {
+  mergedSettings,
+  readWorkspace,
+  setFolderAiDescription,
+  writeSetting,
+} from '@penmoss/model/workspace';
 import type { NotebookOps } from '../ops';
 import { LocalError } from './catalog';
 
@@ -160,5 +171,41 @@ export class LocalSettings {
     const writes = keys.filter((key) => (now[key] ?? null) !== (set[key] ?? null));
     for (const key of writes) this.ops.setSetting(key, set[key] === null ? undefined : set[key]);
     return { ...this.settings(), changed: writes.length > 0 };
+  }
+
+  /** AI Descriptions setting for the notebook (`folderId` absent/null) or a folder (PEN-161, A1656). */
+  aiSetting(folderId: string | null = null): { value: AiSetting } {
+    const workspace = this.ops.workspace;
+    if (folderId === null) {
+      return {
+        value: parseAiSetting(mergedSettings(workspace)[AI_DESCRIPTION_NOTEBOOK_SETTING]),
+      };
+    }
+    const folder = readWorkspace(workspace).folders.find((each) => each.id === folderId);
+    if (!folder) throw new LocalError(404, 'folder_not_found', 'No such folder');
+    return { value: parseAiSetting(folder.aiDescription) };
+  }
+
+  /** Updates the AI Descriptions setting for the notebook or a folder (PEN-161, A1656). */
+  setAiSetting(value: unknown, folderId: string | null = null): { value: AiSetting } {
+    if (value !== 'inherit' && value !== 'on' && value !== 'off') {
+      throw new LocalError(400, 'invalid_request', 'value must be inherit, on or off');
+    }
+    const workspace = this.ops.workspace;
+    if (folderId === null) {
+      writeSetting(
+        workspace,
+        AI_DESCRIPTION_NOTEBOOK_SETTING,
+        value === 'inherit' ? undefined : value,
+      );
+      return {
+        value: parseAiSetting(mergedSettings(workspace)[AI_DESCRIPTION_NOTEBOOK_SETTING]),
+      };
+    }
+    const folder = readWorkspace(workspace).folders.find((each) => each.id === folderId);
+    if (!folder) throw new LocalError(404, 'folder_not_found', 'No such folder');
+    setFolderAiDescription(workspace, folderId, value);
+    const updated = readWorkspace(workspace).folders.find((each) => each.id === folderId);
+    return { value: parseAiSetting(updated?.aiDescription) };
   }
 }
