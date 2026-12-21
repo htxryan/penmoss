@@ -1,0 +1,145 @@
+/* Code blocks: a header (language, Copy) above <pre><code>, in a frame like a table's (T36). */
+.note-body .pm-code-block {
+  border: 1px solid var(--pm-border);
+  border-radius: 0;
+  background: var(--pm-code-bg);
+}
+
+.pm-code-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 2rem;
+  padding: 0.15rem 0.3rem 0.15rem 0.4rem;
+  border-bottom: 1px solid var(--pm-border-soft);
+  font-family: var(--pm-font);
+  font-size: var(--pm-text-meta);
+  line-height: var(--pm-leading-snug);
+  user-select: none;
+}
+
+.pm-code-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 1.6rem;
+  padding: 0 0.45rem;
+  border: 1px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--pm-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pm-code-toolbar button:hover,
+.pm-code-toolbar button:focus-visible {
+  border-color: var(--pm-border);
+  background: var(--pm-raised);
+  color: var(--pm-fg);
+}
+
+/* The prototype's copy icon beside the label (the label itself changes to Copied). */
+.pm-code-copy::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='8.5' y='8.5' width='12' height='12' rx='2'/%3E%3Cpath d='M15.5 8.5v-2a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.pm-code-toolbar .pm-code-actions {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.note-body .pm-code-block pre {
+  margin: 0;
+  line-height: var(--pm-note-code-leading);
+  padding: 0.7rem 0.9rem 0.8rem;
+  background: none;
+  tab-size: 2;
+}
+
+.note-body .pm-code-block code {
+  color: var(--pm-code-fg);
+  white-space: pre;
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal,
+.hljs-doctag,
+.hljs-meta.hljs-keyword {
+  color: var(--pm-code-keyword);
+}
+
+.hljs-string,
+.hljs-regexp,
+.hljs-char,
+.hljs-meta.hljs-string,
+.hljs-template-tag {
+  color: var(--pm-code-string);
+}
+
+.hljs-comment,
+.hljs-quote {
+  color: var(--pm-code-comment);
+  font-style: italic;
+}
+
+.hljs-number,
+.hljs-symbol,
+.hljs-bullet {
+  color: var(--pm-code-number);
+}
+
+.hljs-title,
+.hljs-section {
+  color: var(--pm-code-function);
+}
+
+.hljs-type,
+.hljs-built_in,
+.hljs-title.class_,
+.hljs-selector-class,
+.hljs-selector-id,
+.hljs-selector-pseudo {
+  color: var(--pm-code-type);
+}
+
+.hljs-variable,
+.hljs-template-variable,
+.hljs-attr,
+.hljs-attribute,
+.hljs-property,
+.hljs-selector-attr {
+  color: var(--pm-code-variable);
+}
+
+.hljs-meta {
+  color: var(--pm-code-meta);
+}
+
+.hljs-tag,
+.hljs-name {
+  color: var(--pm-code-tag);
+}
+
+.hljs-addition {
+  background: var(--pm-code-addition-bg);
+}
+
+.hljs-deletion {
+  background: var(--pm-code-deletion-bg);
+}
+
+.hljs-emphasis {
+  font-style: italic;
+}
+
+.hljs-strong {
+  font-weight: var(--pm-weight-semibold);
+}

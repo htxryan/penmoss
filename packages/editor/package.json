@@ -15,6 +15,7 @@
     "./copy": "./src/clipboard/copy.ts",
     "./clip": "./src/clip/index.ts",
     "./title": "./src/title.ts",
+    "./styles.css": "./src/styles/index.css",
     "./testing": "./test/support/editor.ts"
   },
   "scripts": {

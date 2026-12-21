@@ -1,0 +1,224 @@
+/* Selection toolbar (T14). */
+.pm-toolbar {
+  z-index: 30;
+  display: flex;
+  gap: 0.15rem;
+  align-items: center;
+  padding: 0.2rem;
+  border: 1px solid var(--pm-border);
+  border-radius: 0;
+  background: var(--pm-raised);
+  box-shadow: var(--pm-popover-shadow);
+  color: var(--pm-fg);
+  font-family: var(--pm-font);
+  font-size: var(--pm-text-item);
+  font-weight: var(--pm-weight-regular);
+  line-height: var(--pm-leading-none);
+}
+
+.pm-toolbar-buttons {
+  display: flex;
+  gap: 0.15rem;
+}
+
+.pm-toolbar[data-mode='link'] .pm-toolbar-buttons,
+.pm-toolbar[data-mode='link'] .pm-toolbar-turn,
+.pm-toolbar[data-mode='link'] .pm-toolbar-copy,
+.pm-toolbar[data-mode='link'] .pm-toolbar-comment,
+.pm-toolbar[data-mode='link'] .pm-toolbar-extract,
+.pm-toolbar[data-mode='link'] .pm-toolbar-separator {
+  display: none;
+}
+
+.pm-toolbar-button {
+  min-width: 1.9rem;
+  height: 1.8rem;
+  padding: 0 0.45rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.pm-toolbar-button:hover {
+  background: var(--pm-hover);
+}
+
+.pm-toolbar-button:focus-visible,
+.pm-toolbar-menuitem:focus-visible,
+.pm-toolbar-link-input:focus-visible {
+  outline: 2px solid var(--pm-focus);
+  outline-offset: -2px;
+}
+
+.pm-toolbar-button[aria-pressed='true'] {
+  background: var(--pm-option-active);
+  color: var(--pm-accent);
+}
+
+/*
+ * Every button an icon (Quanta feedback 3, item 7; A1131): the marks', Link's, Comment's and
+ * Copy As's line icons, and Turn Into's block glyph, a menu's with a small chevron after it.
+ */
+.pm-toolbar-buttons > .pm-toolbar-button,
+.pm-toolbar > .pm-toolbar-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+}
+
+.pm-toolbar-bold .i {
+  stroke-width: 2;
+}
+
+.pm-toolbar-glyph {
+  min-width: 1rem;
+  font-size: var(--pm-text-sm);
+  font-weight: var(--pm-weight-semibold);
+  text-align: center;
+}
+
+.pm-toolbar-separator {
+  align-self: stretch;
+  width: 1px;
+  margin: 0.2rem 0.15rem;
+  background: var(--pm-border);
+}
+
+.pm-toolbar-separator[hidden] {
+  display: none;
+}
+
+.pm-toolbar-turn,
+.pm-toolbar-copy {
+  white-space: nowrap;
+}
+
+/* Shortcut hints in the Copy as menu (T15). */
+.pm-toolbar-keys {
+  margin-left: auto;
+  padding-left: 1rem;
+  color: var(--pm-muted);
+  font: inherit;
+  font-size: var(--pm-text-meta);
+}
+
+.pm-toolbar-menu {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 12rem;
+  max-height: min(18rem, 45vh);
+  padding: 0.25rem;
+  overflow-y: auto;
+  border: 1px solid var(--pm-border);
+  border-radius: 0;
+  background: var(--pm-raised);
+  box-shadow: var(--pm-popover-shadow);
+}
+
+.pm-toolbar-menu[data-placement='top'] {
+  top: auto;
+  bottom: calc(100% + 0.35rem);
+}
+
+.pm-toolbar-menu[hidden] {
+  display: none;
+}
+
+.pm-toolbar-menuitem {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pm-toolbar-menuitem:hover,
+.pm-toolbar-menuitem:focus {
+  background: var(--pm-hover);
+}
+
+.pm-toolbar-menuitem[aria-checked='true'] {
+  color: var(--pm-accent);
+  font-weight: var(--pm-weight-semibold);
+}
+
+.pm-toolbar-link-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: 18rem;
+  max-width: calc(100vw - 2rem);
+}
+
+.pm-toolbar-link-form[hidden] {
+  display: none;
+}
+
+/*
+ * The link form (T64 item 1; #225, A1142): icon-and-text buttons above the Text and Link rows,
+ * every row inside the toolbar's one padding. The buttons' icons, the rows' labels and the
+ * fields' left edges line up, and the fields end at the same inset as the toolbar's left.
+ */
+.pm-toolbar-link-actions {
+  display: flex;
+  gap: 0.15rem;
+}
+
+.pm-toolbar-link-action {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+/* Apply and Remove look alike at rest: a pointer left where Link was is not a hover. */
+.pm-toolbar-link-form:not([data-pointer]) .pm-toolbar-link-action:hover {
+  background: transparent;
+}
+
+.pm-toolbar-link-field {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  gap: 0.25rem;
+  align-items: center;
+  padding-inline-start: 0.45rem;
+  color: var(--pm-muted);
+}
+
+.pm-toolbar-link-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 1.8rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--pm-border);
+  border-radius: 0;
+  background: var(--pm-bg);
+  color: var(--pm-fg);
+  font: inherit;
+}
+
+.pm-toolbar-link-error {
+  flex-basis: 100%;
+  padding: 0 0.45rem;
+  color: var(--pm-danger);
+  font-size: var(--pm-text-help);
+  line-height: var(--pm-leading-help);
+}
+
+.pm-toolbar-link-error:empty {
+  display: none;
+}

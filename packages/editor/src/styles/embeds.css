@@ -1,0 +1,70 @@
+/* Note embeds (T13): the source's section, read-only, set off from the note's own text. */
+.note-body .pm-embed {
+  margin: 0.75rem 0;
+  padding: 0.5rem 0.9rem 0.6rem;
+  border: 1px solid var(--pm-border);
+  border-left: 3px solid var(--pm-link-line);
+  border-radius: 0;
+  background: color-mix(in oklab, var(--pm-raised) 60%, var(--pm-bg));
+}
+
+.note-body .pm-embed.ProseMirror-selectednode {
+  outline: 2px solid var(--pm-focus);
+  outline-offset: 1px;
+}
+
+.note-body .pm-embed-head {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.25rem;
+  font-size: var(--pm-text-meta);
+  color: var(--pm-muted);
+}
+
+.note-body .pm-embed-mark {
+  color: var(--pm-link);
+}
+
+.note-body .pm-embed-title {
+  color: var(--pm-link);
+  font-weight: var(--pm-weight-semibold);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.note-body .pm-embed-title:hover {
+  text-decoration: underline;
+}
+
+.note-body .pm-embed-body > .pm-embed-content > :first-child {
+  margin-top: 0.25rem;
+}
+
+.note-body .pm-embed-body > .pm-embed-content > :last-child {
+  margin-bottom: 0.1rem;
+}
+
+.note-body .pm-embed-content img {
+  max-width: 100%;
+}
+
+.note-body .pm-embed-nested {
+  margin: 0.5rem 0;
+  background: transparent;
+}
+
+.note-body .pm-embed-notice {
+  margin: 0.25rem 0;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-help);
+  font-style: italic;
+}
+
+.note-body .pm-embed[data-state='cycle'],
+.note-body .pm-embed-nested[data-state='cycle'],
+.note-body .pm-embed[data-state='missing'],
+.note-body .pm-embed[data-state='unresolved'] {
+  border-left-color: var(--pm-border);
+  border-style: dashed;
+}

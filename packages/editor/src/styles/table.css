@@ -1,0 +1,239 @@
+/*
+ * Tables: a scrolling grid, and a toolbar that floats above it while the
+ * selection is in the table. The toolbar takes no space in the flow, so a
+ * table sits in the note's rhythm like any other block (T36, A187); before,
+ * a hidden toolbar kept its space and left a gap above every table (about
+ * 100 px on a phone, where its nine buttons wrapped).
+ */
+.note-body .pm-table {
+  position: relative;
+}
+
+.pm-table-toolbar {
+  position: absolute;
+  bottom: calc(100% + 0.25rem);
+  left: 0;
+  z-index: 3;
+  display: none;
+  align-items: center;
+  /* On a phone the buttons wrap to a second row rather than hide past the edge. */
+  flex-wrap: wrap;
+  gap: 0.15rem;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 0.15rem;
+  border: 1px solid var(--pm-border);
+  border-radius: 0;
+  background: var(--pm-raised);
+  box-shadow: var(--pm-popover-shadow);
+  font-family: var(--pm-font);
+  font-size: var(--pm-text-meta);
+  line-height: var(--pm-leading-none);
+  white-space: nowrap;
+  user-select: none;
+  scrollbar-width: none;
+}
+
+.pm-table.pm-table-active > .pm-table-toolbar {
+  display: flex;
+}
+
+/* A table that opens the note has its toolbar below it, not over the tags and title (T39). */
+.note-body .ProseMirror > .pm-table:first-child > .pm-table-toolbar {
+  top: calc(100% + 0.25rem);
+  bottom: auto;
+}
+
+.pm-table-toolbar button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--pm-fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pm-table-toolbar button:hover {
+  background: var(--pm-hover);
+}
+
+.pm-table-toolbar button:focus-visible {
+  outline: 2px solid var(--pm-focus);
+  outline-offset: -2px;
+}
+
+/* A toggle on (the column's alignment, PEN-364), and a move that can't go further. */
+.pm-table-toolbar button[aria-pressed='true'] {
+  background: var(--pm-hover);
+  color: var(--pm-accent);
+}
+
+.pm-table-toolbar button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.pm-table-separator {
+  flex: none;
+  width: 1px;
+  height: 1rem;
+  margin: 0 0.2rem;
+  background: var(--pm-border);
+}
+
+/*
+ * Grips (PEN-364), while the selection is in the table: each body row's at its left, each
+ * column's in a strip above it, and each header cell's right edge to resize. They take no space
+ * in the flow; the toolbar sits above the column strip. Touch makes them 44 px targets.
+ */
+.note-body .pm-table {
+  --pm-table-grip: 0.75rem;
+  --pm-table-grip-hit: 0.75rem;
+}
+
+.pm-table-grips {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.pm-table-grip {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+
+.pm-table-grip::after {
+  position: absolute;
+  background: var(--pm-muted);
+  content: '';
+}
+
+.pm-table-grip:hover::after {
+  background: var(--pm-accent);
+}
+
+.pm-table-grip-row {
+  left: calc(-1 * var(--pm-table-grip-hit) - 0.15rem);
+  width: var(--pm-table-grip-hit);
+}
+
+.pm-table-grip-row::after {
+  top: 25%;
+  right: 0.2rem;
+  bottom: 25%;
+  width: 0.25rem;
+}
+
+.pm-table-grip-column {
+  height: var(--pm-table-grip-hit);
+  transform: translateY(calc(-100% - 0.15rem));
+}
+
+.pm-table-grip-column::after {
+  right: 25%;
+  bottom: 0.2rem;
+  left: 25%;
+  height: 0.25rem;
+}
+
+.pm-table-grip-resize {
+  width: 0.6rem;
+  transform: translate(-50%, calc(-1 * var(--pm-table-grip-hit) - 0.15rem));
+  padding-top: calc(var(--pm-table-grip-hit) + 0.15rem);
+  box-sizing: content-box;
+  cursor: col-resize;
+}
+
+.pm-table-grip-resize::after {
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 1px);
+  width: 2px;
+  background: transparent;
+}
+
+.pm-table-grip-resize:hover::after {
+  background: var(--pm-accent);
+}
+
+.pm-table-drop {
+  position: absolute;
+  background: var(--pm-accent);
+  pointer-events: none;
+}
+
+.pm-table-drop[data-kind='row'] {
+  height: 2px;
+  transform: translateY(-1px);
+}
+
+.pm-table-drop[data-kind='column'] {
+  width: 2px;
+  transform: translateX(-1px);
+}
+
+/* The toolbar sits above the column grips' strip. */
+.note-body .pm-table.pm-table-active > .pm-table-toolbar {
+  bottom: calc(100% + var(--pm-table-grip-hit) + 0.4rem);
+}
+
+.note-body .ProseMirror > .pm-table.pm-table-active:first-child > .pm-table-toolbar {
+  bottom: auto;
+}
+
+@media (hover: none) {
+  .note-body .pm-table {
+    --pm-table-grip-hit: 2.75rem;
+  }
+
+  .pm-table-grip-resize {
+    width: 2.75rem;
+  }
+}
+
+/* The grid fills the column inside a rounded frame, after the prototype's table. */
+.pm-table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--pm-border);
+  border-radius: 0;
+}
+
+.note-body .pm-table table {
+  border-collapse: collapse;
+  /* The frame draws the outside edge; cells draw only the lines between them. */
+  border-style: hidden;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.note-body .pm-table th,
+.note-body .pm-table td {
+  min-width: 4rem;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--pm-border);
+  vertical-align: top;
+  text-align: left;
+}
+
+.note-body .pm-table th {
+  background: var(--pm-table-header-bg);
+  font-weight: var(--pm-weight-semibold);
+}
+
+.note-body .pm-table .selectedCell {
+  background: var(--pm-drop);
+}

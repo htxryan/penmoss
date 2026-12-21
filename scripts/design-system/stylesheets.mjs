@@ -24,19 +24,21 @@ export function appStylesheets() {
   /** @param {string} path */
   const add = (path) => {
     if (path.endsWith('theme/defaults.css')) return; // The Penmoss theme's colours: tokens.json.
-    if (path.endsWith('/styles.css')) {
+    if (path.endsWith('/styles.css') || path.endsWith('/styles/index.css')) {
       for (const i of read(path).matchAll(/^@import '\.\/([\w/.-]+\.css)';/gm))
         add(join(dirname(path), String(i[1])));
     } else if (!out.includes(path)) out.push(path);
   };
-  // A stylesheet a module imports: by its path, or from `@penmoss/ui/app/`, where the app's
-  // shared stylesheets live (T5 of PEN-219).
-  const imported = /^import '((?:\.\.?|@penmoss\/ui\/app)\/[\w/.-]+\.css)';/gm;
+  // A stylesheet a module imports: by its path, from `@penmoss/ui/app/`, or `@penmoss/editor/styles.css`.
+  const imported =
+    /^import '((?:\.\.?|@penmoss\/ui\/app)\/[\w/.-]+\.css|@penmoss\/editor\/styles\.css)';/gm;
   /** @param {string} file @param {string} spec */
   const resolve = (file, spec) =>
-    spec.startsWith('@penmoss/ui/app/')
-      ? join('packages/ui/src/app', spec.slice('@penmoss/ui/app/'.length))
-      : join(dirname(file), spec);
+    spec === '@penmoss/editor/styles.css'
+      ? 'packages/editor/src/styles/index.css'
+      : spec.startsWith('@penmoss/ui/app/')
+        ? join('packages/ui/src/app', spec.slice('@penmoss/ui/app/'.length))
+        : join(dirname(file), spec);
   for (const m of read(SOURCES.appEntry).matchAll(imported)) {
     add(resolve(SOURCES.appEntry, String(m[1])));
   }

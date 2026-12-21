@@ -1,0 +1,109 @@
+/* The typed /query while the slash menu is open. */
+.note-body .pm-slash-query {
+  border-radius: 0;
+  background: var(--pm-option-active);
+}
+
+/* Slash menu (T14): a listbox under the caret; the editor keeps focus. */
+.pm-slash-menu {
+  z-index: 40;
+  box-sizing: border-box;
+  width: 16rem;
+  /* The placement sets width: max-content: a long note title must not widen it past the window (T39). */
+  max-width: calc(100vw - 1rem);
+  max-height: min(22rem, 60vh);
+  padding: 0.25rem;
+  overflow-y: auto;
+  border: 1px solid var(--pm-border);
+  border-radius: 0;
+  background: var(--pm-raised);
+  box-shadow: var(--pm-popover-shadow);
+  color: var(--pm-fg);
+  font-family: var(--pm-font);
+  font-size: var(--pm-text-item);
+  font-weight: var(--pm-weight-regular);
+  line-height: var(--pm-leading-tight);
+}
+
+.pm-slash-heading {
+  padding: 0.35rem 0.5rem 0.25rem;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-list-head);
+  font-weight: var(--pm-weight-list-head);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Opened by a right-click (no `/` in the note): what is typed to filter it, as `/query`. */
+.pm-slash-filter {
+  margin: 0 0.25rem 0.25rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--pm-border);
+  background: var(--pm-bg);
+  font-family: var(--pm-mono);
+  white-space: pre;
+}
+
+.pm-slash-filter[hidden] {
+  display: none;
+}
+
+.pm-slash-filter-empty::after {
+  color: var(--pm-muted);
+  font-family: var(--pm-font);
+  content: ' Type to filter';
+}
+
+.pm-slash-option {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0 0.5rem;
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.pm-slash-option:hover {
+  background: var(--pm-hover);
+}
+
+.pm-slash-option[aria-selected='true'] {
+  background: var(--pm-option-active);
+}
+
+.pm-slash-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--pm-border);
+  border-radius: 0;
+  background: var(--pm-bg);
+  color: var(--pm-muted);
+  font-size: var(--pm-text-xs);
+  font-weight: var(--pm-weight-bold);
+}
+
+.pm-slash-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pm-slash-hint {
+  color: var(--pm-muted);
+  font-family: var(--pm-mono);
+  font-size: var(--pm-text-meta);
+  font-weight: var(--pm-weight-regular);
+  line-height: normal;
+}
+
+.pm-slash-empty {
+  margin: 0;
+  padding: 0.5rem;
+  color: var(--pm-muted);
+}

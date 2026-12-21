@@ -1,7 +1,7 @@
 /* The graph page (T40 P7, A478): the canvas fills the WebView; the chip sits above the
    bottom edge, clear of the gesture bar, at the theme's colours. */
-html,
-body {
+html:has(> body.android-graph-page),
+body.android-graph-page {
   height: 100%;
   margin: 0;
   overflow: hidden;

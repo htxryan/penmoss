@@ -16,7 +16,7 @@ import { installClickTracking, installTypedTracking } from './analytics';
 import { installMainTabs, shownLayoutNotes } from './tabs';
 import '@penmoss/ui/app/theme/defaults.css';
 import '@penmoss/ui/app/styles.css';
-import '@penmoss/ui/app/blocks.css';
+import '@penmoss/editor/styles.css';
 import '@penmoss/ui/app/links.css';
 import './search/search.css';
 import './feedback/feedback.css';

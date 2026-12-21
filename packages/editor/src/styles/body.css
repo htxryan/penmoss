@@ -1,0 +1,258 @@
+.note-body .ProseMirror {
+  min-height: 12rem;
+  outline: none;
+  /* The theme's note font (T28), or the Note Font setting's (A944); headings and text inherit
+     it, code keeps the mono font. Headings are sized in em, so the Note Font Size scales them. */
+  font-family: var(--pm-font-body, var(--pm-font));
+  font-size: var(--pm-note-text-size);
+  line-height: var(--pm-note-leading);
+  overflow-wrap: anywhere;
+  caret-color: var(--pm-accent);
+}
+
+.note-body .ProseMirror > * {
+  margin: 0 0 0.85em;
+}
+
+.note-body .ProseMirror > :first-child {
+  margin-top: 0;
+}
+
+/*
+ * A long note lays out its first screen first (T31): until the editor takes focus, text
+ * blocks off screen skip style, layout and paint, keeping their last rendered height. Not
+ * while it has focus: a block just made (Enter, a shortcut) counts as off screen until the
+ * next frame, and keys typed into it meanwhile land in the wrong place. Only blocks that
+ * draw nothing outside their own box: the containment clips overflow, and a table's
+ * toolbar or an image's tools float outside theirs, as a line's symbols do in the margin (T44).
+ * A list or quote holding a symbol line is never contained, nor are its items: an item's
+ * containment would clip its own outside bullet or number (T44 review). Nor is a block with a
+ * fold chevron (PEN-361), which sits in the gutter: contained, a click on it fell through to the
+ * page until the text had focus.
+ */
+.note-body
+  .ProseMirror:not(.ProseMirror-focused)
+  > :is(p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote):not(:has(.pm-symbols, .pm-fold-toggle)) {
+  content-visibility: auto;
+}
+
+/*
+ * The containment above makes each block its own formatting context, so the margins inside it
+ * (a nested list's lines, a quote's paragraphs) stop collapsing through its edges while the
+ * editor is unfocused. A list three levels deep grew 2.4 px when the caret went to the title, and
+ * the text below it moved (PEN-135, A1360). Each such block is its own formatting context with
+ * focus too, so the margins inside it stay inside it, the same with focus and without, at any
+ * depth.
+ */
+.note-body
+  .ProseMirror
+  > :is(p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote):not(:has(.pm-symbols)) {
+  display: flow-root;
+}
+
+/*
+ * Each block's height is remembered while the editor has focus too (T53 item 11), so the first
+ * frame after it loses focus lays a block out at the height it had, not at the 1.7em guess: the
+ * guess shrank a list or a wrapped paragraph for a frame and the text below jumped.
+ */
+.note-body .ProseMirror > :is(p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote) {
+  contain-intrinsic-block-size: auto 1.7em;
+}
+
+/*
+ * The containment above stops margins collapsing through a list or quote, so the margins at its
+ * edges (a quote's paragraph, an item's) stayed inside it once the editor lost focus and the
+ * text moved down (T53 item 11). None there: the margins between blocks are the blocks' own,
+ * the same with focus and without.
+ */
+.note-body .ProseMirror > :is(ul, ol, blockquote) > :first-child,
+.note-body .ProseMirror > :is(ul, ol, blockquote) > :first-child > :first-child,
+.note-body .ProseMirror > :is(ul, ol, blockquote) > :first-child > :first-child > :first-child,
+.note-body
+  .ProseMirror
+  > :is(ul, ol, blockquote)
+  > :first-child
+  > :first-child
+  > :first-child
+  > :first-child {
+  margin-top: 0;
+}
+
+.note-body .ProseMirror > :is(ul, ol, blockquote) > :last-child,
+.note-body .ProseMirror > :is(ul, ol, blockquote) > :last-child > :last-child,
+.note-body .ProseMirror > :is(ul, ol, blockquote) > :last-child > :last-child > :last-child,
+.note-body
+  .ProseMirror
+  > :is(ul, ol, blockquote)
+  > :last-child
+  > :last-child
+  > :last-child
+  > :last-child {
+  margin-bottom: 0;
+}
+
+.note-body h1,
+.note-body h2,
+.note-body h3 {
+  line-height: var(--pm-note-heading-leading);
+  letter-spacing: -0.015em;
+}
+
+/* Headings open a section: more space above than below, as in the prototype (T36). */
+.note-body .ProseMirror > h1 {
+  margin-top: 1.4em;
+}
+
+.note-body .ProseMirror > h2 {
+  margin: 1.6em 0 0.5em;
+}
+
+.note-body .ProseMirror > h3 {
+  margin: 1.3em 0 0.35em;
+}
+
+.note-body .ProseMirror > :is(h1, h2, h3):first-child {
+  margin-top: 0;
+}
+
+.note-body h1 {
+  font-size: var(--pm-note-h1-size);
+}
+
+.note-body h2 {
+  font-size: var(--pm-note-h2-size);
+}
+
+.note-body h3 {
+  font-size: var(--pm-note-h3-size);
+}
+
+.note-body a {
+  color: var(--pm-accent);
+}
+
+.note-body code {
+  padding: 0.12em 0.36em;
+  border-radius: 0;
+  background: var(--pm-code-bg);
+  font-family: var(--pm-mono);
+  font-size: var(--pm-note-code-size);
+}
+
+.note-body pre {
+  padding: 0.75rem 1rem;
+  border-radius: 0;
+  background: var(--pm-code-bg);
+  overflow-x: auto;
+}
+
+.note-body pre code {
+  padding: 0;
+  background: none;
+}
+
+.note-body blockquote {
+  margin-left: 0;
+  padding-left: 1em;
+  border-left: 2px solid var(--pm-border-strong);
+  color: var(--pm-muted);
+}
+
+.note-body ul,
+.note-body ol {
+  padding-left: 1.5em;
+}
+
+/* A numbered list's levels read as an outline (T64 item 4): 1, A, i, a, then 1 again. */
+.note-body ol {
+  list-style-type: decimal;
+}
+
+.note-body ol ol {
+  list-style-type: upper-alpha;
+}
+
+.note-body ol ol ol {
+  list-style-type: lower-roman;
+}
+
+.note-body ol ol ol ol {
+  list-style-type: lower-alpha;
+}
+
+.note-body ol ol ol ol ol {
+  list-style-type: decimal;
+}
+
+.note-body ul[data-type='taskList'] {
+  list-style: none;
+  padding-left: 0.1em;
+}
+
+.note-body ul[data-type='taskList'] li {
+  display: flex;
+  gap: 0.55em;
+  align-items: flex-start;
+}
+
+.note-body ul[data-type='taskList'] li > label {
+  display: flex;
+  align-items: center;
+  height: 1lh;
+  margin-top: 0.15em;
+}
+
+/*
+ * The checkbox is drawn here, in theme colours, so that it matches the symbol-run checkbox
+ * (--pm-note-checkbox-size) yet takes clicks across ~24 px (WCAG 2.5.8): a transparent border
+ * widens the box, negative margins keep the layout, and the inset shadow and fill paint only
+ * inside the border.
+ */
+.note-body ul[data-type='taskList'] li > label > input[type='checkbox'] {
+  display: grid;
+  place-content: center;
+  box-sizing: border-box;
+  width: calc(var(--pm-note-checkbox-size) + 10px);
+  height: calc(var(--pm-note-checkbox-size) + 10px);
+  margin: -5px;
+  border: 5px solid transparent;
+  border-radius: 0;
+  background: var(--pm-bg) padding-box;
+  box-shadow: inset 0 0 0 1.5px var(--pm-muted);
+  appearance: none;
+  cursor: pointer;
+}
+
+.note-body ul[data-type='taskList'] li > label > input[type='checkbox']::before {
+  width: calc(var(--pm-note-checkbox-size) * 0.62);
+  height: calc(var(--pm-note-checkbox-size) * 0.62);
+  box-shadow: inset 1rem 1rem var(--pm-on-accent);
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+  content: '';
+  transform: scale(0);
+}
+
+.note-body ul[data-type='taskList'] li > label > input[type='checkbox']:checked {
+  background-color: var(--pm-accent);
+  box-shadow: none;
+}
+
+.note-body ul[data-type='taskList'] li > label > input[type='checkbox']:checked::before {
+  transform: scale(1);
+}
+
+.note-body ul[data-type='taskList'] li > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.note-body li p {
+  margin: 0.15em 0;
+}
+
+.note-body hr {
+  height: 1px;
+  margin: 2em 0;
+  border: 0;
+  background: var(--pm-border);
+}

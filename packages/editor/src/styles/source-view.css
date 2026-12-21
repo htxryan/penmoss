@@ -1,0 +1,49 @@
+/* The markdown source view (⌘⇧M). */
+.doc[hidden] {
+  display: none;
+}
+
+.note-source-hint {
+  margin: 0 0 0.5rem;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-help);
+}
+
+.note-markdown {
+  border: 1px solid var(--pm-border);
+  background: var(--pm-code-bg);
+}
+
+.note-markdown-frontmatter {
+  color: var(--pm-muted);
+  border-bottom: 1px dashed var(--pm-border);
+  user-select: text;
+}
+
+.note-markdown-body {
+  min-height: 12rem;
+  outline: none;
+  caret-color: var(--pm-fg);
+}
+
+.note-markdown-body:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--pm-focus, var(--pm-accent));
+}
+
+.note-source pre {
+  margin: 0;
+  padding: 1rem 1.25rem;
+  border-radius: 0;
+  color: var(--pm-fg);
+  font-family: var(--pm-mono);
+  font-size: var(--pm-text-code);
+  font-weight: var(--pm-weight-regular);
+  line-height: var(--pm-leading-code);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.note-top .btn[aria-pressed='true'] {
+  background: var(--pm-active);
+  color: var(--pm-fg);
+}

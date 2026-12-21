@@ -1,0 +1,98 @@
+/*
+ * The one select (T51 item 13, A941; packages/ui/src/controls/Select.tsx): a native select
+ * with a text field's box and a chevron of its own, drawn as two strokes in the muted colour
+ * so it follows the theme. `.pm-select-sm` for toolbars and filters; `.pm-select-quiet` shows
+ * its frame only on hover and focus, inside something already framed.
+ */
+.pm-select {
+  --pm-select-chevron: var(--pm-muted);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  height: var(--pm-control);
+  margin: 0;
+  padding: 0 1.75rem 0 0.65rem;
+  border: 1px solid var(--pm-border);
+  border-radius: 0;
+  background-color: var(--pm-raised);
+  background-image:
+    linear-gradient(
+      45deg,
+      transparent calc(50% - 0.75px),
+      var(--pm-select-chevron) calc(50% - 0.75px) calc(50% + 0.75px),
+      transparent calc(50% + 0.75px)
+    ),
+    linear-gradient(
+      135deg,
+      transparent calc(50% - 0.75px),
+      var(--pm-select-chevron) calc(50% - 0.75px) calc(50% + 0.75px),
+      transparent calc(50% + 0.75px)
+    );
+  background-position:
+    right 15px center,
+    right 10px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  color: var(--pm-fg);
+  font: inherit;
+  font-size: var(--pm-text-field);
+  font-weight: var(--pm-weight-regular);
+  line-height: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  transition:
+    background-color var(--pm-fast),
+    border-color var(--pm-fast),
+    box-shadow var(--pm-fast);
+}
+
+.pm-select:hover:not(:disabled) {
+  --pm-select-chevron: var(--pm-fg);
+  border-color: var(--pm-border-strong);
+}
+
+.pm-select:focus {
+  border-color: var(--pm-accent-line);
+  outline: none;
+  box-shadow: var(--pm-ring);
+}
+
+.pm-select:focus-visible {
+  outline: 2px solid var(--pm-focus);
+  outline-offset: 0;
+}
+
+.pm-select:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.pm-select option,
+.pm-select optgroup {
+  background: var(--pm-raised);
+  color: var(--pm-fg);
+}
+
+.pm-select-sm {
+  width: auto;
+  height: var(--pm-control-sm);
+  padding: 0 1.5rem 0 0.5rem;
+  background-position:
+    right 12px center,
+    right 7px center;
+}
+
+.pm-select-quiet {
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.pm-select-quiet:hover:not(:disabled),
+.pm-select-quiet:focus {
+  border-color: var(--pm-border);
+  background-color: var(--pm-raised);
+}
