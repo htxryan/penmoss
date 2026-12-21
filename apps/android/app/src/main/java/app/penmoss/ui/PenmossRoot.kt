@@ -413,6 +413,6 @@ internal fun statusText(status: SyncStatus, now: Long = System.currentTimeMillis
     SyncStatus.Syncing -> "Syncing…"
     is SyncStatus.Synced -> "Synced ${timeAgo(status.at, now)}"
     is SyncStatus.Offline ->
-        if (status.serverError) "Penmoss couldn’t sync just now and will try again. Showing what’s on this phone."
+        if (status.engineError) "Penmoss couldn’t sync just now and will try again. Showing what’s on this phone."
         else "Offline: showing what’s on this phone"
 }

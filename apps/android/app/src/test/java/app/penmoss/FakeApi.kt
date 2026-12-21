@@ -10,7 +10,7 @@ import app.penmoss.engine.api.FolderRef
 import app.penmoss.engine.api.InFolder
 import app.penmoss.engine.api.NotePlace
 import app.penmoss.engine.api.DailyNoteRef
-import app.penmoss.engine.api.PenmossApi
+import app.penmoss.engine.api.FakeNotebookApi
 import app.penmoss.engine.api.SettingsChange
 import app.penmoss.engine.api.SettingsReply
 import app.penmoss.engine.api.SyncTree
@@ -25,8 +25,8 @@ import app.penmoss.engine.api.VersionDetail
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 
-/** The server as the T33 tests need it: moves and pictures, each answer set by the test. */
-open class FakeApi : PenmossApi {
+/** Recorded [FakeNotebookApi] for app unit tests: moves, pictures, captures, folders, history and tags. */
+open class FakeApi : FakeNotebookApi() {
     val moves = CopyOnWriteArrayList<Pair<String, String?>>()
     val uploads = CopyOnWriteArrayList<Pair<String, String?>>()
 

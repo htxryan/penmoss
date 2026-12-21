@@ -140,7 +140,7 @@ internal class GitSettingsInStep(
     private suspend fun settingsOf(graph: NotebookGraph): NotebookSettings? {
         if (!graph.store.settings.settingsNow().known) passNow(graph)
         val own = graph.store.settings.settingsNow().takeIf { it.known } ?: return null
-        val device = graph.notesServer.deviceSettings().device
+        val device = graph.api.deviceSettings().device
         return NotebookSettings(device, JsonObject(own.settings.values.filterKeys(SettingsCopy::isOwn)))
     }
 
@@ -165,7 +165,7 @@ internal class GitSettingsInStep(
         val changes = SettingsCopy.changes(from, now)
         if (changes.isEmpty) return 0
         for (chunk in changes.device.entries.chunked(DEVICE_PER_CHANGE)) {
-            val reply = graph.notesServer.changeDeviceSettings(JsonObject(chunk.associate { (key, value) -> key to (value ?: JsonNull) }))
+            val reply = graph.api.changeDeviceSettings(JsonObject(chunk.associate { (key, value) -> key to (value ?: JsonNull) }))
             // The primary's device map is the device's settings (A1014): they show it at once.
             graph.store.settings.putDeviceMap(reply.device)
         }

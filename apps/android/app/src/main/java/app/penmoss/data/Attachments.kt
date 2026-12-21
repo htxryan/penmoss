@@ -2,7 +2,7 @@ package app.penmoss.data
 
 import androidx.annotation.VisibleForTesting
 import app.penmoss.engine.api.ApiException
-import app.penmoss.engine.api.PenmossApi
+import app.penmoss.engine.api.NotebookApi
 import app.penmoss.engine.api.UploadInterrupted
 import app.penmoss.engine.bridge.BridgeProtocol
 import app.penmoss.engine.bridge.FileLimits
@@ -71,7 +71,7 @@ class Attachments(
     private val dir: File,
     /** Pictures fetched to show. */
     private val cache: File,
-    private val api: PenmossApi,
+    private val api: NotebookApi,
     /** A picture was added: upload it soon. */
     private val onAdded: () -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,

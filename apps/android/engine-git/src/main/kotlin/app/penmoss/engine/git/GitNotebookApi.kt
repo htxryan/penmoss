@@ -111,7 +111,7 @@ import java.io.File
 import java.io.IOException
 
 /**
- * A git notebook's API on the phone (A874, A1753): each `PenmossApi` method is one named call to
+ * A git notebook's API on the phone (A874, A1753): each `NotebookApi` method is one named call to
  * the notebook's engine page ([GitEngine.notebook]), with its arguments and answer as JSON. So
  * Room's sync, the Senders, the note screens and the editor work for a git notebook, and nothing
  * about it leaves the phone but through git (A828). [engine] is the notebook's page, opened when

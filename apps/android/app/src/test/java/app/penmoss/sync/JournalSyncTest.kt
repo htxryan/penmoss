@@ -7,7 +7,6 @@ import app.penmoss.data.NoteStore
 import app.penmoss.data.PenmossDatabase
 import app.penmoss.data.Attachments
 import app.penmoss.editor.OpenEditors
-import app.penmoss.engine.api.HttpPenmossApi
 import app.penmoss.engine.bridge.PageNote
 import app.penmoss.engine.sync.SyncEngine
 import app.penmoss.stopScope
@@ -16,8 +15,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import mockwebserver3.MockWebServer
-import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,24 +22,24 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.IOException
 import java.util.concurrent.Executors
 
 /**
  * Daily and weekly notes made offline, then synced (T40 P5): a note made on the phone files
  * through the daily intent once uploaded, lands under Journal, and marks the calendar; a
  * daily note in Trash is restored by filing it (A144). The app's real coordinator, engine,
- * Room store, filer and HTTP client against a small fake Penmoss server.
+ * Room store and filer against an in-process fake [app.penmoss.engine.api.NotebookApi].
  */
 @RunWith(AndroidJUnit4::class)
 class JournalSyncTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val server = MockWebServer()
-    private val penmoss = FakePenmoss()
+    private val penmoss = SyncNotebookFake()
 
-    /** Airplane mode: every request fails before it leaves the phone. */
-    @Volatile
-    private var online = true
+    private var online: Boolean
+        get() = penmoss.online
+        set(value) {
+            penmoss.online = value
+        }
 
     private val thread = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
     private val scope = CoroutineScope(SupervisorJob() + thread)
@@ -52,21 +49,15 @@ class JournalSyncTest {
 
     @Before
     fun setUp() {
-        server.dispatcher = penmoss
-        server.start()
-        val http = OkHttpClient.Builder()
-            .addInterceptor { chain -> if (!online) throw IOException("airplane mode") else chain.proceed(chain.request()) }
-            .build()
-        val api = HttpPenmossApi(server.url("/").toString(), http)
         db = PenmossDatabase.inMemory(context)
         store = NoteStore(db)
-        val attachments = Attachments(db.attachments(), context.cacheDir, context.filesDir, api)
+        val attachments = Attachments(db.attachments(), context.cacheDir, context.filesDir, penmoss)
         val work = PassWork(
             store,
             attachments,
-            NoteFiler(store, api),
+            NoteFiler(store, penmoss),
             OpenEditors(),
-            trash = TrashSender(store, api),
+            trash = TrashSender(store, penmoss),
         )
         lateinit var engine: SyncEngine
         sync = SyncCoordinator(
@@ -76,18 +67,17 @@ class JournalSyncTest {
             afterPass = work::afterPass,
             beforeNote = work::beforeNote,
         )
-        engine = SyncEngine(api, store) { sync.publish(it) }
+        engine = SyncEngine(penmoss, store) { sync.publish(it) }
     }
 
     @After
     fun tearDown() {
-        // A note made here is filed only once its content is on the server (review N5).
+        // A note made here is filed only once its content is in the notebook (review N5).
         assertTrue(penmoss.dailyBeforeContent.toString(), penmoss.dailyBeforeContent.isEmpty())
         // Its work ends before the dispatcher and the database close (A690).
         stopScope(scope)
         thread.close()
         db.close()
-        server.close()
     }
 
     /** One sync pass, as the app runs in front or WorkManager in the background. */

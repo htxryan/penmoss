@@ -2,7 +2,7 @@ package app.penmoss.sync
 
 import app.penmoss.data.NoteStore
 import app.penmoss.engine.api.ApiException
-import app.penmoss.engine.api.PenmossApi
+import app.penmoss.engine.api.NotebookApi
 import app.penmoss.engine.api.PenmossJson
 import app.penmoss.engine.api.SettingsChange
 import java.io.IOException
@@ -19,7 +19,7 @@ import kotlinx.serialization.json.JsonObject
  * server will never take (400, 413, 403) is dropped and Settings says so. When the notebook
  * doesn't answer, they wait.
  */
-class SettingsSender(private val store: NoteStore, private val api: PenmossApi) {
+class SettingsSender(private val store: NoteStore, private val api: NotebookApi) {
     /** Sends what is due; returns how many settings the server took. */
     suspend fun sendDue(): Int {
         var taken = 0

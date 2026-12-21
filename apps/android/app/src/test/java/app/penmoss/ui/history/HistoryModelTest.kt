@@ -4,7 +4,17 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.penmoss.data.NoteStore
 import app.penmoss.data.PenmossDatabase
-import app.penmoss.engine.api.HttpPenmossApi
+import app.penmoss.engine.api.ApiException
+import app.penmoss.engine.api.DiffOp
+import app.penmoss.engine.api.FakeNotebookApi
+import app.penmoss.engine.api.HistoryAuthor
+import app.penmoss.engine.api.NoteHistory
+import app.penmoss.engine.api.NoteVersion
+import app.penmoss.engine.api.NotebookApi
+import app.penmoss.engine.api.RestoredVersion
+import app.penmoss.engine.api.RevertConflict
+import app.penmoss.engine.api.RevertedVersion
+import app.penmoss.engine.api.VersionDetail
 import app.penmoss.engine.sync.ExchangeResult
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineScope
@@ -13,11 +23,6 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import mockwebserver3.Dispatcher
-import mockwebserver3.MockResponse
-import mockwebserver3.MockWebServer
-import mockwebserver3.RecordedRequest
-import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -27,39 +32,77 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Version history's state (T40 P3b, NT16–NT20) through the real client against a canned server:
- * the list with its authors, the cached list offline, restore/revert/save flushing first and
- * exchanging at once, and overlaps listed.
+ * Version history's state (T40 P3b, NT16–NT20) against a fake [NotebookApi]: the list with its
+ * authors, the cached list offline, restore/revert/save flushing first and exchanging at once, and
+ * overlaps listed.
  */
 @RunWith(AndroidJUnit4::class)
 class HistoryModelTest {
-    private val server = MockWebServer()
-    private val paths = CopyOnWriteArrayList<String>()
-    private val answers = mutableMapOf<String, Pair<Int, String>>()
-    private lateinit var api: HttpPenmossApi
+    private val calls = CopyOnWriteArrayList<String>()
+    private lateinit var api: FakeHistoryApi
     private lateinit var db: PenmossDatabase
     private lateinit var store: NoteStore
+
     /** Flushes and exchanges, in order, as the model calls them; null when the exchange fails. */
     private val events = CopyOnWriteArrayList<String>()
     private var exchangeAnswer: ExchangeResult? = ExchangeResult("n", ExchangeResult.Kind.APPLIED)
 
     private val listJson = """{"versions":[{"id":3,"createdAt":1761376800000,"reason":"edit","summary":"Appended","actors":["a1"],"authors":[{"id":"a1","kind":"agent","label":"Claude"}]},{"id":2,"createdAt":1761376700000,"reason":"manual","summary":"","actors":["d1"],"authors":[{"id":"d1","kind":"device","label":"Pixel"}]}],"unversioned":null}"""
-    private val detailJson = """{"id":3,"previousId":2,"markdown":"# T\nnew\n","diff":[{"op":"same","line":"# T"},{"op":"add","line":"new"}]}"""
+    private val defaultHistory = NoteHistory(
+        versions = listOf(
+            NoteVersion(3, createdAt = 1761376800000L, reason = "edit", summary = "Appended", authors = listOf(HistoryAuthor("a1", "agent", "Claude"))),
+            NoteVersion(2, createdAt = 1761376700000L, reason = "manual", summary = "", authors = listOf(HistoryAuthor("d1", "device", "Pixel"))),
+        ),
+        unversioned = null,
+    )
+    private val defaultDetail = VersionDetail(
+        id = 3,
+        previousId = 2,
+        markdown = "# T\nnew\n",
+        diff = listOf(DiffOp("same", "# T"), DiffOp("add", "new")),
+    )
+
+    private inner class FakeHistoryApi : FakeNotebookApi() {
+        var onHistory: (String) -> NoteHistory = { defaultHistory }
+        var onDetail: (String, Long) -> VersionDetail = { _, version ->
+            if (version == 3L) defaultDetail else throw ApiException(ApiException.NOT_FOUND, "No such version")
+        }
+        var onRestore: (String, Long) -> RestoredVersion = { _, _ -> throw ApiException(ApiException.NOT_FOUND, "No such version") }
+        var onRevert: (String, Long) -> RevertedVersion = { _, _ -> throw ApiException(ApiException.NOT_FOUND, "No such version") }
+        var onSave: (String) -> Unit = {}
+
+        override suspend fun history(noteId: String): NoteHistory {
+            calls += "history:$noteId"
+            return onHistory(noteId)
+        }
+
+        override suspend fun versionDetail(noteId: String, version: Long): VersionDetail {
+            calls += "detail:$noteId:$version"
+            return onDetail(noteId, version)
+        }
+
+        override suspend fun restoreVersion(noteId: String, version: Long): RestoredVersion {
+            calls += "restore:$noteId:$version"
+            return onRestore(noteId, version)
+        }
+
+        override suspend fun revertVersion(noteId: String, version: Long): RevertedVersion {
+            calls += "revert:$noteId:$version"
+            return onRevert(noteId, version)
+        }
+
+        override suspend fun saveVersion(noteId: String) {
+            calls += "save:$noteId"
+            onSave(noteId)
+        }
+    }
 
     @Before
     fun start() {
-        server.start()
-        server.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse {
-                val key = "${request.method} ${request.url.encodedPath}"
-                paths += key
-                val (code, body) = answers[key] ?: (404 to """{"error":{"code":"not_found","message":"No such note"}}""")
-                return MockResponse.Builder().code(code).addHeader("Content-Type", "application/json").body(body).build()
-            }
-        }
-        answers["GET /api/notes/n/versions"] = 200 to listJson
-        answers["GET /api/notes/n/versions/3"] = 200 to detailJson
-        api = HttpPenmossApi(server.url("/").toString(), OkHttpClient())
+        calls.clear()
+        events.clear()
+        exchangeAnswer = ExchangeResult("n", ExchangeResult.Kind.APPLIED)
+        api = FakeHistoryApi()
         db = PenmossDatabase.inMemory(ApplicationProvider.getApplicationContext())
         store = NoteStore(db, now = { 1761376900000L })
     }
@@ -67,7 +110,6 @@ class HistoryModelTest {
     @After
     fun stop() {
         db.close()
-        server.close()
     }
 
     private fun withModel(block: suspend Scope.() -> Unit) = runBlocking {
@@ -116,9 +158,9 @@ class HistoryModelTest {
     @Test
     fun summariesFollowTheListTheFirstRowsFirstAndAreKept() = runBlocking {
         val commit = { n: Long -> n.toString(16).padStart(40, '0') }
-        val listed = app.penmoss.engine.api.NoteHistory((25L downTo 1L).map { app.penmoss.engine.api.NoteVersion(it, commit = commit(it), createdAt = 1761376000000L + it) })
+        val listed = NoteHistory((25L downTo 1L).map { NoteVersion(it, commit = commit(it), createdAt = 1761376000000L + it) })
         val asked = CopyOnWriteArrayList<List<String>>()
-        val split = object : app.penmoss.engine.api.PenmossApi by api {
+        val split = object : NotebookApi by api {
             override suspend fun versionList(noteId: String) = listed
 
             override suspend fun versionSummaries(noteId: String, commits: List<String>): Map<String, String> {
@@ -153,21 +195,21 @@ class HistoryModelTest {
     @Test
     fun aVersionIsNamedByItsCommitAndStaysChosenWhenIdsMove() = runBlocking {
         val (a, b, c) = listOf("a", "b", "c").map { it.repeat(40) }
-        var listed = app.penmoss.engine.api.NoteHistory(listOf(app.penmoss.engine.api.NoteVersion(2, commit = b, summary = "B"), app.penmoss.engine.api.NoteVersion(1, commit = a, summary = "A")))
-        val calls = CopyOnWriteArrayList<String>()
-        val byCommit = object : app.penmoss.engine.api.PenmossApi by api {
+        var listed = NoteHistory(listOf(NoteVersion(2, commit = b, summary = "B"), NoteVersion(1, commit = a, summary = "A")))
+        val commitCalls = CopyOnWriteArrayList<String>()
+        val byCommit = object : NotebookApi by api {
             override suspend fun versionList(noteId: String) = listed
 
-            override suspend fun versionDetailAt(noteId: String, version: Long, commit: String): app.penmoss.engine.api.VersionDetail {
-                calls += "detail $version ${commit.take(1)}"
-                return app.penmoss.engine.api.VersionDetail(version)
+            override suspend fun versionDetailAt(noteId: String, version: Long, commit: String): VersionDetail {
+                commitCalls += "detail $version ${commit.take(1)}"
+                return VersionDetail(version)
             }
 
-            override suspend fun restoreVersionAt(noteId: String, version: Long, commit: String): app.penmoss.engine.api.RestoredVersion {
-                calls += "restore $version ${commit.take(1)}"
+            override suspend fun restoreVersionAt(noteId: String, version: Long, commit: String): RestoredVersion {
+                commitCalls += "restore $version ${commit.take(1)}"
                 // The restore is a new version: the list's ids move down one.
-                listed = app.penmoss.engine.api.NoteHistory(listOf(app.penmoss.engine.api.NoteVersion(2, commit = c, summary = "C"), app.penmoss.engine.api.NoteVersion(1, commit = b, summary = "B")))
-                return app.penmoss.engine.api.RestoredVersion(changed = true)
+                listed = NoteHistory(listOf(NoteVersion(2, commit = c, summary = "C"), NoteVersion(1, commit = b, summary = "B")))
+                return RestoredVersion(changed = true)
             }
         }
         val job = SupervisorJob()
@@ -177,7 +219,7 @@ class HistoryModelTest {
             withTimeout(5_000) { model.ui.first { it.detail?.id == 2L } }
             model.restore(2)
             withTimeout(5_000) { model.ui.first { !it.busy && it.history?.versions?.first()?.commit == c && it.detail?.id == 1L } }
-            assertEquals(listOf("detail 2 b", "restore 2 b", "detail 1 b"), calls.toList())
+            assertEquals(listOf("detail 2 b", "restore 2 b", "detail 1 b"), commitCalls.toList())
         } finally {
             job.cancelAndJoin()
         }
@@ -185,12 +227,12 @@ class HistoryModelTest {
 
     @Test
     fun theRowSaysWhatEachVersionChanged() {
-        val saved = app.penmoss.engine.api.NoteVersion(2, reason = "manual", summary = "")
+        val saved = NoteVersion(2, reason = "manual", summary = "")
         assertEquals("Saved by hand", rowWords(saved))
-        val edit = app.penmoss.engine.api.NoteVersion(3, reason = "edit", summary = "Appended")
+        val edit = NoteVersion(3, reason = "edit", summary = "Appended")
         assertEquals("Appended", rowWords(edit))
         // Line counts are the row's end, not its words; both minus signs read.
-        val auto = app.penmoss.engine.api.NoteVersion(4, reason = "auto", summary = "+101 −0 lines")
+        val auto = NoteVersion(4, reason = "auto", summary = "+101 −0 lines")
         assertEquals("", rowWords(auto))
         assertEquals(101 to 0, lineCounts(auto.summary))
         assertEquals(1 to 2, lineCounts("+1 -2 lines"))
@@ -203,7 +245,7 @@ class HistoryModelTest {
         val zone = java.time.ZoneId.of("UTC")
         val now = java.time.ZonedDateTime.of(2026, 11, 15, 12, 0, 0, 0, zone).toInstant().toEpochMilli()
         val hour = 3_600_000L
-        fun at(id: Long, ms: Long) = app.penmoss.engine.api.NoteVersion(id, createdAt = ms)
+        fun at(id: Long, ms: Long) = NoteVersion(id, createdAt = ms)
         val days = versionDays(listOf(at(5, now - hour), at(4, now - 2 * hour), at(3, now - 24 * hour), at(2, now - 72 * hour), at(1, now - 400 * 24 * hour)), now, zone)
         assertEquals(listOf("Today", "Yesterday, Nov 14", "Nov 12", "Oct 11, 2025"), days.map { it.label })
         assertEquals(listOf(5L, 4L), days[0].versions.map { it.id })
@@ -213,17 +255,17 @@ class HistoryModelTest {
     @Test
     fun longUnchangedRunsFoldAroundEachChange() {
         val diff = listOf(
-            app.penmoss.engine.api.DiffOp("same", "a"),
-            app.penmoss.engine.api.DiffOp("same", "b"),
-            app.penmoss.engine.api.DiffOp("same", "c"),
-            app.penmoss.engine.api.DiffOp("same", "d"),
-            app.penmoss.engine.api.DiffOp("same", "e"),
-            app.penmoss.engine.api.DiffOp("add", "new"),
-            app.penmoss.engine.api.DiffOp("same", "f"),
-            app.penmoss.engine.api.DiffOp("same", "g"),
-            app.penmoss.engine.api.DiffOp("same", "h"),
-            app.penmoss.engine.api.DiffOp("same", "i"),
-            app.penmoss.engine.api.DiffOp("same", "j"),
+            DiffOp("same", "a"),
+            DiffOp("same", "b"),
+            DiffOp("same", "c"),
+            DiffOp("same", "d"),
+            DiffOp("same", "e"),
+            DiffOp("add", "new"),
+            DiffOp("same", "f"),
+            DiffOp("same", "g"),
+            DiffOp("same", "h"),
+            DiffOp("same", "i"),
+            DiffOp("same", "j"),
         )
         // CONTEXT keeps two lines each side of the change; the rest folds.
         assertEquals(
@@ -242,24 +284,24 @@ class HistoryModelTest {
 
     @Test
     fun restoresFlushFirstThenExchangesAtOnce() = withModel {
-        answers["POST /api/notes/n/versions/3/restore"] = 200 to """{"version":{"id":4},"changed":true}"""
+        api.onRestore = { _, _ -> RestoredVersion(changed = true) }
         model.load()
         until { it.history != null }
         events.clear()
-        paths.clear()
+        calls.clear()
         model.restore(3)
         val ui = until { it.message != null && !it.busy }
         // The editor flushed, then the restore went, then the note was exchanged at once.
         assertEquals(listOf("flush", "exchange"), events)
         assertTrue(ui.message!!.text.startsWith("Restored the version of"))
-        // The list is read again after the restore (the reload GET lands after the POST).
-        withTimeout(5_000) { while (!paths.contains("GET /api/notes/n/versions")) kotlinx.coroutines.delay(10) }
-        assertTrue(paths.indexOf("POST /api/notes/n/versions/3/restore") < paths.indexOf("GET /api/notes/n/versions"))
+        // The list is read again after the restore.
+        withTimeout(5_000) { while (!calls.contains("history:n")) kotlinx.coroutines.delay(10) }
+        assertTrue(calls.indexOf("restore:n:3") < calls.indexOf("history:n"))
     }
 
     @Test
     fun aRestoreThatChangedNothingSaysSo() = withModel {
-        answers["POST /api/notes/n/versions/3/restore"] = 200 to """{"version":{"id":3},"changed":false}"""
+        api.onRestore = { _, _ -> RestoredVersion(changed = false) }
         model.load()
         until { it.history != null }
         model.restore(3)
@@ -270,8 +312,15 @@ class HistoryModelTest {
 
     @Test
     fun revertUndoesTheAgentsChangeAndListsWhatOverlapped() = withModel {
-        answers["POST /api/notes/n/versions/3/revert"] = 200 to
-            """{"version":{"id":4},"changed":true,"conflicts":[{"part":"body","ours":["kept"],"theirs":["gone"]},{"part":"title","ours":[],"theirs":["Old"]}]}"""
+        api.onRevert = { _, _ ->
+            RevertedVersion(
+                changed = true,
+                conflicts = listOf(
+                    RevertConflict("body", ours = listOf("kept"), theirs = listOf("gone")),
+                    RevertConflict("title", ours = emptyList(), theirs = listOf("Old")),
+                ),
+            )
+        }
         model.load()
         until { it.history != null }
         events.clear()
@@ -286,17 +335,15 @@ class HistoryModelTest {
 
     @Test
     fun saveFlushesExchangesThenSaves() = withModel {
-        answers["POST /api/notes/n/versions"] = 201 to """{}"""
         model.load()
         until { it.history != null }
         events.clear()
-        paths.clear()
+        calls.clear()
         model.saveNow()
         val ui = until { it.message != null && !it.busy }
         // The version includes the phone's last edits: flush, exchange, then save.
         assertEquals(listOf("flush", "exchange"), events)
-        val saves = paths.mapIndexedNotNull { i, path -> i.takeIf { path == "POST /api/notes/n/versions" } }
-        assertEquals(1, saves.size)
+        assertEquals(1, calls.count { it == "save:n" })
         assertEquals("Saved a version of the note as it is now.", ui.message?.text)
     }
 
@@ -306,7 +353,7 @@ class HistoryModelTest {
 
     @Test
     fun restoreKeepsUnsentEdits() = withModel {
-        answers["POST /api/notes/n/versions/3/restore"] = 200 to """{"version":{"id":4},"changed":true}"""
+        api.onRestore = { _, _ -> RestoredVersion(changed = true) }
         store.editor.addPending("n", "EDIT", "e1")
         model.load()
         until { it.history != null }
@@ -320,7 +367,7 @@ class HistoryModelTest {
 
     @Test
     fun revertKeepsUnsentEdits() = withModel {
-        answers["POST /api/notes/n/versions/3/revert"] = 200 to """{"version":{"id":4},"changed":true,"conflicts":[]}"""
+        api.onRevert = { _, _ -> RevertedVersion(changed = true, conflicts = emptyList()) }
         store.editor.addPending("n", "EDIT", "e1")
         model.load()
         until { it.history != null }
@@ -334,7 +381,6 @@ class HistoryModelTest {
 
     @Test
     fun saveKeepsUnsentEdits() = withModel {
-        answers["POST /api/notes/n/versions"] = 201 to """{}"""
         store.editor.addPending("n", "EDIT", "e1")
         model.load()
         until { it.history != null }
@@ -348,14 +394,14 @@ class HistoryModelTest {
 
     @Test
     fun restoreFailureKeepsUnsentEditsAndSkipsTheExchange() = withModel {
-        answers["POST /api/notes/n/versions/3/restore"] = 500 to """{"error":{"code":"boom","message":"Broken"}}"""
+        api.onRestore = { _, _ -> throw ApiException("boom", "Broken") }
         store.editor.addPending("n", "EDIT", "e1")
         model.load()
         until { it.history != null }
         events.clear()
         model.restore(3)
         val ui = until { it.message != null && !it.busy }
-        // The POST threw, so the exchange never ran; nothing queued was dropped.
+        // The restore threw, so the exchange never ran; nothing queued was dropped.
         assertEquals(listOf("flush"), events)
         assertEquals("That did not work. Try again.", ui.message?.text)
         assertEquals(listOf("EDIT"), pendingUpdates())
@@ -363,7 +409,7 @@ class HistoryModelTest {
 
     @Test
     fun revertFailureKeepsUnsentEditsAndSkipsTheExchange() = withModel {
-        answers["POST /api/notes/n/versions/3/revert"] = 500 to """{"error":{"code":"boom","message":"Broken"}}"""
+        api.onRevert = { _, _ -> throw ApiException("boom", "Broken") }
         store.editor.addPending("n", "EDIT", "e1")
         model.load()
         until { it.history != null }
@@ -377,7 +423,7 @@ class HistoryModelTest {
 
     @Test
     fun saveFailureKeepsUnsentEdits() = withModel {
-        answers["POST /api/notes/n/versions"] = 500 to """{"error":{"code":"boom","message":"Broken"}}"""
+        api.onSave = { throw ApiException("boom", "Broken") }
         store.editor.addPending("n", "EDIT", "e1")
         model.load()
         until { it.history != null }
@@ -391,25 +437,24 @@ class HistoryModelTest {
 
     @Test
     fun saveAbortsWhenTheExchangeDidNotGoThrough() = withModel {
-        answers["POST /api/notes/n/versions"] = 201 to """{}"""
         store.editor.addPending("n", "EDIT", "e1")
         model.load()
         until { it.history != null }
         events.clear()
-        paths.clear()
+        calls.clear()
         exchangeAnswer = null
         model.saveNow()
         val ui = until { it.message != null && !it.busy }
         // The exchange failed, so the version is not saved without the phone's last edits.
         assertEquals(listOf("flush", "exchange"), events)
-        assertTrue(paths.none { it == "POST /api/notes/n/versions" })
+        assertTrue(calls.none { it == "save:n" })
         assertEquals("The version was not saved: the notebook didn’t answer. Try again.", ui.message?.text)
         assertEquals(listOf("EDIT"), pendingUpdates())
     }
 
     @Test
     fun restoreSaysTheContentIsStillComingWhenTheExchangeFails() = withModel {
-        answers["POST /api/notes/n/versions/3/restore"] = 200 to """{"version":{"id":4},"changed":true}"""
+        api.onRestore = { _, _ -> RestoredVersion(changed = true) }
         store.editor.addPending("n", "EDIT", "e1")
         model.load()
         until { it.history != null }
@@ -426,7 +471,7 @@ class HistoryModelTest {
 
     @Test
     fun revertSaysTheContentIsStillComingWhenTheExchangeFails() = withModel {
-        answers["POST /api/notes/n/versions/3/revert"] = 200 to """{"version":{"id":4},"changed":true,"conflicts":[]}"""
+        api.onRevert = { _, _ -> RevertedVersion(changed = true, conflicts = emptyList()) }
         model.load()
         until { it.history != null }
         events.clear()
@@ -442,13 +487,13 @@ class HistoryModelTest {
     fun aFailedSelectKeepsTheDetailAlreadyRead() = withModel {
         model.load()
         until { it.detail?.id == 3L }
-        // v2 will not load (404): the v3 diff stays, with the error said.
+        // v2 will not load: the v3 diff stays, with the error said.
         model.select(2)
         val failed = until { it.detailError != null && !it.detailLoading }
         assertEquals(2L, failed.selected)
         assertEquals(3L, failed.detail?.id)
         // Back on v3 while it will not load either: its diff still shows.
-        answers.remove("GET /api/notes/n/versions/3")
+        api.onDetail = { _, _ -> throw ApiException(ApiException.NOT_FOUND, "No such version") }
         model.select(3)
         val back = until { it.detailError != null && !it.detailLoading && it.selected == 3L }
         assertEquals(3L, back.detail?.id)
@@ -457,7 +502,7 @@ class HistoryModelTest {
     @Test
     fun offlineShowsTheCachedListAndSaysSo() = runBlocking {
         store.editor.cacheHistory("n", listJson)
-        val closed = HttpPenmossApi("http://127.0.0.1:9/", OkHttpClient())
+        val closed = FakeNotebookApi()
         val job = SupervisorJob()
         val model = HistoryModel(
             "n",
@@ -481,7 +526,7 @@ class HistoryModelTest {
 
     @Test
     fun offlineWithNothingCachedSaysHistoryNeedsAConnection() = runBlocking {
-        val closed = HttpPenmossApi("http://127.0.0.1:9/", OkHttpClient())
+        val closed = FakeNotebookApi()
         val job = SupervisorJob()
         val model = HistoryModel(
             "n",
@@ -505,8 +550,8 @@ class HistoryModelTest {
 
     @Test
     fun aRefusalSaysTheServerCouldNotLoadIt() = withModel {
-        // A 401 is a refusal like any other since T59 (A1040): no sign-in to lose.
-        answers["GET /api/notes/n/versions"] = 401 to """{"error":{"code":"unauthorized","message":"Unauthorized"}}"""
+        // An unauthorized refusal behaves like any other refusal since T59 (A1040).
+        api.onHistory = { throw ApiException(ApiException.UNAUTHORIZED, "Unauthorized") }
         model.load()
         val ui = withTimeout(5_000) { model.ui.first { it.problem != null } }
         assertEquals("Version history could not read this notebook’s git history. Try again in a moment.", ui.problem)

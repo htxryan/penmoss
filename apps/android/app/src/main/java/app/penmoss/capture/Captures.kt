@@ -11,7 +11,7 @@ import app.penmoss.data.PictureRefused
 import app.penmoss.engine.api.ApiException
 import app.penmoss.engine.api.CaptureClip
 import app.penmoss.engine.api.CaptureRequest
-import app.penmoss.engine.api.PenmossApi
+import app.penmoss.engine.api.NotebookApi
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.time.ZoneId
@@ -40,7 +40,7 @@ class Captures(
     private val dao: CaptureDao,
     private val store: NoteStore,
     private val pictures: Attachments,
-    private val api: PenmossApi,
+    private val api: NotebookApi,
     /** A capture was saved, or the person asked for one to be tried again: sync soon. */
     private val onSaved: () -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,

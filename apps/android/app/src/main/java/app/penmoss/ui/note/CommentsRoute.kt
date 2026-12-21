@@ -36,7 +36,7 @@ internal fun NoteCommentsSheet(
     val sheetScope = rememberCoroutineScope()
     val sendTo = remember(noteId) {
         // Once a sync has landed, the list says which sessions are gone (A1062, A1077).
-        SendToModel(graph.comments, sheetScope, onListed = { listed -> if (listed.synced) comments.sessions(listed.sessions) })
+        SendToModel(graph.api, sheetScope, onListed = { listed -> if (listed.synced) comments.sessions(listed.sessions) })
     }
     val sendToUi by sendTo.ui.collectAsStateWithLifecycle()
     // The note's comments are shown: read the sessions, which fails deliveries to one gone.

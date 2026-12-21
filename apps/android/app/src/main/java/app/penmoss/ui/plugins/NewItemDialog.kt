@@ -25,7 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.typedLength
-import app.penmoss.engine.api.PenmossCommentsApi
+import app.penmoss.engine.api.NotebookApi
 import app.penmoss.engine.api.PluginKindSummary
 import app.penmoss.engine.bridge.CommentTarget
 import app.penmoss.ui.common.DialogButton
@@ -52,7 +52,7 @@ fun NewItemDialog(
     kind: PluginKindSummary,
     /** Where it goes, as the Mac says it: the folder's path, or the notebook's top level. */
     goesIn: String,
-    sessions: PenmossCommentsApi,
+    sessions: NotebookApi,
     onDismiss: () -> Unit,
     onCreate: (NewItemChoice) -> Unit,
 ) {

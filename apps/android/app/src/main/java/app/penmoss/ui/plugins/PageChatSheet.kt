@@ -71,7 +71,7 @@ internal fun PageChatSheet(
     val draft by comments.draft.collectAsStateWithLifecycle()
     val chat = chatThread(state.threads)
     val scope = rememberCoroutineScope()
-    val sendTo = remember(pageId) { SendToModel(graph.comments, scope) }
+    val sendTo = remember(pageId) { SendToModel(graph.api, scope) }
     val sendToUi by sendTo.ui.collectAsStateWithLifecycle()
     var target by remember { mutableStateOf<CommentTarget?>(null) }
     var picking by remember { mutableStateOf(false) }

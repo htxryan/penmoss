@@ -27,8 +27,7 @@ import app.penmoss.TestGraphs
 import app.penmoss.data.PenmossDatabase
 import app.penmoss.engine.api.ChangedNote
 import app.penmoss.engine.api.ChangesPage
-import app.penmoss.engine.api.HttpPenmossApi
-import app.penmoss.engine.api.NotebookApi
+import app.penmoss.engine.api.FakeNotebookApi
 import app.penmoss.engine.api.PluginInstalled
 import app.penmoss.engine.api.PluginOriginSummary
 import app.penmoss.engine.api.PluginPreview
@@ -52,7 +51,6 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
-import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -104,7 +102,7 @@ class PluginScreensTest {
     }
     private fun installedOrigin() = installs.lastOrNull()?.let { Json.parseToJsonElement(it).jsonObject["release"]?.jsonPrimitive?.content }
 
-    private val api = object : NotebookApi by HttpPenmossApi("http://127.0.0.1:9/", OkHttpClient()) {
+    private val api = object : FakeNotebookApi() {
         /** The contract's answer, with each plugin as this phone's states say (the web's rules). */
         override suspend fun plugins(states: String): PluginsSummary {
             asked += states
@@ -507,7 +505,7 @@ class PluginScreensTest {
             active = true,
             offered = true,
         )
-        val api = object : app.penmoss.engine.api.PenmossCommentsApi {
+        val api = object : app.penmoss.engine.api.FakeNotebookApi() {
             override suspend fun agentSessions() = app.penmoss.engine.api.AgentSessionList(sessions = listOf(session))
         }
         val page = app.penmoss.engine.api.PluginKindSummary(

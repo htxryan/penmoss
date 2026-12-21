@@ -14,7 +14,7 @@ import app.penmoss.engine.api.DiffOp
 import app.penmoss.engine.api.HistoryAuthor
 import app.penmoss.engine.api.NoteHistory
 import app.penmoss.engine.api.NoteVersion
-import app.penmoss.engine.api.PenmossApi
+import app.penmoss.engine.api.NotebookApi
 import app.penmoss.engine.api.PenmossJson
 import app.penmoss.engine.api.RevertConflict
 import app.penmoss.engine.api.VersionDetail
@@ -180,7 +180,7 @@ data class HistoryUi(
 class HistoryModel(
     private val noteId: String,
     private val store: NoteStore,
-    private val api: PenmossApi,
+    private val api: NotebookApi,
     private val flushEditor: suspend () -> Unit,
     private val exchangeNow: suspend () -> ExchangeResult?,
     scope: CoroutineScope? = null,

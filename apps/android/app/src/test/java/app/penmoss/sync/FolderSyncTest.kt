@@ -8,7 +8,6 @@ import app.penmoss.data.NoteStore
 import app.penmoss.data.PenmossDatabase
 import app.penmoss.data.Attachments
 import app.penmoss.editor.OpenEditors
-import app.penmoss.engine.api.HttpPenmossApi
 import app.penmoss.engine.bridge.PageNote
 import app.penmoss.engine.sync.SyncEngine
 import app.penmoss.stopScope
@@ -17,33 +16,31 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import mockwebserver3.MockWebServer
-import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.IOException
 import java.util.concurrent.Executors
 
 /**
- * Folders managed offline, then synced (T40 P4, NT2–NT7): the app's real
- * coordinator, engine, Room store, folder sender, filer and HTTP client
- * against a small fake Penmoss server. A create, rename, move, sort and
- * reorder made in airplane mode reach the server in order on the first pass
- * that can, and a note filed into a folder made offline arrives after it.
+ * Folders managed offline, then synced (T40 P4, NT2–NT7): the app's real coordinator, engine,
+ * Room store, folder sender and filer against an in-process fake
+ * [app.penmoss.engine.api.NotebookApi]. A create, rename, move, sort and reorder made in airplane
+ * mode reach the notebook in order on the first pass that can, and a note filed into a folder made
+ * offline arrives after it.
  */
 @RunWith(AndroidJUnit4::class)
 class FolderSyncTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val server = MockWebServer()
-    private val penmoss = FakePenmoss()
+    private val penmoss = SyncNotebookFake()
 
-    /** Airplane mode: every request fails before it leaves the phone. */
-    @Volatile
-    private var online = true
+    private var online: Boolean
+        get() = penmoss.online
+        set(value) {
+            penmoss.online = value
+        }
 
     private val thread = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
     private val scope = CoroutineScope(SupervisorJob() + thread)
@@ -53,21 +50,15 @@ class FolderSyncTest {
 
     @Before
     fun setUp() {
-        server.dispatcher = penmoss
-        server.start()
-        val http = OkHttpClient.Builder()
-            .addInterceptor { chain -> if (!online) throw IOException("airplane mode") else chain.proceed(chain.request()) }
-            .build()
-        val api = HttpPenmossApi(server.url("/").toString(), http)
         db = PenmossDatabase.inMemory(context)
         store = NoteStore(db)
-        val attachments = Attachments(db.attachments(), context.cacheDir, context.filesDir, api)
+        val attachments = Attachments(db.attachments(), context.cacheDir, context.filesDir, penmoss)
         val work = PassWork(
             store,
             attachments,
-            NoteFiler(store, api),
+            NoteFiler(store, penmoss),
             OpenEditors(),
-            folders = FolderSender(store, api),
+            folders = FolderSender(store, penmoss),
         )
         lateinit var engine: SyncEngine
         sync = SyncCoordinator(
@@ -77,7 +68,7 @@ class FolderSyncTest {
             afterPass = work::afterPass,
             beforeNote = work::beforeNote,
         )
-        engine = SyncEngine(api, store) { sync.publish(it) }
+        engine = SyncEngine(penmoss, store) { sync.publish(it) }
     }
 
     @After
@@ -86,7 +77,6 @@ class FolderSyncTest {
         stopScope(scope)
         thread.close()
         db.close()
-        server.close()
     }
 
     /** One sync pass, as the app runs in front or WorkManager in the background. */
@@ -117,7 +107,7 @@ class FolderSyncTest {
         // Back online: one pass sends them in the order they were asked.
         online = true
         assertEquals(PassOutcome.SYNCED, pass())
-        assertEquals(listOf("POST /api/folders", "PATCH b", "PATCH $made", "PATCH a"), penmoss.folderCalls.toList())
+        assertEquals(listOf("CREATE", "PATCH b", "PATCH $made", "PATCH a"), penmoss.folderCalls.toList())
         runBlocking { assertTrue(store.folders.folderOpsDue().isEmpty()) }
         // And the next pass's tree, the server's own, agrees.
         assertEquals(PassOutcome.SYNCED, pass())
@@ -138,7 +128,7 @@ class FolderSyncTest {
         online = true
         assertEquals(PassOutcome.SYNCED, pass())
         // The folder first, then the note filed into it.
-        assertEquals("POST /api/folders", penmoss.folderCalls.first())
+        assertEquals("CREATE", penmoss.folderCalls.first())
         assertTrue(penmoss.moves.contains("new" to runBlocking { store.editor.note("new")!!.folderId }))
         runBlocking { assertEquals(0, store.folders.folderOpsWaiting()) }
     }
@@ -207,7 +197,7 @@ class FolderSyncTest {
     fun aCreateTriedWithNoAnswerIsDeletedRatherThanCancelled() {
         assertEquals(PassOutcome.SYNCED, pass())
         // The create is applied but its answer never comes back: the op stays queued, tried.
-        penmoss.folderCreateAppliedThenFails = 500
+        penmoss.folderCreateAppliedThenFails = true
         val made = runBlocking { store.folders.createFolder("Temporary", null)!! }
         assertEquals(PassOutcome.SYNCED, pass())
         runBlocking { assertEquals(1, store.folders.folderOpsWaiting()) }

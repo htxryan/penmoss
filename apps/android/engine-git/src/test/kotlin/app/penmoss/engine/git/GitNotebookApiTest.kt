@@ -37,7 +37,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /**
- * What a git notebook's API sends the engine page and reads back (A1753): each `PenmossApi` method
+ * What a git notebook's API sends the engine page and reads back (A1753): each `NotebookApi` method
  * is one `notebook` call naming its operation, with its arguments as JSON; a refusal is an
  * [ApiException] with the page's status and code; a page that can't answer is an [IOException].
  * The page here is scripted; `GitCrossEngineTest` runs the real one.

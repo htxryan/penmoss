@@ -2,7 +2,7 @@ package app.penmoss.sync
 
 import app.penmoss.data.NoteStore
 import app.penmoss.engine.api.ApiException
-import app.penmoss.engine.api.PenmossApi
+import app.penmoss.engine.api.NotebookApi
 import java.io.IOException
 
 /**
@@ -23,7 +23,7 @@ import java.io.IOException
  * a 404 that says so (`noSuchNote`) drops the phone's copy.
  * Signing out keeps them.
  */
-class TrashSender(private val store: NoteStore, private val api: PenmossApi) {
+class TrashSender(private val store: NoteStore, private val api: NotebookApi) {
     suspend fun sendRestores() {
         // A pass that ended with a request in flight (the process stopped) left it marked.
         store.trash.requeueTrashInFlight()

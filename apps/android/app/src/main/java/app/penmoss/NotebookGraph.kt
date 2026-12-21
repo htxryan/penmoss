@@ -12,9 +12,6 @@ import app.penmoss.data.PenmossDatabase
 import app.penmoss.editor.OpenEditors
 import app.penmoss.engine.api.ApiException
 import app.penmoss.engine.api.NotebookApi
-import app.penmoss.engine.api.PenmossApi
-import app.penmoss.engine.api.PenmossCommentsApi
-import app.penmoss.engine.api.PenmossPurgeApi
 import app.penmoss.engine.notes.Ulid
 import app.penmoss.engine.settings.PluginFeatures
 import app.penmoss.engine.sync.SyncEngine
@@ -45,9 +42,9 @@ import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * One git notebook's graph (T50 G7, A880; architecture review A1, A1469): its own Room database,
- * files and notes server on the phone (the engine page's `LocalServer`, A874), so nothing
- * crosses notebooks (A826), and everything its screens use. It is built by the hub beside the
- * [device] graph, whose settings, hub, network and errors it shares.
+ * files and in-process notebook engine (`NotebookApi`, A874, A1753, A1984), so nothing crosses
+ * notebooks (A826), and everything its screens use. It is built by the hub beside the [device]
+ * graph, whose settings, hub, network and errors it shares.
  */
 class NotebookGraph(
     context: Context,
@@ -59,8 +56,8 @@ class NotebookGraph(
     /** The notebook's own id, the same on every device. */
     val notebookId: String,
     val name: String,
-    /** Its notes server on the phone. */
-    internal val notesServer: NotebookApi,
+    /** Its notebook engine on the phone. */
+    val api: NotebookApi,
 ) {
     companion object {
         /**
@@ -87,14 +84,6 @@ class NotebookGraph(
     private val cacheRoot: File = File(context.cacheDir, "git-graphs/$localId")
 
     private val appContext = context.applicationContext
-
-    val api: PenmossApi = notesServer
-
-    /** Send to…'s sessions (T60, A1076): the notebook's WorkspaceDoc, through its notes server. */
-    val comments: PenmossCommentsApi = notesServer
-
-    /** Delete for good (T40 P3a): the page asks the person first (A877). */
-    val purge: PenmossPurgeApi = notesServer
 
     /** Each note's toggles as this phone left them (T40 P8, ED8): cleared with the cache. */
     val folds = FoldStore(database.folds())
@@ -125,7 +114,7 @@ class NotebookGraph(
         device.scope.launch { if (store.settings.changeSetting(key, value)) sync.requestSync() }
     }
 
-    /** Settings has said which changes the notes server refused; the person has read it. */
+    /** Settings has said which changes the notebook refused; the person has read it. */
     fun dismissSettingsRefusal() {
         device.scope.launch { store.settings.dismissSettingsRefusal() }
     }
@@ -226,7 +215,7 @@ class NotebookGraph(
             status is SyncStatus.Idle -> "not synced yet"
             status is SyncStatus.Syncing -> "syncing"
             status is SyncStatus.Synced -> "synced"
-            status is SyncStatus.Offline && status.serverError -> "server error"
+            status is SyncStatus.Offline && status.engineError -> "engine error"
             else -> "offline"
         }
         val failure = sync.lastFailure

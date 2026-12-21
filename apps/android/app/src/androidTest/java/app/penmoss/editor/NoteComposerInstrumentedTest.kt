@@ -9,7 +9,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.penmoss.data.NoteStore
 import app.penmoss.data.PenmossDatabase
 import app.penmoss.data.UpdateEntity
-import app.penmoss.engine.api.PenmossApi
+import app.penmoss.engine.api.NotebookApi
 import app.penmoss.engine.api.TemplateContent
 import app.penmoss.engine.bridge.BlockPlugin
 import app.penmoss.engine.bridge.BridgeProtocol
@@ -65,7 +65,7 @@ class NoteComposerInstrumentedTest {
     private val said = CopyOnWriteArrayList<String>()
     private val extracted = CopyOnWriteArrayList<String>()
 
-    private object NoServer : NoteSync {
+    private object NoSync : NoteSync {
         override val exchanges = MutableSharedFlow<ExchangeResult>()
 
         override val foreground = MutableStateFlow(true)
@@ -85,10 +85,10 @@ class NoteComposerInstrumentedTest {
         scenario = ActivityScenario.launch(ComponentActivity::class.java)
         scenario.onActivity { activity ->
             channel = EditorWebView.Channel()
-            controller = NoteEditorController(NOTE, store, NoServer, scope, channel::send, onOpenNote = {})
+            controller = NoteEditorController(NOTE, store, NoSync, scope, channel::send, onOpenNote = {})
             scope.launch { controller.notices.collect { said += it } }
             // The template is handed to the composer here, so the notebook's engine is never asked.
-            composer = NoteComposer(NOTE, store, NoServer, { error("No engine in this test") as PenmossApi }, scope, channel::send, { said += it })
+            composer = NoteComposer(NOTE, store, NoSync, { error("No engine in this test") as NotebookApi }, scope, channel::send, { said += it })
             webView = EditorWebView.create(
                 activity,
                 channel,

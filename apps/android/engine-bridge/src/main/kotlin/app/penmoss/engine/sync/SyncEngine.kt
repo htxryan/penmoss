@@ -1,7 +1,7 @@
 package app.penmoss.engine.sync
 
 import app.penmoss.engine.api.ApiException
-import app.penmoss.engine.api.PenmossApi
+import app.penmoss.engine.api.NotebookApi
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -29,7 +29,7 @@ data class SyncReport(
  * app runs a pass when it starts, comes to the foreground or saves an edit.
  */
 class SyncEngine(
-    private val api: PenmossApi,
+    private val api: NotebookApi,
     private val store: SyncStore,
     private val listener: ExchangeListener = ExchangeListener {},
 ) {

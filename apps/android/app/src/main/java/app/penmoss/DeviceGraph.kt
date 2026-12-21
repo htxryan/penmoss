@@ -291,7 +291,7 @@ class DeviceGraph(
                 // Its graph is built off the main thread too: it makes its folders and opens its database.
                 val journal = withContext(Dispatchers.IO) { attempt { hub.graph(id) }.getOrNull() } ?: return@collectLatest
                 val follower = JournalDeviceSettings(store, journal.store.settings) { set ->
-                    journal.notesServer.changeDeviceSettings(set).device
+                    journal.api.changeDeviceSettings(set).device
                 }
                 journalSettings.value = follower
                 // Its tree carries the device map: a pass now reads it.

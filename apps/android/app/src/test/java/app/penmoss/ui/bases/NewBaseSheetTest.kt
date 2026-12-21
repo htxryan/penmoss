@@ -15,17 +15,15 @@ import app.penmoss.DeviceGraph
 import app.penmoss.NotebookGraph
 import app.penmoss.TestGraphs
 import app.penmoss.data.PenmossDatabase
-import app.penmoss.engine.api.HttpPenmossApi
+import app.penmoss.engine.api.FakeNotebookApi
 import app.penmoss.engine.api.NewBaseChoice
 import app.penmoss.engine.api.NewBaseGuide
 import app.penmoss.engine.api.NewBaseSource
-import app.penmoss.engine.api.NotebookApi
 import app.penmoss.stopMainScope
 import app.penmoss.ui.common.PenmossTheme
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
-import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -54,7 +52,7 @@ class NewBaseSheetTest {
     private val words = strict.decodeFromJsonElement(NewBaseGuide.serializer(), contract.getValue("words"))
     private val asked = CopyOnWriteArrayList<Pair<NewBaseSource, NewBaseChoice?>>()
 
-    private val api = object : NotebookApi by HttpPenmossApi("http://127.0.0.1:9/", OkHttpClient()) {
+    private val api = object : FakeNotebookApi() {
         override suspend fun guideNewBase(source: NewBaseSource, choice: NewBaseChoice?): NewBaseGuide {
             asked += source to choice
             return if (choice != null) words else folder

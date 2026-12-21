@@ -6,12 +6,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.penmoss.data.NoteStore
 import app.penmoss.data.OfflineSearch
 import app.penmoss.data.PenmossDatabase
-import app.penmoss.engine.api.HttpPenmossApi
 import app.penmoss.engine.api.SearchFilters
 import app.penmoss.engine.sync.SyncEngine
 import kotlinx.coroutines.runBlocking
-import mockwebserver3.MockWebServer
-import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -20,21 +17,23 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.IOException
 
 /**
- * The offline index filled by sync (T40 P6, FD3, FD4): the app's real engine, Room store and HTTP
- * client against the fake Penmoss server. Text comes with `/sync/batch` on passes that may
- * prefetch, only when it changed; tags come with `/sync/changes`; then search works offline.
+ * The offline index filled by sync (T40 P6, FD3, FD4): the app's real engine and Room store
+ * against an in-process fake [app.penmoss.engine.api.NotebookApi]. Text comes with `batch` on
+ * passes that may prefetch, only when it changed; tags come with `changes`; then search works
+ * offline.
  */
 @RunWith(AndroidJUnit4::class)
 class SearchSyncTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val server = MockWebServer()
-    private val penmoss = FakePenmoss()
+    private val penmoss = SyncNotebookFake()
 
-    @Volatile
-    private var online = true
+    private var online: Boolean
+        get() = penmoss.online
+        set(value) {
+            penmoss.online = value
+        }
 
     private lateinit var db: PenmossDatabase
     private lateinit var store: NoteStore
@@ -43,22 +42,15 @@ class SearchSyncTest {
 
     @Before
     fun setUp() {
-        server.dispatcher = penmoss
-        server.start()
-        val http = OkHttpClient.Builder()
-            .addInterceptor { chain -> if (!online) throw IOException("airplane mode") else chain.proceed(chain.request()) }
-            .build()
-        val api = HttpPenmossApi(server.url("/").toString(), http)
         db = PenmossDatabase.inMemory(context)
         store = NoteStore(db)
-        engine = SyncEngine(api, store)
+        engine = SyncEngine(penmoss, store)
         search = OfflineSearch(db)
     }
 
     @After
     fun tearDown() {
         db.close()
-        server.close()
     }
 
     private fun ids(query: String, filters: SearchFilters = SearchFilters()) = runBlocking { search.search(query, filters, prefixLast = false).map { it.noteId } }
