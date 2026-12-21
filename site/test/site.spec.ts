@@ -344,9 +344,11 @@ test.describe('the brochure pages', () => {
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       const [apps, agents] = await page.locator('.arch-group').all();
+      expect(apps).toBeDefined();
+      expect(agents).toBeDefined();
       const repo = (await page.locator('.arch-repo').boundingBox())!;
-      const a = (await apps.boundingBox())!;
-      const b = (await agents.boundingBox())!;
+      const a = (await apps!.boundingBox())!;
+      const b = (await agents!.boundingBox())!;
       expect(Math.abs(a.y - b.y), `${width}`).toBeLessThan(2);
       expect(repo.y, `${width}`).toBeGreaterThan(a.y + a.height);
     }
@@ -675,14 +677,15 @@ test.describe('the docs', () => {
   });
 
   // A1351: the pages that moved answer with a permanent redirect to where their text went.
-  for (const [from, to] of [
+  const redirects: readonly (readonly [string, string])[] = [
     ['/docs/agents/claude-code/', '/docs/agents/connect/'],
     ['/docs/agents/codex/', '/docs/agents/connect/'],
     ['/docs/agents/opencode', '/docs/agents/connect/'],
     ['/docs/agents/other-mcp/', '/docs/agents/connect/'],
     ['/docs/mac/', '/docs/install/mac/'],
     ['/docs/android', '/docs/install/android/'],
-  ]) {
+  ];
+  for (const [from, to] of redirects) {
     test(`${from} moved to ${to}`, async ({ page, request }) => {
       const response = await request.get(from, { maxRedirects: 0 });
       expect(response.status()).toBe(301);

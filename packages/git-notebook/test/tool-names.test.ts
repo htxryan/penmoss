@@ -3,7 +3,8 @@
  * PEN-219), so a new tool is catalogued by running this with PENMOSS_WRITE_CONTRACTS=1, never by
  * typing its name twice.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { writeContract } from '@penmoss/test-kit/contracts';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { agentBlocks, agentKinds, SHIPPED_AGENT_FILES } from '@penmoss/plugins/agent';
@@ -12,7 +13,7 @@ import { localTools } from '../src/local/mcp';
 import { LIST_PLUGINS, pluginTools } from '../src/local/tools';
 
 const GENERATED = fileURLToPath(
-  new URL('../../core/src/analytics/tool-names.gen.ts', import.meta.url),
+  new URL('../../analytics/src/catalogue/tool-names.gen.ts', import.meta.url),
 );
 
 function generated(): string {
@@ -52,7 +53,7 @@ function generated(): string {
 describe('the analytics catalogue’s tool names', () => {
   it('are generated from the tools’ definitions', () => {
     const want = generated();
-    if (process.env['PENMOSS_WRITE_CONTRACTS'] === '1') writeFileSync(GENERATED, want);
+    writeContract(GENERATED, want);
     expect(readFileSync(GENERATED, 'utf8')).toBe(want);
   });
 });

@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,12 +37,17 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
+import app.penmoss.engine.git.CommitKeyType
 import app.penmoss.engine.git.GitEngineStatus
 import app.penmoss.engine.git.GitNotebookView
 import app.penmoss.engine.git.PendingPurge
+import app.penmoss.engine.settings.NotebookBadge
+import app.penmoss.engine.settings.NotebookBadges
 import app.penmoss.ui.common.Button
 import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.DotState
+import app.penmoss.ui.common.IconButton
+import app.penmoss.ui.common.NotebookBadgeView
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.TextButton
@@ -55,9 +63,11 @@ import app.penmoss.ui.settings.DotMarkOf
 import app.penmoss.ui.settings.GroupTitle
 import app.penmoss.ui.settings.Help
 import app.penmoss.ui.settings.SectionScreen
+import app.penmoss.ui.settings.SettingsIcons
 import app.penmoss.ui.settings.settingRow
 import java.time.ZoneId
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonElement
 
 /** What the All Notebooks row says (T50 G7; PEN-146): what it holds, or how to start. */
 fun gitSummary(count: Int): String = when (count) {
@@ -115,7 +125,7 @@ data class GitRow(
     /** Notes taken back with Keep note while this screen is open, each with its Undo (A913). */
     val kept: List<PendingPurge> = emptyList(),
     /** Its badge (A1579): the default until its settings are read. */
-    val badge: app.penmoss.engine.settings.NotebookBadge = app.penmoss.engine.settings.NotebookBadges.defaultBadge(view.notebookId, view.name),
+    val badge: NotebookBadge = NotebookBadges.defaultBadge(view.notebookId, view.name),
     /** The GitHub account the notebook syncs as, when its token is that account's (PEN-311 item 6). */
     val account: String? = null,
 )
@@ -175,7 +185,7 @@ class GitNotebooksActions(
     val onSignCommits: (String, Boolean) -> Unit = { _, _ -> },
     val onCopySigningKey: (String) -> Unit = {},
     /** Makes a new signing key of a kind, replacing this phone's (add the new one to GitHub). */
-    val onNewSigningKey: (app.penmoss.engine.git.CommitKeyType) -> Unit = {},
+    val onNewSigningKey: (CommitKeyType) -> Unit = {},
     val onCadence: (String, Int, Int) -> Unit = { _, _, _ -> },
     /** This notebook's own commit name and email (#170 F6); blank both for this phone's. */
     val onAuthor: (String, String, String) -> Unit = { _, _, _ -> },
@@ -212,7 +222,7 @@ class GitNotebooksActions(
     /** Keep Settings in Step (A1137; PEN-148), this phone's choice. */
     val onInStep: (Boolean) -> Unit = {},
     /** Changes a notebook's badge (A1579): `badge.color` or `badge.glyph`, null back to its default. */
-    val onBadge: (String, String, kotlinx.serialization.json.JsonElement?) -> Unit = { _, _, _ -> },
+    val onBadge: (String, String, JsonElement?) -> Unit = { _, _, _ -> },
     /** The notebook's Relay URL (PEN-354): read and set (null clears). */
     val relayUrl: (String) -> String? = { null },
     val onRelayUrl: (String, String?) -> Unit = { _, _ -> },
@@ -256,8 +266,8 @@ fun GitNotebooksScreen(
         scrollArea = if (ui.home) null else "settings",
         actions = {
             if (onSettings != null) {
-                app.penmoss.ui.common.IconButton(onClick = trackedClick("home.settings", onSettings), modifier = Modifier.testTag("homeSettingsGear")) {
-                    androidx.compose.material3.Icon(app.penmoss.ui.settings.SettingsIcons.Gear, contentDescription = "Settings")
+                IconButton(onClick = trackedClick("home.settings", onSettings), modifier = Modifier.testTag("homeSettingsGear")) {
+                    Icon(SettingsIcons.Gear, contentDescription = "Settings")
                 }
             }
         },
@@ -295,8 +305,8 @@ fun GitNotebooksScreen(
         if (ui.rows.isNotEmpty()) {
             GroupTitle("Background Sync", Modifier.settingRow("background-sync"))
             // How often, while the app is closed (PEN-311 item 2); 15 minutes is Android's least.
-            for (minutes in app.penmoss.git.GitScheduler.EVERY_MIN) {
-                app.penmoss.ui.settings.ChoiceRow(
+            for (minutes in GitScheduler.EVERY_MIN) {
+                ChoiceRow(
                     label = everyLabel(minutes),
                     supporting = null,
                     selected = ui.backgroundEveryMin == minutes,
@@ -460,9 +470,9 @@ private fun Picker(label: String, shown: String, options: List<Pair<String?, Str
             trailingContent = { Text("$shown ›", Modifier.testTag("$tag-shown"), color = MaterialTheme.colorScheme.onSurfaceVariant) },
             modifier = Modifier.testTag(tag).clickable(role = Role.Button, onClick = trackedClick(event) { open = true }),
         )
-        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             for ((id, name) in options) {
-                androidx.compose.material3.DropdownMenuItem(
+                DropdownMenuItem(
                     text = { Text(name) },
                     onClick = trackedClick("settings.git-notebooks.copy-settings.pick") {
                         open = false
@@ -484,7 +494,7 @@ private fun NotebookRow(row: GitRow, primary: Boolean, modifier: Modifier = Modi
         headlineContent = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Its badge before its name (A1579), as the Mac's sidebar and Settings show it.
-                app.penmoss.ui.common.NotebookBadgeView(row.badge, view.name, decorative = true)
+                NotebookBadgeView(row.badge, view.name, decorative = true)
                 Text(view.name)
                 if (primary) PrimaryChip()
             }

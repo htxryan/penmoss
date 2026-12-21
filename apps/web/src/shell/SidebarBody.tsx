@@ -1,15 +1,16 @@
 import { useRef } from 'react';
-import { useScrollArea } from '../analytics/scroll';
-import { Calendar } from '../journal/Calendar';
-import { QuickAccessSection } from '../notes/QuickAccessSection';
-import { RecentSection } from '../notes/RecentSection';
-import { SourceScope } from '../sources/context';
-import { useSourcesState } from '../sources/hooks';
-import { JournalScope } from '../sources/JournalScope';
-import { NotebooksSection } from '../sources/NotebooksSection';
-import type { Source } from '../sources/registry';
-import { SourceSection } from '../sources/SourceSection';
-import { TagPane, TagsPageLink } from '../tags/TagPane';
+import { useScrollArea } from '../analytics';
+import { Calendar } from '../journal';
+import { QuickAccessSection, RecentSection } from '../sidebar';
+import {
+  JournalScope,
+  NotebooksSection,
+  type GitSource,
+  SourceScope,
+  SourceSection,
+  useSourcesState,
+} from '../sources';
+import { TagPane, TagsPageLink } from '../tags';
 import { SidebarSections } from './sidebar-layout';
 import type { SidebarLayout } from './sidebar-layout-state';
 import { SidebarShortcuts } from './SidebarShortcuts';
@@ -30,9 +31,9 @@ export interface SidebarPlace {
 /** The notebooks' sections: which notebook leads, and the folder new notes go to. */
 export interface SidebarNotebooks {
   /** Every notebook, a section each (A828). */
-  readonly shown: readonly Source[];
+  readonly shown: readonly GitSource[];
   /** The notebook that takes new notes and answers the tree commands (A862). */
-  readonly active: Source;
+  readonly active: GitSource;
   /** The notebook last used in the sidebar, and its folder (null: the top level). */
   readonly current: string | null;
   readonly currentFolder: string | null;

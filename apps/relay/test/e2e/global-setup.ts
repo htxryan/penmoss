@@ -13,7 +13,7 @@ import {
   relayE2eInspectorPort,
   relayE2ePort,
 } from '../../../../scripts/checkout-ports.mjs';
-import { testNotebook } from '../../../../packages/git-notebook/test/support/notebooks';
+import { testNotebook } from '@penmoss/git-notebook/testing/notebooks';
 import { FakeGitHubServer, OWNER } from './fake-github';
 import { seedNotebook } from './seed';
 

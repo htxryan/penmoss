@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@penmoss/analytics": "workspace:*",
     "@penmoss/core": "workspace:*",
     "@penmoss/editor": "workspace:*",
     "@penmoss/git-notebook": "workspace:*",
@@ -24,6 +25,8 @@
     "lib0": "1.0.0-rc.36"
   },
   "devDependencies": {
+    "@penmoss/cli": "workspace:*",
+    "@penmoss/test-kit": "workspace:*",
     "happy-dom": "21.0.4",
     "vite": "8.3.5",
     "vitest": "5.0.5"

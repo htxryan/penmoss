@@ -12,7 +12,6 @@ import app.penmoss.ScreenTree
 import app.penmoss.proof.ProofShot
 import app.penmoss.ui.common.FolderChoice
 import app.penmoss.ui.common.PenmossTheme
-import app.penmoss.ui.common.TooltipDelayInstrumentedTest
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -25,7 +24,7 @@ import org.junit.runner.RunWith
  * `task proof:android -- app.penmoss.ui.search.SearchFolderFilterInstrumentedTest`.
  *
  * The sheet is a window of its own, so this reads the screen through the accessibility tree
- * (UiAutomation), not the Compose test rule (see [TooltipDelayInstrumentedTest]).
+ * (UiAutomation), not the Compose test rule (Espresso's link fails on the API 37 emulator).
  */
 @RunWith(AndroidJUnit4::class)
 class SearchFolderFilterInstrumentedTest {

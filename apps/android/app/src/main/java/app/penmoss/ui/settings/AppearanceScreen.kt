@@ -11,9 +11,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -39,13 +39,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -60,9 +62,9 @@ import app.penmoss.analytics.TrackScroll
 import app.penmoss.analytics.trackedClick
 import app.penmoss.engine.settings.LocalSettings
 import app.penmoss.engine.settings.SettingKeys
+import app.penmoss.ui.common.FilledTonalButton
 import app.penmoss.ui.common.LucideAssets
 import app.penmoss.ui.common.rememberLucideIcons
-import app.penmoss.ui.common.FilledTonalButton
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.home.HomeShortcutRow
 
@@ -172,8 +174,8 @@ internal fun SettingsPreviewTabs(previewing: Boolean, tag: String, onPreview: (B
     Row(
         Modifier.fillMaxWidth().height(48.dp).drawBehind {
             // A line above and below, edge to edge, as the design draws it.
-            drawLine(colours.outlineVariant, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 1.dp.toPx())
-            drawLine(colours.outlineVariant, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height), 1.dp.toPx())
+            drawLine(colours.outlineVariant, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx())
+            drawLine(colours.outlineVariant, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
         }.selectableGroup().testTag("${tag}Tabs"),
     ) {
         listOf(Triple("Settings", false, "sliders-horizontal"), Triple("Preview", true, "eye")).forEachIndexed { index, (label, preview, glyph) ->
@@ -183,7 +185,7 @@ internal fun SettingsPreviewTabs(previewing: Boolean, tag: String, onPreview: (B
                 Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .background(if (on) colours.background else androidx.compose.ui.graphics.lerp(colours.background, androidx.compose.ui.graphics.Color.Black, if (colours.background.luminance() < 0.5f) 0.25f else 0.05f))
+                    .background(if (on) colours.background else lerp(colours.background, Color.Black, if (colours.background.luminance() < 0.5f) 0.25f else 0.05f))
                     .selectable(on, role = Role.Tab, onClick = trackedClick(if (preview) "settings.tabs.preview" else "settings.tabs.settings") { onPreview(preview) })
                     .testTag(if (preview) "${tag}PreviewTab" else "${tag}SettingsTab"),
                 contentAlignment = Alignment.Center,
@@ -292,7 +294,7 @@ private fun Miniature(swatch: Swatch, modifier: Modifier) {
     Canvas(modifier.fillMaxSize()) {
         val corner = CornerRadius(4.dp.toPx())
         drawRoundRect(swatch.bg, cornerRadius = corner)
-        drawRoundRect(swatch.border, cornerRadius = corner, style = androidx.compose.ui.graphics.drawscope.Stroke(1f))
+        drawRoundRect(swatch.border, cornerRadius = corner, style = Stroke(1f))
         val side = size.width * 0.24f
         drawRoundRect(swatch.sidebar, size = Size(side, size.height), cornerRadius = corner)
         val left = side + size.width * 0.08f

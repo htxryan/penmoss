@@ -10,6 +10,7 @@
  * the relay, which needs the App's Administration permission) or as an account; a new notebook is
  * its `notebook.json`, committed to the repository before it is added.
  */
+import { bestEffort } from '@penmoss/core/best-effort';
 import { refusal } from './answers';
 import { githubInit } from '@penmoss/core/github-rest';
 import { TOKEN_MESSAGES, tokenIsWhole } from '@penmoss/core/feedback-github';
@@ -26,68 +27,30 @@ import {
   type RepoFolders,
   type RepoList,
 } from '@penmoss/git-notebook/github-browse';
+import type {
+  DesktopGitHubTokenRemoveResult,
+  DesktopGitHubTokenSaveResult,
+  DesktopGitHubTokenStatus,
+  GitAddInput,
+  GitAddResult,
+  GitAnswer,
+  GitHubAnswer,
+  RelayAddBridge,
+  RelayNotebookInfo,
+} from '@penmoss/host-api';
 import { remoteParts } from '@penmoss/git-notebook/remote';
 import { parseRepo, type PluginOrigin } from '@penmoss/plugins/origin';
 import { checkPlace, placeKey, type Place } from './config';
-import { makeNotebookFile, notebookFileOf, type GitHubCall } from './github-api';
 import { ownerTokenFrom, type AppTokens, type OwnerToken } from './github-auth';
 import { readNotebookList, writeNotebookList, type StoredNotebook } from './notebook-list';
 import type { NotebookRow } from './notebooks';
 import type { Blobs } from './storage';
 
-/** Which sign-in a browse call used: the relay's App (the Mac's `git`), or an account. */
-type Via = 'git' | 'penmoss';
-
-export type GitHubAnswer<T> =
-  | { readonly ok: true; readonly value: T; readonly via: Via }
-  | { readonly ok: false; readonly error: BrowseError };
-
-export type GitAnswer<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly error: { readonly code: string; readonly message: string } };
-
-/** A served notebook as the bridge lists it; the page fills the Mac's other fields. */
-export interface BridgeNotebook {
-  readonly notebookId: string;
-  readonly name: string;
-  readonly remote: string;
-  readonly repository: string;
-  readonly branch: string;
-  readonly dir: string;
-  readonly hasToken: boolean;
-  /** When it last synced (ms), or null for not yet. */
-  readonly syncedAt: number | null;
-  /** What went wrong with its last sync, in a sentence. */
-  readonly problem: string | null;
-}
-
-export type AddResult =
-  | { readonly kind: 'added'; readonly notebook: BridgeNotebook; readonly created: boolean }
-  | { readonly kind: 'needs-name' };
-
-export interface AddInput {
-  readonly remote: string;
-  readonly branch: string;
-  readonly dir: string;
-  readonly name?: string;
-  readonly githubSignIn?: boolean;
-  readonly githubAccount?: string | null;
-}
-
-/** Penmoss's GitHub accounts, as Settings → GitHub lists them (`DesktopGitHubTokenStatus`). */
-export interface AccountsStatus {
-  readonly accounts: readonly {
-    readonly login: string | null;
-    readonly primary: boolean;
-    readonly signedIn: boolean;
-    readonly problem: string | null;
-  }[];
-  readonly saved: boolean;
-  readonly login: string | null;
-  readonly problem: string | null;
-  readonly keychain: boolean;
-  readonly signedIn: boolean;
-}
+export type { GitAnswer, GitHubAnswer };
+export type BridgeNotebook = RelayNotebookInfo;
+export type AccountsStatus = DesktopGitHubTokenStatus;
+export type AddResult = GitAddResult<RelayNotebookInfo>;
+export type AddInput = GitAddInput;
 
 /** A pasted token, kept as an account. */
 interface Account {
@@ -147,7 +110,7 @@ export interface AddBridgeOptions {
   readonly clock?: () => number;
 }
 
-export class AddBridge {
+export class AddBridge implements RelayAddBridge {
   private readonly clock: () => number;
 
   constructor(private readonly options: AddBridgeOptions) {
@@ -182,12 +145,7 @@ export class AddBridge {
     };
   }
 
-  async save(
-    token: string,
-  ): Promise<
-    | { readonly ok: true; readonly status: AccountsStatus; readonly note: string | null }
-    | { readonly ok: false; readonly message: string }
-  > {
+  async save(token: string): Promise<DesktopGitHubTokenSaveResult> {
     const pasted = token.trim();
     if (!tokenIsWhole(pasted)) return { ok: false, message: TOKEN_MESSAGES.shape };
     const owners = await this.options.browse.owners(pasted);
@@ -209,7 +167,7 @@ export class AddBridge {
     return { ok: true, status: this.status(), note: null };
   }
 
-  remove(login?: string | null): { readonly ok: true; readonly status: AccountsStatus } {
+  remove(login?: string | null): DesktopGitHubTokenRemoveResult {
     const kept = this.accounts();
     const gone = login ? kept.filter((each) => each.login !== login) : kept.slice(1);
     this.keepAccounts(gone);
@@ -361,30 +319,42 @@ export class AddBridge {
     }
     const access = await this.accessFor(place, input);
     if ('problem' in access) return refusal('auth', access.problem);
-    const github: GitHubCall = {
-      api: this.options.api,
-      fetch: (request, init) => this.options.fetch(request, init),
-      token: access.token,
-    };
-    const file = await notebookFileOf(github, place);
+    let token: string;
+    try {
+      token = await access.token();
+    } catch (error) {
+      return refusal('git', error instanceof Error ? error.message : String(error));
+    }
+    const file = await this.options.browse.notebookFile(
+      token,
+      place.repository,
+      place.branch,
+      place.root,
+    );
     let id: string;
     let name: string;
     let created = false;
-    if (!('problem' in file)) {
-      ({ id, name } = file);
+    if (!file.ok) {
+      return refusal('git', file.error.message);
+    } else if (file.value !== null) {
+      ({ id, name } = file.value);
       const served = await this.list();
       if (served.some((each) => each.notebookId === id)) {
         return refusal('notebook_exists', `The notebook “${name}” is on this relay already.`);
       }
-    } else if (!('missing' in file)) {
-      return refusal('git', file.problem);
     } else if (!input.name) {
       return { ok: true, value: { kind: 'needs-name' } };
     } else {
       id = ulid(this.clock());
       name = input.name.trim().slice(0, 80) || 'Notebook';
-      const made = await makeNotebookFile(github, place, { id, name });
-      if (made) return refusal('git', made);
+      const made = await this.options.browse.createNotebookFile(
+        token,
+        place.repository,
+        place.branch,
+        place.root,
+        { id, name },
+      );
+      if (!made.ok) return refusal('git', made.error.message);
       created = true;
     }
     writeNotebookList(this.options.blobs, [
@@ -428,12 +398,11 @@ export class AddBridge {
     }
     const app = this.options.app;
     if (app) {
-      try {
+      const hasToken = await bestEffort(async () => {
         await app.token(place.repository);
-        return { token: () => app.token(place.repository), kept: null };
-      } catch {
-        // Not installed there: an account may reach it.
-      }
+        return true;
+      });
+      if (hasToken) return { token: () => app.token(place.repository), kept: null };
     }
     for (const each of this.accounts()) {
       const read = await this.options.browse.folders(each.token, place.repository, place.branch);

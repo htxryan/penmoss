@@ -1,20 +1,31 @@
 package app.penmoss.git
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import app.penmoss.git.firstrun.ConsentGate
+import app.penmoss.git.firstrun.NotebookSteps
+import app.penmoss.git.firstrun.rememberFirstRunDeps
+import app.penmoss.ui.PenmossNavHost
 import app.penmoss.ui.common.openUrl
 import app.penmoss.ui.open
+import app.penmoss.ui.settings.LocalPrimaryNotebookName
 import app.penmoss.ui.settings.SettingsHost
+import app.penmoss.ui.settings.SettingsRoutes
+import app.penmoss.ui.settings.rememberPrimaryName
 import app.penmoss.ui.settings.settingsRoutes
 
 /**
@@ -39,22 +50,22 @@ fun NotebooksHome(
     val context = LocalContext.current
     val nav = rememberNavController()
     // Settings' (i) names the primary notebook on every Settings screen (A1560).
-    androidx.compose.runtime.CompositionLocalProvider(
-        app.penmoss.ui.settings.LocalPrimaryNotebookName provides app.penmoss.ui.settings.rememberPrimaryName(graph),
+    CompositionLocalProvider(
+        LocalPrimaryNotebookName provides rememberPrimaryName(graph),
     ) {
-        app.penmoss.ui.PenmossNavHost(nav, startDestination = HOME_ROUTE) {
+        PenmossNavHost(nav, startDestination = HOME_ROUTE) {
             composable(HOME_ROUTE) {
                 val views by graph.git.list.collectAsStateWithLifecycle()
                 val loaded by graph.git.loaded.collectAsStateWithLifecycle()
                 // A notebook being set up keeps the first run on screen until its first sync (A1406).
-                var held by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+                var held by rememberSaveable { mutableStateOf(false) }
                 when {
                     // Until the list is read, an empty one says nothing: no first run flashes past.
-                    !loaded -> androidx.compose.foundation.layout.Box(
+                    !loaded -> Box(
                         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
                     )
-                    views.isEmpty() || held -> app.penmoss.git.firstrun.NotebookSteps(
-                        app.penmoss.git.firstrun.rememberFirstRunDeps(graph),
+                    views.isEmpty() || held -> NotebookSteps(
+                        rememberFirstRunDeps(graph),
                         firstRun = true,
                         onHold = { held = it },
                         onDone = { localId, guide ->
@@ -64,18 +75,18 @@ fun NotebooksHome(
                         },
                     )
                     // A phone with notebooks from before the usage question is asked it once, before Home (PEN-137, AC9).
-                    else -> app.penmoss.git.firstrun.ConsentGate(graph.analytics, openUrl = context::openUrl) { when {
+                    else -> ConsentGate(graph.analytics, openUrl = context::openUrl) { when {
                     land -> {
-                        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
-                        androidx.compose.runtime.LaunchedEffect(Unit) { onLand() }
+                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+                        LaunchedEffect(Unit) { onLand() }
                     }
                     else -> GitNotebooksRoute(
                         graph.git,
                         onOpen = { onOpen(it, null) },
                         onBack = onBack,
                         home = true,
-                        onSettings = { nav.open(app.penmoss.ui.settings.SettingsRoutes.HOME) },
-                        onAddNotebook = { nav.open(app.penmoss.ui.settings.SettingsRoutes.addNotebook(home = true)) },
+                        onSettings = { nav.open(SettingsRoutes.HOME) },
+                        onAddNotebook = { nav.open(SettingsRoutes.addNotebook(home = true)) },
                     )
                     } }
                 }

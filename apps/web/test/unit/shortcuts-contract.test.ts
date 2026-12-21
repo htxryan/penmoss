@@ -13,7 +13,7 @@
  * After changing a command, its keys or the rules, write the files again:
  * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/web test shortcuts-contract`.
  */
-import { writeFileSync } from 'node:fs';
+import { writeContract } from '@penmoss/test-kit/contracts';
 import { resolve } from 'node:path';
 import {
   generated,
@@ -166,7 +166,7 @@ function shortcutsContract() {
 
 const KOTLIN = resolve(
   import.meta.dirname,
-  '../../../android/engine-bridge/src/main/kotlin/app/penmoss/engine/keys/ShortcutsCore.kt',
+  '../../../android/shared-rules/src/main/kotlin/app/penmoss/engine/keys/ShortcutsCore.kt',
 );
 const INDENT = '    ';
 
@@ -222,11 +222,8 @@ describe('ShortcutsCore.kt', () => {
 describe('shortcuts contract v1', () => {
   it('is the registry and the binding rules off Apple platforms, exactly', () => {
     const expected = shortcutsContract();
-    if (process.env['PENMOSS_WRITE_CONTRACTS']) {
-      // Run from the package, as `pnpm --filter` does.
-      const file = resolve(process.cwd(), '../android/contract/shortcuts-v1.json');
-      writeFileSync(file, `${JSON.stringify(expected, null, 2)}\n`);
-    }
+    // Run from the package, as `pnpm --filter` does.
+    writeContract(resolve(process.cwd(), '../android/contract/shortcuts-v1.json'), expected);
     expect(contract).toEqual(expected);
   });
 

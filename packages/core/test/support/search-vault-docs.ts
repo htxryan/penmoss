@@ -6,7 +6,7 @@
 import type { DocJson } from '../../src/links';
 import { parseMarkdown } from '../../src/markdown/parse';
 import { noteHeadings, noteSections, type NoteSection } from '../../src/search';
-import { SEARCH_VAULT, type VaultNote } from './search-vault';
+import { SEARCH_VAULT, type VaultNote } from '@penmoss/test-kit/search-vault';
 
 export interface VaultDocument extends VaultNote {
   /** As the server's `text`: each text block's text on its own line. */

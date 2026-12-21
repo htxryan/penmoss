@@ -13,6 +13,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import type { GitProcessListener } from '@penmoss/git-notebook/system-git';
 import { writeFileAtomicSync } from './atomic-file';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /**
  * What `ps` says about a pid: its process group, when it started (ms since the epoch, to the
@@ -116,12 +117,10 @@ export class GitProcessFile implements GitProcessListener {
       ) {
         continue;
       }
-      try {
+      bestEffort(() => {
         kill(pid);
         killed.push(pid);
-      } catch {
-        // Ended meanwhile.
-      }
+      });
     }
     if (killed.length > 0) this.options.log?.(`killed ${killed.length} git left by the last run`);
     this.live.clear();

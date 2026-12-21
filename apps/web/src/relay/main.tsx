@@ -2,15 +2,13 @@
  * The relay's Add Notebook page (A1701): the app's own Add Notebook (`AddNotebook`, the sheet
  * Settings → All Notebooks… opens), unchanged, over the relay's bridge (bridge.ts). The words that
  * name where it runs say "this relay" (host-words.ts). Setting Up's first sync is the relay's.
- * Bundled into the relay by apps/relay/scripts/add-flow.mjs; the styles are the app's
- * (apps/relay/scripts/app-css.mjs).
+ * Built into `app-dist/notebooks/add/flow.js` at deploy time by `apps/relay/scripts/build.mjs`
+ * beside `app-dist/relay/app.css`.
  */
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { SourcesProvider } from '../sources/context';
-import { AddNotebook } from '../sources/FirstRun';
-import { RELAY_WORDS, setHostWords } from '../sources/host-words';
-import { Sources } from '../sources/registry';
+import { Sources, SourcesProvider } from '../sources';
+import { AddNotebook } from '../first-run';
 import { relayCall, relayDesktop, relaySource } from './bridge';
 
 /** What the relay's page gives the script, in `<script type="application/json" id="relay-add">`. */
@@ -24,10 +22,13 @@ const start = JSON.parse(
 ) as Start | null;
 const root = document.getElementById('relay-add-root');
 if (root && start) {
-  setHostWords(RELAY_WORDS);
   const relay = relayDesktop(relayCall(start.csrf));
   window.penmossDesktop = relay.desktop;
-  const sources = new Sources({ git: relay.git, makeGit: relaySource(relay.notebooks) });
+  const sources = new Sources({
+    git: relay.git,
+    gitManage: relay.gitManage,
+    makeGit: relaySource(relay.notebooks),
+  });
   void sources.load();
   const toNotebooks = (added?: string) =>
     location.assign(added ? `/notebooks?added=${encodeURIComponent(added)}` : '/notebooks');
@@ -36,6 +37,8 @@ if (root && start) {
       <SourcesProvider sources={sources}>
         <AddNotebook
           git={relay.git}
+          gitManage={relay.gitManage}
+          github={relay.github}
           onClose={() => toNotebooks()}
           onAdded={(notebookId) =>
             toNotebooks((notebookId ? sources.gitSource(notebookId)?.name : undefined) ?? undefined)

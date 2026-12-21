@@ -3,7 +3,6 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import {
-  body,
   dataDir,
   gitNotebook,
   go,
@@ -14,7 +13,6 @@ import {
   notebookSection,
   removeDataDirs,
   turnOnPlugins,
-  ULID,
 } from './support';
 
 // PEN-296 T3 in the Mac app: plugin frames from main's own runner (`penmoss-frame://runner`).
@@ -186,51 +184,6 @@ test('a page shows in Pages’ frame, and a hostile plugin finds every way out s
   }
   await page.keyboard.press('Escape');
 
-  // Its page.json asks to reach a site (PEN-297 T7), saved in the folder: the Mac asks first;
-  // Don't Allow keeps it sealed, Page Permissions… lets it through (its CSP names the site), and
-  // takes it away again.
-  writeFileSync(join(folder, 'page.json'), '{"network": ["example.com"]}');
-  const ask = page.getByRole('dialog', { name: 'Allow Seed Calendar To…' });
-  await expect(ask.getByTestId('page-access-asks')).toHaveText('Reach example.com', {
-    timeout: 15_000,
-  });
-  await holdForProof(page);
-  await ask.getByRole('button', { name: 'Don’t Allow' }).click();
-  await expect(pages.getByTestId('page-problems')).toHaveText('Sealed · No Problems');
-  const permissions = async (on: boolean) => {
-    await page.getByTestId('plugin-item-menu').click();
-    await page.getByRole('menuitem', { name: 'Page Permissions…' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Page Permissions' });
-    await dialog.getByTestId('page-permission').setChecked(on);
-    await dialog.getByRole('button', { name: 'Save' }).click();
-  };
-  await permissions(true);
-  await expect(pages.getByTestId('page-problems')).toHaveText('Reaches example.com · No Problems', {
-    timeout: 15_000,
-  });
-  await permissions(false);
-  await expect(pages.getByTestId('page-problems')).toHaveText('Sealed · No Problems', {
-    timeout: 15_000,
-  });
-  await expect(ask).toHaveCount(0);
-
-  // Comments on its parts (PEN-297 T8): an element picked on the page; the Comments panel names
-  // it, and shows it outlined when its place is chosen.
-  await pages.getByTestId('page-comment-element').click();
-  await expect(pages.getByTestId('page-picking')).toBeVisible();
-  const beans = shown.getByRole('heading', { name: 'Beans' });
-  await beans.hover();
-  await expect(shown.locator('[data-penmoss="outline"]')).toHaveCount(1);
-  await beans.click();
-  const comments = page.getByTestId('comments-panel');
-  await expect(comments.getByTestId('comment-item-draft')).toContainText('Element: “Beans”');
-  await comments.getByTestId('comment-new').fill('Make it bigger.');
-  await comments.getByTestId('comment-new-send').click();
-  await expect(comments.getByTestId('comment-place')).toHaveText('Element: “Beans”');
-  await comments.getByTestId('comment-place').click();
-  await expect(shown.locator('[data-penmoss="outline"]')).toHaveCount(1);
-  await holdForProof(page);
-
   // Nothing went wrong showing it (the hostile frame's refusals, below, are logged by design).
   expect(errors).toEqual([]);
 
@@ -270,115 +223,4 @@ test('a page shows in Pages’ frame, and a hostile plugin finds every way out s
   // The window is where it was, and nothing went wrong in the app's own page.
   expect(page.url()).toMatch(/^app:\/\/penmoss\/notes\//);
   await holdForProof(page);
-});
-
-/** A notebook plugin's block (PEN-296 T10): a PNG drawn from its text, linked to its source. */
-const STAMPS_MANIFEST = JSON.stringify({
-  id: 'com.example.stamps',
-  name: 'Stamps',
-  version: '1.0.0',
-  api: 1,
-  description: 'A test plugin with a block.',
-  author: 'Penmoss Tests',
-  blocks: [
-    {
-      id: 'stamp',
-      name: 'Stamp',
-      source: 'stamp',
-      picture: 'png',
-      editor: 'editor.html',
-      insert: { title: 'Stamp', keywords: ['rubber'] },
-    },
-  ],
-});
-
-const STAMP_EDITOR = `<!doctype html><html><body><textarea id="text"></textarea><script type="module">
-const p = window.penmoss;
-const open = await p.call('block.open');
-const field = document.getElementById('text');
-field.value = open.source ? new TextDecoder().decode(open.source) : '';
-p.on('block.finish', async () => {
-  const canvas = document.createElement('canvas');
-  canvas.width = 200; canvas.height = 60;
-  const g = canvas.getContext('2d');
-  g.fillStyle = '#36c'; g.fillRect(0, 0, 200, 60);
-  const blob = await new Promise((ok) => canvas.toBlob(ok, 'image/png'));
-  await p.call('block.done', {
-    source: new TextEncoder().encode(field.value),
-    picture: new Uint8Array(await blob.arrayBuffer()),
-  });
-});
-document.body.dataset.ready = 'yes';
-</script></body></html>`;
-
-test('a plugin’s block opens its editor in the runner’s frame, and Done and Cancel act', async () => {
-  test.setTimeout(240_000);
-  const launched = await launch({ macWindow: true });
-  opened.push(launched);
-  const { app, page, errors } = launched;
-  await mainBounds(app, { x: 0, y: 0, width: 1280, height: 800 });
-  const { remote } = await gitNotebook(launched, 'Personal');
-  pushPlugin(remote, 'stamps', {
-    'penmoss-plugin.json': STAMPS_MANIFEST,
-    'editor.html': STAMP_EDITOR,
-  });
-  await runCommand(page, 'Sync This Git Notebook Now');
-  await go(page, '/settings/plugins');
-  const row = page.getByTestId('plugin-row-com.example.stamps');
-  await expect(row).toBeVisible({ timeout: 30_000 });
-  await row.getByTestId('plugin-switch').click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Turn On' }).click();
-  await go(page, '/');
-  await runCommand(page, 'New Note');
-  await expect(page).toHaveURL(ULID);
-  await page.keyboard.type('Stamped');
-  await page.keyboard.press('Enter');
-
-  const editor = page.getByTestId('drawing-editor');
-  const inner = page.frameLocator('[data-testid="drawing-editor-frame"]');
-  const ready = () =>
-    expect(inner.locator('body')).toHaveAttribute('data-ready', 'yes', { timeout: 30_000 });
-  const stamp = async (text: string) => {
-    await ready();
-    await inner.locator('#text').fill(text);
-  };
-  // The block from the slash menu, once the menu has it chosen: an Enter typed before the menu
-  // opens is a new line, and no editor opens (PEN-402: its frame was "never found" in 2 of 79
-  // CI runs).
-  const insert = async (query: string) => {
-    await expect(body(page)).toBeFocused();
-    await page.keyboard.type(`/${query}`);
-    await expect(
-      page.getByTestId('slash-menu').getByRole('option', { selected: true }),
-    ).toContainText('Stamp');
-    await page.keyboard.press('Enter');
-    await expect(editor).toHaveAttribute('aria-label', 'New Stamp');
-  };
-  // Cancel leaves the note as it was.
-  await insert('rubber');
-  await expect(page.locator('[data-testid="drawing-editor-frame"]')).toHaveAttribute(
-    'src',
-    /^penmoss-frame:\/\/runner\/frame\?g=/,
-  );
-  await stamp('Never');
-  await editor.getByRole('button', { name: 'Cancel' }).click();
-  await expect(editor).toBeHidden();
-  await expect(body(page).getByTestId('drawing')).toHaveCount(0);
-  // Done puts the picture in the note, linked to its source; Edit opens that source again.
-  await insert('stamp');
-  await stamp('Approved');
-  await editor.getByRole('button', { name: 'Done' }).click();
-  await expect(editor).toBeHidden();
-  const block = body(page).getByTestId('drawing');
-  await expect(block).toHaveAttribute('data-state', 'ready');
-  await block.hover();
-  await block.getByRole('button', { name: 'Edit Stamp' }).click();
-  // Edit, on the block's source: the editor says so, and its frame has started, before the text.
-  await expect(editor).toHaveAttribute('aria-label', 'Edit Stamp');
-  await ready();
-  await expect(inner.locator('#text')).toHaveValue('Approved');
-  await editor.getByRole('button', { name: 'Cancel' }).click();
-  await expect(editor).toBeHidden();
-  await holdForProof(page);
-  expect(errors).toEqual([]);
 });

@@ -11,7 +11,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -25,17 +28,41 @@ import app.penmoss.engine.api.string
 import app.penmoss.engine.api.stringOrNull
 import app.penmoss.engine.git.GitEngineStatus
 import app.penmoss.engine.git.GitNotebookView
+import app.penmoss.engine.keys.Bindings
+import app.penmoss.engine.keys.ShortcutCatalogue
+import app.penmoss.engine.settings.NotebookBadge
+import app.penmoss.engine.settings.NotebookBadges
+import app.penmoss.engine.settings.PluginFeatures
 import app.penmoss.engine.settings.SettingKeys
 import app.penmoss.engine.settings.SettingLabels
 import app.penmoss.engine.settings.Settings
 import app.penmoss.engine.settings.ThemeCatalogue
+import app.penmoss.feedback.FeedbackOutboxRoute
+import app.penmoss.feedback.FeedbackRoute
 import app.penmoss.feedback.FeedbackRoutes
+import app.penmoss.git.COPY_TAGS_SETTING
+import app.penmoss.git.GitNotebooksRoute
+import app.penmoss.git.NotebookPageRoute
+import app.penmoss.git.dotOf
+import app.penmoss.git.firstrun.NotebookSteps
+import app.penmoss.git.firstrun.rememberFirstRunDeps
+import app.penmoss.git.gitStatusLine
+import app.penmoss.git.gitSummary
+import app.penmoss.github.GitHubAccountsRoute
+import app.penmoss.github.GitHubTokenRoute
+import app.penmoss.ui.MainActivity
+import app.penmoss.ui.RootUi
 import app.penmoss.ui.common.DotState
 import app.penmoss.ui.common.openUrl
+import app.penmoss.ui.common.rememberNow
 import app.penmoss.ui.journal.journalToday
 import app.penmoss.ui.keys.CommandRoutes
 import app.penmoss.ui.keys.ShortcutsRoute
 import app.penmoss.ui.open
+import app.penmoss.ui.plugins.PluginsSettingsRoute
+import app.penmoss.updates.RELEASES_URL
+import app.penmoss.updates.ReleaseNotesStore
+import app.penmoss.updates.notesView
 import java.time.ZoneId
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
@@ -115,7 +142,7 @@ internal class SettingsHost(
     /** The notebook's own sync line, which its page's Sync tab says. */
     val syncPass: String? = null,
     /** Brings a notebook's screens to the front; inside that notebook, goes back to its Home. */
-    val openNotebook: (String) -> Unit = { app.penmoss.ui.MainActivity.openNotebook(context, it) },
+    val openNotebook: (String) -> Unit = { MainActivity.openNotebook(context, it) },
 )
 
 /**
@@ -156,7 +183,7 @@ data class NotebookEntry(
     val status: String,
     val dot: DotState,
     /** Its badge (A1579), before its name as the Mac's nav entry has it. */
-    val badge: app.penmoss.engine.settings.NotebookBadge? = null,
+    val badge: NotebookBadge? = null,
 )
 
 /** The notebooks' rows, the primary first as the Mac lists them. */
@@ -164,7 +191,7 @@ internal fun notebookEntries(
     views: List<GitNotebookView>,
     statuses: Map<String, GitEngineStatus>,
     primary: String?,
-    badges: Map<String, app.penmoss.engine.settings.NotebookBadge> = emptyMap(),
+    badges: Map<String, NotebookBadge> = emptyMap(),
     now: Long = System.currentTimeMillis(),
 ): List<NotebookEntry> =
     views.map { view ->
@@ -173,9 +200,9 @@ internal fun notebookEntries(
             view.localId,
             view.name,
             view.localId == primary,
-            app.penmoss.git.gitStatusLine(status, view.host, now),
-            app.penmoss.git.dotOf(status),
-            badges[view.localId] ?: app.penmoss.engine.settings.NotebookBadges.defaultBadge(view.notebookId, view.name),
+            gitStatusLine(status, view.host, now),
+            dotOf(status),
+            badges[view.localId] ?: NotebookBadges.defaultBadge(view.notebookId, view.name),
         )
     }.sortedByDescending { it.primary }
 
@@ -216,7 +243,7 @@ internal fun settingsGroups(
         // A hardware keyboard's shortcuts (T40 P9, ST8): how many the person changed.
         put("shortcuts", shortcutsSummary(settings) to CommandRoutes.SHORTCUTS)
         put("ai-descriptions", ai to SettingsRoutes.AI)
-        put("git", app.penmoss.git.gitSummary(notebooks.size) to CommandRoutes.GIT_NOTEBOOKS)
+        put("git", gitSummary(notebooks.size) to CommandRoutes.GIT_NOTEBOOKS)
         put("plugins", "Pages and the notebooks’ own" to SettingsRoutes.PLUGINS)
         put("agent-activity", agentActivity to SettingsRoutes.AGENT_ACTIVITY)
         put("storage", (storage ?: "Counting…") to SettingsRoutes.STORAGE)
@@ -247,7 +274,7 @@ internal fun settingsGroups(
 /** What the Keyboard Shortcuts row says: how many commands' keys the person changed. */
 internal fun shortcutsSummary(settings: Settings): String {
     // The ones this phone uses: not a Mac-only binding, nor one it cannot read (review N1).
-    val changed = app.penmoss.engine.keys.Bindings.of(app.penmoss.engine.keys.ShortcutCatalogue.bundled, settings.values).usable.size
+    val changed = Bindings.of(ShortcutCatalogue.bundled, settings.values).usable.size
     return if (changed == 0) "For a hardware keyboard" else "$changed Changed"
 }
 
@@ -268,20 +295,20 @@ internal fun SettingsHomeRoute(host: SettingsHost, onBack: () -> Unit) {
     val accounts by device.githubToken.liveAccounts.collectAsStateWithLifecycle()
     val github = FeedbackRoutes.tokenSummary(accounts.map { it.login })
     val privacy = rememberPrivacySummary(device)
-    val symbols by remember(device) { device.appFeatureOn(app.penmoss.engine.settings.PluginFeatures.LINE_SYMBOLS) }
+    val symbols by remember(device) { device.appFeatureOn(PluginFeatures.LINE_SYMBOLS) }
         .collectAsStateWithLifecycle(false)
-    val homepage by remember(device) { device.appFeatureOn(app.penmoss.engine.settings.PluginFeatures.HOMEPAGE) }
+    val homepage by remember(device) { device.appFeatureOn(PluginFeatures.HOMEPAGE) }
         .collectAsStateWithLifecycle(false)
     SettingsHome(
         settingsGroups(
             state.settings,
             themeName,
             daily = daily?.settings ?: state.settings,
-            notebooks = notebookEntries(views, statuses, hub?.journal(), badges, app.penmoss.ui.common.rememberNow()),
+            notebooks = notebookEntries(views, statuses, hub?.journal(), badges, rememberNow()),
             storage = storage,
             github = github,
             privacy = privacy,
-            ai = app.penmoss.ui.settings.aiSummary(state.settings.values, device.aiDescriptions.ready),
+            ai = aiSummary(state.settings.values, device.aiDescriptions.ready),
             symbols = symbols,
         ),
         onOpen = { route -> host.nav.open(route) },
@@ -291,8 +318,8 @@ internal fun SettingsHomeRoute(host: SettingsHost, onBack: () -> Unit) {
         // Search finds a built-in plugin's settings only while it's on (PEN-389).
         index = remember(symbols, homepage) {
             val on = setOfNotNull(
-                app.penmoss.engine.settings.PluginFeatures.LINE_SYMBOLS.takeIf { symbols },
-                app.penmoss.engine.settings.PluginFeatures.HOMEPAGE.takeIf { homepage },
+                PluginFeatures.LINE_SYMBOLS.takeIf { symbols },
+                PluginFeatures.HOMEPAGE.takeIf { homepage },
             )
             settingsIndexFor({ it in on })
         },
@@ -478,8 +505,8 @@ internal fun QuickCaptureRoute(host: SettingsHost, onNotebooks: () -> Unit, onBa
 /** Settings → What's New (PEN-109): the cached notes at once, and a fetch at most hourly. */
 @Composable
 internal fun WhatsNewRoute(onBack: () -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val store = remember(context) { app.penmoss.updates.ReleaseNotesStore.get(context) }
+    val context = LocalContext.current
+    val store = remember(context) { ReleaseNotesStore.get(context) }
     val file by store.notes.collectAsStateWithLifecycle()
     val since = remember(store) { store.previousVersion(BuildConfig.VERSION_NAME) }
     LaunchedEffect(store) {
@@ -487,8 +514,8 @@ internal fun WhatsNewRoute(onBack: () -> Unit) {
         store.refresh(BuildConfig.VERSION_NAME)
     }
     WhatsNewScreen(
-        view = app.penmoss.updates.notesView(file, BuildConfig.VERSION_NAME, since = since),
-        onOpenReleases = { context.openUrl(app.penmoss.updates.RELEASES_URL) },
+        view = notesView(file, BuildConfig.VERSION_NAME, since = since),
+        onOpenReleases = { context.openUrl(RELEASES_URL) },
         onBack = onBack,
         version = BuildConfig.VERSION_NAME,
     )
@@ -500,13 +527,13 @@ internal fun WhatsNewRoute(onBack: () -> Unit) {
  */
 @Composable
 internal fun GitHubRoute(host: SettingsHost, onToken: () -> Unit, onFeedbackForm: () -> Unit, onBack: () -> Unit) {
-    app.penmoss.github.GitHubAccountsRoute(
+    GitHubAccountsRoute(
         host.device,
         onToken = onToken,
         onBack = onBack,
         onSendFeedback = host.openFeedback?.let { open -> { open("Settings → GitHub") } },
         // Feedback still on the phone (A1046), with Retry, Edit and Discard.
-        outbox = { host.notebook?.let { app.penmoss.feedback.FeedbackOutboxRoute(it, openForm = onFeedbackForm) } },
+        outbox = { host.notebook?.let { FeedbackOutboxRoute(it, openForm = onFeedbackForm) } },
     )
 }
 
@@ -519,25 +546,25 @@ internal fun GitHubRoute(host: SettingsHost, onToken: () -> Unit, onFeedbackForm
 internal fun NavGraphBuilder.settingsRoutes(host: SettingsHost) {
     val device = host.device
     val nav = host.nav
-    fun back(entry: androidx.navigation.NavBackStackEntry) = { leaveSettings(nav, entry) }
+    fun back(entry: NavBackStackEntry) = { leaveSettings(nav, entry) }
     // Settings → Keyboard Shortcuts (T40 P9, ST8, A495).
     composable(CommandRoutes.SHORTCUTS) { entry -> ShortcutsRoute(device, onBack = back(entry)) }
     composable(SettingsRoutes.HOME) { entry -> SettingsHomeRoute(host, onBack = back(entry)) }
     // What agents changed, across notebooks, with Undo (T42, A561; #172, A920; PEN-146).
     composable(SettingsRoutes.AGENT_ACTIVITY) { entry -> AgentActivityRoute(device, onBack = back(entry)) }
     // Settings → Plugins (PEN-296, A1810): every notebook's, on this phone.
-    composable(SettingsRoutes.PLUGINS) { entry -> app.penmoss.ui.plugins.PluginsSettingsRoute(host, onBack = back(entry)) }
+    composable(SettingsRoutes.PLUGINS) { entry -> PluginsSettingsRoute(host, onBack = back(entry)) }
     composable(SettingsRoutes.TEMPLATES) { entry -> TemplatesSettingsRoute(host, onBack = back(entry)) }
     // Settings → All Notebooks (T50 G7, A856; PEN-146): the app's hub, from a notebook's screens too.
     composable(CommandRoutes.GIT_NOTEBOOKS) { entry ->
         val settings by device.settings.collectAsStateWithLifecycle()
-        app.penmoss.git.GitNotebooksRoute(
+        GitNotebooksRoute(
             device.git,
             onOpen = host.openNotebook,
             onBack = back(entry),
             onPage = { nav.open(SettingsRoutes.notebook(it)) },
-            copyTags = settings.settings.values[app.penmoss.git.COPY_TAGS_SETTING] != JsonPrimitive(false),
-            onCopyTags = { device.changeSetting(app.penmoss.git.COPY_TAGS_SETTING, JsonPrimitive(it)) },
+            copyTags = settings.settings.values[COPY_TAGS_SETTING] != JsonPrimitive(false),
+            onCopyTags = { device.changeSetting(COPY_TAGS_SETTING, JsonPrimitive(it)) },
             onAddNotebook = { nav.open(SettingsRoutes.addNotebook()) },
         )
     }
@@ -547,8 +574,8 @@ internal fun NavGraphBuilder.settingsRoutes(host: SettingsHost) {
         arguments = listOf(navArgument("home") { type = NavType.BoolType; defaultValue = false }),
     ) { entry ->
         val home = entry.arguments?.getBoolean("home") == true
-        app.penmoss.git.firstrun.NotebookSteps(
-            app.penmoss.git.firstrun.rememberFirstRunDeps(device),
+        NotebookSteps(
+            rememberFirstRunDeps(device),
             firstRun = false,
             onCancel = { nav.popBackStack() },
             onDone = { localId, _ ->
@@ -571,7 +598,7 @@ internal fun NavGraphBuilder.settingsRoutes(host: SettingsHost) {
         ),
     ) { entry ->
         val id = entry.arguments?.getString("id").orEmpty()
-        app.penmoss.git.NotebookPageRoute(
+        NotebookPageRoute(
             device.git,
             id,
             entry.arguments?.getString("tab"),
@@ -613,24 +640,24 @@ internal fun NavGraphBuilder.settingsRoutes(host: SettingsHost) {
         }
     }
     // Settings → GitHub → Use a Token Instead… (A1012).
-    composable(FeedbackRoutes.GITHUB_TOKEN) { entry -> app.penmoss.github.GitHubTokenRoute(device, onBack = back(entry)) }
+    composable(FeedbackRoutes.GITHUB_TOKEN) { entry -> GitHubTokenRoute(device, onBack = back(entry)) }
 }
 
 /**
  * Leaves [entry]'s screen (its Back button), only while it is the settled screen in front (T39,
  * A387): two quick taps on Back used to pop the screen under it too.
  */
-private fun leaveSettings(nav: NavHostController, entry: androidx.navigation.NavBackStackEntry) {
-    if (entry.lifecycle.currentState != androidx.lifecycle.Lifecycle.State.RESUMED || nav.currentBackStackEntry != entry) return
+private fun leaveSettings(nav: NavHostController, entry: NavBackStackEntry) {
+    if (entry.lifecycle.currentState != Lifecycle.State.RESUMED || nav.currentBackStackEntry != entry) return
     nav.popBackStack()
 }
 
 /** Send Feedback's form (T49, D41), over the notebook's screen it was opened from. */
-internal fun NavGraphBuilder.feedbackRoutes(root: app.penmoss.ui.RootUi) {
+internal fun NavGraphBuilder.feedbackRoutes(root: RootUi) {
     val graph = root.graph
     val nav = root.nav
     // Send feedback (T49, D41): over the screen it was opened from, captured first.
     composable(FeedbackRoutes.FORM) { entry ->
-        app.penmoss.feedback.FeedbackRoute(graph, onClose = { leaveSettings(nav, entry) })
+        FeedbackRoute(graph, onClose = { leaveSettings(nav, entry) })
     }
 }

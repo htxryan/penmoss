@@ -89,7 +89,7 @@ class FeedbackScreenTest {
                 return answer()
             }
         }
-        val outbox = FeedbackOutbox(db.feedback(), File(dir, "outbox"), api)
+        val outbox = FeedbackOutbox(db.feedbackOutbox(), File(dir, "outbox"), api)
         val collector = FeedbackCollector(db, RecentErrors(), { emptyList() }, { error("not used") }, { error("not used") })
         service = FeedbackService(outbox, FeedbackDrafts(File(dir, "draft")) { "01JBXYZ0000000000000000001" }, collector, File(dir, "capture"), "0.31 (build 431425)", scope)
     }
@@ -169,7 +169,7 @@ class FeedbackScreenTest {
         val groups = Json.decodeFromJsonElement(FeedbackContextData.serializer(), payload.getValue("context"))
         assertEquals(preview, FeedbackMarkdown.context(groups))
         // Sent: the outbox and the draft are empty again.
-        assertEquals(0, runBlocking { db.feedback().count() })
+        assertEquals(0, runBlocking { db.feedbackOutbox().count() })
         assertFalse(File(dir, "draft/draft.json").exists())
     }
 
@@ -239,7 +239,7 @@ class FeedbackScreenTest {
             service.outbox.enqueue("01JBXYZ0000000000000000001", "{}", "Dark mode", emptyList())
             service.outbox.sendDue()
         }
-        val rows = runBlocking { db.feedback().all() }
+        val rows = runBlocking { db.feedbackOutbox().all() }
         assertEquals(FeedbackOutboxEntity.FAILED, rows.single().state)
         var retried = ""
         var discarded = ""
@@ -267,7 +267,7 @@ class FeedbackScreenTest {
     @Test
     fun aReportWaitingToSendHasNoEdit() {
         runBlocking { service.outbox.enqueue("01JBXYZ0000000000000000001", "{}", "Dark mode", emptyList()) }
-        val rows = runBlocking { db.feedback().all() }
+        val rows = runBlocking { db.feedbackOutbox().all() }
         compose.setContent { PenmossTheme { FeedbackOutboxList(rows, onRetry = {}, onDiscard = {}, dateOf = { "27 Oct" }) } }
         compose.onNodeWithTag("feedbackRetry").assertIsDisplayed()
         compose.onNodeWithTag("feedbackEdit").assertDoesNotExist()
@@ -289,14 +289,14 @@ class FeedbackScreenTest {
         model.send(context)
         compose.waitUntil(5_000) { model.phase.value is FeedbackFormModel.Phase.Failed }
         val id = "01JBXYZ0000000000000000001"
-        assertEquals(FeedbackOutboxEntity.FAILED, runBlocking { db.feedback().get(id) }!!.state)
+        assertEquals(FeedbackOutboxEntity.FAILED, runBlocking { db.feedbackOutbox().get(id) }!!.state)
         assertFalse(File(dir, "draft/draft.json").exists())
 
         // Edit: the form holds it again, the entry is gone.
         var shown = 0
         assertEquals(FeedbackService.Edit.OPENED, runBlocking { service.edit(id) { shown++ } })
         assertEquals(1, shown)
-        assertEquals(0, runBlocking { db.feedback().count() })
+        assertEquals(0, runBlocking { db.feedbackOutbox().count() })
         assertFalse(service.outbox.folder(id).exists())
         val again = FeedbackFormModel(service, scope)
         val draft = again.draft.value
@@ -315,7 +315,7 @@ class FeedbackScreenTest {
         val payload = Json.parseToJsonElement(sent.last()).jsonObject
         assertEquals(id, payload.getValue("submissionId").jsonPrimitive.content)
         assertEquals("Sync stalls on big notes", payload.getValue("title").jsonPrimitive.content)
-        assertEquals(0, runBlocking { db.feedback().count() })
+        assertEquals(0, runBlocking { db.feedbackOutbox().count() })
     }
 
     @Test
@@ -328,7 +328,7 @@ class FeedbackScreenTest {
         var shown = 0
         assertEquals(FeedbackService.Edit.DRAFT_IN_THE_WAY, runBlocking { service.edit(id) { shown++ } })
         assertEquals(0, shown)
-        assertEquals(1, runBlocking { db.feedback().count() })
+        assertEquals(1, runBlocking { db.feedbackOutbox().count() })
         assertEquals("Half written", service.drafts.load().title)
         // Gone meanwhile: nothing changes.
         assertEquals(FeedbackService.Edit.GONE, runBlocking { service.edit("01JBXYZ000000000000000000Z") { shown++ } })

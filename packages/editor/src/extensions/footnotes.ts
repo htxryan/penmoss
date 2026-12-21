@@ -43,8 +43,9 @@ import {
   type NodeView,
   type ViewMutationRecord,
 } from '@tiptap/pm/view';
-import { Suggestion, type SuggestionMatch, type SuggestionProps } from '@tiptap/suggestion';
+import { Suggestion, type SuggestionProps } from '@tiptap/suggestion';
 import { isBindingTransaction } from '../collab/binding';
+import { createTriggerQueryFinder, inCode } from './editor-utils';
 import { revealPosition } from './fold';
 import { InlineTextView, editSelectedInlineText } from './inline-text-atom';
 import { MENU_FLOATING_UI } from './slash-menu';
@@ -738,22 +739,14 @@ type FootnoteOption =
   | { readonly kind: 'new'; readonly label: string };
 
 const footnoteMenuKey = new PluginKey('penmossFootnoteMenu');
-const LEAF = String.fromCharCode(0xfffc);
 
-function findFootnoteQuery({
-  $position,
-}: {
-  $position: { parent: PMNode; parentOffset: number; start(): number; pos: number };
-}): SuggestionMatch {
-  const text = $position.parent.textBetween(0, $position.parentOffset, undefined, LEAF);
-  const open = text.lastIndexOf('[^');
-  if (open === -1) return null;
-  const query = text.slice(open + 2);
-  if (/[\s[\]\\]/.test(query) || query.includes(LEAF) || query.length > 40) return null;
-  if (text[open - 1] === '!' || text[open - 1] === '\\') return null;
-  const from = $position.start() + open;
-  return { range: { from, to: $position.pos }, query, text: text.slice(open) };
-}
+const findFootnoteQuery = createTriggerQueryFinder({
+  kind: 'prefix',
+  prefix: '[^',
+  forbidBefore: ['!', '\\'],
+  maxQuery: 40,
+  reject: /[\s[\]\\]/,
+});
 
 let footnoteMenus = 0;
 
@@ -863,12 +856,6 @@ class FootnoteMenu {
     }
     if (!view.hasFocus()) view.focus();
   }
-}
-
-function inCode(state: EditorState): boolean {
-  const { $from } = state.selection;
-  if ($from.parent.type.spec.code) return true;
-  return (state.storedMarks ?? $from.marks()).some((mark) => mark.type.spec.code);
 }
 
 function footnoteMenuPlugin(editor: Editor): Plugin {

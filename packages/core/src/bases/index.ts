@@ -17,3 +17,4 @@ export * from './stats';
 export * from './plugin-views';
 export * from './embed';
 export * from './rename';
+export * from './bulk';

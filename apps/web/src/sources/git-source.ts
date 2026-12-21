@@ -5,7 +5,7 @@
  * announcements, and show the engine's status from a BroadcastChannel; when the engine's window
  * closes, the next window in line takes the lock and runs it, picking up everything stored.
  */
-import { plugins } from '../plugins/service';
+import { plugins } from '../plugins';
 import {
   AgentActivity,
   Layout,
@@ -13,14 +13,25 @@ import {
   type UndoResult,
   type WriterRecord,
 } from '@penmoss/git-notebook';
-import type { AttachmentsElsewhere } from '../store/attachments';
-import { NoteStore } from '../store/idb';
+import { createEmitter, type AttachmentsElsewhere, NoteStore } from '../store';
 import { WORKSPACE_RECORD_KEY } from '@penmoss/model/workspace';
-import type { DesktopGit, GitNotebookInfo, GitPendingPurge } from '../desktop/bridge';
-import type { NoteDirectory } from '../notes/directory';
-import { Notes } from '../notes/service';
-import type { LocalNotes, LocalSyncBackend, LocalSyncState } from '../notes/service-types';
-import { Workspace, type RestorePlace } from '../workspace/service';
+import {
+  isHostGit,
+  type GitNotebookInfo,
+  type GitPendingPurge,
+  type HostGit,
+  type HostGitManage,
+  type HostGitOwnerChecks,
+  type HostNotebookList,
+} from '@penmoss/host-api';
+import {
+  type LocalNotes,
+  type LocalSyncBackend,
+  type LocalSyncState,
+  type NoteDirectory,
+  Notes,
+} from '../notes';
+import { localSettings, type RestorePlace, Workspace } from '../workspace';
 import {
   EngineStorage,
   engineDbName,
@@ -34,8 +45,8 @@ import {
   shownStatus,
   type GitSyncStatus,
 } from './engine-host';
-import { IpcGitTransport } from './ipc-transport';
-import { localSettings } from '../workspace/local-settings';
+import { IpcGitTransport } from '@penmoss/host-api/ipc-transport';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** The notes store of a git notebook (A860). */
 export const gitStoreName = (notebookId: string) => `penmoss-git-${notebookId}`;
@@ -96,7 +107,7 @@ export class GitStatusFeed {
   private current: GitSyncStatus = STARTING;
   private shownNow: GitSyncStatus = STARTING;
   private localState: LocalSyncState = { phase: 'syncing', detail: null, pending: new Set() };
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = createEmitter();
   private host: GitEngineHost | null = null;
   /** Asked of the engine's window: what is not pushed once it took in every stored change. */
   private readonly settling = new Map<string, (status: GitSyncStatus) => void>();
@@ -134,10 +145,7 @@ export class GitStatusFeed {
   /** As the notes service shows it (a stable reference between changes). */
   local = (): LocalSyncState => this.localState;
 
-  subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  };
+  subscribe = (listener: () => void): (() => void) => this.listeners.subscribe(listener);
 
   /** This window runs the engine now. */
   attach(host: GitEngineHost): () => void {
@@ -327,11 +335,9 @@ export class GitStatusFeed {
   }
 
   private post(message: StatusMessage): void {
-    try {
+    bestEffort(() => {
       this.channel?.postMessage(message);
-    } catch {
-      // A closed channel: the window is going.
-    }
+    });
   }
 
   private set(status: GitSyncStatus): void {
@@ -344,7 +350,7 @@ export class GitStatusFeed {
       detail: shown.detail,
       pending: new Set(shown.pending),
     };
-    for (const listener of this.listeners) listener();
+    this.listeners.emit();
   }
 }
 
@@ -358,7 +364,9 @@ export interface EngineLocks {
 }
 
 export interface GitSourceDeps {
-  readonly git: DesktopGit;
+  readonly git: HostGit | HostNotebookList;
+  readonly manage?: HostGitManage | null;
+  readonly ownerChecks?: HostGitOwnerChecks | null;
   /** The notebook's link registry, as the app builds one (navigation, windows). */
   readonly directory: (notes: Notes, workspace: Workspace, notebookId: string) => NoteDirectory;
   /** Whether bare keys link in a notebook (the Note Keys plugin, PEN-389). Absent: always. */
@@ -376,7 +384,6 @@ export interface GitSourceDeps {
 }
 
 export class GitSource {
-  readonly kind = 'git' as const;
   readonly id: string;
   readonly notes: Notes;
   readonly workspace: Workspace;
@@ -389,7 +396,7 @@ export class GitSource {
   private release: (() => void) | null = null;
   private readonly abort = new AbortController();
   private readonly offs: Array<() => void> = [];
-  private readonly infoListeners = new Set<() => void>();
+  private readonly infoListeners = createEmitter();
   /** The engine's store, open in this window for the attachments it is handed (A1032). */
   private attachmentKv: Promise<EngineKv> | null = null;
 
@@ -404,9 +411,11 @@ export class GitSource {
       state: this.feed.local,
       subscribe: this.feed.subscribe,
       purge: async (id) => {
-        // Delete for good asks the Mac's owner (D34, A828).
-        const asked = await deps.git.purgeCheck(this.infoNow.localId, id);
-        if (!asked?.ok) throw new Error(asked?.error.message ?? 'Not done.');
+        // Delete for good asks the Mac's owner (D34, A828); hosts without Touch ID confirm in-page.
+        if (deps.ownerChecks) {
+          const asked = await deps.ownerChecks.purgeCheck(this.infoNow.localId, id);
+          if (!asked?.ok) throw new Error(asked?.error.message ?? 'Not done.');
+        }
         this.workspace.markPurged(id);
       },
     };
@@ -456,8 +465,8 @@ export class GitSource {
     return this.infoNow.name;
   }
 
-  /** The Mac app's git bridge (History reads the notebook's commits through it, A858). */
-  get git(): DesktopGit {
+  /** The host's git bridge (History reads the notebook's commits through it, A858). */
+  get git(): HostGit | HostNotebookList {
     return this.deps.git;
   }
 
@@ -471,11 +480,10 @@ export class GitSource {
 
   /** Undoes one of them as this Mac's own change, which the next sync pushes; or says why not. */
   async undoAgentActivity(id: number): Promise<UndoResult> {
-    const result = await this.activity().undo(
-      this.workspace.doc,
-      id,
-      this.deps.git.writers?.label ?? MAC_WRITER_LABEL,
-    );
+    const label = isHostGit(this.deps.git)
+      ? (this.deps.git.writers?.label ?? MAC_WRITER_LABEL)
+      : MAC_WRITER_LABEL;
+    const result = await this.activity().undo(this.workspace.doc, id, label);
     if (result.ok && !result.alreadyUndone) {
       // Stored, then pushed soon (Android asks a sync too).
       await this.workspace.flush();
@@ -487,6 +495,9 @@ export class GitSource {
   private activityReader: { readonly key: string; readonly reader: AgentActivity } | null = null;
 
   private activity(): AgentActivity {
+    if (!isHostGit(this.deps.git)) {
+      throw new Error('This window cannot read git history.');
+    }
     const info = this.infoNow;
     const root = info.dir ? `${info.dir}/` : '';
     const key = `${info.localId}:${root}`;
@@ -531,6 +542,7 @@ export class GitSource {
       fetch: async (file) => {
         const stored = await retried((store) => store.readAttachment(file)).catch(() => null);
         if (stored) return stored;
+        if (!isHostGit(this.deps.git)) return null;
         const head = await this.feed.head();
         if (!head) return null;
         const info = this.infoNow;
@@ -550,12 +562,11 @@ export class GitSource {
     // The running engine follows a new Push after or Pull every at once, and a Rename.
     this.host?.setCadence(info.pushDelayS, info.pullEveryMin);
     if (info.pendingName) this.host?.rename(info.pendingName);
-    for (const listener of this.infoListeners) listener();
+    this.infoListeners.emit();
   }
 
   onInfo(listener: () => void): () => void {
-    this.infoListeners.add(listener);
-    return () => this.infoListeners.delete(listener);
+    return this.infoListeners.subscribe(listener);
   }
 
   /**
@@ -565,10 +576,11 @@ export class GitSource {
   start(): void {
     void this.notes.start().catch((error: unknown) => this.deps.log?.('notes', error));
     void this.workspace.start().catch((error: unknown) => this.deps.log?.('folders', error));
-    if (!this.deps.canHost || !this.deps.locks) return;
+    if (!this.deps.canHost || !this.deps.locks || !isHostGit(this.deps.git)) return;
+    const git = this.deps.git;
     this.engineRun = this.deps.locks
       .request(engineLockName(this.id), { mode: 'exclusive', signal: this.abort.signal }, () =>
-        this.runEngine(),
+        this.runEngine(git),
       )
       .catch((error: unknown) => {
         if ((error as { name?: string } | null)?.name !== 'AbortError') {
@@ -577,9 +589,9 @@ export class GitSource {
       });
   }
 
-  private async runEngine(): Promise<void> {
+  private async runEngine(git: HostGit): Promise<void> {
     const info = this.infoNow;
-    const writers = this.deps.git.writers;
+    const writers = git.writers;
     const kv = await (this.deps.engineKv ?? idbEngineKv)(engineDbName(this.id));
     const host = new GitEngineHost({
       notebookId: this.id,
@@ -587,14 +599,14 @@ export class GitSource {
       create: info.create,
       host: info.host,
       remote: info.remote,
-      transport: new IpcGitTransport(this.deps.git, info.localId, info.dir ? `${info.dir}/` : ''),
+      transport: new IpcGitTransport(git, info.localId, info.dir ? `${info.dir}/` : ''),
       secrets: {
         get: async () => {
-          const answer = await this.deps.git.writerSecret(info.localId);
+          const answer = await git.writerSecret(info.localId);
           return answer?.ok ? answer.value : null;
         },
         set: async (secret) => {
-          await this.deps.git.writerSecret(info.localId, secret);
+          await git.writerSecret(info.localId, secret);
         },
         // A browser's writer is kept on the relay, and resumed each visit (A1709).
         ...(writers
@@ -621,7 +633,9 @@ export class GitSource {
       onPlugins: (sources) => plugins.setNotebookPlugins(this.id, sources),
       onName: (name) => {
         if (name === this.infoNow.name && !this.infoNow.pendingName) return;
-        void this.deps.git
+        const manage = this.deps.manage;
+        if (!manage?.update) return;
+        void manage
           .update(this.infoNow.localId, { branchName: name })
           .catch((error: unknown) => this.deps.log?.('could not record the name', error));
       },
@@ -677,7 +691,7 @@ export class GitSource {
    * and agent follows. Returns why not, or null when done.
    */
   async rename(name: string): Promise<string | null> {
-    const answer = await this.deps.git.update(this.infoNow.localId, { name });
+    const answer = await this.deps.manage?.update?.(this.infoNow.localId, { name });
     if (!answer) return 'This window cannot rename notebooks.';
     if (!answer.ok) return answer.error.message;
     this.setInfo(answer.value);
@@ -715,7 +729,8 @@ export class GitSource {
    * Settings lists these before it asks. Null when main could not say.
    */
   async purgesToConfirm(also: readonly string[] = []): Promise<readonly GitPendingPurge[] | null> {
-    const answer = await this.deps.git.purgesToConfirm(this.infoNow.localId, also);
+    if (!this.deps.ownerChecks) return [];
+    const answer = await this.deps.ownerChecks.purgesToConfirm(this.infoNow.localId, also);
     return answer?.ok ? answer.value : null;
   }
 
@@ -726,8 +741,10 @@ export class GitSource {
    */
   async reconfirmPurges(ids: readonly string[]): Promise<string | null> {
     if (ids.length === 0) return null;
-    const asked = await this.deps.git.purgeCheck(this.infoNow.localId, ids);
-    if (!asked?.ok) return asked?.error.message ?? 'Not done.';
+    if (this.deps.ownerChecks) {
+      const asked = await this.deps.ownerChecks.purgeCheck(this.infoNow.localId, ids);
+      if (!asked?.ok) return asked?.error.message ?? 'Not done.';
+    }
     this.syncNow();
     return null;
   }
@@ -760,8 +777,10 @@ export class GitSource {
    * the branch has it. Returns why not, or null when confirmed (the sync goes on).
    */
   async confirmPurge(id: string): Promise<string | null> {
-    const asked = await this.deps.git.purgeCheck(this.infoNow.localId, id);
-    if (!asked?.ok) return asked?.error.message ?? 'Not done.';
+    if (this.deps.ownerChecks) {
+      const asked = await this.deps.ownerChecks.purgeCheck(this.infoNow.localId, id);
+      if (!asked?.ok) return asked?.error.message ?? 'Not done.';
+    }
     this.syncNow();
     return null;
   }
@@ -771,7 +790,8 @@ export class GitSource {
    * as Android's does (A877, A901). Returns why not, or null when the owner confirmed.
    */
   async restoreCheck(id: string, revert: boolean): Promise<string | null> {
-    const asked = await this.deps.git.restoreCheck(this.infoNow.localId, id, revert);
+    if (!this.deps.ownerChecks) return null;
+    const asked = await this.deps.ownerChecks.restoreCheck(this.infoNow.localId, id, revert);
     if (!asked?.ok) return asked?.error.message ?? 'Not done.';
     return null;
   }
@@ -819,7 +839,7 @@ export class GitSource {
     this.notes.stop();
     this.workspace.stop();
     this.feed.close();
-    void this.attachmentKv?.then((kv) => kv.close?.()).catch(() => undefined);
+    void bestEffort(this.attachmentKv?.then((kv) => kv.close?.()));
     this.attachmentKv = null;
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { movedQuickAccess } from '../src/quick-access';
+import { movedQuickAccess } from '../src/settings/quick-access';
 import {
   HIDDEN_SECTIONS_SETTING,
   movedSection,
@@ -14,7 +14,7 @@ import {
   shownSectionsOf,
   sidebarLayoutProblem,
   withSectionHidden,
-} from '../src/sidebar-layout';
+} from '../src/settings/sidebar-layout';
 
 describe('the sidebar’s sections (T53 item 8)', () => {
   it('are Quick Access, Recent Notes, Notebooks, Calendar and Tags, all shown, unset', () => {

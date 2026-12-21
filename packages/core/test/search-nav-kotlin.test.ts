@@ -11,14 +11,14 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ALIASES_PROPERTY, MAX_ALIASES } from '../src/aliases';
 import { generated, kotlinFile, kotlinString } from '../src/node/kotlin-source';
-import { BOOKMARKS_SETTING, MAX_BOOKMARK_NAME, MAX_BOOKMARKS } from '../src/quick-access';
-import { GRAPH_SLIDERS } from '../src/graph-tuning';
-import { GRAPH_VIEW_MAX_CHARS, GRAPH_VIEW_SETTING } from '../src/settings';
+import { BOOKMARKS_SETTING, MAX_BOOKMARK_NAME, MAX_BOOKMARKS } from '../src/settings/quick-access';
+import { GRAPH_SLIDERS } from '../src/ui-data/graph-tuning';
+import { GRAPH_VIEW_MAX_CHARS, GRAPH_VIEW_SETTING } from '../src/settings/settings';
 import { looksLikeOperators, OPERATOR_SHAPE } from '../src/search/operators';
 
 const FILE = resolve(
   import.meta.dirname,
-  '../../../apps/android/engine-bridge/src/main/kotlin/app/penmoss/engine/search/SearchNavCore.kt',
+  '../../../apps/android/shared-rules/src/main/kotlin/app/penmoss/engine/search/SearchNavCore.kt',
 );
 const INDENT = '    ';
 /** A number as a Kotlin Double literal. */

@@ -7,14 +7,9 @@
  * so a name that isn't catalogued, or a prop that could hold free text, never reaches D1. The
  * caller's IP address is only the rate limiter's key: no table has a column for it.
  */
-import {
-  BATCH_VERSION,
-  INSTALL_PATTERN,
-  MAX_BATCH_BYTES,
-  validateBatch,
-  type AnalyticsEvent,
-} from '@penmoss/core/analytics';
-import { dayOf } from './day';
+import { BATCH_VERSION, INSTALL_PATTERN, MAX_BATCH_BYTES, validateBatch } from '@penmoss/analytics';
+import { dayOf } from '@penmoss/analytics/d1/day';
+import { insertEvent } from '@penmoss/analytics/d1/insert';
 
 export interface TelemetryEnv {
   readonly DB: D1Database;
@@ -84,43 +79,12 @@ function parse(text: string): unknown {
 /** The rate limiter's key for the caller: its IP address, kept nowhere else. */
 const ipKey = (request: Request) => request.headers.get('cf-connecting-ip') ?? 'unknown';
 
-const INSERT_EVENT = `INSERT OR IGNORE INTO events
-  (received_at, day, install, session, seq, at, client, actor, version, channel, os, os_version,
-   size_class, kind, name, props)
-  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)`;
-
 const COUNT_BATCH = `INSERT INTO ingest_daily (day, batches, accepted, dropped)
   VALUES (?1, 1, ?2, ?3)
   ON CONFLICT (day) DO UPDATE SET batches = batches + 1, accepted = accepted + excluded.accepted,
     dropped = dropped + excluded.dropped`;
 
 const COUNT_WRITTEN = `UPDATE ingest_daily SET written = written + ?2 WHERE day = ?1`;
-
-/** One event's INSERT OR IGNORE, received at `now`. */
-export function insertEvent(db: D1Database, install: string, event: AnalyticsEvent, now: number) {
-  // An event's day is its own, never later than when it arrived (a clock set ahead).
-  const day = dayOf(Math.min(event.at, now));
-  return db
-    .prepare(INSERT_EVENT)
-    .bind(
-      now,
-      day,
-      install,
-      event.session,
-      event.seq,
-      event.at,
-      event.client,
-      event.actor,
-      event.version,
-      event.channel,
-      event.os,
-      event.osVersion,
-      event.sizeClass ?? null,
-      event.kind,
-      event.name,
-      JSON.stringify(event.props),
-    );
-}
 
 async function batch(request: Request, env: TelemetryEnv, now: number): Promise<Response> {
   const text = await readLimited(request, MAX_BATCH_BYTES);

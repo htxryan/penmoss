@@ -1,6 +1,6 @@
 /** The messages this page sends the app (protocol.ts). */
 
-import { type Props } from '@penmoss/core/analytics';
+import { type Props } from '@penmoss/analytics';
 import { type CommentFromEditor } from './comments-protocol';
 import { type ComposerFromEditor } from './composer-protocol';
 import {

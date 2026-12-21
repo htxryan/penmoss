@@ -3,13 +3,13 @@
  * facts the context reports (when sync last finished, its last error), which windows show which
  * note, and the recent-errors ring. One per window, made in main.tsx.
  */
-import type { AppSyncState } from '../notes/service-types';
+import type { AppSyncState } from '../notes';
 import { parseFeedbackContext, type FeedbackContext as IssueContext } from '@penmoss/core/feedback';
 import { isEmptyDescription, loadFeedbackMarkdown } from '@penmoss/editor/feedback';
 import { errorRing, type ErrorRing } from './errors';
 import { FeedbackOutbox, webLock, webLockWait } from './outbox';
 import { Presence } from './presence';
-import { desktop } from '../desktop/bridge';
+import { desktop } from '@penmoss/host-api';
 import { sendFeedbackOnMac } from './send';
 import {
   indexedDbFeedbackStore,
@@ -17,6 +17,7 @@ import {
   type FeedbackStore,
   type OutboxEntry,
 } from './store';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** What Edit did: the report is back in the form, or why not. */
 export type EditResult = 'ok' | 'draft-open' | 'gone';
@@ -140,7 +141,7 @@ export class FeedbackService {
     }
     // The description's markdown codec, loaded while the app is online: the form may be opened
     // and sent after the connection drops (A796).
-    loadFeedbackMarkdown().catch(() => undefined);
+    void bestEffort(loadFeedbackMarkdown());
     void this.outbox.start().catch((error: unknown) => {
       console.error('[feedback] could not read the outbox', error);
     });

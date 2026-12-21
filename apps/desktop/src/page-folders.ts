@@ -12,25 +12,16 @@ import { existsSync, watch, type FSWatcher } from 'node:fs';
 import { chmod, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
+import { shellQuote } from '@penmoss/core/words';
 import { boundedExec } from './bounded-exec';
 import { EVENT } from './ipc-contract';
-import { asideName, reconcile } from './page-folder-sync';
+import { DEFAULT_SHELL } from './login-path';
+import { asideName, reconcile, TERMINALS, type TerminalId } from './page-folder-sync';
 
-import type { PageFolderApp, PageFolderApps, PageFolderChange } from '../../web/src/desktop/bridge';
+import type { PageFolderApp, PageFolderApps, PageFolderChange } from '@penmoss/host-api';
+import { bestEffort } from '@penmoss/core/best-effort';
 
-export type { PageFolderChange };
-
-/** The terminals Launch Claude Code knows how to start in a folder with a command. */
-export const TERMINALS = [
-  { id: 'terminal', name: 'Terminal', bundle: 'Utilities/Terminal.app' },
-  { id: 'iterm', name: 'iTerm', bundle: 'iTerm.app' },
-  { id: 'ghostty', name: 'Ghostty', bundle: 'Ghostty.app' },
-  { id: 'wezterm', name: 'WezTerm', bundle: 'WezTerm.app' },
-  { id: 'kitty', name: 'kitty', bundle: 'kitty.app' },
-  { id: 'alacritty', name: 'Alacritty', bundle: 'Alacritty.app' },
-] as const;
-
-export type TerminalId = (typeof TERMINALS)[number]['id'];
+export type { PageFolderChange, TerminalId };
 
 /** The biggest folder kept in step, in files: a page is a handful. */
 const MAX_FILES = 500;
@@ -187,10 +178,9 @@ async function readRecord(dir: string): Promise<Map<string, string>> {
 }
 
 async function keepRecord(mirror: Mirror): Promise<void> {
-  await writeFile(
-    join(mirror.dir, SYNC_RECORD),
-    JSON.stringify(Object.fromEntries(mirror.known)),
-  ).catch(() => undefined);
+  await bestEffort(
+    writeFile(join(mirror.dir, SYNC_RECORD), JSON.stringify(Object.fromEntries(mirror.known))),
+  );
 }
 
 /**
@@ -234,7 +224,7 @@ export async function openPageFolder(
   const plan = reconcile(page, folder, record);
   const now = new Date();
   for (const path of plan.keepAside) {
-    await rename(join(dir, path), join(dir, asideName(path, now))).catch(() => undefined);
+    await bestEffort(rename(join(dir, path), join(dir, asideName(path, now))));
   }
   for (const path of plan.removeFromFolder) await rm(join(dir, path), { force: true });
   const byPath = new Map(files);
@@ -322,9 +312,6 @@ export async function openPageFolderIn(
   return openWith(['-a', 'TextEdit', existsSync(file) ? file : mirror.dir]);
 }
 
-/** A shell word, quoted. */
-const quoted = (text: string) => `'${text.replace(/'/g, `'\\''`)}'`;
-
 /**
  * Launch Claude Code (PEN-333): [terminal] opens in the page's folder running `claude`, told what
  * the folder is and given the page kind's guide. Its edits reach the page as it saves them.
@@ -343,15 +330,15 @@ export async function launchClaudeCode(
   const name = key.replace('/', '-');
   const prompt = join(support, `${name}.md`);
   await writeFile(prompt, context.slice(0, 50_000));
-  const command = `cd ${quoted(mirror.dir)} && exec claude --append-system-prompt "$(cat ${quoted(prompt)})"`;
+  const command = `cd ${shellQuote(mirror.dir)} && exec claude --append-system-prompt "$(cat ${shellQuote(prompt)})"`;
   if (terminal === 'terminal' || terminal === 'iterm') {
     // Both run a .command file they're asked to open: a login shell, so `claude` is on its path.
     const script = join(support, `${name}.command`);
-    await writeFile(script, `#!/bin/zsh -l\n${command}\n`);
+    await writeFile(script, `#!${DEFAULT_SHELL} -l\n${command}\n`);
     await chmod(script, 0o700);
     return openWith(['-a', known.name === 'iTerm' ? 'iTerm' : 'Terminal', script]);
   }
-  const shellArgs = ['/bin/zsh', '-lc', command];
+  const shellArgs = [DEFAULT_SHELL, '-lc', command];
   const args: Record<Exclude<TerminalId, 'terminal' | 'iterm'>, readonly string[]> = {
     ghostty: [`--working-directory=${mirror.dir}`, '-e', ...shellArgs],
     wezterm: ['start', '--cwd', mirror.dir, '--', ...shellArgs],

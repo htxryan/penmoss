@@ -6,14 +6,14 @@
  * the other notebook, and links between notes that cross together pointed at the copies. A move
  * then puts the originals in Trash in the notebook they came from, where they can be restored.
  */
-import { mainTabs } from '../tabs/controller';
+import { mainTabs } from '../tabs';
 import { ulid } from '@penmoss/core/ids';
 import type { FolderNode, WorkspaceTree } from '@penmoss/core/workspace';
 import { copyNote, copyTitle, noteAttachmentPaths } from '@penmoss/model/records';
 
 /** Shared with the notebook engine, which duplicates for Android and agents too (PEN-217). */
 export { copyTitle } from '@penmoss/model/records';
-import type { Notes } from '../notes/service';
+import type { Notes } from '../notes';
 import { childrenOf, planDrop, type ItemRef } from './model';
 import type { Workspace } from './service';
 import { counted } from '@penmoss/core/words';

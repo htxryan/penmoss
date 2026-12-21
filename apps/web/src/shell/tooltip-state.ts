@@ -4,7 +4,7 @@ import {
   tooltipDelayChoice,
   type TooltipDelayChoice,
 } from '@penmoss/core/tooltips';
-import { useAppSettings } from '../sources/hooks';
+import { useAppSettings } from '../sources';
 
 /**
  * Show Tooltips After (PEN-70, A1247): how long the mouse rests on a control before its

@@ -14,7 +14,7 @@ import type { Io } from '../src/io';
 import { run } from '../src/main';
 import { nodeNotebooks } from '../src/node-notebooks';
 import { nodeTokenStore } from '../src/token-store';
-import { bareRepository, GIT_ENV } from '../../git-notebook/test/support/git';
+import { bareRepository, GIT_ENV } from '@penmoss/git-notebook/testing/git';
 
 const TOKEN = 'ghp_' + 'A'.repeat(36);
 /**

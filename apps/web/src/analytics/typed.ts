@@ -17,7 +17,7 @@ import {
   INPUT_SETTLE_MS,
   SettleGate,
   type InputField,
-} from '@penmoss/core/analytics';
+} from '@penmoss/analytics';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { record } from './record';
 

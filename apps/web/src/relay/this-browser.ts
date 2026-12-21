@@ -10,6 +10,7 @@
  */
 import { addressOf } from '../address';
 import type { AppSession } from './app-bridge';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export type BrowserMode = 'kept' | 'shared';
 
@@ -32,7 +33,7 @@ export function keepSaving(save: (reason: 'close' | 'flush') => Promise<void>): 
 
 /** Everything typed stored, and pushed as far as it goes. */
 async function saveEverything(): Promise<void> {
-  await Promise.all([...saves].map((save) => save('close').catch(() => undefined)));
+  await Promise.all([...saves].map((save) => bestEffort(save('close'))));
 }
 
 /** This browser's id, kept in it; made the first time. */
@@ -78,11 +79,9 @@ export async function tellRelay(session: AppSession, mode: BrowserMode): Promise
 export async function startIn(session: AppSession, mode: BrowserMode): Promise<void> {
   current = { session, mode };
   if (mode === 'kept') return;
-  try {
+  bestEffort(() => {
     window.sessionStorage.setItem(SHARED_KEY, '1');
-  } catch {
-    // Without sessionStorage a reload asks again.
-  }
+  });
   const { indexedDB, IDBKeyRange } = await import('fake-indexeddb');
   Object.defineProperty(globalThis, 'indexedDB', { value: indexedDB, configurable: true });
   Object.defineProperty(globalThis, 'IDBKeyRange', { value: IDBKeyRange, configurable: true });
@@ -130,12 +129,10 @@ async function forgetStores(): Promise<void> {
 }
 
 function forgetChoices(): void {
-  try {
+  bestEffort(() => {
     window.localStorage.clear();
     window.sessionStorage.clear();
-  } catch {
-    // Nothing kept.
-  }
+  });
 }
 
 /**
@@ -157,11 +154,9 @@ export async function startKeeping(): Promise<void> {
   if (!current) return;
   await saveEverything();
   await tellRelay(current.session, 'kept');
-  try {
+  bestEffort(() => {
     window.sessionStorage.removeItem(SHARED_KEY);
-  } catch {
-    // The relay's answer decides.
-  }
+  });
   window.location.reload();
 }
 

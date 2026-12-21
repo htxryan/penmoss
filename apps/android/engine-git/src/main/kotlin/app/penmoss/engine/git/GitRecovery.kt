@@ -1,5 +1,6 @@
 package app.penmoss.engine.git
 
+import app.penmoss.engine.attempt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -104,7 +105,7 @@ class GitRecovery(
                 log("An old copy of a note could not be brought back (kept): ${error.message ?: error::class.java.simpleName}")
                 // Kept aside, the note syncs again (the page may be gone, and its hold with it);
                 // not kept, it stays held as it is, for the next pass.
-                if (runCatching { copies.keep(copy) }.isSuccess) runCatching { engine.releaseOldCopy(copy.noteId) }
+                if (attempt { copies.keep(copy) }.isSuccess) attempt { engine.releaseOldCopy(copy.noteId) }
                 unrecovered += copy
                 continue
             }
@@ -129,7 +130,7 @@ class GitRecovery(
         append("Android cleared this notebook's storage on the phone. These copies were on the phone from before, ")
         append("and have not been brought back as notes: waiting for a sync, or they could not be. What of each can be read follows.\n")
         for (copy in kept) {
-            val text = runCatching { engine.oldCopyText(copy.noteId, copy.updates, partChars, callMs) }.getOrNull()
+            val text = attempt { engine.oldCopyText(copy.noteId, copy.updates, partChars, callMs) }.getOrNull()
             append("\n---\n\n## ").append(text?.title ?: copy.title.ifBlank { "Untitled" }).append("\n\n")
             if (text != null) {
                 append(text.markdown.trimEnd()).append('\n')
@@ -145,14 +146,14 @@ class GitRecovery(
         append("Each was brought back after Android cleared this notebook's storage on the phone, and its original was then ")
         append("deleted for good on another device, so it was kept on this phone and never pushed. What of each can be read follows.\n")
         for (copy in copies) {
-            val text = runCatching { engine.oldCopyText(copy.noteId, copy.updates, partChars, callMs) }.getOrNull()
+            val text = attempt { engine.oldCopyText(copy.noteId, copy.updates, partChars, callMs) }.getOrNull()
             append("\n---\n\n## ").append(text?.title ?: copy.title.ifBlank { "Untitled" }).append("\n\n")
             if (text != null) append(text.markdown.trimEnd()).append('\n') else append("_None of this copy can be read._\n")
         }
     }
 
     private suspend fun ended() {
-        runCatching { engine.endOldCopies() }
+        attempt { engine.endOldCopies() }
     }
 
     /**

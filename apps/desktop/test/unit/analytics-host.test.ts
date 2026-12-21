@@ -5,8 +5,8 @@
  */
 import { MessageChannel } from 'node:worker_threads';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { STATES, type AnalyticsEvent, type StateCode } from '@penmoss/core/analytics';
-import { AnalyticsStore } from '@penmoss/core/analytics/node';
+import { STATES, type AnalyticsEvent, type StateCode } from '@penmoss/analytics';
+import { AnalyticsStore } from '@penmoss/analytics/node';
 import { StoreHost, type HostMessage } from '../../src/analytics-host';
 import { WorkerStore, type StorePort } from '../../src/analytics-store';
 

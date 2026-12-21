@@ -4,6 +4,7 @@ import app.penmoss.capture.Captures
 import app.penmoss.data.Attachments
 import app.penmoss.data.NoteStore
 import app.penmoss.editor.OpenEditors
+import app.penmoss.feedback.FeedbackOutbox
 
 /**
  * What each sync pass, and each note's own exchange, does besides the engine's
@@ -31,7 +32,7 @@ class PassWork(
      */
     private val trash: TrashSender? = null,
     /** Feedback waiting to go (T49, A796, A803): sent after each pass, once the phone is known to be online. */
-    private val feedback: app.penmoss.feedback.FeedbackOutbox? = null,
+    private val feedback: FeedbackOutbox? = null,
 ) {
     suspend fun beforePass() {
         settings?.sendDue()

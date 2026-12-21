@@ -1,9 +1,9 @@
-# detekt for the Android app's Kotlin (PEN-187): dead code, and Material's round buttons. `task
-# lint:kotlin` (part of `task lint`) runs it with this config alone, never detekt's defaults, so
-# only the five rules below are on: an unused import, an unused private function, property or
-# class, and an import of a Material button the app wraps square (`ui/common/SquareControls.kt`,
-# T53 item 3) or of Material's dialog, which `ui/common/PenmossDialog.kt` wraps (PEN-230).
-# Formatting, naming and the rest stay with the compiler and review.
+# detekt for the Android app's Kotlin (PEN-187, PEN-412): dead code, square/dialog wrappers,
+# class/method/parameter size limits, and generic/swallowed exceptions. `task lint:kotlin`
+# (part of `task lint`) runs it with this config and a shrinking baseline
+# (`apps/android/detekt-baseline.xml`), never detekt's defaults. Suspending `runCatching`
+# (swallowed cancellation, A11) is checked in `task lint:conventions` (`scripts/lint-conventions.mjs`),
+# because detekt CLI runs without `--classpath` type resolution.
 build:
   maxIssues: 0
 
@@ -27,14 +27,52 @@ output-reports:
 
 comments:
   active: false
+
 complexity:
-  active: false
+  active: true
+  LargeClass:
+    active: true
+    threshold: 600
+  LongMethod:
+    active: true
+    threshold: 80
+    ignoreAnnotated: ['Preview']
+  LongParameterList:
+    active: true
+    functionThreshold: 10
+    constructorThreshold: 10
+    ignoreDefaultParameters: true
+    ignoreDataClasses: true
+    ignoreAnnotated: ['Composable']
+
 coroutines:
   active: false
 empty-blocks:
   active: false
+
 exceptions:
-  active: false
+  active: true
+  SwallowedException:
+    active: true
+    ignoredExceptionTypes:
+      - 'InterruptedException'
+      - 'MalformedURLException'
+      - 'NumberFormatException'
+      - 'ParseException'
+    allowedExceptionNameRegex: '_|(ignore|expected).*'
+  TooGenericExceptionCaught:
+    active: true
+    exceptionNames:
+      - 'ArrayIndexOutOfBoundsException'
+      - 'Error'
+      - 'Exception'
+      - 'IllegalMonitorStateException'
+      - 'NullPointerException'
+      - 'IndexOutOfBoundsException'
+      - 'RuntimeException'
+      - 'Throwable'
+    allowedExceptionNameRegex: '_|(ignore|expected).*'
+
 naming:
   active: false
 performance:

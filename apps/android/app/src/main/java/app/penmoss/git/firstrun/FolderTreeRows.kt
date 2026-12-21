@@ -14,15 +14,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.trackedClick
@@ -130,7 +138,7 @@ internal fun FolderTreeRow(
             contentAlignment = Alignment.Center,
         ) {
             if (expanded != null) {
-                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides colours.onSurfaceVariant) {
+                CompositionLocalProvider(LocalContentColor provides colours.onSurfaceVariant) {
                     LucideGlyph(if (expanded) "chevron-down" else "chevron-right", if (expanded) "Collapse $name" else "Expand $name", 20)
                 }
             }
@@ -140,23 +148,23 @@ internal fun FolderTreeRow(
                 .weight(1f)
                 .fillMaxHeight()
                 .then(if (notebook == null) Modifier.selectable(selected, role = Role.RadioButton, onClick = trackedClick(ids.choose, onSelect)) else Modifier)
-                .background(if (selected) accent.copy(alpha = 0.18f) else androidx.compose.ui.graphics.Color.Transparent)
+                .background(if (selected) accent.copy(alpha = 0.18f) else Color.Transparent)
                 .padding(start = 4.dp, end = 10.dp)
                 .testTag(if (notebook != null) "${ids.tag}-notebook" else "${ids.tag}-option")
                 .semantics { if (expanded != null) stateDescription = if (expanded) "Expanded" else "Collapsed" },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            androidx.compose.runtime.CompositionLocalProvider(
-                androidx.compose.material3.LocalContentColor provides if (notebook != null || selected || onLine) accent else colours.onSurfaceVariant,
+            CompositionLocalProvider(
+                LocalContentColor provides if (notebook != null || selected || onLine) accent else colours.onSurfaceVariant,
             ) { LucideGlyph(if (notebook != null) "notebook" else "folder", null, 20) }
             Column(Modifier.weight(1f)) {
                 Text(
                     highlighted(name, highlight, accent),
-                    style = MaterialTheme.roles.rowLabel.copy(fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.Medium else androidx.compose.ui.text.font.FontWeight.Normal),
+                    style = MaterialTheme.roles.rowLabel.copy(fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal),
                     color = if (dim) colours.onSurfaceVariant else colours.onSurface,
                     maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 when {
                     notebook != null -> Text(
@@ -165,7 +173,7 @@ internal fun FolderTreeRow(
                         style = MaterialTheme.roles.meta,
                         color = accent,
                         maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     made -> Text("New, made at the first sync", style = MaterialTheme.roles.meta, color = colours.onSurfaceVariant)
                     detail != null -> Text(detail, style = MaterialTheme.roles.meta, color = colours.onSurfaceVariant)
@@ -174,26 +182,26 @@ internal fun FolderTreeRow(
             if (count != null) {
                 Text(
                     "$count",
-                    Modifier.background(colours.surfaceContainerHigh, androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).padding(horizontal = 6.dp),
+                    Modifier.background(colours.surfaceContainerHigh, RoundedCornerShape(10.dp)).padding(horizontal = 6.dp),
                     style = MaterialTheme.roles.meta,
                     color = colours.onSurfaceVariant,
                 )
             }
-            if (selected) androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides accent) { LucideGlyph("check", "Chosen", 20) }
+            if (selected) CompositionLocalProvider(LocalContentColor provides accent) { LucideGlyph("check", "Chosen", 20) }
             if (onOpen != null) Plain("Open", "${ids.tag}-open", "folder-open", onClick = onOpen, event = ids.open)
         }
     }
 }
 
 /** [name] with each match of [query] in the accent and bold, as the filter finds it. */
-internal fun highlighted(name: String, query: String?, mark: androidx.compose.ui.graphics.Color) = androidx.compose.ui.text.buildAnnotatedString {
+internal fun highlighted(name: String, query: String?, mark: Color) = buildAnnotatedString {
     if (query.isNullOrEmpty()) { append(name); return@buildAnnotatedString }
     var at = 0
     while (true) {
         val hit = name.indexOf(query, at, ignoreCase = true)
         if (hit < 0) { append(name.substring(at)); break }
         append(name.substring(at, hit))
-        withStyle(androidx.compose.ui.text.SpanStyle(color = mark, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)) { append(name.substring(hit, hit + query.length)) }
+        withStyle(SpanStyle(color = mark, fontWeight = FontWeight.SemiBold)) { append(name.substring(hit, hit + query.length)) }
         at = hit + query.length
     }
 }

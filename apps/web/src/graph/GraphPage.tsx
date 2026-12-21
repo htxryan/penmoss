@@ -5,11 +5,10 @@
  */
 import { GraphView } from '@penmoss/ui/graph/GraphView';
 import { useMemo, useState } from 'react';
-import { useNoteList, useNotes } from '../notes/hooks';
-import { displayTitle } from '../notes/list';
+import { displayTitle, useNoteList, useNotes } from '../notes';
 import { hasTabs, navigate, notePath, openPath } from '../router';
-import { useWorkspaceState } from '../workspace/hooks';
-import { useSource } from '../sources/hooks';
+import { useWorkspaceState } from '../workspace';
+import { useSource } from '../sources';
 import { GraphInputCache } from './data';
 import { useGraphMatches, useGraphSettings } from './settings';
 import { graphPath } from './path';

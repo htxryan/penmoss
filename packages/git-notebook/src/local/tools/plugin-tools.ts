@@ -4,8 +4,8 @@
  * knows no plugin: names, guides and tools all come from the host's specs.
  */
 import { blockTools, type BlockTool, type BlockToolSpec } from './blocks';
-import type { ToolDefinition } from './definitions';
 import { kindTools, type KindTool, type KindToolSpec } from './kinds';
+import type { ToolDefinition } from './shared';
 
 /** What the host says plugins add here now. */
 export interface PluginSpecs {

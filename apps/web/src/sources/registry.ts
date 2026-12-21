@@ -11,21 +11,27 @@
  *   removed one falls back to that default. The app's own services (settings, the palette, the
  *   theme) are the Journal notebook's too.
  */
-import type { DesktopGit, GitNotebookInfo } from '../desktop/bridge';
-import type { ChangedRecords, StoreSync } from '../window/store-sync';
+import type {
+  GitNotebookInfo,
+  HostGit,
+  HostGitManage,
+  HostGitOwnerChecks,
+  HostNotebookList,
+} from '@penmoss/host-api';
+import { createEmitter } from '../store';
+import type { ChangedRecords, StoreSync } from '../window';
 import { GitSource, type GitSourceDeps } from './git-source';
-import { plugins } from '../plugins/service';
-
-export type Source = GitSource;
+import { plugins } from '../plugins';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export interface SourcesState {
   /** Every git notebook this window holds, in the order they were added. */
-  readonly all: readonly Source[];
+  readonly all: readonly GitSource[];
   /**
    * Whose Journal, Calendar and Inbox the app shows (A827), and whose services the app's own are
    * (settings, the palette, the theme); null with no notebook.
    */
-  readonly journal: Source | null;
+  readonly journal: GitSource | null;
   /** The Journal notebook is this device's choice, not the fallback (A888: capture says so). */
   readonly journalPicked: boolean;
   /** The git notebooks are read (until then, routes wait). */
@@ -34,7 +40,7 @@ export interface SourcesState {
 
 /** The state once there is a notebook: the app is mounted only then (A1030). */
 export interface OpenSourcesState extends SourcesState {
-  readonly journal: Source;
+  readonly journal: GitSource;
 }
 
 /** Whether there is a notebook to open (the first run shows until there is). */
@@ -46,9 +52,11 @@ export function isOpen(state: SourcesState): state is OpenSourcesState {
 export const JOURNAL_KEY = 'penmoss.journalNotebook';
 
 export interface SourcesOptions {
-  /** The Mac app's git bridge; absent outside it (no notebook there, D48). */
-  readonly git: DesktopGit | null;
-  readonly gitDeps?: Omit<GitSourceDeps, 'git'>;
+  /** The host's git bridge; absent outside a host (no notebook there, D48). */
+  readonly git: HostGit | HostNotebookList | null;
+  readonly gitManage?: HostGitManage | null;
+  readonly gitOwnerChecks?: HostGitOwnerChecks | null;
+  readonly gitDeps?: Omit<GitSourceDeps, 'git' | 'manage' | 'ownerChecks'>;
   /** The windows' store announcements: each source hears its own records' (A711). */
   readonly sync?: StoreSync;
   readonly storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null;
@@ -79,7 +87,7 @@ export class Sources {
   /** Each git source's announcer of its stored records, to stop with it. */
   private readonly announcing = new Map<GitSource, () => void>();
   private state: SourcesState;
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = createEmitter();
   private readonly offs: Array<() => void> = [];
   private loading: Promise<void> | null = null;
   private loaded: boolean;
@@ -89,17 +97,14 @@ export class Sources {
     this.state = this.compute();
   }
 
-  /** The Mac app's git bridge (null outside it). */
-  get bridge(): DesktopGit | null {
+  /** The host's git bridge (null outside it). */
+  get bridge(): HostGit | HostNotebookList | null {
     return this.options.git;
   }
 
   getState = (): SourcesState => this.state;
 
-  subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  };
+  subscribe = (listener: () => void): (() => void) => this.listeners.subscribe(listener);
 
   /** Reads the git notebooks and follows changes to the list. */
   load(): Promise<void> {
@@ -147,7 +152,13 @@ export class Sources {
     for (const info of listed) {
       if (kept.some((source) => source.id === info.notebookId)) continue;
       const source =
-        this.options.makeGit?.(info) ?? new GitSource(info, { ...this.options.gitDeps!, git });
+        this.options.makeGit?.(info) ??
+        new GitSource(info, {
+          ...this.options.gitDeps!,
+          git,
+          ...(this.options.gitManage ? { manage: this.options.gitManage } : {}),
+          ...(this.options.gitOwnerChecks ? { ownerChecks: this.options.gitOwnerChecks } : {}),
+        });
       // Its stored records reach the other windows, prefixed with the notebook (A711).
       this.announcing.set(source, source.notes.onStored(this.announceFor(source)));
       source.start();
@@ -163,16 +174,12 @@ export class Sources {
     return this.git.find((source) => source.id === id) ?? null;
   }
 
-  sourceById(id: string): Source | null {
-    return this.gitSource(id);
-  }
-
   /**
    * The source a note is in (A820): the git notebook that holds it, else the Journal notebook
    * (a new note's). Null while that can't be told yet (a notebook's list is still being read),
    * or with no notebook.
    */
-  sourceOfNote(noteId: string): Source | null {
+  sourceOfNote(noteId: string): GitSource | null {
     let unsure = !this.loaded;
     for (const source of this.git) {
       const known = source.notes.knows(noteId);
@@ -185,16 +192,14 @@ export class Sources {
 
   /** Sets this device's Journal notebook (A827); unknown ids fall back to the default. */
   setJournal(id: string): void {
-    try {
+    bestEffort(() => {
       this.options.storage?.setItem(JOURNAL_KEY, id);
-    } catch {
-      // Remembering is a convenience: the default stands.
-    }
+    });
     this.changed();
   }
 
   /** Hands the windows' announcements a source's stored records, prefixed with it (A711). */
-  announceFor(source: Source): (ids: readonly string[]) => void {
+  announceFor(source: GitSource): (ids: readonly string[]) => void {
     const sync = this.options.sync;
     if (!sync) return () => undefined;
     return (ids) => sync.announce(ids.map((id) => scopedId(source.id, id)));
@@ -224,7 +229,7 @@ export class Sources {
    * (A825); `flush`, it only stores them.
    */
   async store(reason: 'close' | 'flush' = 'close'): Promise<void> {
-    await Promise.all(this.git.map((source) => source.store(reason).catch(() => undefined)));
+    await Promise.all(this.git.map((source) => bestEffort(source.store(reason))));
   }
 
   stop(): void {
@@ -255,6 +260,6 @@ export class Sources {
 
   private changed(): void {
     this.state = this.compute();
-    for (const listener of this.listeners) listener();
+    this.listeners.emit();
   }
 }

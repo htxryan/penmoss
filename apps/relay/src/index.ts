@@ -27,13 +27,21 @@ import { placeKey, readBasics, readConfig, sameLogin, type RelaySettings } from 
 import { iconResponse } from './icon';
 import { wellKnownResponse } from './well-known';
 import { AppTokens, type OwnerToken } from './github-auth';
-import { branchesOf, type Answer, type GitHubCall } from './github-api';
-import { namedIn, placesOf, readNotebookList, writeNotebookList } from './notebook-list';
+import {
+  appListCall,
+  applyKeepName,
+  placesOf,
+  readNotebookList,
+  removeNotebook,
+  replaceNotebookToken,
+  setNotebookPlugins,
+  type Answer,
+} from './notebook-list';
 import { loginHandler, type GrantProps } from './login';
 import { storeOf, type LoginEnv, type RelayStore } from './store';
 import type { NotebookRow } from './notebooks';
-import { prefixOf, Relay } from './relay';
-import { PrefixedBlobs, SqlBlobs } from './storage';
+import { Relay } from './relay';
+import { SqlBlobs } from './storage';
 import { appRelease, relayVersion } from './version';
 
 export interface Env extends LoginEnv, RelaySettings {
@@ -97,8 +105,7 @@ export class RelayNotebook extends DurableObject<Env> implements RelayStore {
             ...(this.env.BROWSER ? { launchBrowser: blockBrowser(this.env.BROWSER) } : {}),
             // Kept for the next build; this one names it from its copy already.
             keepName: (key, id, name) => {
-              const named = namedIn(readNotebookList(this.blobs), key, id, name);
-              if (named) writeNotebookList(this.blobs, named);
+              applyKeepName(this.blobs, key, id, name);
             },
           });
     return this.built;
@@ -108,18 +115,6 @@ export class RelayNotebook extends DurableObject<Env> implements RelayStore {
     const basics = readBasics(this.env);
     if ('problem' in basics) throw new Error(basics.problem);
     return basics;
-  }
-
-  /** A way to ask GitHub about `repository`: with `token`, or as the App. */
-  private github(
-    repository: string,
-    token: string | null,
-  ): GitHubCall | { readonly problem: string } {
-    const api = this.basics().api;
-    if (token) return { api, fetch: workerFetch, token: () => Promise.resolve(token) };
-    const tokens = this.appTokens();
-    if (!tokens) return { problem: 'Set up the relay’s GitHub App first.' };
-    return { api, fetch: workerFetch, token: () => tokens.token(repository) };
   }
 
   override fetch(request: Request): Promise<Response> {
@@ -211,31 +206,16 @@ export class RelayNotebook extends DurableObject<Env> implements RelayStore {
    */
   async addCall(name: string, args: readonly unknown[]): Promise<unknown> {
     // The app in a browser's Remove… and Replace Token… (PEN-201): the Notebooks page's own.
-    if (name === 'removeNotebook' || name === 'setToken') return this.appListCall(name, args);
+    if (name === 'removeNotebook' || name === 'setToken') {
+      return appListCall(name, args, {
+        notebooks: () => this.notebooks(),
+        remove: (key) => this.remove(key),
+        replaceToken: (key, token) => this.replaceToken(key, token),
+      });
+    }
     if (!ADD_CALLS.has(name)) return null;
     const bridge = this.bridge() as unknown as Record<string, (...each: unknown[]) => unknown>;
     return (await bridge[name]!.apply(bridge, args as unknown[])) ?? null;
-  }
-
-  /** Remove… and Replace Token… from the app in a browser, in the Mac bridge's answers. */
-  private async appListCall(
-    name: 'removeNotebook' | 'setToken',
-    args: readonly unknown[],
-  ): Promise<unknown> {
-    const [key, token] = args;
-    if (typeof key !== 'string') return null;
-    if (name === 'removeNotebook') {
-      const id = (await this.notebooks()).find((each) => each.key === key)?.id ?? key;
-      const removed = await this.remove(key);
-      return 'problem' in removed
-        ? refusal('relay', removed.problem)
-        : { ok: true, value: { notebookId: id } };
-    }
-    if (typeof token !== 'string' || !token.trim()) {
-      return refusal('relay', 'A notebook on this relay needs a token, or the relay’s GitHub App.');
-    }
-    const replaced = await this.replaceToken(key, token.trim());
-    return 'problem' in replaced ? refusal('relay', replaced.problem) : { ok: true, value: null };
   }
 
   /** One git call from the app in a browser (PEN-198), for the notebook at `key`. */
@@ -300,27 +280,13 @@ export class RelayNotebook extends DurableObject<Env> implements RelayStore {
   }
 
   async remove(key: string): Promise<Answer<{ name: string }>> {
-    const list = readNotebookList(this.blobs);
-    const gone = list.find((each) => placeKey(each) === key);
-    if (!gone) return { problem: 'It isn’t served any more.' };
     const relay = this.relay();
-    if (!('problem' in relay)) {
-      try {
-        await relay.flush(key);
-      } catch (error) {
-        return {
-          problem: `Its edits couldn’t be pushed, so it stays: ${error instanceof Error ? error.message : String(error)} Try again once GitHub answers.`,
-        };
-      }
-    }
-    writeNotebookList(
-      this.blobs,
-      list.filter((each) => each !== gone),
-    );
-    new PrefixedBlobs(this.blobs, prefixOf(gone)).clear();
-    this.writers().dropNotebook(key);
-    this.built = null;
-    return { name: gone.repository };
+    const removed = await removeNotebook(this.blobs, key, {
+      ...('problem' in relay ? {} : { flush: (target) => relay.flush(target) }),
+      dropWriters: (target) => this.writers().dropNotebook(target),
+    });
+    if (!('problem' in removed)) this.built = null;
+    return removed;
   }
 
   async ownPlugins(key: string): Promise<readonly string[] | null> {
@@ -330,38 +296,30 @@ export class RelayNotebook extends DurableObject<Env> implements RelayStore {
 
   /** Turns a notebook's own plugins on or off for Claude (PEN-296 T5). */
   setPlugins(key: string, on: boolean): Promise<Answer<{ name: string }>> {
-    const list = readNotebookList(this.blobs);
-    const notebook = list.find((each) => placeKey(each) === key);
-    if (!notebook) return Promise.resolve({ problem: 'This relay doesn’t serve that notebook.' });
-    writeNotebookList(
-      this.blobs,
-      list.map((each) => {
-        if (each !== notebook) return each;
-        if (on) return { ...each, plugins: true as const };
-        const rest = { ...each };
-        delete rest.plugins;
-        return rest;
-      }),
-    );
-    this.built = null;
-    return Promise.resolve({ name: notebook.repository });
+    const set = setNotebookPlugins(this.blobs, key, on);
+    if (!('problem' in set)) this.built = null;
+    return Promise.resolve(set);
   }
 
   async replaceToken(key: string, token: string): Promise<Answer<{ name: string }>> {
-    const list = readNotebookList(this.blobs);
-    const notebook = list.find((each) => placeKey(each) === key);
-    if (!notebook?.token) return { problem: 'It isn’t reached by a token.' };
-    if (!token) return { problem: 'Paste the new token.' };
-    const github = this.github(notebook.repository, token);
-    if ('problem' in github) return github;
-    const branches = await branchesOf(github, notebook.repository);
-    if ('problem' in branches) return branches;
-    writeNotebookList(
-      this.blobs,
-      list.map((each) => (each === notebook ? { ...each, token } : each)),
-    );
-    this.built = null;
-    return { name: notebook.repository };
+    const replaced = await replaceNotebookToken(this.blobs, key, token, async (notebook, next) => {
+      const checked = await this.browse().branches(next, notebook.repository, notebook.branch);
+      if (!checked.ok) {
+        if (
+          checked.error.reason === 'unauthorized' ||
+          checked.error.reason === 'forbidden' ||
+          checked.error.reason === 'not_found'
+        ) {
+          return {
+            problem: `${notebook.repository} can’t be read with this access. Check its name, and that the App is installed on it or the token covers it.`,
+          };
+        }
+        return { problem: checked.error.message };
+      }
+      return checked.value;
+    });
+    if (!('problem' in replaced)) this.built = null;
+    return replaced;
   }
 }
 
@@ -402,12 +360,32 @@ function oauth(env: Env, request: Request): OAuthProvider<Env> {
   return provider;
 }
 
+/** The app stylesheets shared by the relay's pages, served from `app-dist/relay/app.css`. */
+async function relayCssResponse(request: Request, env: Env): Promise<Response> {
+  if (!env.ASSETS) return new Response('Relay stylesheet is not built.', { status: 503 });
+  const asset = await env.ASSETS.fetch(
+    new Request(new URL('/relay/app.css', request.url), { method: 'GET' }),
+  );
+  if (!asset.ok) return asset;
+  const headers = {
+    'content-type': 'text/css; charset=utf-8',
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+  };
+  if (request.method === 'HEAD') {
+    await asset.body?.cancel();
+    return new Response(null, { status: 200, headers });
+  }
+  return new Response(asset.body, { status: 200, headers });
+}
+
 export default {
   fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const pathname = new URL(request.url).pathname;
     if (request.method === 'GET' || request.method === 'HEAD') {
       const wellKnown = wellKnownResponse(pathname, env);
       if (wellKnown) return Promise.resolve(wellKnown);
+      if (pathname === '/relay/app.css') return relayCssResponse(request, env);
     }
     const icon = request.method === 'GET' ? iconResponse(pathname) : null;
     if (icon) return Promise.resolve(icon);

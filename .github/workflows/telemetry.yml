@@ -1,6 +1,6 @@
 # Usage analytics' ingest Worker at t.penmoss.app (PEN-137). It drops every event name its
 # catalogue lacks, so it has to be live before an app that records a new one: every push to main
-# that changes the Worker or the catalogue it bundles (@penmoss/core's analytics) applies D1's
+# that changes the Worker or the catalogue it bundles (@penmoss/analytics and @penmoss/core) applies D1's
 # migrations and deploys it (Ryan's answer, 18 Dec 2026: "automatically deployed through CD by gh
 # actions"), minutes before the Alpha builds of the same commit are out. A dispatch deploys the
 # chosen branch. `task telemetry:deploy` from a Mac still works by hand.
@@ -12,6 +12,7 @@ on:
     paths:
       - 'apps/telemetry/**'
       # The catalogue and the checks the Worker bundles.
+      - 'packages/analytics/**'
       - 'packages/core/**'
       - 'pnpm-lock.yaml'
       - 'taskfiles/telemetry.yml'

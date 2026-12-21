@@ -4,30 +4,7 @@ import { COMMANDS } from '../../src/commands/definitions';
 import { menuModel, menuOf, NO_MENU_COMMANDS } from '../../src/desktop/menu';
 
 // T29: the web app's side of the Mac app: the menus it describes from the command registry,
-// and menu shortcuts dispatched without running twice. Its session, sign-in and admin requests
-// went with the server (T59, D49).
-
-// T59 (D49): nothing in the menus signs in, signs out, opens the browser or administers.
-describe('the Mac menus without a server (T59)', () => {
-  it('has no sign-in, sign-out, browser or admin commands', () => {
-    const ids = COMMANDS.map((command) => command.id);
-    for (const gone of [
-      'app.signOut',
-      'app.openInBrowser',
-      'sync.signIn',
-      'sync.retryUploads',
-      'app.sync',
-      'app.devices',
-      'app.gitMirror',
-      'devices.recoveryCode',
-      'devices.revokeAll',
-      'notebook.manage',
-      'notebook.new',
-    ]) {
-      expect(ids, gone).not.toContain(gone);
-    }
-  });
-});
+// and menu shortcuts dispatched without running twice.
 
 describe('menus from the command registry (T29, A222)', () => {
   // T39 pass 2 (A526): the Mac's menus grey out what cannot run now.

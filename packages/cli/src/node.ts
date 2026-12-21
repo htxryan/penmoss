@@ -6,6 +6,6 @@
 export { killGitOnSignals } from '@penmoss/git-notebook/node';
 export { run } from './main';
 export { nodeIo } from './node-io';
-export { nodeNotebooks } from './node-notebooks';
-export type { NotebookEntry, NotebookIo } from './io';
+export { CLONE_NAME_PATTERN, nodeNotebooks } from './node-notebooks';
+export type { Io, NotebookEntry, NotebookIo, TokenLocation, TokenStore } from './io';
 export { CliError } from './errors';

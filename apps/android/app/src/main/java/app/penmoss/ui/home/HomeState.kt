@@ -4,6 +4,9 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import app.penmoss.engine.api.PluginKindSummary
+import app.penmoss.engine.settings.Bookmark
+import app.penmoss.engine.settings.NotebookBadge
 import app.penmoss.engine.settings.SidebarLayout
 import app.penmoss.ui.common.FolderItem
 import app.penmoss.ui.common.NoteItem
@@ -60,7 +63,7 @@ data class HomeUi(
      */
     val notebook: String = "",
     /** The notebook's badge (A1579), before its name on that heading, as the Mac's sidebar has it. */
-    val badge: app.penmoss.engine.settings.NotebookBadge? = null,
+    val badge: NotebookBadge? = null,
     /** The top bar's title: Penmoss, or a git notebook's name (T50 G7, A880). */
     val title: String = "Penmoss",
     /** The notes pinned to Quick Access (T51, A946); the section shows with none too, saying No Notes. */
@@ -90,9 +93,9 @@ data class HomeUi(
 /** What Home's taps, presses and pulls do (A6). */
 class HomeActions(
     /** A bookmark that is not a note chosen in Quick Access (PEN-370): its folder, heading or search. */
-    val onBookmark: (app.penmoss.engine.settings.Bookmark) -> Unit = {},
+    val onBookmark: (Bookmark) -> Unit = {},
     /** Quick Access's bookmarks changed from a row's long press (PEN-370): the new list from the one shown. */
-    val onBookmarks: ((List<app.penmoss.engine.settings.Bookmark>) -> List<app.penmoss.engine.settings.Bookmark>?) -> Unit = {},
+    val onBookmarks: ((List<Bookmark>) -> List<Bookmark>?) -> Unit = {},
     val onSearch: () -> Unit = {},
     val onSettings: () -> Unit = {},
     val onFolder: (String) -> Unit = {},
@@ -128,8 +131,8 @@ class HomeActions(
     /** New Note from Template… (PEN-363) at the top level, from the overflow menu. */
     val onNewFromTemplate: () -> Unit = {},
     /** New <Kind>… for each kind a plugin on here makes (PEN-296): New Page…. */
-    val newItems: List<app.penmoss.engine.api.PluginKindSummary> = emptyList(),
-    val onNewItem: (app.penmoss.engine.api.PluginKindSummary) -> Unit = {},
+    val newItems: List<PluginKindSummary> = emptyList(),
+    val onNewItem: (PluginKindSummary) -> Unit = {},
     val onSort: (String) -> Unit = {},
     val onReorder: (Boolean) -> Unit = {},
     val onMoveFolder: (id: String, before: String?, after: String?) -> Unit = { _, _, _ -> },
@@ -161,9 +164,9 @@ class HomeActions(
  * One row of Quick Access on Home (PEN-370): a bookmark, what it shows ([label], and [detail]
  * under it), the note it opens when it is one ([note]), and the group it sits in ([group]).
  */
-@androidx.compose.runtime.Immutable
+@Immutable
 data class HomeBookmark(
-    val bookmark: app.penmoss.engine.settings.Bookmark,
+    val bookmark: Bookmark,
     val label: String,
     val detail: String? = null,
     val note: NoteItem? = null,
@@ -175,11 +178,11 @@ data class HomeBookmark(
  * note referenced by a Note or Heading bookmark, top-level or inside a group, so heading
  * bookmarks resolve their note's title even when the note itself isn't pinned.
  */
-fun bookmarkNoteIds(list: List<app.penmoss.engine.settings.Bookmark>, quickAccess: List<String>): List<String> {
-    fun idsOf(item: app.penmoss.engine.settings.Bookmark): List<String> = when (item) {
-        is app.penmoss.engine.settings.Bookmark.Note -> listOf(item.id)
-        is app.penmoss.engine.settings.Bookmark.Heading -> listOf(item.noteId)
-        is app.penmoss.engine.settings.Bookmark.Group -> item.items.flatMap(::idsOf)
+fun bookmarkNoteIds(list: List<Bookmark>, quickAccess: List<String>): List<String> {
+    fun idsOf(item: Bookmark): List<String> = when (item) {
+        is Bookmark.Note -> listOf(item.id)
+        is Bookmark.Heading -> listOf(item.noteId)
+        is Bookmark.Group -> item.items.flatMap(::idsOf)
         else -> emptyList()
     }
     return (quickAccess + list.flatMap(::idsOf)).distinct()
@@ -190,18 +193,18 @@ fun bookmarkNoteIds(list: List<app.penmoss.engine.settings.Bookmark>, quickAcces
  * ones Home shows; a trashed note's bookmark stays, unshown, as A946's pins do), each folder it
  * knows ([folders], by id), every heading and search, and every group with its rows.
  */
-fun homeBookmarks(list: List<app.penmoss.engine.settings.Bookmark>, notes: List<NoteItem>, folders: Map<String, String>, notebook: String?): List<HomeBookmark> {
+fun homeBookmarks(list: List<Bookmark>, notes: List<NoteItem>, folders: Map<String, String>, notebook: String?): List<HomeBookmark> {
     val byId = notes.associateBy { it.id }
     val titles = notes.associate { it.id to it.title }
-    fun row(item: app.penmoss.engine.settings.Bookmark, group: String?): HomeBookmark? = when (item) {
-        is app.penmoss.engine.settings.Bookmark.Note -> byId[item.id]?.let { HomeBookmark(item, it.title, notebook, it, group) }
-        is app.penmoss.engine.settings.Bookmark.Folder -> folders[item.folderId]?.let { HomeBookmark(item, it, notebook, group = group) }
-        is app.penmoss.engine.settings.Bookmark.Heading -> titles[item.noteId]?.let { HomeBookmark(item, item.heading, it, group = group) }
-        is app.penmoss.engine.settings.Bookmark.Search -> HomeBookmark(item, item.name, item.query.takeIf { it != item.name }, group = group)
-        is app.penmoss.engine.settings.Bookmark.Group -> HomeBookmark(item, item.name, group = null)
+    fun row(item: Bookmark, group: String?): HomeBookmark? = when (item) {
+        is Bookmark.Note -> byId[item.id]?.let { HomeBookmark(item, it.title, notebook, it, group) }
+        is Bookmark.Folder -> folders[item.folderId]?.let { HomeBookmark(item, it, notebook, group = group) }
+        is Bookmark.Heading -> titles[item.noteId]?.let { HomeBookmark(item, item.heading, it, group = group) }
+        is Bookmark.Search -> HomeBookmark(item, item.name, item.query.takeIf { it != item.name }, group = group)
+        is Bookmark.Group -> HomeBookmark(item, item.name, group = null)
     }
     return list.flatMap { item ->
-        if (item is app.penmoss.engine.settings.Bookmark.Group) listOfNotNull(row(item, null)) + item.items.mapNotNull { row(it, item.id) }
+        if (item is Bookmark.Group) listOfNotNull(row(item, null)) + item.items.mapNotNull { row(it, item.id) }
         else listOfNotNull(row(item, null))
     }
 }

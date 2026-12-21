@@ -137,6 +137,7 @@ describe('blockTypes (PEN-296 T10)', () => {
     expect(types[0]!.insert).toEqual({
       title: 'Diagram: Excalidraw',
       keywords: ['draw', 'drawing', 'sketch', 'whiteboard', 'canvas'],
+      command: 'editor.insert.drawing',
     });
     // Turned off, its blocks are pictures, and the slash menu offers none.
     const off = new PluginRegistry(SHIPPED, [], {

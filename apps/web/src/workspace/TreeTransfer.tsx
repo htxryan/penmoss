@@ -3,8 +3,8 @@
  * for one item or several, and the picker of the other notebooks' folders.
  */
 import { useMemo, useState } from 'react';
-import { MenuItem } from '../shell/Menu';
-import type { Source } from '../sources/registry';
+import { MenuItem } from '../shell';
+import type { GitSource } from '../sources';
 import { useCopyTagsDefault } from './copy-tags-state';
 import { FolderPicker } from './FolderPicker';
 import { folderChoices, type ItemRef } from './model';
@@ -89,9 +89,9 @@ export function TransferPicker({
   onClose,
 }: {
   job: Transferring;
-  others: readonly Source[];
+  others: readonly GitSource[];
   title: string;
-  onChoose: (target: Source, folderId: string | null, tags: boolean) => void;
+  onChoose: (target: GitSource, folderId: string | null, tags: boolean) => void;
   onClose: () => void;
 }) {
   // A copy asks whether the tags go too (A1353), ticked as Settings → Notebooks says. A

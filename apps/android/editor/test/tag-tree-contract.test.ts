@@ -10,7 +10,7 @@
  * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/android-editor test tag-tree-contract`,
  * then `pnpm exec prettier --write apps/android/contract/tag-tree-v1.json`.
  */
-import { writeFileSync } from 'node:fs';
+import { writeContract } from '@penmoss/test-kit/contracts';
 import { resolve } from 'node:path';
 import { tagMatches, tagTree } from '@penmoss/core/tags';
 import { describe, expect, it } from 'vitest';
@@ -49,13 +49,8 @@ function tagTreeContract() {
 describe('tag tree contract v1', () => {
   it('is core’s tagTree and tagMatches over the notes, exactly', () => {
     const expected = tagTreeContract();
-    if (process.env['PENMOSS_WRITE_CONTRACTS']) {
-      // Run from the package, as `pnpm --filter` does.
-      writeFileSync(
-        resolve(process.cwd(), '../contract/tag-tree-v1.json'),
-        `${JSON.stringify(expected, null, 2)}\n`,
-      );
-    }
+    // Run from the package, as `pnpm --filter` does.
+    writeContract(resolve(process.cwd(), '../contract/tag-tree-v1.json'), expected);
     expect(contract).toEqual(expected);
   });
 

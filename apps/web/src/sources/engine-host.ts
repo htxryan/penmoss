@@ -29,21 +29,16 @@ import {
   type WriterSecrets,
 } from '@penmoss/git-notebook';
 import {
-  CLOSING_SYNC_MS,
   describeFailure,
   EngineStorage,
-  FRONT_PULL_GAP_MS,
-  MAX_PUSH_DELAYS,
-  ONLINE_SETTLE_MS,
   pendingOf,
   persistStorage,
-  RETRY_MAX_MS,
-  RETRY_MIN_MS,
-  SYNC_LIMIT_MS,
-  SyncTimeout,
+  SyncScheduler,
   type FailureWords,
+  type SyncReason,
 } from '@penmoss/git-notebook/host';
-import type { LocalNotes } from '../notes/service-types';
+import type { LocalNotes } from '../notes';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** What Settings → Notebooks and the pill show of a notebook's sync (A860). */
 export interface GitSyncStatus {
@@ -207,30 +202,13 @@ export class GitEngineHost {
   /** The options' transport, telling `reached` how far each sync gets (R2-7). */
   private readonly transport: GitTransport;
   private readonly listeners = new Set<(status: GitSyncStatus) => void>();
-  private pushTimer: ReturnType<typeof setTimeout> | null = null;
-  private firstChangeAt: number | null = null;
-  private pullTimer: ReturnType<typeof setInterval> | null = null;
-  private retryTimer: ReturnType<typeof setTimeout> | null = null;
-  private failures = 0;
-  private lastPullAt = -Infinity;
-  private syncing: Promise<void> | null = null;
-  private onlineTimer: ReturnType<typeof setTimeout> | null = null;
-  /** The remote is on this Mac (file://, loopback): the network says nothing about it. */
-  private readonly local: boolean;
-  private closingRun: Promise<void> | null = null;
-  private again = false;
-  /** A Sync now was asked during the running sync: the one after it is a Sync now too. */
-  private againAsked = false;
+  private readonly scheduler: SyncScheduler<SyncReport>;
   private stopped = false;
   /** Records named by a window since the last adopt (null: read every record). */
   private named: Set<string> | null = new Set();
   private adopting: Promise<void> | null = null;
   private readonly now: () => number;
   private readonly offs: Array<() => void> = [];
-  private pushDelayS: number;
-  private pullEveryMin: number;
-  /** Counts syncs, so a late answer from a stopped one never overrides a newer status. */
-  private generation = 0;
   /** Threads sent to an agent session (A1072): `noteId/threadId` → when the watch ends. */
   private readonly watched = new Map<
     string,
@@ -244,31 +222,51 @@ export class GitEngineHost {
     this.transport = this.watch(options.transport);
     this.storage = new EngineStorage(options.kv);
     this.now = options.now ?? Date.now;
-    this.pushDelayS = options.pushDelayS;
-    this.local = options.remote !== undefined && isLocalRemote(options.remote);
-    this.pullEveryMin = options.pullEveryMin;
+    this.scheduler = new SyncScheduler<SyncReport>({
+      isReady: () => this.engine !== null,
+      hasPending: () => this.engine !== null && pendingOf(this.engine).length > 0,
+      isOfflinePhase: () => this.current.phase === 'offline',
+      local: options.remote !== undefined && isLocalRemote(options.remote),
+      pushDelayS: options.pushDelayS,
+      pullEveryMin: options.pullEveryMin,
+      canPullTick: () => typeof document === 'undefined' || !document.hidden,
+      now: this.now,
+      ...(options.syncLimitMs !== undefined ? { syncLimitMs: options.syncLimitMs } : {}),
+      ...(options.closingSyncMs !== undefined ? { closingSyncMs: options.closingSyncMs } : {}),
+      ...(options.onlineSettleMs !== undefined ? { onlineSettleMs: options.onlineSettleMs } : {}),
+      beforeSync: () => this.adoptStored(),
+      run: (signal) => this.engine!.sync({ signal }),
+      cancel: () => this.options.transport.cancel?.(),
+      onStart: () => {
+        // What the last failure said stays until this one lands; `stoppedAt` stays too (R2-7).
+        this.set({ phase: 'syncing', reached: 'nothing' });
+      },
+      onDeliver: (report) => this.writeBack(this.engine!, report),
+      onDeliverAfterFailure: () =>
+        this.deliver(this.engine!).catch((failure: unknown) =>
+          this.options.log?.('could not show what git changed', failure),
+        ),
+      onLanded: (report) => this.landed(report),
+      onFailed: (error, nextRetryAt) => this.failed(error, nextRetryAt),
+      onOffline: () => this.set(this.offlineStatus()),
+      isExtraBusy: () => this.readingPlugins !== null,
+      waitExtraIdle: async () => {
+        await this.readingPlugins;
+      },
+      prepareClose: async () => {
+        await this.adopting;
+        this.named = null;
+        await this.adoptStored();
+      },
+      onClosingChange: (closing) => this.set({ closing }),
+      onClosePending: () => bestEffort(this.options.kv.write([[OWED_KEY, this.now()]])),
+      trigger: (reason) => this.syncNow(reason),
+    });
   }
 
   /** Settings changed Push after or Pull every: the running engine follows at once. */
   setCadence(pushDelayS: number, pullEveryMin: number): void {
-    const pullChanged = pullEveryMin !== this.pullEveryMin;
-    this.pushDelayS = pushDelayS;
-    this.pullEveryMin = pullEveryMin;
-    if (this.stopped || !this.engine) return;
-    if (pullChanged) this.startPulling();
-    // A push already waiting goes at the new delay.
-    if (this.pushTimer) {
-      this.firstChangeAt = null;
-      this.schedulePush();
-    }
-  }
-
-  private startPulling(): void {
-    if (this.pullTimer) clearInterval(this.pullTimer);
-    const every = Math.max(1, this.pullEveryMin) * 60_000;
-    this.pullTimer = setInterval(() => {
-      if (typeof document === 'undefined' || !document.hidden) void this.syncNow('pull');
-    }, every);
+    this.scheduler.setCadence(pushDelayS, pullEveryMin);
   }
 
   get status(): GitSyncStatus {
@@ -285,7 +283,7 @@ export class GitEngineHost {
       call: () => Promise<T>,
       landed: (result: T) => boolean,
     ) => {
-      const generation = this.generation;
+      const generation = this.scheduler.currentGeneration;
       const result = await call();
       if (landed(result)) this.progressed(reach, generation);
       return result;
@@ -314,7 +312,7 @@ export class GitEngineHost {
 
   /** The sync running got this far (R2-7); a late answer from an earlier one says nothing. */
   private progressed(reach: SyncReach, generation: number): void {
-    if (generation !== this.generation || this.current.phase !== 'syncing') return;
+    if (generation !== this.scheduler.currentGeneration || this.current.phase !== 'syncing') return;
     if (further(reach, this.current.reached ?? 'nothing')) this.set({ reached: reach });
   }
 
@@ -372,37 +370,26 @@ export class GitEngineHost {
     if (since === null || since.size > 0) this.changed([]);
     this.set({});
     if (typeof window !== 'undefined') {
-      const onFocus = () => this.focused();
-      // The network went or came back (#170 F9): say Offline at once rather than after the next
-      // push fails, and try again at once rather than after the backoff.
-      const onOffline = () => this.wentOffline();
-      const onOnline = () => this.cameOnline();
+      const onFocus = () => this.scheduler.pullIfStale();
       const target = window;
       target.addEventListener('focus', onFocus);
-      target.addEventListener('offline', onOffline);
-      target.addEventListener('online', onOnline);
-      this.offs.push(() => {
-        target.removeEventListener('focus', onFocus);
-        target.removeEventListener('offline', onOffline);
-        target.removeEventListener('online', onOnline);
-      });
+      this.offs.push(() => target.removeEventListener('focus', onFocus));
     }
     // Shown again (unhidden, or back from another Space) pulls as a focus does (A1013): the
     // interval skips its pulls while the window is hidden.
     if (typeof document !== 'undefined') {
       const doc = document;
       const onVisible = () => {
-        if (!doc.hidden) this.focused();
+        if (!doc.hidden) this.scheduler.pullIfStale();
       };
       doc.addEventListener('visibilitychange', onVisible);
       this.offs.push(() => doc.removeEventListener('visibilitychange', onVisible));
     }
-    this.startPulling();
     // A push the last quit could not finish (#170 F8) goes first, and says so.
-    if ((await this.options.kv.get(OWED_KEY).catch(() => undefined)) !== undefined) {
+    if ((await bestEffort(this.options.kv.get(OWED_KEY))) !== undefined) {
       this.set({ detail: 'Pushing what was not pushed when Penmoss last quit.' });
     }
-    void this.syncNow('start');
+    this.scheduler.start();
   }
 
   /**
@@ -532,15 +519,6 @@ export class GitEngineHost {
     await this.adoptStored();
   }
 
-  /**
-   * Whether the browser says this Mac has no network (`navigator.onLine`, #170 F9). Never for a
-   * remote on this Mac (file://, loopback), which needs none (#174 review).
-   */
-  private offlineNow(): boolean {
-    if (this.local) return false;
-    return typeof navigator !== 'undefined' && navigator.onLine === false;
-  }
-
   private offlineStatus(): Partial<GitSyncStatus> {
     return {
       phase: 'offline',
@@ -550,35 +528,6 @@ export class GitEngineHost {
       hostMessage: null,
       nextRetryAt: null,
     };
-  }
-
-  private wentOffline(): void {
-    if (this.onlineTimer) clearTimeout(this.onlineTimer);
-    this.onlineTimer = null;
-    if (this.stopped || !this.engine || this.local) return;
-    if (!this.syncing) this.set(this.offlineStatus());
-  }
-
-  private cameOnline(): void {
-    if (this.stopped || !this.engine) return;
-    if (this.onlineTimer) clearTimeout(this.onlineTimer);
-    // Once it has stayed up a moment (#174 review): a flapping network neither resets the
-    // backoff nor starts a sync on every event.
-    this.onlineTimer = setTimeout(() => {
-      this.onlineTimer = null;
-      if (this.stopped || !this.engine || this.offlineNow()) return;
-      if (this.current.phase !== 'offline' && pendingOf(this.engine).length === 0) return;
-      // At once: not after the backoff of the failures while it was offline.
-      this.failures = 0;
-      if (this.retryTimer) clearTimeout(this.retryTimer);
-      this.retryTimer = null;
-      void this.syncNow('retry');
-    }, this.options.onlineSettleMs ?? ONLINE_SETTLE_MS);
-  }
-
-  private focused(): void {
-    if (this.now() - this.lastPullAt < FRONT_PULL_GAP_MS) return;
-    void this.syncNow('pull');
   }
 
   /** Takes in the records windows stored that the engine has not seen (A851). */
@@ -600,8 +549,10 @@ export class GitEngineHost {
       await engine.save();
       await this.storage.setAdopted(this.adopted);
     });
-    this.set(any && this.offlineNow() && !this.syncing ? this.offlineStatus() : {});
-    if (any) this.schedulePush();
+    this.set(
+      any && this.scheduler.offlineNow() && !this.scheduler.isSyncing ? this.offlineStatus() : {},
+    );
+    if (any) this.scheduler.schedulePush();
   }
 
   /**
@@ -632,126 +583,19 @@ export class GitEngineHost {
     return changed;
   }
 
-  private schedulePush(): void {
-    if (this.stopped) return;
-    const delay = Math.max(1, this.pushDelayS) * 1000;
-    this.firstChangeAt ??= this.now();
-    const latest = this.firstChangeAt + delay * MAX_PUSH_DELAYS;
-    const at = Math.min(this.now() + delay, latest);
-    if (this.pushTimer) clearTimeout(this.pushTimer);
-    this.pushTimer = setTimeout(
-      () => {
-        this.pushTimer = null;
-        void this.syncNow('push');
-      },
-      Math.max(0, at - this.now()),
-    );
-  }
-
   /**
    * Syncs now (Sync now, a push, a pull). One sync at a time; asked during one, another runs
    * after it. Never rejects: a failure is in `status`, and a retry is scheduled.
    */
-  syncNow(reason: 'start' | 'push' | 'pull' | 'now' | 'retry' | 'closing' = 'now'): Promise<void> {
-    if (this.stopped && reason !== 'closing') return Promise.resolve();
-    if (this.syncing) {
-      // Sync now pressed during one runs after it as a Sync now (#174 delta review): tried
-      // whatever the network says, so it never ends on an Offline the browser guessed.
-      this.again = true;
-      if (reason === 'now') this.againAsked = true;
-      return this.syncing.then(() => this.syncing ?? undefined);
-    }
-    this.syncing = this.runSync(
-      reason === 'closing' ? this.closingMs() : (this.options.syncLimitMs ?? SYNC_LIMIT_MS),
-      // Sync now (a person's) always tries: the browser's word on the network may be wrong.
-      reason === 'now',
-    ).finally(() => {
-      this.syncing = null;
-      if (this.again && !this.stopped) {
-        const asked = this.againAsked;
-        this.again = false;
-        this.againAsked = false;
-        void this.syncNow(asked ? 'now' : 'push');
-      }
-    });
-    return this.syncing;
-  }
-
-  private closingMs(): number {
-    return this.options.closingSyncMs ?? CLOSING_SYNC_MS;
-  }
-
-  private async runSync(limitMs: number, asked = false): Promise<void> {
-    const engine = this.engine;
-    if (!engine) return;
-    if (!asked && this.offlineNow()) {
-      // No network: nothing to try (#170 F9); the online event tries again at once.
-      this.set(this.offlineStatus());
-      return;
-    }
-    if (this.pushTimer) clearTimeout(this.pushTimer);
-    this.pushTimer = null;
-    this.firstChangeAt = null;
-    if (this.retryTimer) clearTimeout(this.retryTimer);
-    this.retryTimer = null;
-    this.lastPullAt = this.now();
-    const generation = ++this.generation;
-    // What the last failure said stays until this one lands; `stoppedAt` stays too (R2-7).
-    this.set({ phase: 'syncing', reached: 'nothing' });
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let sync: Promise<SyncReport> | null = null;
-    const stop = new AbortController();
-    try {
-      // What windows stored up to now goes in this sync.
-      await this.adoptStored();
-      sync = engine.sync({ signal: stop.signal });
-      const report = await Promise.race([
-        sync,
-        new Promise<never>((_, reject) => {
-          timer = setTimeout(() => {
-            // Stopped for good: no git call after this one (the engine checks the signal), and
-            // the one running is killed in main before this counts as offline.
-            stop.abort();
-            void Promise.resolve(this.options.transport.cancel?.())
-              .catch(() => undefined)
-              .then(() => reject(new SyncTimeout(limitMs)));
-          }, limitMs);
-        }),
-      ]);
-      clearTimeout(timer);
-      await this.writeBack(engine, report);
-      this.landed(report);
-    } catch (error) {
-      clearTimeout(timer);
-      if (error instanceof SyncTimeout && sync) {
-        // The stopped sync ends on its own: what it applied still reaches the windows, and a
-        // push that landed after all is shown as synced, not offline.
-        void sync.then(
-          async (report) => {
-            await this.writeBack(engine, report);
-            if (this.generation === generation && !this.syncing) this.landed(report);
-          },
-          () => this.deliver(engine),
-        );
-      } else {
-        // A fetch applied before a push failed: the windows show what it brought.
-        await this.deliver(engine).catch((failure: unknown) =>
-          this.options.log?.('could not show what git changed', failure),
-        );
-      }
-      this.failed(error);
-    }
+  syncNow(reason: SyncReason = 'now'): Promise<void> {
+    return this.scheduler.syncNow(reason);
   }
 
   /** A sync landed (or found nothing to commit). */
   private landed(report: SyncReport): void {
     const engine = this.engine;
     if (!engine) return;
-    this.failures = 0;
-    if (this.retryTimer) clearTimeout(this.retryTimer);
-    this.retryTimer = null;
-    if (pendingOf(engine).length === 0)
-      void this.options.kv.write([], [OWED_KEY]).catch(() => undefined);
+    if (pendingOf(engine).length === 0) void bestEffort(this.options.kv.write([], [OWED_KEY]));
     this.set({
       phase: 'synced',
       stoppedAt: null,
@@ -764,8 +608,6 @@ export class GitEngineHost {
       skipped: report.skipped,
       head: report.head,
     });
-    // Edits made while it synced go at the next push.
-    if (pendingOf(engine).length > 0) this.schedulePush();
     const name = engine.info?.name;
     if (name && engine.pendingName === null) this.options.onName?.(name);
     if (this.options.onPlugins && report.head && report.head !== this.pluginsHead) {
@@ -836,13 +678,7 @@ export class GitEngineHost {
     if (written.length > 0) await this.options.written(written);
   }
 
-  private failed(error: unknown): void {
-    const delay = Math.min(RETRY_MAX_MS, RETRY_MIN_MS * 2 ** this.failures++);
-    const nextRetryAt = this.now() + delay;
-    this.retryTimer = setTimeout(() => {
-      this.retryTimer = null;
-      void this.syncNow('retry');
-    }, delay);
+  private failed(error: unknown, nextRetryAt: number): void {
     const described = describeMacFailure(error, this.options.host);
     if (described.log) this.options.log?.('git sync failed', error);
     // A stop holds through its retries until one gets further (R2-7); offline is a newer word.
@@ -856,88 +692,22 @@ export class GitEngineHost {
    * meanwhile. A push already running is given the time to finish; if it cannot, it is stopped
    * and kept as owed, so the next start pushes it first. Nothing is lost either way.
    */
-  async beforeClose(): Promise<void> {
-    // Every window asks as the app quits, at once: one close for them all, so none returns
-    // while another's push still runs (and the app quits under it).
-    this.closingRun ??= this.closeNow().finally(() => {
-      this.closingRun = null;
-    });
-    return this.closingRun;
-  }
-
-  private async closeNow(): Promise<void> {
-    const engine = this.engine;
-    if (!engine) return;
-    // "Pushing…" only while something waits to be pushed.
-    if (this.syncing && pendingOf(engine).length > 0) this.set({ closing: true });
-    // One closing time for all of it: the push running, what the windows stored, one push more.
-    const timeUp = sleep(this.closingMs()).then(() => false);
-    const within = (work: () => Promise<unknown>) =>
-      Promise.race([
-        work().then(
-          () => true,
-          () => true,
-        ),
-        timeUp,
-      ]);
-    let finished = await within(async () => {
-      // A push running holds the engine; then every record, not only those announced: the
-      // last keystrokes this window stored as it closed may not have been announced yet.
-      await this.idle();
-      await this.adopting;
-      this.named = null;
-      await this.adoptStored();
-    });
-    if (finished && pendingOf(engine).length === 0) {
-      this.set({ closing: false });
-      return;
-    }
-    if (pendingOf(engine).length > 0) this.set({ closing: true });
-    try {
-      if (finished) {
-        // What waits still (all of it, or what was edited while that push ran): one push more,
-        // after any sync an edit started meanwhile.
-        finished = await within(async () => {
-          await this.idle();
-          if (pendingOf(engine).length > 0) await this.syncNow('closing');
-          await this.idle();
-        });
-      }
-      // Out of time: a push with something waiting is stopped and owed. A sync with nothing
-      // waiting (a pull) is never stopped: there is nothing to lose (#174 review).
-      if (!finished && pendingOf(engine).length > 0) {
-        await Promise.resolve(this.options.transport.cancel?.()).catch(() => undefined);
-      }
-    } finally {
-      if (pendingOf(engine).length > 0) {
-        await this.options.kv.write([[OWED_KEY, this.now()]]).catch(() => undefined);
-      }
-      this.set({ closing: false });
-    }
+  beforeClose(): Promise<void> {
+    return this.scheduler.beforeClose(true);
   }
 
   /** Resolves once no sync runs (one asked during another included). */
-  async idle(): Promise<void> {
-    while (this.syncing || this.readingPlugins) {
-      await this.syncing;
-      await this.readingPlugins;
-    }
+  idle(): Promise<void> {
+    return this.scheduler.settled();
   }
 
   stop(): void {
     this.stopped = true;
+    this.scheduler.stop();
     for (const off of this.offs.splice(0)) off();
-    if (this.pushTimer) clearTimeout(this.pushTimer);
-    if (this.pullTimer) clearInterval(this.pullTimer);
-    if (this.retryTimer) clearTimeout(this.retryTimer);
-    if (this.onlineTimer) clearTimeout(this.onlineTimer);
     if (this.watchTimer) clearInterval(this.watchTimer);
     this.watchTimer = null;
     this.watched.clear();
-    this.pushTimer = null;
-    this.pullTimer = null;
-    this.retryTimer = null;
-    this.onlineTimer = null;
   }
 
   /** Test hook: the engine's own copy. */
@@ -945,8 +715,6 @@ export class GitEngineHost {
     return this.engine;
   }
 }
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** A record's version as the engine remembers it (records from before `rev` by their time). */
 const revOf = (record: NoteRecord) => record.rev ?? `t${record.updatedAt}`;

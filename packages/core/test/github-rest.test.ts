@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { githubCall, githubInit, githubRefusal, type GitHubInit } from '../src/github-rest';
+import { githubCall, githubInit, githubRefusal, type GitHubInit } from '../src/github/github-rest';
 
 const answer = (status: number, body: string, headers: Record<string, string> = {}) =>
   new Response(body, { status, headers });

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from './fixtures';
-import { collectErrors, ULID } from './support/app';
+import { collectErrors, expectCleanLayout, ULID } from './support/app';
 
 // Ryan's review of #192 (14 Nov 2026), the window and its chrome, in the web app with the Mac
 // app's window (`macWindow`: the compact title bar): the first run's window drags by a strip
@@ -578,17 +578,13 @@ test.describe('in the Mac window, in Quanta with two notes', () => {
     const forward = await box(page, '.tab-strip [data-testid="app-forward"]');
     const pin = await box(page, '.tab-strip [data-testid="keep-on-top"]');
     const crumbs = await box(page, '.tab-strip .tab-list');
-    const bar = await box(page, '.tab-strip');
     expect(back.x).toBeGreaterThanOrEqual(INSET);
     expect(back.x).toBeLessThan(INSET + 4);
     expect(forward.x).toBeGreaterThan(back.x);
     expect(pin.x).toBeGreaterThanOrEqual(forward.x + forward.width - 1);
     expect(crumbs.x).toBeGreaterThan(pin.x + pin.width);
     // As tall as the row, flush with it.
-    for (const button of [back, forward, pin]) {
-      expect(button.y).toBeCloseTo(bar.y, 0);
-      expect(button.height).toBeCloseTo(bar.height - 1, 0);
-    }
+    await expectCleanLayout(page, 'compact tab strip', ['bar-control', 'overflow']);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/pen-135-6-compact.png` });
     // They work there: Back to Alpha, Forward to Bravo, the pin pins the window.
     await page.locator('.tab-strip').getByTestId('app-back').click();

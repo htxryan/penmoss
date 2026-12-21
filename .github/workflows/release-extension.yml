@@ -10,7 +10,7 @@ on:
     paths:
       - 'apps/extension/**'
       - 'apps/web/src/extension/**'
-      - 'packages/core/src/extension.ts'
+      - 'packages/core/src/extension/**'
       - 'taskfiles/extension.yml'
       - '.github/workflows/release-extension.yml'
   workflow_dispatch:

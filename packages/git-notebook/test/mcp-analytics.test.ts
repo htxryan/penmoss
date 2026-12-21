@@ -5,7 +5,7 @@
  * analytics catalogue.
  */
 import { notebookTag } from '@penmoss/core/note-ref';
-import { AGENT_CLIENTS, isCatalogued, TOOL_NAMES } from '@penmoss/core/analytics';
+import { AGENT_CLIENTS, isCatalogued, TOOL_NAMES } from '@penmoss/analytics';
 import { describe, expect, it } from 'vitest';
 import {
   LocalMcpServer,
@@ -180,9 +180,95 @@ describe('the local MCP server tells its host of each tool call (PEN-137)', () =
   it('a refusal’s status and code map to a result', () => {
     expect(refusalResult(404, 'note_not_found')).toBe('notFound');
     expect(refusalResult(400, 'heading_not_found')).toBe('notFound');
+    expect(refusalResult(400, 'invalid_argument')).toBe('invalid');
     expect(refusalResult(409, 'version_conflict')).toBe('conflict');
     expect(refusalResult(422, 'unsupported_markdown')).toBe('invalid');
     expect(refusalResult(500, 'internal')).toBe('failed');
+  });
+
+  it('validates JSON-RPC envelopes, reply ids, non-object arguments, and protocol negotiation', async () => {
+    const nb = testNotebook();
+    const clone = await nb.open('Agent', { create: true, kind: 'agent' });
+    const notebook = new LocalNotebook(clone.ops, nb.clock);
+    const mcp = new LocalMcpServer({ use: async (_write, run) => run(notebook) }, 'Work');
+
+    // Non-object JSON-RPC payloads (null, array, primitive) return INVALID_REQUEST with id: null.
+    for (const raw of ['null', '[]', '"hello"', '42']) {
+      const res = JSON.parse((await mcp.line(raw))!) as {
+        id: unknown;
+        error: { code: number; message: string };
+      };
+      expect(res.id).toBeNull();
+      expect(res.error).toEqual({ code: -32600, message: 'Invalid request' });
+    }
+
+    // Bad jsonrpc version preserves string and number ids, coerces invalid ids to null.
+    for (const [id, wantId] of [
+      ['req-1', 'req-1'],
+      [7, 7],
+      [{ bad: true }, null],
+    ] as const) {
+      const res = JSON.parse((await mcp.line(JSON.stringify({ jsonrpc: '1.0', id })))!) as {
+        id: unknown;
+        error: { code: number; message: string };
+      };
+      expect(res.id).toBe(wantId);
+      expect(res.error).toEqual({ code: -32600, message: 'Invalid request' });
+    }
+
+    // Protocol negotiation accepts known versions and falls back for unknown versions.
+    const initKnown = JSON.parse(
+      (await mcp.line(
+        JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'initialize',
+          params: { protocolVersion: '2024-11-05', clientInfo: null },
+        }),
+      ))!,
+    ) as { result: { protocolVersion: string } };
+    expect(initKnown.result.protocolVersion).toBe('2024-11-05');
+
+    const initUnknown = JSON.parse(
+      (await mcp.line(
+        JSON.stringify({
+          jsonrpc: '2.0',
+          id: 2,
+          method: 'initialize',
+          params: { protocolVersion: '1999-01-01', clientInfo: 'not-an-object' },
+        }),
+      ))!,
+    ) as { result: { protocolVersion: string } };
+    expect(initUnknown.result.protocolVersion).toBe('2025-11-25');
+
+    // Null/missing tool arguments coerce to {}; array/primitive arguments are rejected.
+    const okNull = JSON.parse(
+      (await mcp.line(
+        JSON.stringify({
+          jsonrpc: '2.0',
+          id: 3,
+          method: 'tools/call',
+          params: { name: 'list_tags', arguments: null },
+        }),
+      ))!,
+    ) as { result: { isError?: boolean; structuredContent?: { tags: unknown[] } } };
+    expect(okNull.result.isError).toBeUndefined();
+    expect(okNull.result.structuredContent?.tags).toEqual([]);
+
+    for (const badArgs of [[], 'oops']) {
+      const res = JSON.parse(
+        (await mcp.line(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: 4,
+            method: 'tools/call',
+            params: { name: 'list_tags', arguments: badArgs },
+          }),
+        ))!,
+      ) as { result: { isError?: boolean; content: Array<{ text: string }> } };
+      expect(res.result.isError).toBe(true);
+      expect(res.result.content[0]?.text).toContain('Invalid arguments for list_tags');
+    }
   });
 
   it('every tool the local server has is in the analytics catalogue', () => {
@@ -190,6 +276,36 @@ describe('the local MCP server tells its host of each tool call (PEN-137)', () =
     expect(names.length).toBeGreaterThan(20);
     for (const name of names) expect(isCatalogued('tool', name), name).toBe(true);
     expect(TOOL_NAMES.length).toBeGreaterThanOrEqual(names.length);
+  });
+
+  it('records invalid or notFound rather than failed for handler-level argument and folder refusals (PEN-405, A1978)', async () => {
+    const { calls, tool } = await single('claude-code');
+    await tool('search_notes', { query: '   ' });
+    await tool('search_notes', { query: 'ok', updatedAfter: 'not-a-date' });
+    await tool('search_notes', { query: 'ok', tag: 'bad tag!' });
+    await tool('random_note', { tag: 'bad tag!' });
+    await tool('list_tags', { tag: 'bad tag!' });
+    await tool('describe_tags', { tags: ['bad tag!'] });
+    await tool('list_folder', { folderId: 'no-such-folder' });
+    await tool('create_folder', { name: '   ' });
+    await tool('create_folder', { name: 'a/b' });
+    await tool('rename_folder', { id: 'f1', name: '  ' });
+    await tool('move_folder', { id: 'f1', before: 'a', after: 'b' });
+    await tool('move_folder', { id: 'f1' });
+    expect(calls.map((call) => [call.tool, call.result])).toEqual([
+      ['search_notes', 'invalid'],
+      ['search_notes', 'invalid'],
+      ['search_notes', 'invalid'],
+      ['random_note', 'invalid'],
+      ['list_tags', 'invalid'],
+      ['describe_tags', 'invalid'],
+      ['list_folder', 'notFound'],
+      ['create_folder', 'invalid'],
+      ['create_folder', 'invalid'],
+      ['rename_folder', 'invalid'],
+      ['move_folder', 'invalid'],
+      ['move_folder', 'invalid'],
+    ]);
   });
 });
 

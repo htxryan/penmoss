@@ -4,6 +4,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
+import androidx.core.app.MultiWindowModeChangedInfo
 import androidx.core.util.Consumer
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -126,7 +127,7 @@ class WindowEvents(
         fun attach(activity: ComponentActivity, window: String): WindowEvents {
             val events = WindowEvents(window, read = { shapeOf(activity) })
             val onConfiguration = Consumer<android.content.res.Configuration> { events.resized() }
-            val onMode = Consumer<androidx.core.app.MultiWindowModeChangedInfo> { events.modeChanged() }
+            val onMode = Consumer<MultiWindowModeChangedInfo> { events.modeChanged() }
             activity.addOnConfigurationChangedListener(onConfiguration)
             activity.addOnMultiWindowModeChangedListener(onMode)
             val decor = activity.window.decorView

@@ -2,19 +2,31 @@ package app.penmoss.ui.home
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import app.penmoss.analytics.TreeEvents
 import app.penmoss.capture.RefusedCapturesScreen
 import app.penmoss.data.CapturesWaiting
 import app.penmoss.engine.bridge.PeriodKind
+import app.penmoss.engine.settings.Bookmark
+import app.penmoss.engine.settings.Bookmarks
 import app.penmoss.engine.settings.DadJokes
 import app.penmoss.engine.settings.JokeDeck
+import app.penmoss.engine.settings.NotebookBadges
+import app.penmoss.engine.settings.PluginFeatures
+import app.penmoss.engine.settings.SidebarLayout
+import app.penmoss.git.NotebookTab
 import app.penmoss.ui.Choosing
 import app.penmoss.ui.FolderNaming
+import app.penmoss.ui.MainActivity
 import app.penmoss.ui.RootUi
+import app.penmoss.ui.TemplatePick
 import app.penmoss.ui.common.FolderItem
 import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.NoteItem
@@ -22,20 +34,22 @@ import app.penmoss.ui.graph.graphRoute
 import app.penmoss.ui.keys.openCapture
 import app.penmoss.ui.leave
 import app.penmoss.ui.open
+import app.penmoss.ui.plugins.rememberFeatureOn
+import app.penmoss.ui.properties.PROPERTIES_ROUTE
 import app.penmoss.ui.settings.HomeLayout
 import app.penmoss.ui.settings.HomeShortcuts
 import app.penmoss.ui.settings.SettingsRoutes
 import app.penmoss.ui.trash.TrashRoutes
+import java.text.DateFormat
+import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import java.text.DateFormat
-import java.util.Date
 
 /** How many recently changed notes Home reads: Recent Notes' longest (Settings → Display sets how many show, T53). */
-private const val RECENT = app.penmoss.engine.settings.SidebarLayout.RECENT_MAX
+private const val RECENT = SidebarLayout.RECENT_MAX
 
 /**
  * The notebook's sync line (T39, A651), as Home's dot and Settings show it: [text] says a stop
@@ -89,7 +103,7 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
         val bookmarkList = settingsNow.settings.bookmarks
         val bookmarks = remember(bookmarkList, bookmarkNotes, folderNames) {
             // Only notes, none in a group: the rows Quick Access always had.
-            if (bookmarkList.all { it is app.penmoss.engine.settings.Bookmark.Note }) emptyList()
+            if (bookmarkList.all { it is Bookmark.Note }) emptyList()
             else homeBookmarks(bookmarkList, bookmarkNotes, folderNames, graph.name)
         }
         val layout = HomeLayout.of(settingsNow.settings)
@@ -99,8 +113,8 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
         // A dad joke for Home's heading (PEN-10): dealt each time Home shows while the Dad Jokes
         // plugin is on in the Primary Notebook (PEN-389), as the Mac deals one each time its
         // empty window shows (A1598); none is used up while it's off.
-        val context = androidx.compose.ui.platform.LocalContext.current
-        val jokes = app.penmoss.ui.plugins.rememberFeatureOn(graph, app.penmoss.engine.settings.PluginFeatures.DAD_JOKES)
+        val context = LocalContext.current
+        val jokes = rememberFeatureOn(graph, PluginFeatures.DAD_JOKES)
         val joke = remember(jokes) { if (jokes) JokeDeck(HomeJokes.store(context)).draw(DadJokes.ALL) else "" }
         val keyConflictNotes by remember {
             graph.database.notes().observeConflictingNotes().map { rows ->
@@ -108,7 +122,7 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
             }.distinctUntilChanged().flowOn(Dispatchers.Default)
         }.collectAsStateWithLifecycle(emptyList())
         // The page shown (A1608): a notebook opens on its notes list; the drawer picks the others.
-        var page by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(HomePage.NOTES) }
+        var page by rememberSaveable { mutableStateOf(HomePage.NOTES) }
         HomeScreen(
             HomeUi(
                 page = page,
@@ -117,7 +131,7 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
                 notebooks = notebookViews.map { DrawerNotebook(it.localId, it.name, badges[it.localId]) },
                 title = graph.name,
                 notebook = graph.name,
-                badge = app.penmoss.engine.settings.NotebookBadges.badgeOf(graph.notebookId, graph.name, own.settings.values),
+                badge = NotebookBadges.badgeOf(graph.notebookId, graph.name, own.settings.values),
                 quickAccess = quickAccess,
                 bookmarks = bookmarks,
                 // The sidebar's sections and Quick Access (T53 items 8 and 10), synced settings.
@@ -142,7 +156,7 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
             ),
             HomeActions(
                 onQuickAccessRemove = { id ->
-                    if (graph.device.settings.value.known) graph.device.changeBookmarks { app.penmoss.engine.settings.Bookmarks.removed(it, id) }
+                    if (graph.device.settings.value.known) graph.device.changeBookmarks { Bookmarks.removed(it, id) }
                 },
                 onQuickAccessMove = { id, index ->
                     val shown = quickAccess.map { it.id }
@@ -150,16 +164,16 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
                     val target = shown.getOrNull(index)
                     if (target != null && graph.device.settings.value.known) {
                         graph.device.changeBookmarks { list ->
-                            val place = app.penmoss.engine.settings.Bookmarks.locate(list, target) ?: return@changeBookmarks null
-                            app.penmoss.engine.settings.Bookmarks.moved(list, id, place.first, place.second)
+                            val place = Bookmarks.locate(list, target) ?: return@changeBookmarks null
+                            Bookmarks.moved(list, id, place.first, place.second)
                         }
                     }
                 },
                 onBookmark = { bookmark ->
                     when (bookmark) {
-                        is app.penmoss.engine.settings.Bookmark.Folder -> nav.open("folder/${bookmark.folderId}")
-                        is app.penmoss.engine.settings.Bookmark.Heading -> root.openNoteAt(bookmark.noteId, bookmark.heading)
-                        is app.penmoss.engine.settings.Bookmark.Search -> nav.open("search?saved=${bookmark.id}")
+                        is Bookmark.Folder -> nav.open("folder/${bookmark.folderId}")
+                        is Bookmark.Heading -> root.openNoteAt(bookmark.noteId, bookmark.heading)
+                        is Bookmark.Search -> nav.open("search?saved=${bookmark.id}")
                         else -> {}
                     }
                 },
@@ -169,7 +183,7 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
                 onSettings = { nav.open("settings") },
                 onFolder = {
                     // A top-level folder opened from the notebook's list (PEN-177).
-                    app.penmoss.analytics.TreeEvents.expand(it, 0)
+                    TreeEvents.expand(it, 0)
                     nav.open("folder/$it")
                 },
                 onOpen = root::openNote,
@@ -184,12 +198,12 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
                 onRefresh = { graph.sync.syncNow() },
                 onTrash = { nav.open(TrashRoutes.TRASH) },
                 onTags = { nav.open("tags") },
-                onProperties = { nav.open(app.penmoss.ui.properties.PROPERTIES_ROUTE) },
+                onProperties = { nav.open(PROPERTIES_ROUTE) },
                 onTasks = { nav.open("tasks") },
                 // Folders at the top level (T40 P4, NT2–NT7).
                 onNewFolder = { root.folderNaming = FolderNaming.Create(null) },
                 onNewBase = { root.newBase(null) },
-                onNewFromTemplate = { root.templatePick = app.penmoss.ui.TemplatePick(null) },
+                onNewFromTemplate = { root.templatePick = TemplatePick(null) },
                 newItems = root.creatable,
                 onNewItem = { root.newItem(null, it) },
                 onSort = { root.sortFolder(null, it) },
@@ -198,11 +212,11 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
                 onFolderLongPress = { root.folderActing = it },
                 onCapture = { openCapture(root.context) },
                 onCommands = { nav.open("search?actions=true") },
-                onStatus = { nav.open(SettingsRoutes.notebook(graph.localId, app.penmoss.git.NotebookTab.SYNC)) },
+                onStatus = { nav.open(SettingsRoutes.notebook(graph.localId, NotebookTab.SYNC)) },
                 onFeedback = { root.openFeedback("Home's menu", null, null, null, 0) },
-                onNotebook = { app.penmoss.ui.MainActivity.openNotebook(root.context, it) },
+                onNotebook = { MainActivity.openNotebook(root.context, it) },
                 onPage = { page = it },
-                onAllNotebooks = { app.penmoss.ui.MainActivity.openAllNotebooks(root.context) },
+                onAllNotebooks = { MainActivity.openAllNotebooks(root.context) },
             ),
         )
     }

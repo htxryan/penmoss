@@ -120,8 +120,8 @@ class NoteStoreTest {
         val results = sent.map { content ->
             Exchange.decide(
                 content,
-                Exchange.entry(content, withText = true),
-                BatchNoteReply(content.noteId, "e", "WHOLE-${content.noteId}", "SV-${content.noteId}", null, text = "Text ${content.noteId}", textHash = textHash("Text ${content.noteId}")),
+                Exchange.entry(content),
+                BatchNoteReply(content.noteId, "e", "WHOLE-${content.noteId}", "SV-${content.noteId}", null),
             )
         }
         store.saveExchanges(results)
@@ -148,11 +148,7 @@ class NoteStoreTest {
         assertTrue(store.editor.holds("n"))
         // Caught up: not due again for its content.
         assertEquals(emptyList<String>(), store.dueContent(10, prefetch = false, skip = emptySet()).map { it.noteId })
-        // That exchange asked for no text (a metered pass, A328): the next pass that may prefetch
-        // asks for it once (T40 P6, FD4), and then it is not due at all.
-        assertEquals(listOf("n"), store.dueContent(10, prefetch = true, skip = emptySet()).map { it.noteId })
-        val again = store.content("n")
-        store.saveExchange(Exchange.decide(again, Exchange.entry(again, withText = true), BatchNoteReply("n", "e", "", "SV1", null, text = "", textHash = textHash(""))))
+        // Search queries the engine page directly (A1997), so no separate text-prefetch pass is queued.
         assertEquals(emptyList<String>(), store.dueContent(10, prefetch = true, skip = emptySet()).map { it.noteId })
     }
 

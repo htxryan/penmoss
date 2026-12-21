@@ -1,0 +1,25 @@
+/*
+ * Editor and link derived tokens (T9 code, T11 tables, T14 floating UI, T16 links).
+ * Derived from the theme's base palette so both the web/Mac app and Android WebView share them.
+ */
+:root {
+  --pm-code-fg: var(--pm-fg);
+  --pm-code-addition-bg: color-mix(in oklab, var(--pm-code-addition) 16%, transparent);
+  --pm-code-deletion-bg: color-mix(in oklab, var(--pm-code-deletion) 16%, transparent);
+  --pm-table-header-bg: color-mix(in oklab, var(--pm-bg), var(--pm-fg) 5%);
+  --pm-popover-shadow:
+    0 6px 24px color-mix(in oklab, var(--pm-shadow-color) 14%, transparent),
+    0 1px 3px color-mix(in oklab, var(--pm-shadow-color) 10%, transparent);
+  --pm-option-active: color-mix(in oklab, var(--pm-accent) 16%, transparent);
+  --pm-link: color-mix(in oklab, var(--pm-accent) 82%, var(--pm-fg));
+  --pm-link-line: color-mix(in oklab, var(--pm-accent) 45%, transparent);
+  --pm-link-soft: color-mix(in oklab, var(--pm-accent) 10%, transparent);
+  --pm-mark: color-mix(in oklab, var(--pm-highlight-bg) 70%, transparent);
+}
+
+:root[data-mode='dark'] {
+  --pm-popover-shadow:
+    0 6px 24px color-mix(in oklab, var(--pm-shadow-color) 45%, transparent),
+    0 1px 3px color-mix(in oklab, var(--pm-shadow-color) 35%, transparent);
+  --pm-option-active: color-mix(in oklab, var(--pm-accent) 24%, transparent);
+}

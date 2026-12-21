@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { expect, type GitHost, type Locator, type Page, test } from './fixtures';
-import { collectErrors } from './support/app';
+import { collectErrors, expectCleanLayout } from './support/app';
 import { GITHUB_WEB } from './support/git-host';
 
 const SHOTS = process.env['PENMOSS_EVIDENCE'];
@@ -44,9 +44,6 @@ async function toRepositories(sheet: Locator): Promise<void> {
 /** A repository's row in the repository tree. */
 const repoRow = (sheet: Locator, fullName: string) =>
   sheet.locator(`[data-testid="first-run-tree-repo"][data-repo="${fullName}"]`);
-
-const overflow = (page: Page) =>
-  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 test.describe('Settings', () => {
   test('Add Notebook… is the first run’s screens in a sheet, with no welcome; Cancel and Escape return to All Notebooks', async ({
@@ -239,7 +236,7 @@ test.describe('Settings', () => {
     const sheet = await openAdd(page);
     await toRepositories(sheet);
     await expect(sheet.getByTestId('first-run-tree-repo')).toHaveCount(1);
-    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    await expectCleanLayout(page, 'add notebook repositories narrow', ['overflow']);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/narrow.png` });
   });
 });
@@ -396,7 +393,7 @@ test('the sign-in code fits a narrow window', async ({ page, host }) => {
   await toRepositories(sheet);
   await sheet.getByTestId('first-run-signin').click();
   await expect(sheet.getByTestId('github-signin-code')).toBeVisible();
-  expect(await overflow(page)).toBeLessThanOrEqual(0);
+  await expectCleanLayout(page, 'github sign-in code narrow', ['overflow']);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/sign-in-narrow.png` });
   await sheet.getByTestId('github-signin-cancel').click();
 });

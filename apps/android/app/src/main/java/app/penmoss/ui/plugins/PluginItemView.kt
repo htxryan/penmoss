@@ -2,16 +2,19 @@ package app.penmoss.ui.plugins
 
 import android.net.Uri
 import android.webkit.WebView
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.Stable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -22,13 +25,16 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.NotebookGraph
 import app.penmoss.analytics.Analytics
+import app.penmoss.data.throttled
 import app.penmoss.editor.EditorWebView
 import app.penmoss.editor.NoteEditorController
 import app.penmoss.editor.PluginPage
 import app.penmoss.engine.api.PluginSummary
+import app.penmoss.engine.attempt
 import app.penmoss.engine.bridge.BridgeProtocol
 import app.penmoss.engine.bridge.DraftSource
 import app.penmoss.engine.bridge.FromPlugin
+import app.penmoss.engine.bridge.PageAccessEntry
 import app.penmoss.engine.bridge.PluginPanel
 import app.penmoss.engine.bridge.PluginProtocol
 import app.penmoss.engine.bridge.ToEditor
@@ -37,14 +43,11 @@ import app.penmoss.ui.common.ConfirmDialog
 import app.penmoss.ui.common.Said
 import app.penmoss.ui.common.SnackbarTone
 import app.penmoss.ui.common.readableTheme
-import app.penmoss.data.throttled
-import app.penmoss.engine.bridge.PageAccessEntry
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonArray
 
 /**
  * The plugin page for one item (PEN-296 T4, P6): its WebView, the controller that syncs the item
@@ -104,6 +107,27 @@ internal class PluginItemPage(val graph: NotebookGraph, val id: String) {
         panel = next
         channel.send(PluginProtocol.encode(ToPlugin.Panel(id, next)))
     }
+
+    /** Reads a notebook plugin's bundle files; null for shipped plugins. */
+    suspend fun loadPluginBundle(plugin: PluginSummary): JsonArray? =
+        if (plugin.shipped) null else plugin.folder?.let { graph.api.pluginBundle(it) }
+
+    /** Answers a page's data call from the notebook engine. */
+    suspend fun answerPageData(request: FromPlugin.Data) {
+        val reply = attempt {
+            ToPlugin.DataReply(request.id, graph.api.pageData(request.method, request.params), null)
+        }.getOrElse { error ->
+            ToPlugin.DataReply(request.id, null, error.message?.take(500) ?: "This phone couldn’t answer")
+        }
+        channel.send(PluginProtocol.encode(reply))
+    }
+
+    /** Renames this plugin item through the notebook engine. */
+    suspend fun rename(name: String): Result<Unit> =
+        attempt {
+            graph.api.renameItem(id, name)
+            graph.sync.requestSync()
+        }
 }
 
 @Composable
@@ -119,7 +143,7 @@ internal fun PluginItemView(
 ) {
     // Which plugin shows it, with a notebook plugin's files as the engine page read them.
     LaunchedEffect(page, plugin.id, plugin.folder) {
-        val files = if (plugin.shipped) null else plugin.folder?.let { graph.api.pluginBundle(it) }
+        val files = page.loadPluginBundle(plugin)
         // What a page may reach on this phone (PEN-297 T7), before its frames open.
         page.channel.send(PluginProtocol.encode(ToPlugin.PageGrant(page.id, graph.store.settings.pageGrant(page.id))))
         page.channel.send(PluginProtocol.encode(ToPlugin.Plugin(page.id, kind, plugin.id, files)))
@@ -158,8 +182,8 @@ internal fun PluginItemView(
     }
     // A page's file input (PEN-297 T6): the document picker, its answer back to the waiting frame.
     var waiting by remember { mutableStateOf<android.webkit.ValueCallback<Array<Uri>>?>(null) }
-    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments(),
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments(),
     ) { uris ->
         waiting?.onReceiveValue(uris.toTypedArray())
         waiting = null
@@ -208,16 +232,7 @@ internal fun PluginItemView(
                         is FromPlugin.PageData -> page.pageData = own
                         is FromPlugin.SavePageGrant -> scope.launch { graph.store.settings.keepPageGrant(own.noteId, own.grant) }
                         // A data call the page was allowed: the engine page answers it.
-                        is FromPlugin.Data -> scope.launch {
-                            val reply = try {
-                                ToPlugin.DataReply(own.id, graph.api.pageData(own.method, own.params), null)
-                            } catch (error: CancellationException) {
-                                throw error
-                            } catch (error: Exception) {
-                                ToPlugin.DataReply(own.id, null, error.message?.take(500) ?: "This phone couldn’t answer")
-                            }
-                            page.channel.send(PluginProtocol.encode(reply))
-                        }
+                        is FromPlugin.Data -> scope.launch { page.answerPageData(own) }
                     }
                 },
                 onRendererGone = { page.shown = false },

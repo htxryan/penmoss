@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { SourceServices } from './support/source-scope';
 import { DEFAULT_SYMBOLS } from '@penmoss/core/line-symbols';
 import { DEVICE_MAP, readSettings, setSetting } from '@penmoss/model/workspace';
 import { act } from 'react';
@@ -16,7 +15,6 @@ import { ThemeController } from '../../src/theme/controller';
 import { ThemeProvider } from '../../src/theme/ThemeProvider';
 import { SidebarSettings } from '../../src/shell/SidebarSettings';
 import { SourcesProvider } from '../../src/sources/context';
-import { WorkspaceContext } from '../../src/workspace/hooks';
 import type { Workspace } from '../../src/workspace/service';
 import { oneSource, type OneSource } from './support/one-source';
 
@@ -48,7 +46,7 @@ function render(children: React.ReactNode) {
     root!.render(
       <CommandsContext.Provider value={center}>
         <SourcesProvider sources={one.sources}>
-          <WorkspaceContext.Provider value={workspace}>{children}</WorkspaceContext.Provider>
+          <SourceServices workspace={workspace}>{children}</SourceServices>
         </SourcesProvider>
       </CommandsContext.Provider>,
     ),
@@ -247,10 +245,6 @@ describe('Settings → Note (PEN-146)', () => {
       expect(control.firstElementChild!.getAttribute('role')).toBe('switch');
       expect(label.getAttribute('for')).toBe(control.firstElementChild!.id);
     }
-    // The grid's cells never wrap the switch under the name (PEN-148), in either column.
-    // Run from the package, as `pnpm --filter` does.
-    const css = readFileSync(resolve(process.cwd(), 'src/theme/look-settings.css'), 'utf8');
-    expect(css).toMatch(/\.settings-group-two > \.settings-row \{\s*flex-wrap: nowrap;/);
   });
 
   it('turns a detail on as a chip', () => {

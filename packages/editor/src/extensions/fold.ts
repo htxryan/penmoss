@@ -28,6 +28,7 @@ import {
 } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { memoryFoldState, type FoldState } from './callout';
+import { LIST_ITEM_TYPES, LIST_TYPES } from './editor-utils';
 
 /** A heading or list item that can fold: it has something to hide. */
 export interface Foldable {
@@ -64,8 +65,8 @@ export const foldKey = new PluginKey<FoldPluginState>('penmossFold');
 /** Keys longer than this are cut (Android's app keeps keys up to 2,000 characters). */
 const MAX_KEY_TEXT = 120;
 
-const LISTS = new Set(['bulletList', 'orderedList', 'taskList']);
-const ITEMS = new Set(['listItem', 'taskItem']);
+const LISTS = LIST_TYPES;
+const ITEMS = LIST_ITEM_TYPES;
 /** Blocks that can hold lists (whose items fold); everything else is a leaf here. */
 const CONTAINERS = new Set(['blockquote', 'callout', ...LISTS, ...ITEMS]);
 

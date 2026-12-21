@@ -7,11 +7,9 @@
 import { isPluginKind } from '@penmoss/model/item';
 import { Icon } from '@penmoss/ui/icons';
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { record } from '../analytics/record';
-import { useNotes } from '../notes/hooks';
-import { NoteView } from '../notes/NoteView';
-import { SourceScope } from '../sources/context';
-import { useSourcesState } from '../sources/hooks';
+import { record } from '../analytics';
+import { NoteView, useNotes } from '../notes';
+import { SourceScope, useSourcesState } from '../sources';
 import { openExtensionPage, openNoteInPreferredHost, useOpenNotesIn } from './prefs';
 import { currentExtensionBackend } from './start';
 import './extension-panel.css';

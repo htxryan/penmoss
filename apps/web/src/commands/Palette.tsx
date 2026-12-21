@@ -1,21 +1,15 @@
 import { tabIntentOf, type TabIntent } from './tab-intent';
-import { kindIcon, usePluginRegistry } from '../plugins/use-plugins';
+import { kindIcon, openFrames, usePluginRegistry } from '../plugins';
 import { Icon } from '@penmoss/ui/icons';
-import { DialogClose } from '../shell/DialogClose';
-import { PickerField, PickerListbox } from '../shell/picker';
-import { ModalOverlay } from '../shell/ModalOverlay';
-import { usePickerList } from '../shell/picker-list';
+import { DialogClose, ModalOverlay, PickerField, PickerListbox, usePickerList } from '../shell';
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import { displayTitle, type NoteListEntry } from '../notes/list';
+import { displayTitle, KeyChip, type NoteListEntry } from '../notes';
 import type { CommandDefinition } from './definitions';
 import { aliasesOf } from '@penmoss/core/aliases';
 import { fuzzyMatch, highlightRuns, type FuzzyMatch } from '@penmoss/core/fuzzy';
 import { useCommands, useCommandsVersion } from './hooks';
 import { Kbd } from './Kbd';
-import { useTrackedDialog } from '../analytics/dialog';
-import { recordCommand } from '../analytics/track';
-import { openFrames } from '../plugins/frame/open-frames';
-import { KeyChip } from '../notes/KeyChip';
+import { recordCommand, useTrackedDialog } from '../analytics';
 
 /**
  * The palette (⌘K), Quick Open (⌘P), New Tab's picker (⌘T, A1594): notes, New Note first; or
@@ -81,8 +75,6 @@ type Item =
       readonly pluginName: string;
       /** The kinds it was asked for (its `when`), or null for any of the plugin's. */
       readonly kinds: ReadonlySet<string> | null;
-      /** Insert: … a block of this type (`<plugin id>/<block id>`), not a frame's command. */
-      readonly block?: string;
       readonly match: FuzzyMatch;
       readonly group: string;
     }
@@ -150,7 +142,6 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
       title: string;
       pluginName: string;
       kinds: ReadonlySet<string> | null;
-      block?: string;
     }[] =
       mode === 'all'
         ? registry.on().flatMap((plugin) => {
@@ -171,21 +162,6 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
             });
           })
         : [];
-    // Insert: … each other plugin's block, while a note is being edited (PEN-296 T10).
-    if (mode === 'all') {
-      for (const block of commands.blockInserts()) {
-        const plugin = registry.get(block.plugin);
-        if (!plugin) continue;
-        pluginCommands.push({
-          pluginId: plugin.id,
-          commandId: `block:${block.id}`,
-          title: block.title,
-          pluginName: plugin.manifest.name,
-          kinds: null,
-          block: block.id,
-        });
-      }
-    }
     const q = query.trim();
     if (!q) {
       const recent = notes.slice(0, mode === 'all' ? RECENT_IN_PALETTE : MAX_RESULTS);
@@ -273,10 +249,7 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
     if (!item) return;
     tracked.done();
     if (item.kind === 'command') onRunCommand(item.command.id);
-    else if (item.kind === 'plugin' && item.block) {
-      onClose();
-      commands.insertBlock(item.block);
-    } else if (item.kind === 'plugin') {
+    else if (item.kind === 'plugin') {
       onClose();
       // Counted as plugin.command, never by its own id (P9).
       const ran = openFrames.run(item.pluginId, item.commandId, item.kinds);
@@ -342,7 +315,9 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
                 // A command is counted by its run (source: palette); a note opened, by this id.
                 data-command={
                   item.kind === 'command'
-                    ? item.command.id
+                    ? item.command.id.startsWith('plugin.')
+                      ? 'plugin.command'
+                      : item.command.id
                     : item.kind === 'plugin'
                       ? 'plugin.command'
                       : undefined

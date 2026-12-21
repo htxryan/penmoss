@@ -13,7 +13,7 @@ import {
   type Launched,
 } from './support';
 // The page's `window.penmossDesktop` (types only).
-import type {} from '../../../web/src/desktop/bridge';
+import type {} from '@penmoss/host-api';
 
 // T30: quick capture. The system-wide hotkey shows a small capture window over any app;
 // ⌘Enter (Ctrl+Enter here) saves to today's note under ## Captures, or to a new note in
@@ -504,7 +504,7 @@ test('the capture hotkey changes only from Settings, and only to one A90 allows'
   // Nor can the capture window, gesture or not.
   const capture = await openCapture(app);
   expect(
-    await capture.evaluate(() => window.penmossDesktop!.capture.setHotkey('Control+Shift+F11')),
+    await capture.evaluate(() => window.penmossDesktop!.capture!.setHotkey('Control+Shift+F11')),
   ).toBeNull();
   expect((await hooks(app)).accelerator).toBe('Control+Shift+J');
   expect(launched.errors).toEqual([]);

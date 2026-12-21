@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { iconOf, iconParts, iconValue, iconValueProblem } from '../src/item-icons';
+import { iconOf, iconParts, iconValue, iconValueProblem } from '../src/ui-data/item-icons';
 
 describe('icons on notes, folders and tags (PEN-371)', () => {
   it('takes a Lucide icon or a character, each with a colour or none', () => {

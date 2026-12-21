@@ -9,14 +9,14 @@
 import { readTitle } from '@penmoss/model/note';
 import { memoryEngineKv } from '@penmoss/git-notebook/host';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fakeGitHub } from '../../../../packages/git-notebook/test/support/fake-github';
-import { testNotebook } from '../../../../packages/git-notebook/test/support/notebooks';
+import { fakeGitHub } from '@penmoss/git-notebook/testing/fake-github';
+import { testNotebook } from '@penmoss/git-notebook/testing/notebooks';
 import { BrowserGit } from '../../../relay/src/browser-git';
 import { BrowserWriters, writerCall, type Borrower } from '../../../relay/src/browser-writers';
 import { MemoryBlobs } from '../../../relay/src/storage';
 import { appDesktop, notebookKey } from '../../src/relay/app-bridge';
 import type { RelayNotebook } from '../../src/relay/bridge';
-import { browserLabel } from '../../src/relay/browser-label';
+import { browserLabel } from '@penmoss/core/browser-label';
 import { GitSource } from '../../src/sources/git-source';
 import { directory } from './support/directory';
 import { connection, memoryNotes } from './support/memory-notes';
@@ -103,11 +103,13 @@ async function visit(fetch: (input: RequestInfo | URL, init?: RequestInit) => Pr
     fetch,
     userAgent: CHROME_ON_WINDOWS,
   });
-  const [info] = await desktop.git.list();
+  const git = desktop.git!;
+  const [info] = await git.list();
   const store = connection(memoryNotes());
   const kv = memoryEngineKv();
   const source = new GitSource(info!, {
-    git: desktop.git,
+    git,
+    ...(desktop.gitManage ? { manage: desktop.gitManage } : {}),
     directory,
     canHost: true,
     notices: false,

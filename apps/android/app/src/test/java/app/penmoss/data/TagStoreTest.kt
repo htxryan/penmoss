@@ -106,7 +106,7 @@ class TagStoreTest {
     fun thePagesTagsShowAtOnceAndALandedRowReplacesThemOnceSent() = runTest {
         note("a", 10, listOf("soup"))
         store.editor.addPending("a", "EDIT", "e1")
-        store.index.savePageText("a", "soup and #stew", "", listOf("soup", "stew"))
+        store.index.savePageTags("a", listOf("soup", "stew"))
         assertEquals(listOf("soup", "stew"), db.search().tagsOf("a"))
         assertEquals(listOf("a"), store.index.observeTagged("stew").first().map { it.id })
         // A row from before the server has the edit leaves the phone's own tags.

@@ -11,7 +11,7 @@ import { isLocalSetting } from '@penmoss/core/settings';
 import { effectiveFolderKeyConfig, type FolderKeyConfig } from '@penmoss/core/keys';
 import { type SortMode } from '@penmoss/core/workspace';
 import type { ReplicaStore } from '@penmoss/model/record';
-import { ReplicaKeeper } from '../store/keeper';
+import { ReplicaKeeper } from '../store';
 import { mergeRecords } from '@penmoss/model/records';
 import {
   createFolder,
@@ -21,13 +21,13 @@ import {
   addPropertyOptions,
   fileJournalNote,
   inboxFolder,
+  mergeFolder,
   moveFolder,
   moveNote,
   readFolderTrash,
   mergedSettings,
   readWorkspace,
   registerNote,
-  removeEmptyFolder,
   renameFolder,
   raiseFolderKeyFloor,
   restoreFolder,
@@ -48,8 +48,9 @@ import type { PropertySchemaEntry } from '@penmoss/core/properties';
 import { isPurged, markPurged, unmarkPurged } from '@penmoss/git-notebook';
 import { createYjs14Replica, type Yjs14Replica } from '@penmoss/model/yjs14';
 import { LocalSettings } from './local-settings';
-import { recordSetting } from '../analytics/track';
+import { recordSetting } from '../analytics';
 import type { MovePlan } from './model';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** Where captures filed as new notes go (T30). */
 export { INBOX } from '@penmoss/model/workspace';
@@ -156,7 +157,7 @@ export class Workspace {
       if (this.notices) void this.noticeClosedDrops();
     });
     if (!this.stopped) {
-      const flush = () => void this.keeper.flush().catch(() => undefined);
+      const flush = () => void bestEffort(this.keeper.flush());
       // On page hide the change is kept in that event, synchronously (A626): a reload must keep
       // a setting just changed, and a write that waits for a callback is lost with the page.
       const saveOnUnload = () => this.keeper.saveOnUnload();
@@ -165,7 +166,7 @@ export class Workspace {
       const onHidden = () => {
         if (document.visibilityState !== 'hidden') return;
         this.keeper.saveOnUnload();
-        void this.keeper.saveNow().catch(() => undefined);
+        void bestEffort(this.keeper.saveNow());
       };
       const browser = typeof window === 'undefined' ? null : window;
       browser?.addEventListener('pagehide', saveOnUnload);
@@ -211,7 +212,7 @@ export class Workspace {
 
   /** Picks up what another window or the engine stored (an Inbox folder a capture made, T30). */
   async pullStored(): Promise<boolean> {
-    if (this.loading) await this.loading.catch(() => undefined);
+    if (this.loading) await bestEffort(this.loading);
     return this.keeper.pullStored().catch(() => false);
   }
 
@@ -244,9 +245,9 @@ export class Workspace {
     renameFolder(this.doc, id, name);
   }
 
-  /** Removes an emptied folder, as a merge leaves it (PEN-311 item 10); not to Trash. */
-  removeEmptyFolder(id: string): void {
-    removeEmptyFolder(this.doc, id);
+  /** Merges `sourceId` into `targetId` in one atomic transaction (PEN-311 item 10, PEN-409). */
+  mergeFolder(sourceId: string, targetId: string): boolean {
+    return mergeFolder(this.doc, sourceId, targetId);
   }
 
   /**

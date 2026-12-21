@@ -1,4 +1,4 @@
-import { copyText } from '@penmoss/editor';
+import { copyAppText } from '../clipboard';
 import { Icon } from '@penmoss/ui/icons';
 import {
   useCallback,
@@ -11,19 +11,16 @@ import {
   type CSSProperties,
   type KeyboardEvent,
 } from 'react';
-import { useCommand, useCommands } from '../commands/hooks';
-import { useNotes } from '../notes/hooks';
-import { PaneResizer } from '../shell/PaneResizer';
-import { useNarrowWindow } from '../shell/media';
-import { PANE_LIMITS, usePaneSize } from '../shell/pane-widths';
-import { useSource } from '../sources/hooks';
+import { useCommand, useCommands } from '../commands';
+import { useNotes } from '../notes';
+import { PANE_LIMITS, PaneResizer, useNarrowWindow, usePaneSize } from '../shell';
+import { useSource } from '../sources';
 import { useFit } from './fit';
 import { authorName, bodyOf, lineCounts, startOfDay } from './format';
 import { AuthorMark, DiffLines } from './parts';
 import { revertible } from './revertible';
 import {
   gitHistory,
-  noHistory,
   HistoryError,
   type HistoryChange,
   type HistoryConflict,
@@ -78,8 +75,32 @@ function loadFailure(caught: unknown, source: HistorySource): string {
  * shows the version beside the note as it is now, in a modal over the rest of the window
  * (`VersionView`); the list stays beside it and picks what it shows.
  */
-export function HistoryPanel({ noteId }: { noteId: string }) {
+export function HistoryPanel({
+  noteId,
+  source: explicit,
+}: {
+  noteId: string;
+  source?: HistorySource;
+}) {
   const notes = useNotes();
+  const scope = useSource();
+  // A note is always a git notebook's (D49); without one in scope (or an injected test source)
+  // there is no history to read.
+  const source = useMemo<HistorySource | null>(
+    () => explicit ?? (scope ? gitHistory(scope, notes, noteId) : null),
+    [explicit, scope, notes, noteId],
+  );
+  if (!source) return null;
+  return <HistoryPanelBody notes={notes} source={source} />;
+}
+
+function HistoryPanelBody({
+  notes,
+  source,
+}: {
+  notes: ReturnType<typeof useNotes>;
+  source: HistorySource;
+}) {
   /** View's images, from this device's attachments, as the editor's (A1032). */
   const images = useMemo<ViewImages>(
     () => ({
@@ -87,13 +108,6 @@ export function HistoryPanel({ noteId }: { noteId: string }) {
       release: (src) => notes.attachments.release(src),
     }),
     [notes],
-  );
-  const scope = useSource();
-  // A note is always a git notebook's (D49); without one in scope (a test's lone source) there
-  // is no history to read.
-  const source = useMemo<HistorySource>(
-    () => (scope ? gitHistory(scope, notes, noteId) : noHistory()),
-    [scope, notes, noteId],
   );
   const commands = useCommands();
   const [history, setHistory] = useState<History | null>(null);
@@ -334,7 +348,7 @@ export function HistoryPanel({ noteId }: { noteId: string }) {
 
   const copyVersion = () => {
     if (!shown) return;
-    void copyText(document, bodyOf(shown.markdown)).then((done) =>
+    void copyAppText(bodyOf(shown.markdown)).then((done) =>
       setStatus(done ? 'Copied the text of this version.' : 'Could not copy the text.'),
     );
   };
@@ -507,7 +521,7 @@ export function HistoryPanel({ noteId }: { noteId: string }) {
                 onRevert={() => void revertVersion(version).then(closeView)}
                 onCopy={copyVersion}
                 onCopySha={(commit) =>
-                  void copyText(document, commit).then((done) =>
+                  void copyAppText(commit).then((done) =>
                     setStatus(done ? 'Copied the commit SHA.' : 'Could not copy the commit SHA.'),
                   )
                 }
@@ -548,7 +562,13 @@ export function HistoryPanel({ noteId }: { noteId: string }) {
                       .join(' · ')}
                   </span>
                 </div>
-                <div className="history-diff" data-testid="history-diff">
+                <div
+                  className="history-diff"
+                  role="region"
+                  aria-label="Version Changes"
+                  tabIndex={0}
+                  data-testid="history-diff"
+                >
                   {shown ? (
                     <DiffLines diff={shown.diff} />
                   ) : (

@@ -2,17 +2,19 @@ package app.penmoss.editor
 
 import app.penmoss.engine.api.AgentSession
 import app.penmoss.engine.bridge.BridgeProtocol
-import app.penmoss.engine.bridge.SessionSeen
+import app.penmoss.engine.bridge.CommentAuthor
 import app.penmoss.engine.bridge.CommentDelivery
 import app.penmoss.engine.bridge.CommentEntry
 import app.penmoss.engine.bridge.CommentFromEditor
 import app.penmoss.engine.bridge.CommentLimits
-import app.penmoss.engine.bridge.CommentTarget
+import app.penmoss.engine.api.CommentTarget
 import app.penmoss.engine.bridge.CommentThread
 import app.penmoss.engine.bridge.CommentToEditor
 import app.penmoss.engine.bridge.DeliveryFailure
 import app.penmoss.engine.bridge.DeliveryState
 import app.penmoss.engine.bridge.DraftSource
+import app.penmoss.engine.notes.CommentDeliveryText
+import app.penmoss.engine.bridge.SessionSeen
 import app.penmoss.engine.bridge.ThreadStatus
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -210,19 +212,22 @@ class NoteComments(
             return deliveryText(label, thread.delivery)
         }
 
-        fun deliveryText(label: String, delivery: CommentDelivery?): String = when (delivery?.state) {
-            null -> "Sending to $label…"
-            DeliveryState.WAITING -> "Waiting for $label"
-            DeliveryState.SENT -> "Sent to $label"
-            DeliveryState.SEEN -> "Seen"
-            DeliveryState.REPLIED -> "Replied"
-            DeliveryState.FAILED -> when (delivery.reason) {
-                DeliveryFailure.GONE -> "Not sent: the session is gone"
-                // The server's reasons (A785), still read.
-                DeliveryFailure.SCOPE -> "Not sent: $label can’t see this note"
-                DeliveryFailure.REVOKED -> "Not sent: $label’s token was revoked"
-                null -> "Not sent to $label"
+        fun deliveryText(label: String, delivery: CommentDelivery?): String {
+            val state = when (delivery?.state) {
+                null -> null
+                DeliveryState.WAITING -> "waiting"
+                DeliveryState.SENT -> "sent"
+                DeliveryState.SEEN -> "seen"
+                DeliveryState.REPLIED -> "replied"
+                DeliveryState.FAILED -> "failed"
             }
+            val reason = when (delivery?.reason) {
+                null -> null
+                DeliveryFailure.GONE -> "gone"
+                DeliveryFailure.SCOPE -> "scope"
+                DeliveryFailure.REVOKED -> "revoked"
+            }
+            return CommentDeliveryText.format(state, reason, label)
         }
 
         /** A delivery that will not go (the session is gone, A1062): the thread offers Send to again. */
@@ -230,7 +235,7 @@ class NoteComments(
             thread.target != null && thread.delivery?.state == DeliveryState.FAILED
 
         /** A comment's writer as the sheet names them: agents marked, as Agent activity marks them. */
-        fun authorLabel(author: app.penmoss.engine.bridge.CommentAuthor): String =
+        fun authorLabel(author: CommentAuthor): String =
             if (author.agent) "✦ ${author.label}" else author.label
     }
 }

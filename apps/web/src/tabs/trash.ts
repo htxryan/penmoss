@@ -3,6 +3,7 @@
  * closes, wherever the move came from, and the note's Restore (the toast's Undo or Restore)
  * reopens those tabs where they were.
  */
+import { createStore } from '../store';
 import { mainTabs } from './controller';
 import { currentEntry, noteIdOfPath, type ClosedTab } from './state';
 
@@ -48,19 +49,5 @@ export interface ClosedNotice {
   readonly restore: () => Promise<void>;
 }
 
-let notice: ClosedNotice | null = null;
-const listeners = new Set<() => void>();
-
 /** The toast's store (the watcher sets it, TabClosedToast shows it). */
-export const closedNotice = {
-  get: (): ClosedNotice | null => notice,
-  set: (next: ClosedNotice | null): void => {
-    if (next === notice) return;
-    notice = next;
-    for (const listener of [...listeners]) listener();
-  },
-  subscribe: (listener: () => void): (() => void) => {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
-  },
-};
+export const closedNotice = createStore<ClosedNotice | null>(null);

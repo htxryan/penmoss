@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,7 +21,6 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -49,13 +50,14 @@ import app.penmoss.engine.api.BasePicture
 import app.penmoss.engine.api.BaseQueryRow
 import app.penmoss.engine.api.BaseScreenReply
 import app.penmoss.engine.api.BaseViewSpec
+import app.penmoss.engine.attempt
 import app.penmoss.ui.common.EmptyMessage
 import app.penmoss.ui.common.KeyChip
 import app.penmoss.ui.common.roles
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** A card's width, as Obsidian's `cardSize` gives it (the Mac's 160, 200 and 260 pixels). */
 internal fun cardSizeOf(view: BaseViewSpec): String {
@@ -120,7 +122,7 @@ internal fun BaseCards(
         LazyVerticalGrid(
             columns = GridCells.Fixed(across),
             state = grid,
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
+            contentPadding = PaddingValues(12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize().semantics { contentDescription = "${view.name}, Cards" },
@@ -230,7 +232,7 @@ private fun CardPicture(graph: NotebookGraph, picture: BasePicture?, title: Stri
 
 /** A picture's pixels: from the notebook's attachments, or a public web address (https only, at most 8 MB). */
 private suspend fun loadPicture(graph: NotebookGraph, src: String): ImageBitmap? = withContext(Dispatchers.IO) {
-    runCatching {
+    attempt {
         val bytes = when {
             src.startsWith("https://", ignoreCase = true) -> {
                 val connection = URL(src).openConnection() as HttpURLConnection
@@ -239,7 +241,7 @@ private suspend fun loadPicture(graph: NotebookGraph, src: String): ImageBitmap?
                 connection.inputStream.use { input -> input.readNBytes(8 * 1024 * 1024) }
             }
             else -> graph.attachments.document(src.removePrefix("/"))?.readBytes()
-        } ?: return@runCatching null
+        } ?: return@attempt null
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
     }.getOrNull()
 }

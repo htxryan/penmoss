@@ -1,5 +1,4 @@
-import { createContext, useContext, useSyncExternalStore } from 'react';
-import type { TabsApi } from './api';
+import { createContext, useCallback, useContext, useRef, useSyncExternalStore } from 'react';
 import { mainTabs, type TabsController } from './controller';
 import type { LayoutState } from './layout';
 import type { TabsState } from './state';
@@ -7,30 +6,42 @@ import type { TabsState } from './state';
 const NONE = () => () => undefined;
 const NULL = () => null;
 
-/** The main window's tabs as they are now; null where there are none (a note window, a test). */
-export function useTabsState(): TabsState | null {
-  const tabs = useTabs();
-  return useSyncExternalStore(
-    tabs ? tabs.subscribe : NONE,
-    tabs ? tabs.getState : NULL,
-    tabs ? tabs.getState : NULL,
-  );
+/**
+ * Which pane group the current subtree belongs to (PEN-368, PEN-408): null outside a pane, where
+ * callers read and act on the focused pane.
+ */
+export const PaneGroupContext = createContext<string | null>(null);
+
+/** The enclosing pane's group id, or null outside a pane. */
+export function usePaneGroup(): string | null {
+  return useContext(PaneGroupContext);
+}
+
+/** The main window's tabs controller; null in a note window, the capture window and tests without them. */
+export function useTabs(): TabsController | null {
+  return mainTabs();
 }
 
 /**
- * A pane's own tabs (PEN-368): its strip, its tab menu and its page reach its group through this;
- * outside a pane, the window's controller answers for the focused pane.
+ * The tabs of `group` (or the enclosing pane's group, or the focused pane outside a pane) as they
+ * are now; null where there are no tabs. Keeps the last seen snapshot while a closing pane unmounts.
  */
-export const TabsContext = createContext<TabsApi | null>(null);
-
-/** The pane's tabs in context, else the main window's own (its focused pane). */
-export function useTabs(): TabsApi | null {
-  return useContext(TabsContext) ?? mainTabs();
-}
-
-/** The window's own controller (its commands, its watcher): every pane, not one. */
-export function useWindowTabs(): TabsController | null {
-  return mainTabs();
+export function useTabsState(group?: string | null): TabsState | null {
+  const tabs = mainTabs();
+  const contextGroup = useContext(PaneGroupContext);
+  const target = group === undefined ? contextGroup : group;
+  const last = useRef<TabsState | null>(null);
+  const getSnapshot = useCallback((): TabsState | null => {
+    if (!tabs) return null;
+    if (target === null) return tabs.getState();
+    const current = tabs.getLayout().groups[target];
+    if (current) {
+      last.current = current;
+      return current;
+    }
+    return last.current ?? tabs.getState();
+  }, [tabs, target]);
+  return useSyncExternalStore(tabs ? tabs.subscribe : NONE, getSnapshot, getSnapshot);
 }
 
 /** The main window's panes as they are now; null where there are none. */

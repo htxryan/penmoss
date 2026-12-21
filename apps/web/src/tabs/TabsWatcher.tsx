@@ -1,12 +1,9 @@
 import { Icon } from '@penmoss/ui/icons';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { useHeldTimeout } from '../toasts/toasts';
-import { trashedTitle } from '../trash/trashed';
-import { useSourcesState } from '../sources/hooks';
-import type { Source } from '../sources/registry';
-import { ActionToast } from '../toasts/ActionToast';
-import { ToastSlot } from '../toasts/ToastSlot';
-import { useLayoutState, useWindowTabs } from './hooks';
+import { ActionToast, ToastSlot, useHeldTimeout } from '../toasts';
+import { trashedTitle } from '../trash';
+import { type GitSource, useSourcesState } from '../sources';
+import { useLayoutState, useTabs } from './hooks';
 import { currentEntry, noteIdOfPath } from './state';
 import type { LayoutState } from './layout';
 import { closedNotice, rememberClosedFor, reopenTabsOfRestored } from './trash';
@@ -36,7 +33,7 @@ function tabNotes(layout: LayoutState): string[] {
  * - Once every notebook has been read, the pages of notes none of them knows are dropped.
  */
 export function TabsWatcher() {
-  const tabs = useWindowTabs();
+  const tabs = useTabs();
   const state = useLayoutState();
   const sources = useSourcesState();
   const all = sources.all;
@@ -52,7 +49,7 @@ export function TabsWatcher() {
   /** Each source's notes in Trash on this device, by id. */
   const trashed = useMemo(() => {
     void tick;
-    const map = new Map<string, { title: string; source: Source }>();
+    const map = new Map<string, { title: string; source: GitSource }>();
     for (const source of all) {
       for (const entry of source.notes.localTrash()) {
         map.set(entry.id, { title: entry.title, source });

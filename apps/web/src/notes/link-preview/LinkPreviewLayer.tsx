@@ -23,10 +23,9 @@ import {
   type PreviewHoverDetail,
 } from '@penmoss/ui/link-preview-events';
 import { createPortal } from 'react-dom';
-import { useTrackedDialog } from '../../analytics/dialog';
-import { useFeatureOn } from '../../plugins/features';
-import { SourcesContext } from '../../sources/hooks';
-import type { Source, Sources } from '../../sources/registry';
+import { useTrackedDialog } from '../../analytics';
+import { useFeatureOn } from '../../plugins';
+import { type GitSource, type Sources, SourcesContext } from '../../sources';
 import { HoverIntent } from './hover-intent';
 import { PagePreview } from './ItemPreview';
 import { placePreview, type Placement } from './place';
@@ -288,7 +287,7 @@ function LinkPreview({
 }
 
 /** A note's title, kind and first blocks (or its section), read from this device. */
-function useNoteContent(target: PreviewTarget, source: Source | null): Loaded | null {
+function useNoteContent(target: PreviewTarget, source: GitSource | null): Loaded | null {
   const [loaded, setLoaded] = useState<{ key: PreviewTarget; value: Loaded } | null>(null);
   useEffect(() => {
     if (target.kind !== 'note') return;
@@ -328,7 +327,7 @@ function useNoteContent(target: PreviewTarget, source: Source | null): Loaded | 
 }
 
 /** Shows the preview's images from this device's attachments, as the editor does. */
-function showImages(host: HTMLElement, source: Source | null): () => void {
+function showImages(host: HTMLElement, source: GitSource | null): () => void {
   const controller = new AbortController();
   const held: string[] = [];
   const attachments = source?.notes.attachments;

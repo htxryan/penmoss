@@ -3,10 +3,9 @@ import { useId, useLayoutEffect, useRef } from 'react';
 import type { CommandDefinition } from './definitions';
 import { useCommands, useCommandsVersion } from './hooks';
 import { Kbd } from './Kbd';
-import { useTrackedDialog } from '../analytics/dialog';
-import { SPACES_CLASH, symbolKeysMayClash } from '../notes/symbols';
-import { DialogClose } from '../shell/DialogClose';
-import { ModalOverlay } from '../shell/ModalOverlay';
+import { useTrackedDialog } from '../analytics';
+import { SPACES_CLASH, symbolKeysMayClash } from '../notes';
+import { DialogClose, ModalOverlay } from '../shell';
 
 /** Typing shortcuts that are not commands (markdown and the slash menu), for reference. */
 const TYPED: ReadonlyArray<readonly [string, string]> = [

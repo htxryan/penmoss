@@ -2,11 +2,21 @@
  * Mac native messaging backend client for the Penmoss browser extension (PEN-256 T3, A1909).
  *
  * Talks to `app.penmoss.mac` (`penmoss native-host`) over `runtime.connectNative`, correlates
- * request IDs, reassembles chunked >1 MiB responses (`{ id, chunkIndex, chunkTotal, chunk }`),
+ * request IDs, reassembles chunked >1 MiB responses via `@penmoss/core/extension/native`,
  * and reports clean disconnect errors so the extension can fail over to the owner's relay.
  */
+import { bestEffort } from '@penmoss/core/best-effort';
+import { browserName } from '@penmoss/core/browser-label';
 import { NATIVE_HOST_NAME } from '@penmoss/core/extension';
-import type { ExtensionGitNotebookInfo } from './relay-backend';
+import {
+  isNativeChunkFrame,
+  NativeChunkAssembler,
+  type NativeClipPictureResult,
+  type NativeHostHello,
+  type NativeHostRequest,
+  type NativeOp,
+} from '@penmoss/core/extension/native';
+import type { GitAnswer, GitNotebookInfo } from '@penmoss/host-api';
 
 export interface NativePort {
   postMessage(message: unknown): void;
@@ -21,18 +31,12 @@ export interface NativePort {
   };
 }
 
-export interface NativeHelloResult {
-  readonly version: string;
-  readonly appRunning: boolean;
-  readonly notebooks: readonly ExtensionGitNotebookInfo[];
-}
+export type NativeHelloResult = NativeHostHello<GitNotebookInfo>;
 
 interface PendingCall {
   readonly resolve: (value: Record<string, unknown>) => void;
   readonly reject: (error: Error) => void;
   readonly timer: ReturnType<typeof setTimeout>;
-  chunks?: (string | undefined)[];
-  chunkTotal?: number;
 }
 
 const REQUEST_TIMEOUT_MS = 30_000;
@@ -40,33 +44,14 @@ const HELLO_TIMEOUT_MS = 4_000;
 
 /** Writer label committed when syncing through Penmoss on this Mac (e.g. "Chrome on this Mac"). */
 export function detectMacWriterLabel(userAgent = navigator.userAgent): string {
-  const browser = /Edg\//.test(userAgent)
-    ? 'Edge'
-    : /Brave/.test(userAgent)
-      ? 'Brave'
-      : /Vivaldi\//.test(userAgent)
-        ? 'Vivaldi'
-        : /OPR\//.test(userAgent)
-          ? 'Opera'
-          : /Firefox\//.test(userAgent)
-            ? 'Firefox'
-            : /Chrome\//.test(userAgent)
-              ? 'Chrome'
-              : 'Browser';
-  return `${browser} on this Mac`;
-}
-
-function decodeBase64Json(base64: string): Record<string, unknown> {
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-  return JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>;
+  return `${browserName(userAgent)} on this Mac`;
 }
 
 export class NativeBackendClient {
   private port: NativePort | null = null;
   private nextId = 1;
   private readonly pending = new Map<number, PendingCall>();
+  private readonly chunks = new NativeChunkAssembler();
 
   constructor(
     private readonly connect: (hostName: string) => NativePort | null,
@@ -95,31 +80,31 @@ export class NativeBackendClient {
     const entry = this.pending.get(id);
     if (!entry) return;
 
-    if (typeof msg['chunkTotal'] === 'number' && typeof msg['chunkIndex'] === 'number') {
-      const total = msg['chunkTotal'];
-      const index = msg['chunkIndex'];
-      const chunk = typeof msg['chunk'] === 'string' ? msg['chunk'] : '';
-      entry.chunkTotal ??= total;
-      entry.chunks ??= new Array<string | undefined>(total).fill(undefined);
-      entry.chunks[index] = chunk;
-      const done = entry.chunks.every((part) => typeof part === 'string');
-      if (!done) return;
+    if (isNativeChunkFrame(msg)) {
+      let body: Record<string, unknown> | null;
+      try {
+        body = this.chunks.push(msg);
+      } catch (error) {
+        clearTimeout(entry.timer);
+        this.pending.delete(id);
+        entry.reject(error instanceof Error ? error : new Error(String(error)));
+        return;
+      }
+      if (!body) return;
       clearTimeout(entry.timer);
       this.pending.delete(id);
-      try {
-        entry.resolve(decodeBase64Json(entry.chunks.join('')));
-      } catch (error) {
-        entry.reject(error instanceof Error ? error : new Error(String(error)));
-      }
+      entry.resolve(body);
       return;
     }
 
     clearTimeout(entry.timer);
     this.pending.delete(id);
+    this.chunks.delete(id);
     entry.resolve(msg);
   }
 
   private failAll(error: Error): void {
+    this.chunks.clear();
     for (const [id, entry] of this.pending.entries()) {
       clearTimeout(entry.timer);
       entry.reject(error);
@@ -128,19 +113,18 @@ export class NativeBackendClient {
   }
 
   disconnect(): void {
-    if (this.port) {
-      try {
-        this.port.disconnect();
-      } catch {
-        // Already disconnected.
-      }
+    const port = this.port;
+    if (port) {
+      bestEffort(() => {
+        port.disconnect();
+      });
       this.port = null;
     }
     this.failAll(new Error('Native host disconnected.'));
   }
 
   private request<T>(
-    op: string,
+    op: NativeOp,
     params: Record<string, unknown> = {},
     timeoutMs = REQUEST_TIMEOUT_MS,
   ): Promise<T> {
@@ -154,6 +138,7 @@ export class NativeBackendClient {
     return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
+        this.chunks.delete(id);
         reject(new Error(`Penmoss on this Mac timed out on ${op}.`));
       }, timeoutMs);
       this.pending.set(id, {
@@ -169,10 +154,12 @@ export class NativeBackendClient {
         timer,
       });
       try {
-        port.postMessage({ id, op, params });
+        const message: NativeHostRequest = { id, op, params };
+        port.postMessage(message);
       } catch (error) {
         clearTimeout(timer);
         this.pending.delete(id);
+        this.chunks.delete(id);
         this.port = null;
         reject(error instanceof Error ? error : new Error(String(error)));
       }
@@ -191,21 +178,12 @@ export class NativeBackendClient {
     localId: string,
     browserId: string,
     call: Record<string, unknown>,
-  ): Promise<{
-    readonly ok: boolean;
-    readonly value?: unknown;
-    readonly error?: { readonly code: string; readonly message: string };
-  }> {
+  ): Promise<GitAnswer<unknown>> {
     return this.request('writer', { localId, browserId, call });
   }
 
-  clipPicture(
-    url: string,
-  ): Promise<
-    | { readonly ok: true; readonly base64: string }
-    | { readonly ok: false; readonly reason: string; readonly status?: number }
-  > {
-    return this.request('clip.picture', { url });
+  clipPicture(url: string): Promise<NativeClipPictureResult> {
+    return this.request<NativeClipPictureResult>('clip.picture', { url });
   }
 
   open(target: string): Promise<{ readonly opened: boolean }> {

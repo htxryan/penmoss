@@ -6,7 +6,7 @@ import {
   UNDER_TITLE_SETTING,
   underTitleFieldsOf,
   withField,
-} from '../src/note-metadata';
+} from '../src/settings/note-metadata';
 
 describe('pinned metadata (T62 item 4)', () => {
   it('shows nothing under the title and the counts in the status bar, unset', () => {

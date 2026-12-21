@@ -9,6 +9,14 @@
  * nodes, so moved rows and items keep their marks and comments, and applies it as one
  * transaction: one undo step.
  */
+import type {
+  ActionEffects,
+  ActionScope,
+  ActionSnapshot,
+  ListSnapshot,
+  TableAlign as Align,
+  TableSnapshot,
+} from '@penmoss/core/plugin-api';
 import { Fragment, Slice, type Node as PMNode, type Schema } from '@tiptap/pm/model';
 import { Selection, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
@@ -22,50 +30,12 @@ import {
 import { asOwnUndoStep } from './block-move';
 import { BLOCK_MOVE_META, type BlockMoveMeta } from './comments';
 
-type ActionScope = 'table' | 'list' | 'selection';
-type Align = 'left' | 'center' | 'right';
-
-interface TableSnapshot {
-  readonly header: readonly string[];
-  readonly align: readonly (Align | null)[];
-  readonly rows: readonly { readonly id: string; readonly cells: readonly string[] }[];
-  /** The caret's row (−1 in the header) and column. */
-  readonly cursor: { readonly row: number; readonly column: number };
-  /** The `<!-- TBLFM: … -->` line under the table, as written, or null. */
-  readonly formula: string | null;
-}
-
-interface ListItemSnapshot {
-  readonly id: string;
-  readonly depth: number;
-  /** The item's first line, as inline markdown. */
-  readonly text: string;
-  /** A task's tick, or null for a plain item. */
-  readonly checked: boolean | null;
-}
-
-interface ListSnapshot {
-  readonly items: readonly ListItemSnapshot[];
-  /** The caret's item. */
-  readonly cursor: string;
-}
-
-interface SelectionSnapshot {
-  readonly text: string;
-}
-
-export type ActionSnapshot =
-  | { readonly scope: 'table'; readonly table: TableSnapshot }
-  | { readonly scope: 'list'; readonly list: ListSnapshot }
-  | { readonly scope: 'selection'; readonly selection: SelectionSnapshot };
-
-/** What an action asks of the editor besides an edit: zoom into a list item, or out. */
-export interface ActionEffects {
-  readonly focus?: string | null;
-}
+export type { ActionEffects, ActionSnapshot };
 
 // ---------------------------------------------------------------------------
 // Where the caret is.
+
+import { LIST_ITEM_TYPES, LIST_TYPES } from './editor-utils';
 
 /** The table around the caret: its position and node. */
 function tableAt(state: EditorState): { pos: number; node: PMNode } | null {
@@ -77,8 +47,7 @@ function tableAt(state: EditorState): { pos: number; node: PMNode } | null {
   return null;
 }
 
-const LIST_TYPES = new Set(['bulletList', 'orderedList', 'taskList']);
-const ITEM_TYPES = new Set(['listItem', 'taskItem']);
+const ITEM_TYPES = LIST_ITEM_TYPES;
 
 /** The outermost list around the caret, so an outline's top-level items move too. */
 function listAt(state: EditorState): { pos: number; node: PMNode } | null {

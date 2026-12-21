@@ -5,8 +5,7 @@
  * core's `settingValueProps` lets an event say: a switch's on or off, a whole number, a listed
  * word, or `changed: true` (the capture hotkey's keys).
  */
-import { settingValueProps } from '@penmoss/core/analytics';
-import { analytics } from './services';
+import { settingValueProps, type Props } from '@penmoss/analytics';
 
 /** The settings main records, each written where its comment says. */
 type MacSettingName =
@@ -27,6 +26,13 @@ type MacSettingName =
   | 'capture.hotkey';
 
 /** Records `setting <name>` with what core lets `value` say. Call it after the write succeeds. */
-export function recordSetting(name: MacSettingName, value: unknown): void {
-  analytics.record('setting', name, settingValueProps(name, value));
+export type SettingRecorder = (name: MacSettingName, value: unknown) => void;
+
+/** Makes a `SettingRecorder` backed by `record` (wired to `analytics.record` in `services.ts`). */
+export function createSettingRecorder(
+  record: (kind: 'setting', name: string, props: Props) => void,
+): SettingRecorder {
+  return (name, value) => {
+    record('setting', name, settingValueProps(name, value));
+  };
 }

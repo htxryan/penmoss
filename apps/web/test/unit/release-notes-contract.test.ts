@@ -9,10 +9,11 @@
  * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/web exec vitest run release-notes-contract`,
  * then `pnpm exec prettier --write apps/android/contract/release-notes-v1.json`.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { writeContract } from '@penmoss/test-kit/contracts';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import type { DesktopReleaseNotes } from '../../src/desktop/bridge';
+import type { DesktopReleaseNotes } from '@penmoss/host-api';
 import { notesView, updatedNotice, type NotesBlock } from '../../src/updates/notes';
 
 const FILE = fileURLToPath(
@@ -125,9 +126,7 @@ const contract = () => ({
 describe('the release notes contract (PEN-109)', () => {
   it("is what notes.ts makes for Android, so Android's Kotlin picks the same notes", () => {
     const made = contract();
-    if (process.env['PENMOSS_WRITE_CONTRACTS'] === '1') {
-      writeFileSync(FILE, `${JSON.stringify(made, null, 2)}\n`);
-    }
+    writeContract(FILE, made);
     expect(JSON.parse(readFileSync(FILE, 'utf8'))).toEqual(made);
   });
 

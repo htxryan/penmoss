@@ -5,8 +5,7 @@
  * at it. Enter pressed in the title before the body opens waits for it. A note holding node types
  * a later version wrote shows read-only, as text (A158).
  */
-import { templateRequest } from '../templates/template-request';
-import { editorPluginServices } from '../plugins/plugin-services';
+import { editorPluginServices } from '../plugins';
 import {
   createCollabEditor,
   noteExtensions,
@@ -18,14 +17,15 @@ import {
   type SymbolSource,
 } from '@penmoss/editor';
 import { noteFields } from '@penmoss/model/note-fields';
-import { bindTitleField } from '@penmoss/model/title';
+import { bindTitleField } from '@penmoss/editor/title';
 import type { Yjs14Replica } from '@penmoss/model/yjs14';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import { useCommands } from '../commands/hooks';
-import { blockServices } from '../blocks/blocks';
-import { useSource } from '../sources/hooks';
-import { deviceStorage } from '../shell/device-pref';
-import { assertFileSize } from '../store/attachments';
+import { openOverlay, useCommands } from '../commands';
+import { nativeClipboard } from '../clipboard';
+import { blockServices } from '../blocks';
+import { useSource } from '../sources';
+import { deviceStorage } from '../device-pref';
+import { assertFileSize } from '../store';
 import type { NoteDirectory } from './directory';
 import { useDirectory } from './directory-hooks';
 import { localFoldState } from './folds';
@@ -47,6 +47,7 @@ import {
   type QueuedEnter,
 } from './title-field';
 import { symbolShortcutOf } from '@penmoss/editor/commands';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /**
  * Focuses the body at the caret just placed in it (the title's ↓ or Enter, a note opened for its
@@ -194,16 +195,14 @@ export function useNoteEditor({
         const { anchorNode, focusNode } = selection ?? {};
         if (!selection || !anchorNode || !focusNode) return;
         if (!view.dom.contains(anchorNode) || !view.dom.contains(focusNode)) return;
-        try {
+        bestEffort(() => {
           const anchor = view.posAtDOM(anchorNode, selection.anchorOffset);
           const head = view.posAtDOM(focusNode, selection.focusOffset);
           const { from, to } = view.state.selection;
           if (Math.min(anchor, head) !== from || Math.max(anchor, head) !== to) {
             collab.editor.commands.setTextSelection({ from: anchor, to: head });
           }
-        } catch {
-          // Not a text position (a node view's inside): the editor's own selection stays.
-        }
+        });
       };
       view.dom.addEventListener('blur', readCaret);
       shown.shown++;
@@ -290,7 +289,7 @@ export function useNoteEditor({
         };
         // Plugin blocks (PEN-296 T10), drawings among them (PEN-28): each in its plugin's
         // editor; their files are attachments like the rest.
-        const drawings = source
+        const pluginBlocks = source
           ? blockServices(source, notes.attachments, {
               onError: (message) => created?.host?.notice(message),
               suspendShortcuts: () => commands.suspend(),
@@ -310,7 +309,7 @@ export function useNoteEditor({
             extensions: noteExtensions({
               images: files,
               files,
-              ...(drawings ? { drawings } : {}),
+              ...(pluginBlocks ? { pluginBlocks } : {}),
               // A right-click with nothing selected opens the block menu there (Mac and web).
               blockContextMenu: true,
               // Plugins' suggesters, `@` dates among them (Plugin API 2, PEN-367).
@@ -326,7 +325,8 @@ export function useNoteEditor({
               comments: true,
               onEditSymbols: () => commands.run('app.symbols', { source: 'menu' }),
               // The slash menu's Template… (PEN-363): the picker, then the template at the caret.
-              pickTemplate: () => templateRequest.set({ mode: 'insert', noteId: id }),
+              pickTemplate: () =>
+                openOverlay({ kind: 'template', ask: { mode: 'insert', noteId: id } }),
               // The selection toolbar's Extract to New Note (PEN-373): the command's dialog.
               extract: true,
               symbolShortcut: symbolShortcutOf((id) => commands.keysOf(id)),
@@ -340,7 +340,10 @@ export function useNoteEditor({
                       : "Copying wasn't allowed here",
                     ok,
                   ),
+                nativeClipboard: nativeClipboard(),
               },
+              // The image lightbox is modal to the app's keyboard shortcuts (T51 review, A948).
+              lightbox: { onOpen: () => commands.suspend() },
             }),
             replica: note.replica,
             // A later version's content arrived while open: reopen, read-only (A158).

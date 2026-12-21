@@ -62,7 +62,7 @@ class TypingInstrumentedTest {
     private lateinit var controller: NoteEditorController
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    private object NoServer : NoteSync {
+    private object NoSync : NoteSync {
         override val exchanges = MutableSharedFlow<ExchangeResult>()
 
         override val foreground = MutableStateFlow(true)
@@ -83,7 +83,7 @@ class TypingInstrumentedTest {
         scenario = ActivityScenario.launch(ComponentActivity::class.java)
         scenario.onActivity { activity ->
             val channel = EditorWebView.Channel()
-            controller = NoteEditorController(NOTE, store, NoServer, scope, channel::send, onOpenNote = {})
+            controller = NoteEditorController(NOTE, store, NoSync, scope, channel::send, onOpenNote = {})
             webView = EditorWebView.create(
                 activity,
                 channel,

@@ -10,13 +10,8 @@ import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { app, net, safeStorage, shell, systemPreferences, utilityProcess } from 'electron';
 import { nodeNotebooks } from '@penmoss/cli/node';
-import { limitsOf } from '@penmoss/core/analytics';
-import {
-  analyticsBase,
-  consentPath,
-  eventsPath,
-  readConsentFile,
-} from '@penmoss/core/analytics/node';
+import { limitsOf } from '@penmoss/analytics';
+import { analyticsBase, consentPath, eventsPath, readConsentFile } from '@penmoss/analytics/node';
 import { penmossHome as resolvePenmossHome } from '@penmoss/core/node/home';
 import { setMeaningEnabled } from '@penmoss/embed';
 import { AdminCheck, runHelper } from './admin-check';
@@ -27,6 +22,7 @@ import { config, dataFile, log, logAt, logFile, mac } from './app-state';
 import { boundedExec } from './bounded-exec';
 import { broadcast } from './broadcast';
 import { EmbeddingService } from './embedding-service';
+import { FeedbackFiler } from './feedback-filer';
 import { GitNotebooks } from './git-notebooks';
 import { GitProcessFile } from './git-processes';
 import { GitHubBrowseHost } from './github-browse-host';
@@ -35,11 +31,12 @@ import { DeviceSignIn } from './github-device-sign-in';
 import { chromiumInit } from './chromium-init';
 import { GitHubToken } from './github-token';
 import { cliCommand, keptLoginPath, LocalAgents, loginShellPath } from './local-agents';
+import { userShell } from './login-path';
 import { NativeHostInstaller } from './native-host-install';
 import { ReleaseNotes } from './release-notes';
-import { recordSetting } from './setting-events';
-import { encryptionUsable } from './sealing';
-import { sshHostResolver } from './ssh-host';
+import { createSettingRecorder, type SettingRecorder } from './setting-events';
+import { createSealer } from './sealing';
+import { sshHostResolver } from '@penmoss/git-notebook/system-git';
 import { Updates, updateMode } from './updater';
 
 /** Every request main makes for the page goes through Chromium's network stack, as it takes one. */
@@ -67,26 +64,21 @@ const adminCheck = new AdminCheck({
 });
 // --- git notebooks (T50 G3, G5; A853–A857) ---
 
-/** Whether safeStorage really encrypts here (sealing.ts). */
-const sealable = async () =>
-  encryptionUsable({
-    platform: process.platform,
-    available: await safeStorage.isAsyncEncryptionAvailable(),
-    backend: process.platform === 'linux' ? safeStorage.getSelectedStorageBackend() : 'unknown',
-    allowBasicText: config.allowBasicTextStorage,
-  });
+/** One keychain sealer shared by gitNotebooks, githubToken, and aiProviders (sealing.ts). */
+const sealer = createSealer(safeStorage, {
+  platform: process.platform,
+  allowBasicText: config.allowBasicTextStorage,
+});
 export const gitNotebooks = new GitNotebooks({
   dir: app.getPath('userData'),
-  seal: async (plain) =>
-    (await sealable()) ? (await safeStorage.encryptStringAsync(plain)).toString('base64') : null,
-  unseal: async (sealed) => {
-    if (!(await sealable())) return null;
-    return (await safeStorage.decryptStringAsync(Buffer.from(sealed, 'base64'))).result;
-  },
+  seal: sealer.seal,
+  unseal: sealer.unseal,
   ownerCheck: (words) => adminCheck.confirmOwn(words),
   platform: process.platform,
-  // An SSH alias's real host, for Open on GitHub (A1565).
-  resolveSshHost: sshHostResolver(),
+  // An SSH alias's real host, for Open on GitHub (A1565), bounded through Desktop's process group.
+  resolveSshHost: sshHostResolver((args) =>
+    boundedExec({ command: 'ssh', args, timeoutMs: 3000, env: process.env }),
+  ),
   // Commits default to the account's no-reply address, never git's private email (PEN-399).
   githubAccount: (_entry, token) => githubBrowse.account(token),
   ...(config.gitEnv ? { gitEnv: config.gitEnv } : {}),
@@ -121,7 +113,7 @@ export const updates = new Updates({
     broadcast('updatesChanged', state);
   },
   // Settings → Updates (PEN-175), once saved, by main's one recorder for the settings it writes.
-  recordSetting,
+  recordSetting: (name, value) => recordSetting(name, value),
 });
 /** The CLI's `~/.penmoss` (A992): agents' clones, and search by meaning's model and vectors. */
 const penmossHome = resolvePenmossHome();
@@ -164,12 +156,8 @@ export const meaning =
  */
 export const githubToken = new GitHubToken({
   dir: app.getPath('userData'),
-  seal: async (plain) =>
-    (await sealable()) ? (await safeStorage.encryptStringAsync(plain)).toString('base64') : null,
-  unseal: async (sealed) => {
-    if (!(await sealable())) return null;
-    return (await safeStorage.decryptStringAsync(Buffer.from(sealed, 'base64'))).result;
-  },
+  seal: sealer.seal,
+  unseal: sealer.unseal,
   fetch: chromiumFetch,
   api: config.githubApi,
   log,
@@ -178,21 +166,26 @@ export const githubToken = new GitHubToken({
     refreshKnown();
   },
 });
+/** Send Feedback issue filing and deduplication ledger, separated from token storage (PEN-406). */
+export const feedbackFiler = new FeedbackFiler({
+  dir: app.getPath('userData'),
+  token: () => githubToken.token(),
+  noteProblem: (problem) => githubToken.noteProblem(problem),
+  fetch: chromiumFetch,
+  api: config.githubApi,
+  log,
+});
 /**
  * AI Descriptions' providers (PEN-161, A1656): the Anthropic key sealed like the GitHub token, and
  * Claude Code on this Mac, run only when the person chose it.
  */
 export const aiProviders = new AiProviders({
   dir: app.getPath('userData'),
-  seal: async (plain) =>
-    (await sealable()) ? (await safeStorage.encryptStringAsync(plain)).toString('base64') : null,
-  unseal: async (sealed) => {
-    if (!(await sealable())) return null;
-    return (await safeStorage.decryptStringAsync(Buffer.from(sealed, 'base64'))).result;
-  },
+  seal: sealer.seal,
+  unseal: sealer.unseal,
   fetch: chromiumFetch,
   exec: boundedExec,
-  loginPath: () => loginShellPath(process.env['SHELL'] ?? '/bin/zsh'),
+  loginPath: () => loginShellPath(userShell()),
   api: config.anthropicApi,
   log,
   onChange: () => broadcast('aiChanged'),
@@ -233,7 +226,7 @@ export const githubSignIn = new DeviceSignIn({
  * with `--penmoss-cli`, and agents' clones of a git notebook in the CLI's own `~/.penmoss`.
  */
 /** The terminal's PATH, asked of the login shell as the app starts and kept (A1124). */
-export const loginPath = keptLoginPath(() => loginShellPath(process.env['SHELL'] || '/bin/zsh'));
+export const loginPath = keptLoginPath(() => loginShellPath(userShell()));
 /**
  * The command every agent and the `penmoss` script are given: a packaged Mac app's CLI bundle
  * (PEN-121), so no MCP server checks in with LaunchServices as Penmoss itself.
@@ -248,7 +241,7 @@ export const localAgents = new LocalAgents({
   cli: cli.cli,
   oldCli: cli.old,
   home: config.testHome ?? homedir(),
-  shell: process.env['SHELL'] || '/bin/zsh',
+  shell: userShell(),
   loginPath: loginPath.get,
   notebooks: () =>
     nodeNotebooks({
@@ -330,6 +323,11 @@ export const analytics = new Analytics({
   onChange: (status) => broadcast('analyticsChanged', status),
   log: (message) => logAt('info', message, 'analytics'),
   fetch: chromiumFetch,
+});
+
+/** Main's one recorder for the settings it writes itself (PEN-175). */
+export const recordSetting: SettingRecorder = createSettingRecorder((kind, name, props) => {
+  analytics.record(kind, name, props);
 });
 
 /** The CLI's `penmoss analytics on|off|reset|limits` show in Settings → Privacy at once. */

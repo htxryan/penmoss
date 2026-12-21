@@ -5,15 +5,14 @@
  * with why, Save Link Only and Try Again.
  */
 import type { ClipHost } from '@penmoss/core/clip';
+import { SourceServices } from './support/source-scope';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CaptureForm } from '../../src/capture/CaptureForm';
-import { NotesProvider } from '../../src/notes/context';
 import type { Notes } from '../../src/notes/service';
 import { SourcesContext } from '../../src/sources/hooks';
 import type { Sources, SourcesState } from '../../src/sources/registry';
-import { WorkspaceContext } from '../../src/workspace/hooks';
 import type { Workspace } from '../../src/workspace/service';
 
 const saved = vi.hoisted(() => [] as { text: string; destination: string }[]);
@@ -26,7 +25,7 @@ vi.mock('../../src/capture/save', () => ({
 
 let settings: Record<string, unknown> = {};
 const workspace = { settings: () => settings } as unknown as Workspace;
-const journal = { id: 'git-journal', name: 'Journal', kind: 'git', notes: {}, workspace };
+const journal = { id: 'git-journal', name: 'Journal', notes: {}, workspace };
 const state = {
   all: [journal],
   journal,
@@ -50,11 +49,9 @@ function render(host: ClipHost | null) {
   act(() =>
     root!.render(
       <SourcesContext.Provider value={sources}>
-        <NotesProvider notes={{} as Notes}>
-          <WorkspaceContext.Provider value={workspace}>
-            <CaptureForm onSaved={() => undefined} onCancel={() => undefined} clipHost={host} />
-          </WorkspaceContext.Provider>
-        </NotesProvider>
+        <SourceServices notes={{} as Notes} workspace={workspace}>
+          <CaptureForm onSaved={() => undefined} onCancel={() => undefined} clipHost={host} />
+        </SourceServices>
       </SourcesContext.Provider>,
     ),
   );

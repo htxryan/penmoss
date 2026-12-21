@@ -25,7 +25,7 @@ import { DEVICE_MAP, registerNote, setSetting } from '@penmoss/model/workspace';
 import { CHROME_EXTENSION_ID } from '../../src/extension-id';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const extensionDir = join(here, '../../dist/chrome');
+const extensionDir = join(here, '../../dist/e2e/chrome');
 
 function encodeT4Fixture() {
   const notebookId = ulid(1_765_800_000_000);

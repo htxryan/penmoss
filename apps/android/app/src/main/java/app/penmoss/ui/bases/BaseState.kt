@@ -14,9 +14,13 @@ import app.penmoss.engine.api.BaseScreenReply
 import app.penmoss.engine.api.BaseViewSpec
 import app.penmoss.engine.api.PluginLayoutSummary
 import app.penmoss.engine.api.PluginSummary
+import app.penmoss.engine.api.PropertyOption
+import app.penmoss.engine.attempt
 import app.penmoss.ui.plugins.PluginsModel
 import app.penmoss.ui.common.Said
 import app.penmoss.ui.common.SnackbarTone
+import app.penmoss.ui.tags.TagNotesTarget
+import app.penmoss.ui.tags.TagNotesWords
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.combine
@@ -26,6 +30,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
@@ -95,7 +100,7 @@ internal class BaseScreenState(
     }
 
     suspend fun load() = asking.withLock {
-        try {
+        attempt {
             val board = (views.firstOrNull { it.id == shown } ?: views.firstOrNull())?.type == "kanban"
             val next = graph.api.baseScreen(baseId, shown, 0, if (board) null else limit)
             answer = next
@@ -103,7 +108,7 @@ internal class BaseScreenState(
             problem = null
             if (shown == null || next.view.id != shown) shown = next.view.id
             loadLayout(next.shownView)
-        } catch (error: Exception) {
+        }.onFailure { error ->
             if (reply == null) problem = error.message ?: "The notebook didn’t answer."
         }
     }
@@ -118,27 +123,58 @@ internal class BaseScreenState(
         readLayouts()
         val choice = layouts[view.type]
         layoutState = if (choice?.on == true) {
-            runCatching { graph.api.baseLayout(baseId, view.id, choice.layout.options) }.getOrNull()
+            attempt { graph.api.baseLayout(baseId, view.id, choice.layout.options) }.getOrNull()
         } else {
             null
         }
     }
 
     private suspend fun readLayouts() {
-        runCatching { PluginsModel(graph).summary() }.onSuccess {
+        attempt { PluginsModel(graph).summary() }.onSuccess {
             layouts = pluginLayouts(it.plugins)
             layoutsRead = true
         }
     }
 
+    /** Reads a notebook plugin's files for its base layout frame; null for shipped plugins. */
+    suspend fun pluginBundle(choice: PluginLayoutChoice): JsonArray? =
+        if (choice.plugin.shipped) null else choice.plugin.folder?.let { graph.api.pluginBundle(it) }
+
+    /** Option usage counts for [name]'s Edit Options sheet. */
+    suspend fun propertyUses(name: String): Map<String, Int> =
+        attempt {
+            graph.api.propertySchema().firstOrNull { it.name == name }?.options.orEmpty().associate { it.value to it.notes }
+        }.getOrDefault(emptyMap())
+
+    /** Updates [name]'s property options in the notebook schema and reloads the base. */
+    fun savePropertyOptions(name: String, type: String, options: List<PropertyOption>, renames: Map<String, String>) {
+        scope.launch {
+            attempt { graph.api.setPropertySchema(name, type, options, renames) }
+            load()
+        }
+    }
+
+    /** Adds or removes [tag] across [target]'s selected base notes; returns an error message or null on success. */
+    suspend fun tagNotes(target: TagNotesTarget, tag: String, onDone: () -> Unit): String? =
+        attempt {
+            val changed = graph.api.tagNotes(target.ids, tag, target.add)
+            onDone()
+            refresh()
+            graph.sync.requestSync()
+            say(Said(TagNotesWords.said(target.add, tag, changed.size), SnackbarTone.Done))
+            null
+        }.getOrElse { error ->
+            error.message ?: "Couldn’t change the tags. Try again."
+        }
+
     /** Writes a plugin frame's own keys of the view (PEN-376); a null value clears one. */
     fun setLayoutSettings(viewId: String, settings: JsonObject) {
         scope.launch {
-            try {
+            attempt {
                 for ((key, value) in settings) graph.api.changeBase(baseId, BaseChanges.setSetting(viewId, key, value))
                 load()
                 graph.sync.requestSync()
-            } catch (error: Exception) {
+            }.onFailure { error ->
                 say(Said(failed(error), SnackbarTone.Error))
             }
         }
@@ -166,13 +202,13 @@ internal class BaseScreenState(
      */
     fun change(change: JsonObject, done: String? = null, show: Boolean = false) {
         scope.launch {
-            try {
+            attempt {
                 val changed = graph.api.changeBase(baseId, change)
                 if (show) changed.view?.let { shown = it }
                 load()
                 graph.sync.requestSync()
                 done?.let { say(Said(it, SnackbarTone.Done)) }
-            } catch (error: Exception) {
+            }.onFailure { error ->
                 say(Said(failed(error), SnackbarTone.Error))
             }
         }
@@ -181,11 +217,11 @@ internal class BaseScreenState(
     /** A row's cell set, or cleared ([value] null). */
     fun setCell(noteId: String, name: String, value: JsonElement) {
         scope.launch {
-            try {
+            attempt {
                 graph.api.setBaseCell(noteId, name, value)
                 load()
                 graph.sync.requestSync()
-            } catch (error: Exception) {
+            }.onFailure { error ->
                 say(Said("Couldn’t change $name: ${failed(error).removeSuffix(".")}.", SnackbarTone.Error))
             }
         }
@@ -203,25 +239,25 @@ internal class BaseScreenState(
         prior: Map<String, JsonElement> = emptyMap(),
     ) {
         scope.launch {
-            try {
+            attempt {
                 val changed = writeCells(noteIds, name, values)
                 load()
                 graph.sync.requestSync()
                 if (prior.isEmpty()) {
                     say(Said(done, SnackbarTone.Done))
-                    return@launch
+                    return@attempt
                 }
                 sayUndoable(Said(done, SnackbarTone.Done)) {
-                    try {
+                    attempt {
                         writeCells(changed, name, prior)
                         load()
                         graph.sync.requestSync()
-                        Said("Restored $name.", SnackbarTone.Done)
-                    } catch (error: Exception) {
+                        Said(bulkPropertyRestored(name), SnackbarTone.Done)
+                    }.getOrElse { error ->
                         Said("Couldn’t restore $name: ${failed(error).removeSuffix(".")}.", SnackbarTone.Error)
                     }
                 }
-            } catch (error: Exception) {
+            }.onFailure { error ->
                 say(Said("Couldn’t change $name: ${failed(error).removeSuffix(".")}.", SnackbarTone.Error))
             }
         }
@@ -238,11 +274,11 @@ internal class BaseScreenState(
     /** A Board's card moved to the lane whose key is [lane]. */
     fun moveCard(noteId: String, lane: JsonElement) {
         scope.launch {
-            try {
+            attempt {
                 graph.api.moveBaseCard(baseId, shown, noteId, lane)
                 load()
                 graph.sync.requestSync()
-            } catch (error: Exception) {
+            }.onFailure { error ->
                 say(Said(failed(error), SnackbarTone.Error))
             }
         }
@@ -251,14 +287,14 @@ internal class BaseScreenState(
     /** Several Board cards moved to the lane whose key is [lane] (PEN-352). */
     fun moveCards(noteIds: List<String>, lane: JsonElement, done: String? = null) {
         scope.launch {
-            try {
+            attempt {
                 for (noteId in noteIds) {
                     graph.api.moveBaseCard(baseId, shown, noteId, lane)
                 }
                 load()
                 graph.sync.requestSync()
                 done?.let { say(Said(it, SnackbarTone.Done)) }
-            } catch (error: Exception) {
+            }.onFailure { error ->
                 say(Said(failed(error), SnackbarTone.Error))
             }
         }
@@ -267,12 +303,12 @@ internal class BaseScreenState(
     /** New Note in the view, or in a lane ([lane]: its key); [open] opens the new note. */
     fun newNote(lane: JsonElement? = null, open: (String) -> Unit) {
         scope.launch {
-            try {
+            attempt {
                 val made = graph.api.newNoteInBase(baseId, shown, lane)
                 graph.sync.syncNow()
                 say(Said(if (made.folderId == null) "New note in ${made.name}" else "New note in “${made.name}”", SnackbarTone.Done))
                 open(made.id)
-            } catch (error: Exception) {
+            }.onFailure { error ->
                 say(Said(failed(error), SnackbarTone.Error))
             }
         }
@@ -280,11 +316,11 @@ internal class BaseScreenState(
 
     /** Add Formula…'s check as you type. */
     suspend fun checkFormula(name: String, expression: String) =
-        runCatching { graph.api.checkBaseFormula(baseId, shown, name, expression) }.getOrNull()
+        attempt { graph.api.checkBaseFormula(baseId, shown, name, expression) }.getOrNull()
 
     /** The view's rows as a Markdown table (`markdown`) or CSV (`csv`); null when it failed. */
     suspend fun export(format: String): String? =
-        runCatching { graph.api.exportBase(baseId, shown, format).text }.getOrNull()
+        attempt { graph.api.exportBase(baseId, shown, format).text }.getOrNull()
 
     /** Runs [block] in the screen's scope (a sheet's answer that waits). */
     fun launch(block: suspend () -> Unit) {
@@ -294,7 +330,7 @@ internal class BaseScreenState(
     /** Renames the base: its title, which names the `.base` file. */
     fun rename(title: String) = change(BaseChanges.renameBase(title))
 
-    private fun failed(error: Exception): String = error.message?.let { if (it.endsWith(".")) it else "$it." } ?: "That didn’t work. Try again."
+    private fun failed(error: Throwable): String = error.message?.let { if (it.endsWith(".")) it else "$it." } ?: "That didn’t work. Try again."
 }
 
 /** A plugin's layout for bases, and whether the plugin is on here. */

@@ -8,7 +8,7 @@
  * After changing `packages/core/src/workspace/order.ts`, write the file again:
  * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/android-editor test order-keys-contract`.
  */
-import { writeFileSync } from 'node:fs';
+import { writeContract } from '@penmoss/test-kit/contracts';
 import { resolve } from 'node:path';
 import { keyBetween } from '@penmoss/core/workspace';
 import { describe, expect, it } from 'vitest';
@@ -45,11 +45,8 @@ function vectors(): Vector[] {
 describe('order keys contract v1', () => {
   it('is core’s keyBetween over every pair of bounds, exactly', () => {
     const expected = { version: 1, vectors: vectors() };
-    if (process.env['PENMOSS_WRITE_CONTRACTS']) {
-      // Run from the package, as `pnpm --filter` does.
-      const file = resolve(process.cwd(), '../contract/order-keys-v1.json');
-      writeFileSync(file, `${JSON.stringify(expected, null, 2)}\n`);
-    }
+    // Run from the package, as `pnpm --filter` does.
+    writeContract(resolve(process.cwd(), '../contract/order-keys-v1.json'), expected);
     expect(contract).toEqual(expected);
   });
 });

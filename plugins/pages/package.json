@@ -8,7 +8,8 @@
   "exports": {
     "./manifest": "./penmoss-plugin.json",
     "./templates": "./src/templates.ts",
-    "./agent": "./src/agent.ts"
+    "./agent": "./src/agent.ts",
+    "./start": "./src/start.ts"
   },
   "scripts": {
     "build": "vite build && node scripts/build-runtime.mjs",
@@ -24,5 +25,8 @@
     "recharts": "3.11.3",
     "sucrase": "3.35.1",
     "vite": "8.3.5"
+  },
+  "dependencies": {
+    "@penmoss/core": "workspace:*"
   }
 }

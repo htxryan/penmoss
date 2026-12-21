@@ -1,8 +1,7 @@
 import { Icon } from '@penmoss/ui/icons';
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 
-import { anchoredStyle, useAnchoredPlace } from '../shell/anchored';
-import { usePopover } from '../shell/popover';
+import { anchoredStyle, useAnchoredPlace, usePopover } from '../shell';
 import { fittingFields } from './status-fit';
 
 export interface StatusField {

@@ -98,3 +98,16 @@ export function sharedTest({ include, exclude = [], env = true }) {
     },
   };
 }
+
+/**
+ * Vite plugin importing `queries/*.sql` as default string exports, matching Wrangler's Text rule.
+ *
+ * @returns {{ name: string, transform: (code: string, id: string) => { code: string, map: null } | null }}
+ */
+export function sqlAsTextPlugin() {
+  return {
+    name: 'sql-as-text',
+    transform: (code, id) =>
+      id.endsWith('.sql') ? { code: `export default ${JSON.stringify(code)};`, map: null } : null,
+  };
+}

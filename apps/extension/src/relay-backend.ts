@@ -6,7 +6,11 @@
  * git transport ops, writer secrets/records, clip pictures, and usage analytics to the owner's
  * relay with `Authorization: Bearer <token>`.
  */
-import { placeKey } from '@penmoss/git-notebook';
+import { analyticsOs, browserLabel, type BrowserAnalyticsOs } from '@penmoss/core/browser-label';
+import type { ClipPageAnswer, ClipPictureAnswer } from '@penmoss/core/clip';
+import type { GitAnswer, GitNotebookInfo } from '@penmoss/host-api';
+import { createRelayAppClient } from '@penmoss/host-api/relay-client';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 const RELAY_AUTH_STORAGE_KEY = 'penmoss.relayAuth';
 const BROWSER_ID_STORAGE_KEY = 'penmoss.extensionBrowserId';
@@ -33,34 +37,6 @@ export interface ExtensionIdentityApi {
   }): Promise<string | undefined>;
 }
 
-interface RelayBridgeNotebook {
-  readonly notebookId: string;
-  readonly name: string;
-  readonly remote: string;
-  readonly repository: string;
-  readonly branch: string;
-  readonly dir: string;
-  readonly hasToken: boolean;
-}
-
-export interface ExtensionGitNotebookInfo {
-  readonly localId: string;
-  readonly notebookId: string;
-  readonly name: string;
-  readonly create: boolean;
-  readonly remote: string;
-  readonly repository: string;
-  readonly host: string;
-  readonly branch: string;
-  readonly dir: string;
-  readonly pushDelayS: number;
-  readonly pullEveryMin: number;
-  readonly sign: boolean;
-  readonly author: null;
-  readonly hasToken: boolean;
-  readonly filterIgnored: boolean;
-}
-
 /** Normalises and validates a user-entered relay URL (https required except localhost/127.0.0.1). */
 export function normalizeRelayUrl(
   raw: string,
@@ -83,37 +59,12 @@ export function normalizeRelayUrl(
 
 /** Browser + OS label used for History commits and Settings → This Browser. */
 export function detectExtensionLabel(userAgent = navigator.userAgent): string {
-  const browser = /Edg\//.test(userAgent)
-    ? 'Edge'
-    : /Brave/.test(userAgent)
-      ? 'Brave'
-      : /Vivaldi\//.test(userAgent)
-        ? 'Vivaldi'
-        : /OPR\//.test(userAgent)
-          ? 'Opera'
-          : /Firefox\//.test(userAgent)
-            ? 'Firefox'
-            : /Chrome\//.test(userAgent)
-              ? 'Chrome'
-              : 'Browser';
-  const os = /Mac OS X|Macintosh/.test(userAgent)
-    ? 'macOS'
-    : /Windows/.test(userAgent)
-      ? 'Windows'
-      : /Linux/.test(userAgent)
-        ? 'Linux'
-        : null;
-  return os ? `${browser} on ${os}` : browser;
+  return browserLabel(userAgent);
 }
 
-/** OS identifier matching `@penmoss/core/analytics` `AnalyticsOs`. */
-export function detectAnalyticsOs(
-  userAgent = navigator.userAgent,
-): 'mac' | 'windows' | 'linux' | 'unknown' {
-  if (/Mac OS X|Macintosh/.test(userAgent)) return 'mac';
-  if (/Windows/.test(userAgent)) return 'windows';
-  if (/Linux/.test(userAgent)) return 'linux';
-  return 'unknown';
+/** OS identifier matching `@penmoss/analytics` `AnalyticsOs`. */
+export function detectAnalyticsOs(userAgent = navigator.userAgent): BrowserAnalyticsOs {
+  return analyticsOs(userAgent);
 }
 
 function randomHex(byteCount: number): string {
@@ -269,6 +220,13 @@ export async function signInToRelay(opts: {
   return { ok: true, auth };
 }
 
+function relayClient(auth: StoredRelayAuth, http: typeof fetch = fetch) {
+  return createRelayAppClient({
+    auth: { kind: 'bearer', token: auth.token, baseUrl: auth.relayUrl },
+    fetch: http,
+  });
+}
+
 /** Signs out of the relay: revokes the bearer token server-side and forgets it locally. */
 export async function signOutOfRelay(
   storage: ExtensionStorageArea,
@@ -277,156 +235,56 @@ export async function signOutOfRelay(
   const auth = await readRelayAuth(storage);
   await clearRelayAuth(storage);
   if (!auth) return;
-  await http(`${auth.relayUrl}/app/sign-out`, {
-    method: 'POST',
-    headers: {
-      authorization: `Bearer ${auth.token}`,
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify({ browser: auth.browserId }),
-  }).catch(() => undefined);
+  await bestEffort(relayClient(auth, http).signOut(auth.browserId));
 }
 
 /** Lists notebooks from the owner's relay via `GET /app/notebooks`. */
-export async function listRelayNotebooks(
+export function listRelayNotebooks(
   auth: StoredRelayAuth,
   http: typeof fetch = fetch,
 ): Promise<{
-  readonly notebooks: readonly ExtensionGitNotebookInfo[];
+  readonly notebooks: readonly GitNotebookInfo[];
   readonly signedOut: boolean;
 }> {
-  try {
-    const response = await http(`${auth.relayUrl}/app/notebooks`, {
-      method: 'GET',
-      headers: { authorization: `Bearer ${auth.token}` },
-    });
-    if (response.status === 401) return { notebooks: [], signedOut: true };
-    if (!response.ok) return { notebooks: [], signedOut: false };
-    const body = (await response.json().catch(() => null)) as {
-      readonly ok?: boolean;
-      readonly value?: readonly RelayBridgeNotebook[];
-    } | null;
-    if (!body?.ok || !Array.isArray(body.value)) return { notebooks: [], signedOut: false };
-    const list: readonly RelayBridgeNotebook[] = body.value;
-    const notebooks: ExtensionGitNotebookInfo[] = list.map((each) => {
-      const localId = placeKey({
-        repository: each.repository.replace(/^github\.com\//, ''),
-        branch: each.branch,
-        root: each.dir ? `${each.dir}/` : '',
-      });
-      return {
-        localId,
-        notebookId: each.notebookId,
-        name: each.name,
-        create: false,
-        remote: each.remote,
-        repository: each.repository,
-        host: 'github.com',
-        branch: each.branch,
-        dir: each.dir,
-        pushDelayS: 5,
-        pullEveryMin: 1,
-        sign: false,
-        author: null,
-        hasToken: each.hasToken,
-        filterIgnored: false,
-      };
-    });
-    return { notebooks, signedOut: false };
-  } catch {
-    return { notebooks: [], signedOut: false };
-  }
+  return relayClient(auth, http).listNotebooks();
 }
 
 /** Runs one wire-encoded git transport op against `POST /app/git/<localId>`. */
-export async function relayGitOp(
+export function relayGitOp(
   auth: StoredRelayAuth,
   localId: string,
   wireBytes: Uint8Array,
   http: typeof fetch = fetch,
 ): Promise<{ readonly status: number; readonly bytes: Uint8Array } | null> {
-  try {
-    const response = await http(`${auth.relayUrl}/app/git/${encodeURIComponent(localId)}`, {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${auth.token}`,
-        'content-type': 'application/octet-stream',
-      },
-      body: new Uint8Array(wireBytes),
-    });
-    return { status: response.status, bytes: new Uint8Array(await response.arrayBuffer()) };
-  } catch {
-    return null;
-  }
+  return relayClient(auth, http).gitWire(localId, wireBytes);
 }
 
 /** Proxies a writer call to `POST /app/writer`. */
-export async function relayWriterCall(
+export function relayWriterCall(
   auth: StoredRelayAuth,
   localId: string,
   call: Record<string, unknown>,
   http: typeof fetch = fetch,
-): Promise<{
-  readonly ok: boolean;
-  readonly value?: unknown;
-  readonly error?: { readonly code: string; readonly message: string };
-}> {
-  try {
-    const response = await http(`${auth.relayUrl}/app/writer`, {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${auth.token}`,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({ notebook: localId, browser: auth.browserId, call }),
-    });
-    return (await response.json()) as {
-      ok: boolean;
-      value?: unknown;
-      error?: { code: string; message: string };
-    };
-  } catch {
-    return {
-      ok: false,
-      error: { code: 'network', message: 'The relay can’t be reached. Check your connection.' },
-    };
-  }
+): Promise<GitAnswer<unknown>> {
+  return relayClient(auth, http).writerCall(localId, auth.browserId, call);
 }
 
-/** Proxies a clip picture fetch to `POST /app/clip/picture`. */
-export async function relayClipPicture(
+/** Proxies a clip page fetch to `POST /app/clip/page` (decoding `x-penmoss-clip-*` headers). */
+export function relayClipPage(
   auth: StoredRelayAuth,
   url: string,
   http: typeof fetch = fetch,
-): Promise<
-  | { readonly ok: true; readonly bytes: Uint8Array }
-  | { readonly ok: false; readonly reason: string; readonly status?: number }
-> {
-  try {
-    const response = await http(`${auth.relayUrl}/app/clip/picture`, {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${auth.token}`,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({ url }),
-    });
-    const contentType = response.headers.get('content-type') ?? '';
-    if (response.ok && contentType.startsWith('application/octet-stream')) {
-      return { ok: true, bytes: new Uint8Array(await response.arrayBuffer()) };
-    }
-    const body = (await response.json().catch(() => null)) as {
-      reason?: string;
-      status?: number;
-    } | null;
-    return {
-      ok: false,
-      reason: typeof body?.reason === 'string' ? body.reason : 'network',
-      ...(typeof body?.status === 'number' ? { status: body.status } : {}),
-    };
-  } catch {
-    return { ok: false, reason: 'network' };
-  }
+): Promise<ClipPageAnswer> {
+  return relayClient(auth, http).clipHost(false).page(url);
+}
+
+/** Proxies a clip picture fetch to `POST /app/clip/picture`. */
+export function relayClipPicture(
+  auth: StoredRelayAuth,
+  url: string,
+  http: typeof fetch = fetch,
+): Promise<ClipPictureAnswer> {
+  return relayClient(auth, http).clipHost(false).picture(url);
 }
 
 /** Proxies an analytics call to `POST /app/analytics`. */
@@ -435,26 +293,10 @@ export async function relayAnalyticsCall(
   call: Record<string, unknown>,
   http: typeof fetch = fetch,
 ): Promise<unknown> {
-  try {
-    const response = await http(`${auth.relayUrl}/app/analytics`, {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${auth.token}`,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
-        browser: auth.browserId,
-        os: detectAnalyticsOs(),
-        call,
-      }),
-    });
-    if (!response.ok) return null;
-    const body = (await response.json().catch(() => null)) as {
-      ok?: boolean;
-      value?: unknown;
-    } | null;
-    return body?.ok ? (body.value ?? null) : null;
-  } catch {
-    return null;
-  }
+  const answer = await relayClient(auth, http).analyticsCall(
+    auth.browserId,
+    detectAnalyticsOs(),
+    call,
+  );
+  return answer.ok ? answer.value : null;
 }

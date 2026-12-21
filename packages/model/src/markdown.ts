@@ -26,7 +26,7 @@ import type * as Y from '@y/y';
 import { pmnodeToDelta, ynodeToPmnode } from '@y/prosemirror';
 import type { Node as PMNode } from 'prosemirror-model';
 import { UnsupportedContentError, unknownNodeTypes } from './unsupported';
-import type { DeltaJson } from './delta';
+import { bodyDeltaJson, deltaText, type DeltaJson } from './delta';
 
 /** Thrown where a body this build cannot read would be written from (A158, A1493). */
 export { UnsupportedContentError };
@@ -345,7 +345,7 @@ export function noteBodyForDisplay(doc: Y.Doc): PMNode {
   const body = noteBody(doc);
   if (body) return body;
   const lines: string[] = [];
-  textLines(doc.get(NOTE_ROOT).toDeltaDeep().toJSON() as DeltaJson, lines);
+  textLines(bodyDeltaJson(doc), lines);
   const paragraphs = lines
     .flatMap((line) => line.split('\n'))
     .filter((line) => line.trim())
@@ -362,21 +362,12 @@ export function unsupportedTypes(doc: Y.Doc): string[] {
 function textLines(node: DeltaJson, out: string[]): void {
   const ops = node.children ?? [];
   if (ops.some((op) => typeof op.insert === 'string')) {
-    out.push(textOf(node));
+    out.push(deltaText(node));
     return;
   }
   for (const op of ops) {
     if (Array.isArray(op.insert)) for (const child of op.insert) textLines(child, out);
   }
-}
-
-function textOf(node: DeltaJson): string {
-  let text = '';
-  for (const op of node.children ?? []) {
-    if (typeof op.insert === 'string') text += op.insert;
-    else if (Array.isArray(op.insert)) for (const child of op.insert) text += textOf(child);
-  }
-  return text;
 }
 
 function emptyDoc(): PMNode {

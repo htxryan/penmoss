@@ -58,7 +58,7 @@ if [ -z "$changed" ]; then
   exit 0
 fi
 
-if echo "$changed" | grep -qE '^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|tsconfig\.base\.json|eslint\.config\.js|stylelint\.config\.js|\.prettierrc[^/]*|\.prettierignore|Taskfile\.yml|scripts/vitest-shared\.mjs|types/workers-runtime\.d\.ts)$'; then
+if echo "$changed" | grep -qE '^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|tsconfig\.base\.json|eslint\.config\.js|stylelint\.config\.js|\.prettierrc[^/]*|\.prettierignore|Taskfile\.yml|scripts/vitest-shared\.mjs|types/workers-runtime\.d\.ts)$|^packages/lint/'; then
   plan 'full'
   echo '[check:changed] shared config changed: running the whole `task check`'
   exec task check
@@ -69,13 +69,18 @@ fi
 # finds tracked changes by itself; untracked files count only through this list.
 packages="$(echo "$changed" | while IFS= read -r f; do
   d="$(dirname "$f")"
+  found=''
   while [ "$d" != '.' ] && [ "$d" != '/' ]; do
     if [ -f "$d/package.json" ]; then
       echo "$d"
+      found=1
       break
     fi
     d="$(dirname "$d")"
   done
+  if [ -z "$found" ] && echo "$f" | grep -qE '^plugins/[^/]+/penmoss-plugin\.json$'; then
+    echo 'packages/plugins'
+  fi
 done | sort -u)"
 
 count="$(echo "$changed" | wc -l | tr -d ' ')"
@@ -114,8 +119,13 @@ fi
 if [ -n "$existing" ]; then
   echo "$existing" | tr '\n' '\0' | xargs -0 pnpm exec prettier --check --ignore-unknown
 fi
+if echo "$existing" | grep -qE '^(apps/web/src/|packages/core/src/(settings|ui-data)/|apps/android/app/src/main/java/)'; then
+  node scripts/android-words.mjs
+fi
 if echo "$existing" | grep -qE '\.kts?$'; then
-  task lint:kotlin
+  task lint:kotlin lint:conventions
+elif echo "$existing" | grep -qE '^apps/android/contract/analytics(-catalogue)?-v1\.json$'; then
+  task lint:conventions
 fi
 
 # Typecheck and tests: the changed packages and their dependents. pnpm compares against the ref

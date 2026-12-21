@@ -1,5 +1,6 @@
 package app.penmoss.ai
 
+import app.penmoss.engine.Contracts
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
@@ -9,7 +10,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.io.File
 
 /**
  * Generate All's sentence on the phone is core's (PEN-161 T6, A1677): every case in
@@ -18,8 +18,7 @@ import java.io.File
  */
 class AiDescriptionsContractTest {
     private val contract: JsonObject = run {
-        val file = System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("ai-descriptions-v1.json") }
-            ?: File("../contract/ai-descriptions-v1.json")
+        val file = Contracts.file("ai-descriptions-v1.json")
         Json.parseToJsonElement(file.readText()).jsonObject
     }
 

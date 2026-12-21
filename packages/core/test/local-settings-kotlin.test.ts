@@ -10,11 +10,11 @@
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { generated, kotlinFile, kotlinLiteral } from '../src/node/kotlin-source';
-import { LOCAL_SETTING_KEYS, LOCAL_SETTING_PREFIXES } from '../src/settings';
+import { LOCAL_SETTING_KEYS, LOCAL_SETTING_PREFIXES } from '../src/settings/settings';
 
 const KOTLIN = resolve(
   import.meta.dirname,
-  '../../../apps/android/engine-bridge/src/main/kotlin/app/penmoss/engine/settings/LocalSettingsCore.kt',
+  '../../../apps/android/shared-rules/src/main/kotlin/app/penmoss/engine/settings/LocalSettingsCore.kt',
 );
 const INDENT = '    ';
 

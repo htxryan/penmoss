@@ -7,10 +7,16 @@
  * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/core exec vitest run test/repo-names-contract`,
  * then `pnpm exec prettier --write apps/android/contract/repo-names-v1.json`.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { writeContract } from '@penmoss/test-kit/contracts';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { defaultRepoName, folderNameProblem, nameFromRepo, repoNameOf } from '../src/repo-names';
+import {
+  defaultRepoName,
+  folderNameProblem,
+  nameFromRepo,
+  repoNameOf,
+} from '../src/github/repo-names';
 
 const FILE = fileURLToPath(
   new URL('../../../apps/android/contract/repo-names-v1.json', import.meta.url),
@@ -61,7 +67,7 @@ function contract() {
 
 const text = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
 
-if (process.env['PENMOSS_WRITE_CONTRACTS'] === '1') writeFileSync(FILE, text(contract()));
+writeContract(FILE, text(contract()));
 
 describe('repo-names-v1.json', () => {
   it('holds what each rule gives for each case', () => {

@@ -1,26 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { COMMANDS } from '../../src/commands/definitions';
-import { codeBlockOfCommand, featureOfCommand } from '../../src/plugins/feature-commands';
+import { featureOfCommand, featureOfSettingsSection } from '@penmoss/core/plugin-features';
 
-// PEN-389: the commands each built-in plugin's feature brings.
-describe('featureOfCommand', () => {
+// PEN-389 / PEN-410: each built-in plugin feature owns its commands and settings sections.
+describe('featureOfCommand and featureOfSettingsSection', () => {
   it('gives each feature its commands, and the rest none', () => {
-    const of = (id: string) => featureOfCommand(COMMANDS.find((each) => each.id === id)!);
-    expect(of('app.symbols')).toBe('lineSymbols');
-    expect(of('editor.symbol1')).toBe('lineSymbols');
-    expect(of('editor.symbolPicker')).toBe('lineSymbols');
-    expect(of('editor.insert.symbol')).toBe('lineSymbols');
-    expect(of('note.footnotesPanel')).toBe('footnotesTab');
-    expect(of('app.homepage')).toBe('homepage');
-    expect(of('note.setHomepage')).toBe('homepage');
-    expect(of('workspace.open')).toBe('workspaces');
-    expect(of('workspace.save')).toBe('workspaces');
-    expect(of('note.new')).toBeNull();
-    expect(of('note.backlinksPanel')).toBeNull();
+    expect(featureOfCommand('app.symbols')).toBe('lineSymbols');
+    expect(featureOfCommand('editor.symbol1')).toBe('lineSymbols');
+    expect(featureOfCommand('editor.symbolPicker')).toBe('lineSymbols');
+    expect(featureOfCommand('editor.insert.symbol')).toBe('lineSymbols');
+    expect(featureOfCommand('note.footnotesPanel')).toBe('footnotesTab');
+    expect(featureOfCommand('app.homepage')).toBe('homepage');
+    expect(featureOfCommand('note.setHomepage')).toBe('homepage');
+    expect(featureOfCommand('workspace.open')).toBe('workspaces');
+    expect(featureOfCommand('workspace.save')).toBe('workspaces');
+    expect(featureOfCommand('note.new')).toBeNull();
+    expect(featureOfCommand('note.backlinksPanel')).toBeNull();
   });
 
-  it('names the code block an insert command adds, while a plugin draws it', () => {
-    expect(codeBlockOfCommand('editor.insert.mermaid')).toBe('mermaid');
-    expect(codeBlockOfCommand('editor.insert.table')).toBeNull();
+  it('gives each feature its settings sections, and the rest none', () => {
+    expect(featureOfSettingsSection('symbols')).toBe('lineSymbols');
+    expect(featureOfSettingsSection('appearance')).toBeNull();
   });
 });

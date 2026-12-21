@@ -2,7 +2,7 @@
  * The git engine page's two roles (T50 G7, A872, A876), each in a WebView of its own that only
  * the app talks to:
  *
- * - `engine`: one notebook's engine and notes server (`host.ts`, `server.ts`);
+ * - `engine`: one notebook's engine and RPC dispatcher (`host.ts`, `rpc/dispatch.ts`);
  * - `guard`: the app's commit check (A876), as the Mac's main process runs `purge-check`: what a
  *   commit deletes for good, which logs it shrinks, what is deleted for good at head, and the
  *   titles the owner check names. It reads the head through the app's JGit, never through the
@@ -103,7 +103,7 @@ export function serveEngine(port: FramePort, storage: PageStorage): Channel {
       if (host) {
         if (opened !== notebookId)
           throw new ChannelError('invalid_request', 'This page holds another notebook');
-        return { epoch: host.serverForTests?.epoch ?? null };
+        return { epoch: host.rpcForTests?.epoch ?? null };
       }
       const root = text(input['root'] ?? '', 'root');
       const transport = new BridgeTransport(channel, root);

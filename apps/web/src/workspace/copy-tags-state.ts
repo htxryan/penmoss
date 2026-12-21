@@ -1,5 +1,5 @@
 import { COPY_TAGS_SETTING, copiesTags } from '@penmoss/core/copy-to-notebook';
-import { useAppSettings } from '../sources/hooks';
+import { useAppSettings } from '../sources';
 
 /**
  * Copy Tags by Default (A1353): whether Copy to Notebook's Copy Tags checkbox starts ticked,

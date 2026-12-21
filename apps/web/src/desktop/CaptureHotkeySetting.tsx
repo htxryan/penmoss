@@ -1,9 +1,8 @@
 import { formatCombo } from '@penmoss/editor/keys';
 import { useEffect, useId, useState } from 'react';
-import { Kbd } from '../commands/Kbd';
-import { useKeyRecorder } from '../commands/recorder';
-import { SettingRow } from '../pages/settings-rows';
-import { desktop, type CaptureHotkey } from './bridge';
+import { Kbd, useKeyRecorder } from '../commands';
+import { SettingRow } from '../settings/kit';
+import { desktop, type CaptureHotkey } from '@penmoss/host-api';
 import { acceleratorToCombo, comboToAccelerator } from './hotkey-keys';
 
 /**
@@ -23,13 +22,13 @@ export function CaptureHotkeySetting() {
   );
 
   useEffect(() => {
-    void bridge?.capture.hotkey().then((hotkey) => {
+    void bridge?.capture?.hotkey().then((hotkey) => {
       if (hotkey) setCurrent(hotkey);
     });
   }, [bridge]);
 
   const save = async (accelerator: string) => {
-    if (!bridge || !current) return;
+    if (!bridge?.capture || !current) return;
     const result = await bridge.capture.setHotkey(accelerator);
     const shown = (hotkey: CaptureHotkey) => formatCombo(acceleratorToCombo(hotkey.accelerator));
     // Refused outright (a shortcut too long to be one): the old one stays, and the row says so.

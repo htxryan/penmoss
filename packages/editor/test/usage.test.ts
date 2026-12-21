@@ -4,7 +4,7 @@
  * at the note's blocks. Every event passes core's check with refs added. Runs in the web and
  * Android editor builds.
  */
-import { replayShape, type Props } from '@penmoss/core/analytics';
+import { replayShape, type Props } from '@penmoss/analytics';
 import { createYjs14Replica } from '@penmoss/model/yjs14';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import fc from 'fast-check';

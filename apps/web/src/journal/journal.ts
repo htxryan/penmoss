@@ -5,9 +5,9 @@
  */
 import { isoWeek, todayIn, type PeriodKind, type PlainDate } from '@penmoss/core/periodic';
 import { templateOf, timeZoneOf } from '@penmoss/core/settings';
-import type { Notes } from '../notes/service';
+import type { Notes } from '../notes';
 import { REVEAL, navigate, notePath, openPath, showPath } from '../router';
-import type { Workspace } from '../workspace/service';
+import type { Workspace } from '../workspace';
 
 export function today(settings: Record<string, unknown>, now: Date = new Date()): PlainDate {
   return todayIn(timeZoneOf(settings), now);

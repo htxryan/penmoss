@@ -1,16 +1,17 @@
 package app.penmoss.ui.note
 
-import androidx.compose.foundation.background
+import android.content.res.Configuration
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -21,7 +22,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -29,31 +29,33 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.penmoss.ai.AiKeys
 import app.penmoss.analytics.trackedClick
 import app.penmoss.editor.EditorUiState
 import app.penmoss.editor.FormatState
 import app.penmoss.engine.bridge.InfoFootnote
+import app.penmoss.engine.settings.PluginFeatures
 import app.penmoss.ui.common.Items
+import app.penmoss.ui.common.LocalNoteKeys
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.graph.GRAPH_BATCH_MS
 import app.penmoss.ui.graph.GraphInput
 import app.penmoss.ui.graph.atMostEvery
 import app.penmoss.ui.history.HistoryRoute
 import app.penmoss.ui.home.CenteredMessage
+import app.penmoss.ui.plugins.rememberFeatureOn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonPrimitive
 
 // The note's panel and Info tab, and the note's body under the bars.
 /** The note panel over the note (T51, A936): its Metadata (the Info sheet), Comments, Version History and Local Graph. */
 @Composable
-internal fun NotePanelHost(note: NoteScreenState, tab: PanelTab, openComments: Int, onOpenNote: (String) -> Unit, onLocalGraph: () -> Unit) {
+internal fun NotePanelHost(note: NoteScreenModel, tab: PanelTab, openComments: Int) {
     val graph = note.graph
     val noteId = note.noteId
-    // Footnotes while its plugin is on in this notebook (PEN-389); a remembered Footnotes tab
-    // shows Metadata meanwhile.
-    val footnotesOn = app.penmoss.ui.plugins.rememberFeatureOn(graph, app.penmoss.engine.settings.PluginFeatures.FOOTNOTES_TAB)
+    val footnotesOn = rememberFeatureOn(graph, PluginFeatures.FOOTNOTES_TAB)
     NotePanel(
         tab = if (tab == PanelTab.FOOTNOTES && !footnotesOn) PanelTab.METADATA else tab,
         onTab = note::openPanel,
@@ -62,12 +64,11 @@ internal fun NotePanelHost(note: NoteScreenState, tab: PanelTab, openComments: I
         hidden = if (footnotesOn) emptySet() else setOf(PanelTab.FOOTNOTES),
     ) { shown ->
         when (shown) {
-            PanelTab.METADATA -> NoteInfoTab(note, onOpenNote)
-            PanelTab.BACKLINKS -> NoteBacklinksTab(note, onOpenNote)
+            PanelTab.METADATA -> NoteInfoTab(note)
+            PanelTab.BACKLINKS -> NoteBacklinksTab(note)
             PanelTab.FOOTNOTES -> NoteFootnotesTab(note)
             PanelTab.COMMENTS -> {
                 val comments = note.comments
-                // Leaving the tab ends a draft and the highlight, as closing the sheet did.
                 DisposableEffect(comments) {
                     onDispose {
                         comments.cancelDraft()
@@ -76,8 +77,6 @@ internal fun NotePanelHost(note: NoteScreenState, tab: PanelTab, openComments: I
                 }
                 NoteCommentsSheet(graph, noteId, comments, editable = note.editable, onDismiss = note::closePanel, embedded = true)
             }
-            // Back leaves the panel, not the note; history actions flush the editor first, then
-            // the exchange reaches the same page (T40 P3b, NT18–NT20).
             PanelTab.HISTORY -> HistoryRoute(
                 graph,
                 noteId,
@@ -95,12 +94,11 @@ internal fun NotePanelHost(note: NoteScreenState, tab: PanelTab, openComments: I
                     neighbours = remember(model, noteId) { model?.let { neighbours(it, noteId) } },
                     onOpen = { id ->
                         note.closePanel()
-                        onOpenNote(id)
+                        note.nav.onOpenNote(id)
                     },
-                    // The whole local graph, on its own screen (the note's page closes for it, A418).
                     onOpenGraph = {
                         note.closePanel()
-                        onLocalGraph()
+                        note.nav.onLocalGraph()
                     },
                 )
             }
@@ -110,30 +108,27 @@ internal fun NotePanelHost(note: NoteScreenState, tab: PanelTab, openComments: I
 
 /** The panel's Links tab (PEN-311 item 14, PEN-373; LK5, LK6): its backlinks, then its Outgoing Links. */
 @Composable
-internal fun NoteBacklinksTab(note: NoteScreenState, onOpenNote: (String) -> Unit) {
+internal fun NoteBacklinksTab(note: NoteScreenModel) {
     val backlinksUi by note.backlinks.ui.collectAsStateWithLifecycle()
     val directory by remember { note.graph.store.periodic.observeDirectory() }.collectAsStateWithLifecycle(emptyList())
     val titles = remember(directory) { directory.associate { it.id to it.title.ifBlank { Items.UNTITLED } } }
-    // Read again each time the tab shows, with the title as the phone has it (LK6).
     LaunchedEffect(Unit) { note.backlinks.load(note.editor.title) }
-    // The page sends Outgoing Links once the note shows, and again as it changes (PEN-373).
     val outgoing by note.composer.outgoing.collectAsStateWithLifecycle()
     LaunchedEffect(note.ready) { if (note.ready) note.composer.askOutgoing() }
-    androidx.compose.foundation.lazy.LazyColumn(
+    LazyColumn(
         Modifier.fillMaxWidth().navigationBarsPadding().testTag("backlinksList"),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         backlinksItems(note.noteId, backlinksUi, { titles[it] }, { id ->
             note.closePanel()
-            onOpenNote(id)
+            note.nav.onOpenNote(id)
         }, System.currentTimeMillis())
-        // Outgoing Links (PEN-373): what this note links to, and the notes it names unlinked.
         outgoingItems(
             outgoing,
             editable = note.editable,
             onOpen = { id ->
                 note.closePanel()
-                onOpenNote(id)
+                note.nav.onOpenNote(id)
             },
             onCreate = { title ->
                 note.closePanel()
@@ -146,11 +141,10 @@ internal fun NoteBacklinksTab(note: NoteScreenState, onOpenNote: (String) -> Uni
 
 /**
  * The panel's Footnotes tab (PEN-362), as the Mac's: the note's footnotes in number order with
- * their text, then definitions nothing references; a tap closes the panel and puts the caret on
- * the footnote's definition (or its reference, with none). The page reads the list from its editor.
+ * their text, then definitions nothing references.
  */
 @Composable
-internal fun NoteFootnotesTab(note: NoteScreenState) {
+internal fun NoteFootnotesTab(note: NoteScreenModel) {
     val footnotes = note.info?.footnotes.orEmpty()
     if (footnotes.isEmpty()) {
         Text(
@@ -161,7 +155,7 @@ internal fun NoteFootnotesTab(note: NoteScreenState) {
         )
         return
     }
-    androidx.compose.foundation.lazy.LazyColumn(
+    LazyColumn(
         Modifier.fillMaxWidth().navigationBarsPadding().testTag("footnotesList"),
     ) {
         footnotes.forEachIndexed { index, footnote ->
@@ -224,92 +218,30 @@ private fun FootnoteRow(footnote: InfoFootnote, tag: String, onOpen: () -> Unit)
     }
 }
 
-/** The panel's Metadata tab (LK5, LK6, A502, A656): the note's details, its tags and the notes linking here. */
+/** The panel's Metadata tab (LK5, LK6, A502, A656): pure UI wired to [NoteScreenModel] (PEN-412). */
 @Composable
-internal fun NoteInfoTab(note: NoteScreenState, onOpenNote: (String) -> Unit) {
+internal fun NoteInfoTab(note: NoteScreenModel) {
     val graph = note.graph
     val noteId = note.noteId
     val directory by remember { graph.store.periodic.observeDirectory() }.collectAsStateWithLifecycle(emptyList())
     val titles = remember(directory) { directory.associate { it.id to it.title.ifBlank { Items.UNTITLED } } }
-    // Its tags as Room has them, frontmatter and inline (A656): the inline ones listed apart (A502).
     val allTags by remember(noteId) { graph.store.index.observeTagsOf(noteId) }.collectAsStateWithLifecycle(emptyList())
     val tags = note.tags
     val info = note.info
-    // Each property name's type and options (PEN-267), as the last tree brought them.
-    val schema by remember { graph.store.settings.observePropertySchema() }.collectAsStateWithLifecycle(emptyMap())
-    val propertyScope = rememberCoroutineScope()
-    // A schema change on the engine page, shown at once (the next tree brings the same).
-    val setSchema: suspend (String, String?, List<app.penmoss.engine.api.PropertyOption>?, Map<String, String>) -> Unit =
-        { name, type, options, renames ->
-            val set = graph.api.setPropertySchema(name, type, options, renames)
-            graph.store.settings.setPropertySchemaLocally(
-                name,
-                set.type?.let { app.penmoss.engine.api.PropertySchemaEntry(it, set.options) },
-            )
-        }
-    // Values set in a Select or Multi-select that aren't options yet become ones (B6); a name the
-    // schema doesn't give that type yet is given it first, with the values its notes hold.
-    val choose = { name: String, type: String, values: List<String> ->
-        propertyScope.launch {
-            runCatching {
-                if (schema[name]?.type != type) setSchema(name, type, null, emptyMap())
-                if (values.isNotEmpty()) {
-                    graph.api.addPropertyOptions(name, values)
-                    graph.api.propertySchema().firstOrNull { it.name == name }?.let { now ->
-                        graph.store.settings.setPropertySchemaLocally(
-                            name,
-                            app.penmoss.engine.api.PropertySchemaEntry(now.type, now.options.map { app.penmoss.engine.api.PropertyOption(it.value, it.colour) }),
-                        )
-                    }
-                }
-            }
-        }
-    }
-    // AI Descriptions (PEN-161): where the note's setting comes from, read again as it changes.
-    var aiEffective by remember(noteId) { mutableStateOf<app.penmoss.engine.api.AiNoteStatus?>(null) }
-    var describing by remember(noteId) { mutableStateOf(false) }
-    var describeSaid by remember(noteId) { mutableStateOf<String?>(null) }
-    val describeScope = rememberCoroutineScope()
-    // Closed until opened, and remembered on this phone (PEN-311 item 15).
-    val context = androidx.compose.ui.platform.LocalContext.current
-    var aiOpen by remember { mutableStateOf(PanelMemory.aiOpen(context)) }
+
     LaunchedEffect(noteId, info?.ai, info?.description) {
-        aiEffective = runCatching { graph.api.aiNote(noteId) }.getOrNull()
+        note.refreshAiStatus()
     }
-    val noteRow by remember(noteId) { graph.database.notes().observe(noteId) }.collectAsStateWithLifecycle(null)
-    // Info's Key row only while the Note Keys plugin is on (PEN-389).
-    val keysOn = app.penmoss.ui.common.LocalNoteKeys.current
-    val noteKey = noteRow?.noteKey?.takeIf { keysOn }
-    val conflictingKeys by remember { graph.database.notes().observeConflictingKeys() }.collectAsStateWithLifecycle(emptyList())
-    var editingKey by remember(noteId) { mutableStateOf(false) }
-    var keyBusy by remember(noteId) { mutableStateOf(false) }
-    val keyScope = rememberCoroutineScope()
-    if (editingKey) {
-        app.penmoss.ui.folders.EditNoteKeyDialog(
-            currentKey = noteKey,
-            busy = keyBusy,
-            onSave = { next ->
-                keyBusy = true
-                keyScope.launch {
-                    runCatching {
-                        val reply = graph.api.setNoteKey(noteId, key = next)
-                        graph.database.notes().updateNoteKey(noteId, reply.key)
-                        graph.sync.syncNow()
-                    }
-                    keyBusy = false
-                    editingKey = false
-                }
-            },
-            onDismiss = { editingKey = false },
-        )
-    }
+    val keysOn = LocalNoteKeys.current
+    val noteKey = note.placed?.noteKey?.takeIf { keysOn }
+
     InfoSheet(
         noteId = noteId,
         rows = infoRows(note.crumbs.map { it.name }, info, note.placed?.updatedAt, saved = note.noteSync, counts = note.counts),
         kind = infoKind(info),
         noteKey = noteKey,
-        keyConflict = noteKey != null && noteKey in conflictingKeys,
-        onEditKey = if (keysOn && note.ready && !note.editor.readOnly) ({ editingKey = true }) else null,
+        keyConflict = noteKey != null && noteKey in note.conflictingKeys,
+        onEditKey = if (keysOn && note.editable) ({ note.editingKey = true }) else null,
         tags = tags,
         inline = remember(allTags, tags) { inlineTags(allTags, tags) },
         canTag = note.ready,
@@ -322,66 +254,34 @@ internal fun NoteInfoTab(note: NoteScreenState, onOpenNote: (String) -> Unit) {
                 by = known.descriptionBy,
                 ai = known.ai,
                 asks = known.descriptionAsks,
-                ready = key.saved && !key.refused && graph.device.aiDescriptions.provider == app.penmoss.ai.AiKeys.ANTHROPIC,
-                global = (settings.settings.values[app.penmoss.ai.AiKeys.GLOBAL] as? kotlinx.serialization.json.JsonPrimitive)?.content == "true",
-                editable = note.ready && !note.editor.readOnly,
-                onText = { note.controller.setDescription(it) },
-                onAi = { note.controller.setAiDescription(it) },
-                onAnswer = { keep -> note.controller.answerDescription(keep) },
-                effective = aiEffective,
-                describing = describing,
-                said = describeSaid,
-                onDescribeNow = {
-                    describeScope.launch {
-                        describing = true
-                        describeSaid = null
-                        val answer = runCatching { graph.api.describeNow(noteId) }.getOrNull()
-                        describing = false
-                        describeSaid = when {
-                            answer == null -> "Couldn’t reach the notebook. Try again."
-                            answer.ok -> "Described just now"
-                            else -> answer.message ?: "The description failed."
-                        }
-                    }
-                },
-                aiOpen = aiOpen,
-                onAiOpen = { open ->
-                    aiOpen = open
-                    PanelMemory.rememberAiOpen(context, open)
-                },
+                ready = key.saved && !key.refused && graph.device.aiDescriptions.provider == AiKeys.ANTHROPIC,
+                global = (settings.settings.values[AiKeys.GLOBAL] as? JsonPrimitive)?.content == "true",
+                editable = note.editable,
+                onText = note.controller::setDescription,
+                onAi = note.controller::setAiDescription,
+                onAnswer = note.controller::answerDescription,
+                effective = note.aiEffective,
+                describing = note.describing,
+                said = note.describeSaid,
+                onDescribeNow = note::describeNow,
+                aiOpen = note.aiOpen,
+                onAiOpen = note::toggleAiOpen,
             )
         },
         properties = info?.let { known ->
             PropertiesUi(
                 properties = known.properties,
-                editable = note.ready && !note.editor.readOnly,
-                known = { graph.api.propertyNames() },
-                onSet = { name, type, input, items ->
-                    note.controller.setProperty(name, type, input, items)
-                    if (isChoice(type)) choose(name, type, if (type == "multiselect") items else listOfNotNull(input.trim().ifEmpty { null }))
-                },
-                onRename = { from, to -> note.controller.renameProperty(from, to) },
-                onRetype = { name, type ->
-                    note.controller.retypeProperty(name, type)
-                    val held = known.properties?.firstOrNull { it.name == name }?.let(::chosenOf).orEmpty()
-                    when {
-                        isChoice(type) -> choose(name, type, held)
-                        // Leaving a choice: the name leaves the schema, so each value says its type.
-                        isChoice(schema[name]?.type) -> propertyScope.launch { runCatching { setSchema(name, null, null, emptyMap()) } }
-                    }
-                },
-                onRemove = { name -> note.controller.removeProperty(name) },
-                schema = schema,
+                editable = note.editable,
+                known = note::knownPropertyNames,
+                onSet = note::setProperty,
+                onRename = note.controller::renameProperty,
+                onRetype = note::retypeProperty,
+                onRemove = note.controller::removeProperty,
+                schema = note.propertySchema,
                 notebook = graph.name,
-                uses = { name ->
-                    graph.api.propertySchema().firstOrNull { it.name == name }?.options.orEmpty().associate { it.value to it.notes }
-                },
-                onCreateOption = { name, value -> choose(name, schema[name]?.type ?: "select", listOf(value)) },
-                onEditOptions = { name, edit ->
-                    propertyScope.launch {
-                        runCatching { setSchema(name, schema[name]?.type, edit.options, edit.renames) }
-                    }
-                },
+                uses = note::propertyOptionUses,
+                onCreateOption = note::createPropertyOption,
+                onEditOptions = note::editPropertyOptions,
             )
         },
         backlinks = null,
@@ -389,7 +289,7 @@ internal fun NoteInfoTab(note: NoteScreenState, onOpenNote: (String) -> Unit) {
         onTags = { note.tagging = true },
         onOpen = { id ->
             note.closePanel()
-            onOpenNote(id)
+            note.nav.onOpenNote(id)
         },
         onDismiss = note::closePanel,
         embedded = true,
@@ -399,15 +299,6 @@ internal fun NoteInfoTab(note: NoteScreenState, onOpenNote: (String) -> Unit) {
 /**
  * The note's slot: the [editor] and, over it, the progress bar and the state's message, or
  * the message alone with Try again when the note can't be shown (T39).
- *
- * The editor stays composed in every phase while its page is alive (T39 review): a note that
- * couldn't be fetched hides the one WebView ([editor] gets `visible = false`) instead of
- * dropping it, so Try again, or a sync bringing the note, opens it on that same page. Built
- * anew, a second WebView took the open while the first, detached page still ran, and the
- * first one leaked. Only a page whose renderer is gone ([editorAlive] false) leaves for good.
- *
- * The editor is not made while the theme editor's preview is alive ([previewOpen], A418): a
- * phone holds one editor WebView at a time. Once made it stays.
  */
 @Composable
 internal fun NoteBody(
@@ -430,7 +321,6 @@ internal fun NoteBody(
             )
         }
         if (unavailable) {
-            // Opaque and touch-blocking (Surface), so nothing of the hidden page shows or takes a tap.
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 CenteredMessage(state.message, action = if (state.canRetry) "Try Again" to onRetry else null)
             }
@@ -459,6 +349,6 @@ internal fun showsFormatBar(editable: Boolean, source: Boolean, format: FormatSt
     editable && !source && !format.inTitle
 
 /** A hardware keyboard is connected and in use (T40 P6 review R3). */
-internal fun hasHardwareKeyboard(configuration: android.content.res.Configuration): Boolean =
-    configuration.keyboard == android.content.res.Configuration.KEYBOARD_QWERTY &&
-        configuration.hardKeyboardHidden == android.content.res.Configuration.HARDKEYBOARDHIDDEN_NO
+internal fun hasHardwareKeyboard(configuration: Configuration): Boolean =
+    configuration.keyboard == Configuration.KEYBOARD_QWERTY &&
+        configuration.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO

@@ -1,5 +1,7 @@
 package app.penmoss.capture
 
+import app.penmoss.analytics.Analytics
+import app.penmoss.analytics.AnalyticsFormat
 import app.penmoss.data.Attachments
 import app.penmoss.data.CaptureDao
 import app.penmoss.data.CaptureEntity
@@ -9,7 +11,12 @@ import app.penmoss.data.PictureRefused
 import app.penmoss.engine.api.ApiException
 import app.penmoss.engine.api.CaptureClip
 import app.penmoss.engine.api.CaptureRequest
-import app.penmoss.engine.api.PenmossApi
+import app.penmoss.engine.api.NotebookApi
+import java.io.IOException
+import java.io.InterruptedIOException
+import java.time.ZoneId
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,11 +24,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.io.IOException
-import java.io.InterruptedIOException
-import java.time.ZoneId
-import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Quick captures on the phone (T34, A335–A338, A343–A349). Saving one only
@@ -38,7 +40,7 @@ class Captures(
     private val dao: CaptureDao,
     private val store: NoteStore,
     private val pictures: Attachments,
-    private val api: PenmossApi,
+    private val api: NotebookApi,
     /** A capture was saved, or the person asked for one to be tried again: sync soon. */
     private val onSaved: () -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
@@ -235,7 +237,7 @@ class Captures(
      */
     suspend fun linkOnly(id: String) {
         val capture = dao.get(id) ?: return
-        app.penmoss.analytics.Analytics.record(
+        Analytics.record(
             "app",
             "clip",
             mapOf("result" to "link-only", "text" to capture.clipText, "screenshot" to capture.clipShot),
@@ -281,9 +283,9 @@ class Captures(
             } catch (error: ApiException) {
                 if (error.unauthorized) throw error
                 if (passes(error)) {
-                    dao.attempted(capture.id, now() + backoff(capture.attempts), error.status)
+                    dao.attempted(capture.id, now() + backoff(capture.attempts), null)
                 } else {
-                    dao.refuse(capture.id, error.message ?: "Refused (${error.status})")
+                    dao.refuse(capture.id, error.message ?: "Refused (${error.code})")
                 }
             } catch (error: InterruptedIOException) {
                 // A request that timed out (a slow link, a proxy that stalls on large bodies) is
@@ -321,13 +323,13 @@ class Captures(
             dao.clipped(capture.id, body, names.joinToString(" "), clipped.note.title, clipped.note.source)
             // Its pictures upload with the next pass, then it goes.
             onSaved()
-            app.penmoss.analytics.Analytics.record(
+            Analytics.record(
                 "app",
                 "clip",
                 asked + mapOf(
                     "result" to "saved",
-                    "pictures" to app.penmoss.analytics.AnalyticsFormat.countBucket(clipped.pictures.toLong()),
-                    "took" to app.penmoss.analytics.AnalyticsFormat.durationBucket(now() - started),
+                    "pictures" to AnalyticsFormat.countBucket(clipped.pictures.toLong()),
+                    "took" to AnalyticsFormat.durationBucket(now() - started),
                 ),
             )
             return Clipping.READY
@@ -337,13 +339,13 @@ class Captures(
                 dao.attempted(capture.id, now() + backoff(capture.attempts), error.status)
                 return Clipping.WAIT
             }
-            app.penmoss.analytics.Analytics.record(
+            Analytics.record(
                 "app",
                 "clip",
                 asked + mapOf(
                     "result" to "failed",
                     "reason" to error.reason,
-                    "took" to app.penmoss.analytics.AnalyticsFormat.durationBucket(now() - started),
+                    "took" to AnalyticsFormat.durationBucket(now() - started),
                 ),
             )
             dao.refuse(capture.id, error.message ?: WebClip.problem(error.reason, error.status))
@@ -351,14 +353,14 @@ class Captures(
         } catch (error: ApiException) {
             // The engine page couldn't read or compose it: tried again with the next pass.
             if (error.unauthorized) throw error
-            dao.attempted(capture.id, now() + backoff(capture.attempts), error.status)
+            dao.attempted(capture.id, now() + backoff(capture.attempts), null)
             return Clipping.WAIT
         }
     }
 
     /** Whether a refusal may pass: anything but a refusal of the capture itself (A345). */
     private fun passes(error: ApiException): Boolean =
-        error.status !in 400..499 || error.status in RETRIED || (error.status == 409 && error.code == "gone")
+        error.isTransient || error.code == ApiException.NOT_FOUND || error.code == "gone"
 
     /**
      * Whether the capture can be sent now: false while a picture it names is uploading, or when
@@ -383,11 +385,6 @@ class Captures(
     companion object {
         private const val ATTACHMENTS = "attachments/"
 
-        /**
-         * Refusals that pass: a timeout, too many requests, and 404, which is what a server
-         * without `/api/capture` answers (one not yet deployed, A342): the capture waits for it.
-         */
-        private val RETRIED = setOf(404, 408, 429)
         const val FIRST_BACKOFF_MS = 30_000L
         const val MAX_BACKOFF_MS = 60 * 60_000L
 

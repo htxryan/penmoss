@@ -1,6 +1,6 @@
 import { Icon } from '@penmoss/ui/icons';
 import { shortWhen } from '@penmoss/core/words';
-import type { NotebookActivity } from '../sources/agent-activity-list';
+import type { NotebookActivity } from '../sources/settings';
 
 /**
  * The list (T42, A561; Settings → Agent Activity, PEN-146): newest first, each change with the

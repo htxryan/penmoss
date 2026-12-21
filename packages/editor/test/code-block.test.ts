@@ -2,7 +2,7 @@ import { parseMarkdown, serializeMarkdown } from '@penmoss/core';
 import { schema as coreSchema } from '@penmoss/core/schema';
 import { NOTE_ROOT } from '@penmoss/model/replica';
 import { describe, expect, it, vi } from 'vitest';
-import { setNativeClipboard, type NativeClipboardPayload } from '../src/clipboard';
+import { type NativeClipboardPayload } from '../src/clipboard';
 import { BLOCK_ITEMS } from '../src/extensions/block-items';
 import { EDITOR_COMMANDS } from '../src/commands';
 import { DEFER_CHARS, DEFER_MS } from '../src/extensions/code-highlight';
@@ -214,21 +214,20 @@ describe('code block view', () => {
 
   it('copies the code through an app shell’s clipboard when there is one (T40 P8, ED7)', async () => {
     const writes: NativeClipboardPayload[] = [];
-    setNativeClipboard((payload) => {
-      writes.push(payload);
-      return Promise.resolve(true);
+    const collab = openEditor([codeBlock('echo hi', 'bash')], {
+      clipboard: {
+        nativeClipboard: (payload) => {
+          writes.push(payload);
+          return Promise.resolve(true);
+        },
+      },
     });
-    try {
-      const collab = openEditor([codeBlock('echo hi', 'bash')]);
-      const copy = collab.editor.view.dom.querySelector<HTMLButtonElement>(
-        'button[aria-label="Copy Code"]',
-      )!;
-      copy.click();
-      await vi.waitFor(() => expect(copy.textContent).toBe('Copied'));
-      expect(writes).toEqual([{ text: 'echo hi' }]);
-    } finally {
-      setNativeClipboard(null);
-    }
+    const copy = collab.editor.view.dom.querySelector<HTMLButtonElement>(
+      'button[aria-label="Copy Code"]',
+    )!;
+    copy.click();
+    await vi.waitFor(() => expect(copy.textContent).toBe('Copied'));
+    expect(writes).toEqual([{ text: 'echo hi' }]);
   });
 
   it('copies the code to the clipboard', async () => {

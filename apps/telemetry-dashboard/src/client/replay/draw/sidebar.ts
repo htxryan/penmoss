@@ -1,5 +1,5 @@
 /** The replay frame's sidebar (PEN-178): SidebarBody's sections, a rail, or the phone's drawer. */
-import { SHORTCUTS } from '@penmoss/web/src/shell/sidebar-shortcuts';
+import { SHORTCUTS } from '@penmoss/core/sidebar-shortcuts';
 import { isNoteScreen } from '../state';
 import {
   h,

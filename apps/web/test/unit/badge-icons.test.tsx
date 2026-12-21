@@ -9,7 +9,7 @@ import nodes from 'lucide-static/icon-nodes.json';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { loadLucideIcon, lucideName } from '../../src/shell/lucide';
+import { loadLucideIcon, lucideName } from '../../src/icons/lucide';
 import {
   APP_ICON_IN_LUCIDE,
   BADGE_GLYPH_SETTING,

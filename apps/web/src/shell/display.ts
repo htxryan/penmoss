@@ -1,6 +1,6 @@
 import { sidebarSetting, sidebarShows, type SidebarItem } from '@penmoss/core/display';
 import { useCallback } from 'react';
-import { useAppSettings } from '../sources/hooks';
+import { useAppSettings } from '../sources';
 
 /**
  * Settings → Sidebar (T42, #104 item 7, A576; PEN-146): which sidebar shortcuts show, on the

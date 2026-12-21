@@ -30,26 +30,30 @@ import {
   LocalNotebook,
   HEARTBEAT_MS,
   keepAgentSession,
-  SlotQueue,
   PARSE_ERROR,
   rpcError,
   servedNames,
   type NotebookSet,
   type ServedNotebook,
 } from '@penmoss/git-notebook/local';
+import {
+  collectPluginSpecs,
+  disambiguateNames,
+  ServedSlot,
+  type PushScheduler,
+  type SlotBusy,
+} from '@penmoss/git-notebook/served';
 import { notebookTag } from '@penmoss/core/note-ref';
 import { mcpJson, mcpRefusal } from './answers';
 import { SERVER_ICONS } from './icon';
-import { placeKey, type NotebookPlace, type Place, type RelayConfig } from './config';
+import { placeKey, type NotebookPlace, type RelayConfig } from './config';
 import { AppTokens, tokenSource } from './github-auth';
+import { prefixOf } from './notebook-list';
 import type { NotebookRow } from './notebooks';
 import { BlobSecrets, BlobStorage, legacyCopyKeys, PrefixedBlobs, type Blobs } from './storage';
 import {
-  mergeAgentBlocks,
-  mergeAgentKinds,
   notebookAgentSpecs,
   type AgentBlock,
-  type AgentKind,
   type NotebookAgentSpecs,
 } from '@penmoss/plugins/agent';
 import { PluginRegistry } from '@penmoss/plugins/registry';
@@ -115,6 +119,8 @@ export interface RelayOptions {
   readonly clock?: () => number;
   /** Tests: the transport for each notebook instead of GitHub's. */
   readonly transport?: (place: NotebookPlace) => GitTransport;
+  /** Backoff delays between GitHub transport retries in ms (tests pass `[0, 0]`). */
+  readonly retryMs?: readonly number[];
 }
 
 interface Open {
@@ -125,7 +131,7 @@ interface Open {
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** Where a copy's keys live in the relay's storage. */
-export const prefixOf = (place: Place) => `copy:${placeKey(place)}/`;
+export { prefixOf };
 
 /** The key, in a copy's storage, of when it last synced. */
 const SYNCED_AT = 'synced-at';
@@ -133,7 +139,7 @@ const SYNCED_AT = 'synced-at';
 /** One notebook's copy: its engine over its repository, its queue and its sync. */
 class Copy {
   private open: Open | null = null;
-  private readonly queue = new SlotQueue();
+  private readonly slot: ServedSlot<Open>;
   private lastSync = 0;
   private first: Promise<void> | null = null;
   private failedAt = -Infinity;
@@ -169,6 +175,49 @@ class Copy {
     // knows when each notebook last synced.
     const synced = this.blobs.get(SYNCED_AT);
     this.syncedAt = synced ? Number(new TextDecoder().decode(synced)) || 0 : 0;
+    const push: PushScheduler = {
+      schedule: (delayMs) =>
+        this.relay.schedule(this, this.relay.clock() + (delayMs ?? PUSH_AFTER_MS)),
+      cancel: () => this.relay.schedule(this, null),
+    };
+    this.slot = new ServedSlot<Open>({
+      runWithOpen: async (_purpose, work) => work(await this.opened()),
+      beforeUse: async () => {
+        const now = this.relay.clock();
+        if (!(await this.opened()).engine.info && now - this.failedAt < PULL_AFTER_MS) {
+          // It never synced, and its last try failed moments ago: say so again without asking GitHub.
+          throw this.failure;
+        }
+      },
+      isFresh: () => this.relay.clock() - this.lastSync < PULL_AFTER_MS,
+      pullBeforeUse: async () => {
+        try {
+          await this.synced();
+        } catch (error) {
+          // A copy that never synced has nothing to serve; otherwise serve what is here.
+          if (!(await this.opened()).engine.info) {
+            this.failedAt = this.relay.clock();
+            this.failure = error;
+            throw error;
+          }
+          this.log(`sync failed, serving the copy: ${message(error)}`);
+        }
+      },
+      afterUse: async (open, write) => {
+        await this.listed(open, HEARTBEAT_MS);
+        await open.engine.save();
+        return write || this.dirty(open.engine);
+      },
+      onPush: async () => {
+        const { engine } = await this.synced();
+        return this.dirty(engine);
+      },
+      onPushError: (error) => {
+        this.log(`push failed, trying again in a minute: ${message(error)}`);
+        return RETRY_AFTER_MS;
+      },
+      push,
+    });
   }
 
   get fingerprint(): string {
@@ -310,8 +359,8 @@ class Copy {
   }
 
   /** One thing at a time, on this copy. With `busy`, a queue not free in time is busy. */
-  exclusive<T>(run: () => Promise<T>, busy?: { readonly waitMs: number; readonly name: string }) {
-    return this.queue.run(run, busy);
+  exclusive<T>(run: () => Promise<T>, busy?: SlotBusy) {
+    return this.slot.exclusive(run, busy);
   }
 
   private async opened(): Promise<Open> {
@@ -382,10 +431,8 @@ class Copy {
   private async listedAndSaved(open: Open): Promise<void> {
     const wrote = await this.listed(open, HEARTBEAT_MS);
     if (wrote) await open.engine.save();
-    await this.relay.schedule(
-      this,
-      wrote || this.dirty(open.engine) ? this.relay.clock() + PUSH_AFTER_MS : this.due,
-    );
+    if (wrote || this.dirty(open.engine)) await this.slot.schedulePush();
+    else await this.relay.schedule(this, this.due);
   }
 
   private dirty(engine: GitNotebookEngine): boolean {
@@ -407,9 +454,9 @@ class Copy {
           return;
         }
         try {
-          await this.synced();
+          const synced = await this.synced();
           this.keepName();
-          await this.listedAndSaved(open);
+          await this.listedAndSaved(synced);
         } catch (error) {
           this.log(`the first sync failed: ${message(error)}`);
           this.failedAt = this.relay.clock();
@@ -424,53 +471,14 @@ class Copy {
   use<T>(
     write: boolean,
     run: (notebook: LocalNotebook) => Promise<T> | T,
-    busy?: { readonly waitMs: number; readonly name: string },
+    busy?: SlotBusy,
   ): Promise<T> {
-    return this.exclusive(async () => {
-      const now = this.relay.clock();
-      if (!(await this.opened()).engine.info && now - this.failedAt < PULL_AFTER_MS) {
-        // It never synced, and its last try failed moments ago: say so again without asking GitHub.
-        throw this.failure;
-      }
-      if (now - this.lastSync >= PULL_AFTER_MS) {
-        try {
-          await this.synced();
-        } catch (error) {
-          // A copy that never synced has nothing to serve; otherwise serve what is here.
-          if (!(await this.opened()).engine.info) {
-            this.failedAt = this.relay.clock();
-            this.failure = error;
-            throw error;
-          }
-          this.log(`sync failed, serving the copy: ${message(error)}`);
-        }
-      }
-      const open = await this.opened();
-      const { engine, notebook } = open;
-      const out = await run(notebook);
-      await this.listed(open, HEARTBEAT_MS);
-      await engine.save();
-      if (write || this.dirty(engine)) {
-        await this.relay.schedule(this, this.relay.clock() + PUSH_AFTER_MS);
-      }
-      return out;
-    }, busy);
+    return this.slot.use(write, (open) => run(open.notebook), busy);
   }
 
   /** Its push, when due: push what settled (and pull). */
   push(): Promise<void> {
-    return this.exclusive(async () => {
-      try {
-        const { engine } = await this.synced();
-        await this.relay.schedule(
-          this,
-          this.dirty(engine) ? this.relay.clock() + PUSH_AFTER_MS : null,
-        );
-      } catch (error) {
-        this.log(`push failed, trying again in a minute: ${message(error)}`);
-        await this.relay.schedule(this, this.relay.clock() + RETRY_AFTER_MS);
-      }
-    });
+    return this.slot.pushNow();
   }
 
   /**
@@ -539,6 +547,7 @@ export class Relay {
               api: config.api,
               fetch: call,
               clock: this.clock,
+              ...(options.retryMs ? { retryMs: options.retryMs } : {}),
             }),
           relay,
         ),
@@ -562,20 +571,12 @@ export class Relay {
       instructions: (served) => relayInstructions(config.owner, config.agentLabel, served),
       // What plugins add for agents, each notebook's (PEN-296 T5): Penmoss's own, and a
       // notebook's own where the owner turned them on for the relay.
-      plugins: async () => {
-        const named = await this.named();
-        const kinds = new Map<string, readonly AgentKind[]>();
-        const blocks = new Map<string, readonly AgentBlock[]>();
-        for (const [name, copy] of named) {
-          const specs = await copy.agentSpecs([name]).catch((error: unknown) => {
-            host.log(`relay: ${name}'s plugins: ${message(error)}`);
-            return { kinds: [], blocks: [] };
-          });
-          kinds.set(name, specs.kinds);
-          blocks.set(name, specs.blocks);
-        }
-        return { kinds: mergeAgentKinds(kinds), blocks: mergeAgentBlocks(blocks) };
-      },
+      plugins: async () =>
+        collectPluginSpecs(
+          await this.named(),
+          (name, copy) => copy.agentSpecs([name]),
+          (name, error) => host.log(`relay: ${name}'s plugins: ${message(error)}`),
+        ),
     });
   }
 
@@ -608,25 +609,20 @@ export class Relay {
    */
   private async named(wait = true): Promise<ReadonlyMap<string, Copy>> {
     if (wait) await Promise.all(this.copies.map((copy) => copy.ready()));
-    const base = (copy: Copy) => copy.info?.name ?? copy.place.name ?? copy.place.repository;
-    const count = new Map<string, number>();
-    for (const copy of this.copies) count.set(base(copy), (count.get(base(copy)) ?? 0) + 1);
     const repositories = new Map<string, number>();
     for (const copy of this.copies) {
       repositories.set(copy.place.repository, (repositories.get(copy.place.repository) ?? 0) + 1);
     }
-    const named = new Map<string, Copy>();
-    for (const copy of this.copies) {
-      const name = base(copy);
-      if (count.get(name)! === 1) {
-        named.set(name, copy);
-        continue;
-      }
-      const where =
-        repositories.get(copy.place.repository)! > 1 ? placeKey(copy.place) : copy.place.repository;
-      named.set(`${name} (${where})`, copy);
-    }
-    return named;
+    return new Map(
+      disambiguateNames(
+        this.copies,
+        (copy) => copy.info?.name ?? copy.place.name ?? copy.place.repository,
+        (copy) =>
+          repositories.get(copy.place.repository)! > 1
+            ? placeKey(copy.place)
+            : copy.place.repository,
+      ).map(({ name, item }) => [name, item]),
+    );
   }
 
   /** The repositories of the notebooks served. */

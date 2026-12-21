@@ -1,18 +1,16 @@
 package app.penmoss.ui.plugins
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import app.penmoss.ui.common.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -24,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.NotebookGraph
@@ -31,10 +30,14 @@ import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.trackedToggle
 import app.penmoss.engine.api.BrokenPluginSummary
 import app.penmoss.engine.api.PluginSummary
+import app.penmoss.engine.attempt
 import app.penmoss.ui.common.KindIcons
 import app.penmoss.ui.common.Said
 import app.penmoss.ui.common.SnackbarTone
+import app.penmoss.ui.common.TextButton
+import app.penmoss.ui.common.Toggle
 import app.penmoss.ui.common.roles
+import app.penmoss.ui.settings.DeviceOnlyHeadline
 import app.penmoss.ui.settings.GroupTitle
 import app.penmoss.ui.settings.Help
 import app.penmoss.ui.settings.SectionScreen
@@ -70,7 +73,7 @@ internal fun PluginsSettingsRoute(host: SettingsHost, onBack: () -> Unit) {
         Column(Modifier.fillMaxWidth().testTag("pluginsSettings")) {
             if (graphs.isEmpty()) Help("No notebooks here yet.")
             if (several && hub != null && primary != null) {
-                app.penmoss.ui.common.Toggle(
+                Toggle(
                     "Same Plugins in Every Notebook",
                     "Every notebook uses ${primary.name}’s plugins.",
                     same,
@@ -78,7 +81,7 @@ internal fun PluginsSettingsRoute(host: SettingsHost, onBack: () -> Unit) {
                     "pluginsSame",
                     Modifier.settingRow(settingId("Same Plugins in Every Notebook")),
                     event = "settings.plugins.same-everywhere",
-                    headline = { app.penmoss.ui.settings.DeviceOnlyHeadline(it) },
+                    headline = { DeviceOnlyHeadline(it) },
                     onChange = hub::setSamePlugins,
                 )
             }
@@ -123,19 +126,7 @@ private fun NotebookPlugins(
     var picking by remember { mutableStateOf(false) }
     var updates by remember { mutableStateOf<Map<String, GitHubPlugins.Origin>>(emptyMap()) }
     var checking by remember { mutableStateOf(false) }
-    val installer = remember(graph, device) {
-        PluginInstaller(
-            browse = device.githubBrowse,
-            plugins = device.githubPlugins,
-            token = device.githubToken::token,
-            preview = { archive -> graph.api.pluginPreview(archive.bytes, archive.kind, archive.origin.json, graph.store.settings.pluginStatesNow()) },
-            install = { archive, preview ->
-                graph.api.installPlugin(archive.bytes, archive.kind, archive.origin.json, graph.store.settings.pluginStatesNow(), preview.staged)
-                // Sent by the next pass; the list shows it at once, never waiting on the network.
-                graph.sync.requestSync()
-            },
-        )
-    }
+    val installer = remember(state.model, device) { state.model.installer(device) }
     GroupTitle(if (every) "Every Notebook" else if (named) graph.name else "In This Notebook", deviceOnly = true)
     val summary = state.summary
     LaunchedEffect(summary, justInstalled) {
@@ -235,7 +226,7 @@ private fun NotebookPlugins(
             updating = installing,
             onInstall = { archive, p, done ->
                 scope.launch {
-                    runCatching { installer.install(archive, p) }
+                    attempt { installer.install(archive, p) }
                         .onSuccess {
                             updates = updates - p.id
                             state.again++
@@ -263,7 +254,7 @@ private fun NotebookPlugins(
             folder,
             onRemove = {
                 scope.launch {
-                    runCatching { state.model.remove(folder, id) }
+                    attempt { state.model.remove(folder, id) }
                         .onSuccess {
                             state.again++
                             say(Said("Removed $removingName", SnackbarTone.Done))

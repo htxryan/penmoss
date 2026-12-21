@@ -3,13 +3,13 @@
  * editor: used by the replica keeper when another writer changed a record
  * (multi-window safety), by the git engine (A860) and for conflict copies (A1735).
  */
+import { walkDoc, type DocJson } from '@penmoss/core/doc-json';
 import { ulid } from '@penmoss/core/ids';
 import {
   extractAttachments,
   extractKeyRefs,
   extractLinks,
   firstPicture,
-  type DocJson,
 } from '@penmoss/core/links';
 import { extractTasks } from '@penmoss/core/tasks';
 import { parseAttachmentPath } from '@penmoss/core/attachments';
@@ -37,12 +37,12 @@ import {
   type NoteRecord,
   type PropertyTypes,
   type PropertyValues,
-} from './record';
+} from './record-types';
 import type { NoteKind } from './note';
 import { copyItemFiles, isItem, itemSearchText, readItemFiles } from './item';
 import { isPluginKind } from './plugin-kind';
 
-export { LINKS_VERSION, linksField, needsLinks, needsValues, withoutLinks } from './record';
+export { LINKS_VERSION, linksField, needsLinks, needsValues, withoutLinks } from './record-types';
 import { isBaseAttr } from './base';
 import { NOTE_META } from './note';
 import { NOTE_ROOT } from './replica';
@@ -340,13 +340,11 @@ export function noteAttachmentPaths(state: Uint8Array): string[] {
     const found = new Set<string>();
     for (const file of readItemFiles(doc))
       if (file.kind === 'attachment') found.add(file.attachment);
-    const visit = (node: DocJson) => {
+    walkDoc(bodyJson(doc), (node) => {
       for (const value of Object.values(node.attrs ?? {})) {
         if (typeof value === 'string' && parseAttachmentPath(value)) found.add(value);
       }
-      for (const child of node.content ?? []) visit(child);
-    };
-    visit(bodyJson(doc));
+    });
     return [...found];
   } finally {
     doc.destroy();

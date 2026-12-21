@@ -2,13 +2,14 @@ package app.penmoss.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -16,32 +17,36 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.DeviceGraph
 import app.penmoss.analytics.TrackScroll
+import app.penmoss.analytics.trackedClick
+import app.penmoss.engine.attempt
 import app.penmoss.engine.settings.LocalSettings
+import app.penmoss.engine.settings.PluginFeatures
 import app.penmoss.engine.settings.SettingKeys
 import app.penmoss.engine.settings.ThemeCatalogue
-import app.penmoss.ui.common.roles
-import kotlinx.serialization.json.JsonPrimitive
-import app.penmoss.ui.common.Toggle
-import app.penmoss.analytics.trackedClick
 import app.penmoss.git.LaunchPrefs
 import app.penmoss.git.OnLaunch
 import app.penmoss.git.listedNote
-import androidx.compose.foundation.layout.Row
 import app.penmoss.ui.common.TextButton
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.platform.LocalContext
+import app.penmoss.ui.common.Toggle
+import app.penmoss.ui.common.roles
+import app.penmoss.ui.plugins.rememberAppFeatureOn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /*
  * Settings → Note on the phone (A1634): the Mac's Note page (`NoteSettings`), with what the
@@ -54,13 +59,13 @@ import kotlinx.coroutines.withContext
 internal const val UNDER_TITLE = "metadata.underTitle"
 
 /** Whether the description shows under the title. */
-fun descriptionUnderTitle(values: kotlinx.serialization.json.JsonObject): Boolean =
-    (values[UNDER_TITLE] as? kotlinx.serialization.json.JsonArray)?.any { (it as? JsonPrimitive)?.content == "description" } == true
+fun descriptionUnderTitle(values: JsonObject): Boolean =
+    (values[UNDER_TITLE] as? JsonArray)?.any { (it as? JsonPrimitive)?.content == "description" } == true
 
 /** The setting with the description in or out, keeping any other field the Mac put there. */
-fun withDescription(values: kotlinx.serialization.json.JsonObject, on: Boolean): kotlinx.serialization.json.JsonArray {
-    val others = (values[UNDER_TITLE] as? kotlinx.serialization.json.JsonArray).orEmpty().filter { (it as? JsonPrimitive)?.content != "description" }
-    return kotlinx.serialization.json.JsonArray(if (on) others + JsonPrimitive("description") else others)
+fun withDescription(values: JsonObject, on: Boolean): JsonArray {
+    val others = (values[UNDER_TITLE] as? JsonArray).orEmpty().filter { (it as? JsonPrimitive)?.content != "description" }
+    return JsonArray(if (on) others + JsonPrimitive("description") else others)
 }
 
 /** Guided New Base's line (PEN-274), as the Mac's. */
@@ -82,7 +87,7 @@ internal fun NoteSettingsRoute(graph: DeviceGraph, onBack: () -> Unit) {
     var launch by remember { mutableStateOf(LaunchPrefs.choice(context)) }
     var homepage by remember { mutableStateOf(LaunchPrefs.homepage(context)) }
     // Launch's choices are the Homepage plugin's (PEN-389): without it, the last session.
-    val homepageOn = app.penmoss.ui.plugins.rememberAppFeatureOn(graph, app.penmoss.engine.settings.PluginFeatures.HOMEPAGE)
+    val homepageOn = rememberAppFeatureOn(graph, PluginFeatures.HOMEPAGE)
     // Its title as it changes, and whether it is still there to open (a rename, Trash).
     val homepageNote by produceState<HomepageTitle?>(null, homepage) {
         val home = homepage ?: run {
@@ -93,7 +98,7 @@ internal fun NoteSettingsRoute(graph: DeviceGraph, onBack: () -> Unit) {
             value = HomepageTitle("", false)
             return@produceState
         }
-        val notes = withContext(Dispatchers.IO) { runCatching { graph.git.source(home.localId).graph.database.notes() }.getOrNull() }
+        val notes = withContext(Dispatchers.IO) { attempt { graph.git.source(home.localId).graph.database.notes() }.getOrNull() }
             ?: return@produceState
         notes.observe(home.noteId).collect { note -> value = HomepageTitle(note?.title.orEmpty(), listedNote(note)) }
     }

@@ -1,0 +1,158 @@
+/* Callouts and toggles: a header (fold button, type, title) above the body. */
+.note-body .pm-callout {
+  --pm-callout-accent: var(--pm-callout-note);
+  padding: 0.6rem 0.9rem 0.65rem;
+  border: 1px solid color-mix(in oklab, var(--pm-callout-accent) 28%, transparent);
+  border-radius: 0;
+  background: color-mix(in oklab, var(--pm-callout-accent) 7%, var(--pm-bg));
+}
+
+.pm-callout[data-callout-type='abstract'] {
+  --pm-callout-accent: var(--pm-callout-abstract);
+}
+.pm-callout[data-callout-type='info'] {
+  --pm-callout-accent: var(--pm-callout-info);
+}
+.pm-callout[data-callout-type='todo'] {
+  --pm-callout-accent: var(--pm-callout-todo);
+}
+.pm-callout[data-callout-type='tip'] {
+  --pm-callout-accent: var(--pm-callout-tip);
+}
+.pm-callout[data-callout-type='success'] {
+  --pm-callout-accent: var(--pm-callout-success);
+}
+.pm-callout[data-callout-type='question'] {
+  --pm-callout-accent: var(--pm-callout-question);
+}
+.pm-callout[data-callout-type='warning'] {
+  --pm-callout-accent: var(--pm-callout-warning);
+}
+.pm-callout[data-callout-type='failure'] {
+  --pm-callout-accent: var(--pm-callout-failure);
+}
+.pm-callout[data-callout-type='danger'] {
+  --pm-callout-accent: var(--pm-callout-danger);
+}
+.pm-callout[data-callout-type='bug'] {
+  --pm-callout-accent: var(--pm-callout-bug);
+}
+.pm-callout[data-callout-type='example'] {
+  --pm-callout-accent: var(--pm-callout-example);
+}
+.pm-callout[data-callout-type='quote'] {
+  --pm-callout-accent: var(--pm-callout-quote);
+}
+
+.pm-callout-header {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--pm-font);
+  font-size: var(--pm-note-callout-type-size);
+  user-select: none;
+}
+
+.pm-callout-icon {
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--pm-callout-accent);
+}
+
+.pm-callout-fold {
+  display: inline-grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--pm-callout-accent);
+  cursor: pointer;
+}
+
+.pm-callout-fold[hidden] {
+  display: none;
+}
+
+.pm-callout-fold::before {
+  content: '';
+  width: 0;
+  height: 0;
+  border-top: 0.3rem solid transparent;
+  border-bottom: 0.3rem solid transparent;
+  border-left: 0.42rem solid currentColor;
+  transition: transform 120ms ease;
+}
+
+.pm-callout-fold[aria-expanded='true']::before {
+  transform: rotate(90deg);
+}
+
+.pm-callout-fold:hover {
+  background: var(--pm-hover);
+}
+
+/* Both controls are at least 24 px tall (WCAG 2.2 target size, A266): with a smaller fallback
+   font they were shorter, and side by side neither had room around it. */
+/* The select is the shared small, quiet one (T51 item 13, A941; pages/settings.css `.pm-select`). */
+.pm-callout-type {
+  --pm-select-chevron: var(--pm-callout-accent);
+  min-height: 1.5rem;
+  color: var(--pm-callout-accent);
+  font-family: var(--pm-font);
+  font-size: var(--pm-note-callout-type-size);
+  font-weight: var(--pm-weight-semibold);
+  line-height: normal;
+}
+
+.pm-code-language {
+  height: 1.6rem;
+  color: var(--pm-muted);
+  font-family: var(--pm-font);
+  font-size: var(--pm-text-meta);
+}
+
+.pm-callout-title {
+  flex: 1;
+  min-width: 4rem;
+  min-height: 1.5rem;
+  padding: 0.1rem 0.25rem;
+  border: 1px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--pm-fg);
+  font-family: var(--pm-font);
+  font-size: var(--pm-note-callout-title-size);
+  font-weight: var(--pm-weight-semibold);
+  line-height: normal;
+}
+
+.pm-callout-title:hover,
+.pm-callout-title:focus {
+  border-color: var(--pm-border);
+  outline: none;
+}
+
+.pm-callout-title::placeholder {
+  color: color-mix(in oklab, var(--pm-callout-accent) 75%, var(--pm-bg));
+}
+
+.pm-callout-body {
+  margin-top: 0.3rem;
+}
+
+.pm-callout-body > :first-child {
+  margin-top: 0;
+}
+
+.pm-callout-body > :last-child {
+  margin-bottom: 0;
+}
+
+.pm-callout[data-open='false'] > .pm-callout-body {
+  display: none;
+}

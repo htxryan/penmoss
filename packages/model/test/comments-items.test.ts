@@ -18,7 +18,7 @@ import {
   resolveItemPlace,
   wholeLines,
 } from '../src/comments';
-import { deliveryPayload, viewThread, viewThreads } from '../src/comment-delivery';
+import { deliveryPayload, viewThread, viewThreads } from '../src/comments/delivery';
 import { initNote } from '../src/note';
 import { itemFileNode, renameItemFile, setItemExt, writeItemText } from '../src/item';
 

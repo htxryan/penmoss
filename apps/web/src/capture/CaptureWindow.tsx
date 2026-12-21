@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { desktop } from '../desktop/bridge';
-import { useNotes } from '../notes/hooks';
-import { useWorkspace } from '../workspace/hooks';
+import { desktop } from '@penmoss/host-api';
+import { useNotes } from '../notes';
+import { useWorkspace } from '../workspace';
 import { CaptureForm } from './CaptureForm';
 
 /**
@@ -40,13 +40,13 @@ export function CaptureWindow() {
 
   useEffect(
     () =>
-      desktop()?.capture.onShow(() => {
+      desktop()?.capture?.onShow(() => {
         setShown((count) => count + 1);
         refresh();
       }),
     [refresh],
   );
-  useEffect(() => desktop()?.onStoreChanged(refresh), [refresh]);
+  useEffect(() => desktop()?.onStoreChanged?.(refresh), [refresh]);
 
   return (
     <main className="capture-window" data-testid="capture-window">
@@ -54,8 +54,8 @@ export function CaptureWindow() {
         focusKey={shown}
         settingsKey={pulled}
         prepare={pull}
-        onSaved={() => desktop()?.capture.done(true)}
-        onCancel={() => desktop()?.capture.done(false)}
+        onSaved={() => desktop()?.capture?.done(true)}
+        onCancel={() => desktop()?.capture?.done(false)}
       />
     </main>
   );

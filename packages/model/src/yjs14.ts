@@ -11,8 +11,8 @@ import {
 import { extractTasks } from '@penmoss/core/tasks';
 import * as Y from '@y/y';
 import { touchesOnlyComments } from './comments';
-import { NOTE_ROOT, type Replica, type UpdateListener } from './replica';
-import type { DeltaJson } from './delta';
+import { type Replica, type UpdateListener } from './replica';
+import { bodyDeltaJson, type DeltaJson } from './delta';
 
 export interface Yjs14Replica extends Replica {
   readonly engine: 'yjs14';
@@ -49,7 +49,6 @@ export function hasPending(doc: Y.Doc, { deletes = true }: { deletes?: boolean }
 }
 
 export function createYjs14Replica(doc: Y.Doc = new Y.Doc()): Yjs14Replica {
-  const root = () => doc.get(NOTE_ROOT);
   return {
     engine: 'yjs14',
     doc,
@@ -78,7 +77,7 @@ export function createYjs14Replica(doc: Y.Doc = new Y.Doc()): Yjs14Replica {
     },
     plainText() {
       const lines: string[] = [];
-      collectLines(root().toDeltaDeep().toJSON() as DeltaJson, lines);
+      collectLines(bodyDeltaJson(doc), lines);
       return lines.join('\n');
     },
     destroy: () => doc.destroy(),
@@ -91,7 +90,7 @@ export function createYjs14Replica(doc: Y.Doc = new Y.Doc()): Yjs14Replica {
  * to render (T13).
  */
 export function bodyJson(doc: Y.Doc): DocJson {
-  return deltaToJson(doc.get(NOTE_ROOT).toDeltaDeep().toJSON() as DeltaJson, 'doc');
+  return deltaToJson(bodyDeltaJson(doc), 'doc');
 }
 
 function deltaToJson(node: DeltaJson, type: string): DocJson {

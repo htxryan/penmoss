@@ -1,7 +1,8 @@
 package app.penmoss.editor
 
 import app.penmoss.data.NoteStore
-import app.penmoss.engine.api.PenmossApi
+import app.penmoss.engine.api.NotebookApi
+import app.penmoss.engine.attempt
 import app.penmoss.engine.bridge.BridgeProtocol
 import app.penmoss.engine.bridge.FromEditor
 import app.penmoss.engine.bridge.ToEditor
@@ -25,7 +26,7 @@ import kotlinx.serialization.json.JsonPrimitive
 @OptIn(FlowPreview::class)
 class LinkedBases(
     private val store: NoteStore,
-    private val api: () -> PenmossApi,
+    private val api: () -> NotebookApi,
     private val scope: CoroutineScope,
     private val noteId: String,
     /** Posts one JSON message to the page. */
@@ -46,7 +47,7 @@ class LinkedBases(
             watchNotes()
         }
         scope.launch {
-            val embed = runCatching {
+            val embed = attempt {
                 api().baseEmbed(message.target, message.yaml, message.view, message.noteId.ifEmpty { noteId }, layouts())
             }.getOrElse { problem ->
                 JsonObject(

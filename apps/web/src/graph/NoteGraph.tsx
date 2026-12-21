@@ -10,12 +10,11 @@ import { buildGraph, DEFAULT_FILTERS, type ColourGroup } from '@penmoss/ui/graph
 import { Select } from '@penmoss/ui/controls/Select';
 import { Icon } from '@penmoss/ui/icons';
 import { useId, useMemo, useState } from 'react';
-import { useNoteList, useNotes } from '../notes/hooks';
-import { displayTitle } from '../notes/list';
+import { displayTitle, useNoteList, useNotes } from '../notes';
 import { navigate, notePath } from '../router';
-import { devicePref, useDevicePref } from '../shell/device-pref';
-import { useWorkspaceState } from '../workspace/hooks';
-import { useSource } from '../sources/hooks';
+import { devicePref, useDevicePref } from '../device-pref';
+import { useWorkspaceState } from '../workspace';
+import { useSource } from '../sources';
 import { GraphInputCache } from './data';
 import { useGraphMatches, useGraphSettings } from './settings';
 import { graphPath } from './path';

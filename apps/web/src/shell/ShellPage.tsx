@@ -1,14 +1,12 @@
 import { lazy, Suspense } from 'react';
-import { NoteRoute } from '../notes/NoteRoute';
+import { NoteRoute } from '../notes';
 import { linkHandler, useLocation, type Route } from '../router';
-import { tagSearch } from '../search/show-tag';
-import { SourceScopeOr } from '../sources/context';
-import { useSourcesRegistry, useSourcesState } from '../sources/hooks';
-import { NoteSourceScope } from '../sources/NoteSourceScope';
-import { TagsPage, type ShowTag } from '../tags/TagsPage';
-import { PropertiesPage } from '../properties/PropertiesPage';
-import { TasksPage } from '../tasks/TasksPage';
-import { TrashView } from '../trash/TrashView';
+import { openOverlay } from '../commands';
+import { NoteSourceScope, SourceScopeOr, useSourcesRegistry, useSourcesState } from '../sources';
+import { type ShowTag, TagsPage } from '../tags';
+import { PropertiesPage } from '../properties';
+import { TasksPage } from '../tasks';
+import { TrashView } from '../trash';
 import { AppBar } from './AppBar';
 import { CommandButton } from './CommandButton';
 import { Home } from './Home';
@@ -68,7 +66,7 @@ export function ShellPage({
     return (
       <SourceScopeOr
         source={
-          sourcesRegistry.sourceById(params.get('source') ?? '') ??
+          sourcesRegistry.gitSource(params.get('source') ?? '') ??
           (graphNote ? sourcesRegistry.sourceOfNote(graphNote) : null)
         }
       >
@@ -88,7 +86,7 @@ export function ShellPage({
   }
   if (route.name === 'trash') {
     // Each notebook has its own Trash (A862): `/trash?source=<id>`, the Journal notebook's without one.
-    const trashSource = sourcesRegistry.sourceById(params.get('source') ?? '');
+    const trashSource = sourcesRegistry.gitSource(params.get('source') ?? '');
     return (
       <SourceScopeOr source={trashSource}>
         <AppBar title={`Trash · ${(trashSource ?? sourcesState.journal).name}`} />
@@ -100,7 +98,10 @@ export function ShellPage({
     // A tag's name on the Tags page (PEN-68): its notes in Search, starting on its notebook when
     // there are several (finding 9 of Ryan's review of #192).
     const showTag: ShowTag = (sourceId, chosen) =>
-      tagSearch.set({ tag: chosen, notebookId: sourcesState.all.length > 1 ? sourceId : null });
+      openOverlay({
+        kind: 'search',
+        tag: { tag: chosen, notebookId: sourcesState.all.length > 1 ? sourceId : null },
+      });
     return (
       <>
         <AppBar title="Tags" />

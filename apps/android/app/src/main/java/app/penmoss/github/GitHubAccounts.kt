@@ -4,6 +4,8 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import app.penmoss.engine.api.stringOrNull
 import app.penmoss.security.SecretBox
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -54,10 +56,10 @@ class GitHubTokenStore(prefs: () -> SharedPreferences, private val box: SecretBo
     fun accounts(): List<GitHubAccount> =
         (if (hasToken) listOf(GitHubAccount(login(), primary = true)) else emptyList()) + othersSealed().map { GitHubAccount(it.first, primary = false) }
 
-    private val current by lazy { kotlinx.coroutines.flow.MutableStateFlow(accounts()) }
+    private val current by lazy { MutableStateFlow(accounts()) }
 
     /** [accounts], kept current as an account is saved, removed or made primary: what screens show. */
-    val liveAccounts: kotlinx.coroutines.flow.StateFlow<List<GitHubAccount>> get() = current
+    val liveAccounts: StateFlow<List<GitHubAccount>> get() = current
 
     /** The token of the account named [login] (null: the one GitHub did not name), or null. */
     fun tokenFor(login: String?): String? {

@@ -1,8 +1,11 @@
 package app.penmoss.ui.settings
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -12,11 +15,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowRight
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.ui.draw.rotate
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -30,6 +29,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import app.penmoss.analytics.Analytics
 import app.penmoss.analytics.AnalyticsCopy
 import app.penmoss.analytics.AnalyticsFormat
 import app.penmoss.analytics.EventState
@@ -49,13 +50,13 @@ import app.penmoss.analytics.Limits
 import app.penmoss.analytics.TrackedScreen
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.trackedId
+import app.penmoss.ui.common.ConfirmDialog
 import app.penmoss.ui.common.OutlinedButton
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.TextButton
+import app.penmoss.ui.common.Toggle
 import app.penmoss.ui.common.roles
 import kotlinx.coroutines.launch
-import app.penmoss.ui.common.Toggle
-import app.penmoss.ui.common.ConfirmDialog
 
 /*
  * Settings → Privacy on the phone (PEN-137, AC5, AC26, AC38, AC40): one layout with the Mac's,
@@ -149,7 +150,7 @@ fun PrivacyScreen(ui: PrivacyUi, actions: PrivacyActions) {
             Modifier.settingRow("share-usage-data").trackedId("privacy.share.on"),
             event = null,
         ) { on ->
-            app.penmoss.analytics.Analytics.click(if (on) "privacy.share.on" else "privacy.share.off")
+            Analytics.click(if (on) "privacy.share.on" else "privacy.share.off")
             actions.onShare(on)
         }
         ListItem(
@@ -210,7 +211,7 @@ fun PrivacyScreen(ui: PrivacyUi, actions: PrivacyActions) {
             modifier = Modifier.settingRow("advanced").testTag("privacyAdvanced").trackedId("privacy.advanced")
                 .semantics { stateDescription = if (advanced) "Open" else "Closed" }
                 .toggleable(value = advanced, role = Role.Button) {
-                    app.penmoss.analytics.Analytics.click("privacy.advanced", on = it)
+                    Analytics.click("privacy.advanced", on = it)
                     advanced = it
                 },
         )
@@ -314,9 +315,9 @@ private fun AdvancedLimits(limits: Limits, actions: PrivacyActions) {
 
 private fun save(next: Limits, key: String?, actions: PrivacyActions) {
     if (key == null) {
-        app.penmoss.analytics.Analytics.record("setting", "privacy.limits.reset", mapOf("changed" to true))
+        Analytics.record("setting", "privacy.limits.reset", mapOf("changed" to true))
     } else {
-        app.penmoss.analytics.Analytics.setting("privacy.limits.$key", next[key])
+        Analytics.setting("privacy.limits.$key", next[key])
     }
     actions.onLimits(next)
 }

@@ -8,9 +8,9 @@
  * Excalidraw is set up before it loads (its fonts in this plugin's folder, never a CDN), so it
  * loads in a chunk of its own after.
  */
+import { penmossFrame } from '@penmoss/core/plugin-api';
 import { prepareExcalidraw } from './font-faces';
-import type { Penmoss } from './penmoss';
 
-const penmoss = (window as unknown as { penmoss: Penmoss }).penmoss;
+const penmoss = penmossFrame();
 prepareExcalidraw(new URL('./', document.baseURI).href);
 void import('./app').then(({ run }) => run(penmoss));

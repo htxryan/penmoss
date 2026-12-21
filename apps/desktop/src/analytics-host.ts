@@ -10,11 +10,12 @@
  * Pure Node, no Electron: `analytics-worker.ts` runs it on the worker's `parentPort`, and the
  * tests run it in-process over a `MessageChannel`.
  */
-import type { PageQuery } from '@penmoss/core/analytics';
-import type { EventLimits, Inserted } from '@penmoss/core/analytics/host';
-import { PRUNE_BATCH, type AnalyticsStore } from '@penmoss/core/analytics/node';
+import type { PageQuery } from '@penmoss/analytics';
+import type { EventLimits, Inserted } from '@penmoss/analytics/host';
+import { PRUNE_BATCH, type AnalyticsStore } from '@penmoss/analytics/node';
+import { bestEffort } from '@penmoss/core/best-effort';
 
-export type { EventLimits, Inserted } from '@penmoss/core/analytics/host';
+export type { EventLimits, Inserted } from '@penmoss/analytics/host';
 
 /** Main's questions, each answered by its `id`. */
 export type HostCall =
@@ -251,10 +252,8 @@ export class StoreHost {
     this.closed = true;
     if (this.flushTimer) clearTimeout(this.flushTimer);
     this.flushTimer = null;
-    try {
+    bestEffort(() => {
       this.store.close();
-    } catch {
-      // Already closed.
-    }
+    });
   }
 }

@@ -15,9 +15,11 @@ import { revertChange } from '@penmoss/model/revert';
 import { restoreContent } from '@penmoss/model/history';
 import { versionMarkdown } from '@penmoss/model/markdown';
 import { createYjs14Replica } from '@penmoss/model/yjs14';
-import type { Notes } from '../notes/service';
-import type { GitSource } from '../sources/git-source';
-import { IpcGitTransport } from '../sources/ipc-transport';
+import { isHostGit } from '@penmoss/host-api';
+import type { Notes } from '../notes';
+import type { GitSource } from '../sources';
+import { IpcGitTransport } from '@penmoss/host-api/ipc-transport';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export interface HistoryAuthor {
   readonly id: string;
@@ -111,23 +113,6 @@ export interface HistorySource {
   revert(version: number): Promise<HistoryChange>;
 }
 
-/** No git notebook in scope (a view without one): nothing to read, and nothing changes. */
-export function noHistory(): HistorySource {
-  const refused = () =>
-    Promise.reject(new HistoryError('no-notebook', 'No git notebook holds this note'));
-  return {
-    offline: 'Version history is the note’s git notebook’s, and none is open here.',
-    automatic: 'Versions are the git notebook’s commits.',
-    saveLabel: 'Sync Now',
-    list: refused,
-    summaries: () => Promise.resolve(new Map()),
-    detail: () => Promise.resolve(null),
-    save: refused,
-    restore: refused,
-    revert: refused,
-  };
-}
-
 /** How a git notebook's versions are made, as History's ⓘ and Sync Now's description say it. */
 export const GIT_VERSIONS =
   'Each sync with git is a version: this Mac commits its changes when it pushes, and every agent’s commit is a version of its own.';
@@ -164,6 +149,9 @@ function keptIn(notes: Notes): KeptSummaries {
 function readerOf(source: GitSource, notes: Notes): NotebookHistory {
   let reader = readers.get(source);
   if (!reader) {
+    if (!isHostGit(source.git)) {
+      throw new HistoryError('no-notebook', 'This window cannot read git history.');
+    }
     const info = source.info;
     const root = info.dir ? `${info.dir}/` : '';
     reader = new NotebookHistory(
@@ -297,7 +285,7 @@ async function pushNoteOf(source: GitSource, notes: Notes, noteId: string): Prom
  * the restore is refused rather than replacing what history would not keep.
  */
 async function saveFirst(source: GitSource, notes: Notes, noteId: string): Promise<void> {
-  await pushNoteOf(source, notes, noteId).catch(() => undefined);
+  await bestEffort(pushNoteOf(source, notes, noteId));
   if (source.feed.status.pending.includes(noteId)) {
     throw new HistoryError(
       'not-saved',

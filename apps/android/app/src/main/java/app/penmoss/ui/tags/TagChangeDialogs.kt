@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.typedLength
+import app.penmoss.engine.api.ApiException
 import app.penmoss.engine.notes.TagNode
 import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.OutlinedTextField
@@ -111,7 +112,7 @@ internal object TagChangeWords {
 
     /** Why a change did not go through: the notebook's own words for a refusal. */
     fun failed(error: Throwable): String = when (error) {
-        is app.penmoss.engine.api.ApiException -> error.message ?: "Could not change the tag (HTTP ${error.status})"
+        is ApiException -> error.message ?: "Could not change the tag (${error.code})"
         else -> "Could not change the tag: ${error.message ?: "the notebook didn’t answer"}"
     }
 

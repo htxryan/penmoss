@@ -1,0 +1,110 @@
+/* Math (KaTeX): click a formula, or press Enter on a selected one, to edit its LaTeX. */
+.pm-math {
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.pm-math-inline {
+  padding: 0 0.1em;
+}
+
+.pm-math.ProseMirror-selectednode,
+.pm-math-inline:hover,
+.pm-math-block:hover {
+  background: var(--pm-hover);
+}
+
+.pm-math.ProseMirror-selectednode {
+  outline: 2px solid var(--pm-focus);
+}
+
+.note-body .pm-math-block {
+  padding: 0.4rem 0.75rem;
+  overflow-x: auto;
+  text-align: center;
+}
+
+.pm-math-output[data-state='empty'] {
+  color: var(--pm-muted);
+  font-style: italic;
+}
+
+.pm-math-source {
+  font-family: var(--pm-mono);
+  white-space: pre-wrap;
+}
+
+.pm-math-error {
+  margin-left: 0.4em;
+  color: var(--pm-danger);
+  font-family: var(--pm-font);
+  font-size: var(--pm-text-help);
+  font-weight: var(--pm-weight-regular);
+  line-height: normal;
+}
+
+.pm-math-block .pm-math-error {
+  display: block;
+  margin: 0.25rem 0 0;
+}
+
+.pm-math-field {
+  padding: 0.15rem 0.35rem;
+  border: 1px solid var(--pm-border);
+  border-radius: 0;
+  background: var(--pm-raised);
+  color: var(--pm-fg);
+  font-family: var(--pm-mono);
+  font-size: var(--pm-text-code);
+  font-weight: var(--pm-weight-regular);
+  line-height: normal;
+}
+
+.pm-math-block .pm-math-field {
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+  text-align: left;
+}
+
+.pm-math-preview {
+  margin-top: 0.5rem;
+}
+
+/* A peer changed the formula while it was being edited: theirs stands, ours is offered. */
+.pm-math-conflict {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+  margin-left: 0.4em;
+  padding: 0.15rem 0.4rem;
+  border: 1px solid var(--pm-border);
+  border-radius: 0;
+  background: var(--pm-raised);
+  color: var(--pm-fg);
+  font-family: var(--pm-font);
+  font-size: var(--pm-text-help);
+  font-weight: var(--pm-weight-regular);
+  line-height: normal;
+  cursor: default;
+}
+
+.pm-math-block .pm-math-conflict {
+  display: flex;
+  margin: 0.35rem 0 0;
+}
+
+.pm-math-conflict code {
+  font-family: var(--pm-mono);
+}
+
+.pm-math-conflict button {
+  padding: 0.05rem 0.4rem;
+  border: 1px solid var(--pm-border);
+  border-radius: 0;
+  background: var(--pm-bg);
+  color: var(--pm-fg);
+  font: inherit;
+  cursor: pointer;
+}

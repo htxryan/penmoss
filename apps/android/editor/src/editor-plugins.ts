@@ -1,8 +1,6 @@
 /**
- * Plugin API 2 in the note's page on Android (PEN-367, PEN-364, PEN-361), as
- * apps/web/src/plugins/plugin-services.ts is the Mac's: each plugin's service frame, unseen in
- * this page, started when first needed; the editor's suggesters; and the actions that apply at
- * the caret, which the app lists in the Block menu and runs by name. The plugins, their settings
+ * Plugin API 2 in the note's page on Android (PEN-367, PEN-364, PEN-361): thin adapter over
+ * `@penmoss/plugins`'s shared `editorServices()` factory (PEN-410). The plugins, their settings
  * on this phone and the notebook's time zone come from the app (`blockPlugins`).
  */
 import type { Editor } from '@tiptap/core';
@@ -10,17 +8,12 @@ import type { PluginEditorServices } from '@penmoss/editor';
 import { actionApplies, runPluginAction } from '@penmoss/editor';
 import { DEFAULT_TIME_ZONE, isTimeZone } from '@penmoss/core/periodic';
 import {
-  checkCodeBlockAnswer,
-  checkNoteFieldAnswer,
-  codeBlockPlugins,
   editorContributions,
+  editorServices,
   featuresOn,
-  noteFieldPlugins,
   pluginClock,
-  serviceSuggesters,
   ServicePool,
   settingValues,
-  type CodeBlockRequest,
   type RegisteredPlugin,
   type TemplatePlugin,
 } from '@penmoss/plugins';
@@ -57,9 +50,6 @@ export interface AndroidEditorPlugins {
   askNoteField(key: string, text: string): Promise<string | null>;
 }
 
-/** How long a plugin may take to draw a code block (Mermaid's first diagram loads Mermaid). */
-const CODE_BLOCK_TIMEOUT_MS = 30_000;
-
 export function androidEditorPlugins(hooks: EditorPluginHooks): AndroidEditorPlugins {
   let on: readonly RegisteredPlugin[] = [];
   let files: ReadonlyMap<string, ReadonlyMap<string, Uint8Array>> = new Map();
@@ -67,10 +57,8 @@ export function androidEditorPlugins(hooks: EditorPluginHooks): AndroidEditorPlu
   let timeZone = DEFAULT_TIME_ZONE;
   const listeners = new Set<() => void>();
 
-  const valuesOf = (pluginId: string) => {
-    const plugin = on.find((each) => each.id === pluginId);
-    return plugin ? settingValues(plugin.manifest.settings, settings.get(pluginId)) : {};
-  };
+  const valuesOf = (plugin: RegisteredPlugin) =>
+    settingValues(plugin.manifest.settings, settings.get(plugin.id));
 
   const pool = new ServicePool({
     start: async ({ manifest }) => {
@@ -84,45 +72,25 @@ export function androidEditorPlugins(hooks: EditorPluginHooks): AndroidEditorPlu
         plugin: { id: plugin.id, name: manifest.name },
         grant: { network: manifest.network },
         entry: manifest.service,
-        settings: () => valuesOf(plugin.id),
+        settings: () => valuesOf(plugin),
       });
     },
     mount: (url, plugin) => mountServiceFrame(hooks.document, url, plugin.manifest.id),
   });
 
-  const services: PluginEditorServices = {
-    // PEN-389: the code blocks the plugins on draw (Mermaid's diagrams), as on the Mac.
-    codeBlocks: () => [...codeBlockPlugins(on).values()].map(({ block }) => block),
-    renderCodeBlock: async (language, text, theme) => {
-      const found = codeBlockPlugins(on).get(language);
-      if (!found) return { error: 'Its plugin is off' };
-      const answer = await pool.request(
-        found.plugin,
-        'codeblock:render',
-        {
-          language,
-          source: text,
-          colours: theme.colours,
-          dark: theme.dark,
-          settings: valuesOf(found.plugin.id),
-        } satisfies CodeBlockRequest,
-        CODE_BLOCK_TIMEOUT_MS,
-      );
-      return checkCodeBlockAnswer(answer) ?? { error: 'Its plugin gave no picture' };
-    },
-    suggesters: () =>
-      serviceSuggesters(on, {
-        request: (plugin, name, data) => pool.request(plugin, name, data),
-        asked: (plugin) => ({ ...pluginClock(timeZone), settings: valuesOf(plugin.manifest.id) }),
-      }),
+  const shared = editorServices({
+    pool,
+    on: () => on,
+    valuesOf,
+    clock: () => pluginClock(timeZone),
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-  };
+  });
 
   return {
-    services,
+    services: shared.editor,
     setPlugins(entries, zone) {
       const read = registryOf(entries);
       on = read.registry.on();
@@ -142,44 +110,17 @@ export function androidEditorPlugins(hooks: EditorPluginHooks): AndroidEditorPlu
           title: action.title,
         }));
     },
-    templatePlugins() {
-      return on
-        .filter((plugin) => plugin.manifest.templates)
-        .map((plugin) => ({
-          manifest: plugin.manifest,
-          ask: (name: string, data: Readonly<Record<string, unknown>>) =>
-            pool.request(plugin, name, {
-              ...data,
-              ...pluginClock(timeZone),
-              settings: valuesOf(plugin.id),
-            }),
-        }));
-    },
+    templatePlugins: () => shared.templatePlugins(),
     timeZone: () => timeZone,
     features: () => featuresOn(on),
-    noteFields: () => noteFieldPlugins(on).map(({ key, field }) => ({ key, title: field.title })),
-    async askNoteField(key, text) {
-      const found = noteFieldPlugins(on).find((each) => each.key === key);
-      if (!found) return null;
-      const answer = await pool
-        .request(found.plugin, `field:${found.field.id}`, {
-          text,
-          ...pluginClock(timeZone),
-          settings: valuesOf(found.plugin.id),
-        })
-        .catch(() => null);
-      return checkNoteFieldAnswer(answer);
-    },
+    noteFields: () => shared.noteFields().map(({ key, title }) => ({ key, title })),
+    askNoteField: (key, text) => shared.askNoteFieldByKey(key, text),
     async run(editor, pluginId, actionId) {
       const plugin = on.find((each) => each.id === pluginId);
       const action = plugin?.manifest.actions.find((each) => each.id === actionId);
       if (!plugin || !action) return;
       const problem = await runPluginAction(editor, action.scope, (asked) =>
-        pool.request(plugin, `action:${action.id}`, {
-          ...asked,
-          ...pluginClock(timeZone),
-          settings: valuesOf(plugin.id),
-        }),
+        shared.askAction(plugin, action.id, asked),
       );
       if (problem !== null)
         hooks.notice(`${plugin.manifest.name} couldn’t ${action.title}: ${problem}`);

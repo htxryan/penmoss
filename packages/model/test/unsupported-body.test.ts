@@ -13,10 +13,13 @@ import { describe, expect, it } from 'vitest';
 import { applyPlan, baseConflict, planEdit, type EditOp } from '../src/edit-engine';
 import {
   bodyMarkdown,
+  localAttachment,
   mergedBodyDelta,
   noteBody,
   noteBodyForDisplay,
+  noteStamp,
   readNoteState,
+  renderNote,
   UnsupportedContentError,
 } from '../src/markdown';
 import { revertChange } from '../src/revert';
@@ -139,5 +142,32 @@ describe('a body from a newer Penmoss, read headless (A1493)', () => {
     expect(() => mergedBodyDelta(bodyMarkdown(before), [live, before])).toThrow(
       UnsupportedContentError,
     );
+  });
+
+  it('extracts plain text lines, formats noteStamp offsets, and checks local attachments', () => {
+    const doc = docOf(
+      later.node('doc', null, [
+        later.node('paragraph', null, [later.text('First')]),
+        later.node('paragraph'),
+        later.node('paragraph', null, [later.text('Second')]),
+      ]),
+    );
+    const rendered = renderNote(readNoteState(doc), 'note-1', 0, { links });
+    expect(rendered.text).toBe('First\nSecond');
+
+    const at = Date.UTC(2026, 9, 22, 14, 30, 45);
+    expect(noteStamp(at, '2026-10-22T09:00:00-05:00')).toBe('2026-10-22T09:30:45-05:00');
+    expect(noteStamp(at, '2026-10-22T20:00:00+05:30')).toBe('2026-10-22T20:00:45+05:30');
+    expect(noteStamp(at, '2026-10-22T14:00:00Z')).toBe('2026-10-22T14:30:45Z');
+    expect(noteStamp(at, null)).toBe('2026-10-22T14:30:45Z');
+
+    const sha = 'a'.repeat(64);
+    expect(localAttachment(`attachments/${sha}.png`)).toEqual({ sha256: sha, ext: 'png' });
+    expect(localAttachment(`../attachments/${sha}.png`)).toEqual({ sha256: sha, ext: 'png' });
+    expect(localAttachment(`https://example.com/attachments/${sha}.png`)).toBeNull();
+    expect(localAttachment(`/attachments/${sha}.png`)).toBeNull();
+
+    const emptyFuture = docOf(later.node('doc', null, [later.node('futureBlock')]));
+    expect(noteBodyForDisplay(emptyFuture).textContent).toBe('');
   });
 });

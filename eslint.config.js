@@ -6,7 +6,100 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import { reactRefresh } from 'eslint-plugin-react-refresh';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
-import { penmossLintPlugin } from './packages/ui/lint/no-literal-colours.js';
+import { penmossLintPlugin } from './packages/lint/src/index.js';
+
+/** Node built-ins forbidden in pure/portable packages outside `src/node/`. */
+const NODE_BUILTINS = [
+  'node:*',
+  'assert',
+  'buffer',
+  'child_process',
+  'crypto',
+  'fs',
+  'http',
+  'https',
+  'module',
+  'net',
+  'os',
+  'path',
+  'sqlite',
+  'stream',
+  'url',
+  'util',
+  'worker_threads',
+  'zlib',
+];
+
+/** No file may reach into another package's `src/` or `test/` by path (PEN-403, A1970). */
+const NO_PACKAGE_INTERNALS = [
+  {
+    group: [
+      '../**/packages/*/src',
+      '../**/packages/*/src/**',
+      '../**/packages/*/test',
+      '../**/packages/*/test/**',
+      '@penmoss/*/src',
+      '@penmoss/*/src/**',
+      '@penmoss/*/test',
+      '@penmoss/*/test/**',
+    ],
+    message:
+      'Import from a package subpath export (@penmoss/<pkg>, @penmoss/test-kit/* or @penmoss/<pkg>/testing/*), never its src/ or test/ by path (A1970).',
+  },
+];
+
+/** No app's source may import another app (PEN-403, A1970). */
+const APP_PACKAGES = [
+  '@penmoss/web',
+  '@penmoss/web/*',
+  '@penmoss/desktop',
+  '@penmoss/desktop/*',
+  '@penmoss/extension',
+  '@penmoss/extension/*',
+  '@penmoss/relay',
+  '@penmoss/relay/*',
+  '@penmoss/telemetry',
+  '@penmoss/telemetry/*',
+  '@penmoss/telemetry-dashboard',
+  '@penmoss/telemetry-dashboard/*',
+  '@penmoss/android-editor',
+  '@penmoss/android-editor/*',
+  '@penmoss/site',
+  '@penmoss/site/*',
+];
+
+const RELATIVE_APPS = [
+  '../**/apps/*',
+  '../**/apps/**',
+  '../../../web',
+  '../../../web/**',
+  '../../../desktop',
+  '../../../desktop/**',
+  '../../../relay',
+  '../../../relay/**',
+  '../../../extension',
+  '../../../extension/**',
+  '../../../telemetry',
+  '../../../telemetry/**',
+  '../../../telemetry-dashboard',
+  '../../../telemetry-dashboard/**',
+  '../../../android',
+  '../../../android/**',
+  '../../android/**',
+  '../../desktop/**',
+  '../../extension/**',
+  '../../telemetry/**',
+  '../../telemetry-dashboard/**',
+  '../../web/**',
+];
+
+const NO_APP_TO_APP = [
+  {
+    group: [...APP_PACKAGES, ...RELATIVE_APPS],
+    message:
+      'Apps must not import another app; move shared code into a package under packages/ (A1970).',
+  },
+];
 
 export default defineConfig(
   globalIgnores([
@@ -61,8 +154,9 @@ export default defineConfig(
       'apps/relay/test/e2e/global-setup.ts',
       'apps/telemetry/src/index.ts',
       'apps/telemetry-dashboard/src/index.ts',
-      // Stand-ins for modules with default exports: a Worker's wasm, Excalidraw's view's left-outs.
+      // Stand-ins for modules with default exports: a Worker's wasm, D1 SQL assets, Excalidraw's view's left-outs.
       'apps/relay/src/wasm.d.ts',
+      'packages/analytics/src/d1/sql.d.ts',
       'plugins/excalidraw/src/no-locale.ts',
       'plugins/excalidraw/src/no-mermaid.ts',
       // An agent tool's script: the runner calls its default export (PEN-296 T5).
@@ -107,6 +201,18 @@ export default defineConfig(
     extends: [reactRefresh.configs.vite()],
   },
   {
+    // Custom Penmoss lint rules (@penmoss/lint, A1983).
+    plugins: { penmoss: penmossLintPlugin },
+  },
+  {
+    // PEN-411: no silent empty catches; use bestEffort() from @penmoss/core/best-effort instead.
+    // Inline browser scripts (theme-boot.js) and plain non-bundled scripts are exempt where they
+    // cannot import @penmoss/core/best-effort.
+    files: ['**/*.{ts,tsx,js,mjs,cjs}'],
+    ignores: ['apps/web/public/theme-boot.js', '**/test/**', '**/*.test.{ts,tsx,js,mjs}'],
+    rules: { 'penmoss/no-empty-catch': 'error' },
+  },
+  {
     // T28 (A244): UI colours come from theme tokens. The built-in themes are the one place
     // colours are written as literals; stylesheets get the same rule from stylelint.
     files: [
@@ -119,14 +225,13 @@ export default defineConfig(
       'apps/android/editor/src/**/*.{ts,tsx}',
     ],
     ignores: ['packages/ui/src/theme/builtins.ts'],
-    plugins: { penmoss: penmossLintPlugin },
     rules: { 'penmoss/no-literal-colours': 'error' },
   },
   {
     // PEN-137, PEN-175: every control in the page has its own data-command or data-event id, or a
-    // data-untracked reason, so it is counted by name (packages/ui/lint/tracked-control.js). The
-    // plugin is the one above. The wrappers draw a control from the id they are given, so each
-    // call names one: `props` are the props that name it; `items`, an array whose each item does.
+    // data-untracked reason, so it is counted by name (packages/lint/src/tracked-control.js). The
+    // wrappers draw a control from the id they are given, so each call names one: `props` are the
+    // props that name it; `items`, an array whose each item does.
     files: [
       'apps/web/src/**/*.tsx',
       'packages/ui/src/**/*.tsx',
@@ -147,6 +252,295 @@ export default defineConfig(
             { name: 'Action', props: ['data-event'] },
             { name: 'LinkButton', props: ['data-event'] },
             { name: 'Options', props: ['event'], items: 'items' },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // T20 (FR-NAV-1, A1983): every button and clickable link declares a known data-command (run
+    // through commands.run) or a data-ui kind (packages/lint/src/command-coverage.js).
+    files: ['apps/web/src/**/*.tsx'],
+    rules: { 'penmoss/command-coverage': 'error' },
+  },
+  {
+    // PEN-137 ac44 (A938 amended, A1983): confirmation titles, buttons, and native showMessageBox
+    // prompts use Title Case; no hand-made role="alertdialog" outside ConfirmBlock.
+    files: ['apps/web/src/**/*.{ts,tsx}', 'apps/desktop/src/**/*.ts'],
+    rules: { 'penmoss/confirm-title-case': 'error' },
+  },
+  {
+    // PEN-403 (A1970): package and app module boundaries.
+    files: [
+      'apps/**/*.{ts,tsx,js,mjs,cjs}',
+      'packages/**/*.{ts,tsx,js,mjs,cjs}',
+      'plugins/**/*.{ts,tsx,js,mjs,cjs}',
+      'site/**/*.{ts,tsx,js,mjs,cjs}',
+    ],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: NO_PACKAGE_INTERNALS }],
+    },
+  },
+  {
+    // No app source imports another app (A1970).
+    files: [
+      'apps/*/src/**/*.{ts,tsx,js,mjs}',
+      'apps/android/editor/src/**/*.{ts,tsx,js,mjs}',
+      'site/src/**/*.{ts,tsx,js,mjs}',
+    ],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [...NO_PACKAGE_INTERNALS, ...NO_APP_TO_APP] }],
+    },
+  },
+  {
+    // packages/core: pure bottom of the graph; no @penmoss/* and no Node built-ins outside src/node/ (A1970).
+    files: ['packages/core/src/**/*.{ts,tsx}'],
+    ignores: ['packages/core/src/node/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...NO_PACKAGE_INTERNALS,
+            {
+              group: ['@penmoss/*'],
+              message: 'packages/core must not depend on any other @penmoss/* package (A1970).',
+            },
+            {
+              group: NODE_BUILTINS,
+              message:
+                'packages/core/src must stay portable; Node-only modules belong under packages/core/src/node/ (A1970).',
+            },
+            {
+              group: ['./node', './node/*', '../node', '../node/*', '../../node', '../../node/*'],
+              message: 'packages/core/src must not import from packages/core/src/node/ (A1970).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['packages/core/src/node/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...NO_PACKAGE_INTERNALS,
+            {
+              group: ['@penmoss/*'],
+              message: 'packages/core must not depend on any other @penmoss/* package (A1970).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // packages/analytics: depends only on @penmoss/core; no Node built-ins outside src/node/ (A1970).
+    files: ['packages/analytics/src/**/*.{ts,tsx}'],
+    ignores: ['packages/analytics/src/node/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...NO_PACKAGE_INTERNALS,
+            {
+              group: ['@penmoss/*', '!@penmoss/core', '!@penmoss/core/*'],
+              message: 'packages/analytics may depend only on @penmoss/core (A1970).',
+            },
+            {
+              group: NODE_BUILTINS,
+              message:
+                'packages/analytics/src must stay portable; Node-only modules belong under packages/analytics/src/node/ (A1970).',
+            },
+            {
+              group: ['./node', './node/*', '../node', '../node/*', '../../node', '../../node/*'],
+              message:
+                'packages/analytics/src must not import from packages/analytics/src/node/ (A1970).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['packages/analytics/src/node/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...NO_PACKAGE_INTERNALS,
+            {
+              group: ['@penmoss/*', '!@penmoss/core', '!@penmoss/core/*'],
+              message: 'packages/analytics may depend only on @penmoss/core (A1970).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // packages/model: depends only on @penmoss/core; portable (A1970).
+    files: ['packages/model/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...NO_PACKAGE_INTERNALS,
+            {
+              group: ['@penmoss/*', '!@penmoss/core', '!@penmoss/core/*'],
+              message: 'packages/model may depend only on @penmoss/core (A1970).',
+            },
+            {
+              group: NODE_BUILTINS,
+              message: 'packages/model/src must stay platform-free (A1970).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // apps/web/src/store: storage layer imports nothing from the rest of apps/web/src (A1971).
+    files: ['apps/web/src/store/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...NO_PACKAGE_INTERNALS,
+            ...NO_APP_TO_APP,
+            {
+              group: ['../*', '../**'],
+              message:
+                'apps/web/src/store/ must not import from the rest of apps/web/src/ (A1971).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // apps/web/src top-level files import feature folders only through their index.ts (A1971).
+    files: ['apps/web/src/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...NO_PACKAGE_INTERNALS,
+            ...NO_APP_TO_APP,
+            {
+              group: ['./*/*', '!./*/*.css', '!./settings/kit', '!./sources/settings'],
+              message:
+                'Import another web feature folder through its index.ts barrel (or settings/kit, sources/settings) (A1971).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // apps/web/src feature folders (depth 1) import other feature folders only through index.ts (A1971).
+    files: ['apps/web/src/*/*.{ts,tsx}'],
+    ignores: ['apps/web/src/store/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...NO_PACKAGE_INTERNALS,
+            ...NO_APP_TO_APP,
+            {
+              group: ['../*/*', '!../settings/kit', '!../sources/settings'],
+              message:
+                'Import another web feature folder through its index.ts barrel (or settings/kit, sources/settings) (A1971).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // settings/ imports settings/kit only through settings/kit/index.ts (A1971).
+    files: ['apps/web/src/settings/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...NO_PACKAGE_INTERNALS,
+            ...NO_APP_TO_APP,
+            {
+              group: ['../*/*', '!../sources/settings', './kit/*'],
+              message:
+                'Import another web feature folder or settings/kit through its index.ts barrel (A1971).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // sources/ imports sources/settings only through sources/settings/index.ts (A1971).
+    files: ['apps/web/src/sources/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...NO_PACKAGE_INTERNALS,
+            ...NO_APP_TO_APP,
+            {
+              group: ['../*/*', '!../settings/kit', './settings/*'],
+              message:
+                'Import another web feature folder or sources/settings through its index.ts barrel (A1971).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // apps/web/src feature subfolders (depth 2: settings/kit, sources/settings, plugins/*, notes/link-preview) (A1971).
+    files: ['apps/web/src/*/*/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...NO_PACKAGE_INTERNALS,
+            ...NO_APP_TO_APP,
+            {
+              group: ['../../*/*', '!../../settings/kit', '!../../sources/settings'],
+              message:
+                'Import another web feature folder through its index.ts barrel (or settings/kit, sources/settings) (A1971).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  // Web analytics stays decoupled from web feature folders (PEN-409): pass data in as arguments.
+  {
+    files: ['apps/web/src/analytics/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...NO_PACKAGE_INTERNALS,
+            ...NO_APP_TO_APP,
+            {
+              group: ['../*', '!../router'],
+              message:
+                'apps/web/src/analytics/ must stay decoupled from web feature folders; pass data in as arguments (PEN-409).',
+            },
           ],
         },
       ],

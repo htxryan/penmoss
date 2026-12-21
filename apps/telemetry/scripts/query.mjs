@@ -17,13 +17,13 @@ import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { dayOf } from '../src/day.ts';
+import { dayOf } from '@penmoss/analytics/d1/day';
 // The parameters' order, periods and id checks the Worker and the dashboard use (Node strips
 // the file's types).
-import { DAYS, INSTALL_HEX, SESSION_HEX, isDays, queryValues } from '../src/params.ts';
+import { DAYS, INSTALL_HEX, SESSION_HEX, isDays, queryValues } from '@penmoss/analytics/d1/params';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const QUERIES = join(root, 'queries');
+const QUERIES = join(root, '..', '..', 'packages', 'analytics', 'queries');
 export const DATABASE = 'penmoss-telemetry';
 
 /** The names of the queries in queries/. */

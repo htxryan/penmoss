@@ -8,7 +8,8 @@
  * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/web exec vitest run agent-reference-contract`,
  * then `pnpm exec prettier --write apps/android/contract/agent-reference-v1.json`.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { writeContract } from '@penmoss/test-kit/contracts';
 import { fileURLToPath } from 'node:url';
 import { agentReference, type AgentReferenceInput } from '@penmoss/core/agent-reference';
 import { describe, expect, it } from 'vitest';
@@ -114,7 +115,7 @@ const contract = (): Contract => ({
 
 const text = (value: Contract) => `${JSON.stringify(value, null, 2)}\n`;
 
-if (process.env['PENMOSS_WRITE_CONTRACTS'] === '1') writeFileSync(FILE, text(contract()));
+writeContract(FILE, text(contract()));
 
 describe('apps/android/contract/agent-reference-v1.json (T52 item 4, PEN-69, PEN-155, PEN-279, PEN-335)', () => {
   it('holds every case with the text agentReference makes', () => {

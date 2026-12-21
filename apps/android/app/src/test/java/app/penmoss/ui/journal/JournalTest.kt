@@ -1,5 +1,6 @@
 package app.penmoss.ui.journal
 
+import app.penmoss.engine.Contracts
 import app.penmoss.data.JournalMark
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -8,7 +9,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import java.io.File
 import java.time.LocalDate
 
 /**
@@ -90,8 +90,7 @@ class JournalTest {
     }
 
     private val contract: JsonObject = run {
-        val file = System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("journal-calendar-v1.json") }
-            ?: File("../contract/journal-calendar-v1.json")
+        val file = Contracts.file("journal-calendar-v1.json")
         Json.parseToJsonElement(file.readText()).jsonObject
     }
 

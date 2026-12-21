@@ -1,0 +1,23 @@
+/*
+ * Markdown kept as written (A157): raw blocks edit like code under a label,
+ * raw spans are dashed chips. Both show the markdown, never its HTML.
+ */
+.note-body pre.pm-raw-markdown {
+  border: 1px dashed var(--pm-border);
+  white-space: pre-wrap;
+}
+
+.note-body pre.pm-raw-markdown::before {
+  content: 'Markdown kept as written';
+  display: block;
+  margin-bottom: 0.3rem;
+  color: var(--pm-muted);
+  font-family: var(--pm-font);
+  font-size: var(--pm-text-meta);
+  user-select: none;
+}
+
+.note-body code.pm-raw-inline {
+  border: 1px dashed var(--pm-border);
+  color: var(--pm-muted);
+}

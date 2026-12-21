@@ -1,7 +1,7 @@
 import { createYjs14Replica } from '@penmoss/model/yjs14';
 import { readTitle, setTitle } from '@penmoss/model/note';
 import { describe, expect, it } from 'vitest';
-import { bindTitleField } from '@penmoss/model/title';
+import { bindTitleField } from '@penmoss/editor/title';
 import {
   fitHeight,
   growingTitle,

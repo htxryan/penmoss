@@ -1,5 +1,5 @@
 /**
- * The git engine page and the Node CLI for the JVM tests (T50 G7, A878): `engine-bridge`'s
+ * The git engine page and the Node CLI for the JVM tests (T50 G7, A878): `engine-git`'s
  * cross-engine tests run this with Node, so Kotlin's `GitNotebooks`, `JGitTransport` and
  * `GitNotebookApi` drive the very page code the APK ships (`src/git/*`) over the same frames, and the
  * CLI's own commands (the Mac's and the CLI's engine over system git) sync the same repository.
@@ -20,9 +20,13 @@ import { join } from 'node:path';
 import type { EngineKv } from '@penmoss/git-notebook/host';
 import { serveEngine, serveGuard } from '../src/git/page';
 import type { FramePort } from '../src/git/channel';
-import { run } from '../../../../packages/cli/src/main';
-import { nodeNotebooks } from '../../../../packages/cli/src/node-notebooks';
-import type { Io, TokenLocation, TokenStore } from '../../../../packages/cli/src/io';
+import {
+  nodeNotebooks,
+  run,
+  type Io,
+  type TokenLocation,
+  type TokenStore,
+} from '@penmoss/cli/node';
 import { parseMarkdown } from '@penmoss/core';
 import { initNote, setTitle } from '@penmoss/model/note';
 import { NOTE_ROOT } from '@penmoss/model/replica';

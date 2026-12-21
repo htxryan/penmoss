@@ -3,6 +3,7 @@
  * app over `penmossNative`. Loaded from the APK through WebViewAssetLoader beside the editor page.
  */
 import '@penmoss/ui/app/theme/defaults.css';
+import '@penmoss/ui/app/shell/plugin-frame.css';
 import './plugin.css';
 import { PluginHost } from './plugin-host';
 import { encodePlugin, type FromPlugin } from './plugin-protocol';

@@ -3,7 +3,7 @@
  * `done` or `cancel` as it closes, with how long it was open (a bucket). A dialog that finishes
  * its job calls `done()` before it closes; closing any other way is a cancel.
  */
-import { durationBucket } from '@penmoss/core/analytics';
+import { durationBucket } from '@penmoss/analytics';
 import { useEffect, useMemo, useRef } from 'react';
 import { record } from './record';
 

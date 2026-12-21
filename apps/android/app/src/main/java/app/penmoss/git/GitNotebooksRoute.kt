@@ -1,22 +1,30 @@
 package app.penmoss.git
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.penmoss.engine.attempt
 import app.penmoss.engine.git.AddResult
 import app.penmoss.engine.git.GitRefusal
 import app.penmoss.engine.git.PendingPurge
 import app.penmoss.ui.common.copyText
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /* The notebooks over the hub: the state and actions All Notebooks, Home and a notebook page share, and their routes; split from GitNotebooksScreen.kt (PEN-186). */
 
@@ -60,7 +68,7 @@ internal fun rememberGitNotebooks(
     val (name, email) = remember(tick) { hub.identitySet() }
     val runs = remember(tick) { hub.lastBackgroundRun() to null as Long? }
     var next by remember { mutableStateOf<Long?>(null) }
-    LaunchedEffect(tick / 10) { next = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { hub.nextRun() } }
+    LaunchedEffect(tick / 10) { next = withContext(Dispatchers.IO) { hub.nextRun() } }
     fun run(what: String, block: suspend () -> Unit) {
         busy = what
         scope.launch {
@@ -80,8 +88,8 @@ internal fun rememberGitNotebooks(
         }
     }
     // Which GitHub account each notebook's token is, read off the main thread (PEN-311 item 6).
-    val accounts by androidx.compose.runtime.produceState(emptyMap<String, String>(), views, tick) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    val accounts by produceState(emptyMap<String, String>(), views, tick) {
+        value = withContext(Dispatchers.IO) {
             views.mapNotNull { view -> if (!view.hasToken) null else hub.tokenAccount(view.localId)?.let { view.localId to it } }.toMap()
         }
     }
@@ -101,14 +109,14 @@ internal fun rememberGitNotebooks(
         message = message,
         needsName = needsName,
         // Read from the Keystore off the main thread (PEN-292), the last read shown meanwhile.
-        signingKey = androidx.compose.runtime.produceState(hub.signingKeyKnown, tick, views) {
-            value = runCatching { hub.signingKey() }.getOrNull()
+        signingKey = produceState(hub.signingKeyKnown, tick, views) {
+            value = attempt { hub.signingKey() }.getOrNull()
         }.value,
         copyTags = copyTags,
         backgroundEveryMin = remember(tick) { hub.backgroundEveryMin() },
         inStep = inStep,
     )
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val actions = GitNotebooksActions(
         onOpen = onOpen,
         onAdd = { form ->
@@ -149,7 +157,7 @@ internal fun rememberGitNotebooks(
             }
         },
         onCadence = { id, push, pull -> run(id) { hub.update(id, pushDelayS = push, pullEveryMin = pull) } },
-        onShowPurges = { id -> scope.launch { purges[id] = app.penmoss.engine.attempt { hub.purgesToConfirm(id) }.getOrDefault(emptyList()) } },
+        onShowPurges = { id -> scope.launch { purges[id] = attempt { hub.purgesToConfirm(id) }.getOrDefault(emptyList()) } },
         onConfirmPurges = { id, ids -> run(id) { hub.confirmPurgesAgain(id, ids); purges.remove(id) } },
         onDismissRecovery = hub::dismissRecovery,
         onSaveUnrecovered = saveUnrecovered,
@@ -245,7 +253,7 @@ fun NotebookPageRoute(
     val (ui, actions) = rememberGitNotebooks(hub, onOpen)
     // Its settings read and a change sent at once while the page shows (its badge, A1579), as the
     // primary's are (rememberPrimary); its own screens, when open, sync it already.
-    androidx.compose.runtime.DisposableEffect(localId) {
+    DisposableEffect(localId) {
         val release = runCatching { hub.graph(localId).sync.watch() }.getOrNull()
         onDispose { release?.invoke() }
     }
@@ -270,11 +278,11 @@ fun NotebookPageRoute(
  */
 @Composable
 fun rememberSaveUnrecovered(hub: GitNotebookHub, withheld: Boolean = false, said: (String) -> Unit): (String) -> Unit {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var target by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
-    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/markdown"),
+    var target by rememberSaveable { mutableStateOf<String?>(null) }
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/markdown"),
     ) { uri ->
         val localId = target
         target = null
@@ -282,7 +290,7 @@ fun rememberSaveUnrecovered(hub: GitNotebookHub, withheld: Boolean = false, said
         scope.launch {
             said(
                 try {
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    withContext(Dispatchers.IO) {
                         val out = context.contentResolver.openOutputStream(uri) ?: throw java.io.IOException("the file could not be opened")
                         out.use { if (withheld) hub.saveWithheld(localId, it) else hub.saveUnrecovered(localId, it) }
                     }

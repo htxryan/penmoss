@@ -3,6 +3,7 @@ package app.penmoss.ui.note
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import app.penmoss.data.NoteStore
 
 /**
  * Copy Agent Reference (T52 item 4; shortened by PEN-69; version 3 in PEN-155): one line of plain
@@ -68,7 +69,7 @@ object AgentReference {
  * is one, which gives the note its short id (PEN-69).
  */
 internal suspend fun agentReferenceOf(
-    store: app.penmoss.data.NoteStore,
+    store: NoteStore,
     noteId: String,
     notebookId: String? = null,
 ): String? {

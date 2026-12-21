@@ -1,5 +1,7 @@
 package app.penmoss.feedback
 
+import app.penmoss.log.PenmossLog
+
 /**
  * The last errors this run of the app met (T49, A791): an error the editor page reports and a
  * sync pass that failed for a reason other than being offline, oldest first, at most [capacity].
@@ -19,13 +21,13 @@ class RecentErrors(
 
     /** Records [error]: its kind, its message and its stack; the log keeps it too, scrubbed (PEN-137). */
     fun report(error: Throwable) {
-        app.penmoss.log.PenmossLog.error(TAG, error::class.java.simpleName.ifEmpty { "Throwable" }, error)
+        PenmossLog.error(TAG, error::class.java.simpleName.ifEmpty { "Throwable" }, error)
         add(error::class.java.simpleName.ifEmpty { "Throwable" }, error.message.orEmpty(), error.stackTraceToString())
     }
 
     /** Records an error that is only a message, such as the editor page's; the log keeps it too. */
     fun report(message: String) {
-        app.penmoss.log.PenmossLog.warn(TAG, message)
+        PenmossLog.warn(TAG, message)
         add("", message, "")
     }
 

@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,7 +45,7 @@ internal fun FontsAtSize(fonts: FontsUi, modifier: Modifier = Modifier, framed: 
 }
 
 @Composable
-private fun Sample(role: String, text: String, style: TextStyle, family: String, colour: androidx.compose.ui.graphics.Color? = null) {
+private fun Sample(role: String, text: String, style: TextStyle, family: String, colour: Color? = null) {
     val colours = MaterialTheme.colorScheme
     Column(Modifier.testTag("fontsAtSize-$role")) {
         Text(text, style = style, color = colour ?: colours.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -7,7 +7,6 @@ import app.penmoss.data.Attachments
 import app.penmoss.data.NoteStore
 import app.penmoss.data.PenmossDatabase
 import app.penmoss.editor.OpenEditors
-import app.penmoss.engine.api.HttpPenmossApi
 import app.penmoss.engine.bridge.PageNote
 import app.penmoss.engine.sync.SyncEngine
 import app.penmoss.stopScope
@@ -16,8 +15,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import mockwebserver3.MockWebServer
-import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,16 +24,15 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
-import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 
 /**
- * Organising notes offline, then syncing (T38): the app's real coordinator, engine, Room store,
- * filer and HTTP client against a small fake Penmoss server. A move, a tag edit and a new note
- * made in airplane mode reach the server on the first pass that can, and the web then sees them.
+ * Organising notes offline, then syncing (T38): the app's real coordinator, engine, Room store
+ * and filer against an in-process fake [app.penmoss.engine.api.NotebookApi]. A move, a tag edit
+ * and a new note made in airplane mode reach the notebook on the first pass that can.
  */
 @RunWith(AndroidJUnit4::class)
 class OrganiseSyncTest {
@@ -44,12 +40,13 @@ class OrganiseSyncTest {
     val folder = TemporaryFolder()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val server = MockWebServer()
-    private val penmoss = FakePenmoss()
+    private val penmoss = SyncNotebookFake()
 
-    /** Airplane mode: every request fails before it leaves the phone. */
-    @Volatile
-    private var online = true
+    private var online: Boolean
+        get() = penmoss.online
+        set(value) {
+            penmoss.online = value
+        }
 
     private val thread = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
     private val scope = CoroutineScope(SupervisorJob() + thread)
@@ -59,16 +56,10 @@ class OrganiseSyncTest {
 
     @Before
     fun setUp() {
-        server.dispatcher = penmoss
-        server.start()
-        val http = OkHttpClient.Builder()
-            .addInterceptor { chain -> if (!online) throw IOException("airplane mode") else chain.proceed(chain.request()) }
-            .build()
-        val api = HttpPenmossApi(server.url("/").toString(), http)
         db = PenmossDatabase.inMemory(context)
         store = NoteStore(db)
-        val attachments = Attachments(db.attachments(), folder.newFolder("a"), folder.newFolder("c"), api)
-        val work = PassWork(store, attachments, NoteFiler(store, api), OpenEditors())
+        val attachments = Attachments(db.attachments(), folder.newFolder("a"), folder.newFolder("c"), penmoss)
+        val work = PassWork(store, attachments, NoteFiler(store, penmoss), OpenEditors())
         lateinit var engine: SyncEngine
         sync = SyncCoordinator(
             scope,
@@ -77,7 +68,7 @@ class OrganiseSyncTest {
             afterPass = work::afterPass,
             beforeNote = work::beforeNote,
         )
-        engine = SyncEngine(api, store) { sync.publish(it) }
+        engine = SyncEngine(penmoss, store) { sync.publish(it) }
     }
 
     @After
@@ -86,7 +77,6 @@ class OrganiseSyncTest {
         stopScope(scope)
         thread.close()
         db.close()
-        server.close()
     }
 
     /** One sync pass, as the app runs in front or WorkManager in the background. */

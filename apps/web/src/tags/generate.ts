@@ -4,7 +4,7 @@
  * tests share it.
  */
 import { generateAllTagsWords, tagsToDescribe } from '@penmoss/core/ai-description';
-import type { TagDescriberSource, TagGroup } from '../notes/describer';
+import type { TagDescriberSource, TagGroup } from '../ai-descriptions';
 
 /** What Generate All says it covers: core's words, the phone's too (A1646). */
 export const generateAllWords = generateAllTagsWords;

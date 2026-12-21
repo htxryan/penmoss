@@ -18,13 +18,13 @@ import {
 import type { TemplateContent } from '@penmoss/model/templates';
 import { createYjs14Replica } from '@penmoss/model/yjs14';
 import type { AskQuestions } from '@penmoss/plugins';
-import type { Source } from '../sources/registry';
+import type { GitSource } from '../sources';
 import { fillWithPlugins, type FilledTemplate } from './plugin-templates';
 
 export type { TemplateEntry };
 
 /** The notebook's Templates folder (a folder id), or null when none is chosen or it has gone. */
-export function templateFolderOf(source: Source): string | null {
+export function templateFolderOf(source: GitSource): string | null {
   const id = source.workspace.settings()[TEMPLATE_FOLDER_SETTING];
   if (typeof id !== 'string' || !id) return null;
   const folders = source.workspace.getState().snapshot.folders;
@@ -32,7 +32,7 @@ export function templateFolderOf(source: Source): string | null {
 }
 
 /** The notebook's templates, sorted; empty without a Templates folder. */
-export function listTemplates(source: Source): TemplateEntry[] {
+export function listTemplates(source: GitSource): TemplateEntry[] {
   const folderId = templateFolderOf(source);
   if (!folderId) return [];
   const { folders, notes } = source.workspace.getState().snapshot;
@@ -52,7 +52,7 @@ export function listTemplates(source: Source): TemplateEntry[] {
 }
 
 /** What a template note holds now (its open copy's, else this device's). */
-async function readTemplateOf(source: Source, id: string): Promise<TemplateContent> {
+async function readTemplateOf(source: GitSource, id: string): Promise<TemplateContent> {
   const state = await source.notes.stateOf(id);
   if (!state) throw new Error('That template isn’t on this device yet');
   const { readTemplate } = await import('@penmoss/model/templates');
@@ -66,7 +66,7 @@ async function readTemplateOf(source: Source, id: string): Promise<TemplateConte
 }
 
 /** Resolves links as the note's editor does: by title, alias or key, written by title. */
-function linkResolverOf(source: Source): LinkResolver {
+function linkResolverOf(source: GitSource): LinkResolver {
   const titles = new Map<string, string>();
   const byName = new Map<string, string | null>();
   for (const entry of source.notes.list()) {
@@ -85,7 +85,7 @@ function linkResolverOf(source: Source): LinkResolver {
 }
 
 /** The moment and title a template is filled with, in the notebook's time zone. */
-function contextOf(source: Source, title: string) {
+function contextOf(source: GitSource, title: string) {
   return { clock: clockIn(timeZoneOf(source.workspace.settings())), title };
 }
 
@@ -94,7 +94,7 @@ function contextOf(source: Source, title: string) {
  * a plugin asked a question the person cancelled.
  */
 async function fillTemplateFor(
-  source: Source,
+  source: GitSource,
   content: TemplateContent,
   title: string,
   folderId: string | null,
@@ -116,7 +116,7 @@ export type AskAnswers = AskQuestions;
  * question was cancelled. It is titled from the template's title when that has a placeholder.
  */
 export async function newNoteFromTemplate(
-  source: Source,
+  source: GitSource,
   template: TemplateEntry,
   folderId: string | null,
   ask: AskAnswers,
@@ -147,7 +147,7 @@ export async function newNoteFromTemplate(
  * question was cancelled.
  */
 export async function templateToInsert(
-  source: Source,
+  source: GitSource,
   template: TemplateEntry,
   noteId: string,
   ask: AskAnswers,
@@ -171,7 +171,7 @@ export async function templateToInsert(
  * for that folder or the nearest above it, while that note is still one of the templates; null
  * otherwise.
  */
-export function folderTemplateFor(source: Source, folderId: string | null): string | null {
+export function folderTemplateFor(source: GitSource, folderId: string | null): string | null {
   const id = folderTemplateIdFor(
     source.workspace.settings(),
     folderId,

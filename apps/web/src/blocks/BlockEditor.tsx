@@ -9,14 +9,13 @@
  */
 import { Icon } from '@penmoss/ui/icons';
 import type { PluginBlockType, PluginGrant } from '@penmoss/plugins';
-import { startBlockFrame, type BlockResult, type FramePlatform } from '@penmoss/plugins/frame';
+import { startBlockFrame, type BlockResult } from '@penmoss/plugins/frame';
 import { useEffect, useRef, useState } from 'react';
-import { macWindowStore, useMacWindowState } from '../desktop/mac-window';
+import { macWindowStore, useMacWindowState } from '../desktop';
 import { historyPlace } from '../router';
-import { useTrackedDialog } from '../analytics/dialog';
-import { showToast } from '../toasts/toasts';
-import { frameHost, frameTheme, signFrame } from '../plugins/frame/frames';
-import { OpenLinkDialog } from '../plugins/frame/PluginFrame';
+import { useTrackedDialog } from '../analytics';
+import { showToast } from '../toasts';
+import { useFrameHost } from '../plugins';
 
 /** Where the window goes once the block is kept: the bar's Back or Forward. */
 export type BlockStep = 'back' | 'forward';
@@ -56,16 +55,12 @@ export function BlockEditor({
   commands,
 }: BlockEditorProps) {
   const tracked = useTrackedDialog('drawing');
-  const [url, setUrl] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [link, setLink] = useState<string | null>(null);
   /** What the editor shows now, in its own words (`block.status`). */
   const [status, setStatus] = useState('');
   const finish = useRef<() => boolean>(() => false);
   /** The bar's Back or Forward, if one asked for the block. */
   const step = useRef<BlockStep | null>(null);
-  const asking = useRef(false);
 
   // Back and Forward as the window has them now; nothing navigates while the editor is open.
   const [place] = useState(historyPlace);
@@ -80,74 +75,49 @@ export function BlockEditor({
     latest.current = { onDone, onCancel, tracked };
   });
 
-  useEffect(() => {
-    let live = true;
-    let dispose: (() => void) | null = null;
-    const platform: FramePlatform = {
-      host: frameHost,
-      sign: signFrame,
-      theme: frameTheme,
-      attachment: () => Promise.resolve(null),
-    };
-    void (async () => {
-      try {
-        const started = await startBlockFrame({
-          platform,
-          plugin: { id: type.plugin.id, name: type.plugin.manifest.name },
-          grant,
-          ...files,
-          entry: type.block.editor,
-          open: { source, title, dark: frameTheme().dark },
-          picture: type.picture,
-          actions: {
-            saving: (busy) => setSaving(busy),
-            done: async (result) => {
-              await latest.current.onDone(result, step.current);
-              latest.current.tracked.done();
-            },
-            cancel: () => latest.current.onCancel(),
-            status: setStatus,
-            saveFile: download,
+  const { state, linkDialog } = useFrameHost({
+    key: 'block',
+    pluginName: type.plugin.manifest.name,
+    start: async ({ platform, openLink, isLive }) => {
+      const started = await startBlockFrame({
+        platform,
+        plugin: { id: type.plugin.id, name: type.plugin.manifest.name },
+        grant,
+        ...files,
+        entry: type.block.editor,
+        open: { source, title, dark: platform.theme().dark },
+        picture: type.picture,
+        actions: {
+          saving: (busy) => setSaving(busy),
+          done: async (result) => {
+            await latest.current.onDone(result, step.current);
+            latest.current.tracked.done();
           },
-          ui: {
-            toast: (text, tone) => showToast({ text, tone }),
-            openNote: () => undefined,
-            openLink: (href) => {
-              if (asking.current) return;
-              asking.current = true;
-              setLink(href);
-            },
-          },
-        });
-        if (!live) {
-          started.dispose();
-          return;
-        }
-        dispose = started.dispose;
-        finish.current = started.finish;
-        if (started.url) setUrl(started.url);
-        else setProblem('Plugins can’t open here.');
-      } catch (error) {
-        if (live) setProblem(error instanceof Error ? error.message : String(error));
+          cancel: () => latest.current.onCancel(),
+          status: setStatus,
+          saveFile: download,
+        },
+        ui: {
+          toast: (text, tone) => showToast({ text, tone }),
+          openNote: () => undefined,
+          openLink,
+        },
+      });
+      if (!isLive()) {
+        started.dispose();
+        return null;
       }
-    })();
-    return () => {
-      live = false;
-      dispose?.();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- one frame per editor.
-  }, []);
+      finish.current = started.finish;
+      return started;
+    },
+  });
+  const url = state.at === 'shown' ? state.url : null;
+  const problem = state.at === 'failed' ? state.why : null;
 
   const done = (go: BlockStep | null) => {
     if (saving) return;
     step.current = go;
     finish.current();
-  };
-
-  const answered = (open: boolean) => {
-    if (open && link) window.open(link, '_blank', 'noopener');
-    asking.current = false;
-    setLink(null);
   };
 
   return (
@@ -255,14 +225,7 @@ export function BlockEditor({
           </button>
         </span>
       </div>
-      {link && (
-        <OpenLinkDialog
-          name={type.plugin.manifest.name}
-          link={link}
-          onCancel={() => answered(false)}
-          onOpen={() => answered(true)}
-        />
-      )}
+      {linkDialog}
     </div>
   );
 }

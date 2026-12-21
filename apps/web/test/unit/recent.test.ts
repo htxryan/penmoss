@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NoteListEntry } from '../../src/notes/list';
-import { lastOpenedNote, readOpened, recentNotes, rememberOpened } from '../../src/notes/recent';
+import { lastOpenedNote, readOpened, recentNotes, rememberOpened } from '../../src/sidebar/recent';
 import { memoryStorage } from './support/memory-storage';
 
 const note = (id: string, updatedAt: number): NoteListEntry => ({

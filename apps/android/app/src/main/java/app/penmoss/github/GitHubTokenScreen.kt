@@ -1,16 +1,25 @@
 package app.penmoss.github
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,13 +28,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.withStyle
@@ -34,7 +50,11 @@ import app.penmoss.analytics.trackedClick
 import app.penmoss.feedback.TokenCheck
 import app.penmoss.ui.common.Button
 import app.penmoss.ui.common.IconAndText
+import app.penmoss.ui.common.LucideAssets
+import app.penmoss.ui.common.LucideGlyph
+import app.penmoss.ui.common.OutlinedButton
 import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.rememberLucideIcons
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.settings.SectionScreen
 import kotlinx.coroutines.launch
@@ -125,9 +145,9 @@ fun GitHubTokenForm(
     var message by remember { mutableStateOf<GitHubTokenModel.Saved?>(null) }
     var here by remember { mutableStateOf(accounts()) }
     val scope = rememberCoroutineScope()
-    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    val uri = LocalUriHandler.current
     val colours = MaterialTheme.colorScheme
-    androidx.compose.foundation.layout.Column(modifier, verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Text(
             if (here.isEmpty()) "A GitHub token, instead of signing in. Penmoss lists your repositories with it, and your notebooks sync with it."
             else "Use a GitHub token instead of signing in.",
@@ -135,7 +155,7 @@ fun GitHubTokenForm(
             style = MaterialTheme.roles.help,
             color = colours.onSurfaceVariant,
         )
-        androidx.compose.foundation.layout.Column {
+        Column {
         TokenStep(1, "Make a Token on GitHub") {
             Permission("Classic Token", "every repository") { Tick { Code("repo") } }
             Permission("Fine-Grained Token", "only the repositories it names") {
@@ -154,11 +174,11 @@ fun GitHubTokenForm(
                 }
             }
             // Tonal, as the design draws it: raised, with its border and an accent label.
-            app.penmoss.ui.common.OutlinedButton(
+            OutlinedButton(
                 onClick = trackedClick("settings.github.token.open") { runCatching { uri.openUri(NEW_TOKEN_URL) } },
                 Modifier.testTag("githubTokenOpenGitHub"),
-                colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = colours.surfaceContainerHigh, contentColor = colours.primary),
-                border = androidx.compose.foundation.BorderStroke(1.dp, colours.outlineVariant),
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = colours.surfaceContainerHigh, contentColor = colours.primary),
+                border = BorderStroke(1.dp, colours.outlineVariant),
             ) {
                 IconAndText("external-link", "Open GitHub")
             }
@@ -204,11 +224,11 @@ fun GitHubTokenForm(
             }
             if (here.isNotEmpty()) {
                 // The accounts it joins stand out from the words around them, as the design draws them.
-                val joins = androidx.compose.ui.text.buildAnnotatedString {
+                val joins = buildAnnotatedString {
                     append("Joins ")
                     here.forEachIndexed { i, a ->
                         if (i > 0) append(" and ")
-                        withStyle(androidx.compose.ui.text.SpanStyle(color = colours.onSurface)) { append(a.login?.let { "@$it" } ?: "your token") }
+                        withStyle(SpanStyle(color = colours.onSurface)) { append(a.login?.let { "@$it" } ?: "your token") }
                     }
                     append(".")
                 }
@@ -226,17 +246,17 @@ fun GitHubTokenForm(
  * next step, its title, then what it holds.
  */
 @Composable
-private fun TokenStep(number: Int, title: String, last: Boolean = false, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+private fun TokenStep(number: Int, title: String, last: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val colours = MaterialTheme.colorScheme
-    Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        androidx.compose.foundation.layout.Column(Modifier.fillMaxHeight(), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-            androidx.compose.foundation.layout.Box(
-                Modifier.size(28.dp).background(colours.primary, androidx.compose.foundation.shape.CircleShape),
-                contentAlignment = androidx.compose.ui.Alignment.Center,
-            ) { Text("$number", style = MaterialTheme.roles.listHead.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = colours.onPrimary) }
-            if (!last) androidx.compose.foundation.layout.Box(Modifier.padding(vertical = 4.dp).width(2.dp).weight(1f).background(colours.outlineVariant))
+    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                Modifier.size(28.dp).background(colours.primary, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { Text("$number", style = MaterialTheme.roles.listHead.copy(fontWeight = FontWeight.Bold), color = colours.onPrimary) }
+            if (!last) Box(Modifier.padding(vertical = 4.dp).width(2.dp).weight(1f).background(colours.outlineVariant))
         }
-        androidx.compose.foundation.layout.Column(
+        Column(
             Modifier.weight(1f).padding(bottom = if (last) 0.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(if (last) 10.dp else 8.dp),
         ) {
@@ -248,21 +268,21 @@ private fun TokenStep(number: Int, title: String, last: Boolean = false, content
 
 /** A kind of token and what it reaches, over the permissions to tick. */
 @Composable
-private fun Permission(kind: String, reaches: String, ticks: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text("$kind · $reaches", style = MaterialTheme.roles.meta.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Permission(kind: String, reaches: String, ticks: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text("$kind · $reaches", style = MaterialTheme.roles.meta.copy(fontWeight = FontWeight.Medium), color = MaterialTheme.colorScheme.onSurfaceVariant)
         ticks()
     }
 }
 
 /** A permission to tick: a green check (or a muted plus, for an optional one), then its name. */
 @Composable
-private fun Tick(glyph: String = "check", words: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+private fun Tick(glyph: String = "check", words: @Composable RowScope.() -> Unit) {
     val colours = MaterialTheme.colorScheme
     val tint = if (glyph == "check") tickGreen() else colours.onSurfaceVariant
-    Row(Modifier.padding(vertical = 1.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        app.penmoss.ui.common.rememberLucideIcons()?.icon(glyph)?.let {
-            androidx.compose.material3.Icon(app.penmoss.ui.common.LucideAssets.vector(it), contentDescription = null, Modifier.size(20.dp), tint = tint)
+    Row(Modifier.padding(vertical = 1.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        rememberLucideIcons()?.icon(glyph)?.let {
+            Icon(LucideAssets.vector(it), contentDescription = null, Modifier.size(20.dp), tint = tint)
         }
         words()
     }
@@ -284,18 +304,18 @@ private fun Code(name: String) {
 
 /** The theme has no green; this is the design's, darker on a light page so it still reads. */
 @Composable
-private fun tickGreen(): androidx.compose.ui.graphics.Color =
-    if (MaterialTheme.colorScheme.background.luminance() < 0.5f) androidx.compose.ui.graphics.Color(0xFF93D3A2)
-    else androidx.compose.ui.graphics.Color(0xFF2E7D4F)
+private fun tickGreen(): Color =
+    if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFF93D3A2)
+    else Color(0xFF2E7D4F)
 
 /** A short line with its icon, under the button. */
 @Composable
-private fun Note(icon: String, words: String, tag: String? = null) = Note(icon, androidx.compose.ui.text.AnnotatedString(words), tag)
+private fun Note(icon: String, words: String, tag: String? = null) = Note(icon, AnnotatedString(words), tag)
 
 @Composable
-private fun Note(icon: String, words: androidx.compose.ui.text.AnnotatedString, tag: String? = null) {
-    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        app.penmoss.ui.common.LucideGlyph(icon, null, 18)
+private fun Note(icon: String, words: AnnotatedString, tag: String? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LucideGlyph(icon, null, 18)
         Text(words, if (tag != null) Modifier.testTag(tag) else Modifier, style = MaterialTheme.roles.help, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

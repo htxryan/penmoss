@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DAD_JOKES } from '@penmoss/core/dad-jokes';
 import { drawJoke, JOKE_DECK_KEY, resetJokeDeck, shuffled } from '../../src/shell/joke-deck';
-import type { KeyValueStore } from '../../src/shell/key-value';
+import type { KeyValueStore } from '../../src/key-value';
 
 // A1576: the empty window's dad jokes, dealt with no repeats until every one has been seen.
 

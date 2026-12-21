@@ -9,7 +9,6 @@ import app.penmoss.data.NoteStore
 import app.penmoss.data.PenmossDatabase
 import app.penmoss.data.TrashNotice
 import app.penmoss.editor.OpenEditors
-import app.penmoss.engine.api.HttpPenmossApi
 import app.penmoss.engine.bridge.PageNote
 import app.penmoss.engine.sync.SyncEngine
 import app.penmoss.stopScope
@@ -18,8 +17,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import mockwebserver3.MockWebServer
-import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,14 +27,14 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
-import java.io.IOException
 import java.util.concurrent.Executors
 
 /**
  * Trash on the phone, then syncing (T40 P3a, NT12, NT14, A430): the app's real coordinator,
- * engine, Room store, filer and Trash sender against the fake Penmoss server. A move to Trash
- * made offline reaches the server after the note's own edits; Undo before it is sent cancels
- * it; a restore files the note back where it was; a restore made elsewhere since wins.
+ * engine, Room store, filer and Trash sender against an in-process fake
+ * [app.penmoss.engine.api.NotebookApi]. A move to Trash made offline reaches the notebook after the
+ * note's own edits; Undo before it is sent cancels it; a restore files the note back where it was;
+ * a restore made elsewhere since wins.
  */
 @RunWith(AndroidJUnit4::class)
 class TrashSyncTest {
@@ -45,22 +42,30 @@ class TrashSyncTest {
     val folder = TemporaryFolder()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val server = MockWebServer()
-    private val penmoss = FakePenmoss()
+    private val penmoss = SyncNotebookFake()
 
-    @Volatile
-    private var online = true
+    private var online: Boolean
+        get() = penmoss.online
+        set(value) {
+            penmoss.online = value
+        }
 
     /**
-     * Runs as a request leaves the phone, with its path; true: the connection drops before the
-     * server sees it.
+     * Runs before an operation leaves the phone, with its name; true: the call fails before the
+     * notebook sees it.
      */
-    @Volatile
-    private var onTheWay: ((String) -> Boolean)? = null
+    private var onTheWay: ((String) -> Boolean)?
+        get() = penmoss.onBeforeCall
+        set(value) {
+            penmoss.onBeforeCall = value
+        }
 
-    /** Runs once the server answered, with the path; true: the answer is lost (a reset). */
-    @Volatile
-    private var answerLost: ((String) -> Boolean)? = null
+    /** Runs once the notebook applied an operation, with its name; true: the reply is lost. */
+    private var answerLost: ((String) -> Boolean)?
+        get() = penmoss.onAfterCall
+        set(value) {
+            penmoss.onAfterCall = value
+        }
 
     private val thread = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
     private val scope = CoroutineScope(SupervisorJob() + thread)
@@ -70,26 +75,10 @@ class TrashSyncTest {
 
     @Before
     fun setUp() {
-        server.dispatcher = penmoss
-        server.start()
-        val http = OkHttpClient.Builder()
-            .addInterceptor { chain ->
-                if (!online) throw IOException("airplane mode")
-                val path = chain.request().url.encodedPath
-                if (onTheWay?.invoke(path) == true) throw IOException("connection lost")
-                val response = chain.proceed(chain.request())
-                if (answerLost?.invoke(path) == true) {
-                    response.close()
-                    throw IOException("connection reset")
-                }
-                response
-            }
-            .build()
-        val api = HttpPenmossApi(server.url("/").toString(), http)
         db = PenmossDatabase.inMemory(context)
         store = NoteStore(db)
-        val attachments = Attachments(db.attachments(), folder.newFolder("a"), folder.newFolder("c"), api)
-        val work = PassWork(store, attachments, NoteFiler(store, api), OpenEditors(), trash = TrashSender(store, api))
+        val attachments = Attachments(db.attachments(), folder.newFolder("a"), folder.newFolder("c"), penmoss)
+        val work = PassWork(store, attachments, NoteFiler(store, penmoss), OpenEditors(), trash = TrashSender(store, penmoss))
         lateinit var engine: SyncEngine
         sync = SyncCoordinator(
             scope,
@@ -98,7 +87,7 @@ class TrashSyncTest {
             afterPass = work::afterPass,
             beforeNote = work::beforeNote,
         )
-        engine = SyncEngine(api, store) { sync.publish(it) }
+        engine = SyncEngine(penmoss, store) { sync.publish(it) }
     }
 
     @After
@@ -107,7 +96,6 @@ class TrashSyncTest {
         stopScope(scope)
         thread.close()
         db.close()
-        server.close()
     }
 
     private fun pass(): PassOutcome = runBlocking { sync.backgroundPass(prefetch = true, maxBatches = SyncEngine.MAX_BATCHES) }
@@ -436,11 +424,11 @@ class TrashSyncTest {
 
     @Test
     fun aMoveToTrashWhoseAnswerWasLostThenRestoredEndsRestoredOnTheServer() =
-        restoreAfterAMoveWithNoAnswer { answerLost = { it.endsWith("/trash") } }
+        restoreAfterAMoveWithNoAnswer { answerLost = { it == "trash" } }
 
     @Test
     fun aMoveToTrashAnsweredWithAServerErrorThenRestoredEndsRestoredOnTheServer() =
-        restoreAfterAMoveWithNoAnswer { penmoss.failAfterApplying = 500 }
+        restoreAfterAMoveWithNoAnswer { penmoss.failAfterApplying = true }
 
     @Test
     fun aMoveToTrashInFlightWhenTheAppStoppedThenRestoredEndsRestoredOnTheServer() {
@@ -475,8 +463,8 @@ class TrashSyncTest {
         // While the restore is on its way, Move to Trash and then Undo; then the connection
         // drops before the server sees the restore.
         var undone: NoteStore.Restore? = null
-        onTheWay = { path ->
-            path.endsWith("/restore") && runBlocking {
+        onTheWay = { op ->
+            op == "restore" && runBlocking {
                 store.trash.moveToTrash("soup")
                 undone = store.trash.restoreFromTrash("soup")
                 true
@@ -503,8 +491,8 @@ class TrashSyncTest {
         runBlocking { store.trash.moveToTrash("soup") }
         // While the move is on its way, Undo and then Move to Trash; then the connection drops.
         var trashedAgain = false
-        onTheWay = { path ->
-            path.endsWith("/trash") && runBlocking {
+        onTheWay = { op ->
+            op == "trash" && runBlocking {
                 store.trash.restoreFromTrash("soup")
                 trashedAgain = store.trash.moveToTrash("soup")
                 true
@@ -527,14 +515,14 @@ class TrashSyncTest {
     @Test
     fun aNotFoundPageThatIsNotJsonLeavesTheMoveToTrashWaitingAndTheNoteKept() {
         soupInGarden()
-        penmoss.proxyNotFound = true
+        penmoss.untypedNotFound = true
         runBlocking { store.trash.moveToTrash("soup") }
         pass()
         // Not "No such note": nothing is dropped, and the move waits for the next pass.
         runBlocking { assertEquals(NoteEntity.TRASH_QUEUED, store.editor.note("soup")!!.trashChange) }
         assertTrue(inTrashHere("soup"))
         assertEquals(PassOutcome.SYNCED, pass())
-        assertEquals(listOf("trash:soup (proxy 404)", "trash:soup"), penmoss.trashCalls.toList())
+        assertEquals(listOf("trash:soup (untyped not_found)", "trash:soup"), penmoss.trashCalls.toList())
         assertTrue(penmoss.inTrash("soup"))
         runBlocking { assertEquals(0, store.editor.unsentCount()) }
     }
@@ -544,14 +532,14 @@ class TrashSyncTest {
         soupInGarden()
         runBlocking { store.trash.moveToTrash("soup") }
         assertEquals(PassOutcome.SYNCED, pass())
-        penmoss.proxyNotFound = true
+        penmoss.untypedNotFound = true
         runBlocking { store.trash.restoreFromTrash("soup") }
         pass()
         runBlocking { assertEquals(NoteEntity.RESTORE_QUEUED, store.editor.note("soup")!!.trashChange) }
         assertTrue(listed("soup"))
         assertEquals(PassOutcome.SYNCED, pass())
         assertEquals(PassOutcome.SYNCED, pass())
-        assertEquals(listOf("trash:soup", "restore:soup (proxy 404)", "restore:soup"), penmoss.trashCalls.toList())
+        assertEquals(listOf("trash:soup", "restore:soup (untyped not_found)", "restore:soup"), penmoss.trashCalls.toList())
         assertFalse(penmoss.inTrash("soup"))
         assertTrue(listed("soup"))
         assertEquals("garden", folderOnPhone("soup"))

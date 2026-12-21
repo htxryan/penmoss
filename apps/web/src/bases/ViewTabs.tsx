@@ -19,13 +19,10 @@ import { removeView, setView } from '@penmoss/model/base';
 import { Icon } from '@penmoss/ui/icons';
 import type * as Y from '@y/y';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
-import { ConfirmDialog } from '../shell/ConfirmDialog';
-import { Menu, MenuItem } from '../shell/Menu';
-import { Segmented } from '../shell/Segmented';
-import { showToast } from '../toasts/toasts';
-import { useWindowMenu } from './model';
+import { ConfirmDialog, InlineNameField, Menu, MenuItem, Segmented, useReorder } from '../shell';
+import { showToast } from '../toasts';
 import { BasePopover } from './Popover';
-import { usePluginRegistry } from '../plugins/use-plugins';
+import { usePluginRegistry } from '../plugins';
 
 export function ViewTabs({
   doc,
@@ -49,12 +46,6 @@ export function ViewTabs({
   // Plugins' layouts by type (PEN-376): a Map's tab shows its plugin's icon.
   const plugged = usePluginRegistry().baseViews();
   const [deleting, setDeleting] = useState<BaseView | null>(null);
-  // A view's tab dragged along the strip (PEN-311 item 12), and where it would go.
-  const [dragging, setDragging] = useState<string | null>(null);
-  const [dropAt, setDropAt] = useState<{
-    readonly id: string;
-    readonly side: 'before' | 'after';
-  } | null>(null);
   /** Puts `id` before the view `before` (null: last), and keeps it shown. */
   const place = (id: string, before: string | null) => {
     const moved = base.views.find((each) => each.id === id);
@@ -69,10 +60,21 @@ export function ViewTabs({
     if (at < 0 || at > others.length) return;
     place(view.id, others[at]?.id ?? null);
   };
+  // A view's tab reordered along the strip by drag or Alt+ArrowLeft / Alt+ArrowRight (PEN-409).
+  const reorder = useReorder({
+    ids: base.views.map((view) => view.id),
+    type: 'application/x-penmoss-base-view',
+    axis: 'horizontal',
+    disabled: renaming !== null || base.views.length < 2,
+    onMove: (movedId, index) => {
+      const rest = base.views.filter((each) => each.id !== movedId);
+      place(movedId, rest[index]?.id ?? null);
+    },
+    describe: (movedId, index, total) =>
+      `${base.views.find((each) => each.id === movedId)?.name ?? 'View'} moved to ${index + 1} of ${total}.`,
+  });
   const addButton = useRef<HTMLButtonElement>(null);
   const tabs = useRef<HTMLDivElement>(null);
-  // The strip scrolls sideways, so the shown view's menu is placed in the window.
-  const menu = useWindowMenu();
   // The shown view's tab stays in sight in the strip, however many views and however narrow.
   useEffect(() => {
     const show = () =>
@@ -88,6 +90,7 @@ export function ViewTabs({
   }, [active.id]);
 
   const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    if (event.altKey || event.metaKey || event.ctrlKey) return;
     const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
     if (!step && event.key !== 'Home' && event.key !== 'End') return;
     event.preventDefault();
@@ -124,43 +127,9 @@ export function ViewTabs({
               key={view.id}
               className="bx-viewtab"
               data-selected={selected ? 'true' : undefined}
-              data-dragging={dragging === view.id ? 'true' : undefined}
-              data-drop={dropAt?.id === view.id ? dropAt.side : undefined}
               data-testid="base-view-drag"
-              draggable
-              onDragStart={(event) => {
-                event.dataTransfer.effectAllowed = 'move';
-                event.dataTransfer.setData('text/plain', view.name);
-                setDragging(view.id);
-              }}
-              onDragOver={(event) => {
-                if (!dragging || dragging === view.id) return;
-                event.preventDefault();
-                event.dataTransfer.dropEffect = 'move';
-                const box = event.currentTarget.getBoundingClientRect();
-                const side = event.clientX < box.left + box.width / 2 ? 'before' : 'after';
-                if (dropAt?.id !== view.id || dropAt.side !== side)
-                  setDropAt({ id: view.id, side });
-              }}
-              onDragLeave={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget as Node | null))
-                  setDropAt(null);
-              }}
-              onDrop={(event) => {
-                event.preventDefault();
-                if (dragging && dropAt) {
-                  const after = base.views.filter((each) => each.id !== dragging);
-                  const at = after.findIndex((each) => each.id === dropAt.id);
-                  const before = dropAt.side === 'before' ? dropAt.id : (after[at + 1]?.id ?? null);
-                  place(dragging, before);
-                }
-                setDragging(null);
-                setDropAt(null);
-              }}
-              onDragEnd={() => {
-                setDragging(null);
-                setDropAt(null);
-              }}
+              {...reorder.rowProps(view.id)}
+              {...reorder.handleProps(view.id)}
             >
               <button
                 data-ui="option"
@@ -183,73 +152,74 @@ export function ViewTabs({
                 )}
               </button>
               {selected ? (
-                <div ref={menu.anchor} className="bx-winmenu" style={menu.style}>
-                  <Menu
-                    label={`${view.name} Actions`}
-                    icon="chevD"
-                    iconSize={12}
-                    className="icon-btn bx-view-more"
-                    onOpenChange={menu.onOpenChange}
-                    data-event="base.view.menu"
-                    testId="base-view-menu"
+                <Menu
+                  fixed
+                  label={`${view.name} Actions`}
+                  icon="chevD"
+                  iconSize={12}
+                  className="icon-btn bx-view-more"
+                  data-event="base.view.menu"
+                  testId="base-view-menu"
+                >
+                  <MenuItem icon="gear" data-event="base.view.settings" onClick={onSettings}>
+                    View Settings…
+                  </MenuItem>
+                  <div className="menu-sep" role="separator" />
+                  <MenuItem
+                    icon="pencil"
+                    data-event="base.view.rename"
+                    onClick={() => setRenaming(view.id)}
                   >
-                    <MenuItem icon="gear" data-event="base.view.settings" onClick={onSettings}>
-                      View Settings…
-                    </MenuItem>
-                    <div className="menu-sep" role="separator" />
-                    <MenuItem
-                      icon="pencil"
-                      data-event="base.view.rename"
-                      onClick={() => setRenaming(view.id)}
-                    >
-                      Rename View
-                    </MenuItem>
-                    <MenuItem
-                      icon="copy"
-                      data-event="base.view.duplicate"
-                      onClick={() => {
-                        const copy = duplicateView(base, view);
-                        const next = base.views[index + 1];
-                        setView(doc, copy, null, next ? next.id : null);
-                        onPick(copy.id);
-                      }}
-                    >
-                      Duplicate View
-                    </MenuItem>
-                    {/* Drag a tab along the strip, or these where dragging is awkward (PEN-311). */}
-                    <MenuItem
-                      icon="arrowL"
-                      data-event="base.view.move-left"
-                      disabled={index === 0}
-                      onClick={() => shift(index, -1)}
-                    >
-                      Move Left
-                    </MenuItem>
-                    <MenuItem
-                      icon="arrowR"
-                      data-event="base.view.move-right"
-                      disabled={index === base.views.length - 1}
-                      onClick={() => shift(index, 1)}
-                    >
-                      Move Right
-                    </MenuItem>
-                    <div className="menu-sep" role="separator" />
-                    <MenuItem
-                      icon="trash"
-                      danger
-                      data-event="base.view.delete"
-                      disabled={base.views.length < 2}
-                      onClick={() => setDeleting(view)}
-                    >
-                      Delete View…
-                    </MenuItem>
-                  </Menu>
-                </div>
+                    Rename View
+                  </MenuItem>
+                  <MenuItem
+                    icon="copy"
+                    data-event="base.view.duplicate"
+                    onClick={() => {
+                      const copy = duplicateView(base, view);
+                      const next = base.views[index + 1];
+                      setView(doc, copy, null, next ? next.id : null);
+                      onPick(copy.id);
+                    }}
+                  >
+                    Duplicate View
+                  </MenuItem>
+                  {/* Drag a tab along the strip, or these where dragging is awkward (PEN-311). */}
+                  <MenuItem
+                    icon="arrowL"
+                    data-event="base.view.move-left"
+                    disabled={index === 0}
+                    onClick={() => shift(index, -1)}
+                  >
+                    Move Left
+                  </MenuItem>
+                  <MenuItem
+                    icon="arrowR"
+                    data-event="base.view.move-right"
+                    disabled={index === base.views.length - 1}
+                    onClick={() => shift(index, 1)}
+                  >
+                    Move Right
+                  </MenuItem>
+                  <div className="menu-sep" role="separator" />
+                  <MenuItem
+                    icon="trash"
+                    danger
+                    data-event="base.view.delete"
+                    disabled={base.views.length < 2}
+                    onClick={() => setDeleting(view)}
+                  >
+                    Delete View…
+                  </MenuItem>
+                </Menu>
               ) : null}
             </span>
           );
         })}
       </div>
+      <p className="sr-only" role="status">
+        {reorder.said}
+      </p>
       <div className="bx-anchor">
         <button
           data-ui="submit"
@@ -334,22 +304,6 @@ function RenameField({
   readonly view: BaseView;
   readonly onDone: (name: string | null) => void;
 }) {
-  const [name, setName] = useState(view.name);
-  const done = useRef(false);
-  const problem = viewNameProblem(base.views, name, view.id);
-  const finish = (save: boolean) => {
-    if (done.current) return;
-    if (save && problem) {
-      showToast({ text: problem, tone: 'error', testId: 'base-view-name-problem' });
-      if (name.trim() === '') {
-        done.current = true;
-        onDone(null);
-      }
-      return;
-    }
-    done.current = true;
-    onDone(save ? name.trim() : null);
-  };
   return (
     <span
       className="bx-view bx-renaming"
@@ -357,32 +311,18 @@ function RenameField({
       role="tab"
       data-untracked="holds the name field"
     >
-      <input
+      <InlineNameField
         className="input bx-rename"
-        aria-label="View Name"
-        aria-invalid={problem ? true : undefined}
-        data-event="base.view.rename-field"
-        autoFocus
+        label="View Name"
+        event="base.view.rename-field"
+        initial={view.name}
         maxLength={80}
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-        onFocus={(event) => event.currentTarget.select()}
-        onBlur={() => {
-          if (problem) {
-            done.current = true;
-            onDone(null);
-          } else finish(true);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') {
-            event.preventDefault();
-            finish(true);
-          } else if (event.key === 'Escape') {
-            event.preventDefault();
-            event.stopPropagation();
-            finish(false);
-          }
-        }}
+        validate={(trimmed) => viewNameProblem(base.views, trimmed, view.id)}
+        onProblem={(problem) =>
+          showToast({ text: problem, tone: 'error', testId: 'base-view-name-problem' })
+        }
+        onCommit={(name) => onDone(name)}
+        onCancel={() => onDone(null)}
       />
     </span>
   );

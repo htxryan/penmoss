@@ -15,6 +15,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,15 +25,19 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import app.penmoss.analytics.WindowEvents
 import app.penmoss.editor.EditorWebView
+import app.penmoss.engine.attempt
 import app.penmoss.engine.notes.DeepLink
 import app.penmoss.engine.notes.DeepLinks
+import app.penmoss.engine.settings.PluginFeatures
 import app.penmoss.git.GitNotebookActivity
 import app.penmoss.git.LastPlace
 import app.penmoss.git.LaunchPrefs
 import app.penmoss.git.LaunchStep
-import app.penmoss.git.launchStep
 import app.penmoss.git.NotebooksHome
+import app.penmoss.git.OnLaunch
+import app.penmoss.git.launchStep
 import app.penmoss.graph
 import app.penmoss.ui.common.PenmossTheme
 import app.penmoss.ui.common.followShownVariant
@@ -152,7 +157,7 @@ class MainActivity : ComponentActivity() {
         }
         // Launcher shortcuts (A496): the fixed four, and the notes opened here last. Off the main
         // thread: reading the shortcuts there is a call to the system.
-        lifecycleScope.launch(Dispatchers.IO) { runCatching { LauncherShortcuts.publish(applicationContext) } }
+        lifecycleScope.launch(Dispatchers.IO) { attempt { LauncherShortcuts.publish(applicationContext) } }
         // The notebook in front syncs as it does (A825): told when it comes and when it goes.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) { stack.shown.collect { front(stack.front) } }
@@ -177,10 +182,10 @@ class MainActivity : ComponentActivity() {
             }
         }
         // The window's size (PEN-174): one main window, through the first run too.
-        app.penmoss.analytics.WindowEvents.attach(this, "main")
+        WindowEvents.attach(this, "main")
     }
 
-    @androidx.compose.runtime.Composable
+    @Composable
     private fun Shown() {
         val shown by stack.shown.collectAsStateWithLifecycle()
         val states = rememberSaveableStateHolder()
@@ -248,8 +253,8 @@ class MainActivity : ComponentActivity() {
         val before = fronted
         if (before == id) return
         fronted = id
-        if (before != null) runCatching { graph.git.source(before).front(false) }
-        if (id != null) runCatching { graph.git.source(id).front(true) }
+        if (before != null) attempt { graph.git.source(before).front(false) }
+        if (id != null) attempt { graph.git.source(id).front(true) }
     }
 
     /**
@@ -314,19 +319,19 @@ class MainActivity : ComponentActivity() {
             // Without the Homepage plugin in the Primary Notebook, the last session (PEN-389); the
             // choice is kept for when it's on again.
             val journal = graph.git.journal()
-            val homepageOn = journal != null && runCatching {
-                app.penmoss.engine.settings.PluginFeatures.on(
+            val homepageOn = journal != null && attempt {
+                PluginFeatures.on(
                     graph.git.graph(journal).store.settings.pluginStatesNow(),
-                    app.penmoss.engine.settings.PluginFeatures.HOMEPAGE,
+                    PluginFeatures.HOMEPAGE,
                 )
             }.getOrDefault(false)
             launchStep(
-                if (homepageOn) LaunchPrefs.choice(context) else app.penmoss.git.OnLaunch.RESTORE,
+                if (homepageOn) LaunchPrefs.choice(context) else OnLaunch.RESTORE,
                 present,
                 graph.git.journal(),
                 LaunchPrefs.homepage(context),
                 LastPlace.read(context),
-            ) { localId, noteId -> runCatching { graph.git.source(localId).graph.database.notes().note(noteId) }.getOrNull() }
+            ) { localId, noteId -> attempt { graph.git.source(localId).graph.database.notes().note(noteId) }.getOrNull() }
         }
         when (step) {
             is LaunchStep.Today -> show(step.localId, LauncherAction.Today)
@@ -389,7 +394,7 @@ class MainActivity : ComponentActivity() {
             is LauncherAction.OpenNote -> return noteOpening(action.id)
             else -> {
                 // The Journal notebook's screens act on it; with no notebook, the first run shows.
-                val journal = withContext(Dispatchers.IO) { runCatching { graph.git.journal() }.getOrNull() } ?: return null
+                val journal = withContext(Dispatchers.IO) { attempt { graph.git.journal() }.getOrNull() } ?: return null
                 return Opening.Notebook(journal, action)
             }
         }
@@ -405,10 +410,10 @@ class MainActivity : ComponentActivity() {
      */
     private suspend fun noteOpening(noteId: String, fragment: String? = null): Opening? {
         if (noteId.contains('-')) {
-            val (notebook, id) = runCatching { graph.git.noteOfRef(noteId) }.getOrNull() ?: return null
+            val (notebook, id) = attempt { graph.git.noteOfRef(noteId) }.getOrNull() ?: return null
             return Opening.Notebook(notebook, note = id, fragment = fragment)
         }
-        val notebook = runCatching { graph.git.notebookOfNote(noteId) }.getOrNull() ?: return null
+        val notebook = attempt { graph.git.notebookOfNote(noteId) }.getOrNull() ?: return null
         return Opening.Notebook(notebook, note = noteId, fragment = fragment)
     }
 

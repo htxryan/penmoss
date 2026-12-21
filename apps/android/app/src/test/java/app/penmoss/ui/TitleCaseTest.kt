@@ -1,5 +1,6 @@
 package app.penmoss.ui
 
+import app.penmoss.engine.Contracts
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -9,7 +10,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * Android's Title Case is core's (PEN-137, T12): every case core wrote to
@@ -18,7 +18,7 @@ import java.io.File
  */
 class TitleCaseTest {
     private val contract = Json.parseToJsonElement(
-        (System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("title-case-v1.json") } ?: File("../contract/title-case-v1.json")).readText(),
+        Contracts.read("title-case-v1.json"),
     ).jsonObject
 
     @Test

@@ -8,10 +8,13 @@ import app.penmoss.engine.bridge.BridgeProtocol
 import app.penmoss.engine.bridge.CopyFormat
 import app.penmoss.engine.bridge.CopyScope
 import app.penmoss.engine.bridge.FindPattern
+import app.penmoss.engine.bridge.NoteFieldValue
 import app.penmoss.engine.bridge.ParityFromEditor
 import app.penmoss.engine.bridge.ParityToEditor
 import app.penmoss.engine.bridge.PluginActionOffer
 import app.penmoss.engine.bridge.TextCounts
+import java.text.NumberFormat
+import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -22,8 +25,6 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
-import java.text.NumberFormat
-import java.util.Locale
 
 /** The open note's counts (T41, A505; T40 P8, NT24), as the page last took them. */
 data class NoteCounts(
@@ -32,7 +33,7 @@ data class NoteCounts(
     val minutes: Int,
     val selection: TextCounts?,
     /** The plugins' note facts (Token Count's, PEN-389), each a row of Info. */
-    val fields: List<app.penmoss.engine.bridge.NoteFieldValue> = emptyList(),
+    val fields: List<NoteFieldValue> = emptyList(),
 ) {
     /** `1,204 words · 6,780 characters · 5 min read`, as the web's status bar reads. */
     val label: String

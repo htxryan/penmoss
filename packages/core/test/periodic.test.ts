@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { isUlid, ulidTime } from '../src/ids';
 import {
   addDays,
+  addMonths,
   addWeeks,
+  daysInMonth,
   DEFAULT_DAILY_TEMPLATE,
   DEFAULT_TIME_ZONE,
   DEFAULT_WEEKLY_TEMPLATE,
@@ -204,5 +206,15 @@ describe('periodic note ids and templates (T19, A4)', () => {
     expect(periodicNoteId('daily', '2026-10-21', '#2')).not.toBe(
       periodicNoteId('daily', '2026-10-21'),
     );
+  });
+
+  it('computes month lengths and clamps addMonths across leap years and negative steps', () => {
+    expect(daysInMonth(2024, 2)).toBe(29);
+    expect(daysInMonth(2026, 2)).toBe(28);
+    expect(daysInMonth(2026, 4)).toBe(30);
+    expect(addMonths(plainDate(2026, 1, 31), 1).toString()).toBe('2026-02-28');
+    expect(addMonths(plainDate(2024, 1, 31), 1).toString()).toBe('2024-02-29');
+    expect(addMonths(plainDate(2026, 3, 31), -1).toString()).toBe('2026-02-28');
+    expect(addMonths(plainDate(2026, 1, 15), -13).toString()).toBe('2024-12-15');
   });
 });

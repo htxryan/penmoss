@@ -2,6 +2,7 @@ package app.penmoss.data
 
 import androidx.room.withTransaction
 import app.penmoss.engine.api.ChangesPage
+import app.penmoss.engine.api.InFolder
 import app.penmoss.engine.api.SyncTree
 import app.penmoss.engine.sync.ExchangeResult
 import app.penmoss.engine.sync.NoteContent
@@ -162,8 +163,6 @@ class RoomSyncStore(
         updates.notesWithPending(room).forEach { ids += it }
         if (ids.size < room) ids += notes.staleIds(room)
         if (prefetch && ids.size < room) ids += notes.missingIds(room)
-        // The offline index's text, one pass at a time and never on a metered run (T40 P6, A328).
-        if (prefetch && ids.size < room) ids += notes.textMissingIds(room)
         return ids.asSequence().filter { it !in skip }.take(limit).toList()
     }
 
@@ -185,7 +184,7 @@ class RoomSyncStore(
             textHash = note?.textHash,
             // Made here, never uploaded nor filed (T43, fix c): its first upload names its folder.
             fileOnUpload = note?.takeIf { it.toFile && !it.checkFrom && it.fileKind == null && it.epoch == null && !it.deleted }
-                ?.let { app.penmoss.engine.api.InFolder(it.fileIn) },
+                ?.let { InFolder(it.fileIn) },
         )
     }
 
@@ -226,7 +225,6 @@ class RoomSyncStore(
             contentClock = result.contentClock ?: note.contentClock,
             gone = note.gone || result.gone,
         )
-        index.saveExchangedText(result)
         // A copy withheld from the push (A886): what this reply kept apart joins it, never a
         // conflict copy of its own.
         if (updates.count(id, UpdateEntity.WITHHELD) > 0) updates.withholdRest(id)

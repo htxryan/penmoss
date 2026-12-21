@@ -4,7 +4,6 @@
  */
 import type { TagPromptNote } from '@penmoss/core/ai-description';
 import { describeTags, normaliseTag, tagMatches, type DescribedTag } from '@penmoss/core/tags';
-import type { EditOp } from '@penmoss/model/edit-engine';
 import {
   changeTagInDoc,
   setFrontmatterTag,
@@ -15,6 +14,7 @@ import {
 } from '@penmoss/model/tags';
 import { readTagDescriptions, setTagDescription } from '@penmoss/model/workspace';
 import { LocalError, type NoteCatalog } from './catalog';
+import type { LocalNoteWrites } from './note-writes';
 
 /** The most notes one tag listing returns. */
 const MAX_LISTED = 200;
@@ -35,8 +35,7 @@ export class LocalTags {
 
   constructor(
     private readonly notes: NoteCatalog,
-    /** The notebook's edit, which renames and deletes a tag in one note. */
-    private readonly edit: (id: string, op: EditOp) => void,
+    private readonly writes: LocalNoteWrites,
   ) {}
 
   tags(): { tags: Array<{ name: string; notes: number; description?: string }> } {
@@ -119,7 +118,7 @@ export class LocalTags {
     const notes = all
       .filter((note) => note.tags.some((tag) => tagMatches(tag, from)))
       .map((n) => n.id);
-    for (const id of notes) this.edit(id, { op: 'rename-tag', from, to });
+    for (const id of notes) this.writes.edit(id, { op: 'rename-tag', from, to }, null);
     this.moveDescriptions([{ from, to }]);
     return { from, to, notes };
   }
@@ -131,7 +130,7 @@ export class LocalTags {
       .all()
       .filter((note) => note.tags.some((each) => tagMatches(each, tag)))
       .map((n) => n.id);
-    for (const id of notes) this.edit(id, { op: 'delete-tag', tag });
+    for (const id of notes) this.writes.edit(id, { op: 'delete-tag', tag }, null);
     this.moveDescriptions([{ from: tag, to: null }]);
     return { tag, notes };
   }
@@ -232,6 +231,15 @@ export class LocalTags {
       setTagDescription(workspace, tag, text);
     }
     return { notes, descriptions: { ...done.descriptions } };
+  }
+
+  /** Sets or clears (when blank) a tag's description in WorkspaceDoc (PEN-68, A1677). */
+  setTagDescription(tag: string, description: string): { tag: string; description: string | null } {
+    const norm = normaliseTag(tag);
+    if (!norm) throw new LocalError(400, 'invalid_request', 'Not a valid tag');
+    const workspace = this.notes.workspace;
+    setTagDescription(workspace, norm, description);
+    return { tag: norm, description: readTagDescriptions(workspace)[norm] ?? null };
   }
 
   /** A note's document, or null when it is gone (deleted for good since). */

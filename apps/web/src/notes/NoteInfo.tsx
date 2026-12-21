@@ -16,18 +16,18 @@
  */
 import { readIdentity } from '@penmoss/model/note';
 import { noteKeyProblem, parseNoteKey } from '@penmoss/core/keys';
-import { copyText } from '@penmoss/editor';
+import { copyAppText } from '../clipboard';
 import type { Yjs14Replica } from '@penmoss/model/yjs14';
 import type { MetadataField } from '@penmoss/core/note-metadata';
 import { Icon } from '@penmoss/ui/icons';
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import { shortWhen } from '@penmoss/core/words';
-import { useTypedLength } from '../analytics/typed';
-import { NoteTags } from '../tags/NoteTags';
-import { useAllSources, useSource } from '../sources/hooks';
+import { useTypedLength } from '../analytics';
+import { NoteTags } from '../tags';
+import { useAllSources, useSource } from '../sources';
 import { useNoteMetadataSettings } from './metadata-state';
-import { useNoteList, useNotes } from './hooks';
-import { showToast } from '../toasts/toasts';
+import { useNoteEntry, useNotes } from './hooks';
+import { showToast } from '../toasts';
 import { useNoteCounts, useSaveStatus, type NoteStats } from './note-stats';
 import { noteFields } from '@penmoss/model/note-fields';
 import type { SaveStatus } from './save-status';
@@ -35,18 +35,18 @@ import type { OpenNote } from './open-note';
 import { kindLabel } from './kind';
 import { gitNotebookPath, linkHandler } from '../router';
 import { charactersLabel, readingLabel, wordsLabel } from '@penmoss/model/stats';
-import { DescriptionSection } from './DescriptionSection';
-import { PropertiesSection } from './PropertiesSection';
+import { DescriptionSection } from '../ai-descriptions';
+import { PropertiesSection } from '../properties';
 import { addressOf } from '../address';
 import { StatusFields } from './StatusFields';
-import { useFeatureOn } from '../plugins/features';
+import { useFeatureOn } from '../plugins';
 
 function SaveStatusLabel({ status }: { status: SaveStatus | null }) {
   const source = useSource();
   if (!status) return <span className="save-status">Opening…</span>;
   // Sync stopped: a red pill, to the notebook's page in Settings, which says why and has Sync Now
   // (finding 12 of Ryan's review of #192; the sidebar's dot leads there too, A1098).
-  if (status.state === 'stopped' && source?.kind === 'git') {
+  if (status.state === 'stopped' && source) {
     const path = gitNotebookPath(source.id);
     return (
       <a
@@ -191,7 +191,7 @@ export function PinnedMetadata({
 }) {
   const { underTitle } = useNoteMetadataSettings();
   const texts = useFieldTexts(noteId, replica, folder, stats);
-  const entry = useNoteList().find((item) => item.id === noteId);
+  const entry = useNoteEntry(noteId);
   const fields = useNoteDetails(noteId, replica)?.fields ?? {};
   if (underTitle.length === 0) return null;
   const frontmatterTags = Array.isArray(fields['tags']) ? (fields['tags'] as string[]) : [];
@@ -280,7 +280,7 @@ function useFieldTexts(
   folder: readonly string[],
   stats: NoteStats,
 ): Readonly<Record<TextField, string | undefined>> {
-  const entry = useNoteList().find((item) => item.id === noteId);
+  const entry = useNoteEntry(noteId);
   const notebook = useNoteNotebookName();
   const details = useNoteDetails(noteId, replica);
   const { doc, fields } = useNoteCounts(stats);
@@ -327,8 +327,7 @@ export function InfoPanel({
 }) {
   const id = useId();
   const notes = useNotes();
-  const noteList = useNoteList();
-  const entry = noteList.find((item) => item.id === noteId);
+  const entry = useNoteEntry(noteId);
   const currentKey = entry?.key ?? null;
   // The Key row while Note Keys is on in the note's notebook (PEN-389).
   const keysOn = useFeatureOn('noteKeys');
@@ -531,7 +530,7 @@ export function InfoPanel({
                       data-event="note.info.key-copy"
                       title="Copy Key"
                       onClick={() => {
-                        void copyText(document, currentKey);
+                        void copyAppText(currentKey);
                         showToast({
                           text: `Copied ${currentKey}`,
                           tone: 'done',

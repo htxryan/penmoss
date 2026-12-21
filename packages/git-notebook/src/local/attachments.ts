@@ -7,22 +7,40 @@ import {
   filePath,
   isImageType,
   MAX_ATTACHMENT_BYTES,
+  parseAttachmentPath,
   sha256Hex,
   sniffFileType,
 } from '@penmoss/core/attachments';
+import { fromBase64 } from '@penmoss/core/base64';
 import { formatBytes } from '@penmoss/core/words';
 import { planEdit, type EditOp } from '@penmoss/model/edit-engine';
 import { versionMarkdown } from '@penmoss/model/markdown';
 import type { NotebookOps } from '../ops';
 import { LocalError, fail, type NoteCatalog } from './catalog';
+import type { LocalNoteWrites } from './note-writes';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** Attachments, for `LocalNotebook`. */
+const ATTACHMENT_EXTS = [
+  'png',
+  'jpg',
+  'jpeg',
+  'gif',
+  'webp',
+  'svg',
+  'pdf',
+  'bin',
+  'heic',
+  'avif',
+] as const;
+const SHA256_HEX = /^[0-9a-f]{64}$/;
+const EXT_RE = /^[a-z0-9]{1,10}$/;
+
 export class LocalAttachments {
   constructor(
     private readonly notes: NoteCatalog,
     private readonly ops: NotebookOps,
-    /** An edit as this writer, as `LocalNotebook.edit` makes it. */
-    private readonly edit: (id: string, op: EditOp) => { readonly baseVersion: number },
+    private readonly writes: LocalNoteWrites,
   ) {}
 
   /**
@@ -54,10 +72,9 @@ export class LocalAttachments {
     readonly heading?: string;
   }) {
     const { doc } = this.notes.writableNote(input.id);
-    let bytes: Uint8Array;
+    let bytes: Uint8Array<ArrayBuffer>;
     try {
-      const binary = atob(input.data.replace(/\s+/g, ''));
-      bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+      bytes = fromBase64(input.data);
     } catch {
       throw new LocalError(400, 'invalid_request', 'data must be the file in base64');
     }
@@ -70,7 +87,7 @@ export class LocalAttachments {
       );
     }
     const contentType = sniffFileType(bytes.subarray(0, 64));
-    const sha256 = await sha256Hex(bytes as Uint8Array<ArrayBuffer>);
+    const sha256 = await sha256Hex(bytes);
     const path = isImageType(contentType)
       ? attachmentPath(sha256, contentType)
       : filePath(sha256, contentType, input.name);
@@ -91,8 +108,94 @@ export class LocalAttachments {
     const dry = planEdit(doc, op, this.notes.resolver(doc));
     if (!dry.ok) return fail(dry);
     const ext = path.slice(path.lastIndexOf('.') + 1);
-    await this.notes.op(() => this.ops.keepAttachment(bytes, ext));
-    const reply = this.edit(input.id, op);
+    await this.ops.keepAttachment(bytes, ext);
+    const reply = this.writes.edit(input.id, op, null);
     return { ...file, added: true, baseVersion: reply.baseVersion };
+  }
+
+  /**
+   * A file a note links to (PEN-280), by the path its markdown gives (`attachments/<hash>.<ext>`,
+   * any `../` before it): its bytes and type. Only the note's own files: `not_in_note` for another,
+   * `attachment_missing` when no copy here or on the branch has it yet.
+   */
+  async readAttachment(id: string, path: string) {
+    const { doc } = this.notes.requireNote(id);
+    const parsed = parseAttachmentPath(path.trim().replace(/[?#].*$/, ''));
+    if (!parsed) {
+      throw new LocalError(
+        400,
+        'invalid_request',
+        'path must be a file the note links to: attachments/<hash>.<ext>, as read_note shows it',
+      );
+    }
+    const canonical = `attachments/${parsed.sha256}.${parsed.ext}`;
+    if (!versionMarkdown(doc).includes(canonical)) {
+      throw new LocalError(404, 'not_in_note', 'The note does not link to that file');
+    }
+    const bytes = await this.attachmentAt(canonical);
+    if (!bytes) {
+      throw new LocalError(
+        404,
+        'attachment_missing',
+        'That file is not in this copy of the notebook yet',
+      );
+    }
+    return { path: canonical, contentType: sniffFileType(bytes.subarray(0, 64)), bytes };
+  }
+
+  /** Stores attachment bytes verified against their expected SHA-256 hash (A828). */
+  async keepAttachment(
+    sha256: string,
+    bytes: Uint8Array,
+    ext: string,
+  ): Promise<{ sha256: string; path: string }> {
+    if (!SHA256_HEX.test(sha256)) {
+      throw new LocalError(400, 'invalid_request', 'Not an attachment');
+    }
+    const cleanExt = ext.toLowerCase();
+    if (!EXT_RE.test(cleanExt)) {
+      throw new LocalError(400, 'invalid_request', 'Not a file extension');
+    }
+    const kept = await this.ops.keepAttachment(bytes, cleanExt);
+    if (kept.sha256 !== sha256) {
+      throw new LocalError(400, 'hash_mismatch', 'The file does not have that SHA-256');
+    }
+    return { sha256, path: kept.path };
+  }
+
+  /**
+   * Finds an attachment by SHA-256 in the local store, else at the branch's head, caching
+   * verified bytes back into the local store so they survive offline and clone resets (A1625).
+   */
+  async attachmentBySha(sha256: string): Promise<Uint8Array | null> {
+    if (!SHA256_HEX.test(sha256)) {
+      throw new LocalError(400, 'invalid_request', 'Not an attachment');
+    }
+    const engine = this.ops.engine;
+    const storage = engine.storage;
+    for (const ext of ATTACHMENT_EXTS) {
+      const local = await storage.readAttachment(`${sha256}.${ext}`);
+      if (local) return local;
+    }
+    const lastHead = engine.replica.state.lastHead;
+    if (!lastHead) return null;
+    const root = engine.transport.root;
+    const folder = `${root}attachments/`;
+    let files: ReadonlyMap<string, string>;
+    try {
+      files = await engine.transport.list(lastHead);
+    } catch {
+      return null;
+    }
+    for (const path of files.keys()) {
+      const name = path.slice(folder.length);
+      if (!path.startsWith(folder) || !name.startsWith(`${sha256}.`)) continue;
+      const bytes = (await engine.transport.read(lastHead, [path])).get(path) ?? null;
+      if (bytes && (await sha256Hex(bytes as Uint8Array<ArrayBuffer>)) === sha256) {
+        await bestEffort(storage.writeAttachment(name, bytes));
+      }
+      return bytes;
+    }
+    return null;
   }
 }

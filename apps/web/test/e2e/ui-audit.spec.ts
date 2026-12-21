@@ -84,9 +84,54 @@ test('finds a list squeezed to a sliver with the window empty below it', async (
 });
 
 test('finds nothing on a screen that keeps the conventions', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 600 });
   await page.setContent(`<!doctype html><body><fieldset style="border:1px solid #ccc;width:400px">
-    <legend>Analytics ID</legend><div style="display:flex;gap:8px">
-    <button style="width:150px">Share Usage Data</button><button style="width:150px">Don't Share</button>
-    </div></fieldset></body>`);
+      <legend>Analytics ID</legend><div style="display:flex;gap:8px">
+      <button style="width:150px">Share Usage Data</button><button style="width:150px">Don't Share</button>
+      </div>
+      <span style="display:inline-block;max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid #ccc"><bdi>A Very Long Truncated Title</bdi></span>
+      </fieldset></body>`);
   expect((await audit(page)).findings).toEqual([]);
+});
+
+test('finds undersized phone touch targets, non-flush bar controls, and off-scale type sizes', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setContent(`<!doctype html><html><head><style>
+      :root { --pm-text-sm: 13px; --pm-text-md: 14px; --pm-text-lg: 16px; }
+      body { margin: 0; font: 14px system-ui; }
+    </style></head><body>
+      <header class="tab-strip" data-bar style="display:flex;align-items:center;height:48px;border-bottom:1px solid #ccc">
+        <button class="icon-btn" style="width:32px;height:32px;border-radius:6px;margin:4px 0;font-size:14px">Menu</button>
+        <button class="icon-btn" style="width:48px;height:47px;border-radius:0;margin:0;border:0;font-size:14px">Search</button>
+      </header>
+      <main style="padding:12px">
+        <p style="font-size:19px">Off-scale heading text.</p>
+        <p style="font-size:14px">On-scale body text.</p>
+        <button class="btn" style="width:28px;height:28px;font-size:13px">Tiny</button>
+      </main>
+      <aside inert style="position:fixed;top:0;left:0;width:200px;height:100vh">
+        <button class="icon-btn" style="width:28px;height:28px;font-size:13px">Inert Close</button>
+      </aside>
+    </body></html>`);
+  const { findings } = await audit(page);
+  const kinds = (k: string) => findings.filter((f) => f.kind === k);
+  expect(kinds('touch-target')).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ where: expect.stringContaining('Menu') }),
+      expect.objectContaining({ where: expect.stringContaining('Tiny') }),
+    ]),
+  );
+  expect(
+    kinds('touch-target')
+      .map((f) => f.where)
+      .join(' '),
+  ).not.toContain('Inert Close');
+  expect(kinds('bar-control')).toEqual([
+    expect.objectContaining({ where: expect.stringContaining('Menu') }),
+  ]);
+  expect(kinds('type-role')).toEqual([
+    expect.objectContaining({ detail: expect.stringContaining('19 px') }),
+  ]);
 });

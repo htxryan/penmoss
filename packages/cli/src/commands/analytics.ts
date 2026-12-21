@@ -27,17 +27,14 @@ import {
   type LimitKey,
   type Limits,
   type StateName,
-} from '@penmoss/core/analytics';
-import { forgetShared, type AnalyticsStore } from '@penmoss/core/analytics/node';
+} from '@penmoss/analytics';
+import { forgetShared, type AnalyticsStore } from '@penmoss/analytics/node';
 import { UsageError } from '../args';
-import type { Command, Context } from '../command';
+import { group, type Command, type Context } from '../command';
 import { CliError, EXIT } from '../errors';
 import { iso, when } from '../format';
 import type { AnalyticsIo } from '../io';
 import { VERSION } from '../version';
-
-const ACTIONS = ['status', 'on', 'off', 'reset', 'forget', 'show', 'limits'] as const;
-type Action = (typeof ACTIONS)[number];
 
 const CLIENTS: readonly ClientFilter[] = ['all', 'app', 'cli', 'mcp'];
 
@@ -375,8 +372,9 @@ function limits(context: Context, analytics: AnalyticsIo, args: readonly string[
   throw new UsageError(`unknown limits action “${action}”: set or reset`);
 }
 
-export const analytics: Command = {
+export const analytics: Command = group({
   name: 'analytics',
+  default: 'status',
   summary: 'See and change usage analytics: sharing, ID, the record and its limits',
   usage: [
     'analytics [status]',
@@ -425,37 +423,67 @@ export const analytics: Command = {
     'penmoss analytics limits set events.days 30',
     'penmoss analytics limits reset',
   ],
-  async run(context) {
-    const [first, ...rest] = context.positionals;
-    const action: Action = first === undefined ? 'status' : (first as Action);
-    if (!(ACTIONS as readonly string[]).includes(action)) {
-      throw new UsageError(`unknown action “${first}”: ${ACTIONS.join(', ')}`);
-    }
-    const showOnly = ['client', 'state', 'limit', 'before'].filter(
-      (flag) => context.flags[flag] !== undefined,
-    );
-    if (action !== 'show' && showOnly.length > 0) {
-      throw new UsageError(`--${showOnly[0]} is for penmoss analytics show`);
-    }
-    if (action !== 'limits' && rest.length > 0) {
-      throw new UsageError(`unexpected argument “${rest[0]}”`);
-    }
-    const analytics = analyticsOf(context);
-    switch (action) {
-      case 'status':
-        return status(context, analytics);
-      case 'on':
-        return turn(context, analytics, 'yes');
-      case 'off':
-        return turn(context, analytics, 'no');
-      case 'reset':
-        return reset(context, analytics);
-      case 'forget':
-        return forget(context, analytics);
-      case 'show':
-        return show(context, analytics);
-      case 'limits':
-        return limits(context, analytics, rest);
-    }
-  },
-};
+  subcommands: [
+    {
+      name: 'status',
+      flags: [],
+      run(context) {
+        context.args([]);
+        status(context, analyticsOf(context));
+        return Promise.resolve();
+      },
+    },
+    {
+      name: 'on',
+      flags: [],
+      run(context) {
+        context.args([]);
+        turn(context, analyticsOf(context), 'yes');
+        return Promise.resolve();
+      },
+    },
+    {
+      name: 'off',
+      flags: [],
+      run(context) {
+        context.args([]);
+        turn(context, analyticsOf(context), 'no');
+        return Promise.resolve();
+      },
+    },
+    {
+      name: 'reset',
+      flags: [],
+      run(context) {
+        context.args([]);
+        reset(context, analyticsOf(context));
+        return Promise.resolve();
+      },
+    },
+    {
+      name: 'forget',
+      flags: [],
+      async run(context) {
+        context.args([]);
+        await forget(context, analyticsOf(context));
+      },
+    },
+    {
+      name: 'show',
+      flags: ['client', 'state', 'limit', 'before'],
+      run(context) {
+        context.args([]);
+        show(context, analyticsOf(context));
+        return Promise.resolve();
+      },
+    },
+    {
+      name: 'limits',
+      flags: [],
+      run(context) {
+        limits(context, analyticsOf(context), context.positionals);
+        return Promise.resolve();
+      },
+    },
+  ],
+});

@@ -1,0 +1,90 @@
+package app.penmoss.engine.settings
+
+import app.penmoss.engine.Contracts
+import app.penmoss.engine.api.string
+import kotlin.random.Random
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The theme editor's changes (T40 P1b, A417) are the web's: `settings-v1.json`'s `customTheme`
+ * cases, written from `@penmoss/ui`'s `duplicateTheme` and `deletedTheme`.
+ */
+class ThemeEditsTest {
+    private val custom: JsonObject = run {
+        val file = Contracts.file("settings-v1.json")
+        Json.parseToJsonElement(file.readText()).jsonObject.getValue("customTheme").jsonObject
+    }
+    private val catalogue = ThemeCatalogue.bundled
+
+    @Test
+    fun aDuplicateIsTheWebsCopy() {
+        for (each in custom.getValue("duplicates").jsonArray.map { it.jsonObject }) {
+            val made = ThemeEdits.duplicate(each.getValue("source").jsonObject, each.string("id")!!, each.string("name")!!, catalogue)
+            assertEquals(each.getValue("theme").jsonObject, made)
+        }
+    }
+
+    @Test
+    fun aCopysNameIsTheFirstFreeOne() {
+        for (each in custom.getValue("names").jsonArray.map { it.jsonObject }) {
+            val existing = each.getValue("existing").jsonArray.map { it.jsonPrimitive.content }
+            assertEquals(each.string("name"), ThemeEdits.copyName(each.string("source")!!, existing))
+        }
+    }
+
+    @Test
+    fun anEditAndADeletionAreTheWebs() {
+        val duplicate = custom.getValue("duplicates").jsonArray[0].jsonObject.getValue("theme").jsonObject
+        var edited = ThemeEdits.withName(duplicate, "Nord ink")
+        edited = ThemeEdits.withColour(edited, "light", "accent", "#204080")
+        assertEquals(custom.getValue("edited").jsonObject, edited)
+        assertEquals(custom.getValue("deletion").jsonObject, ThemeEdits.deletion(duplicate, catalogue))
+        // Upper-case hex is stored as the web stores it; anything else is not a colour.
+        assertEquals("#abcdef", ThemeEdits.colours(ThemeEdits.withColour(duplicate, "dark", "bg", "#ABCDEF"), "dark")["bg"])
+        assertFalse(Colour.isHex("red"))
+        assertEquals(60, ThemeEdits.withName(duplicate, "x".repeat(80)).string("name")!!.length)
+        assertEquals(ThemeEdits.UNTITLED, ThemeEdits.cleanName("   "))
+        assertEquals(44, ThemeEdits.width(ThemeEdits.withWidth(duplicate, 44)))
+        assertEquals("Georgia, serif", ThemeEdits.font(ThemeEdits.withFont(duplicate, "body", "Georgia, serif"), "body"))
+    }
+
+    @Test
+    fun aNewIdIsACustomOne() {
+        val id = ThemeEdits.newId(Random(7))
+        // The web's custom theme ids (A416).
+        assertTrue(id, Regex("^custom-[a-z0-9]{1,32}$").matches(id))
+        assertEquals(19, id.length)
+    }
+
+    @Test
+    fun theCatalogueHasTheEditorsGroupsFontsAndWidth() {
+        assertEquals(listOf("surfaces", "text", "states", "code", "callouts", "graph"), catalogue.groups.map { it.id })
+        assertTrue(catalogue.fonts.isNotEmpty())
+        assertEquals(32..72, catalogue.width)
+        // Every token belongs to a group the editor shows.
+        assertTrue(catalogue.tokens.all { token -> catalogue.groups.any { it.id == token.group } })
+    }
+
+    @Test
+    fun theColourSheetsHueSaturationAndBrightnessGiveBackEveryBuiltInColour() {
+        for (theme in catalogue.builtIns) {
+            for (variant in listOf("light", "dark")) {
+                for (hex in ThemeEdits.colours(theme, variant).values) {
+                    val (h, sat, v) = Colour.hsv(hex)
+                    assertEquals(hex, Colour.fromHsv(h, sat, v))
+                }
+            }
+        }
+        assertEquals("#ff0000", Colour.fromHsv(0f, 1f, 1f))
+        assertEquals("#00ff00", Colour.fromHsv(120f, 1f, 1f))
+        assertEquals("#808080", Colour.fromHsv(200f, 0f, 128f / 255f))
+    }
+}

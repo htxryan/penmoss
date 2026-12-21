@@ -300,3 +300,134 @@ export function parseTitleKeyPrefix(
   if (!trimmedTitle) return null;
   return { prefix, number, key: `${prefix}-${number}`, trimmedTitle };
 }
+
+export interface KeyMigrationNote {
+  readonly id: string;
+  readonly title: string;
+  readonly key?: string | null | undefined;
+  readonly kind?: string | null | undefined;
+  readonly deleted?: boolean | undefined;
+}
+
+interface KeyMigrationItem {
+  readonly id: string;
+  readonly key: string;
+  readonly oldTitle: string;
+  readonly newTitle: string;
+}
+
+type KeyMigrationCounterAction =
+  | { readonly kind: 'raiseFloor'; readonly folderId: string; readonly floor: number }
+  | { readonly kind: 'setFolderKeys'; readonly folderId: string; readonly config: FolderKeyConfig }
+  | null;
+
+export interface KeyMigrationPlan {
+  readonly prefix: string | null;
+  readonly floor: number;
+  readonly nextNumber: number;
+  readonly items: readonly KeyMigrationItem[];
+  readonly counterAction: KeyMigrationCounterAction;
+}
+
+function isMigratableNoteKind(kind: string | null | undefined): boolean {
+  return (
+    kind === undefined || kind === null || kind === 'note' || kind === 'daily' || kind === 'weekly'
+  );
+}
+
+function asciiCompare(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/**
+ * Plans opt-in legacy `<PREFIX>-<n>: <title>` key migration for a folder subtree (A1979).
+ *
+ * Shared across Mac/Web (`Notes.migrateFolderKeys`), CLI, MCP, and Android (`NotebookOps.migrateFolderKeys`)
+ * so every surface applies identical rules:
+ * - Only notes (`note`, `daily`, `weekly`, or absent kind) without an existing key and not deleted.
+ * - Target prefix order: explicit normalised `prefix`, else effective folder counter (including
+ *   inherited ancestor), else dominant prefix across candidate titles (ASCII tie-broken).
+ * - Items sorted by sequence number, then note ID (ASCII tie-broken).
+ * - Floor seeds from the effective folder counter (when matching prefix), all non-purged existing
+ *   keys in the notebook (Trash included), and the migrated items themselves.
+ * - Counter action raises the owning ancestor's floor when matching prefix, else sets the target
+ *   folder's counter while preserving its `keyInherit` flag; skipped when nothing migrates.
+ */
+export function planKeyMigration(input: {
+  readonly folderId: string;
+  readonly folders: ReadonlyMap<
+    string,
+    Pick<FolderRecord, 'id' | 'parentId' | 'keyPrefix' | 'keyFloor' | 'keyInherit'>
+  >;
+  readonly notes: Iterable<KeyMigrationNote>;
+  readonly existingKeys: Iterable<string | null | undefined>;
+  readonly prefix?: string | null;
+}): KeyMigrationPlan {
+  const rawPrefix = typeof input.prefix === 'string' ? input.prefix.trim() : '';
+  const wantedPrefix = rawPrefix ? normaliseKeyPrefix(rawPrefix) : null;
+  if (rawPrefix && !wantedPrefix) {
+    return { prefix: null, floor: 0, nextNumber: 1, items: [], counterAction: null };
+  }
+
+  const candidates: Array<KeyMigrationItem & { readonly prefix: string; readonly number: number }> =
+    [];
+  for (const note of input.notes) {
+    if (note.deleted || note.key || !isMigratableNoteKind(note.kind)) continue;
+    const parsed = parseTitleKeyPrefix(note.title, wantedPrefix);
+    if (!parsed) continue;
+    candidates.push({
+      id: note.id,
+      key: parsed.key,
+      prefix: parsed.prefix,
+      number: parsed.number,
+      oldTitle: note.title,
+      newTitle: parsed.trimmedTitle,
+    });
+  }
+
+  const effective = effectiveFolderKeyConfig(input.folderId, input.folders);
+  const counts = new Map<string, number>();
+  for (const c of candidates) counts.set(c.prefix, (counts.get(c.prefix) ?? 0) + 1);
+  const inferredPrefix =
+    [...counts.entries()].sort((a, b) => b[1] - a[1] || asciiCompare(a[0], b[0]))[0]?.[0] ?? null;
+  const chosen = wantedPrefix ?? effective?.config.prefix ?? inferredPrefix;
+
+  const filtered = chosen
+    ? candidates
+        .filter((c) => c.prefix === chosen)
+        .sort((a, b) => a.number - b.number || asciiCompare(a.id, b.id))
+    : [];
+
+  let floor = effective && effective.config.prefix === chosen ? effective.config.floor : 0;
+  if (chosen) {
+    for (const raw of input.existingKeys) {
+      const parsed = parseNoteKey(raw);
+      if (parsed && parsed.prefix === chosen && parsed.number > floor) floor = parsed.number;
+    }
+    for (const item of filtered) {
+      if (item.number > floor) floor = item.number;
+    }
+  }
+
+  let counterAction: KeyMigrationCounterAction = null;
+  if (chosen && filtered.length > 0) {
+    if (effective && effective.config.prefix === chosen) {
+      counterAction = { kind: 'raiseFloor', folderId: effective.folderId, floor };
+    } else {
+      const folder = input.folders.get(input.folderId);
+      counterAction = {
+        kind: 'setFolderKeys',
+        folderId: input.folderId,
+        config: { prefix: chosen, floor, inherit: folder?.keyInherit !== false },
+      };
+    }
+  }
+
+  return {
+    prefix: chosen,
+    floor,
+    nextNumber: floor + 1,
+    items: filtered.map(({ id, key, oldTitle, newTitle }) => ({ id, key, oldTitle, newTitle })),
+    counterAction,
+  };
+}

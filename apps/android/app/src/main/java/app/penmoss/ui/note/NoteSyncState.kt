@@ -4,7 +4,7 @@ import app.penmoss.sync.SyncStatus
 
 // --- The note's sync icon (PL10) ---
 
-/** Where one note stands with its notebook's notes server (PL10, A429), from the phone's own state. */
+/** Where one note stands with its notebook engine (PL10, A429), from the phone's own state. */
 enum class NoteSyncState(val label: String, val explanation: String) {
     SYNCED("Synced", "Penmoss has every edit made to this note on this phone."),
     SYNCING("Syncing", "This note's edits are being sent now."),
@@ -37,7 +37,7 @@ data class NoteSync(val state: NoteSyncState, val picturesFailed: Int = 0) {
 fun noteSyncState(status: SyncStatus, unsent: Int, picturesWaiting: Int, picturesFailed: Int = 0): NoteSync {
     val waiting = unsent + picturesWaiting > 0
     val state = when {
-        status is SyncStatus.Offline && !status.serverError -> NoteSyncState.OFFLINE
+        status is SyncStatus.Offline && !status.engineError -> NoteSyncState.OFFLINE
         status is SyncStatus.Offline && waiting -> NoteSyncState.FAILING
         picturesFailed > 0 -> NoteSyncState.PICTURES_FAILED
         status is SyncStatus.Syncing && waiting -> NoteSyncState.SYNCING

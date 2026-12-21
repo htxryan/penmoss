@@ -5,8 +5,8 @@
  * APIs: only `node-io.ts` and `node-notebooks.ts` use them.
  */
 
-import type { AnalyticsOs, Channel, ConsentFile } from '@penmoss/core/analytics';
-import type { AnalyticsStore } from '@penmoss/core/analytics/node';
+import type { AnalyticsOs, Channel, ConsentFile } from '@penmoss/analytics';
+import type { AnalyticsStore } from '@penmoss/analytics/node';
 import type { Embedder, VectorCache } from '@penmoss/core/search';
 import type { LocalNotebook, ToolCallRecord } from '@penmoss/git-notebook/local';
 
@@ -16,7 +16,8 @@ import type { VaultEntry } from '@penmoss/core/obsidian';
 import type { PluginRegistry } from '@penmoss/plugins/registry';
 import type { PluginStates } from '@penmoss/plugins/state';
 import type { AgentKind } from '@penmoss/plugins/agent';
-import type { NativeHostHandler } from './native-host';
+import type { NativeHostHandler } from '@penmoss/core/extension/native';
+import type { GitAnswer, GitNotebookInfo } from '@penmoss/host-api';
 
 /**
  * Where secrets are kept between runs: git notebooks' tokens and writer secrets (T50), in the OS
@@ -316,7 +317,7 @@ export interface AnalyticsIo {
 interface NativeHostIo {
   input(): AsyncIterable<Uint8Array>;
   write(frame: Uint8Array): Promise<void> | void;
-  readonly handler: NativeHostHandler;
+  readonly handler: NativeHostHandler<GitNotebookInfo, GitAnswer<unknown>>;
 }
 
 export interface Io {
@@ -334,6 +335,8 @@ export interface Io {
   readonly openUrl: (url: string) => Promise<boolean>;
   /** A file's bytes (`penmoss attach`); absent where the CLI has no files to read. */
   readonly readFile?: (path: string) => Promise<Uint8Array>;
+  /** Writes a file's bytes (`penmoss attachment get --output`); absent where the CLI cannot write files. */
+  readonly writeFile?: (path: string, bytes: Uint8Array) => Promise<void>;
   /** A file's size in bytes, so `penmoss attach` refuses one too large before reading it. */
   readonly fileSize?: (path: string) => Promise<number>;
   /**

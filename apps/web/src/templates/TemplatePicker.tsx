@@ -1,11 +1,8 @@
 import { filterTemplates, type TemplateEntry } from '@penmoss/core/templates';
 import { Icon } from '@penmoss/ui/icons';
 import { useMemo, useState } from 'react';
-import { useTrackedDialog } from '../analytics/dialog';
-import { DialogClose } from '../shell/DialogClose';
-import { ModalOverlay } from '../shell/ModalOverlay';
-import { PickerField, PickerListbox } from '../shell/picker';
-import { usePickerList } from '../shell/picker-list';
+import { useTrackedDialog } from '../analytics';
+import { DialogClose, ModalOverlay, PickerField, PickerListbox, usePickerList } from '../shell';
 
 /**
  * New Note from Template… and Insert Template… (PEN-363): the notebook's templates, found as you

@@ -2,6 +2,7 @@ import { BOOKMARKS_SETTING, QUICK_ACCESS_SETTING } from '@penmoss/core/quick-acc
 import { GRAPH_VIEW_SETTING, isLocalSetting, PLUGIN_SETTING_PREFIX } from '@penmoss/core/settings';
 import { ICON_SETTING_PREFIX } from '@penmoss/core/item-icons';
 import { BADGE_SETTINGS } from './badge';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /**
  * Settings copied from one notebook to another (Quanta feedback 3, item 10; A1137): the
@@ -12,16 +13,18 @@ import { BADGE_SETTINGS } from './badge';
  * nor the graph's view (PEN-379): its searches and folder are about the notebook's own notes;
  * nor a plugin's settings (`plugin.<id>`), which follow their own notebook.
  */
-const NOT_COPIED: ReadonlySet<string> = new Set([
-  QUICK_ACCESS_SETTING,
-  BOOKMARKS_SETTING,
-  GRAPH_VIEW_SETTING,
-  ...BADGE_SETTINGS,
-]);
+let cachedNotCopied: ReadonlySet<string> | null = null;
+const notCopiedSet = (): ReadonlySet<string> =>
+  (cachedNotCopied ??= new Set([
+    QUICK_ACCESS_SETTING,
+    BOOKMARKS_SETTING,
+    GRAPH_VIEW_SETTING,
+    ...BADGE_SETTINGS,
+  ]));
 
 /** Not copied: Quick Access, the badge, the icons, the graph's view, plugins' settings, and the look and layout, which stay on each device (A1626). */
 const notCopied = (key: string): boolean =>
-  NOT_COPIED.has(key) ||
+  notCopiedSet().has(key) ||
   isLocalSetting(key) ||
   key.startsWith(ICON_SETTING_PREFIX) ||
   key.startsWith(PLUGIN_SETTING_PREFIX);
@@ -66,10 +69,8 @@ export function readInStep(storage: Pick<Storage, 'getItem'> | null): boolean {
 }
 
 export function writeInStep(storage: Pick<Storage, 'setItem' | 'removeItem'> | null, on: boolean) {
-  try {
+  bestEffort(() => {
     if (on) storage?.setItem(IN_STEP_KEY, 'true');
     else storage?.removeItem(IN_STEP_KEY);
-  } catch {
-    // Private mode: the choice lasts this session only.
-  }
+  });
 }

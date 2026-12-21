@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react';
-import { SettingRow, Switch } from '../pages/settings-rows';
-import { desktop } from './bridge';
+import { SettingRow, Switch } from '../settings/kit';
+import { desktop } from '@penmoss/host-api';
 
 /**
  * Settings → Quick Capture → Show in the Menu Bar (T51 item 17, A945; on Quick Capture since

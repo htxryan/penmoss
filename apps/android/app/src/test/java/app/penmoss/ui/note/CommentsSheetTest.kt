@@ -21,11 +21,10 @@ import app.penmoss.editor.NoteComments
 import app.penmoss.engine.api.AgentSession
 import app.penmoss.engine.api.AgentSessionList
 import app.penmoss.engine.api.ApiException
-import app.penmoss.engine.api.PenmossCommentsApi
 import app.penmoss.engine.bridge.CommentAuthor
 import app.penmoss.engine.bridge.CommentDelivery
 import app.penmoss.engine.bridge.CommentEntry
-import app.penmoss.engine.bridge.CommentTarget
+import app.penmoss.engine.api.CommentTarget
 import app.penmoss.engine.bridge.CommentThread
 import app.penmoss.engine.bridge.DeliveryFailure
 import app.penmoss.engine.bridge.DeliveryState
@@ -234,7 +233,7 @@ class CommentsSheetTest {
     @Test
     fun sendToReadsTheSessionsHandsThemOnAndSaysWhenItCannot() = runBlocking {
         var fail: Exception? = null
-        val api = object : PenmossCommentsApi {
+        val api = object : app.penmoss.engine.api.FakeNotebookApi() {
             override suspend fun agentSessions(): AgentSessionList {
                 fail?.let { throw it }
                 return listed
@@ -252,7 +251,7 @@ class CommentsSheetTest {
         model.load()
         withTimeout(5_000) { model.ui.first { !it.loading } }
         assertTrue(model.ui.value.problem!!.startsWith("Penmoss couldn’t read the notebook’s agent sessions"))
-        fail = ApiException(503, "starting", "The notebook is opening")
+        fail = ApiException("starting", "The notebook is opening")
         model.load()
         withTimeout(5_000) { model.ui.first { !it.loading } }
         assertEquals("Penmoss couldn’t list the agent sessions: The notebook is opening.", model.ui.value.problem)

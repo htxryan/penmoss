@@ -1,6 +1,6 @@
-/** Which of the tree's rows are drawn (A1793): what shows, a margin each way, and the pinned. */
+/** Which rows are drawn in virtualised lists (A1793, PEN-409): fixed spans and variable offsets. */
 import { describe, expect, it } from 'vitest';
-import { drawnSpans, OVERSCAN, VIRTUAL_FROM } from '../../src/workspace/virtual-rows';
+import { drawnSpans, offsetWindow, OVERSCAN, VIRTUAL_FROM } from '../../src/shell/virtual-window';
 
 const H = 28;
 const view = (fromRow: number, rows: number) => ({
@@ -52,5 +52,41 @@ describe('the rows drawn', () => {
     expect(spans.at(-1)).toEqual({ from: 4999, to: 5000 });
     expect(spans).toHaveLength(3);
     for (let i = 1; i < spans.length; i++) expect(spans[i]!.from).toBeGreaterThan(spans[i - 1]!.to);
+  });
+});
+
+describe('offsetWindow', () => {
+  it('handles empty offset tables cleanly', () => {
+    expect(offsetWindow([0], 0, 400, 100)).toEqual({
+      first: 0,
+      last: 0,
+      topSpacer: 0,
+      bottomSpacer: 0,
+      totalHeight: 0,
+    });
+  });
+
+  it('matches linear scan over mixed group and row heights across scroll offsets', () => {
+    const offsets: number[] = [0];
+    for (let i = 0; i < 200; i++) {
+      offsets.push(offsets.at(-1)! + (i % 11 === 0 ? 32 : 36));
+    }
+    const total = offsets.at(-1)!;
+    for (const scrollTop of [0, 15, 320, 1400, 3800, total - 100, total + 200]) {
+      const got = offsetWindow(offsets, scrollTop, 400, 36 * 6);
+      const startY = Math.max(0, scrollTop - 36 * 6);
+      const endY = scrollTop + 400 + 36 * 6;
+      let wantFirst = 0;
+      while (wantFirst < 200 && offsets[wantFirst + 1]! <= startY) wantFirst++;
+      let wantLast = wantFirst;
+      while (wantLast < 200 && offsets[wantLast]! < endY) wantLast++;
+      expect(got).toEqual({
+        first: wantFirst,
+        last: wantLast,
+        topSpacer: offsets[wantFirst]!,
+        bottomSpacer: total - offsets[wantLast]!,
+        totalHeight: total,
+      });
+    }
   });
 });

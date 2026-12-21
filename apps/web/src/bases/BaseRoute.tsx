@@ -7,94 +7,55 @@
 import {
   type BaseFile,
   type BaseView,
-  type Lane,
   type QueryResult,
   baseProperties,
   baseStats,
   findProperty,
   isShownLayout,
-  laneKind,
   layoutState,
   optionProperties,
+  propertyLabel,
   queryJson,
   withColumns,
   withSetting,
   withView,
-  laneValue,
-  propertyLabel,
 } from '@penmoss/core/bases';
-import { MAX_BOOKMARKS } from '@penmoss/core/quick-access';
-import {
-  type PropertyType,
-  type PropertyValue,
-  type PropertySchema,
-  isChoiceType,
-  optionValuesOf,
-} from '@penmoss/core/properties';
+import { type PropertySchema, isChoiceType } from '@penmoss/core/properties';
 import { displayTitle } from '@penmoss/core/titles';
 import { folderPath } from '@penmoss/core/workspace';
-import { setNewNotesIn } from '@penmoss/model/base';
-import {
-  TOP_LEVEL,
-  automaticPlace,
-  folderByPath,
-  newNotePlace,
-  newNoteProperties,
-} from '@penmoss/model/base-edit';
 import { setTitle } from '@penmoss/model/note';
-import { removeProperty, setProperty } from '@penmoss/model/properties';
-import { WorkspaceError } from '@penmoss/model/workspace';
 import { Icon } from '@penmoss/ui/icons';
 import type * as Y from '@y/y';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useCommand, useCommandShown, useCommands } from '../commands/hooks';
-import { EditOptionsDialog } from '../notes/EditOptions';
-import { COPIED_AGENT_REFERENCE, useCopyAgentReference } from '../notes/agent-reference';
-import { useOpenInBrowser } from '../notes/open-in-browser';
-import { OpenInAppButton } from '../relay/OpenInAppButton';
-import { useNoteList, useNotes } from '../notes/hooks';
-import { useQuickAccess } from '../notes/quick-access';
-import { navigate, notePath } from '../router';
-import { AppBar } from '../shell/AppBar';
-import { useNarrowWindow } from '../shell/media';
-import { Menu, MenuItem } from '../shell/Menu';
-import { useSource } from '../sources/hooks';
-import { useStripEnd, useTabs } from '../tabs/hooks';
-import { closeTabsOfTrashed } from '../tabs/trash';
-import { showToast } from '../toasts/toasts';
-import { trashedNote } from '../trash/trashed';
-import { openNoteWindow } from '../window/open';
-import { FolderPicker } from '../workspace/FolderPicker';
-import { folderChoices, planMoveTo } from '../workspace/model';
-import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
-import { folderTreeOf, useFolderTree } from '../workspace/tree';
+import { useItemNoteCommands, useNoteList } from '../notes';
+import { usePluginRegistry } from '../plugins';
+import { AppBar, InlineNameField } from '../shell';
+import { useStripEnd } from '../tabs';
+import { useWorkspace, useWorkspaceState } from '../workspace';
+import { BaseActionsMenu } from './BaseActionsMenu';
+import { BaseEditOptions } from './BaseEditOptions';
 import { BaseColumns } from './BasePanel';
+import { BaseSettings } from './BaseSettings';
 import { BoardView } from './BoardView';
 import { BulkBar } from './BulkBar';
 import { CardsView } from './CardsView';
-import { useBaseSelection } from './selection';
+import { FilterPanel } from './FilterPanel';
+import { GroupPanel } from './GroupPanel';
 import { ListView } from './ListView';
-import { PluginLayoutView } from './PluginLayoutView';
-import { usePluginRegistry } from '../plugins/use-plugins';
 import { type BuilderContext, saveView, useOpenBase } from './model';
-import { fillNewNote } from './new-note';
-import { BasePopover, PopRow } from './Popover';
+import { OptionsMenu, type Tool } from './OptionsMenu';
+import { PluginLayoutView } from './PluginLayoutView';
+import { PropertiesPanel } from './PropertiesPanel';
 import { useBaseFiles, useBaseQuery } from './query';
-import { TableView } from './TableView';
-import {
-  FilterEditor,
-  FilterPanel,
-  GroupPanel,
-  OptionsMenu,
-  PropertiesPanel,
-  ResultsPanel,
-  SortPanel,
-  type Tool,
-} from './Tools';
+import { ResultsPanel } from './ResultsPanel';
+import { useBaseSelection } from './selection';
 import { shownViews } from './shown-views';
-import { ViewTabs } from './ViewTabs';
+import { SortPanel } from './SortPanel';
+import { TableView } from './TableView';
+import { useBaseActions } from './use-base-actions';
 import { ViewSettings } from './ViewSettings';
+import { ViewTabs } from './ViewTabs';
 import './base.css';
 
 export function BaseRoute({ id }: { readonly id: string }) {
@@ -125,7 +86,6 @@ function BasePage({
   readonly title: string;
   readonly base: NonNullable<ReturnType<typeof useOpenBase>['base']>;
 }) {
-  const notes = useNotes();
   const workspace = useWorkspace();
   const { snapshot } = useWorkspaceState();
   const list = useNoteList();
@@ -178,7 +138,7 @@ function BasePage({
           base,
           view,
           result,
-          (id) => findProperty(properties, id)?.label ?? propertyLabel(base, id),
+          (propId) => findProperty(properties, propId)?.label ?? propertyLabel(base, propId),
         ).join(' · ')
       : null;
   const folders = useMemo(
@@ -230,240 +190,30 @@ function BasePage({
     [layoutResult, view, titles, id, title],
   );
 
-  const saveCell = (noteId: string, name: string, value: PropertyValue, type: PropertyType) => {
-    if (isChoiceType(type)) workspace.addPropertyOptions(name, optionValuesOf(value));
-    notes
-      .editNote(noteId, (noteDoc) =>
-        setProperty(noteDoc, name, value, null, type === 'other' ? undefined : type),
-      )
-      .catch((error: unknown) =>
-        showToast({
-          text: `Couldn’t change ${name}: ${error instanceof Error ? error.message : String(error)}`,
-          tone: 'error',
-          testId: 'base-cell-error',
-        }),
-      );
-  };
-
-  const tabs = useTabs();
-  const openRow = (noteId: string, where: 'here' | 'tab') => {
-    if (where === 'tab' && tabs) tabs.open(notePath(noteId), false);
-    else navigate(notePath(noteId));
-  };
-  const newNote = (
-    extra: Readonly<Record<string, PropertyValue>> = {},
-    folder?: { readonly id: string | null; readonly name: string },
-  ) => {
-    const place = folder
-      ? { folderId: folder.id, name: folder.name, automatic: false }
-      : newNotePlace(snapshot, base, view, id);
-    const properties = newNoteProperties(base, view, extra);
-    const noteId = notes.create(new Date(), { folderId: place.folderId });
-    workspace.registerNote(noteId, place.folderId);
-    if (Object.keys(properties).length) {
-      void notes.editNote(noteId, (noteDoc) => fillNewNote(noteDoc, properties));
-    }
-    showToast({
-      text: `New note in ${place.folderId === null ? place.name : `“${place.name}”`}`,
-      tone: 'done',
-      testId: 'base-new-note-toast',
-    });
-    if (tabs) tabs.open(notePath(noteId), false);
-    else navigate(notePath(noteId));
-  };
-
-  // A Board's card moved to another lane: the lanes' property set (or removed, for the None
-  // lane), or the note moved to the lane's folder.
-  const moveCard = (fileId: string, lane: Lane) => {
-    const by = view?.groupBy?.property;
-    if (!by) return;
-    const kind = laneKind(by);
-    if (kind === 'folder') {
-      const path = lane.key === null ? '' : String(lane.label);
-      const folderId = path === '' ? null : (folderByPath(snapshot, path) ?? undefined);
-      if (folderId === undefined) return;
-      const plan = planMoveTo(
-        folderTreeOf(workspace.getState().snapshot, list).tree,
-        fileId,
-        folderId,
-      );
-      if (plan.type !== 'move') {
-        if (plan.type === 'refused') showToast({ text: plan.reason, tone: 'error' });
-        return;
-      }
-      try {
-        workspace.apply(plan);
-      } catch (error) {
-        if (!(error instanceof WorkspaceError)) throw error;
-        showToast({ text: `${error.message}.`, tone: 'error' });
-      }
-      return;
-    }
-    if (kind !== 'property') return;
-    const name = by.startsWith('note.') ? by.slice(5) : by;
-    const value = laneValue(lane.key);
-    if (value === null) {
-      void notes.editNote(fileId, (noteDoc) => removeProperty(noteDoc, name));
-      return;
-    }
-    saveCell(fileId, name, value, schema[name]?.type ?? 'other');
-  };
-
-  const moveCards = (fileIds: readonly string[], lane: Lane) => {
-    for (const fileId of fileIds) moveCard(fileId, lane);
-  };
-
-  // New Note in a Board's lane: with the lane's value, or in the lane's folder.
-  const newNoteIn = (lane: Lane) => {
-    const by = view?.groupBy?.property;
-    if (!by) return;
-    if (laneKind(by) === 'folder') {
-      const path = lane.key === null ? '' : String(lane.label);
-      const folderId = path === '' ? null : folderByPath(snapshot, path);
-      if (folderId === undefined) return;
-      newNote({}, { id: folderId, name: path === '' ? 'the top level' : path.split('/').at(-1)! });
-      return;
-    }
-    const value = laneValue(lane.key);
-    const name = by.startsWith('note.') ? by.slice(5) : by;
-    newNote(value === null ? {} : { [name]: value });
-  };
+  const { saveCell, openRow, openInTab, newNote, moveCard, moveCards, newNoteIn } = useBaseActions({
+    id,
+    base,
+    view,
+    snapshot,
+    schema,
+  });
 
   // What a note's actions do, for a base (the same commands as the palette's).
-  const quickAccess = useQuickAccess();
-  const copyAgentReference = useCopyAgentReference();
-  useCommand('note.delete', () => {
-    const done = notes.deleteNote(id);
-    if (!closeTabsOfTrashed([id])) navigate('/');
-    trashedNote.set({ notes: [{ id, title }], done, from: notes });
+  const { pinned, canOpenInBrowser } = useItemNoteCommands({
+    id,
+    getTitle: () => title,
+    noun: 'base',
   });
-  useCommand('note.copyAgentReference', () => {
-    void copyAgentReference(id).then((done) =>
-      showToast({
-        text: done ? COPIED_AGENT_REFERENCE : 'Could not copy the agent reference',
-        tone: done ? 'done' : 'error',
-        testId: 'copy-status',
-      }),
-    );
-  });
-  useCommand(
-    'note.pinQuickAccess',
-    () => {
-      if (!quickAccess.toggle(id)) {
-        showToast({
-          text: `Quick Access is full: it holds ${MAX_BOOKMARKS} bookmarks. Remove one to pin this base.`,
-          tone: 'error',
-        });
-      }
-    },
-    () => quickAccess.canChange,
-  );
-  useCommand('note.openInNewWindow', () => openNoteWindow(id));
-  const canOpenInBrowser = useOpenInBrowser(id);
 
-  const commands = useCommands();
-  const runCommand = (command: string) => commands.run(command);
-  // Set as Homepage while the Homepage plugin is on (PEN-389).
-  const homepageShown = useCommandShown('note.setHomepage');
   const stripEnd = useStripEnd();
-  const phone = useNarrowWindow();
-  const pinned = quickAccess.ids.includes(id);
   const actions = (
-    <div className="note-actions" data-testid="base-actions">
-      <OpenInAppButton id={id} />
-      <Menu
-        label="Base Actions"
-        icon="more"
-        iconSize={18}
-        data-event="base.actions.open"
-        testId="base-menu"
-      >
-        <MenuItem icon="gear" data-event="base.actions.settings" onClick={() => setTool('base')}>
-          Base Settings…
-        </MenuItem>
-        <div className="menu-sep" role="separator" />
-        <MenuItem icon="pencil" data-event="base.actions.rename" onClick={() => setRenaming(true)}>
-          Rename Base
-        </MenuItem>
-        {/* The panel's tabs (PEN-311 item 11): on a phone, where the strip is hidden. */}
-        {phone ? (
-          <>
-            <MenuItem
-              icon="info"
-              data-command="note.backlinks"
-              onClick={() => runCommand('note.backlinks')}
-            >
-              View Metadata
-            </MenuItem>
-            <MenuItem
-              icon="comment"
-              data-command="note.comments"
-              onClick={() => runCommand('note.comments')}
-            >
-              Comments
-            </MenuItem>
-            <MenuItem
-              icon="history"
-              data-command="note.history"
-              onClick={() => runCommand('note.history')}
-            >
-              Version History
-            </MenuItem>
-          </>
-        ) : null}
-        <MenuItem
-          icon="agentRef"
-          data-command="note.copyAgentReference"
-          onClick={() => runCommand('note.copyAgentReference')}
-        >
-          Copy Agent Reference
-        </MenuItem>
-        <div className="menu-sep" role="separator" />
-        <MenuItem
-          icon="pin"
-          data-command="note.pinQuickAccess"
-          onClick={() => runCommand('note.pinQuickAccess')}
-        >
-          {pinned ? 'Unpin from Quick Access' : 'Pin to Quick Access'}
-        </MenuItem>
-        {homepageShown ? (
-          <MenuItem
-            icon="home"
-            data-command="note.setHomepage"
-            onClick={() => runCommand('note.setHomepage')}
-          >
-            Set as Homepage
-          </MenuItem>
-        ) : null}
-        <MenuItem
-          icon="windowNew"
-          data-command="note.openInNewWindow"
-          onClick={() => runCommand('note.openInNewWindow')}
-        >
-          Open in New Window
-        </MenuItem>
-        {canOpenInBrowser ? (
-          <MenuItem
-            icon="globe"
-            data-command="note.openInBrowser"
-            onClick={() => runCommand('note.openInBrowser')}
-          >
-            Open in Browser
-          </MenuItem>
-        ) : null}
-        <MenuItem icon="folder" data-command="note.move" onClick={() => runCommand('note.move')}>
-          Move to Folder…
-        </MenuItem>
-        <MenuItem
-          icon="trash"
-          danger
-          data-command="note.delete"
-          onClick={() => runCommand('note.delete')}
-        >
-          Move to Trash
-        </MenuItem>
-      </Menu>
-    </div>
+    <BaseActionsMenu
+      id={id}
+      pinned={pinned}
+      canOpenInBrowser={canOpenInBrowser}
+      onSettings={() => setTool('base')}
+      onRename={() => setRenaming(true)}
+    />
   );
 
   if (!view) {
@@ -659,10 +409,7 @@ function BasePage({
             onMove={moveCard}
             onMoveMany={moveCards}
             onNewNote={newNoteIn}
-            onOpenInTab={(fileId) => {
-              if (tabs) tabs.open(notePath(fileId), false);
-              else navigate(notePath(fileId));
-            }}
+            onOpenInTab={openInTab}
             onChooseLanes={() => setTool('view')}
             selection={selection}
           />
@@ -687,6 +434,7 @@ function BasePage({
           />
         ) : null}
         <BulkBar
+          activeId={id}
           selectedIds={selection.ids}
           properties={properties}
           schema={schema}
@@ -695,56 +443,13 @@ function BasePage({
         />
       </section>
       {editingOptions && isChoiceType(schema[editingOptions]?.type) ? (
-        <EditOptions
+        <BaseEditOptions
           name={editingOptions}
           schema={schema}
           onClose={() => setEditingOptions(null)}
         />
       ) : null}
     </>
-  );
-}
-
-/** Edit Options… for a Select of the notebook, from a cell's picker. */
-function EditOptions({
-  name,
-  schema,
-  onClose,
-}: {
-  readonly name: string;
-  readonly schema: PropertySchema;
-  readonly onClose: () => void;
-}) {
-  const notes = useNotes();
-  const workspace = useWorkspace();
-  const list = useNoteList();
-  const notebook = useSource()?.name ?? 'This Notebook';
-  const uses: Record<string, number> = {};
-  for (const entry of list) {
-    const held = entry.properties?.[name];
-    if (held === undefined) continue;
-    for (const each of new Set(optionValuesOf(held))) uses[each] = (uses[each] ?? 0) + 1;
-  }
-  return (
-    <EditOptionsDialog
-      name={name}
-      notebook={notebook}
-      options={schema[name]?.options ?? []}
-      uses={uses}
-      onCancel={onClose}
-      onSave={({ options, renames, deleted }) => {
-        onClose();
-        workspace.setPropertySchemaEntry(name, { type: schema[name]!.type, options });
-        if (Object.keys(renames).length === 0 && deleted.size === 0) return;
-        notes.changeOptions(name, renames, deleted).catch((error: unknown) => {
-          showToast({
-            text: `Couldn’t change every note’s ${name}: ${error instanceof Error ? error.message : String(error)}`,
-            tone: 'error',
-            testId: 'edit-options-error',
-          });
-        });
-      }}
-    />
   );
 }
 
@@ -756,147 +461,15 @@ function BaseNameField({
   readonly title: string;
   readonly onDone: (title: string | null) => void;
 }) {
-  const [name, setName] = useState(title);
-  const done = useRef(false);
-  const finish = (save: boolean) => {
-    if (done.current) return;
-    done.current = true;
-    onDone(save && name.trim() !== '' ? name.trim() : null);
-  };
   return (
-    <input
+    <InlineNameField
       className="input bx-titleinput t-group-head"
-      aria-label="Base Name"
-      data-event="base.rename-field"
-      autoFocus
+      label="Base Name"
+      event="base.rename-field"
+      initial={title}
       maxLength={200}
-      value={name}
-      onChange={(event) => setName(event.target.value)}
-      onFocus={(event) => event.currentTarget.select()}
-      onBlur={() => finish(true)}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') {
-          event.preventDefault();
-          finish(true);
-        } else if (event.key === 'Escape') {
-          event.preventDefault();
-          event.stopPropagation();
-          finish(false);
-        }
-      }}
+      onCommit={(name) => onDone(name)}
+      onCancel={() => onDone(null)}
     />
-  );
-}
-
-/** Base Settings…: New Notes Go In, chosen with the app's folder picker, kept in the file. */
-function BaseSettings({
-  id,
-  title,
-  doc,
-  base,
-  view,
-  context,
-  result,
-  total,
-  onClose,
-}: {
-  readonly id: string;
-  readonly title: string;
-  readonly doc: Y.Doc;
-  readonly base: NonNullable<ReturnType<typeof useOpenBase>['base']>;
-  readonly view: BaseView;
-  readonly context: BuilderContext;
-  readonly result: QueryResult | null;
-  readonly total: number;
-  readonly onClose: () => void;
-}) {
-  const { snapshot } = useWorkspaceState();
-  const [picking, setPicking] = useState(false);
-  const tree = useFolderTree(picking)?.tree ?? null;
-  const chooser = useRef<HTMLButtonElement>(null);
-  const backToChooser = () => requestAnimationFrame(() => chooser.current?.focus());
-  const place = newNotePlace(snapshot, base, view, id);
-  const automatic = automaticPlace(snapshot, base, view, id);
-  const automaticName = automatic.folderId === null ? 'Top Level' : automatic.name;
-  const label = place.automatic
-    ? `Automatic (${automaticName})`
-    : place.folderId === null
-      ? 'Top Level'
-      : (folderPath(snapshot.folders, place.folderId) ?? place.name).replace(/\//g, ' / ');
-  return (
-    <>
-      <BasePopover
-        label={`${title} Settings`}
-        dialog="baseSettings"
-        className="bx-basesettings"
-        testId="base-settings"
-        onClose={() => {
-          if (!picking) onClose();
-        }}
-      >
-        <div className="settings-group">
-          <PopRow
-            label="New Notes Go In"
-            help="New Note and a Board lane’s New Note put notes here. Automatic is the folder the filter names, or else the base’s own folder."
-          >
-            <button
-              data-ui="submit"
-              ref={chooser}
-              type="button"
-              className="btn"
-              data-event="base.settings.new-in"
-              data-testid="base-new-in"
-              onClick={() => setPicking(true)}
-            >
-              <Icon name="folder" size={14} />
-              <span data-user-text="">{label}</span>
-            </button>
-            {place.automatic ? null : (
-              <button
-                data-ui="submit"
-                type="button"
-                className="btn quiet"
-                data-event="base.settings.automatic"
-                onClick={() => setNewNotesIn(doc, null)}
-              >
-                Use Automatic
-              </button>
-            )}
-          </PopRow>
-        </div>
-        {/* The base's own filter, for every view (PEN-311 item 16): Options › Filter… is the view's. */}
-        <div className="settings-group" data-testid="base-settings-filter">
-          <h3 className="t-group-head bx-settings-head">Filter Every View</h3>
-          <FilterEditor
-            doc={doc}
-            base={base}
-            view={view}
-            scope="all"
-            context={context}
-            result={result}
-            total={total}
-          />
-        </div>
-      </BasePopover>
-      {picking && tree ? (
-        <FolderPicker
-          title={title}
-          label="New Notes Go In"
-          placeholder="Find a folder…"
-          action="Choose"
-          choices={folderChoices(tree)}
-          currentId={place.automatic ? undefined : place.folderId}
-          onChoose={(folderId) => {
-            setPicking(false);
-            setNewNotesIn(doc, folderId ?? TOP_LEVEL);
-            backToChooser();
-          }}
-          onClose={() => {
-            setPicking(false);
-            backToChooser();
-          }}
-        />
-      ) : null}
-    </>
   );
 }

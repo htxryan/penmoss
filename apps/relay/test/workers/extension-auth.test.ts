@@ -12,7 +12,7 @@ import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHROME_EXTENSION_ID, FIREFOX_EXTENSION_ID } from '@penmoss/core/extension';
 import { decodeWire, encodeWire } from '@penmoss/git-notebook';
-import { testNotebook } from '../../../../packages/git-notebook/test/support/notebooks';
+import { testNotebook } from '@penmoss/git-notebook/testing/notebooks';
 import {
   EXTENSION_TOKEN_TTL_S,
   issueExtensionToken,

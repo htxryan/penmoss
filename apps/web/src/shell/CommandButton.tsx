@@ -1,8 +1,7 @@
 import { ariaKeyShortcuts, withKeys } from '@penmoss/editor/keys';
 import { Icon, type IconName } from '@penmoss/ui/icons';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
-import { useCommands, useKeys } from '../commands/hooks';
-import type { RunContext } from '../commands/center';
+import { type RunContext, useCommands, useKeys } from '../commands';
 
 /**
  * A button that runs a command (T16 of PEN-219): counted by its run (`data-command`), named, with

@@ -65,8 +65,14 @@ else
       # The Android app's Lucide icons, written by android:editor.
       scripts/lucide-android.mjs) check=true android=true ;;
       # Packages the web app, the Android editor, the Mac app and the browser extension all bundle.
-      packages/core/* | packages/editor/* | packages/git-notebook/* | packages/model/* | packages/ui/*)
+      packages/analytics/* | packages/core/* | packages/editor/* | packages/git-notebook/* | \
+        packages/host-api/* | packages/model/* | packages/ui/*)
         check=true web=true android=true desktop=true extension=true ;;
+      # Private shared test helpers used across packages and apps (never ships).
+      packages/test-kit/*)
+        check=true web=true android=true desktop=true extension=true browser=true dashboard=true ;;
+      # Repository ESLint rules (@penmoss/lint): Check alone (never ships).
+      packages/lint/*) check=true ;;
       # The web app's source is also the Android editor's, the Mac app's and the extension's.
       apps/web/*) check=true web=true android=true desktop=true extension=true ;;
       # Plug-ins (PEN-296): the shipped ones (Pages, Excalidraw), the plug-in system and its
@@ -97,9 +103,10 @@ else
       */test/* | */tests/* | */e2e/* | */androidTest/* | */__tests__/* | */fixtures/* | \
         *.test.* | *.spec.* | */playwright.config.* | */vitest.config.* | */vitest.*.config.*) ;;
       apps/android/play/*) ;;
-      packages/core/* | packages/editor/* | packages/git-notebook/* | packages/model/* | \
-        packages/ui/* | packages/cli/* | packages/embed/* | packages/plugins/* | \
-        packages/plugin-runner/* | plugins/* | apps/web/* | apps/desktop/* | apps/android/*)
+      packages/analytics/* | packages/core/* | packages/editor/* | packages/git-notebook/* | \
+        packages/host-api/* | packages/model/* | packages/ui/* | packages/cli/* | \
+        packages/embed/* | packages/plugins/* | packages/plugin-runner/* | plugins/* | \
+        apps/web/* | apps/desktop/* | apps/android/*)
         ships=true ;;
     esac
   done

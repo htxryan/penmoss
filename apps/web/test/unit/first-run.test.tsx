@@ -9,25 +9,29 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
-  DesktopGit,
   DesktopGitHubBrowse,
+  GitAddResult,
+  GitAnswer,
   GitHubAnswer,
   GitHubRepo,
   GitNotebookInfo,
+  HostGitManage,
+  HostNotebookList,
   PenmossDesktop,
   RepoFolders,
   RepoList,
-} from '../../src/desktop/bridge';
+} from '@penmoss/host-api';
 import type { GitSyncStatus } from '../../src/sources/engine-host';
-import { AddNotebook, FirstRunGate } from '../../src/sources/FirstRun';
+import { AddNotebook, FirstRunGate } from '../../src/first-run/FirstRun';
 import { nameFromRepo, repoNameOf } from '@penmoss/core/repo-names';
 import { SourcesProvider } from '../../src/sources/context';
 import { useSourcesState } from '../../src/sources/hooks';
-import { Sources, type Source } from '../../src/sources/registry';
-import { addSampleNotes } from '../../src/sources/sample-notes';
+import { Sources } from '../../src/sources/registry';
+import type { GitSource } from '../../src/sources/git-source';
+import { addSampleNotes } from '../../src/first-run/sample-notes';
 
 // The sample notes, watched: the first run writes them, Add Notebook (A1562) never does.
-vi.mock(import('../../src/sources/sample-notes'), async (original) => {
+vi.mock(import('../../src/first-run/sample-notes'), async (original) => {
   const real = await original();
   return { ...real, addSampleNotes: vi.fn(real.addSampleNotes) };
 });
@@ -122,13 +126,6 @@ function github(
           : { ok: true, via: 'git', value: repo(name, { empty: true }) },
       );
     },
-    // No sign-in here: its status is null, as from a window that may not sign in.
-    signIn: {
-      status: () => Promise.resolve(null),
-      start: () => Promise.resolve(null),
-      cancel: () => Promise.resolve(null),
-      onChange: () => () => undefined,
-    },
   };
   return { browse, calls };
 }
@@ -138,7 +135,11 @@ function macGit(browse: DesktopGitHubBrowse = github().browse) {
   const listed: GitNotebookInfo[] = [];
   const listeners = new Set<() => void>();
   const add = vi.fn(
-    (input: { readonly remote: string; readonly dir: string; readonly name?: string }) => {
+    (input: {
+      readonly remote: string;
+      readonly dir: string;
+      readonly name?: string;
+    }): Promise<GitAnswer<GitAddResult> | null> => {
       if (input.remote.includes('kept')) {
         const notebook = { ...info('NB1'), name: 'Kept', dir: input.dir };
         listed.push(notebook);
@@ -151,16 +152,15 @@ function macGit(browse: DesktopGitHubBrowse = github().browse) {
       return Promise.resolve({ ok: true, value: { kind: 'added', notebook, created: true } });
     },
   );
-  const git = {
+  const git: HostNotebookList = {
     list: vi.fn(() => Promise.resolve([...listed])),
     onChange: (listener: () => void) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    add,
-    github: browse,
-  } as unknown as DesktopGit;
-  return { git, add };
+  };
+  const gitManage: HostGitManage = { add };
+  return { git, gitManage, github: browse, add };
 }
 
 /** A sync feed the test drives: the notebook's first sync, as its engine would tell it. */
@@ -199,7 +199,6 @@ const fakeSource =
   (sync?: ReturnType<typeof feed>, syncNow = vi.fn()) =>
   (each: GitNotebookInfo) =>
     ({
-      kind: 'git',
       id: each.notebookId,
       name: each.name,
       info: each,
@@ -210,7 +209,7 @@ const fakeSource =
       stop: () => undefined,
       setInfo: () => undefined,
       storedElsewhere: () => Promise.resolve(),
-    }) as unknown as Source;
+    }) as unknown as GitSource;
 
 /** What the app shows once open: its Journal notebook, never missing. */
 function TheApp() {
@@ -322,7 +321,13 @@ async function choose(testId: string) {
 
 async function start(browse?: DesktopGitHubBrowse, sync?: ReturnType<typeof feed>) {
   const made = macGit(browse);
-  Object.assign(window, { penmossDesktop: { git: made.git } as unknown as PenmossDesktop });
+  Object.assign(window, {
+    penmossDesktop: {
+      git: made.git,
+      gitManage: made.gitManage,
+      github: made.github,
+    } as unknown as PenmossDesktop,
+  });
   const sources = new Sources({ git: made.git, makeGit: fakeSource(sync) });
   await sources.load();
   render(sources);
@@ -979,7 +984,13 @@ describe('the first run (A1030, First Run C)', () => {
     const sync = feed();
     const syncNow = vi.fn();
     const made = macGit();
-    Object.assign(window, { penmossDesktop: { git: made.git } as unknown as PenmossDesktop });
+    Object.assign(window, {
+      penmossDesktop: {
+        git: made.git,
+        gitManage: made.gitManage,
+        github: made.github,
+      } as unknown as PenmossDesktop,
+    });
     const sources = new Sources({ git: made.git, makeGit: fakeSource(sync, syncNow) });
     await sources.load();
     render(sources);
@@ -1043,14 +1054,25 @@ describe('Add Notebook from Settings: the same screens (A1562)', () => {
     const made = macGit(browse);
     await made.add({ remote: 'x', dir: '', name: 'Work' });
     made.add.mockClear();
-    Object.assign(window, { penmossDesktop: { git: made.git } as unknown as PenmossDesktop });
+    Object.assign(window, {
+      penmossDesktop: {
+        git: made.git,
+        gitManage: made.gitManage,
+        github: made.github,
+      } as unknown as PenmossDesktop,
+    });
     const sources = new Sources({ git: made.git, makeGit: fakeSource() });
     await sources.load();
     const onClose = vi.fn();
     act(() =>
       root.render(
         <SourcesProvider sources={sources}>
-          <AddNotebook git={made.git} onClose={onClose} />
+          <AddNotebook
+            git={made.git}
+            gitManage={made.gitManage}
+            github={made.github}
+            onClose={onClose}
+          />
         </SourcesProvider>,
       ),
     );

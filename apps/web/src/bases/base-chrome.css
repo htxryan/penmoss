@@ -1,0 +1,505 @@
+/* A base's page (PEN-269): the bar of view tabs and tools, the Table, the popovers. Built from
+   the design's Mac artboards with the app's own tokens and type roles. */
+
+/* The base and its side panel (PEN-311 item 11), as a note and its panel. */
+.bx-columns {
+  flex: 1 1 0;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+.bx-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  /* Where the main pane is a block that scrolls (a narrow window), the page fills it. */
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  background: var(--pm-bg);
+}
+
+.bx-head {
+  /* The header (PEN-278): name, the view's stats, Options and New Note in one docked bar. */
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  min-height: 40px;
+  padding-left: 16px;
+  border-bottom: 1px solid var(--pm-border-soft);
+  background: var(--pm-bg);
+}
+.bx-head h2 {
+  align-self: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bx-stats {
+  align-self: center;
+  flex: 0 999 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--pm-muted);
+}
+.bx-head .note-actions {
+  display: flex;
+  align-items: center;
+  border-left: 1px solid var(--pm-border-soft);
+}
+.bx-titleinput {
+  align-self: center;
+  min-width: 16rem;
+  height: var(--pm-control-sm);
+}
+
+/* The bar of view tabs, under the header. */
+.bx-bar {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  min-height: 36px;
+  border-bottom: 1px solid var(--pm-border);
+  background: var(--pm-bg);
+}
+.bx-viewbar {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+}
+.bx-views {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.bx-viewtab {
+  display: flex;
+  align-items: stretch;
+  border-right: 1px solid var(--pm-border-soft);
+}
+.bx-viewtab[data-selected] {
+  background: var(--pm-raised);
+  box-shadow: inset 0 2px 0 var(--pm-accent);
+}
+/* A view's tab dragged along the strip (PEN-311 item 12): it dims, and a line shows where it goes. */
+.bx-viewtab[data-dragging] {
+  opacity: 0.5;
+}
+.bx-viewtab[data-drop='before'] {
+  box-shadow: inset 2px 0 0 var(--pm-accent);
+}
+.bx-viewtab[data-drop='after'] {
+  box-shadow: inset -2px 0 0 var(--pm-accent);
+}
+.bx-view {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--pm-muted);
+  font: inherit;
+  font-size: var(--pm-text-item);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.bx-viewtab[data-selected] .bx-view {
+  color: var(--pm-fg);
+  font-weight: var(--pm-weight-semibold);
+  padding-right: 4px;
+}
+.bx-view:hover,
+.bx-view:focus-visible {
+  background: var(--pm-hover);
+  color: var(--pm-fg);
+  outline: none;
+}
+.bx-viewtab[data-selected] .bx-view:hover {
+  background: none;
+}
+.bx-viewtab .menu-anchor {
+  display: flex;
+  align-items: center;
+  padding-right: 6px;
+}
+.bx-view-more {
+  width: 24px;
+  height: 24px;
+  min-width: 0;
+  min-height: 0;
+  color: var(--pm-muted);
+}
+.bx-addview {
+  border-right: 0;
+  padding: 0 12px;
+}
+.bx-renaming {
+  padding: 0 8px;
+  background: var(--pm-raised);
+}
+.bx-rename {
+  height: 26px;
+  width: 140px;
+  font-size: var(--pm-text-item);
+}
+.bx-fill {
+  flex: 1 1 auto;
+}
+.bx-tools {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+}
+.bx-anchor {
+  position: relative;
+  display: flex;
+}
+.bx-anchor > .menu-anchor {
+  display: flex;
+}
+.bx-tool {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 13px;
+  border: 0;
+  border-left: 1px solid var(--pm-border-soft);
+  background: none;
+  color: var(--pm-fg);
+  font: inherit;
+  font-size: var(--pm-text-item);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.bx-tool:hover,
+.bx-tool:focus-visible {
+  background: var(--pm-hover);
+  outline: none;
+}
+.bx-tool[aria-expanded='true'] {
+  background: var(--pm-active);
+}
+.bx-tool.bx-primary {
+  background: var(--pm-accent);
+  color: var(--pm-on-accent);
+  border-left-color: var(--pm-accent);
+}
+.bx-tool.bx-primary:hover,
+.bx-tool.bx-primary:focus-visible {
+  background: color-mix(in oklab, var(--pm-accent) 88%, var(--pm-fg));
+}
+.bx-anchor .menu {
+  top: calc(100% + 2px);
+  right: 0;
+  left: auto;
+  min-width: 16rem;
+}
+.bx-count {
+  font-size: var(--pm-text-badge);
+  font-weight: var(--pm-weight-semibold);
+  padding: 0 5px;
+  background: var(--pm-accent-soft);
+  color: var(--pm-fg);
+  font-variant-numeric: tabular-nums;
+}
+.bx-menumeta {
+  margin-left: auto;
+  padding-left: 16px;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+  white-space: nowrap;
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-menuproblem {
+  margin: 6px 10px 4px;
+  color: var(--pm-danger);
+}
+
+/* Popovers. */
+.bx-pop {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 40;
+  width: 24rem;
+  max-width: calc(100vw - 48px);
+  max-height: min(70vh, 640px);
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--pm-border);
+  background: var(--pm-raised);
+  box-shadow: var(--pm-shadow);
+  font-size: var(--pm-text-item);
+  box-sizing: border-box;
+  color: var(--pm-fg);
+  font-weight: var(--pm-weight-regular);
+  white-space: normal;
+  cursor: default;
+  text-align: left;
+}
+.bx-pop h3 {
+  margin: 0 0 10px;
+}
+.bx-pop .t-help {
+  color: var(--pm-muted);
+}
+.bx-pop .seg {
+  margin-bottom: 10px;
+}
+.bx-pop.bx-wide {
+  width: 36rem;
+}
+.bx-pop.bx-sortpop {
+  width: 26rem;
+}
+.bx-pop.bx-grouppop,
+.bx-pop.bx-resultspop {
+  width: 24rem;
+}
+.bx-pop.bx-newview {
+  left: 0;
+  right: auto;
+  width: 22rem;
+}
+.bx-bar > .bx-pop.bx-viewsettings {
+  left: 0;
+  right: auto;
+  width: 28rem;
+}
+.bx-page > .bx-pop.bx-basesettings {
+  top: 8px;
+  right: 16px;
+  /* The filter for every view (PEN-311 item 16) needs the Filter panel's width. */
+  width: 36rem;
+  max-height: calc(100vh - 6rem);
+  overflow-y: auto;
+}
+.bx-settings-head {
+  margin: 0.75rem 0 0.5rem;
+}
+.bx-poprow {
+  padding-left: 0;
+  padding-right: 0;
+}
+.bx-pop .settings-group {
+  border: 0;
+  margin: 0;
+}
+.bx-pop .settings-row-control {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.bx-foot {
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--pm-border-soft);
+}
+.bx-fgroup {
+  border-left: 2px solid var(--pm-accent);
+  padding: 6px 0 6px 10px;
+  margin: 6px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bx-fgroup .bx-fgroup {
+  border-left-color: var(--pm-border-strong);
+  background: var(--pm-accent-softer);
+  padding-right: 8px;
+}
+.bx-frow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.bx-frow > .pm-select,
+.bx-frow > .input {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+  height: var(--pm-control-sm);
+}
+.bx-frow > .icon-btn {
+  flex: none;
+}
+.bx-fformula {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.bx-fempty {
+  margin: 2px 0;
+}
+.bx-noconds {
+  margin: 0 0 6px;
+}
+.bx-colpop .bx-frow {
+  margin-bottom: 6px;
+}
+.bx-acts {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.bx-split {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--pm-border-soft);
+}
+.bx-split .t-meta {
+  color: var(--pm-muted);
+}
+.bx-mono {
+  font-family: var(--font-mono);
+  font-size: var(--pm-text-code);
+}
+.bx-exprinput {
+  width: 100%;
+  height: auto;
+  min-height: 4.5em;
+  box-sizing: border-box;
+  resize: vertical;
+}
+.bx-err {
+  color: var(--pm-danger);
+}
+.bx-equal {
+  display: flex;
+  gap: 6px;
+}
+.bx-equal > .btn {
+  flex: 1 1 0;
+  justify-content: center;
+}
+.bx-results-acts {
+  margin-top: 10px;
+}
+.bx-fedit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--pm-border-soft);
+}
+.bx-sorts {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bx-sorts > li[data-drop='before'],
+.bx-plist > li[data-drop='before'] {
+  box-shadow: inset 0 2px 0 var(--pm-accent);
+}
+.bx-sorts > li[data-drop='after'],
+.bx-plist > li[data-drop='after'] {
+  box-shadow: inset 0 -2px 0 var(--pm-accent);
+}
+.bx-grip {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  min-width: 0;
+  min-height: 0;
+  color: var(--pm-muted);
+  cursor: grab;
+}
+.bx-gripspace {
+  flex: none;
+  width: 24px;
+}
+.bx-plist {
+  list-style: none;
+  margin: 0 -12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.bx-plisthead {
+  margin: 10px 0 4px;
+  color: var(--pm-muted);
+}
+.bx-prow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 12px;
+}
+.bx-prow:hover {
+  background: var(--pm-hover);
+}
+.bx-prow label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  cursor: pointer;
+}
+.bx-prow .t-meta {
+  color: var(--pm-muted);
+  white-space: nowrap;
+}
+.bx-prow .bx-rename {
+  flex: 1;
+}
+.bx-rowbtn {
+  width: 26px;
+  height: 26px;
+  min-width: 0;
+  min-height: 0;
+  opacity: 0;
+}
+.bx-prow:hover .bx-rowbtn,
+.bx-rowbtn:focus-visible {
+  opacity: 1;
+}
+.bx-nvfield {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+.bx-nvfield .input {
+  width: 100%;
+  box-sizing: border-box;
+}
+.bx-nvlabel {
+  display: block;
+  margin-bottom: 4px;
+}
+.bx-newview .seg {
+  display: flex;
+}
+.bx-newview .seg-option {
+  flex: 1;
+  justify-content: center;
+}
+.bx-newview .t-help {
+  margin: 0 0 10px;
+}
+.bx-newview .t-list-head,
+.bx-nvlabel {
+  color: var(--pm-muted);
+}

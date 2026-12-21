@@ -5,6 +5,7 @@
  * words.
  */
 import { describe, expect, it } from 'vitest';
+import { writeContract } from '@penmoss/test-kit/contracts';
 import {
   adviceFor,
   checkArguments,
@@ -13,7 +14,7 @@ import {
   describeRefusal,
   toolDefinitions,
 } from '../src/local/tools';
-import { writeFileSync } from 'node:fs';
+import { localTools } from '../src/local/mcp';
 import fixture from './fixtures/mcp-tool-list.json';
 
 describe('shared MCP tool definitions', () => {
@@ -26,12 +27,7 @@ describe('shared MCP tool definitions', () => {
       annotations: tool.annotations,
     }));
     // After changing a tool: PENMOSS_WRITE_CONTRACTS=1 … vitest run mcp-tools router, then Prettier.
-    if (process.env['PENMOSS_WRITE_CONTRACTS'] === '1') {
-      writeFileSync(
-        new URL('./fixtures/mcp-tool-list.json', import.meta.url),
-        JSON.stringify(listed, null, 2),
-      );
-    }
+    writeContract(new URL('./fixtures/mcp-tool-list.json', import.meta.url), listed);
     expect(JSON.stringify(listed)).toBe(JSON.stringify(fixture));
   });
 
@@ -85,5 +81,29 @@ describe('shared MCP tool definitions', () => {
       'resolve_comment_thread',
     ]);
     expect(adviceFor('quote_not_found')).toContain('read_note');
+  });
+
+  it('derives handlers, routing, spanning and freshness metadata from each ToolSpec (PEN-405)', () => {
+    const tools = localTools();
+    expect(tools.length).toBe(59);
+    for (const tool of tools) {
+      expect(typeof tool.handler, tool.name).toBe('function');
+      if (tool.transfer) expect(tool.route, tool.name).toBeDefined();
+      if (tool.merge) expect(tool.spans, tool.name).toBe(true);
+    }
+    expect(tools.filter((tool) => tool.writesLock).map((tool) => tool.name)).toEqual([
+      'get_daily_note',
+      'read_comment_thread',
+    ]);
+    expect(tools.filter((tool) => tool.saysPulled).map((tool) => tool.name)).toEqual([
+      'search_notes',
+      'list_recent',
+    ]);
+    expect(tools.filter((tool) => tool.transfer).map((tool) => tool.name)).toEqual([
+      'move_note',
+      'copy_note',
+      'move_folder',
+      'copy_folder',
+    ]);
   });
 });

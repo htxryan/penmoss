@@ -5,17 +5,14 @@
  * notebook's scope). The views then take the paths users get, not a single-source stand-in.
  */
 import type { ReactNode } from 'react';
-import type { DesktopGit, GitNotebookInfo } from '../../../src/desktop/bridge';
-import { NotesProvider } from '../../../src/notes/context';
+import type { GitNotebookInfo, HostNotebookList } from '@penmoss/host-api';
 import { NoteDirectory } from '../../../src/notes/directory';
 import type { LocalNotes } from '../../../src/notes/service-types';
 import type { Notes } from '../../../src/notes/service';
-import { SourcesProvider } from '../../../src/sources/context';
+import { SourceScope, SourcesProvider } from '../../../src/sources/context';
 import type { GitSource } from '../../../src/sources/git-source';
-import { SourceContext } from '../../../src/sources/hooks';
 import { JournalScope } from '../../../src/sources/JournalScope';
 import { Sources, type OpenSourcesState } from '../../../src/sources/registry';
-import { WorkspaceProvider } from '../../../src/workspace/context';
 import type { Workspace } from '../../../src/workspace/service';
 import { TEST_NOTEBOOK } from './local-sources';
 import { memoryNotes } from './memory-notes';
@@ -43,11 +40,11 @@ function notebookInfo(overrides: Partial<GitNotebookInfo> = {}): GitNotebookInfo
 }
 
 /** Main's git bridge with one notebook listed; nothing else answers. */
-function oneNotebookGit(info: GitNotebookInfo): DesktopGit {
+function oneNotebookGit(info: GitNotebookInfo): HostNotebookList {
   return {
     list: () => Promise.resolve([info]),
     onChange: () => () => undefined,
-  } as unknown as DesktopGit;
+  };
 }
 
 export interface OneSource {
@@ -123,7 +120,6 @@ export function standInSources(parts: { readonly notes: Notes; readonly workspac
   readonly source: GitSource;
 } {
   const source = {
-    kind: 'git',
     id: TEST_NOTEBOOK,
     name: 'Notes',
     info: notebookInfo(),
@@ -139,7 +135,6 @@ export function standInSources(parts: { readonly notes: Notes; readonly workspac
   const sources = {
     getState: () => state,
     subscribe: () => () => undefined,
-    sourceById: (id: string) => (id === source.id ? source : null),
     gitSource: (id: string) => (id === source.id ? source : null),
     sourceOfNote: () => source,
     refresh: () => Promise.resolve(),
@@ -160,11 +155,7 @@ export function InStandIn({
   const { sources, source } = standInSources({ notes, workspace });
   return (
     <SourcesProvider sources={sources}>
-      <SourceContext.Provider value={source}>
-        <NotesProvider notes={notes}>
-          <WorkspaceProvider workspace={workspace}>{children}</WorkspaceProvider>
-        </NotesProvider>
-      </SourceContext.Provider>
+      <SourceScope source={source}>{children}</SourceScope>
     </SourcesProvider>
   );
 }

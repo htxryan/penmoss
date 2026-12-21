@@ -1,5 +1,6 @@
 package app.penmoss.analytics
 
+import app.penmoss.engine.Contracts
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -7,7 +8,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import java.io.File
 
 /**
  * A setting changed on the phone is recorded by name (PEN-137): only an allowlisted setting, with
@@ -17,7 +17,7 @@ import java.io.File
  */
 class SettingEventsTest {
     private val catalogue = AnalyticsCatalogue.parse(
-        (System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("analytics-v1.json") } ?: File("../contract/analytics-v1.json")).readText(),
+        Contracts.read("analytics-catalogue-v1.json"),
     )
 
     private fun event(key: String, value: kotlinx.serialization.json.JsonElement?) = SettingEvents.eventOf(key, value, catalogue)

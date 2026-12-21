@@ -14,6 +14,7 @@
  * any other window's), then removes it, so a send that fails afterwards cannot put it back.
  */
 import type { FeedbackStore, OutboxEntry, OutboxError } from './store';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export interface FiledIssue {
   readonly number: number;
@@ -229,11 +230,9 @@ export class FeedbackOutbox {
     this.discarded.add(id);
     // As it is now: the send under way may remove it before the lock is ours.
     let removed: OutboxEntry | null = this.list.find((item) => item.id === id) ?? null;
-    try {
+    await bestEffort(async () => {
       await this.flushing;
-    } catch {
-      // A failed flush still leaves the entry to remove.
-    }
+    });
     try {
       await this.exclusiveWait(async () => {
         const stored = (await this.options.store.listOutbox()).find((item) => item.id === id);

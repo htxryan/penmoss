@@ -1,25 +1,29 @@
-import { DesktopIntegration } from './desktop/DesktopIntegration';
-import { CommandOverlays, CommandsProvider } from './commands/CommandsRoot';
-import { FullWidthCommand, useFullWidth } from './notes/width';
-import { SettingsPage } from './pages/SettingsPage';
-import { NotesShell } from './shell/NotesShell';
+import { DesktopIntegration } from './desktop';
+import { CommandOverlays, CommandsProvider } from './commands';
+import { FullWidthCommand, LinkPreviewLayer, useFullWidth } from './notes';
+import { SettingsPage } from './settings';
+import {
+  HistoryCommands,
+  HomepageCommands,
+  NotesShell,
+  NoteWindow,
+  OnLaunch,
+  TooltipLayer,
+} from './shell';
 import { parseRoute, useLocation, type RouteLocation } from './router';
-import { HistoryCommands } from './shell/HistoryNav';
-import { HomepageCommands, OnLaunch } from './shell/OnLaunch';
-import { TooltipLayer } from './shell/Tooltip';
-import { LinkPreviewLayer } from './notes/link-preview/LinkPreviewLayer';
-import { NoteSourceScope, NoteSourceScopeOr } from './sources/NoteSourceScope';
-import { ToastStack } from './toasts/ToastStack';
-import { NoteWindow } from './window/NoteWindow';
-import { useLayoutState, useTabsState } from './tabs/hooks';
-import { groupCount } from './tabs/layout';
-import { TabsCommands } from './tabs/TabsCommands';
-import { TabsWatcher } from './tabs/TabsWatcher';
-import { Workspaces } from './tabs/WorkspacesDialog';
-import { useScreenTracking } from './analytics/screen';
-import { useLayoutPart } from './analytics/layout';
-import { useThemeState } from './theme/hooks';
-import { shownTabCount } from './tabs/state';
+import { NoteSourceScope, NoteSourceScopeOr, SourcesSyncEffects } from './sources';
+import { ToastStack } from './toasts';
+import {
+  groupCount,
+  shownTabCount,
+  TabsCommands,
+  TabsWatcher,
+  useLayoutState,
+  useTabsState,
+  Workspaces,
+} from './tabs';
+import { useLayoutPart, useScreenTracking } from './analytics';
+import { useThemeState } from './theme';
 
 /** The app's routes; `location` is injectable for tests (otherwise the History API drives it). */
 export function App({ location }: { location?: RouteLocation | undefined }) {
@@ -53,6 +57,7 @@ export function App({ location }: { location?: RouteLocation | undefined }) {
       {/* Saved workspaces (PEN-374): the main window's panes and tabs under a name. */}
       {route.name === 'window' ? null : <Workspaces />}
       <FullWidthCommand />
+      <SourcesSyncEffects />
       <LayoutTracking noteWindow={route.name === 'window'} />
       {/* What a launch opens (PEN-372): On Launch's choice; Last Session by default. */}
       {route.name === 'window' ? null : <OnLaunch home={route.name === 'home'} />}

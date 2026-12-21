@@ -1,8 +1,8 @@
 import { Icon } from '@penmoss/ui/icons';
 import { FOLDER_TRASH_DAYS, type TrashedFolder } from '@penmoss/model/workspace';
 import { useState } from 'react';
-import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
-import { useNotes } from '../notes/hooks';
+import { useWorkspace, useWorkspaceState } from '../workspace';
+import { useNotes } from '../notes';
 import { folderContents, restoredMessage } from './deleted-folders';
 import { DeletedByChip } from './DeletedByChip';
 import { trashDaysLeft } from './days-left';

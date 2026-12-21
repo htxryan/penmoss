@@ -34,7 +34,8 @@ import {
   type ThemeTarget,
   type ThemeVariant,
 } from '@penmoss/ui/theme';
-import type { KeyValueStore } from '../shell/key-value';
+import type { KeyValueStore } from '../key-value';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** The localStorage key for the last theme shown on this device. */
 export const THEME_CACHE_KEY = 'penmoss.theme';
@@ -233,11 +234,9 @@ export class ThemeController {
     const json = JSON.stringify(value);
     if (json === this.cacheKey) return;
     this.cacheKey = json;
-    try {
+    bestEffort(() => {
       this.env.storage?.setItem(THEME_CACHE_KEY, json);
-    } catch {
-      // Storage full or blocked: the page still shows the theme, it just won't start in it.
-    }
+    });
   }
 }
 

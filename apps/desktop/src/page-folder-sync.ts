@@ -10,6 +10,18 @@
  * - Made in the folder: it goes into the page. Removed from the folder, unchanged in the page: it
  *   is removed from the page.
  */
+/** The terminals Launch Claude Code knows how to start in a folder with a command. */
+export const TERMINALS = [
+  { id: 'terminal', name: 'Terminal', bundle: 'Utilities/Terminal.app' },
+  { id: 'iterm', name: 'iTerm', bundle: 'iTerm.app' },
+  { id: 'ghostty', name: 'Ghostty', bundle: 'Ghostty.app' },
+  { id: 'wezterm', name: 'WezTerm', bundle: 'WezTerm.app' },
+  { id: 'kitty', name: 'kitty', bundle: 'kitty.app' },
+  { id: 'alacritty', name: 'Alacritty', bundle: 'Alacritty.app' },
+] as const;
+
+export type TerminalId = (typeof TERMINALS)[number]['id'];
+
 export interface Reconciled {
   /** Paths whose folder copy goes into the page (null hash: removed from it). */
   readonly toPage: readonly string[];

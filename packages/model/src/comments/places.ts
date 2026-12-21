@@ -2,9 +2,8 @@
 import { itemFileNode } from '../item';
 import { resolveItemPlace } from './item-places';
 import * as Y from '@y/y';
-import { NOTE_ROOT } from '../replica';
 import { findAnchorText, type AnchorFound } from '@penmoss/core/anchor-match';
-import type { DeltaJson } from '../delta';
+import { bodyDeltaJson, deltaAttr, type DeltaJson } from '../delta';
 import {
   BLANK_LINES,
   type BodyText,
@@ -42,8 +41,7 @@ interface TextBlock {
 }
 
 function headingLevel(node: DeltaJson): number {
-  const raw = node.attrs?.['level'];
-  const value = raw && typeof raw === 'object' && 'value' in raw ? raw.value : raw;
+  const value = deltaAttr(node, 'level');
   return typeof value === 'number' ? value : 1;
 }
 
@@ -83,7 +81,7 @@ function textBlocks(doc: Y.Doc): TextBlock[] {
       }
     }
   };
-  walk(doc.get(NOTE_ROOT).toDeltaDeep().toJSON() as DeltaJson, []);
+  walk(bodyDeltaJson(doc), []);
   return blocks;
 }
 

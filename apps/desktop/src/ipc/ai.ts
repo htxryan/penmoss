@@ -3,23 +3,30 @@
  * a description; saving and removing the Anthropic key are Settings', in the main window, after a
  * key press or click. The key is never sent back. Every argument is checked here.
  */
+import type { AiProviders } from '../ai-provider';
 import type { IpcHandlers } from '../ipc';
-import { aiProviders } from '../services';
+
+export interface AiIpcDeps {
+  readonly aiProviders: Pick<
+    AiProviders,
+    'status' | 'saveKey' | 'removeKey' | 'markAsked' | 'test' | 'describe'
+  >;
+}
 
 const text = (value: unknown, max: number): string | null =>
   typeof value === 'string' && value.length <= max ? value : null;
 
-export function registerAiIpc(ipc: IpcHandlers): void {
-  ipc.handle('aiStatus', () => aiProviders.status());
+export function registerAiIpc(ipc: IpcHandlers, deps: AiIpcDeps): void {
+  ipc.handle('aiStatus', () => deps.aiProviders.status());
   ipc.handle('aiSaveKey', (_call, key) => {
     const value = text(key, 400);
     return value === null
       ? { ok: false as const, message: 'That doesn’t look like an API key.' }
-      : aiProviders.saveKey(value);
+      : deps.aiProviders.saveKey(value);
   });
-  ipc.handle('aiRemoveKey', () => aiProviders.removeKey());
-  ipc.handle('aiAsked', () => aiProviders.markAsked());
-  ipc.handle('aiTest', (_call, provider) => aiProviders.test(text(provider, 40) ?? ''));
+  ipc.handle('aiRemoveKey', () => deps.aiProviders.removeKey());
+  ipc.handle('aiAsked', () => deps.aiProviders.markAsked());
+  ipc.handle('aiTest', (_call, provider) => deps.aiProviders.test(text(provider, 40) ?? ''));
   ipc.handle('aiDescribe', (_call, provider, model, prompt) => {
     const id = text(provider, 40);
     const name = text(model, 80);
@@ -27,6 +34,6 @@ export function registerAiIpc(ipc: IpcHandlers): void {
     if (id === null || name === null || body === null) {
       return { ok: false as const, code: 'failed', message: 'The request was not valid.' };
     }
-    return aiProviders.describe(id, name, body);
+    return deps.aiProviders.describe(id, name, body);
   });
 }

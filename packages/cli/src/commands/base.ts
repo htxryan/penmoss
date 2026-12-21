@@ -5,17 +5,15 @@
  */
 import { isUlid } from '@penmoss/core/ids';
 import { isShortNoteRef } from '@penmoss/core/note-ref';
+import { counted } from '@penmoss/core/words';
 import type { LocalNotebook } from '@penmoss/git-notebook/local';
 import { UsageError } from '../args';
-import type { Command, Context } from '../command';
+import { group, type Command, type Context } from '../command';
 import { CliError, EXIT } from '../errors';
 import { resolveFolder } from '../refs';
 
 /** One change, as `update_base` takes it (`@penmoss/model/base-edit`'s BaseChange). */
 type BaseChange = NonNullable<Parameters<LocalNotebook['updateBase']>[1]['changes']>[number];
-
-const SUBCOMMANDS = ['ls', 'show', 'query', 'new', 'set'] as const;
-type Subcommand = (typeof SUBCOMMANDS)[number];
 
 interface BaseRef {
   readonly id: string;
@@ -133,7 +131,7 @@ async function query(context: Context, ref: string): Promise<void> {
   const first = (offset ?? 0) + 1;
   const last = Math.min(result.total, (offset ?? 0) + page.limit);
   context.emit(result, () => [
-    `${result.view.name}: ${result.total} ${result.total === 1 ? 'note' : 'notes'}` +
+    `${result.view.name}: ${counted(result.total, 'note')}` +
       (first > 1 || last < result.total
         ? `, ${first === last ? `row ${first}` : `rows ${first}–${last}`} shown`
         : ''),
@@ -176,9 +174,9 @@ async function change(context: Context, ref: string): Promise<void> {
   context.emit(about, () => `Changed ${placeOf(about)}: ${viewsText(about.views)}`);
 }
 
-export const base: Command = {
+export const base: Command = group({
   name: 'base',
-  onNotebook: 'change',
+  onNotebook: true,
   summary: 'List, show, query, make and change bases',
   usage: [
     'base ls [--folder <folder>]',
@@ -220,31 +218,43 @@ export const base: Command = {
     'penmoss base show "Reading List" > "Reading List.base"',
     'penmoss base set "Reading List" --yaml "Reading List.base"',
   ],
-  async run(context) {
-    const [action, ref, extra] = context.positionals;
-    if (action === undefined) throw new UsageError(`missing what to do: ${SUBCOMMANDS.join(', ')}`);
-    if (!(SUBCOMMANDS as readonly string[]).includes(action)) {
-      throw new UsageError(`unknown base command “${action}” (${SUBCOMMANDS.join(', ')})`);
-    }
-    if (extra !== undefined) {
-      throw new UsageError(`unexpected argument “${extra}” (quote a title with spaces)`);
-    }
-    const needsBase = (what: string) => {
-      if (ref === undefined) throw new UsageError(`missing base to ${what}`);
-      return ref;
-    };
-    switch (action as Subcommand) {
-      case 'ls':
-        if (ref !== undefined) throw new UsageError(`unexpected argument “${ref}”`);
+  subcommands: [
+    {
+      name: 'ls',
+      async run(context) {
+        context.args([]);
         return list(context);
-      case 'show':
-        return show(context, needsBase('show'));
-      case 'query':
-        return query(context, needsBase('query'));
-      case 'new':
-        return make(context, ref);
-      case 'set':
-        return change(context, needsBase('change'));
-    }
-  },
-};
+      },
+    },
+    {
+      name: 'show',
+      async run(context) {
+        const [ref] = context.args(['base']);
+        return show(context, ref!);
+      },
+    },
+    {
+      name: 'query',
+      async run(context) {
+        const [ref] = context.args(['base']);
+        return query(context, ref!);
+      },
+    },
+    {
+      name: 'new',
+      changes: true,
+      async run(context) {
+        const [title] = context.args(['title'], 1);
+        return make(context, title);
+      },
+    },
+    {
+      name: 'set',
+      changes: true,
+      async run(context) {
+        const [ref] = context.args(['base']);
+        return change(context, ref!);
+      },
+    },
+  ],
+});

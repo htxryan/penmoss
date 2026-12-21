@@ -3,12 +3,11 @@
  * machine. A git notebook syncs only through a git repository (any host, HTTPS or SSH).
  */
 import { isNoReplyEmail, validCommitEmail, validCommitName } from '@penmoss/git-notebook/identity';
-import { ToolRecorder } from '../analytics';
 import { UsageError } from '../args';
-import type { Command, Context } from '../command';
+import { group, type Command, type Context } from '../command';
 import { CliError, EXIT } from '../errors';
 import type { NotebookIo, NotebookSyncSummary } from '../io';
-import { formatBytes } from '@penmoss/core/words';
+import { counted, formatBytes } from '@penmoss/core/words';
 
 function notebooks(context: Context): NotebookIo {
   if (!context.io.notebooks) {
@@ -20,26 +19,26 @@ function notebooks(context: Context): NotebookIo {
 function syncLines(done: NotebookSyncSummary): string[] {
   const lines = [
     done.commit
-      ? `Synced ${done.name}: pushed ${done.commit.slice(0, 7)}${done.pulled > 0 ? `, ${done.pulled} ${done.pulled === 1 ? 'note' : 'notes'} changed elsewhere` : ''}.`
+      ? `Synced ${done.name}: pushed ${done.commit.slice(0, 7)}${done.pulled > 0 ? `, ${counted(done.pulled, 'note')} changed elsewhere` : ''}.`
       : done.pulled > 0
-        ? `Synced ${done.name}: ${done.pulled} ${done.pulled === 1 ? 'note' : 'notes'} changed elsewhere.`
+        ? `Synced ${done.name}: ${counted(done.pulled, 'note')} changed elsewhere.`
         : `${done.name} is up to date.`,
   ];
   if (done.attempts > 1) lines.push(`  (built ${done.attempts} times: others pushed meanwhile)`);
   if (done.handEdits.length > 0) {
     lines.push(
-      `  Overwrote ${done.handEdits.length} rendered ${done.handEdits.length === 1 ? 'file' : 'files'} edited by hand (the notes are the source; edit them in Penmoss): ${done.handEdits.join(', ')}`,
+      `  Overwrote ${counted(done.handEdits.length, 'rendered file')} edited by hand (the notes are the source; edit them in Penmoss): ${done.handEdits.join(', ')}`,
     );
   }
   if (done.copies.length > 0) {
     lines.push(
-      `  Left alone ${done.copies.length} ${done.copies.length === 1 ? 'copy' : 'copies'} of notes' files made by hand (same note id; Penmoss writes only its own file): ${done.copies.join(', ')}`,
+      `  Left alone ${counted(done.copies.length, 'copy', 'copies')} of notes' files made by hand (same note id; Penmoss writes only its own file): ${done.copies.join(', ')}`,
     );
   }
   const skipped = Object.entries(done.skipped);
   if (skipped.length > 0) {
     lines.push(
-      `  Could not read ${skipped.length} ${skipped.length === 1 ? 'file' : 'files'}, skipped (the rest synced):`,
+      `  Could not read ${counted(skipped.length, 'file')}, skipped (the rest synced):`,
       ...skipped.map(([path, why]) => `    ${path}: ${why}`),
     );
   }
@@ -69,9 +68,7 @@ async function tokenFrom(context: Context, value: string | undefined): Promise<s
   return token;
 }
 
-const SUBCOMMANDS = ['add', 'ls', 'sync', 'status', 'set', 'rm', 'token'];
-
-export const notebook: Command = {
+export const notebook: Command = group({
   name: 'notebook',
   summary: 'Add, list, sync and remove git notebooks',
   usage: [
@@ -177,19 +174,10 @@ export const notebook: Command = {
     'penmoss notebook add https://github.com/acme/notes.git --name work-agent --agent "Claude Code"',
     'penmoss search standup --notebook work',
   ],
-  async run(context) {
-    const [given, ...rest] = context.positionals;
-    // `remove` is the older name of `rm` (B9).
-    const sub = given === 'remove' ? 'rm' : given;
-    if (sub === undefined || !SUBCOMMANDS.includes(sub)) {
-      throw new UsageError(
-        sub === undefined
-          ? `missing subcommand: ${SUBCOMMANDS.join(', ')}`
-          : `unknown subcommand “${sub}” (${SUBCOMMANDS.join(', ')})`,
-      );
-    }
-    const allowed: Record<string, readonly string[]> = {
-      add: [
+  subcommands: [
+    {
+      name: 'add',
+      flags: [
         'branch',
         'dir',
         'name',
@@ -200,42 +188,9 @@ export const notebook: Command = {
         'author-name',
         'author-email',
       ],
-      sync: ['full', 'wait'],
-      rm: ['force'],
-      token: ['forget'],
-      set: ['sign', 'no-sign', 'author-name', 'author-email', 'git-author'],
-    };
-    for (const flag of [
-      'branch',
-      'dir',
-      'name',
-      'agent',
-      'token',
-      'token-user',
-      'no-sign',
-      'sign',
-      'author-name',
-      'author-email',
-      'git-author',
-      'forget',
-      'full',
-      'force',
-    ]) {
-      if (context.flags[flag] !== undefined && !(allowed[sub] ?? []).includes(flag)) {
-        throw new UsageError(`--${flag} does not go with notebook ${sub}`);
-      }
-    }
-    const io = notebooks(context);
-    const one = (what: string) => {
-      if (rest.length !== 1)
-        throw new UsageError(
-          rest.length === 0 ? `missing ${what}` : `unexpected argument “${rest[1]}”`,
-        );
-      return rest[0]!;
-    };
-    switch (sub) {
-      case 'add': {
-        const remote = one('remote');
+      async run(context) {
+        const io = notebooks(context);
+        const [remote] = context.args(['remote']);
         const dir = (context.string('dir') ?? '').replace(/^\/+|\/+$/g, '');
         if (dir.split('/').some((part) => part === '..' || part === '.')) {
           throw new UsageError('--dir must be a directory inside the repository');
@@ -257,7 +212,7 @@ export const notebook: Command = {
         const agent = context.string('agent');
         const tokenUser = context.string('token-user');
         const added = await io.add({
-          remote,
+          remote: remote!,
           branch: context.string('branch') ?? 'main',
           dir,
           ...(name !== undefined ? { name } : {}),
@@ -275,10 +230,14 @@ export const notebook: Command = {
             : `Added the git notebook “${added.entry.notebookName ?? added.entry.name}” from ${shown}${dir ? ` (${dir}/)` : ''}.`,
           `Use it with --notebook ${added.entry.name}, e.g. penmoss ls --notebook ${added.entry.name}`,
         ]);
-        return;
-      }
-      case 'ls': {
-        if (rest.length > 0) throw new UsageError(`unexpected argument “${rest[0]}”`);
+      },
+    },
+    {
+      name: 'ls',
+      flags: [],
+      async run(context) {
+        const io = notebooks(context);
+        context.args([]);
         const all = await io.list();
         context.emit({ notebooks: all }, () =>
           all.length === 0
@@ -288,15 +247,19 @@ export const notebook: Command = {
                   `${each.name}  ${each.remote}${each.dir ? ` ${each.dir}/` : ''} (${each.branch})  ${each.writer.kind === 'agent' ? `agent “${each.writer.label}”` : 'device'}`,
               ),
         );
-        return;
-      }
-      case 'sync': {
-        if (rest.length > 1) throw new UsageError(`unexpected argument “${rest[1]}”`);
+      },
+    },
+    {
+      name: 'sync',
+      flags: ['full', 'wait'],
+      async run(context) {
+        const io = notebooks(context);
+        const [given] = context.args(['name'], 1);
         const wait = context.number('wait');
         if (wait !== undefined && !(wait >= 0 && wait <= 3600)) {
           throw new UsageError('--wait takes 0 to 3600 seconds');
         }
-        const names = rest.length === 1 ? [rest[0]!] : (await io.list()).map((each) => each.name);
+        const names = given !== undefined ? [given] : (await io.list()).map((each) => each.name);
         const done: NotebookSyncSummary[] = [];
         for (const name of names) {
           const synced = await io.sync(name, {
@@ -309,10 +272,15 @@ export const notebook: Command = {
         context.emit({ synced: done }, () =>
           done.length === 0 ? 'No git notebooks to sync.' : done.flatMap(syncLines),
         );
-        return;
-      }
-      case 'status': {
-        const status = await io.status(one('name'));
+      },
+    },
+    {
+      name: 'status',
+      flags: [],
+      async run(context) {
+        const io = notebooks(context);
+        const [name] = context.args(['name']);
+        const status = await io.status(name!);
         context.emit(status, () => [
           `${status.name}: ${status.notebookName ?? '(not synced yet)'}`,
           `  repository  ${status.remote}${status.dir ? ` ${status.dir}/` : ''} (${status.branch})`,
@@ -328,36 +296,48 @@ export const notebook: Command = {
             ? ['  the host ignored the partial-clone filter: a full copy is kept']
             : []),
         ]);
-        return;
-      }
-      case 'rm': {
-        const removed = await io.remove(one('name'), context.bool('force'));
+      },
+    },
+    {
+      name: 'rm',
+      aliases: ['remove'],
+      flags: ['force'],
+      async run(context) {
+        const io = notebooks(context);
+        const [name] = context.args(['name']);
+        const removed = await io.remove(name!, context.bool('force'));
         context.emit(
           { removed: removed.name },
           () =>
             `Removed ${removed.name} from this machine (its clone and saved token). The repository is unchanged.`,
         );
-        return;
-      }
-      case 'token': {
-        const [name, dash, extra] = rest;
-        if (name === undefined) throw new UsageError('missing name');
-        if (extra !== undefined) throw new UsageError(`unexpected argument “${extra}”`);
+      },
+    },
+    {
+      name: 'token',
+      flags: ['forget'],
+      async run(context) {
+        const io = notebooks(context);
+        const [name, dash] = context.args(['name', '-'], 1);
         if (context.bool('forget')) {
           if (dash !== undefined) throw new UsageError('give - or --forget, not both');
-          await io.setToken(name, null);
-          context.emit({ name, token: false }, () => `Forgot the token for ${name}.`);
+          await io.setToken(name!, null);
+          context.emit({ name: name!, token: false }, () => `Forgot the token for ${name}.`);
           return;
         }
         if (dash !== '-')
           throw new UsageError('pass the token on stdin: penmoss notebook token <name> -');
         const token = await tokenFrom(context, '-');
-        await io.setToken(name, token!);
-        context.emit({ name, token: true }, () => `Saved the token for ${name}.`);
-        return;
-      }
-      case 'set': {
-        const name = one('name');
+        await io.setToken(name!, token!);
+        context.emit({ name: name!, token: true }, () => `Saved the token for ${name}.`);
+      },
+    },
+    {
+      name: 'set',
+      flags: ['sign', 'no-sign', 'author-name', 'author-email', 'git-author'],
+      async run(context) {
+        const io = notebooks(context);
+        const [name] = context.args(['name']);
         const sign = context.bool('sign');
         const noSign = context.bool('no-sign');
         if (sign && noSign) throw new UsageError('give --sign or --no-sign, not both');
@@ -373,12 +353,12 @@ export const notebook: Command = {
         const author = gitAuthor
           ? null
           : authorEmail !== undefined
-            ? commitIdentity(authorName ?? (await io.status(name)).author.name, authorEmail)
+            ? commitIdentity(authorName ?? (await io.status(name!)).author.name, authorEmail)
             : undefined;
         if (!sign && !noSign && author === undefined) {
           throw new UsageError('give --sign, --no-sign, --author-email or --git-author');
         }
-        await io.set(name, {
+        await io.set(name!, {
           ...(sign || noSign ? { sign } : {}),
           ...(author !== undefined ? { author } : {}),
         });
@@ -393,93 +373,16 @@ export const notebook: Command = {
         }
         context.emit(
           {
-            name,
+            name: name!,
             ...(sign || noSign ? { sign } : {}),
             ...(author !== undefined ? { author } : {}),
           },
           () => said,
         );
-        return;
-      }
-    }
-  },
-};
-
-/** The longest `--name` (the old channel's). */
-const MAX_SESSION_NAME = 200;
-
-export const mcp: Command = {
-  name: 'mcp',
-  summary: 'Serve the git notebooks to an agent over MCP (stdio)',
-  usage: ['mcp [--channel [--name <name>]]', 'mcp --notebook <name> [--channel [--name <name>]]'],
-  description: [
-    'Without --notebook, one server for every git notebook on this machine with an agent copy (claude mcp add penmoss -- penmoss mcp): a note’s id or short id finds its notebook, searches and lists cover every notebook and name each result’s, and a new note, folder or daily note takes notebook, its name, when there are several. Each notebook keeps its own agent copy, lock and sync: it syncs when first used, is pulled every two minutes while in use, and a notebook added while the server runs is served from the next call. It searches every notebook by meaning when Semantic Search is on, and indexes them all in turn while it holds the lease. With --channel, the session is listed in every notebook, and a comment sent to it from any of them arrives naming its notebook.',
-    'A local MCP server for a git notebook, over stdin and stdout, for agents such as Claude Code (claude mcp add penmoss-work -- penmoss mcp --notebook work). It has the tools of the relay at mcp.penmoss.app (docs/relay.md), with the same names and arguments, on this machine’s clone and as its writer: search_notes (by words, and by meaning once the model is on this Mac: penmoss models fetch), read_note, list_folder, list_tags, describe_tags, get_backlinks, list_recent, get_daily_note, create_note, append_to_note, update_section, replace_text, set_properties, tag_note, rename_tag, delete_tag, move_note, duplicate_note, copy_note, trash_note, restore_note, the folder tools (copy_folder among them), attach_file, get_settings and set_settings, the property schema tools, the base tools (list_bases, read_base, query_base, create_base, update_base); and the comment tools, which the relay does not have: list_comment_threads, read_comment_thread, create_comment_thread, reply_to_comment_thread and resolve_comment_thread.',
-    'With the model, the server opens it in a worker thread; the one process on this Mac that holds the indexing lease (normally the app) embeds notes in the background, and searches say how many notes meaning covers so far. History comes from the git log: a version is a commit that touched the note. It syncs when it starts; edits are committed and pushed a minute after they settle, and when the server stops (in the background, logged in the clone’s detached-sync.log); it pulls every two minutes. With --notebook it serves that one notebook’s clone, which can be an agent’s own (penmoss notebook add --agent), so History names it.',
-    '--channel makes it a Claude Code channel too (a research preview): comments you send to this session from Penmoss’s Send to… arrive in Claude Code as channel messages. The session is listed in the notebook (hourly), the remote’s head is checked every 10 seconds, and the clone’s own writes are pushed at once. Start Claude Code with `claude --dangerously-load-development-channels server:<the .mcp.json key>`. --name names the session (default: this machine and directory), so a restart in the same place is the same session.',
-  ],
-  flags: [
-    {
-      name: 'notebook',
-      type: 'string',
-      value: 'name',
-      description: 'Serve only this git notebook (default: every one with an agent copy)',
-    },
-    {
-      name: 'channel',
-      type: 'boolean',
-      description: 'Also a Claude Code channel: comments sent to this session arrive in it',
-    },
-    {
-      name: 'name',
-      type: 'string',
-      value: 'name',
-      description: 'With --channel: the session’s name in Send to… (default <host>:<directory>)',
+      },
     },
   ],
-  examples: [
-    'claude mcp add penmoss -- penmoss mcp',
-    'claude mcp add penmoss-work -- penmoss mcp --notebook work-agent',
-    'claude mcp add penmoss -- penmoss mcp --notebook work-agent --channel',
-    'claude --dangerously-load-development-channels server:penmoss',
-  ],
-  async run(context) {
-    context.args([]);
-    const name = context.string('notebook');
-    const channel = context.bool('channel');
-    const sessionName = context.string('name')?.trim();
-    if (sessionName !== undefined && !channel) {
-      throw new UsageError('--name names a channel session: add --channel');
-    }
-    if (sessionName !== undefined && (!sessionName || sessionName.length > MAX_SESSION_NAME)) {
-      throw new UsageError(`--name must be 1 to ${MAX_SESSION_NAME} characters`);
-    }
-    const stdio = context.io.stdio;
-    if (!stdio) throw new CliError(EXIT.ERROR, 'This penmoss cannot serve stdio here.');
-    // Each tool call by name, never its arguments (PEN-137): one session per connection.
-    const tools = context.io.analytics
-      ? new ToolRecorder(context.io.analytics, context.io.env)
-      : null;
-    try {
-      await notebooks(context).serveMcp(
-        name,
-        {
-          lines: stdio.lines(),
-          write: (line) => context.io.stdout.write(`${line}\n`),
-          log: (text) => context.io.stderr.write(`${text}\n`),
-          ...(stdio.stopped ? { stopped: stdio.stopped() } : {}),
-          ...(stdio.detach
-            ? { detach: (args: readonly string[], log?: string) => stdio.detach!(args, log) }
-            : {}),
-          ...(tools ? { onToolCall: tools.record } : {}),
-        },
-        channel ? { channel: sessionName !== undefined ? { name: sessionName } : {} } : {},
-      );
-    } finally {
-      tools?.close();
-    }
-  },
-};
+});
 
 /** A commit identity given on the command line (#170 F6): one line each, an email address. */
 function commitIdentity(name: string, email: string): { name: string; email: string } {

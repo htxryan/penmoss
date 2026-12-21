@@ -30,6 +30,41 @@ const root = resolve(here, '../..');
 const dist = join(here, 'dist');
 const webOut = join(dist, 'web');
 const pkg = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8'));
+const withE2e = process.argv.includes('--e2e');
+
+/** Tokens that must never ship in store background bundles (PEN-407 / T5). */
+const FORBIDDEN_STORE_TOKENS = [
+  'penmoss:test:',
+  'penmoss:relay:setAuth',
+  'SimulatedNativeHost',
+  'FakeBackgroundBackend',
+  'MemoryRemote',
+];
+
+function assertNoTestHooksInBundle(bundlePath) {
+  const source = readFileSync(bundlePath, 'utf8');
+  const leaked = FORBIDDEN_STORE_TOKENS.filter((token) => source.includes(token));
+  if (leaked.length > 0) {
+    throw new Error(
+      `Store extension bundle ${bundlePath} unexpectedly contains test-only symbols: ${leaked.join(', ')}`,
+    );
+  }
+}
+
+async function bundleBackground(outfile, includeTestHooks) {
+  await esbuild({
+    entryPoints: [join(here, 'src/background.ts')],
+    outfile,
+    bundle: true,
+    format: 'esm',
+    platform: 'browser',
+    target: ['chrome120', 'firefox128'],
+    minify: true,
+    define: {
+      __PENMOSS_TEST_HOOKS__: includeTestHooks ? 'true' : 'false',
+    },
+  });
+}
 
 function run(cmd, args, cwd, env = {}) {
   const done = spawnSync(cmd, args, { cwd, stdio: 'inherit', env: { ...process.env, ...env } });
@@ -107,16 +142,10 @@ for (const page of EXTENSION_PAGES) {
   writeFileSync(join(webOut, `${page}.html`), pageHtml(builtIndex, page));
 }
 
-// 3. Bundle the MV3 background script and synchronous new-tab boot script.
-await esbuild({
-  entryPoints: [join(here, 'src/background.ts')],
-  outfile: join(webOut, 'background.js'),
-  bundle: true,
-  format: 'esm',
-  platform: 'browser',
-  target: ['chrome120', 'firefox128'],
-  minify: true,
-});
+// 3. Bundle the MV3 store background script (test hooks stripped) and synchronous new-tab boot script.
+const storeBackground = join(webOut, 'background.js');
+await bundleBackground(storeBackground, false);
+assertNoTestHooksInBundle(storeBackground);
 await esbuild({
   entryPoints: [join(here, 'src/newtab-boot.ts')],
   outfile: join(webOut, 'newtab-boot.js'),
@@ -127,17 +156,29 @@ await esbuild({
   minify: true,
 });
 
-// 4. Assemble Chrome/Chromium and Firefox targets + zip artifacts.
+// 4. Assemble clean Chrome/Chromium and Firefox store targets + zip artifacts.
 for (const target of ['chrome', 'firefox']) {
   const out = join(dist, target);
   cpSync(webOut, out, { recursive: true });
   copyIcons(out);
   const manifest = buildManifest(target, { version: pkg.version });
   writeFileSync(join(out, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+  assertNoTestHooksInBundle(join(out, 'background.js'));
   const zipPath = join(dist, `penmoss-extension-${target}.zip`);
   zipDir(out, zipPath);
   const kb = Math.round(statSync(zipPath).size / 1024);
   console.log(`Built ${target}: ${zipPath} (${kb} KB)`);
+}
+
+// 5. Optional Playwright e2e target (`dist/e2e/chrome`) with test hooks enabled.
+if (withE2e) {
+  const e2eOut = join(dist, 'e2e', 'chrome');
+  cpSync(webOut, e2eOut, { recursive: true });
+  await bundleBackground(join(e2eOut, 'background.js'), true);
+  copyIcons(e2eOut);
+  const manifest = buildManifest('chrome', { version: pkg.version });
+  writeFileSync(join(e2eOut, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+  console.log(`Built e2e chrome: ${e2eOut}`);
 }
 
 rmSync(webOut, { recursive: true, force: true });

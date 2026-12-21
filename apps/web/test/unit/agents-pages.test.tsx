@@ -3,12 +3,19 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ActivityEntry } from '../../src/agents/activity';
-import type { CliInfo, DesktopGit, LocalAgentInfo } from '../../src/desktop/bridge';
-import { AgentActivitySettings } from '../../src/sources/AgentActivitySettings';
-import { AgentsSettings } from '../../src/sources/AgentsSettings';
-import { NotebookNavEntries } from '../../src/sources/NotebookNavEntries';
+import type {
+  CliInfo,
+  DesktopAgents,
+  DesktopCli,
+  HostNotebookList,
+  LocalAgentInfo,
+} from '@penmoss/host-api';
+import { AgentActivitySettings } from '../../src/sources/settings/AgentActivitySettings';
+import { AgentsSettings } from '../../src/sources/settings/AgentsSettings';
+import { NotebookNavEntries } from '../../src/sources/settings/NotebookNavEntries';
 import { SourcesContext } from '../../src/sources/hooks';
-import type { Source, Sources, SourcesState } from '../../src/sources/registry';
+import type { GitSource } from '../../src/sources/git-source';
+import type { Sources, SourcesState } from '../../src/sources/registry';
 
 // PEN-146: Settings → Agents is one page, each notebook folding open in place; Agent Activity
 // lists every notebook's agent changes together; each notebook has its own entry in the nav.
@@ -50,7 +57,6 @@ function notebook(
   return {
     id,
     name,
-    kind: 'git',
     info: { localId: `local-${id}`, name },
     onInfo: () => () => undefined,
     // Its own settings, which its badge (PEN-140) reads: none set, so the default.
@@ -61,7 +67,7 @@ function notebook(
       undone.push(entryId);
       return Promise.resolve({ ok: true, alreadyUndone: false, notice: null });
     },
-  } as unknown as Source;
+  } as unknown as GitSource;
 }
 
 let undone: number[] = [];
@@ -91,15 +97,28 @@ function setUp(cli: CliInfo) {
     loaded: true,
   } as unknown as SourcesState;
   const sources = { subscribe: () => () => undefined, getState: () => state } as unknown as Sources;
-  const git = {
-    agents: (localId: string) =>
+  const git: HostNotebookList = {
+    list: () => Promise.resolve([]),
+    onChange: () => () => undefined,
+  };
+  const agents: DesktopAgents = {
+    list: (localId: string) =>
       Promise.resolve({
         ok: true,
         value: localId === `local-${A}` ? [agent('Claude Code', 'personal-claude-code')] : [],
       }),
-    cli: () => Promise.resolve(cli),
-  } as unknown as DesktopGit;
-  (window as unknown as { penmossDesktop: unknown }).penmossDesktop = { git };
+    disconnect: () => Promise.resolve(null),
+  };
+  const cliBridge: DesktopCli = {
+    status: () => Promise.resolve(cli),
+    install: () => Promise.resolve(null),
+    remove: () => Promise.resolve(null),
+  };
+  (window as unknown as { penmossDesktop: unknown }).penmossDesktop = {
+    git,
+    agents,
+    cli: cliBridge,
+  };
   return sources;
 }
 

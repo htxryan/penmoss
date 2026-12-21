@@ -7,13 +7,11 @@ import {
   isNoteThread,
   itemPlaceLabel,
   orderThreads,
-  readThreads,
   type CommentAuthor,
   type CommentDelivery,
   type ItemPlaceNow,
   type ThreadData,
 } from '@penmoss/model/comments';
-import type * as Y from '@y/y';
 import {
   COMMENT_ID,
   type AuthorView,
@@ -69,12 +67,12 @@ function deliveryView(delivery: CommentDelivery): NonNullable<ThreadView['delive
   return { state, at, ...(state === 'failed' && reason ? { reason } : {}) };
 }
 
-/** Every thread of `doc`, in the sheet's order, and how many are open. */
-export function phoneThreads(doc: Y.Doc): {
+/** Formats already-ordered threads for the phone's Comments sheet, with open count. */
+export function phoneThreadsFrom(ordered: ReturnType<typeof orderThreads>): {
   readonly open: number;
   readonly threads: ThreadView[];
 } {
-  const threads = orderThreads(doc, readThreads(doc))
+  const threads = ordered
     .filter((each) => COMMENT_ID.test(each.thread.id))
     .map((each) => threadView(each.thread, each.anchor.orphaned, each.item));
   return { open: threads.filter((thread) => thread.status === 'open').length, threads };

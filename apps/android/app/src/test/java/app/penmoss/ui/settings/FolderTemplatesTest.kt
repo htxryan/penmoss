@@ -15,16 +15,15 @@ import app.penmoss.DeviceGraph
 import app.penmoss.NotebookGraph
 import app.penmoss.TestGraphs
 import app.penmoss.data.FolderEntity
+import app.penmoss.data.DeviceDatabase
 import app.penmoss.data.PenmossDatabase
-import app.penmoss.engine.api.HttpPenmossApi
-import app.penmoss.engine.api.NotebookApi
+import app.penmoss.engine.api.FakeNotebookApi
 import app.penmoss.engine.api.TemplateEntry
 import app.penmoss.engine.api.TemplateList
 import app.penmoss.ui.common.PenmossTheme
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -43,13 +42,13 @@ class FolderTemplatesTest {
     val compose = createComposeRule()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val api = object : NotebookApi by HttpPenmossApi("http://127.0.0.1:9/", OkHttpClient()) {
+    private val api = object : FakeNotebookApi() {
         override suspend fun templates() = TemplateList(
             "TEMPLATES",
             listOf(TemplateEntry("T-MEET", "Meeting"), TemplateEntry("T-WORK", "Work Note")),
         )
     }
-    private val device = DeviceGraph(context, database = PenmossDatabase.inMemory(context), box = TestGraphs.box)
+    private val device = DeviceGraph(context, database = DeviceDatabase.inMemory(context), box = TestGraphs.box)
     private val graph = NotebookGraph(context, device, PenmossDatabase.inMemory(context), "local-test", "01JBN00000000000000000TEST", "Work", api)
 
     @After

@@ -11,17 +11,10 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import { attachNoteUsage, type NoteUsage } from '@penmoss/editor';
 import type { CollabEditor } from '@penmoss/editor/collab';
 import { readTitle } from '@penmoss/model/note';
-import { useWorkspaceState } from '../workspace/hooks';
 import { flushRecorded, record } from './record';
 
 /** Editors that have recorded a `note open`: showing one again (a tab switched to) is `switch`. */
 const opened = new WeakSet<CollabEditor>();
-
-/** The folder a note is filed in, or null at the top level. */
-function useFolderOf(noteId: string): string | null {
-  const { snapshot } = useWorkspaceState();
-  return snapshot.notes.find((entry) => entry.id === noteId)?.folderId ?? null;
-}
 
 /**
  * Records the shown note's session detail; `collab` null (not loaded, or a Settings preview, which
@@ -31,11 +24,11 @@ export function useNoteUsage(
   collab: CollabEditor | null,
   noteId: string,
   titleRef: RefObject<HTMLTextAreaElement | null>,
+  folderId: string | null,
 ): void {
-  const folder = useFolderOf(noteId);
-  const folderRef = useRef(folder);
+  const folderRef = useRef(folderId);
   useLayoutEffect(() => {
-    folderRef.current = folder;
+    folderRef.current = folderId;
   });
   useEffect(() => {
     if (!collab) return;

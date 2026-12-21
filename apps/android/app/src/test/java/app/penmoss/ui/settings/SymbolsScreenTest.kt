@@ -389,6 +389,8 @@ class SymbolsScreenTest {
         compose.onNodeWithTag("symbol-colour-label-6", useUnmergedTree = true).performScrollTo().assertTextEquals("Strikethrough")
         compose.onNodeWithTag("symbol-key-6", useUnmergedTree = true).assertTextEquals("Alt+Shift+7 · ⊘ strikes the line through")
         compose.onNodeWithText("⊘", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("symbol-count").performScrollTo().assertTextEquals("7 of ${LineSymbols.MAX}")
+        compose.onNodeWithText("Type a symbol at the start of a line to mark it", substring = true).assertDoesNotExist()
         compose.onNodeWithTag("symbol-add").performScrollTo().performClick()
         compose.onNodeWithTag("symbol-add-strike").assertIsNotEnabled().assertTextContains("Strikethrough (In the List)")
         // Closed, then Strikethrough taken off: Add offers it, and it goes back as { kind }.

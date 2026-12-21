@@ -8,6 +8,7 @@
  * `name@example.com` never opens it (the trigger must follow a space or a line's start), and a
  * query that has gone a word past anything the plugin knows closes it, so typing goes on.
  */
+import { SUGGEST_TRIGGERS, type PluginSuggestion } from '@penmoss/core/plugin-api';
 import type {
   CodeBlockPicture,
   CodeBlockRenderers,
@@ -16,20 +17,17 @@ import type {
 } from './code-preview';
 import { Extension, type Editor, type Range } from '@tiptap/core';
 import { Fragment, Slice } from '@tiptap/pm/model';
-import { PluginKey, TextSelection, type EditorState } from '@tiptap/pm/state';
+import { PluginKey, TextSelection } from '@tiptap/pm/state';
 import { Suggestion, type SuggestionProps } from '@tiptap/suggestion';
 import { isBindingTransaction } from '../collab/binding';
 import { loadCodec, markdownToSlice, readyCodec } from '../clipboard/markdown';
+import { createTriggerQueryFinder, inCode } from './editor-utils';
 import { MENU_FLOATING_UI } from './slash-menu';
 import { SuggestionListbox } from './suggestion-listbox';
 import type { LinkServices } from './wikilink';
+import { bestEffort } from '@penmoss/core/best-effort';
 
-/** One option a plugin offers: its words, a detail, and the markdown it puts in the note. */
-interface EditorSuggestion {
-  readonly title: string;
-  readonly detail?: string;
-  readonly insert: string;
-}
+type EditorSuggestion = PluginSuggestion;
 
 /** One plugin's suggester, as the app gives it to the editor. */
 export interface EditorSuggester {
@@ -71,8 +69,8 @@ export function codeBlockRenderers(
   };
 }
 
-/** Every character a suggester may start on (the manifest's `SUGGEST_TRIGGERS`). */
-const TRIGGERS = ['@', '!', ';', '~', ':'] as const;
+/** Every character a suggester may start on (`@penmoss/core/plugin-api`). */
+const TRIGGERS = SUGGEST_TRIGGERS;
 const MAX_QUERY = 60;
 
 interface Option {
@@ -206,7 +204,7 @@ function insertMarkdown(
 ): void {
   const { state } = editor.view;
   const codec = readyCodec();
-  if (!codec) void loadCodec().catch(() => undefined);
+  if (!codec) void bestEffort(loadCodec());
   let content: Fragment = markdown ? Fragment.from(state.schema.text(markdown)) : Fragment.empty;
   if (codec && markdown) {
     const slice = markdownToSlice(markdown, state.schema, codec);
@@ -241,11 +239,13 @@ function resolveLinks(content: Fragment, links: LinkServices | undefined): Fragm
   return Fragment.from(nodes);
 }
 
-function inCode(state: EditorState): boolean {
-  const { $from } = state.selection;
-  if ($from.parent.type.spec.code) return true;
-  return (state.storedMarks ?? $from.marks()).some((mark) => mark.type.spec.code);
-}
+const findPluginSuggestQuery = createTriggerQueryFinder({
+  kind: 'char',
+  allowSpaces: true,
+  // After a space or an opening bracket, or at a line's start: never inside a word.
+  allowedPrefixes: [' ', '(', '[', '\u00a0'],
+  maxQuery: MAX_QUERY,
+});
 
 export interface PluginSuggestOptions {
   readonly services: PluginEditorServices | undefined;
@@ -274,12 +274,11 @@ export const PluginSuggest = Extension.create<PluginSuggestOptions>({
         char: trigger,
         allowSpaces: true,
         // After a space or an opening bracket, or at a line's start: never inside a word.
-        allowedPrefixes: [' ', '(', '[', ' '],
+        allowedPrefixes: [' ', '(', '[', '\u00a0'],
+        findSuggestionMatch: findPluginSuggestQuery,
         decorationClass: 'pm-plugin-query',
-        allow: ({ state, range }) =>
-          !inCode(state) &&
-          range.to - range.from <= MAX_QUERY + 1 &&
-          services.suggesters().some((s) => s.trigger === trigger),
+        allow: ({ state }) =>
+          !inCode(state) && services.suggesters().some((s) => s.trigger === trigger),
         shouldShow: ({ transaction }) =>
           menu?.isOpen === true || !isBindingTransaction(transaction),
         command: () => undefined,

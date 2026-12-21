@@ -10,7 +10,7 @@ import type { Node as PMNode, NodeType } from '@tiptap/pm/model';
 import { TextSelection, type Command, type EditorState, type Transaction } from '@tiptap/pm/state';
 import type { EditorView, NodeView, ViewMutationRecord } from '@tiptap/pm/view';
 import { codeBlockKey } from '../block-keys';
-import { copyText } from '../clipboard/copy';
+import { copyText, type NativeClipboardWriter } from '../clipboard/copy';
 import { codeHighlightPlugin } from './code-highlight';
 import { CODE_LANGUAGES, resolveLanguage } from './highlight';
 import { REVEAL_EVENT } from './hidden-content';
@@ -218,6 +218,7 @@ class CodeBlockView implements NodeView {
     private readonly getPos: () => number | undefined,
     private readonly bases?: BaseEmbedServices,
     private readonly renderers?: CodeBlockRenderers,
+    private readonly nativeClipboard?: NativeClipboardWriter,
   ) {
     this.dom = document.createElement('div');
     this.dom.className = 'pm-code-block';
@@ -372,7 +373,9 @@ class CodeBlockView implements NodeView {
       if (this.copyTimer !== null) clearTimeout(this.copyTimer);
       this.copyTimer = setTimeout(() => (this.copy.textContent = 'Copy'), 1500);
     };
-    void copyText(this.dom.ownerDocument, text).then((ok) => done(ok ? 'Copied' : 'Copy failed'));
+    void copyText(this.dom.ownerDocument, text, this.nativeClipboard).then((ok) =>
+      done(ok ? 'Copied' : 'Copy failed'),
+    );
   }
 
   update(node: PMNode): boolean {
@@ -425,6 +428,7 @@ export const PenmossCodeBlock = CodeBlock.extend<
   CodeBlockOptions & {
     bases: BaseEmbedServices | undefined;
     plugins: PluginEditorServices | undefined;
+    nativeClipboard: NativeClipboardWriter | undefined;
   }
 >({
   addKeyboardShortcuts() {
@@ -464,12 +468,14 @@ export const PenmossCodeBlock = CodeBlock.extend<
   },
 
   addOptions() {
-    return { ...this.parent!(), bases: undefined, plugins: undefined };
+    return { ...this.parent!(), bases: undefined, plugins: undefined, nativeClipboard: undefined };
   },
 
   addNodeView() {
     const bases = this.options.bases;
     const renderers = codeBlockRenderers(this.options.plugins);
-    return ({ node, view, getPos }) => new CodeBlockView(node, view, getPos, bases, renderers);
+    const nativeClipboard = this.options.nativeClipboard;
+    return ({ node, view, getPos }) =>
+      new CodeBlockView(node, view, getPos, bases, renderers, nativeClipboard);
   },
 });

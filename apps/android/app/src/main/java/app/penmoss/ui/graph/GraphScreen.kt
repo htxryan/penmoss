@@ -54,10 +54,12 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import app.penmoss.NotebookGraph
+import app.penmoss.analytics.Analytics
 import app.penmoss.analytics.trackedClick
 import app.penmoss.editor.EditorWebView
 import app.penmoss.engine.api.GraphExtrasReply
 import app.penmoss.engine.api.GraphMatchesReply
+import app.penmoss.engine.attempt
 import app.penmoss.engine.bridge.FromGraph
 import app.penmoss.engine.bridge.GraphProtocol
 import app.penmoss.engine.bridge.GraphScope
@@ -203,23 +205,22 @@ fun GraphRoute(graph: NotebookGraph, note: String?, onBack: () -> Unit, onOpen: 
     // Leaving the graph keeps what was typed.
     DisposableEffect(graph.notebookId) { onDispose { pending?.let { keep(it) } } }
     // Each search's notes, from the engine page's search (operators and all), as notes change.
-    var matches by remember { mutableStateOf<GraphMatchesReply?>(null) }
+    val graphModel = remember(graph) { GraphDataModel(graph) }
     val queries = filters.queries
-    LaunchedEffect(queries, model) {
+    LaunchedEffect(graphModel, queries, model) {
         if (queries.all { it.isBlank() }) {
-            matches = null
+            graphModel.clearMatches()
             return@LaunchedEffect
         }
         delay(GRAPH_SEARCH_MS)
-        matches = runCatching { graph.api.graphMatches(queries) }.getOrNull()?.takeIf { it.ids.size == queries.size }
+        graphModel.refreshMatches(queries)
     }
-    var extras by remember { mutableStateOf<GraphExtrasReply?>(null) }
     val wantExtras = filters.unresolved || filters.attachments
-    LaunchedEffect(wantExtras, model) {
-        if (wantExtras) extras = runCatching { graph.api.graphExtras() }.getOrNull() ?: extras
+    LaunchedEffect(graphModel, wantExtras, model) {
+        if (wantExtras) graphModel.refreshExtras()
     }
-    val sent = remember(model, filters.unresolved, filters.attachments, extras) {
-        model?.let { it.copy(message = GraphFilters.withExtras(it.message, filters, extras)) }
+    val sent = remember(model, filters.unresolved, filters.attachments, graphModel.extras) {
+        model?.let { it.copy(message = GraphFilters.withExtras(it.message, filters, graphModel.extras)) }
     }
     GraphScreen(
         sent,
@@ -230,10 +231,30 @@ fun GraphRoute(graph: NotebookGraph, note: String?, onBack: () -> Unit, onOpen: 
         onOpen,
         filters = filters,
         onFilters = { pending = it },
-        view = GraphFilters.view(filters, matches?.ids),
+        view = GraphFilters.view(filters, graphModel.matches?.ids),
         swatches = graphSwatches(appearance.colours(dark), dark),
         ungrouped = graphUngrouped(appearance.colours(dark), dark),
     )
+}
+
+/** State holder for Graph screen's engine-page search & extras queries (PEN-379, PEN-412). */
+private class GraphDataModel(private val graph: NotebookGraph) {
+    var matches by mutableStateOf<GraphMatchesReply?>(null)
+        private set
+    var extras by mutableStateOf<GraphExtrasReply?>(null)
+        private set
+
+    fun clearMatches() {
+        matches = null
+    }
+
+    suspend fun refreshMatches(queries: List<String>) {
+        matches = attempt { graph.api.graphMatches(queries) }.getOrNull()?.takeIf { it.ids.size == queries.size }
+    }
+
+    suspend fun refreshExtras() {
+        extras = attempt { graph.api.graphExtras() }.getOrNull() ?: extras
+    }
 }
 
 /** How long typing in a Filter or colour group search waits before it runs (the web's 250 ms). */
@@ -453,7 +474,7 @@ fun GraphScreen(
                         is FromGraph.Shown -> shown = message
                         // The page's chip, the one control it hosts (PEN-175): counted here, as the page posts only its tap.
                         is FromGraph.Open -> {
-                            app.penmoss.analytics.Analytics.click("graph.chip.open")
+                            Analytics.click("graph.chip.open")
                             onOpen(message.noteId)
                         }
                     }
@@ -483,7 +504,7 @@ private fun GraphView(
 ) {
     val live by EditorWebView.live.collectAsStateWithLifecycle()
     // An editor's page kept warm for the next note goes, so this one is made (PEN-294, A418).
-    androidx.compose.runtime.DisposableEffect(Unit) {
+    DisposableEffect(Unit) {
         EditorWebView.wantOwnPage()
         onDispose { EditorWebView.ownPageDone() }
     }

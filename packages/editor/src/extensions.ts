@@ -51,7 +51,8 @@ import { BlockMath, InlineMath } from './extensions/math';
 import { PenmossTable, PenmossTableRow, TableShortcuts } from './extensions/table';
 import { memoryTableWidths, type TableWidths } from './extensions/table-widths';
 import { imageExtension, type ImageServices } from './extensions/image';
-import { DrawingExtension, type DrawingServices } from './extensions/drawing';
+import type { LightboxHooks } from './lightbox';
+import { PluginBlockExtension, type PluginBlockServices } from './extensions/plugin-block';
 import { LinkShortcut } from './extensions/link-shortcut';
 import { SlashMenuExtension } from './extensions/slash-menu';
 import { SelectionToolbarExtension } from './extensions/bubble-toolbar';
@@ -215,8 +216,10 @@ export interface NoteExtensionsOptions {
   readonly foldState?: FoldState;
   /** Where this device keeps the note's table column widths (PEN-364); in memory by default. */
   readonly tableWidths?: TableWidths;
-  /** The note's frontmatter for whole-note copies, and a hook for "Copied" notices (T15). */
-  readonly clipboard?: Pick<ClipboardOptions, 'note' | 'onCopy'>;
+  /** The note's frontmatter for whole-note copies, "Copied" notices, and native clipboard (T15, T29). */
+  readonly clipboard?: Pick<ClipboardOptions, 'note' | 'onCopy' | 'nativeClipboard'>;
+  /** Host hooks while a picture lightbox is open (T51 review, A948). */
+  readonly lightbox?: LightboxHooks;
   /** The note registry for wikilinks (T16): titles, completion, creating and opening notes. */
   readonly links?: LinkServices;
   /** Storage for attached files (T13): PDFs and other files, their sizes and downloads. */
@@ -230,10 +233,10 @@ export interface NoteExtensionsOptions {
   /** Comment threads (T48): highlights, and the toolbar's Comment button. Off by default. */
   readonly comments?: boolean;
   /**
-   * The drawing editor (PEN-28): the slash menu's Drawing, and drawings that open on a click.
-   * Without it, drawings show as pictures.
+   * Plugin blocks (PEN-28, PEN-296 T10): the slash menu's plugin blocks, and blocks that open on a
+   * click. Without it, plugin blocks show as pictures.
    */
-  readonly drawings?: DrawingServices;
+  readonly pluginBlocks?: PluginBlockServices;
   /**
    * A right-click in the note with nothing selected (or the context-menu key, Shift+F10) opens
    * the slash menu's blocks there, with no `/` typed. The Mac app and the web; off on Android,
@@ -374,7 +377,11 @@ export function noteExtensions(options: NoteExtensionsOptions = {}): AnyExtensio
     alignNode(TrackedTaskItem.configure({ nested: true }), 'taskItem'),
     alignNode(
       withAttributes(
-        PenmossCodeBlock.configure({ bases: options.bases, plugins: options.plugins }),
+        PenmossCodeBlock.configure({
+          bases: options.bases,
+          plugins: options.plugins,
+          nativeClipboard: options.clipboard?.nativeClipboard,
+        }),
         codeMetaAttribute,
       ),
       'codeBlock',
@@ -382,8 +389,8 @@ export function noteExtensions(options: NoteExtensionsOptions = {}): AnyExtensio
     CodeHighlight,
     // Ahead of images: a paste or drop with any non-image file is handled here, all of it.
     alignNode(attachmentExtension(options.files), 'attachment'),
-    imageExtension(options.images, options.drawings),
-    DrawingExtension.configure({ services: options.drawings }),
+    imageExtension(options.images, options.pluginBlocks, options.lightbox),
+    PluginBlockExtension.configure({ services: options.pluginBlocks }),
     alignNode(Callout.configure({ foldState }), 'callout'),
     Folding.configure({ foldState }),
     // PEN-360: Find and Replace's matches.

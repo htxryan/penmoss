@@ -3,7 +3,7 @@
  * edges the Settings, confirmation and analytics checks lean on.
  */
 import { describe, expect, it } from 'vitest';
-import { isTitleCase, SHORT_WORDS, titleCase, titleCaseProblem } from '../src/title-case';
+import { isTitleCase, SHORT_WORDS, titleCase, titleCaseProblem } from '../src/ui-data/title-case';
 
 /** The plan's examples (T12 inventory, Copy and Title Case): each is already right. */
 const EXAMPLES = [

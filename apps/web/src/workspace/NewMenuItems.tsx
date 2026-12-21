@@ -1,8 +1,8 @@
 import type { KindManifest } from '@penmoss/plugins';
-import { NewItemMenuItems } from '../plugins/NewItemMenuItems';
-import { MenuItem } from '../shell/Menu';
-import { useSource } from '../sources/hooks';
-import { templateRequest } from '../templates/template-request';
+import { openOverlay } from '../commands';
+import { NewItemMenuItems } from '../plugins';
+import { MenuItem } from '../shell';
+import { useSource } from '../sources';
 
 /**
  * The "New" menu's items (Note, Base, every creatable plugin kind such as Page, and Folder),
@@ -44,7 +44,7 @@ export function NewMenuItems({
         icon="copy"
         data-testid={`${testId}-from-template`}
         data-event={folder ? 'tree.folder-menu.new-from-template' : 'tree.new-from-template'}
-        onClick={() => templateRequest.set({ mode: 'new', source, folderId })}
+        onClick={() => openOverlay({ kind: 'template', ask: { mode: 'new', source, folderId } })}
       >
         Note from Template…
       </MenuItem>

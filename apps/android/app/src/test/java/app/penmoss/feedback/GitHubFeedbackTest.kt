@@ -3,7 +3,7 @@ package app.penmoss.feedback
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import app.penmoss.data.PenmossDatabase
+import app.penmoss.data.DeviceDatabase
 import app.penmoss.engine.api.FeedbackAnswer
 import app.penmoss.engine.api.FeedbackImage
 import app.penmoss.github.GitHubAccount
@@ -314,15 +314,15 @@ class GitHubFeedbackTest {
     @Test
     fun withNoTokenItWaitsQueuedAndGoesOnceOneIsSaved() = runBlocking {
         token = null
-        val db = PenmossDatabase.inMemory(ApplicationProvider.getApplicationContext())
+        val db = DeviceDatabase.inMemory(ApplicationProvider.getApplicationContext())
         try {
-            val outbox = FeedbackOutbox(db.feedback(), File(dir, "outbox"), api, now = { clock })
+            val outbox = FeedbackOutbox(db.feedbackOutbox(), File(dir, "outbox"), api, now = { clock })
             outbox.folder(SUBMISSION).mkdirs()
             png().file.copyTo(File(outbox.folder(SUBMISSION), "screenshot-1.png"))
             outbox.enqueue(SUBMISSION, payload(), "Sync stops", listOf("screenshot-1.png"))
             val outcome = outbox.send(SUBMISSION)
             assertEquals(FeedbackOutbox.Outcome.Queued(FeedbackOutbox.NO_TOKEN), outcome)
-            val row = db.feedback().get(SUBMISSION)!!
+            val row = db.feedbackOutbox().get(SUBMISSION)!!
             assertEquals(FeedbackOutboxEntity.QUEUED, row.state)
             assertEquals(0, row.attempts)
             assertEquals("Add your GitHub token in Settings → GitHub to send it.", row.lastError)
@@ -333,7 +333,7 @@ class GitHubFeedbackTest {
             // A token is saved: what waited goes.
             token = TOKEN
             assertEquals(1, outbox.tokenSaved())
-            assertNull(db.feedback().get(SUBMISSION))
+            assertNull(db.feedbackOutbox().get(SUBMISSION))
             assertEquals(1, github.issues.size)
         } finally {
             db.close()
@@ -342,13 +342,13 @@ class GitHubFeedbackTest {
 
     @Test
     fun aReportRefusedForTheTokenGoesAgainWithTheNextTokenSaved() = runBlocking {
-        val db = PenmossDatabase.inMemory(ApplicationProvider.getApplicationContext())
+        val db = DeviceDatabase.inMemory(ApplicationProvider.getApplicationContext())
         try {
-            val outbox = FeedbackOutbox(db.feedback(), File(dir, "outbox"), api, now = { clock })
+            val outbox = FeedbackOutbox(db.feedbackOutbox(), File(dir, "outbox"), api, now = { clock })
             outbox.enqueue(SUBMISSION, payload(), "Sync stops", emptyList())
             github.failures += FakeGitHub.Failure("POST", "/repos/htxryan/penmoss/issues", 404, """{"message":"Not Found"}""")
             assertTrue(outbox.send(SUBMISSION) is FeedbackOutbox.Outcome.Failed)
-            assertEquals(FeedbackOutboxEntity.FAILED, db.feedback().get(SUBMISSION)!!.state)
+            assertEquals(FeedbackOutboxEntity.FAILED, db.feedbackOutbox().get(SUBMISSION)!!.state)
             assertEquals(1, outbox.tokenSaved())
             assertEquals(1, github.issues.size)
         } finally {

@@ -26,9 +26,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.analytics.AnalyticsCopy
+import app.penmoss.analytics.AnalyticsService
 import app.penmoss.analytics.ConsentAnswer
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.trackedId
+import app.penmoss.engine.attempt
 import app.penmoss.ui.common.OutlinedButton
 import app.penmoss.ui.common.roles
 import kotlinx.coroutines.launch
@@ -99,7 +101,7 @@ private fun Points(title: String, lines: List<String>, tag: String) {
  * answer is read, so neither flashes past. Without analytics (tests) it is [content] alone.
  */
 @Composable
-fun ConsentGate(analytics: app.penmoss.analytics.AnalyticsService?, openUrl: (String) -> Unit, content: @Composable () -> Unit) {
+fun ConsentGate(analytics: AnalyticsService?, openUrl: (String) -> Unit, content: @Composable () -> Unit) {
     if (analytics == null) {
         content()
         return
@@ -115,7 +117,7 @@ fun ConsentGate(analytics: app.penmoss.analytics.AnalyticsService?, openUrl: (St
             onAnswer = { answer ->
                 answering = true
                 scope.launch {
-                    runCatching { analytics.answer(answer, app.penmoss.BuildConfig.VERSION_NAME) }
+                    attempt { analytics.answer(answer, app.penmoss.BuildConfig.VERSION_NAME) }
                     answering = false
                 }
             },

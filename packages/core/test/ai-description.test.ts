@@ -1,24 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
-  aiDescriptionSettingProblem,
-  aiGlobalOf,
-  aiProviderOf,
   cleanDescription,
   cutForPrompt,
-  DEFAULT_PAUSE_SECONDS,
   DEFAULT_PROMPT,
   describedTextHash,
-  describeWhenOf,
   folderLevels,
   modelOf,
-  pauseSecondsOf,
   promptHasBody,
-  promptOf,
   renderPrompt,
   resolveAiDescription,
   type AiLevels,
 } from '../src/ai-description';
-import { isLocalSetting, isNotebookSetting } from '../src/settings';
 import type { FolderRecord } from '../src/workspace';
 
 const levels = (over: Partial<AiLevels> = {}): AiLevels => ({
@@ -79,41 +71,12 @@ describe('resolveAiDescription', () => {
   });
 });
 
-describe('settings', () => {
-  it('reads defaults for unset or bad values', () => {
-    expect(aiGlobalOf({})).toBe(false);
-    expect(describeWhenOf({})).toBe('pause');
-    expect(describeWhenOf({ 'ai.description.when': 'sync' })).toBe('sync');
-    expect(pauseSecondsOf({ 'ai.description.pause': 'x' })).toBe(DEFAULT_PAUSE_SECONDS);
-    expect(pauseSecondsOf({ 'ai.description.pause': 30 })).toBe(30);
-    expect(aiProviderOf({})).toBe('none');
-    expect(aiProviderOf({ 'ai.provider': 'claude-code' })).toBe('claude-code');
-    expect(aiProviderOf({ 'ai.provider': 'gpt' })).toBe('none');
-    expect(promptOf({ 'ai.description.prompt': '  ' })).toBe(DEFAULT_PROMPT);
-  });
-
+describe('model selection', () => {
   it('uses the chosen model only when the provider offers it', () => {
     expect(modelOf({}, 'anthropic')).toBe('claude-haiku-5-5');
     expect(modelOf({ 'ai.description.model': 'sonnet' }, 'claude-code')).toBe('sonnet');
     expect(modelOf({ 'ai.description.model': 'sonnet' }, 'anthropic')).toBe('claude-haiku-5-5');
     expect(modelOf({}, 'none')).toBeNull();
-  });
-
-  it('validates each key', () => {
-    expect(aiDescriptionSettingProblem('ai.description.global', true)).toBeNull();
-    expect(aiDescriptionSettingProblem('ai.description.global', 'on')).not.toBeNull();
-    expect(aiDescriptionSettingProblem('ai.description', 'on')).toBeNull();
-    expect(aiDescriptionSettingProblem('ai.description.pause', 2)).not.toBeNull();
-    expect(aiDescriptionSettingProblem('ai.provider', 'anthropic')).toBeNull();
-    expect(aiDescriptionSettingProblem('ai.provider', 'x')).not.toBeNull();
-    expect(aiDescriptionSettingProblem('ai.description.when', null)).toBeNull();
-  });
-
-  it('keeps the notebook value in the notebook and the provider on the device', () => {
-    expect(isNotebookSetting('ai.description')).toBe(true);
-    expect(isNotebookSetting('ai.description.global')).toBe(false);
-    expect(isLocalSetting('ai.provider')).toBe(true);
-    expect(isLocalSetting('ai.description.prompt')).toBe(false);
   });
 });
 

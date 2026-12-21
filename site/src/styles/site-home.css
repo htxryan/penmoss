@@ -1,0 +1,561 @@
+/* How it fits (A1797): four lanes into your repo. The apps go straight to it; the browser app
+   and cloud agents through your relay; local agents through MCP or the CLI. Each wire ends in a
+   right angle into the box below it, running on under that box to the middle of its span.
+   Below 1130px (where the full one stops fitting) each group shrinks to its icons, its name and a line saying what's in it. */
+.arch {
+  --gap: 16px;
+  --moss-line: 2px solid var(--pm-moss);
+  margin-top: 28px;
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  column-gap: var(--gap);
+  justify-content: center;
+}
+
+.arch-group {
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 10px 10px;
+  background: var(--pm-paper);
+  border: 1px solid var(--pm-border);
+  border-radius: 18px;
+  text-align: center;
+}
+
+.arch-group .title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--pm-nav);
+}
+
+.arch-group .sub {
+  display: none;
+}
+
+.arch-chips {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.agent {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 9px;
+  background: var(--pm-surface);
+  border: 1px solid var(--pm-border-card);
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.agent img,
+.agent svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+}
+
+/* Green: it reaches your repo through your relay. */
+.agent.relay {
+  background: var(--pm-accent-low);
+}
+
+.agent.any:not(.relay) {
+  border-style: dashed;
+}
+
+.agent.any.relay {
+  color: var(--pm-accent);
+}
+
+.arch-wire {
+  display: flex;
+  justify-content: center;
+  height: 20px;
+}
+
+.arch-line {
+  width: 2px;
+  background: var(--pm-moss);
+}
+
+.arch-w-apps {
+  grid-column: 1;
+  grid-row: 2 / 5;
+  height: auto;
+}
+
+.arch-w-browsers {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.arch-w-cloud {
+  grid-column: 3;
+  grid-row: 2;
+}
+
+.arch-w-local {
+  grid-column: 4;
+  grid-row: 2;
+}
+
+.arch-w-relay {
+  grid-column: 2 / 4;
+  grid-row: 4;
+}
+
+.arch-w-via {
+  grid-column: 4;
+  grid-row: 4;
+}
+
+/* Elbows: down to the middle of the row, then across. */
+.arch-elbow {
+  box-sizing: border-box;
+  height: calc(50% + 1px);
+  border-bottom: var(--moss-line);
+}
+
+.arch-e-browsers {
+  grid-column: 2;
+  grid-row: 3;
+  margin-left: calc(50% - 1px);
+  margin-right: calc(var(--gap) / -2);
+  border-left: var(--moss-line);
+}
+
+.arch-e-cloud {
+  grid-column: 3;
+  grid-row: 3;
+  margin-right: calc(50% - 1px);
+  margin-left: calc(var(--gap) / -2);
+  border-right: var(--moss-line);
+}
+
+.arch-e-apps {
+  grid-column: 1;
+  grid-row: 5;
+  margin-left: calc(50% - 1px);
+  margin-right: calc(var(--gap) * -1);
+  border-left: var(--moss-line);
+}
+
+.arch-l-apps {
+  grid-column: 2;
+  grid-row: 5;
+  margin-right: calc(var(--gap) / -2);
+}
+
+.arch-l-local {
+  grid-column: 3;
+  grid-row: 5;
+  margin-left: calc(var(--gap) / -2);
+}
+
+.arch-e-local {
+  grid-column: 4;
+  grid-row: 5;
+  margin-right: calc(50% - 1px);
+  margin-left: calc(var(--gap) * -1);
+  border-right: var(--moss-line);
+}
+
+.arch-box {
+  position: relative;
+  z-index: 1;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 0 16px;
+  background: var(--pm-surface);
+  border: 1px solid var(--pm-border-card);
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.arch-relay {
+  grid-column: 2 / 4;
+  grid-row: 3;
+  gap: 10px;
+  background: var(--pm-accent-low);
+  line-height: 1.3;
+  text-align: left;
+}
+
+.arch-relay svg {
+  flex: none;
+}
+
+.arch-relay-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-bottom: 6px;
+}
+
+/* Remote MCP: what cloud agents connect to on the relay. */
+.arch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--pm-surface);
+  border: 1px solid var(--pm-border-card);
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--pm-accent);
+}
+
+.arch-pill svg {
+  width: 12px;
+  height: 12px;
+}
+
+.arch-box-sub {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--pm-muted);
+}
+
+.arch-via {
+  grid-column: 4;
+  grid-row: 3;
+  gap: 14px;
+}
+
+.arch-via span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.arch-via svg {
+  color: var(--pm-accent);
+}
+
+.arch-repo {
+  grid-column: 2 / 4;
+  grid-row: 5;
+  position: relative;
+  z-index: 1;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 56px;
+  padding: 0 40px;
+  border-radius: 999px;
+  background: var(--pm-accent);
+  color: var(--pm-accent-ink);
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+@media (max-width: 1130px) {
+  .arch {
+    --gap: 8px;
+    width: 100%;
+    max-width: 760px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .arch-group {
+    gap: 4px;
+    padding: 12px 6px;
+    background: var(--pm-surface);
+    border-radius: 16px;
+  }
+
+  .arch-chips {
+    order: 1;
+    gap: 6px;
+    margin-bottom: 4px;
+  }
+
+  .arch-group .title {
+    order: 2;
+    font-size: 14px;
+    line-height: 1.25;
+    color: var(--pm-ink);
+  }
+
+  .arch-group .sub {
+    order: 3;
+    display: block;
+    font-size: 12px;
+    line-height: 1.35;
+    color: var(--pm-muted);
+  }
+
+  .agent,
+  .agent.relay,
+  .agent.any {
+    height: auto;
+    padding: 0;
+    background: none;
+    border: 0;
+  }
+
+  .agent span {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .arch-chips {
+    gap: 4px;
+  }
+
+  .arch-group .title {
+    font-size: 12.5px;
+  }
+
+  .arch-group .sub {
+    font-size: 11px;
+  }
+
+  .arch-box {
+    padding: 6px 8px;
+    font-size: 12.5px;
+  }
+
+  .arch-relay > svg {
+    display: none;
+  }
+
+  .arch-box-sub {
+    font-size: 11px;
+  }
+
+  .arch-via {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .arch-repo {
+    padding: 0 24px;
+  }
+}
+
+/* The hero's picture: the Mac's window with the phone overlapping it, as on Features. */
+.hero-pair {
+  max-width: 820px;
+  margin-top: 40px;
+}
+
+/* Why Penmoss: the two pillars */
+.why {
+  padding: 64px 24px;
+  background: var(--pm-paper);
+}
+
+.why .section-title {
+  margin: 0 auto;
+  max-width: 760px;
+  text-align: center;
+}
+
+.pillars {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
+  gap: 48px 56px;
+  margin-top: 40px;
+}
+
+/* No card around a pillar: its demo (the terminal, the agent's chat) is the only box. */
+.pillar {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pillar-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.pillar-head .pillar-icon {
+  flex: none;
+}
+
+.pillar-icon,
+.group-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--pm-accent-low);
+  color: var(--pm-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pillar h3 {
+  margin: 0;
+  font-size: 26px;
+  letter-spacing: -0.02em;
+}
+
+.pillar p {
+  margin: 0;
+  font-size: 16.5px;
+  line-height: 1.6;
+  color: var(--pm-body);
+}
+
+.pillar .doclink {
+  margin-top: auto;
+}
+
+.terminal {
+  margin-top: 8px;
+  background: var(--pm-term-bg);
+  color: var(--pm-term-ink);
+  border-radius: 12px;
+  padding: 18px 20px;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 13.5px;
+  line-height: 1.75;
+  overflow-x: auto;
+}
+
+.terminal .prompt {
+  color: var(--pm-moss);
+}
+
+.terminal .out {
+  color: var(--pm-term-out);
+}
+
+.terminal .hash {
+  color: var(--pm-term-hash);
+}
+
+.chat {
+  margin-top: 8px;
+  background: var(--pm-chat);
+  border: 1px solid var(--pm-border-chat);
+  border-radius: 12px;
+  padding: 18px 20px;
+  font-size: 14px;
+  line-height: 1.6;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.chat .ask {
+  align-self: flex-end;
+  max-width: 85%;
+  background: var(--pm-accent);
+  color: var(--pm-cream);
+  border-radius: 14px 14px 4px 14px;
+  padding: 8px 14px;
+}
+
+.chat .tools {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  color: var(--pm-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.chat .reply {
+  max-width: 85%;
+  background: var(--pm-surface);
+  border: 1px solid var(--pm-border-chat);
+  border-radius: 14px 14px 14px 4px;
+  padding: 8px 14px;
+}
+
+/* The home page's Features: the capabilities of src/data/features.ts, four across */
+.features {
+  padding: 64px 24px;
+  background: var(--pm-cream);
+}
+
+.features .section-title {
+  text-align: center;
+}
+
+/* The capabilities as a list, no boxes: spacing separates them, and each name links to its
+   section of the Features page. */
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 36px 40px;
+  margin-top: 40px;
+}
+
+.feature-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.feature-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.feature-icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--pm-accent-low);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.feature-card h3 {
+  margin: 0;
+  font-size: 19px;
+}
+
+.feature-card p {
+  margin: 0;
+  font-size: 15.5px;
+  line-height: 1.6;
+  color: var(--pm-body);
+}
+
+.all-features-row {
+  display: flex;
+  justify-content: center;
+  margin-top: 44px;
+}
+
+.all-features {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border: 1px solid var(--pm-border-green);
+  border-radius: 11px;
+  background: var(--pm-paper);
+  font-size: 16px;
+  font-weight: 650;
+  text-decoration: none;
+}

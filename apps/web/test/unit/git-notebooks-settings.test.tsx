@@ -2,11 +2,17 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { DesktopGit, GitNotebookInfo } from '../../src/desktop/bridge';
-import { GitNotebooksSettings } from '../../src/sources/GitNotebooksSettings';
+import type {
+  DesktopGitHubBrowse,
+  GitNotebookInfo,
+  HostGitManage,
+  HostNotebookList,
+} from '@penmoss/host-api';
+import { GitNotebooksSettings } from '../../src/sources/settings/GitNotebooksSettings';
 import { requestGitControl } from '../../src/sources/git-commands';
 import { SourcesContext } from '../../src/sources/hooks';
-import type { Source, Sources, SourcesState } from '../../src/sources/registry';
+import type { GitSource } from '../../src/sources/git-source';
+import type { Sources, SourcesState } from '../../src/sources/registry';
 
 // PEN-146: All Notebooks (the list, one Primary picker, Between Notebooks, this Mac's commits)
 // and a notebook's page in three tabs, Overview, Sync and Git, the tab in the URL.
@@ -67,7 +73,6 @@ function notebook(id: string, name: string, notes: number) {
   return {
     id,
     name,
-    kind: 'git',
     info: info(id, name),
     onInfo: () => () => undefined,
     feed: { subscribe: () => () => undefined, status, shown: status },
@@ -78,7 +83,7 @@ function notebook(id: string, name: string, notes: number) {
     },
     workspace: workspace(),
     syncNow: () => undefined,
-  } as unknown as Source;
+  } as unknown as GitSource;
 }
 
 let journal: string[] = [];
@@ -101,12 +106,16 @@ function setUp() {
     setJournal: (id: string) => journal.push(id),
     refresh: () => Promise.resolve(),
   } as unknown as Sources;
-  const git = {
-    identity: () => Promise.resolve({ name: 'Ryan Henderson', email: 'ryan@example.com' }),
+  const git: HostNotebookList = {
     onChange: () => () => undefined,
     list: () => Promise.resolve([]),
-  } as unknown as DesktopGit;
-  (window as unknown as { penmossDesktop: unknown }).penmossDesktop = { git };
+  };
+  const gitManage: HostGitManage = {
+    add: () => Promise.resolve(null),
+    identity: () => Promise.resolve({ name: 'Ryan Henderson', email: 'ryan@example.com' }),
+  };
+  const github = {} as DesktopGitHubBrowse;
+  (window as unknown as { penmossDesktop: unknown }).penmossDesktop = { git, gitManage, github };
   return sources;
 }
 

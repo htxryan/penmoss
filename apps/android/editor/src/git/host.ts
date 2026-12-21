@@ -2,7 +2,7 @@
  * A git notebook's engine on Android (T50 G7, G8; A822, A825, A859, A872): the TypeScript engine
  * every client runs, in a WebView with no screen of its own, beside the editor's. The app's
  * Kotlin moves bytes (JGit, the Keystore) and keeps Room; this page merges, renders and answers
- * the notes server (`server.ts`) that Room syncs with. Kotlin never reads Yjs (A11).
+ * the notebook RPC table (`rpc/dispatch.ts`) that Room syncs with. Kotlin never reads Yjs (A11).
  *
  * As the Mac's `GitEngineHost`: a push once edits settle (N seconds, at most five delays after the
  * first), a pull on resume and every M minutes while the app is in front, Sync now, and one short
@@ -19,20 +19,14 @@ import {
   type WriterSecrets,
 } from '@penmoss/git-notebook';
 import {
-  CLOSING_SYNC_MS,
   describeFailure,
   EngineStorage,
-  FRONT_PULL_GAP_MS,
-  MAX_PUSH_DELAYS,
-  ONLINE_SETTLE_MS,
   pendingOf,
   persistStorage,
-  RETRY_MAX_MS,
-  RETRY_MIN_MS,
-  SYNC_LIMIT_MS,
-  SyncTimeout,
+  SyncScheduler,
   type EngineKv,
   type FailureWords,
+  type SyncReason,
 } from '@penmoss/git-notebook/host';
 import { LocalNotebook } from '@penmoss/git-notebook/local';
 import { readTagDescriptions, setTagDescription } from '@penmoss/model/workspace';
@@ -41,14 +35,14 @@ import { NotebookDescriber, type AiPort } from './describer';
 import { TagDescriber } from './tag-describer';
 import {
   emptyState,
-  LocalServer,
-  SERVER_STATE_KEY,
+  RPC_STATE_KEY,
   type NotebookAnswer,
   type NotebookCall,
-  type RecoverAnswer,
-  type ServerHooks,
-  type ServerState,
-} from './server';
+  type RpcHooks,
+  type RpcState,
+} from './rpc/context';
+import { NotebookRpc } from './rpc/dispatch';
+import type { RecoverAnswer } from './rpc/recovery';
 
 /** What the app shows of a notebook's sync (Settings → Git notebooks, the status line). */
 export interface GitSyncStatus {
@@ -143,41 +137,41 @@ export interface HostOptions {
 
 export class AndroidGitHost {
   private engine: GitNotebookEngine | null = null;
-  private server: LocalServer | null = null;
+  private rpc: NotebookRpc | null = null;
   private current: GitSyncStatus = STARTING;
-  private pushTimer: ReturnType<typeof setTimeout> | null = null;
-  private firstChangeAt: number | null = null;
-  private pullTimer: ReturnType<typeof setInterval> | null = null;
-  private retryTimer: ReturnType<typeof setTimeout> | null = null;
-  private failures = 0;
-  private lastPullAt = -Infinity;
-  private syncing: Promise<void> | null = null;
-  private again = false;
-  /** Sync now (or a background run) was asked during the running sync: the next one is too. */
-  private againAsked = false;
-  private stopped = false;
-  private front: boolean;
-  private pushDelayS: number;
-  private pullEveryMin: number;
-  private generation = 0;
+  private readonly scheduler: SyncScheduler<SyncReport>;
   /** A sync landed since this page opened: git's notes and Delete for good marks are known (A886). */
   private fetched = false;
   private readonly now: () => number;
-  private closingRun: Promise<void> | null = null;
-  /** Whether the close running now is a real leave, which may stop a push at the limit. */
-  private closingLeaves = false;
-  private onlineTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly offs: Array<() => void> = [];
   private describer: NotebookDescriber | null = null;
-  /** The repository is on the phone (or the loopback): the network says nothing about it. */
-  private readonly local: boolean;
 
   constructor(private readonly options: HostOptions) {
     this.now = options.now ?? Date.now;
-    this.local = options.host === 'this phone' || isLoopbackHost(options.host);
-    this.front = options.front;
-    this.pushDelayS = options.pushDelayS;
-    this.pullEveryMin = options.pullEveryMin;
+    this.scheduler = new SyncScheduler<SyncReport>({
+      isReady: () => this.engine !== null,
+      hasPending: () => this.engine !== null && pendingOf(this.engine).length > 0,
+      isOfflinePhase: () => this.current.phase === 'offline',
+      local: options.host === 'this phone' || isLoopbackHost(options.host),
+      pushDelayS: options.pushDelayS,
+      pullEveryMin: options.pullEveryMin,
+      pullEnabled: options.front,
+      now: this.now,
+      ...(options.syncLimitMs !== undefined ? { syncLimitMs: options.syncLimitMs } : {}),
+      ...(options.closingSyncMs !== undefined ? { closingSyncMs: options.closingSyncMs } : {}),
+      ...(options.onlineSettleMs !== undefined ? { onlineSettleMs: options.onlineSettleMs } : {}),
+      run: (signal) => this.engine!.sync({ signal }),
+      cancel: () => this.options.transport.cancel(),
+      onStart: () => {
+        this.set({ phase: 'syncing', since: this.now() });
+      },
+      onDeliver: (report) => this.delivered(report),
+      onDeliverAfterFailure: () => this.delivered(this.engine!.takeGitChanges()),
+      onLanded: (report) => this.landed(report),
+      onFailed: (error, nextRetryAt) => this.failed(error, nextRetryAt),
+      onOffline: () => this.set(this.offlineStatus()),
+      trigger: (reason, limitMs) => this.syncNow(reason, limitMs),
+    });
   }
 
   get status(): GitSyncStatus {
@@ -188,8 +182,8 @@ export class AndroidGitHost {
     return this.engine;
   }
 
-  get serverForTests(): LocalServer | null {
-    return this.server;
+  get rpcForTests(): NotebookRpc | null {
+    return this.rpc;
   }
 
   private set(patch: Partial<GitSyncStatus>): void {
@@ -198,7 +192,7 @@ export class AndroidGitHost {
     this.options.onStatus(this.current);
   }
 
-  /** Opens the engine and its server, and starts syncing. Resolves once the server answers. */
+  /** Opens the engine and its RPC dispatcher, and starts syncing. Resolves once ready. */
   async start(): Promise<{ epoch: string; fresh: boolean; persisted: boolean | null }> {
     // Ask that the store be kept under low storage (A886); a WebView may not grant it, and the
     // app keeps what it asked and got.
@@ -218,18 +212,20 @@ export class AndroidGitHost {
     this.engine = engine;
     const ops = new NotebookOps(engine, this.now);
     const notebook = new LocalNotebook(ops, this.now, () => this.syncNow('now'));
-    const saved = (await this.options.kv.get(SERVER_STATE_KEY)) as ServerState | undefined;
-    // A store without the server's bookkeeping is a new one: a new epoch, so the phone's copies
+    const saved = (await this.options.kv.get(RPC_STATE_KEY)) as RpcState | undefined;
+    // A store without the dispatcher's bookkeeping is a new one: a new epoch, so the phone's copies
     // are replaced from git, never merged into nothing (A1735).
     const fresh = !(saved && typeof saved.epoch === 'string');
     const state = saved && typeof saved.epoch === 'string' ? saved : emptyState();
-    if (!saved) await this.options.kv.write([[SERVER_STATE_KEY, state]]);
-    const hooks: ServerHooks = {
+    if (!saved) await this.options.kv.write([[RPC_STATE_KEY, state]]);
+    const hooks: RpcHooks = {
       changed: async () => {
         await engine.save();
         // No network: Offline at once (#170 F9, #174 review), not after the next push fails.
-        this.set(this.offlineNow() && !this.syncing ? this.offlineStatus() : {});
-        this.schedulePush();
+        this.set(
+          this.scheduler.offlineNow() && !this.scheduler.isSyncing ? this.offlineStatus() : {},
+        );
+        this.scheduler.schedulePush();
       },
       confirmPurge: this.options.confirmPurge,
       confirmRestore: this.options.confirmRestore,
@@ -237,11 +233,11 @@ export class AndroidGitHost {
       now: this.now,
       synced: () => this.fetched,
     };
-    this.server = new LocalServer(engine, ops, notebook, hooks, state, (next) =>
-      this.options.kv.write([[SERVER_STATE_KEY, next]]),
+    this.rpc = new NotebookRpc(engine, ops, notebook, hooks, state, (next) =>
+      this.options.kv.write([[RPC_STATE_KEY, next]]),
     );
     // Before anything is answered, so Room's old copies are never replaced first (A886).
-    this.server.holdOldCopies(this.options.roomEpochs ?? []);
+    this.rpc.holdOldCopies(this.options.roomEpochs ?? []);
     if (this.options.ai) {
       const describer = new NotebookDescriber(
         {
@@ -275,35 +271,21 @@ export class AndroidGitHost {
         this.options.ai,
         this.now,
       );
-      this.server.useDescriber(describer, tags);
+      this.rpc.useDescriber(describer, tags);
       // Every change, typed here or brought by a sync (its description's own write too, which
       // the text hash then skips).
       this.offs.push(engine.replica.onChange((ids) => describer.changed(ids)));
     }
     this.set({});
-    if (typeof window !== 'undefined') {
-      // The network went or came back (#170 F9 on Android too, #174 review).
-      const target = window;
-      const onOffline = () => this.wentOffline();
-      const onOnline = () => this.cameOnline();
-      target.addEventListener('offline', onOffline);
-      target.addEventListener('online', onOnline);
-      this.offs.push(() => {
-        target.removeEventListener('offline', onOffline);
-        target.removeEventListener('online', onOnline);
-      });
-    }
-    this.startPulling();
-    void this.syncNow('start');
+    this.scheduler.start();
     return { epoch: state.epoch, fresh, persisted };
   }
 
-  /** One of the app's calls to the notebook (A1753). */
+  /** One of the app's calls to the notebook (A1753, A1984). */
   async call(call: NotebookCall): Promise<NotebookAnswer> {
-    const server = this.server;
-    if (!server)
-      return { ok: false, status: 503, code: 'starting', message: 'The notebook is opening' };
-    return server.call(call);
+    const rpc = this.rpc;
+    if (!rpc) return { ok: false, code: 'starting', message: 'The notebook is opening' };
+    return rpc.call(call);
   }
 
   /**
@@ -316,27 +298,27 @@ export class AndroidGitHost {
     readonly updates: readonly Uint8Array[];
     readonly folderId: string | null;
   }): Promise<RecoverAnswer> {
-    const server = this.server;
-    if (!server) throw new Error('The notebook is opening');
+    const rpc = this.rpc;
+    if (!rpc) throw new Error('The notebook is opening');
     if (!this.fetched) return { status: 'later' };
-    return server.recover(input);
+    return rpc.recover(input);
   }
 
   /** The app kept an old copy it could not bring back (A886): Room's exchange of it goes ahead. */
   releaseOldCopy(noteId: string): void {
-    this.server?.releaseOldCopy(noteId);
+    this.rpc?.releaseOldCopy(noteId);
   }
 
   /** No old copy waits any more (A886). */
   endOldCopies(): void {
-    this.server?.endOldCopies();
+    this.rpc?.endOldCopies();
   }
 
   /** What of an old copy can be read, for the person to save (A886). */
   oldCopyText(noteId: string, updates: readonly Uint8Array[]) {
-    const server = this.server;
-    if (!server) throw new Error('The notebook is opening');
-    return server.oldCopyText(noteId, updates);
+    const rpc = this.rpc;
+    if (!rpc) throw new Error('The notebook is opening');
+    return rpc.oldCopyText(noteId, updates);
   }
 
   /** Keep and sync of a withheld copy (A886): the app asked the person first. */
@@ -346,162 +328,45 @@ export class AndroidGitHost {
     readonly folderId: string | null;
     readonly updates: readonly Uint8Array[];
   }) {
-    const server = this.server;
-    if (!server) throw new Error('The notebook is opening');
-    return server.keepCopy(input);
+    const rpc = this.rpc;
+    if (!rpc) throw new Error('The notebook is opening');
+    return rpc.keepCopy(input);
   }
 
   /** A withheld copy deleted for good on this phone (A886). */
   async forgetCopy(noteId: string): Promise<void> {
-    const server = this.server;
-    if (!server) throw new Error('The notebook is opening');
-    await server.forgetCopy(noteId);
+    const rpc = this.rpc;
+    if (!rpc) throw new Error('The notebook is opening');
+    await rpc.forgetCopy(noteId);
   }
 
   /** Keep note, or its Undo (A855): the app checked that the purge has not landed. */
   async keep(noteId: string, keep: boolean): Promise<void> {
-    const server = this.server;
-    if (!server) throw new Error('The notebook is opening');
-    await server.keep(noteId, keep);
+    const rpc = this.rpc;
+    if (!rpc) throw new Error('The notebook is opening');
+    await rpc.keep(noteId, keep);
   }
 
   setCadence(pushDelayS: number, pullEveryMin: number): void {
-    const pullChanged = pullEveryMin !== this.pullEveryMin;
-    this.pushDelayS = pushDelayS;
-    this.pullEveryMin = pullEveryMin;
-    if (this.stopped || !this.engine) return;
-    if (pullChanged) this.startPulling();
-    if (this.pushTimer) {
-      this.firstChangeAt = null;
-      this.schedulePush();
-    }
+    this.scheduler.setCadence(pushDelayS, pullEveryMin);
   }
 
   /** The app came to the front (a pull, at most every 30 s) or left it (the pull timer stops). */
   setFront(front: boolean): void {
-    this.front = front;
-    if (!this.engine || this.stopped) return;
-    this.startPulling();
-    if (front && this.now() - this.lastPullAt >= FRONT_PULL_GAP_MS) void this.syncNow('pull');
-  }
-
-  private startPulling(): void {
-    if (this.pullTimer) clearInterval(this.pullTimer);
-    this.pullTimer = null;
-    if (!this.front) return;
-    const every = Math.max(1, this.pullEveryMin) * 60_000;
-    this.pullTimer = setInterval(() => void this.syncNow('pull'), every);
-  }
-
-  private schedulePush(): void {
-    if (this.stopped) return;
-    const delay = Math.max(1, this.pushDelayS) * 1000;
-    this.firstChangeAt ??= this.now();
-    const latest = this.firstChangeAt + delay * MAX_PUSH_DELAYS;
-    const at = Math.min(this.now() + delay, latest);
-    if (this.pushTimer) clearTimeout(this.pushTimer);
-    this.pushTimer = setTimeout(
-      () => {
-        this.pushTimer = null;
-        void this.syncNow('push');
-      },
-      Math.max(0, at - this.now()),
-    );
+    this.scheduler.setPullEnabled(front);
   }
 
   /**
    * Syncs now. One at a time; asked during one, another runs after it. Never rejects: a failure
    * is in `status`, with when it tries again. `limitMs` bounds it (a background run's own).
    */
-  syncNow(
-    reason: 'start' | 'push' | 'pull' | 'now' | 'retry' | 'closing' | 'background' = 'now',
-    limitMs?: number,
-  ): Promise<void> {
-    if (this.stopped && reason !== 'closing') return Promise.resolve();
-    // Sync now and a background run always try: the WebView's word on the network may be wrong.
-    const asked = reason === 'now' || reason === 'background';
-    if (this.syncing) {
-      // Asked during one, it runs after it as asked (#174 delta review): never gated by the
-      // network, so it never ends on an Offline the WebView guessed.
-      this.again = true;
-      if (asked) this.againAsked = true;
-      return this.syncing.then(() => this.syncing ?? undefined);
-    }
-    const limit =
-      limitMs ??
-      (reason === 'closing' ? this.closingMs() : (this.options.syncLimitMs ?? SYNC_LIMIT_MS));
-    this.syncing = this.runSync(limit, asked).finally(() => {
-      this.syncing = null;
-      if (this.again && !this.stopped) {
-        const again = this.againAsked;
-        this.again = false;
-        this.againAsked = false;
-        void this.syncNow(again ? 'now' : 'push');
-      }
-    });
-    return this.syncing;
+  syncNow(reason: SyncReason = 'now', limitMs?: number): Promise<void> {
+    return this.scheduler.syncNow(reason, limitMs);
   }
 
   /** Waits for the sync running now and any asked for during it (a background run's end). */
-  async settled(): Promise<void> {
-    while (this.syncing) await this.syncing;
-  }
-
-  private async runSync(limitMs: number, asked = false): Promise<void> {
-    const engine = this.engine;
-    if (!engine) return;
-    if (!asked && this.offlineNow()) {
-      // No network: nothing to try; the online event tries again at once.
-      this.set(this.offlineStatus());
-      return;
-    }
-    if (this.pushTimer) clearTimeout(this.pushTimer);
-    this.pushTimer = null;
-    this.firstChangeAt = null;
-    if (this.retryTimer) clearTimeout(this.retryTimer);
-    this.retryTimer = null;
-    this.lastPullAt = this.now();
-    const generation = ++this.generation;
-    this.set({ phase: 'syncing', since: this.now() });
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let sync: Promise<SyncReport> | null = null;
-    const stop = new AbortController();
-    try {
-      sync = engine.sync({ signal: stop.signal });
-      const report = await Promise.race([
-        sync,
-        new Promise<never>((_, reject) => {
-          timer = setTimeout(() => {
-            // Stopped for good: the engine refuses every git call after this one, and the one
-            // running is cancelled in the app before this counts as offline (A859).
-            stop.abort();
-            void this.options.transport
-              .cancel()
-              .catch(() => undefined)
-              .then(() => reject(new SyncTimeout(limitMs)));
-          }, limitMs);
-        }),
-      ]);
-      clearTimeout(timer);
-      this.delivered(report);
-      this.landed(report);
-    } catch (error) {
-      clearTimeout(timer);
-      if (error instanceof SyncTimeout && sync) {
-        // The stopped sync ends on its own; a push that landed after all shows as synced.
-        void sync.then(
-          (report) => {
-            this.delivered(report);
-            if (this.generation === generation && !this.syncing) this.landed(report);
-          },
-          () => this.delivered(engine.takeGitChanges()),
-        );
-      } else {
-        // A fetch applied before a push failed: the phone pulls what it brought.
-        this.delivered(engine.takeGitChanges());
-      }
-      this.failed(error);
-    }
+  settled(): Promise<void> {
+    return this.scheduler.settled();
   }
 
   /**
@@ -519,12 +384,8 @@ export class AndroidGitHost {
   }
 
   private landed(report: SyncReport): void {
-    const engine = this.engine;
-    if (!engine) return;
-    this.failures = 0;
+    if (!this.engine) return;
     this.fetched = true;
-    if (this.retryTimer) clearTimeout(this.retryTimer);
-    this.retryTimer = null;
     this.set({
       phase: 'synced',
       detail: null,
@@ -537,19 +398,10 @@ export class AndroidGitHost {
       skipped: report.skipped,
       head: report.head,
     });
-    if (pendingOf(engine).length > 0) this.schedulePush();
     this.describer?.synced();
   }
 
-  private failed(error: unknown): void {
-    const delay = Math.min(RETRY_MAX_MS, RETRY_MIN_MS * 2 ** this.failures++);
-    const nextRetryAt = this.now() + delay;
-    if (!this.stopped) {
-      this.retryTimer = setTimeout(() => {
-        this.retryTimer = null;
-        void this.syncNow('retry');
-      }, delay);
-    }
+  private failed(error: unknown, nextRetryAt: number): void {
     const described = describeAndroidFailure(error, this.options.host);
     if (described.log) this.options.log?.(`git sync failed: ${String(error)}`);
     this.set({ ...described.status, since: null, nextRetryAt });
@@ -564,41 +416,7 @@ export class AndroidGitHost {
    * review). Nothing waiting, nothing is stopped.
    */
   beforeClose(leaving = false): Promise<void> {
-    this.closingLeaves ||= leaving;
-    this.closingRun ??= this.closeNow().finally(() => {
-      this.closingRun = null;
-      this.closingLeaves = false;
-    });
-    return this.closingRun;
-  }
-
-  private closingMs(): number {
-    return this.options.closingSyncMs ?? CLOSING_SYNC_MS;
-  }
-
-  private async closeNow(): Promise<void> {
-    const engine = this.engine;
-    if (!engine || pendingOf(engine).length === 0) return;
-    const finished = await Promise.race([
-      (async () => {
-        await this.settled();
-        if (pendingOf(engine).length > 0) await this.syncNow('closing');
-        await this.settled();
-      })().then(
-        () => true,
-        () => true,
-      ),
-      sleep(this.closingMs()).then(() => false),
-    ]);
-    if (!finished && this.closingLeaves && pendingOf(engine).length > 0) {
-      await this.options.transport.cancel().catch(() => undefined);
-    }
-  }
-
-  /** Whether the WebView says the phone has no network (never for a repository on it). */
-  private offlineNow(): boolean {
-    if (this.local) return false;
-    return typeof navigator !== 'undefined' && navigator.onLine === false;
+    return this.scheduler.beforeClose(leaving);
   }
 
   private offlineStatus(): Partial<GitSyncStatus> {
@@ -612,42 +430,10 @@ export class AndroidGitHost {
     };
   }
 
-  private wentOffline(): void {
-    if (this.onlineTimer) clearTimeout(this.onlineTimer);
-    this.onlineTimer = null;
-    if (this.stopped || !this.engine || this.local) return;
-    if (!this.syncing) this.set(this.offlineStatus());
-  }
-
-  private cameOnline(): void {
-    if (this.stopped || !this.engine) return;
-    if (this.onlineTimer) clearTimeout(this.onlineTimer);
-    // Once it has stayed up a moment: a flapping network neither resets the backoff nor
-    // starts a sync on every event.
-    this.onlineTimer = setTimeout(() => {
-      this.onlineTimer = null;
-      const engine = this.engine;
-      if (this.stopped || !engine || this.offlineNow()) return;
-      if (this.current.phase !== 'offline' && pendingOf(engine).length === 0) return;
-      this.failures = 0;
-      if (this.retryTimer) clearTimeout(this.retryTimer);
-      this.retryTimer = null;
-      void this.syncNow('retry');
-    }, this.options.onlineSettleMs ?? ONLINE_SETTLE_MS);
-  }
-
   stop(): void {
-    this.stopped = true;
+    this.scheduler.stop();
     this.describer?.stop();
     for (const off of this.offs.splice(0)) off();
-    if (this.pushTimer) clearTimeout(this.pushTimer);
-    if (this.pullTimer) clearInterval(this.pullTimer);
-    if (this.retryTimer) clearTimeout(this.retryTimer);
-    if (this.onlineTimer) clearTimeout(this.onlineTimer);
-    this.pushTimer = null;
-    this.pullTimer = null;
-    this.retryTimer = null;
-    this.onlineTimer = null;
   }
 
   /** What is not pushed yet: notes with changes, and the folder tree as one. */
@@ -655,5 +441,3 @@ export class AndroidGitHost {
     return this.engine ? pendingOf(this.engine) : [];
   }
 }
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));

@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import app.penmoss.engine.attempt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
@@ -102,7 +103,7 @@ fun Modifier.settingRow(id: String): Modifier = composed {
             // left at the very edge of the screen. The scroll runs beside the mark, which fades on
             // its own time whatever the scroll does.
             withFrameNanos {}
-            launch { runCatching { requester.bringIntoView(Rect(0f, -margin, size.width.toFloat(), size.height + margin)) } }
+            launch { attempt { requester.bringIntoView(Rect(0f, -margin, size.width.toFloat(), size.height + margin)) } }
             delay(SettingMark.HOLD_MS)
             tint.animateTo(0f, tween(SettingMark.FADE_MS.toInt()))
             marked = false

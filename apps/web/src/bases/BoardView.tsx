@@ -23,12 +23,12 @@ import {
 import { type PropertySchema, isChoiceType } from '@penmoss/core/properties';
 import { Icon } from '@penmoss/ui/icons';
 import { useState, type CSSProperties, type DragEvent, type ReactNode } from 'react';
-import { OptionChip } from '../notes/OptionPicker';
+import { OptionChip } from '../properties';
 import { linkHandler, notePath } from '../router';
-import { Menu, MenuItem } from '../shell/Menu';
-import { useWindowMenu } from './model';
+import { Menu, MenuItem } from '../shell';
 import type { BaseSelection } from './selection';
-import { KeyChip } from '../notes/KeyChip';
+import { KeyChip } from '../notes';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 type QueryRow = QueryResult['rows'][number];
 
@@ -112,12 +112,10 @@ export function BoardView({
     const rawMulti = event.dataTransfer.getData(CARD_MULTI);
     let ids: string[] = [];
     if (rawMulti) {
-      try {
+      bestEffort(() => {
         const parsed = JSON.parse(rawMulti) as unknown;
         if (Array.isArray(parsed)) ids = parsed.filter((x): x is string => typeof x === 'string');
-      } catch {
-        // Fallback to single card below.
-      }
+      });
     }
     if (ids.length === 0) {
       const single = event.dataTransfer.getData(CARD);
@@ -269,7 +267,6 @@ function BoardCard({
   readonly onMove: (lane: Lane) => void;
   readonly onOpenInTab: () => void;
 }) {
-  const { anchor, style, onOpenChange } = useWindowMenu(192);
   return (
     <article
       className={dragging ? 'bx-card bx-dragging' : 'bx-card'}
@@ -314,15 +311,15 @@ function BoardCard({
         <span data-user-text="">{title}</span>
       </a>
       <CardFields row={row} fields={fields} properties={properties} schema={schema} base={base} />
-      <div ref={anchor} className="bx-cardmenu bx-winmenu" style={style}>
+      <div className="bx-cardmenu">
         <Menu
+          fixed
           label={`${title} Actions`}
           icon="moreV"
           iconSize={14}
           className="icon-btn bx-cardmore"
           data-event="base.board.card-menu"
           testId="base-card-menu"
-          onOpenChange={onOpenChange}
         >
           {targets.length ? (
             <>

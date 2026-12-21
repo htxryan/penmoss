@@ -12,9 +12,9 @@
 import { Icon } from '@penmoss/ui/icons';
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { DialogClose } from '../shell/DialogClose';
-import { useTrackedDialog } from '../analytics/dialog';
-import { ModalOverlay } from '../shell/ModalOverlay';
+import { DialogClose, ModalOverlay } from '../shell';
+import { useTrackedDialog } from '../analytics';
+import './look-settings.css';
 
 export function PreviewZoom({
   name,

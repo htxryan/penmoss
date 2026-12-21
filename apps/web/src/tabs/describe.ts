@@ -3,15 +3,12 @@
  * note, and its ⌘ number, for the strip, the All Tabs list and the narrow tab sheet.
  */
 import { useMemo, useSyncExternalStore } from 'react';
-import { folderTrail } from '../notes/crumbs';
+import { folderTrail } from '../notes';
 import { parseRoute } from '../router';
-import { useSourcesRegistry } from '../sources/hooks';
-import { useEveryOpenNoteList } from '../sources/lists';
-import type { Source } from '../sources/registry';
+import { type GitSource, useEveryOpenNoteList, useSourcesRegistry } from '../sources';
 import { currentEntry, isBareHome, noteIdOfPath, type TabsState } from './state';
 import { displayTitle } from '@penmoss/core/titles';
-import { featureOnIn } from '../plugins/features';
-import { plugins } from '../plugins/service';
+import { featureOnIn, plugins } from '../plugins';
 
 type PageKind =
   'note' | 'home' | 'graph' | 'trash' | 'tags' | 'properties' | 'tasks' | 'settings' | 'other';
@@ -24,7 +21,7 @@ export interface TabFace {
   /** "Untitled" for a note with no title. */
   readonly title: string;
   /** The note's notebook (null for other pages, or while it is being read). */
-  readonly source: Source | null;
+  readonly source: GitSource | null;
   /** The note's folders, outermost first. */
   readonly folders: readonly string[];
   /** Its notebook's name after the title: two tabs that look alike otherwise (AC8). */
@@ -87,7 +84,7 @@ export function tabNumber(index: number, count: number): number | null {
 }
 
 /** What a note's notebook looks like on its badge, for telling look-alike tabs apart. */
-export type BadgeLook = (source: Source) => string;
+export type BadgeLook = (source: GitSource) => string;
 
 /**
  * The faces of every tab, in strip order. Two note tabs with the same title whose notebooks'
@@ -96,7 +93,7 @@ export type BadgeLook = (source: Source) => string;
 export function describeTabs(
   state: TabsState,
   context: {
-    readonly sourceOf: (noteId: string) => Source | null;
+    readonly sourceOf: (noteId: string) => GitSource | null;
     readonly titleOf: (noteId: string) => string | undefined;
     readonly look: BadgeLook;
   },
@@ -188,7 +185,7 @@ export function useTabFaces(state: TabsState | null, look: BadgeLook): TabFace[]
 }
 
 /** The ids of the notebooks whose Note Keys plugin is on, as one string. */
-const keyedNotebooks = (all: readonly Source[]): string =>
+const keyedNotebooks = (all: readonly GitSource[]): string =>
   all
     .filter((source) => featureOnIn('noteKeys', source.id))
     .map((source) => source.id)

@@ -20,6 +20,7 @@ import {
 } from '@penmoss/git-notebook/github-browse';
 import { gitHubCredential, type CredentialAnswer } from './git-credential';
 import type { GitHubAccount } from '@penmoss/git-notebook/identity';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** Which sign-in a call used: git's own, or Penmoss's (Sign in with GitHub, T82). */
 type BrowseVia = 'git' | 'penmoss';
@@ -155,7 +156,7 @@ export class GitHubBrowseHost {
     const answer = await call(token);
     if (answer.ok) return { ...answer, via: 'penmoss' };
     if (answer.error.reason !== 'unauthorized') return answer;
-    await this.options.onPenmossRefused?.(account).catch(() => undefined);
+    await bestEffort(this.options.onPenmossRefused?.(account));
     return {
       ok: false,
       error: {

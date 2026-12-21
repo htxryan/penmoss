@@ -2,12 +2,16 @@ package app.penmoss.git
 
 import app.penmoss.NotebookGraph
 import app.penmoss.data.PenmossDatabase
+import app.penmoss.engine.attempt
+import app.penmoss.engine.git.FramePort
 import app.penmoss.engine.git.GitEngine
 import app.penmoss.engine.git.GitEngineStatus
+import app.penmoss.engine.git.GitNotebookApi
 import app.penmoss.engine.git.GitRecovery
 import app.penmoss.engine.git.GitRefusal
-import app.penmoss.engine.git.GitNotebookApi
 import app.penmoss.engine.git.OwnerAsks
+import app.penmoss.engine.sync.SyncEngine
+import app.penmoss.log.PenmossLog
 import app.penmoss.sync.PassOutcome
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,7 +30,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 class GitSource internal constructor(private val hub: GitNotebookHub, val localId: String) {
     private val lock = Mutex()
     @Volatile
-    private var current: Pair<GitEngine, app.penmoss.engine.git.FramePort>? = null
+    private var current: Pair<GitEngine, FramePort>? = null
     private val shown = MutableStateFlow(GitEngineStatus())
     private val asks = OwnerAsks()
     @Volatile
@@ -42,7 +46,7 @@ class GitSource internal constructor(private val hub: GitNotebookHub, val localI
         pass = {
             opened()?.let { engine ->
                 try {
-                    GitRecovery(engine, RoomOldCopies(graph.database), log = { app.penmoss.log.PenmossLog.warn("PenmossGit", it) })
+                    GitRecovery(engine, RoomOldCopies(graph.database), log = { PenmossLog.warn("PenmossGit", it) })
                         .run { note -> hub.recovered(localId, note.title) }
                         .also { pass -> if (pass == null || !pass.later) recoveryDue = false }
                 } finally {
@@ -52,7 +56,7 @@ class GitSource internal constructor(private val hub: GitNotebookHub, val localI
             }
         },
         onPass = { pass -> if (!pass.later) hub.unrecovered(localId, pass.unrecovered.map { it.title }) },
-        log = { app.penmoss.log.PenmossLog.warn("PenmossGit", it) },
+        log = { PenmossLog.warn("PenmossGit", it) },
     )
 
     /** The page's sync status, through page restarts. */
@@ -100,18 +104,18 @@ class GitSource internal constructor(private val hub: GitNotebookHub, val localI
                 // A sync landed: git's notes and Delete for good marks are known (A886).
                 if (recoveryDue && status.phase == "synced") recovery.soon()
                 // A sync may have withheld a copy (A886): Settings and Sync say so at once.
-                if (status.phase != phase && status.phase != "syncing") runCatching { hub.readWithheld(localId) }
+                if (status.phase != phase && status.phase != "syncing") attempt { hub.readWithheld(localId) }
                 phase = status.phase
             }
         }
         // Android may have cleared the page's store (A886): the page holds Room's notes of
         // another epoch than its own, so Room keeps them until they have been tried.
-        val epochs = runCatching { RoomOldCopies(graph.database).epochs() }.getOrDefault(emptyList())
+        val epochs = attempt { RoomOldCopies(graph.database).epochs() }.getOrDefault(emptyList())
         try {
             engine.open(entry, hub.label, front = false, roomEpochs = epochs)
             hub.keptMap.update { it + (localId to engine.persisted) }
         } catch (error: Exception) {
-            runCatching { port.close() }
+            attempt { port.close() }
             throw error
         }
         current = engine to port
@@ -133,7 +137,7 @@ class GitSource internal constructor(private val hub: GitNotebookHub, val localI
     /** Room's old copies Remove would lose (A886): waiting for a sync, or kept. */
     suspend fun oldCopyCount(): Int {
         val engine = opened() ?: return hub.oldCopiesMap.value[localId]?.total ?: 0
-        return runCatching { countOldCopies(engine); hub.oldCopiesMap.value[localId]?.total ?: 0 }.getOrDefault(hub.oldCopiesMap.value[localId]?.total ?: 0)
+        return attempt { countOldCopies(engine); hub.oldCopiesMap.value[localId]?.total ?: 0 }.getOrDefault(hub.oldCopiesMap.value[localId]?.total ?: 0)
     }
 
     suspend fun pending(): List<String> = opened()?.pending().orEmpty()
@@ -145,8 +149,8 @@ class GitSource internal constructor(private val hub: GitNotebookHub, val localI
     suspend fun unpushed(): Int? {
         val engine = opened() ?: return null
         val graph = made ?: return null
-        val inEngine = runCatching { withTimeoutOrNull(5_000) { engine.pending().size } }.getOrNull() ?: return null
-        val inRoom = runCatching { graph.store.editor.unsentCount() }.getOrNull() ?: return null
+        val inEngine = attempt { withTimeoutOrNull(5_000) { engine.pending().size } }.getOrNull() ?: return null
+        val inRoom = attempt { graph.store.editor.unsentCount() }.getOrNull() ?: return null
         return inEngine + inRoom
     }
 
@@ -158,7 +162,7 @@ class GitSource internal constructor(private val hub: GitNotebookHub, val localI
     suspend fun front(value: Boolean, leaving: Boolean = false) {
         graph.sync.setForeground(value)
         engine().setFront(value)
-        if (!value) runCatching { engine().close(leaving) }
+        if (!value) attempt { engine().close(leaving) }
     }
 
     suspend fun syncNow(): GitEngineStatus {
@@ -169,7 +173,7 @@ class GitSource internal constructor(private val hub: GitNotebookHub, val localI
     }
 
     suspend fun background(metered: Boolean, limitMs: Long): String {
-        val batches = if (metered) 2 else app.penmoss.engine.sync.SyncEngine.MAX_BATCHES
+        val batches = if (metered) 2 else SyncEngine.MAX_BATCHES
         val first = graph.sync.backgroundPass(prefetch = !metered, maxBatches = batches)
         val status = engine().sync(limitMs, background = true)
         val second = graph.sync.backgroundPass(prefetch = !metered, maxBatches = batches)
@@ -188,13 +192,13 @@ class GitSource internal constructor(private val hub: GitNotebookHub, val localI
         }
         // The page's store goes on its own time: the notebook is gone from the phone already.
         hub.io.launch {
-            if (held != null) runCatching { withTimeoutOrNull(5_000) { engine.stop() } }
-            runCatching { withTimeoutOrNull(15_000) { engine.forget(notebookId) } }
-            runCatching { port.close() }
+            if (held != null) attempt { withTimeoutOrNull(5_000) { engine.stop() } }
+            attempt { withTimeoutOrNull(15_000) { engine.forget(notebookId) } }
+            attempt { port.close() }
         }
         made?.let { graph ->
-            runCatching { withTimeoutOrNull(10_000) { graph.sync.quiesce() } }
-            runCatching { graph.database.close() }
+            attempt { withTimeoutOrNull(10_000) { graph.sync.quiesce() } }
+            attempt { graph.database.close() }
         }
         made = null
         hub.context.deleteDatabase(GitNotebookHub.databaseName(localId))

@@ -7,8 +7,10 @@
  * it runs). No picture in time, or one that isn't of its type: null, and the block keeps the
  * placeholder the apps draw again when the note opens.
  */
+import { fromBase64, toBase64 } from '@penmoss/core/base64';
 import { isPicture, MAX_BLOCK_BYTES } from '@penmoss/plugins/block-picture';
 import type { BlockPicture } from '@penmoss/plugins/manifest';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export interface BlockRequest {
   url(): string;
@@ -81,21 +83,13 @@ const TYPES: Readonly<Record<string, string>> = {
   wasm: 'application/wasm',
 };
 
-const base64 = (bytes: Uint8Array) => {
-  let text = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  }
-  return btoa(text);
-};
-
 /**
  * `window.penmoss` as the editor sees it in render mode, before its code runs: `block.open` gives
  * the source, `block.finish` asks for the picture every half second (as the apps' hosts do), and
  * `block.done` or `block.cancel` answers. WebRTC goes first.
  */
 function bridgeScript(source: string, picture: BlockPicture): string {
-  const job = JSON.stringify({ source: base64(new TextEncoder().encode(source)), picture });
+  const job = JSON.stringify({ source: toBase64(new TextEncoder().encode(source)), picture });
   return `(() => {
   for (const n of Object.getOwnPropertyNames(window)) if (/^(webkit)?RTC[A-Z]/.test(n)) try { delete window[n]; } catch (e) {}
   const job = ${job};
@@ -155,7 +149,7 @@ export async function renderBlock(
           headers: { 'content-type': type, 'content-security-policy': CSP },
           body: bytes,
         });
-      })().catch(() => request.abort('failed').catch(() => undefined));
+      })().catch(() => bestEffort(request.abort('failed')));
     });
     await page.evaluateOnNewDocument(bridgeScript(job.source, job.picture));
     await page.goto(`${PLUGIN_ORIGIN}/${job.editor.split('/').map(encodeURIComponent).join('/')}`, {
@@ -167,7 +161,7 @@ export async function renderBlock(
       if (typeof answer === 'string') {
         const said = JSON.parse(answer) as { picture: string | null };
         if (said.picture === null) return null;
-        const picture = Uint8Array.from(atob(said.picture), (c) => c.charCodeAt(0));
+        const picture = fromBase64(said.picture);
         return picture.length <= MAX_BLOCK_BYTES && isPicture(picture, job.picture)
           ? picture
           : null;
@@ -178,6 +172,6 @@ export async function renderBlock(
   } catch {
     return null;
   } finally {
-    await browser?.close().catch(() => undefined);
+    await bestEffort(browser?.close());
   }
 }

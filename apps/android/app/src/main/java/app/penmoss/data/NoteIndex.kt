@@ -3,7 +3,6 @@ package app.penmoss.data
 import androidx.room.withTransaction
 import app.penmoss.engine.api.PenmossJson
 import app.penmoss.engine.api.TagCount
-import app.penmoss.engine.sync.ExchangeResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -14,8 +13,9 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 /**
- * What the phone knows of notes' words offline (T40 P6, P7, T38): the offline index's text and
- * tags for search, the tag list's suggestions, and the links behind backlinks and the graph.
+ * What the phone knows of notes' metadata offline (T40 P6, P7, T38, A1997): each note's tags and
+ * properties for the tag browser, tag filters and bases, the tag list's suggestions, and the links
+ * behind backlinks and the graph.
  */
 class NoteIndex(
     private val db: PenmossDatabase,
@@ -30,44 +30,27 @@ class NoteIndex(
     /** When the page last changed each note's own links in this process (T40 P7 review S3). */
     private val ownLinksAt = MutableStateFlow<Map<String, Long>>(emptyMap())
 
-    // --- the offline index and tags (T40 P6, FD3, FD4) ---
-
-    /** The note's row in the offline index: [text] and [headings], its title and tags as Room holds them, folded. */
-    private suspend fun putText(noteId: String, text: String, headings: String) {
-        val note = notes.note(noteId) ?: return
-        search.putText(NoteTextEntity.of(noteId, note.title, text, search.tagsOf(noteId).joinToString(" "), headings))
-    }
+    // --- tags and properties (T40 P6, B5, A1997) ---
 
     /**
-     * The open note's text, headings and tags from the editor page (FD4): this phone's own
-     * edits, found offline before the server has them. Its hash goes with the next exchange, so
-     * the server sends its text only once it differs (the edits merged with others'). The same
-     * text again writes nothing (review B2). Its tags are this phone's own (review S5): the tag
-     * browser and filter see a tag typed here at once, until a landed `/sync/changes` row once
-     * the edits are sent replaces them.
+     * The open note's tags from the editor page (review S5): the tag browser and filter see a tag
+     * typed here at once, until a landed `/sync/changes` row once the edits are sent replaces them.
      */
-    suspend fun savePageText(noteId: String, text: String, headings: String = "", tags: List<String> = emptyList()) = db.withTransaction {
-        val note = notes.note(noteId) ?: return@withTransaction
-        val hash = textHash(text, headings)
+    suspend fun savePageTags(noteId: String, tags: List<String>) = db.withTransaction {
+        if (notes.note(noteId) == null) return@withTransaction
         val now = tags.distinct().sorted()
-        val tagsChanged = search.tagsOf(noteId) != now
-        if (tagsChanged) {
-            search.clearTags(noteId)
-            search.addTags(now.map { NoteTagEntity(noteId, it) })
-        }
-        if (hash == note.textHash && !tagsChanged) return@withTransaction
-        putText(noteId, text, headings)
-        if (hash != note.textHash) notes.setText(noteId, hash, due = note.textDue)
+        if (search.tagsOf(noteId) == now) return@withTransaction
+        search.clearTags(noteId)
+        search.addTags(now.map { NoteTagEntity(noteId, it) })
     }
 
-    /** The note's tags, and its index row refolded with its title and tags. */
+    /** The note's tags as `/sync/changes` last reported them. */
     internal suspend fun saveTags(noteId: String, tags: List<String>) {
         val now = tags.distinct().sorted()
         if (search.tagsOf(noteId) != now) {
             search.clearTags(noteId)
             search.addTags(now.map { NoteTagEntity(noteId, it) })
         }
-        reindex(noteId)
     }
 
     /**
@@ -87,15 +70,6 @@ class NoteIndex(
     suspend fun propertiesOf(noteId: String): JsonObject = JsonObject(
         search.propertiesOf(noteId).associate { it.name to PenmossJson.parseToJsonElement(it.value) },
     )
-
-    /** The note's index row again, its text kept, with the title and tags Room holds now. */
-    private suspend fun reindex(noteId: String) {
-        val row = search.text(noteId) ?: return
-        val note = notes.note(noteId) ?: return
-        val tags = search.tagsOf(noteId).joinToString(" ")
-        if (row.title == note.title && row.tags == tags) return
-        search.putText(NoteTextEntity.of(noteId, note.title, row.body, tags, row.headings))
-    }
 
     /**
      * A tag renamed on the server (TG3, review S5): [from] becomes [to] here at once, the tags
@@ -126,7 +100,6 @@ class NoteIndex(
             if (renamed == tags.sorted()) continue
             search.clearTags(noteId)
             search.addTags(renamed.map { NoteTagEntity(noteId, it) })
-            reindex(noteId)
         }
     }
 
@@ -149,35 +122,6 @@ class NoteIndex(
 
     /** This phone's sendable edits, to any note, and waiting captures: a rename waits for them (TG3, A468, review S4, R2). */
     fun observeUnsent(): Flow<Int> = search.observeUnsent()
-
-    /**
-     * The offline index's side of an exchange (T40 P6, FD4): the server's text is kept only once
-     * the server holds every edit made here (else it lacks them, and the page's text stands until
-     * they are sent). A reply that applied or restored and says the phone's copy is current
-     * settles it, as does an older server's applied reply, which sends no text at all (A463);
-     * any other reply (deferred, kept apart) leaves it due (review nit). Content that changed on
-     * a pass that asked for no text (metered, A328) leaves the text due for the next pass that
-     * may prefetch.
-     */
-    internal suspend fun saveExchangedText(result: ExchangeResult) {
-        val id = result.noteId
-        if (!result.textAsked) {
-            if (result.append != null) notes.setTextDue(id, true)
-            return
-        }
-        val text = result.text
-        when {
-            text != null && updates.count(id, UpdateEntity.PENDING) == 0 -> {
-                val headings = result.headings.orEmpty()
-                putText(id, text, headings)
-                notes.setText(id, result.textHash ?: textHash(text, headings), due = false)
-            }
-            text != null -> Unit
-            result.textHash != null && (result.kind == ExchangeResult.Kind.APPLIED || result.kind == ExchangeResult.Kind.RESET) -> notes.setTextDue(id, false)
-            result.textHash == null && result.kind == ExchangeResult.Kind.APPLIED -> notes.setTextDue(id, false)
-            else -> Unit
-        }
-    }
 
     // --- links (T40 P7) ---
 
@@ -254,13 +198,3 @@ class NoteIndex(
         val TAG_LIST_JSON = ListSerializer(TagCount.serializer())
     }
 }
-
-/**
- * The SHA-256 of a note's text and headings in lower-case hex, as the page's local server hashes them
- * (`textPart` in `apps/android/editor/src/git/server.ts`: the text, a NUL, the headings; T40 P6,
- * FD4). An unpaired surrogate encodes as
- * `?` here and U+FFFD in the browser's `TextEncoder`, so such a note never matches the server's
- * hash and its text comes again on each exchange that asks: harmless (review N5).
- */
-internal fun textHash(text: String, headings: String = ""): String =
-    java.security.MessageDigest.getInstance("SHA-256").digest("$text\u0000$headings".toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }

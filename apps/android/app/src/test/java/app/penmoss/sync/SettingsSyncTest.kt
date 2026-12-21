@@ -8,8 +8,9 @@ import app.penmoss.data.Attachments
 import app.penmoss.data.NoteStore
 import app.penmoss.data.PenmossDatabase
 import app.penmoss.editor.OpenEditors
+import app.penmoss.engine.api.ApiException
 import app.penmoss.engine.api.CaptureRequest
-import app.penmoss.engine.api.HttpPenmossApi
+import app.penmoss.engine.api.stringOrNull
 import app.penmoss.engine.settings.SettingKeys
 import app.penmoss.engine.settings.ThemeCatalogue
 import app.penmoss.engine.settings.ThemeEdits
@@ -19,11 +20,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
-import mockwebserver3.MockWebServer
-import org.json.JSONArray
-import org.json.JSONObject
-import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -34,13 +32,13 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
-import java.io.IOException
 import java.util.concurrent.Executors
 
 /**
- * The settings channel end to end (T40 P1, A410, A411): the app's real coordinator, engine, Room
- * store and HTTP client against a small fake Penmoss. A setting changed in airplane mode shows at
- * once and reaches the server on the first pass that can; one changed on the web meanwhile wins.
+ * The settings channel end to end (T40 P1, A410, A411): the app's real coordinator, engine and
+ * Room store against an in-process fake [app.penmoss.engine.api.NotebookApi]. A setting changed in
+ * airplane mode shows at once and reaches the notebook on the first pass that can; one changed on
+ * the web meanwhile wins.
  */
 @RunWith(AndroidJUnit4::class)
 class SettingsSyncTest {
@@ -48,16 +46,17 @@ class SettingsSyncTest {
     val folder = TemporaryFolder()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val server = MockWebServer()
-    private val penmoss = FakePenmoss()
+    private val penmoss = SyncNotebookFake()
 
-    /** Airplane mode: every request fails before it leaves the phone. */
-    @Volatile
-    private var online = true
+    private var online: Boolean
+        get() = penmoss.online
+        set(value) {
+            penmoss.online = value
+        }
 
     /**
-     * The next `PUT /api/settings` reaches the server and is applied, but its reply is lost and
-     * the phone goes into airplane mode at that moment.
+     * The next `putSettings` reaches the notebook and is applied, but its reply is lost and the
+     * phone goes into airplane mode at that moment.
      */
     @Volatile
     private var loseSettingsReply = false
@@ -72,27 +71,20 @@ class SettingsSyncTest {
 
     @Before
     fun setUp() {
-        server.dispatcher = penmoss
-        server.start()
-        val http = OkHttpClient.Builder()
-            .addInterceptor { chain ->
-                if (!online) throw IOException("airplane mode")
-                val response = chain.proceed(chain.request())
-                if (loseSettingsReply && chain.request().url.encodedPath == "/api/settings") {
-                    response.close()
-                    loseSettingsReply = false
-                    online = false
-                    throw IOException("reply lost")
-                }
-                response
+        penmoss.onAfterCall = { op ->
+            if (loseSettingsReply && op == "settings") {
+                loseSettingsReply = false
+                online = false
+                true
+            } else {
+                false
             }
-            .build()
-        val api = HttpPenmossApi(server.url("/").toString(), http)
+        }
         db = PenmossDatabase.inMemory(context)
         store = NoteStore(db)
-        val attachments = Attachments(db.attachments(), folder.newFolder("a"), folder.newFolder("c"), api)
-        captures = Captures(db.captures(), store, attachments, api)
-        work = PassWork(store, attachments, NoteFiler(store, api), OpenEditors(), captures = captures, settings = SettingsSender(store, api))
+        val attachments = Attachments(db.attachments(), folder.newFolder("a"), folder.newFolder("c"), penmoss)
+        captures = Captures(db.captures(), store, attachments, penmoss)
+        work = PassWork(store, attachments, NoteFiler(store, penmoss), OpenEditors(), captures = captures, settings = SettingsSender(store, penmoss))
         lateinit var engine: SyncEngine
         sync = SyncCoordinator(
             scope,
@@ -101,7 +93,7 @@ class SettingsSyncTest {
             afterPass = work::afterPass,
             beforeNote = work::beforeNote,
         )
-        engine = SyncEngine(api, store) { sync.publish(it) }
+        engine = SyncEngine(penmoss, store) { sync.publish(it) }
     }
 
     @After
@@ -110,7 +102,6 @@ class SettingsSyncTest {
         stopScope(scope)
         thread.close()
         db.close()
-        server.close()
     }
 
     private fun pass(): PassOutcome = runBlocking { sync.backgroundPass(prefetch = true, maxBatches = SyncEngine.MAX_BATCHES) }
@@ -150,9 +141,16 @@ class SettingsSyncTest {
         online = true
         assertEquals(PassOutcome.SYNCED, pass())
         val sent = penmoss.settingsChanges.single()
-        assertEquals("dark", sent.getJSONObject("set").getString(SettingKeys.MODE))
-        assertTrue(sent.getJSONObject("base").isNull(SettingKeys.MODE))
-        assertEquals(mapOf(SettingKeys.THEME to "nord", SettingKeys.MODE to "dark", SettingKeys.FULL_WIDTH to true), penmoss.settings.toMap())
+        assertEquals("dark", sent.set[SettingKeys.MODE].stringOrNull)
+        assertEquals(JsonNull, sent.base[SettingKeys.MODE])
+        assertEquals(
+            mapOf(
+                SettingKeys.THEME to JsonPrimitive("nord"),
+                SettingKeys.MODE to JsonPrimitive("dark"),
+                SettingKeys.FULL_WIDTH to JsonPrimitive(true),
+            ),
+            penmoss.settings.toMap(),
+        )
         val after = shown()
         assertEquals(emptySet<String>(), after.unsent)
         assertEquals("nord", after.settings.themeId)
@@ -181,7 +179,7 @@ class SettingsSyncTest {
         assertEquals("light", shown().settings.mode)
 
         assertEquals(PassOutcome.SYNCED, pass())
-        assertEquals("light", penmoss.settings[SettingKeys.MODE])
+        assertEquals(JsonPrimitive("light"), penmoss.settings[SettingKeys.MODE])
         assertFalse(penmoss.settings.containsKey(SettingKeys.DAILY_TEMPLATE))
         val after = shown()
         assertEquals("light", after.settings.mode)
@@ -204,9 +202,9 @@ class SettingsSyncTest {
         assertEquals(PassOutcome.SYNCED, pass())
         // The first try was refused for the mode alone; the time zone went on its own.
         assertEquals(2, penmoss.settingsChanges.size)
-        assertFalse(penmoss.settingsChanges.last().getJSONObject("set").has(SettingKeys.MODE))
-        assertEquals("light", penmoss.settings[SettingKeys.MODE])
-        assertEquals("Asia/Tokyo", penmoss.settings[SettingKeys.TIME_ZONE])
+        assertFalse(SettingKeys.MODE in penmoss.settingsChanges.last().set)
+        assertEquals(JsonPrimitive("light"), penmoss.settings[SettingKeys.MODE])
+        assertEquals(JsonPrimitive("Asia/Tokyo"), penmoss.settings[SettingKeys.TIME_ZONE])
         val after = shown()
         assertEquals("light", after.settings.mode)
         assertEquals("Asia/Tokyo", after.settings.timeZone)
@@ -255,8 +253,8 @@ class SettingsSyncTest {
         assertEquals(null, shown().settings.template(SettingKeys.DAILY_TEMPLATE))
         assertEquals(PassOutcome.SYNCED, pass())
         val sent = penmoss.settingsChanges.single()
-        assertTrue(sent.getJSONObject("set").isNull(SettingKeys.DAILY_TEMPLATE))
-        assertEquals("## Mine\n", sent.getJSONObject("base").getString(SettingKeys.DAILY_TEMPLATE))
+        assertEquals(JsonNull, sent.set[SettingKeys.DAILY_TEMPLATE])
+        assertEquals("## Mine\n", sent.base[SettingKeys.DAILY_TEMPLATE].stringOrNull)
         assertFalse(penmoss.settings.containsKey(SettingKeys.DAILY_TEMPLATE))
     }
 
@@ -272,9 +270,9 @@ class SettingsSyncTest {
         }
         assertEquals(PassOutcome.SYNCED, pass())
         // Dark landed, so System goes next, based on it, and the phone settles on System.
-        assertEquals(listOf("dark", "system"), penmoss.settingsChanges.map { it.getJSONObject("set").getString(SettingKeys.MODE) })
-        assertEquals("dark", penmoss.settingsChanges.last().getJSONObject("base").getString(SettingKeys.MODE))
-        assertEquals("system", penmoss.settings[SettingKeys.MODE])
+        assertEquals(listOf("dark", "system"), penmoss.settingsChanges.map { it.set[SettingKeys.MODE].stringOrNull })
+        assertEquals("dark", penmoss.settingsChanges.last().base[SettingKeys.MODE].stringOrNull)
+        assertEquals(JsonPrimitive("system"), penmoss.settings[SettingKeys.MODE])
         assertEquals("system", shown().settings.mode)
         assertEquals(emptySet<String>(), shown().unsent)
     }
@@ -286,12 +284,12 @@ class SettingsSyncTest {
         // Dark reaches the server, but the reply is lost as the phone goes offline.
         loseSettingsReply = true
         assertEquals(PassOutcome.FAILED, pass())
-        assertEquals("dark", penmoss.settings[SettingKeys.MODE])
-        // Offline, Ryan picks Light. The server holds Dark, which this phone sent itself.
+        assertEquals(JsonPrimitive("dark"), penmoss.settings[SettingKeys.MODE])
+        // Offline, Ryan picks Light. The notebook holds Dark, which this phone sent itself.
         change(SettingKeys.MODE, "light")
         online = true
         assertEquals(PassOutcome.SYNCED, pass())
-        assertEquals("light", penmoss.settings[SettingKeys.MODE])
+        assertEquals(JsonPrimitive("light"), penmoss.settings[SettingKeys.MODE])
         assertEquals("light", shown().settings.mode)
         assertEquals(emptySet<String>(), shown().unsent)
     }
@@ -311,7 +309,7 @@ class SettingsSyncTest {
         assertEquals(setOf(SettingKeys.TIME_ZONE), shown().unsent)
         penmoss.settingsDown = false
         assertEquals(PassOutcome.SYNCED, pass())
-        assertEquals("Europe/London", penmoss.settings[SettingKeys.TIME_ZONE])
+        assertEquals(JsonPrimitive("Europe/London"), penmoss.settings[SettingKeys.TIME_ZONE])
         assertEquals(emptySet<String>(), shown().unsent)
     }
 
@@ -319,8 +317,7 @@ class SettingsSyncTest {
     fun aChangeTheServerWillNotTakeIsDroppedAndSettingsSaysWhy() {
         assertEquals(PassOutcome.SYNCED, pass())
         change(SettingKeys.DAILY_TEMPLATE, "## Plan\n")
-        val tooLarge = JSONObject().put("error", JSONObject().put("code", "too_large").put("message", "The request body is too large"))
-        penmoss.refuseSettings = 413 to tooLarge
+        penmoss.refuseSettings = ApiException(ApiException.TOO_LARGE, "The request body is too large")
         assertEquals(PassOutcome.SYNCED, pass())
         val refused = shown().refused!!
         assertEquals(listOf(SettingKeys.DAILY_TEMPLATE), refused.keys)
@@ -335,14 +332,10 @@ class SettingsSyncTest {
         // A 400 naming one setting drops that one, says so, and the others still go.
         change(SettingKeys.TIME_ZONE, "Asia/Tokyo")
         change(SettingKeys.MODE, "dark")
-        val invalid = JSONObject().put(
-            "error",
-            JSONObject().put("code", "invalid_setting").put("message", "timeZone must be an IANA time zone").put("keys", JSONArray(listOf(SettingKeys.TIME_ZONE))),
-        )
-        penmoss.refuseSettings = 400 to invalid
+        penmoss.refuseSettings = ApiException("invalid_setting", "timeZone must be an IANA time zone", keys = listOf(SettingKeys.TIME_ZONE))
         assertEquals(PassOutcome.SYNCED, pass())
         assertEquals(listOf(SettingKeys.TIME_ZONE), shown().refused!!.keys)
-        assertEquals("dark", penmoss.settings[SettingKeys.MODE])
+        assertEquals(JsonPrimitive("dark"), penmoss.settings[SettingKeys.MODE])
         assertFalse(penmoss.settings.containsKey(SettingKeys.TIME_ZONE))
         assertEquals(emptySet<String>(), shown().unsent)
     }
@@ -360,7 +353,7 @@ class SettingsSyncTest {
         online = true
         assertEquals(PassOutcome.SYNCED, pass())
         assertEquals(1, penmoss.captures.size)
-        assertEquals(CaptureRequest.INBOX, penmoss.settings[SettingKeys.CAPTURE])
+        assertEquals(JsonPrimitive(CaptureRequest.INBOX), penmoss.settings[SettingKeys.CAPTURE])
         assertEquals(CaptureRequest.INBOX, shown().settings.captureDestination)
         assertEquals(CaptureRequest.INBOX, runBlocking { store.settings.captureDestination() })
     }
@@ -379,10 +372,10 @@ class SettingsSyncTest {
         online = true
         assertEquals(PassOutcome.SYNCED, pass())
         // 26 settings: 20, then 6.
-        assertEquals(listOf(20, 6), penmoss.settingsChanges.map { it.getJSONObject("set").length() })
+        assertEquals(listOf(20, 6), penmoss.settingsChanges.map { it.set.size })
         assertEquals(ids.map(ThemeEdits::key).toSet(), penmoss.settings.keys.filter { it.startsWith("theme.custom.") }.toSet())
-        assertEquals(ids.last(), penmoss.settings[SettingKeys.THEME])
-        assertEquals("dark", penmoss.settings[SettingKeys.MODE])
+        assertEquals(JsonPrimitive(ids.last()), penmoss.settings[SettingKeys.THEME])
+        assertEquals(JsonPrimitive("dark"), penmoss.settings[SettingKeys.MODE])
         assertEquals(emptySet<String>(), shown().unsent)
         assertNull(shown().refused)
     }
@@ -417,7 +410,7 @@ class SettingsSyncTest {
         // Daily Notes → Time Zone: the change goes at once, as the graph's changeSetting asks.
         assertTrue(change(SettingKeys.TIME_ZONE, "Asia/Tokyo"))
         sync.requestSync()
-        assertTrue("the change is sent", within(5_000) { penmoss.settings[SettingKeys.TIME_ZONE] == "Asia/Tokyo" && shown().unsent.isEmpty() })
+        assertTrue("the change is sent", within(5_000) { penmoss.settings[SettingKeys.TIME_ZONE] == JsonPrimitive("Asia/Tokyo") && shown().unsent.isEmpty() })
         // A request that came during that pass is taken while still watched, and its pass would
         // send the next change: let it run before Settings closes.
         runBlocking { sync.syncNow() }

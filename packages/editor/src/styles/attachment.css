@@ -1,0 +1,92 @@
+/* Attached files (T13): a chip with a type badge, the name, the size and actions. */
+.note-body .pm-attachment {
+  display: inline;
+}
+
+.note-body .pm-attachment-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 100%;
+  padding: 0.1rem 0.25rem 0.1rem 0.15rem;
+  border: 1px solid var(--pm-border);
+  border-radius: 0;
+  background: var(--pm-raised);
+  font-size: var(--pm-text-item);
+  line-height: var(--pm-leading-relaxed);
+  vertical-align: baseline;
+}
+
+.note-body .pm-attachment.ProseMirror-selectednode .pm-attachment-chip {
+  outline: 2px solid var(--pm-focus);
+  outline-offset: 1px;
+}
+
+.note-body .pm-attachment-badge {
+  padding: 0 0.3rem;
+  border-radius: 0;
+  background: var(--pm-link-soft);
+  color: var(--pm-fg);
+  font-family: var(--pm-mono);
+  font-size: var(--pm-text-badge);
+  font-weight: var(--pm-weight-semibold);
+  line-height: var(--pm-leading-relaxed);
+  letter-spacing: 0.02em;
+}
+
+.note-body .pm-attachment-name {
+  overflow: hidden;
+  max-width: 22rem;
+  font-weight: var(--pm-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-body .pm-attachment-size {
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.note-body .pm-attachment-size:empty {
+  display: none;
+}
+
+.note-body .pm-attachment-chip button {
+  padding: 0 0.4rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--pm-link);
+  font: inherit;
+  font-size: var(--pm-text-meta);
+  cursor: pointer;
+}
+
+.note-body .pm-attachment-chip button[hidden] {
+  display: none;
+}
+
+.note-body .pm-attachment-chip button:hover {
+  text-decoration: underline;
+}
+
+.note-body .pm-attachment[data-state='missing'] .pm-attachment-chip {
+  border-style: dashed;
+}
+
+.note-body .pm-attachment-frame {
+  display: block;
+  width: 100%;
+  height: min(70vh, 40rem);
+  margin: 0.5rem 0;
+  border: 1px solid var(--pm-border);
+  border-radius: 0;
+  background: var(--pm-raised);
+}
+
+/* A plugin's suggester query, `@next fri` (Plugin API 2, PEN-367). */
+.note-body .pm-plugin-query {
+  border-radius: 0;
+  background: var(--pm-link-soft);
+}

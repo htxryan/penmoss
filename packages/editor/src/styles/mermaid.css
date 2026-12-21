@@ -1,0 +1,49 @@
+/* Mermaid diagrams: preview shows the diagram only, edit the source above it. */
+.pm-code-block[data-mode='preview'] pre {
+  display: none;
+}
+
+/* An invalid diagram always shows its source, with its plugin's message. */
+.pm-code-block[data-diagram='error'] pre {
+  display: block;
+}
+
+.pm-diagram {
+  padding: 0.25rem 1rem 0.75rem;
+}
+
+.pm-code-block[data-mode='edit'] .pm-diagram {
+  border-top: 1px dashed var(--pm-border);
+}
+
+.pm-diagram-output {
+  display: flex;
+  justify-content: center;
+  overflow-x: auto;
+  color: var(--pm-muted);
+  font-family: var(--pm-font);
+  font-style: italic;
+  font-size: var(--pm-text-help);
+  font-weight: var(--pm-weight-regular);
+  line-height: normal;
+  cursor: pointer;
+}
+
+.pm-diagram-picture {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.pm-diagram-error {
+  color: var(--pm-danger);
+  font-family: var(--pm-mono);
+  font-size: var(--pm-text-code);
+  font-weight: var(--pm-weight-regular);
+  line-height: var(--pm-leading-code);
+  white-space: pre-wrap;
+}
+
+.pm-diagram-error:empty {
+  display: none;
+}

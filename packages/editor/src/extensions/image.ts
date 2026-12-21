@@ -15,8 +15,14 @@ import { InputRule, Node, type Attributes } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey } from '@tiptap/pm/state';
 import type { EditorView, NodeView } from '@tiptap/pm/view';
-import { onDoubleActivate, openLightbox, type Lightbox, type LightboxImage } from '../lightbox';
-import { drawingOf, DrawingView, type DrawingServices } from './drawing';
+import {
+  onDoubleActivate,
+  openLightbox,
+  type Lightbox,
+  type LightboxHooks,
+  type LightboxImage,
+} from '../lightbox';
+import { pluginBlockOf, PluginBlockView, type PluginBlockServices } from './plugin-block';
 
 export interface ImageServices {
   /** Stores an image and returns the path to put in the note; rejects with a message to show. */
@@ -94,9 +100,13 @@ const imageShortcut = () =>
 /**
  * The image node; without services, attachment images show their alt text. A picture that is a
  * plugin's block (a picture linked to its source, PEN-28, PEN-296 T10) shows as a block, which
- * opens in its plugin's editor through `drawings`, when that plugin is on here.
+ * opens in its plugin's editor through `pluginBlocks`, when that plugin is on here.
  */
-export function imageExtension(services?: ImageServices, drawings?: DrawingServices) {
+export function imageExtension(
+  services?: ImageServices,
+  pluginBlocks?: PluginBlockServices,
+  lightbox?: LightboxHooks,
+) {
   const spec = nodeSpecs.image;
   return Node.create({
     name: 'image',
@@ -109,11 +119,16 @@ export function imageExtension(services?: ImageServices, drawings?: DrawingServi
     addNodeView:
       () =>
       ({ node, view, getPos }) => {
-        const block = drawings ? drawingOf(node, drawings.types()) : null;
-        return block && drawings
-          ? new DrawingView(node, view, getPos, services, drawings, block.type)
-          : new ImageView(node, view, getPos, services, (next) =>
-              drawings ? drawingOf(next, drawings.types()) !== null : false,
+        const block = pluginBlocks ? pluginBlockOf(node, pluginBlocks.types()) : null;
+        return block && pluginBlocks
+          ? new PluginBlockView(node, view, getPos, services, pluginBlocks, block.type)
+          : new ImageView(
+              node,
+              view,
+              getPos,
+              services,
+              (next) => (pluginBlocks ? pluginBlockOf(next, pluginBlocks.types()) !== null : false),
+              lightbox,
             );
       },
     addInputRules: () => [imageShortcut()],
@@ -260,6 +275,7 @@ class ImageView implements NodeView {
     private readonly services: ImageServices | undefined,
     /** Whether a picture is a block of a plugin on here, which a block's view draws. */
     private readonly isBlock: (node: PMNode) => boolean = () => false,
+    private readonly lightboxHooks?: LightboxHooks,
   ) {
     const doc = view.dom.ownerDocument;
     this.dom = doc.createElement('span');
@@ -394,7 +410,12 @@ class ImageView implements NodeView {
     if (views.length === 0)
       images.push({ src: this.img.currentSrc || this.img.src, alt: this.img.alt });
     this.tools.hidden = !this.selected;
-    this.lightbox = openLightbox({ images, index, doc: this.dom.ownerDocument });
+    this.lightbox = openLightbox({
+      images,
+      index,
+      doc: this.dom.ownerDocument,
+      onOpen: this.lightboxHooks?.onOpen,
+    });
   }
 
   update(node: PMNode): boolean {

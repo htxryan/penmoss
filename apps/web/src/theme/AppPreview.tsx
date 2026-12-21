@@ -1,15 +1,9 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
-import { PreviewCommands } from '../commands/CommandsRoot';
-import { NoteSourceScope } from '../sources/NoteSourceScope';
-import { NoteView } from '../notes/NoteView';
-import { lastOpenedNote, openedNotes } from '../notes/recent';
-import { usePaneSize } from '../shell/pane-widths';
-import { PreviewSidebarBody } from '../shell/SidebarBody';
-import { useSidebarLayout } from '../shell/sidebar-layout-state';
-import { Home } from '../shell/Home';
-import { useNarrowWindow } from '../shell/media';
-import { JournalScope } from '../sources/JournalScope';
-import { useEveryOpenNoteList } from '../sources/lists';
+import { PreviewCommands } from '../commands';
+import { JournalScope, NoteSourceScope, useEveryOpenNoteList } from '../sources';
+import { NoteView } from '../notes';
+import { lastOpenedNote, openedNotes } from '../sidebar';
+import { Home, PreviewSidebarBody, useNarrowWindow, usePaneSize, useSidebarLayout } from '../shell';
 
 /** The window the preview draws, in rem, before it is scaled to its column: a small one. */
 const WINDOW = { width: 64, height: 40 } as const;

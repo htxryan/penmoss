@@ -8,7 +8,7 @@ import type {
   DesktopUpdateChannel,
   DesktopUpdatePhase,
   DesktopUpdateState,
-} from '../../web/src/desktop/bridge';
+} from '@penmoss/host-api';
 
 const RELEASES_URL = 'https://github.com/htxryan/penmoss/releases';
 export const CHECK_EVERY_MS = 60 * 60 * 1000;

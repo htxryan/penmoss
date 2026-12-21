@@ -1,7 +1,7 @@
 import { openLightboxNow } from '@penmoss/editor';
 import { useEffect } from 'react';
-import { useCommand, useCommands } from '../commands/hooks';
-import { blockEditorOpen } from '../blocks/blocks';
+import { useCommand, useCommands } from '../commands';
+import { blockEditorOpen } from '../blocks';
 import { goBack, goForward, useHistoryPlace } from '../router';
 
 /** The mouse's back and forward buttons (`MouseEvent.button`). */

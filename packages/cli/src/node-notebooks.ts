@@ -38,13 +38,16 @@ import {
 } from './notebooks/registry';
 import { nodeTokenStore } from './token-store';
 import { PluginStatesFile, sessionPlugins } from './plugins';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /**
  * A one-shot search embeds at most this long of the chunks the cache lacks (A1157, A1160).
  * `penmoss mcp` has its own budgets (`notebooks/mcp-meaning.ts`).
  */
 const CLI_MEANING_BUDGET_MS = 1_500;
-const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+/** Valid `~/.penmoss` clone name pattern, shared with the Mac app's LocalAgents (PEN-406). */
+export const CLONE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+const NAME = CLONE_NAME_PATTERN;
 
 export interface NodeNotebooksOptions {
   readonly home: string;
@@ -85,6 +88,8 @@ export interface NodeNotebooksOptions {
   readonly previewPage?: ItemPreviewer;
   /** The GitHub account a token belongs to (PEN-399); default `GET /user` on GitHub's API. */
   readonly githubAccount?: ClonesOptions['githubAccount'];
+  /** Resolves an SSH host alias (`ssh -G`, A1565); default `sshHostResolver()`. */
+  readonly resolveSshHost?: ClonesOptions['resolveSshHost'];
 }
 
 /** How long a command waits for its stopped sync to end once its time is up (A852). */
@@ -208,8 +213,8 @@ export function nodeNotebooks(options: NodeNotebooksOptions): NotebookIo {
       if (input.token) await secrets.set(clones.tokenKey(entry), input.token, 'auto');
       const cleanUp = async () => {
         await rm(clones.dir(entry), { recursive: true, force: true });
-        await secrets.delete(clones.tokenKey(entry)).catch(() => undefined);
-        await secrets.delete(clones.writerKey(entry)).catch(() => undefined);
+        await bestEffort(secrets.delete(clones.tokenKey(entry)));
+        await bestEffort(secrets.delete(clones.writerKey(entry)));
       };
       try {
         const stored: StoredNotebook = entry;
@@ -288,8 +293,8 @@ export function nodeNotebooks(options: NodeNotebooksOptions): NotebookIo {
         }
       });
       await rm(clones.dir(entry), { recursive: true, force: true });
-      await secrets.delete(clones.tokenKey(entry)).catch(() => undefined);
-      await secrets.delete(clones.writerKey(entry)).catch(() => undefined);
+      await bestEffort(secrets.delete(clones.tokenKey(entry)));
+      await bestEffort(secrets.delete(clones.writerKey(entry)));
       await registry.change((now) => ({
         version: 1,
         notebooks: now.notebooks.filter((each) => each.localId !== entry.localId),
@@ -437,11 +442,8 @@ export function nodeNotebooks(options: NodeNotebooksOptions): NotebookIo {
           engine.engine,
           new PluginStatesFile(home),
           entry.notebookId ?? entry.localId,
-          // Only a github.com notebook's token goes to GitHub's API: another host's never does.
-          async () =>
-            remoteParts(entry.remote)?.host.toLowerCase() === 'github.com'
-              ? clones.tokenOf(entry)
-              : null,
+          // Only a github.com notebook's token goes to GitHub's API (SSH aliases resolved, A1565).
+          async () => ((await clones.isGitHub(entry)) ? clones.tokenOf(entry) : null),
         ),
         // Every change is on disk before the command goes on (B1 of #165): a command killed
         // during the sync that follows loses nothing; the next sync sends it.

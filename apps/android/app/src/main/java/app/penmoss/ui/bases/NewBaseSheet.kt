@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -74,7 +75,6 @@ import app.penmoss.ui.common.OutlinedButton
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.roles
-import kotlinx.coroutines.CancellationException
 
 /*
  * Guided New Base (PEN-274), as the Mac's dialog (apps/web/src/bases/NewBaseDialog.tsx): four
@@ -155,14 +155,10 @@ internal fun NewBaseSheet(
     // The notes and folders as they change while it's open, so its counts follow them.
     val notes by remember { graph.store.editor.observeList() }.collectAsStateWithLifecycle(null)
     val folders by remember { graph.store.folders.observeFolders() }.collectAsStateWithLifecycle(null)
+    val model = remember(graph) { NewBaseModel(graph) }
     // The folders and tags come with any source's answer; with none chosen yet, every note's.
     val guide by produceState<NewBaseGuide?>(null, source, notes, folders) {
-        value = try {
-            graph.api.guideNewBase(source ?: NewBaseSource.every)
-        } catch (error: Exception) {
-            if (error is CancellationException) throw error
-            value
-        }
+        value = model.guide(source ?: NewBaseSource.every) ?: value
     }
     val facts = guide
     val shown = facts?.properties?.map { it.id }?.filter { it !in off }.orEmpty()
@@ -209,7 +205,7 @@ internal fun NewBaseSheet(
                             0 -> NotesStep(facts, scope, folder, tag, source != null, { scope = it }, { folder = it }, { tag = it })
                             1 -> Scrolls { PropertiesStep(facts, off) { off = it } }
                             2 -> Scrolls { LayoutStep(facts, layout, laneId, pictureId, { layout = it }, { lanes = it }, { picture = it }) }
-                            else -> Scrolls { NameStep(graph, ask, facts, choice, name ?: facts?.name.orEmpty(), { name = it }, make) }
+                            else -> Scrolls { NameStep(graph.name, model, ask, facts, choice, name ?: facts?.name.orEmpty(), { name = it }, make) }
                         }
                     }
                     HorizontalDivider()
@@ -403,7 +399,7 @@ private fun TagList(facts: NewBaseGuide, chosen: String?, onChoose: (String) -> 
 
 /** A radio row: the whole row chooses. */
 @Composable
-private fun ChoiceRow(selected: Boolean, tag: String, event: String, onChoose: () -> Unit, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+private fun ChoiceRow(selected: Boolean, tag: String, event: String, onChoose: () -> Unit, content: @Composable RowScope.() -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -519,7 +515,8 @@ private fun LayoutStep(
 /** Name, and what the base will be; it goes where New Base was chosen. */
 @Composable
 private fun NameStep(
-    graph: NotebookGraph,
+    notebookName: String,
+    model: NewBaseModel,
     ask: NewBaseAsk,
     facts: NewBaseGuide?,
     choice: NewBaseChoice?,
@@ -529,14 +526,7 @@ private fun NameStep(
 ) {
     // The summary's words, from core, for the choice as it stands.
     val words by produceState<NewBaseGuide?>(null, choice) {
-        value = choice?.let {
-            try {
-                graph.api.guideNewBase(it.source, it)
-            } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                null
-            }
-        }
+        value = choice?.let { model.guide(it.source, it) }
     }
     OutlinedTextField(
         name,
@@ -552,7 +542,7 @@ private fun NameStep(
         SummaryLine("Notes", words?.sourceWords ?: facts?.sourceWords.orEmpty())
         SummaryLine("Shows", shows)
         SummaryLine("First View", words?.layoutWords.orEmpty())
-        SummaryLine("Goes In", ask.path ?: "${graph.name} (Top Level)")
+        SummaryLine("Goes In", ask.path ?: "$notebookName (Top Level)")
     }
 }
 

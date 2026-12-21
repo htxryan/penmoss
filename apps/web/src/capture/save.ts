@@ -12,9 +12,9 @@
  * workspace (Inbox) are stored on this device.
  */
 import { templateOf, timeZoneOf, type CaptureDestination } from '@penmoss/core/settings';
-import { today } from '../journal/journal';
-import type { Notes } from '../notes/service';
-import type { Workspace } from '../workspace/service';
+import { today } from '../journal';
+import type { Notes } from '../notes';
+import type { Workspace } from '../workspace';
 
 export interface SavedCapture {
   readonly noteId: string;

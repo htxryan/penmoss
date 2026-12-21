@@ -16,11 +16,9 @@ import type { SymbolSource } from '@penmoss/editor';
 import { symbolCommandId, symbolCommandTitle } from '@penmoss/editor/commands';
 import { isApplePlatform } from '@penmoss/editor/keys';
 import { useCallback, useEffect } from 'react';
-import type { SettingsSource } from '../commands/bindings';
-import type { CommandCenter } from '../commands/center';
-import { featureOnIn } from '../plugins/features';
-import { plugins } from '../plugins/service';
-import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
+import type { CommandScope, SettingsSource } from '../commands';
+import { featureOnIn, plugins } from '../plugins';
+import { useWorkspace, useWorkspaceState } from '../workspace';
 
 const sources = new WeakMap<SettingsSource, SymbolSource>();
 
@@ -78,7 +76,7 @@ const NO_SYMBOLS: readonly LineSymbol[] = [];
  * Keeps the symbol commands' titles on the person's glyphs (T51 item 12, A940): "Toggle
  * Symbol ★" in the palette, the shortcuts and the Mac menus, following the list as it changes.
  */
-export function useSymbolCommandTitles(commands: CommandCenter, settings: SettingsSource): void {
+export function useSymbolCommandTitles(commands: CommandScope, settings: SettingsSource): void {
   useEffect(() => {
     const source = symbolSource(settings);
     const retitle = () => {

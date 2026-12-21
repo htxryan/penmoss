@@ -1,4 +1,4 @@
-import type { KeyValueStore } from '../../../src/shell/key-value';
+import type { KeyValueStore } from '../../../src/key-value';
 
 export function memoryStorage(initial: Record<string, string> = {}): KeyValueStore & {
   data: Map<string, string>;

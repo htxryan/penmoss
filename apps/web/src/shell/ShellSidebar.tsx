@@ -1,13 +1,12 @@
 import { ariaKeyShortcuts, withKeys } from '@penmoss/editor/keys';
 import { BrandMark, Icon } from '@penmoss/ui/icons';
 import type { KeyboardEvent, RefObject } from 'react';
-import { useKeys } from '../commands/hooks';
-import { onRelay } from '../desktop/bridge';
-import { KeepOnTopButton } from '../desktop/KeepOnTopButton';
-import { SyncAnnouncer } from '../notes/SyncAnnouncer';
+import { useKeys } from '../commands';
+import { host } from '@penmoss/host-api';
+import { KeepOnTopButton } from '../desktop';
+import { SyncAnnouncer } from '../notes';
 import { linkHandler } from '../router';
-import { SidebarUpdateNotice } from '../updates/UpdatesSettings';
-import type { UpdateNoticeModel } from '../updates/notice';
+import { SidebarUpdateNotice, type UpdateNoticeModel } from '../updates';
 import { CommandButton } from './CommandButton';
 import { HistoryNav } from './HistoryNav';
 import { PaneResizer } from './PaneResizer';
@@ -67,7 +66,7 @@ export function ShellSidebar({
   };
   // Send Feedback: after Settings in the bottom row, above it on the rail (finding 18). None in
   // a browser (PEN-20, v1).
-  const feedbackShown = !onRelay();
+  const feedbackShown = host().capabilities.feedback;
   const feedbackButton = (
     <CommandButton
       command="app.sendFeedback"

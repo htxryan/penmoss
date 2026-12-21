@@ -4,7 +4,7 @@
  * (private windows, blocked site data); the tree then starts collapsed.
  */
 import { useCallback } from 'react';
-import { devicePref, useDevicePref } from '../shell/device-pref';
+import { devicePref, useDevicePref } from '../device-pref';
 
 const EXPANDED_KEY = 'penmoss.sidebar.expanded';
 

@@ -6,7 +6,8 @@
   "type": "module",
   "description": "Advanced Tables (PEN-364): sort a table's column and fill its formulas, a plugin shipped with the app",
   "exports": {
-    "./manifest": "./penmoss-plugin.json"
+    "./manifest": "./penmoss-plugin.json",
+    "./service": "./src/service.ts"
   },
   "scripts": {
     "build": "vite build",
@@ -17,5 +18,8 @@
     "@types/node": "24.19.2",
     "vite": "8.3.5",
     "vitest": "5.0.5"
+  },
+  "dependencies": {
+    "@penmoss/core": "workspace:*"
   }
 }

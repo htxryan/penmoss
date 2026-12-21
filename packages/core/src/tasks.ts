@@ -4,7 +4,7 @@
  * markdown serialisation (A1805). Shared by IndexedDB records, git-notebook, MCP, CLI,
  * Web/Mac, and Android.
  */
-import type { DocJson } from './links.js';
+import { docInlineText, type DocJson } from './doc-json.js';
 import { glyphKey, withoutLeadingSymbols } from './line-symbols.js';
 
 export type TaskKind = 'taskItem' | 'symbol';
@@ -68,18 +68,7 @@ export function findCheckboxSymbol(text: string): CheckboxSymbolMatch | null {
 
 /** Plain text of a single ProseMirror JSON subtree (inline text + wikilink labels). */
 function inlineText(node: DocJson): string {
-  if (typeof node.text === 'string') return node.text;
-  if (node.type === 'hardBreak') return ' ';
-  if (node.type === 'wikilink') {
-    const alias = typeof node.attrs?.['alias'] === 'string' ? node.attrs['alias'] : '';
-    const title = typeof node.attrs?.['title'] === 'string' ? node.attrs['title'] : '';
-    const target = typeof node.attrs?.['target'] === 'string' ? node.attrs['target'] : '';
-    return alias || title || target;
-  }
-  if (!node.content) return '';
-  let out = '';
-  for (const child of node.content) out += inlineText(child);
-  return out;
+  return docInlineText(node, { hardBreak: ' ', recurse: true });
 }
 
 const TEXT_BLOCKS = new Set(['paragraph', 'heading']);

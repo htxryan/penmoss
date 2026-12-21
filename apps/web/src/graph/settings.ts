@@ -10,9 +10,8 @@ import {
   type GraphSettings,
 } from '@penmoss/ui/graph/model';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { NO_FILTERS } from '../search/service';
-import { useSharedSearch } from '../search/shared';
-import type { Source } from '../sources/registry';
+import { NO_FILTERS, useSharedSearch } from '../search';
+import type { GitSource } from '../sources';
 
 /** The most notes one search gives the graph. */
 const MAX_MATCHES = 20_000;
@@ -52,7 +51,7 @@ const none = () => undefined;
  * change shows at once and is kept a moment later, so typing in a search writes once.
  */
 export function useGraphSettings(
-  source: Source | null,
+  source: GitSource | null,
 ): readonly [GraphSettings, (value: GraphSettings) => void] {
   const workspace = source?.workspace ?? null;
   const stored = useSyncExternalStore(

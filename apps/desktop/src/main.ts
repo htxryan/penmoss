@@ -15,6 +15,7 @@
  * Decisions: docs/decisions.md A220–A229, A710–A712, A720–A725, A945, A1051, A1479.
  */
 // First: the scheme, the sandbox and the user-data folder are set as it loads.
+import { join } from 'node:path';
 import {
   config,
   dataFile,
@@ -23,6 +24,7 @@ import {
   logFile,
   mac,
   macWindows,
+  mainInbox,
   preferencesFile,
   state,
   themeWriter,
@@ -32,64 +34,158 @@ import {
 import {
   app,
   autoUpdater,
+  dialog,
   globalShortcut,
   ipcMain,
   Menu,
+  nativeImage,
   nativeTheme,
   protocol,
   session,
+  shell,
+  Tray,
   type BrowserWindow,
   type IpcMainEvent,
   type IpcMainInvokeEvent,
 } from 'electron';
 import { killLiveGit, watchGitProcesses } from '@penmoss/git-notebook/system-git';
-import { countBucket, durationBucket } from '@penmoss/core/analytics';
-import { setMenus } from './app-menu';
+import { countBucket, durationBucket } from '@penmoss/analytics';
+import { clipboardGate, setMenus } from './app-menu';
 import { killBoundedGroups } from './bounded-exec';
-import { currentHotkey, startHotkey } from './capture-hotkey';
+import { notifyOthers } from './broadcast';
+import { createCaptureHotkey } from './capture-hotkey';
+import { clipPage, clipPicture, clipRender } from './clip';
+import { writeClipboard } from './clipboard';
 import { APP_SCHEME, DEEP_LINK_SCHEME } from './config';
 import { deepLinkFromArgv, parseDeepLink } from './deep-link';
+import { FRAME_SCHEME, serveFrame, signFrame } from './frames';
 import { harden } from './harden';
-import { writeLaunchLog } from './launch-log';
-import { loadPreferences } from './preferences';
 import { IpcHandlers } from './ipc';
 import { registerAgentsIpc } from './ipc/agents';
 import { registerAiIpc } from './ipc/ai';
-import { registerFramesIpc } from './ipc/frames';
-import { FRAME_SCHEME, serveFrame } from './frames';
 import { registerAnalyticsIpc } from './ipc/analytics';
 import { registerClipIpc } from './ipc/clip';
-import { registerPageFolderIpc } from './ipc/page-folders';
 import { registerFeedbackIpc } from './ipc/feedback';
+import { registerFramesIpc } from './ipc/frames';
 import { registerGitIpc } from './ipc/git';
 import { registerGitHubIpc } from './ipc/github';
 import { registerMeaningIpc } from './ipc/meaning';
+import { registerPageFolderIpc } from './ipc/page-folders';
 import { registerUpdatesIpc } from './ipc/updates';
 import { registerWindowIpc } from './ipc/window';
+import { writeLaunchLog } from './launch-log';
+import { createTitleBarController } from './mac-window-control';
+import {
+  closePageFolder,
+  launchClaudeCode,
+  openPageFolder,
+  openPageFolderIn,
+  pageFolderApps,
+  writePageFolder,
+} from './page-folders';
+import { loadPreferences, savePreferences } from './preferences';
 import { serveAsset } from './protocol';
 import { ALLOWED_PERMISSIONS, downloadDialog, isAppFrame, isAppWindowFrame } from './security';
 import {
+  aiProviders,
   analytics,
   consentWatcher,
+  feedbackFiler,
+  githubBrowse,
+  githubSignIn,
+  githubToken,
   gitNotebooks,
   gitProcesses,
   localAgents,
   loginPath,
   meaning,
   nativeHostInstaller,
+  recordSetting,
+  releaseNotes,
   startAnalytics,
   updates,
 } from './services';
-import { describeMenu } from './tray';
-import { refreshTray, trayMenu, trayShown } from './tray-control';
+import { describeMenu, TRAY_ICON, TRAY_TOOLTIP } from './tray';
+import { createTrayControl } from './tray-control';
 import {
   captureWindow,
   ensureCaptureWindow,
+  hideCapture,
   showCapture,
   showFirst,
 } from './windows/capture-window';
-import { createMainWindow, openInMain } from './windows/main-window';
-import { applyBackground, applyMode, startQuitting } from './windows/window-common';
+import { createMainWindow, deliverToMain, openInMain } from './windows/main-window';
+import { createNoteWindow } from './windows/note-window';
+import {
+  applyBackground,
+  applyMode,
+  keepOnTop,
+  setMenuUpdater,
+  startQuitting,
+  storeNow,
+  windowState,
+} from './windows/window-common';
+import { bestEffort } from '@penmoss/core/best-effort';
+
+// --- main-process controllers (acyclic composition) ---
+
+setMenuUpdater(setMenus);
+
+const titleBarControl = createTitleBarController({
+  state,
+  windows,
+  showMessageBox: (window, options) => dialog.showMessageBox(window, options),
+  preferencesFile,
+  savePreferences,
+  storeNow: (window) => storeNow(window),
+  windowState,
+  createMainWindow,
+  createNoteWindow,
+  recordSetting,
+  log,
+});
+
+const captureHotkey = createCaptureHotkey({
+  platform: process.platform,
+  globalShortcut,
+  state,
+  preferencesFile,
+  savePreferences,
+  recordSetting,
+  recordCommand: (name, props) => {
+    analytics.record('command', name, props);
+  },
+  showCapture,
+  onChanged: () => trayControl.refresh(),
+  log,
+});
+
+const trayControl = createTrayControl({
+  mac,
+  macWindows,
+  state,
+  preferencesFile,
+  savePreferences,
+  currentHotkey: () => captureHotkey.current(),
+  recordSetting,
+  recordMenu: (name) => {
+    analytics.record('menu', name, { source: 'tray' });
+  },
+  showCapture,
+  openInMain,
+  deliverToMain,
+  createTray: () => {
+    const image = nativeImage.createFromPath(join(__dirname, 'tray', TRAY_ICON));
+    image.setTemplateImage(true);
+    const nativeTray = new Tray(image);
+    nativeTray.setToolTip(TRAY_TOOLTIP);
+    return {
+      setContextMenu: (template) => nativeTray.setContextMenu(Menu.buildFromTemplate(template)),
+      destroy: () => nativeTray.destroy(),
+    };
+  },
+  log,
+});
 
 // --- IPC: only from the app's own pages ---
 
@@ -118,18 +214,54 @@ function registerIpc(): void {
         return macWindowOf(event) !== null;
     }
   });
-  registerWindowIpc(ipc, macWindowOf);
-  registerGitIpc(ipc, fromMainWindow);
-  registerGitHubIpc(ipc);
-  registerAgentsIpc(ipc);
-  registerMeaningIpc(ipc);
-  registerUpdatesIpc(ipc);
-  registerFeedbackIpc(ipc);
-  registerClipIpc(ipc);
-  registerPageFolderIpc(ipc);
-  registerAnalyticsIpc(ipc);
-  registerAiIpc(ipc);
-  registerFramesIpc(ipc);
+  registerWindowIpc(ipc, {
+    state,
+    windows,
+    mainInbox,
+    themeWriter,
+    clipboardGate,
+    hotkeyGate: captureHotkey.gate,
+    writeClipboard,
+    setMenus,
+    applyMode,
+    applyBackground,
+    notifyOthers,
+    captureWindow,
+    hideCapture,
+    macWindowOf,
+    windowState,
+    keepOnTop,
+    setCompactTitleBar: (from, compact) => titleBarControl.setCompactTitleBar(from, compact),
+    setMenuBarIcon: (shown) => trayControl.setMenuBarIcon(shown),
+    setQuickAccess: (pins) => trayControl.setQuickAccess(pins),
+    currentHotkey: () => captureHotkey.current(),
+    setHotkey: (input) => captureHotkey.set(input),
+  });
+  registerGitIpc(ipc, { gitNotebooks, githubToken, fromMainWindow, recordSetting });
+  registerGitHubIpc(ipc, { githubBrowse, githubSignIn, githubToken });
+  registerAgentsIpc(ipc, { localAgents, nativeHostInstaller });
+  registerMeaningIpc(ipc, { meaning, recordSetting });
+  registerUpdatesIpc(ipc, { updates, releaseNotes });
+  registerFeedbackIpc(ipc, {
+    fileFeedback: (payload, screenshots) => feedbackFiler.file(payload, screenshots),
+    log,
+  });
+  registerClipIpc(ipc, { clipPage, clipPicture, clipRender });
+  registerPageFolderIpc(ipc, {
+    openPageFolder,
+    writePageFolder,
+    closePageFolder,
+    pageFolderApps,
+    openPageFolderIn,
+    launchClaudeCode,
+  });
+  registerAnalyticsIpc(ipc, {
+    analytics,
+    logFile,
+    showItemInFolder: (filePath) => shell.showItemInFolder(filePath),
+  });
+  registerAiIpc(ipc, { aiProviders });
+  registerFramesIpc(ipc, { signFrame });
 }
 
 // --- the log file and usage analytics (PEN-137) ---
@@ -261,9 +393,9 @@ if (!app.requestSingleInstanceLock()) {
     applyMode();
     createMainWindow(parsed?.kind === 'path' ? parsed.path : '/');
 
-    startHotkey();
+    captureHotkey.start();
     // The menu bar icon, when this Mac's preference shows it (A945); its notes come from the page.
-    refreshTray();
+    trayControl.refresh();
     // The capture window loads once the main window is up, so it costs launch nothing.
     windows.main?.webContents.once('did-finish-load', () => {
       ensureCaptureWindow();
@@ -317,9 +449,9 @@ if (!app.requestSingleInstanceLock()) {
       event.preventDefault();
       recordsClosed = true;
       consentWatcher.close();
-      void Promise.all([analytics.close(1500), logFile.close()])
-        .catch(() => undefined)
-        .finally(() => app.quit());
+      void bestEffort(Promise.all([analytics.close(1500), logFile.close()])).finally(() =>
+        app.quit(),
+      );
       return;
     }
     // No git outlives the app (A853): a sync still running is stopped, the notebook keeps it.
@@ -369,7 +501,7 @@ if (!app.isPackaged) {
       showCapture,
       // The main window's first show (A904), for a test that orders it after a capture.
       showFirst: () => windows.main && showFirst(windows.main),
-      hotkey: currentHotkey,
+      hotkey: () => captureHotkey.current(),
       captureWindow,
       mainWindow: () => windows.main,
       noteWindows: () => windows.notes(),
@@ -382,12 +514,12 @@ if (!app.isPackaged) {
       // T51 (A945): the menu bar icon's menu (null while it is off), whether the Mac shows the
       // icon, and a click on one of its items by id, as the suite cannot open a menu bar menu.
       trayMenu: () => {
-        const template = trayMenu();
+        const template = trayControl.menu();
         return template ? describeMenu(template) : null;
       },
-      trayShown,
+      trayShown: () => trayControl.shown(),
       clickTrayItem: (id: string) => {
-        const item = trayMenu()?.find((entry) => entry.id === id);
+        const item = trayControl.menu()?.find((entry) => entry.id === id);
         if (!item?.click) return false;
         (item.click as () => void)();
         return true;

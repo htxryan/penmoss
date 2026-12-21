@@ -11,7 +11,7 @@
  * After changing the checks or the built-ins, write the files again:
  * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/android-editor test theme-contrast`.
  */
-import { writeFileSync } from 'node:fs';
+import { writeContract } from '@penmoss/test-kit/contracts';
 import { resolve } from 'node:path';
 import { generated, kotlinFile, kotlinString } from '@penmoss/core/node/kotlin-source';
 import {
@@ -95,7 +95,7 @@ function contrastContract() {
 
 const KOTLIN = resolve(
   import.meta.dirname,
-  '../../engine-bridge/src/main/kotlin/app/penmoss/engine/settings/ContrastCore.kt',
+  '../../shared-rules/src/main/kotlin/app/penmoss/engine/settings/ContrastCore.kt',
 );
 const INDENT = '    ';
 
@@ -148,10 +148,7 @@ describe('ContrastCore.kt', () => {
 describe('theme contrast contract v1', () => {
   it('is the web’s colour maths and contrast checks, exactly', () => {
     const expected = contrastContract();
-    if (process.env['PENMOSS_WRITE_CONTRACTS']) {
-      const file = resolve(process.cwd(), '../contract/theme-contrast-v1.json');
-      writeFileSync(file, `${JSON.stringify(expected, null, 2)}\n`);
-    }
+    writeContract(resolve(process.cwd(), '../contract/theme-contrast-v1.json'), expected);
     expect(contract).toEqual(expected);
   });
 

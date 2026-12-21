@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shortWhen } from '../src/words';
+import { shortWhen } from '../src/ui-data/words';
 
 describe('shortWhen (T39)', () => {
   const now = new Date(2026, 9, 24, 12, 0).getTime();

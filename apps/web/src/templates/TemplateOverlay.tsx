@@ -2,12 +2,12 @@ import type { TemplateEntry } from '@penmoss/core/templates';
 import { insertTemplate } from '@penmoss/editor';
 import type { AskQuestions, TemplateQuestion } from '@penmoss/plugins';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useCommands } from '../commands/hooks';
+import { useCommands } from '../commands';
 import { navigate, notePath, settingsPath } from '../router';
-import { useSource } from '../sources/hooks';
-import { showToast } from '../toasts/toasts';
-import { useWorkspaceState } from '../workspace/hooks';
-import type { TemplateAsk } from './template-request';
+import { useSource } from '../sources';
+import { showToast } from '../toasts';
+import { useWorkspaceState } from '../workspace';
+import type { TemplateAsk } from '../commands';
 import { TemplatePicker } from './TemplatePicker';
 import { TemplateQuestions } from './TemplateQuestions';
 import {

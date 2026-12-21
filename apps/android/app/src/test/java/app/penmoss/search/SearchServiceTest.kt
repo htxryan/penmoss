@@ -1,86 +1,125 @@
 package app.penmoss.search
 
-import androidx.test.core.app.ApplicationProvider
-import androidx.test.ext.junit.runners.AndroidJUnit4
-import app.penmoss.data.NoteStore
-import app.penmoss.data.OfflineSearch
-import app.penmoss.data.PenmossDatabase
-import app.penmoss.data.textHash
-import app.penmoss.engine.api.BatchNoteReply
-import app.penmoss.engine.api.ChangedNote
-import app.penmoss.engine.api.ChangesPage
+import app.penmoss.engine.api.FakeNotebookApi
+import app.penmoss.engine.api.NoteSearchReply
 import app.penmoss.engine.api.SearchFilters
-import app.penmoss.engine.sync.Exchange
 import kotlinx.coroutines.test.runTest
-import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
-import org.junit.runner.RunWith
 
 /**
- * Search's answers (T40 P6, FD1–FD4, A1466): the phone's own keyword index, with the filters, for
- * every search, whether or not a network is up.
+ * Search's answers (T40 P6, FD1–FD4, A1997): every search routes to the notebook's in-process
+ * engine page (`NotebookApi.searchNotes`) with all filters, operators and Match Case intact.
  */
-@RunWith(AndroidJUnit4::class)
 class SearchServiceTest {
-    private lateinit var db: PenmossDatabase
-    private lateinit var service: SearchService
+    private data class RecordedCall(
+        val query: String,
+        val matchCase: Boolean,
+        val folderId: String?,
+        val tag: String?,
+        val after: Long?,
+        val limit: Int,
+    )
 
-    @Before
-    fun open() = runTest {
-        db = PenmossDatabase.inMemory(ApplicationProvider.getApplicationContext())
-        val store = NoteStore(db)
-        store.saveChanges(
-            ChangesPage(
-                1,
-                notes = listOf(
-                    ChangedNote("a", 1, "Otter notes", "", 100, tags = listOf("trip")),
-                    ChangedNote("b", 2, "Heron sightings", "", 200),
-                ),
-            ),
-        )
-        for ((id, text) in listOf("a" to "otters by the river", "b" to "herons by the river")) {
-            val sent = store.content(id)
-            store.saveExchange(Exchange.decide(sent, Exchange.entry(sent, withText = true), BatchNoteReply(id, "e", "U", "SV", null, text = text, textHash = textHash(text))))
+    private class StubSearchApi(
+        private val replyFor: (RecordedCall) -> NoteSearchReply,
+    ) : FakeNotebookApi() {
+        val calls = mutableListOf<RecordedCall>()
+
+        override suspend fun searchNotes(
+            query: String,
+            matchCase: Boolean,
+            folderId: String?,
+            tag: String?,
+            after: Long?,
+            limit: Int,
+        ): NoteSearchReply {
+            val call = RecordedCall(query, matchCase, folderId, tag, after, limit)
+            calls += call
+            return replyFor(call)
         }
-        service = SearchService(OfflineSearch(db))
     }
 
-    @After
-    fun close() = db.close()
-
     @Test
-    fun findsByTheWordsWithTheirMatchesMarked() = runTest {
-        val results = service.search(SearchRequest("otters"))
-        assertEquals(listOf("a"), results.map { it.id })
-        val hit = results.single()
+    fun forwardsPlainQueriesFiltersAndMatchCaseToTheEnginePage() = runTest {
+        val api = StubSearchApi { call ->
+            NoteSearchReply(
+                results = listOf(
+                    NoteSearchReply.Hit(
+                        id = "a",
+                        title = "Otter notes",
+                        titleHighlighted = "\u0002Otter\u0003 notes",
+                        snippet = "\u0002otters\u0003 by the river",
+                        tags = listOf("trip"),
+                        updatedAt = 100L,
+                    ),
+                ),
+                notice = if (call.query.startsWith("bad:")) "Unknown operator" else null,
+            )
+        }
+        val service = SearchService(api)
+
+        val filters = SearchFilters(folderId = "f1", tag = "trip", updatedAfter = 150L)
+        val answer = service.answer(SearchRequest("otters", filters, limit = 12, matchCase = true))
+
+        assertEquals(
+            listOf(RecordedCall("otters", matchCase = true, folderId = "f1", tag = "trip", after = 150L, limit = 12)),
+            api.calls,
+        )
+        assertNull(answer.notice)
+        val hit = answer.results.single()
+        assertEquals("a", hit.id)
         assertEquals("Otter notes", hit.title)
+        assertEquals("\u0002Otter\u0003 notes", hit.titleMarked)
         assertTrue(hit.snippet, hit.snippet.contains("\u0002otters\u0003"))
+        assertEquals(listOf("trip"), hit.tags)
         assertEquals(100L, hit.updatedAt)
     }
 
     @Test
-    fun findsWhileTheLastWordIsStillBeingTyped() = runTest {
-        assertEquals(listOf("a"), service.search(SearchRequest("otte")).map { it.id })
+    fun forwardsNoticesAndSkipsBlankQueries() = runTest {
+        val api = StubSearchApi { NoteSearchReply(results = emptyList(), notice = "Invalid date") }
+        val service = SearchService(api)
+
+        assertEquals(SearchAnswer(emptyList()), service.answer(SearchRequest("   ")))
+        assertTrue(api.calls.isEmpty())
+
+        val bad = service.answer(SearchRequest("updated:not-a-date"))
+        assertEquals(emptyList<SearchResult>(), bad.results)
+        assertEquals("Invalid date", bad.notice)
+        assertEquals(1, api.calls.size)
+        assertEquals(SearchService.DEFAULT_LIMIT, api.calls.single().limit)
     }
 
     @Test
-    fun theFiltersNarrowTheAnswer() = runTest {
-        assertEquals(setOf("a", "b"), service.search(SearchRequest("river")).map { it.id }.toSet())
-        assertEquals(listOf("a"), service.search(SearchRequest("river", SearchFilters(tag = "trip"))).map { it.id })
-        assertEquals(listOf("b"), service.search(SearchRequest("river", SearchFilters(updatedAfter = 150))).map { it.id })
+    fun searchesAcrossMultipleNotebooksAndNamesEachNotebook() = runTest {
+        val personal = SearchService(
+            StubSearchApi {
+                NoteSearchReply(listOf(NoteSearchReply.Hit("a", "Raised beds", snippet = "\u0002garden\u0003")))
+            },
+        )
+        val work = SearchService(
+            StubSearchApi {
+                NoteSearchReply(listOf(NoteSearchReply.Hit("b", "Garden roadmap", snippet = "\u0002garden\u0003")))
+            },
+        )
+        val notebooks = listOf(
+            NotebookSearch("p", "Personal") { personal.answer(it) },
+            NotebookSearch("w", "Work") { work.answer(it) },
+        )
+
+        val both = searchNotebooks(notebooks, SearchRequest("garden"))
+        assertEquals(listOf("a" to "Personal", "b" to "Work"), both.results.map { it.id to it.notebook })
+
+        val workOnly = searchNotebooks(notebooks, SearchRequest("garden"), notebookId = "w")
+        assertEquals(listOf("b" to null), workOnly.results.map { it.id to it.notebook })
     }
 
     @Test
-    fun nothingCloseIsNoResults() = runTest {
-        assertEquals(emptyList<SearchResult>(), service.search(SearchRequest("badgers")))
-    }
-
-    @Test
-    fun answersAsSoonAsTypingPauses() {
-        // One search per burst of keys (A111), and no longer wait for a server that is never asked.
+    fun answersAsSoonAsTypingPausesAndUsesDefaultLimit() {
         assertEquals(60L, SearchService.TYPING_MS)
+        assertEquals(30, SearchService.DEFAULT_LIMIT)
     }
 }

@@ -18,14 +18,14 @@ import {
 } from '@penmoss/ui/theme';
 import { Select } from '@penmoss/ui/controls/Select';
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
-import { ConfirmBlock } from '../shell/ConfirmBlock';
-import { useWorkspace } from '../workspace/hooks';
+import { ConfirmBlock, Segmented, type SegmentedOption } from '../shell';
+import { useWorkspace } from '../workspace';
 import { AppPreview } from './AppPreview';
 import { PreviewZoom } from './PreviewZoom';
 import { TypeSpecimen } from './TypeSpecimen';
 import { useThemeController, useThemeState } from './hooks';
-import { Segmented, type SegmentedOption } from '../shell/Segmented';
 import { pluralise } from '@penmoss/core/words';
+import './look-settings.css';
 
 /** Edits are saved (and synced) once they pause this long; the page shows them at once. */
 const SAVE_DELAY_MS = 400;

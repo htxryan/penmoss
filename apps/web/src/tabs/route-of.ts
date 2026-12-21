@@ -1,5 +1,5 @@
 import { parseRoute } from '../router';
-import type { ShellRoute } from '../shell/ShellPage';
+import type { ShellRoute } from '../shell';
 
 /**
  * A path as the shell's route, its query and its fragment: a link to a note's `#heading` (a relay

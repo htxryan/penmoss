@@ -9,7 +9,7 @@ import { Notes } from '../../src/notes/service';
 import { RestoreNeedsFolder } from '../../src/notes/trash';
 import type { LocalSyncBackend, LocalSyncState, NoteRegistry } from '../../src/notes/service-types';
 import type { UnloadWrite } from '@penmoss/model/record';
-import { appendParagraph } from '../../../../packages/model/test/support/editing';
+import { appendParagraph } from '@penmoss/model/testing';
 import { TEST_NOTEBOOK } from './support/local-sources';
 import { memoryNotes } from './support/memory-notes';
 
@@ -885,5 +885,38 @@ describe('Notes: offline-first replica (T8)', () => {
     });
     git.set({ phase: 'offline', detail: null, pending: new Set() });
     expect(notes.syncState().phase).toBe('offline');
+  });
+
+  it('migrateFolderKeys uses planKeyMigration: includes trashed keys in floor, skips bases, and raises ancestor counter (A1979)', async () => {
+    const { notes } = setup();
+    await notes.start();
+    const noteId = notes.create(new Date(), { title: 'PEN-10: Legacy note' });
+    const baseId = notes.create(new Date(), {
+      title: 'PEN-11: Board',
+      base: { properties: {}, formulas: {}, summaries: {}, views: [] },
+    });
+    const trashedId = notes.create(new Date(), { title: 'Old trashed', key: 'PEN-40' });
+    await Promise.all([notes.settled(noteId), notes.settled(baseId), notes.settled(trashedId)]);
+    await notes.deleteNote(trashedId);
+
+    const folders = new Map([
+      ['parent', { id: 'parent', parentId: null, keyPrefix: 'PEN', keyFloor: 5, keyInherit: true }],
+      ['child', { id: 'child', parentId: 'parent' }],
+    ]);
+
+    const preview = await notes.migrateFolderKeys('child', folders, [noteId, baseId], null, false);
+    expect(preview.prefix).toBe('PEN');
+    expect(preview.items.map((item) => item.id)).toEqual([noteId]);
+    expect(preview.floor).toBe(40);
+    expect(preview.nextNumber).toBe(41);
+    expect(preview.counterAction).toEqual({ kind: 'raiseFloor', folderId: 'parent', floor: 40 });
+
+    const applied = await notes.migrateFolderKeys('child', folders, [noteId, baseId], null, true);
+    expect(applied.items).toEqual([
+      { id: noteId, key: 'PEN-10', oldTitle: 'PEN-10: Legacy note', newTitle: 'Legacy note' },
+    ]);
+    const migratedEntry = notes.list().find((entry) => entry.id === noteId);
+    expect(migratedEntry?.key).toBe('PEN-10');
+    expect(migratedEntry?.title).toBe('Legacy note');
   });
 });

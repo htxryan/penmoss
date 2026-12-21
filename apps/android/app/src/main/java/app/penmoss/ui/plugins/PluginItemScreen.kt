@@ -10,8 +10,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
-import app.penmoss.ui.common.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +28,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -34,12 +37,22 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.NotebookGraph
-import app.penmoss.analytics.typedLength
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
+import app.penmoss.analytics.typedLength
+import app.penmoss.editor.EditorWebView
+import app.penmoss.editor.NoteEditorController
+import app.penmoss.engine.bridge.PluginPanel
+import app.penmoss.engine.bridge.PluginProtocol
+import app.penmoss.engine.bridge.ToPlugin
+import app.penmoss.engine.notes.DeepLinks
+import app.penmoss.engine.settings.PluginFeatures
+import app.penmoss.git.setAsHomepage
 import app.penmoss.ui.bases.HistorySheet
+import app.penmoss.ui.bases.Segments
 import app.penmoss.ui.bases.SheetBody
 import app.penmoss.ui.common.BackButton
+import app.penmoss.ui.common.Button
 import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.KindIcons
@@ -56,12 +69,6 @@ import app.penmoss.ui.folders.FolderPickerFor
 import app.penmoss.ui.folders.moveNoteAndSay
 import app.penmoss.ui.note.NoteCommentsSheet
 import app.penmoss.ui.note.toggleQuickAccess
-import app.penmoss.editor.NoteEditorController
-import app.penmoss.engine.bridge.PluginProtocol
-import app.penmoss.engine.bridge.ToPlugin
-import app.penmoss.ui.bases.Segments
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalConfiguration
 import kotlinx.coroutines.launch
 
 private enum class ItemSheet { Actions, Rename, Move, History }
@@ -174,7 +181,7 @@ fun PluginItemRoute(
             verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            androidx.compose.material3.Icon(
+            Icon(
                 KindIcons.of(look.icon),
                 contentDescription = null,
                 Modifier.size(28.dp),
@@ -242,8 +249,7 @@ fun PluginItemRoute(
         )
         ItemSheet.Rename -> ItemRenameDialog("Rename ${look.name}", title, onDismiss = { sheet = null }) { name ->
             scope.launch {
-                runCatching { graph.api.renameItem(id, name) }
-                    .onSuccess { graph.sync.requestSync() }
+                page.rename(name)
                     .onFailure { say(Said("Couldn’t rename it: ${it.message?.trimEnd('.') ?: "the notebook didn’t answer"}.", SnackbarTone.Error)) }
             }
         }
@@ -308,7 +314,7 @@ private fun ActionsSheet(
     /** Comments; none offered until its plugin shows it. */
     onComments: (() -> Unit)?,
     /** Its plugin's panels for its kind, each shown under the viewer or hidden again. */
-    panels: List<app.penmoss.engine.bridge.PluginPanel>,
+    panels: List<PluginPanel>,
     panel: String?,
     onPanel: (String?) -> Unit,
     onPermissions: (() -> Unit)?,
@@ -317,7 +323,7 @@ private fun ActionsSheet(
 ) {
     val settings by graph.device.settings.collectAsStateWithLifecycle()
     val notebookSettings by graph.settings.collectAsStateWithLifecycle()
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val relayUrl = notebookSettings.settings.relayUrl
     val pinned = id in settings.settings.quickAccess
     val tracked = rememberTrackedDialog("pluginItemActions")
@@ -366,10 +372,10 @@ private fun ActionsSheet(
                 },
             )
             // While the Homepage plugin is on in the Primary Notebook (PEN-389).
-            if (app.penmoss.ui.plugins.rememberFeatureOn(graph, app.penmoss.engine.settings.PluginFeatures.HOMEPAGE)) {
+            if (rememberFeatureOn(graph, PluginFeatures.HOMEPAGE)) {
                 SheetAction("Set as Homepage", "pluginItemSetHomepage", "note.menu.set-homepage", {
                     then(null)
-                    say(Said(app.penmoss.git.setAsHomepage(context, graph.localId, id), SnackbarTone.Done))
+                    say(Said(setAsHomepage(context, graph.localId, id), SnackbarTone.Done))
                 })
             }
             SheetAction("Copy Agent Reference", "pluginItemCopyReference", "note.menu.copy-agent-reference", {
@@ -379,9 +385,9 @@ private fun ActionsSheet(
             if (relayUrl != null) {
                 SheetAction("Open in Browser", "pluginItemOpenInBrowser", "note.menu.open-in-browser", {
                     then(null)
-                    app.penmoss.editor.EditorWebView.openExternally(
+                    EditorWebView.openExternally(
                         context,
-                        android.net.Uri.parse(app.penmoss.engine.notes.DeepLinks.relayNoteUrl(relayUrl, id)),
+                        android.net.Uri.parse(DeepLinks.relayNoteUrl(relayUrl, id)),
                         forceBrowser = true,
                     )
                 })

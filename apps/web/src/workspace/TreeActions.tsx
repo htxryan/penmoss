@@ -1,16 +1,14 @@
-import { CommandButton } from '../shell/CommandButton';
-import { NewItemMenuItems } from '../plugins/NewItemMenuItems';
-import { newItemRequest } from '../plugins/new-item-request';
+import { CommandButton, ContextMenu, MenuItem } from '../shell';
+import { openOverlay } from '../commands';
+import { NewItemMenuItems } from '../plugins';
 import { SORT_MODES } from '@penmoss/core/workspace';
 import { Icon } from '@penmoss/ui/icons';
 import { useRef, useState } from 'react';
-import { useCommands } from '../commands/hooks';
-import { useNotes } from '../notes/hooks';
-import { useStartNewBase } from '../bases/start-new-base';
-import { useSource } from '../sources/hooks';
+import { useCommands } from '../commands';
+import { useNotes } from '../notes';
+import { useStartNewBase } from '../bases';
+import { useSource } from '../sources';
 import { navigate, notePath } from '../router';
-import { ContextMenu } from '../shell/ContextMenu';
-import { MenuItem } from '../shell/Menu';
 import { useWorkspace } from './hooks';
 import { SORT_LABELS, sortModeOf } from './model';
 import { NewMenuItems } from './NewMenuItems';
@@ -192,7 +190,10 @@ export function TreeActions({
             onNewItem={(pluginId, kind) =>
               chooseNew(() => {
                 onCurrentFolderChange(null);
-                newItemRequest.set({ source, folderId: null, pluginId, kind });
+                openOverlay({
+                  kind: 'newItem',
+                  ask: { source, folderId: null, pluginId, kind },
+                });
               })
             }
             onNewFolder={() => chooseNew(startNewFolder)}
@@ -236,7 +237,10 @@ export function TreeActions({
             onNew={(pluginId, kind) =>
               choose(() => {
                 onCurrentFolderChange(null);
-                newItemRequest.set({ source, folderId: null, pluginId, kind });
+                openOverlay({
+                  kind: 'newItem',
+                  ask: { source, folderId: null, pluginId, kind },
+                });
               })
             }
           />

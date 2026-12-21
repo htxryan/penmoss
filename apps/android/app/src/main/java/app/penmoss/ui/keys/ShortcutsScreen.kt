@@ -1,9 +1,5 @@
 package app.penmoss.ui.keys
 
-import androidx.compose.foundation.lazy.rememberLazyListState
-import app.penmoss.analytics.TrackScroll
-import app.penmoss.ui.common.roles
-import app.penmoss.ui.settings.settingRow
 import android.content.res.Configuration
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.focusable
@@ -16,22 +12,20 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import app.penmoss.ui.common.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import app.penmoss.ui.common.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import app.penmoss.ui.common.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -39,9 +33,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -58,17 +52,25 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.penmoss.analytics.TrackScroll
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
+import app.penmoss.engine.attempt
 import app.penmoss.engine.keys.Bindings
 import app.penmoss.engine.keys.Combos
 import app.penmoss.engine.keys.ShortcutCommand
+import app.penmoss.ui.common.BackButton
+import app.penmoss.ui.common.DialogButton
+import app.penmoss.ui.common.IconButton
+import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.PenmossDialog
+import app.penmoss.ui.common.SQUARE
+import app.penmoss.ui.common.TextButton
+import app.penmoss.ui.common.roles
+import app.penmoss.ui.settings.settingRow
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
-import app.penmoss.ui.common.BackButton
-import app.penmoss.ui.common.DialogButton
-import app.penmoss.ui.common.PenmossDialog
 
 /** What recording a combination for a command came to (the web's `ShortcutsSettings` rules). */
 sealed interface Recorded {
@@ -357,7 +359,7 @@ private fun ShortcutViews(view: String, changed: Int, onView: (String) -> Unit) 
             SegmentedButton(
                 selected = view == value,
                 onClick = trackedClick("settings.shortcuts.show") { onView(value) },
-                shape = SegmentedButtonDefaults.itemShape(index, options.size, app.penmoss.ui.common.SQUARE),
+                shape = SegmentedButtonDefaults.itemShape(index, options.size, SQUARE),
                 modifier = Modifier.testTag("shortcutView-$value"),
             ) { Text(label, maxLines = 1) }
         }
@@ -518,7 +520,7 @@ private fun RecordDialog(title: String, chars: KeyChars, onCombo: (combo: String
     // recorder would stay unfocused and miss the keys.
     val window = LocalWindowInfo.current
     LaunchedEffect(window) {
-        runCatching { focus.requestFocus() }
+        attempt { focus.requestFocus() }
         snapshotFlow { window.isWindowFocused }.first { it }
         focus.requestFocus()
     }

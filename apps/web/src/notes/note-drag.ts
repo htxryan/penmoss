@@ -2,6 +2,8 @@
  * The drag types a note (or selection of notes) carries out of Notebooks and Recent Notes
  * (T53 item 10): dropped on Quick Access, it pins the note(s) there in tree order.
  */
+import { bestEffort } from '@penmoss/core/best-effort';
+
 export const NOTE_DRAG_TYPE = 'application/x-penmoss-note';
 
 /** JSON array of note ids when dragging several selected notes together. */
@@ -11,15 +13,13 @@ export const NOTES_DRAG_TYPE = 'application/x-penmoss-notes';
 export function draggedNoteIds(dataTransfer: DataTransfer): string[] {
   const many = dataTransfer.getData(NOTES_DRAG_TYPE);
   if (many) {
-    try {
+    const ids = bestEffort(() => {
       const parsed: unknown = JSON.parse(many);
-      if (Array.isArray(parsed)) {
-        const ids = parsed.filter((id): id is string => typeof id === 'string' && id.length > 0);
-        if (ids.length > 0) return ids;
-      }
-    } catch {
-      // Fall through to the single-note payload.
-    }
+      return Array.isArray(parsed)
+        ? parsed.filter((id): id is string => typeof id === 'string' && id.length > 0)
+        : [];
+    });
+    if (ids && ids.length > 0) return ids;
   }
   const single = dataTransfer.getData(NOTE_DRAG_TYPE);
   return single ? [single] : [];

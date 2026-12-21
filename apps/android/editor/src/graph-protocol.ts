@@ -11,27 +11,12 @@
  * `apps/android/contract/graph-v1.json` holds an example of every message;
  * this file's tests and the Kotlin `GraphProtocol` tests both check it.
  */
-import { graphTuningOf, type GraphTuning } from '@penmoss/core/graph-tuning';
-import { GRAPH_COLOURS, MAX_COLOUR_GROUPS } from '@penmoss/ui/graph/model';
-import { isRecord, isString } from './guards';
-import { NOTE_ID } from './protocol';
+import type { GraphTuning } from '@penmoss/core/graph-tuning';
+import { createProtocolParser } from './bridge-schema/codec';
+import { GRAPH_DEPTHS, TO_GRAPH_PROTOCOL } from './bridge-schema/graph';
+import { GRAPH_VERSION } from './bridge-schema/patterns';
 
-export const GRAPH_VERSION = 1;
-
-/** The depths a local graph offers on the phone (LK8): 1 to 3 links. */
-export const GRAPH_DEPTHS = [1, 2, 3] as const;
-
-/** More than any vault Penmoss is built for (D20 tests 2,000 notes); a bigger list is refused. */
-const MAX_GRAPH_NOTES = 20_000;
-
-/** The links one note may bring (the editor page reports at most 1,000, A473). */
-const MAX_NOTE_LINKS = 1000;
-
-/** Longer than any title or folder name the server keeps (300). */
-const MAX_GRAPH_TEXT = 1000;
-
-/** The most unresolved links or attachments one note brings. */
-const MAX_NOTE_EXTRAS = 1000;
+export { GRAPH_DEPTHS, GRAPH_VERSION };
 
 /** A note as the graph draws it: its title, its top-level folder (its colour) and its links. */
 export interface GraphNote {
@@ -102,140 +87,9 @@ export type FromGraph =
   /** The chip was tapped: open this note. */
   | { readonly v: 1; readonly type: 'open'; readonly noteId: string };
 
-const isNoteId = (value: unknown): value is string => isString(value) && NOTE_ID.test(value);
-const isText = (value: unknown): value is string =>
-  isString(value) && value.length <= MAX_GRAPH_TEXT;
-
-function notesOf(value: unknown): GraphNote[] | null {
-  if (!Array.isArray(value) || value.length > MAX_GRAPH_NOTES) return null;
-  const out: GraphNote[] = [];
-  for (const entry of value as unknown[]) {
-    if (!isRecord(entry)) return null;
-    const { id, title, group, links, unresolved, attachments } = entry;
-    if (!isNoteId(id) || !isText(title)) return null;
-    if (group !== null && !isNoteId(group)) return null;
-    if (!Array.isArray(links) || links.length > MAX_NOTE_LINKS || !links.every(isNoteId)) {
-      return null;
-    }
-    const names = unresolved === undefined ? [] : textsOf(unresolved);
-    const files = attachments === undefined ? [] : attachmentsOf(attachments);
-    if (!names || !files) return null;
-    out.push({
-      id,
-      title,
-      group,
-      links,
-      ...(names.length > 0 ? { unresolved: names } : {}),
-      ...(files.length > 0 ? { attachments: files } : {}),
-    });
-  }
-  return out;
-}
-
-function textsOf(value: unknown): string[] | null {
-  if (!Array.isArray(value) || value.length > MAX_NOTE_EXTRAS) return null;
-  return (value as unknown[]).every(isText) ? (value as string[]) : null;
-}
-
-function attachmentsOf(value: unknown): { path: string; name: string }[] | null {
-  if (!Array.isArray(value) || value.length > MAX_NOTE_EXTRAS) return null;
-  const out: { path: string; name: string }[] = [];
-  for (const entry of value as unknown[]) {
-    if (!isRecord(entry)) return null;
-    const { path, name } = entry;
-    if (!isText(path) || !path.startsWith('attachments/') || !isText(name)) return null;
-    out.push({ path, name });
-  }
-  return out;
-}
-
-function idsOf(value: unknown): string[] | null {
-  if (!Array.isArray(value) || value.length > MAX_GRAPH_NOTES) return null;
-  return (value as unknown[]).every(isNoteId) ? (value as string[]) : null;
-}
-
-function viewOf(value: unknown): GraphViewMessage | null {
-  if (!isRecord(value)) return null;
-  const { ids, unresolved, attachments, colourGroups, tuning } = value;
-  if (tuning !== undefined && !isRecord(tuning)) return null;
-  const found = ids === null ? null : idsOf(ids);
-  if (ids !== null && !found) return null;
-  if (typeof unresolved !== 'boolean' || typeof attachments !== 'boolean') return null;
-  if (!Array.isArray(colourGroups) || colourGroups.length > MAX_COLOUR_GROUPS) return null;
-  const groups: GraphColourEntry[] = [];
-  for (const entry of colourGroups as unknown[]) {
-    if (!isRecord(entry)) return null;
-    const { colour } = entry;
-    const members = idsOf(entry['ids']);
-    if (!Number.isInteger(colour) || (colour as number) < 0 || (colour as number) >= GRAPH_COLOURS)
-      return null;
-    if (!members) return null;
-    groups.push({ colour: colour as number, ids: members });
-  }
-  return {
-    ids: found,
-    unresolved,
-    attachments,
-    colourGroups: groups,
-    ...(tuning === undefined ? {} : { tuning: graphTuningOf(tuning) }),
-  };
-}
-
-function groupsOf(value: unknown): GraphGroupEntry[] | null {
-  if (!Array.isArray(value) || value.length > MAX_GRAPH_NOTES) return null;
-  const out: GraphGroupEntry[] = [];
-  for (const entry of value as unknown[]) {
-    if (!isRecord(entry)) return null;
-    const { id, name } = entry;
-    if ((id !== null && !isNoteId(id)) || !isText(name)) return null;
-    out.push({ id, name });
-  }
-  return out;
-}
-
-function scopeOf(value: unknown): GraphScopeMessage | null {
-  if (!isRecord(value)) return null;
-  if (value['kind'] === 'global') return { kind: 'global' };
-  const { kind, noteId, depth } = value;
-  if (kind !== 'local' || !isNoteId(noteId)) return null;
-  if (!(GRAPH_DEPTHS as readonly unknown[]).includes(depth)) return null;
-  return { kind: 'local', noteId, depth: depth as number };
-}
-
 /** Reads a message from the app; null for anything malformed or of another version. */
-export function parseToGraph(raw: string): ToGraph | null {
-  let value: unknown;
-  try {
-    value = JSON.parse(raw);
-  } catch {
-    return null;
-  }
-  if (!isRecord(value) || value['v'] !== GRAPH_VERSION) return null;
-  switch (value['type']) {
-    case 'graph': {
-      const notes = notesOf(value['notes']);
-      const groups = groupsOf(value['groups']);
-      return notes && groups ? { v: 1, type: 'graph', notes, groups } : null;
-    }
-    case 'scope': {
-      const scope = scopeOf(value['scope']);
-      return scope ? { v: 1, type: 'scope', scope } : null;
-    }
-    case 'focus':
-      return isNoteId(value['noteId']) ? { v: 1, type: 'focus', noteId: value['noteId'] } : null;
-    case 'view': {
-      const view = viewOf(value['view']);
-      return view ? { v: 1, type: 'view', view } : null;
-    }
-    case 'theme': {
-      const { theme, variant } = value;
-      if (!isRecord(theme) || (variant !== 'light' && variant !== 'dark')) return null;
-      return { v: 1, type: 'theme', theme, variant };
-    }
-    default:
-      return null;
-  }
-}
+export const parseToGraph: (raw: string) => ToGraph | null =
+  createProtocolParser<ToGraph>(TO_GRAPH_PROTOCOL);
 
 export function encodeFromGraph(message: FromGraph): string {
   return JSON.stringify(message);

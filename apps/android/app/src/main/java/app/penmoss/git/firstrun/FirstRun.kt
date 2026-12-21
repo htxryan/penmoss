@@ -30,10 +30,18 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.R
+import app.penmoss.ai.AiKeys
+import app.penmoss.analytics.ConsentAnswer
+import app.penmoss.engine.attempt
 import app.penmoss.engine.git.AddResult
 import app.penmoss.engine.git.GitEngineStatus
 import app.penmoss.engine.git.GitRefusal
+import app.penmoss.github.GitHubAccount
+import app.penmoss.github.GitHubAccountsRoute
 import app.penmoss.github.GitHubDeviceSignIn
+import app.penmoss.github.GitHubTokenModel
+import app.penmoss.github.GitHubTokenRoute
+import app.penmoss.log.PenmossLog
 import app.penmoss.ui.common.copyText
 import app.penmoss.ui.common.openUrl
 import app.penmoss.ui.common.roles
@@ -41,6 +49,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * What the flow needs from the phone: GitHub's API, the GitHub sign-in (Settings → GitHub, A1012),
@@ -55,7 +64,7 @@ class FirstRunDeps(
     /** Keeps a token typed here as the phone's GitHub sign-in. */
     val saveToken: (token: String, login: String?) -> Unit,
     /** Every GitHub account on the phone, the primary first (A1616). */
-    val accounts: () -> List<app.penmoss.github.GitHubAccount> = { if (token() != null) listOf(app.penmoss.github.GitHubAccount(login(), primary = true)) else emptyList() },
+    val accounts: () -> List<GitHubAccount> = { if (token() != null) listOf(GitHubAccount(login(), primary = true)) else emptyList() },
     /** One account's token, by its login. */
     val tokenFor: (login: String?) -> String? = { token() },
     /** Sign In with GitHub (the device code); null where this build can't. */
@@ -76,7 +85,7 @@ class FirstRunDeps(
      */
     val accountsPage: (@Composable (onBack: () -> Unit) -> Unit)? = null,
     /** Settings → GitHub's token page's Save (one page, not two; Ryan, 18 Nov 2026); null: kept once it lists repositories. */
-    val addToken: (suspend (String) -> app.penmoss.github.GitHubTokenModel.Saved)? = null,
+    val addToken: (suspend (String) -> GitHubTokenModel.Saved)? = null,
     /** Send Feedback's repository, named on the token page. */
     val feedbackRepo: String? = null,
     /**
@@ -85,7 +94,7 @@ class FirstRunDeps(
      */
     val consentPending: () -> Boolean = { false },
     /** Keeps the answer: Share Usage Data or Don't Share. */
-    val answerConsent: suspend (app.penmoss.analytics.ConsentAnswer) -> Unit = {},
+    val answerConsent: suspend (ConsentAnswer) -> Unit = {},
     /** AI Descriptions' first-run question (PEN-161); none asked when null (tests). */
     val ai: FirstRunAi? = null,
 ) {
@@ -99,7 +108,7 @@ class FirstRunDeps(
                 saveToken = graph.githubToken::save,
                 accounts = graph.githubToken::accounts,
                 tokenFor = graph.githubToken::tokenFor,
-                addToken = app.penmoss.github.GitHubTokenModel(graph.githubToken, graph.githubFeedback::checkToken, graph.githubFeedback.repo)::save,
+                addToken = GitHubTokenModel(graph.githubToken, graph.githubFeedback::checkToken, graph.githubFeedback.repo)::save,
                 feedbackRepo = graph.githubFeedback.repo,
                 consentPending = { graph.analytics?.state?.value?.answered == false },
                 answerConsent = { answer -> graph.analytics?.answer(answer, app.penmoss.BuildConfig.VERSION_NAME) },
@@ -108,8 +117,8 @@ class FirstRunDeps(
                     asked = graph.aiDescriptions::markAsked,
                     saveKey = graph.aiDescriptions::saveKey,
                     turnOn = {
-                        graph.changeSetting(app.penmoss.ai.AiKeys.PROVIDER, kotlinx.serialization.json.JsonPrimitive(app.penmoss.ai.AiKeys.ANTHROPIC))
-                        graph.changeSetting(app.penmoss.ai.AiKeys.GLOBAL, kotlinx.serialization.json.JsonPrimitive(true))
+                        graph.changeSetting(AiKeys.PROVIDER, JsonPrimitive(AiKeys.ANTHROPIC))
+                        graph.changeSetting(AiKeys.GLOBAL, JsonPrimitive(true))
                     },
                 ),
                 signIn = graph.githubSignIn.takeIf { it.available },
@@ -124,9 +133,9 @@ class FirstRunDeps(
                     var typing by remember { mutableStateOf(false) }
                     if (typing) {
                         BackHandler { typing = false }
-                        app.penmoss.github.GitHubTokenRoute(graph, onBack = { typing = false })
+                        GitHubTokenRoute(graph, onBack = { typing = false })
                     } else {
-                        app.penmoss.github.GitHubAccountsRoute(graph, onToken = { typing = true }, onBack = onBack)
+                        GitHubAccountsRoute(graph, onToken = { typing = true }, onBack = onBack)
                     }
                 },
             )
@@ -183,9 +192,9 @@ fun NotebookSteps(
     BackHandler(enabled = stack.size > 1 && screen !is Screen.SetUp && screen !is Screen.Consent && screen !is Screen.AiQuestion) { back() }
 
     /** The account the repositories are listed for, among the phone's (A1616). */
-    fun listed(): app.penmoss.github.GitHubAccount? = deps.accounts().firstOrNull { it.login == hub?.login }
+    fun listed(): GitHubAccount? = deps.accounts().firstOrNull { it.login == hub?.login }
     /** GitHub's step again, for [then]: as [account], or Add Another Account. */
-    fun githubAgain(then: AfterGitHub, account: app.penmoss.github.GitHubAccount? = null, add: Boolean = false) {
+    fun githubAgain(then: AfterGitHub, account: GitHubAccount? = null, add: Boolean = false) {
         reads.clear()
         hub = null
         replace(Screen.GitHub(then, account = account, add = add))
@@ -427,7 +436,7 @@ fun NotebookSteps(
                     onAnswer = { answer ->
                         answering = true
                         scope.launch {
-                            runCatching { deps.answerConsent(answer) }
+                            attempt { deps.answerConsent(answer) }
                             onHold(false)
                             onDone(screen.localId, guide)
                         }
@@ -485,11 +494,11 @@ private fun SettingUp(
                     // A notebook made here starts with the sample notes, its guide opened at the end
                     // (PEN-211). Without them the notebook is still made: they are a start, not a step.
                     if (sampleNotes && result.created) {
-                        runCatching { deps.sampleNotes(localId) }
+                        attempt { deps.sampleNotes(localId) }
                             .onSuccess { id -> if (id != null) onGuide(id) }
                             .onFailure { error ->
                                 if (error is CancellationException) throw error
-                                app.penmoss.log.PenmossLog.warn("FirstRun", "Could not write the sample notes: ${error.message}")
+                                PenmossLog.warn("FirstRun", "Could not write the sample notes: ${error.message}")
                             }
                     }
                     phase = Phase.Syncing(localId)
@@ -544,7 +553,7 @@ private fun SettingUp(
                 Plain("Open Anyway", "first-run-open-anyway", "folder-open", event = "firstrun.setup.open-anyway") { onDone(now.localId) }
                 Primary("Retry", "first-run-retry", "refresh-cw", event = "firstrun.setup.retry") {
                     phase = Phase.Syncing(now.localId)
-                    scope.launch { runCatching { deps.syncNow(now.localId) } }
+                    scope.launch { attempt { deps.syncNow(now.localId) } }
                 }
             }
             is Phase.Syncing -> Plain("Open Now", "first-run-open-now", "folder-open", event = "firstrun.setup.open-now") { onDone(now.localId) }

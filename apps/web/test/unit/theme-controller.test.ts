@@ -19,7 +19,7 @@ import {
   type ThemeApplied,
   type ThemeEnvironment,
 } from '../../src/theme/controller';
-import type { KeyValueStore } from '../../src/shell/key-value';
+import type { KeyValueStore } from '../../src/key-value';
 import { memoryStorage } from './support/memory-storage';
 
 /** A stand-in for <html>, localStorage and the system's colour scheme. */

@@ -1,4 +1,4 @@
-import { CommandButton } from '../shell/CommandButton';
+import { CommandButton } from '../shell';
 import { isApplePlatform, withKeys } from '@penmoss/editor/keys';
 import { BrandMark, Icon } from '@penmoss/ui/icons';
 import {
@@ -11,16 +11,16 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { useKeys } from '../commands/hooks';
-import { NOTE_DRAG_TYPE } from '../notes/note-drag';
+import { useKeys } from '../commands';
+import { NOTE_DRAG_TYPE } from '../notes';
 import { notePath } from '../router';
-import { ItemIcon } from '../plugins/ItemIcons';
-import { NotebookBadge } from '../sources/NotebookBadge';
+import { ItemIcon } from '../icons';
+import { NotebookBadge } from '../sources';
 import { AllTabs } from './AllTabs';
 import { badgeLook, TAB_DRAG_TYPE } from './look';
 import { tabTip, useTabFaces, type TabFace } from './describe';
 import { TabMenu } from './TabMenu';
-import { useTabs, useTabsState } from './hooks';
+import { usePaneGroup, useTabs, useTabsState } from './hooks';
 import { noteIdOfPath } from './state';
 
 /** A tab's leading mark: its note's notebook badge, or its page's icon. */
@@ -144,6 +144,7 @@ export function TabStrip({
   readonly panelId?: string;
 }) {
   const tabs = useTabs();
+  const group = usePaneGroup();
   const state = useTabsState();
   const faces = useTabFaces(state, badgeLook);
   const closeKeys = useKeys('tab.close');
@@ -266,17 +267,17 @@ export function TabStrip({
     dragging.current = null;
     if (tab && state.tabs.some((item) => item.id === tab)) {
       const from = state.tabs.findIndex((item) => item.id === tab);
-      tabs.move(tab, at > from ? at - 1 : at);
+      tabs.move(tab, at > from ? at - 1 : at, group);
       return;
     }
     // Another pane's tab (PEN-368): it moves here, where it drops.
     if (tab) {
-      tabs.adopt(tab, at);
+      tabs.moveToPane(tab, group ?? tabs.getLayout().focused, at);
       return;
     }
     // A note from the sidebar (Notebooks, Recent Notes, Quick Access): a tab where it drops.
     const note = event.dataTransfer.getData(NOTE_DRAG_TYPE);
-    if (note) tabs.openAt(notePath(note), at);
+    if (note) tabs.openAt(notePath(note), at, group);
   };
 
   const renderTab = (face: TabFace) => {

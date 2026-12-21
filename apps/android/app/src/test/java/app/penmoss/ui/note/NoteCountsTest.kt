@@ -8,7 +8,7 @@ import app.penmoss.data.AttachmentEntity
 import app.penmoss.data.CaptureEntity
 import app.penmoss.data.FolderEntity
 import app.penmoss.data.NoteEntity
-import app.penmoss.data.PenmossDatabase
+import app.penmoss.data.DeviceDatabase
 import app.penmoss.data.UpdateEntity
 import app.penmoss.security.SecretBox
 import app.penmoss.stopMainScope
@@ -39,7 +39,7 @@ class NoteCountsTest {
 
             override fun open(sealed: ByteArray) = sealed
         }
-        graph = app.penmoss.TestGraphs.notebook(context, app.penmoss.DeviceGraph(context, database = PenmossDatabase.inMemory(context), box = box))
+        graph = app.penmoss.TestGraphs.notebook(context, app.penmoss.DeviceGraph(context, database = DeviceDatabase.inMemory(context), box = box))
     }
 
     @After

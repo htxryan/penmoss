@@ -7,18 +7,13 @@
  * (T9), and `remove` takes one out.
  */
 import { UsageError } from '../args';
-import type { Command, Context } from '../command';
+import { group, type Command, type Context } from '../command';
 import { CliError, EXIT } from '../errors';
 import { networkWords, permissionWords, turnOff, turnOn } from '@penmoss/plugins/state';
 import type { RegisteredPlugin } from '@penmoss/plugins/registry';
 import { installClash, originVersion } from '@penmoss/plugins/origin';
 import { GitHubBrowse, type BrowseError } from '@penmoss/git-notebook/github-browse';
 import { githubApi } from '../github-api';
-
-const SUBCOMMANDS = ['ls', 'on', 'off', 'install', 'rm'] as const;
-/** The verbs every group uses (B9): the older names still work. */
-const ALIASES: Readonly<Record<string, Subcommand>> = { list: 'ls', remove: 'rm' };
-type Subcommand = (typeof SUBCOMMANDS)[number];
 
 function plugins(context: Context) {
   const found = context.session?.plugins;
@@ -184,11 +179,9 @@ async function remove(context: Context, id: string): Promise<void> {
   );
 }
 
-export const plugin: Command = {
+export const plugin: Command = group({
   name: 'plugin',
-  onNotebook: 'read',
-  // Install and remove change the notebook, so they sync after; list, on and off don't.
-  changes: ([action]) => action === 'install' || action === 'rm' || action === 'remove',
+  onNotebook: true,
   summary: 'List the notebook’s plugins, turn them on or off here, install or remove them',
   usage: [
     'plugin ls',
@@ -208,30 +201,45 @@ export const plugin: Command = {
     'penmoss plugin on com.example.kanban',
     'penmoss plugin install github.com/example/kanban',
   ],
-  async run(context) {
-    const [given, id, extra] = context.positionals;
-    const action = given === undefined ? undefined : (ALIASES[given] ?? given);
-    if (action === undefined) throw new UsageError(`missing what to do: ${SUBCOMMANDS.join(', ')}`);
-    if (!(SUBCOMMANDS as readonly string[]).includes(action)) {
-      throw new UsageError(`unknown plugin command “${action}” (${SUBCOMMANDS.join(', ')})`);
-    }
-    if (extra !== undefined || (action === 'ls' && id !== undefined)) {
-      throw new UsageError(`unexpected argument “${extra ?? id}”`);
-    }
-    switch (action as Subcommand) {
-      case 'ls':
+  subcommands: [
+    {
+      name: 'ls',
+      aliases: ['list'],
+      async run(context) {
+        context.args([]);
         return list(context);
-      case 'on':
-      case 'off':
-        if (id === undefined) throw new UsageError('missing the plugin’s id');
-        return change(context, id, action === 'on');
-      case 'install':
-        if (id === undefined)
-          throw new UsageError('missing the repository (owner/name or its address)');
-        return install(context, id);
-      case 'rm':
-        if (id === undefined) throw new UsageError('missing the plugin’s id');
-        return remove(context, id);
-    }
-  },
-};
+      },
+    },
+    {
+      name: 'on',
+      async run(context) {
+        const [id] = context.args(['the plugin’s id']);
+        return change(context, id!, true);
+      },
+    },
+    {
+      name: 'off',
+      async run(context) {
+        const [id] = context.args(['the plugin’s id']);
+        return change(context, id!, false);
+      },
+    },
+    {
+      name: 'install',
+      changes: true,
+      async run(context) {
+        const [repo] = context.args(['the repository (owner/name or its address)']);
+        return install(context, repo!);
+      },
+    },
+    {
+      name: 'rm',
+      aliases: ['remove'],
+      changes: true,
+      async run(context) {
+        const [id] = context.args(['the plugin’s id']);
+        return remove(context, id!);
+      },
+    },
+  ],
+});

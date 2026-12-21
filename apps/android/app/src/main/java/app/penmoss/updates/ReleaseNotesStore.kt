@@ -1,6 +1,7 @@
 package app.penmoss.updates
 
 import android.content.Context
+import app.penmoss.engine.attempt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -58,7 +59,7 @@ class ReleaseNotesStore(
     private suspend fun loadLocked(): NotesFile? {
         if (!loaded) {
             loaded = true
-            state.value = withContext(Dispatchers.IO) { runCatching { parseNotes(file.readText()) }.getOrNull() }
+            state.value = withContext(Dispatchers.IO) { attempt { parseNotes(file.readText()) }.getOrNull() }
         }
         return state.value
     }
@@ -71,7 +72,7 @@ class ReleaseNotesStore(
         val last = prefs.long(key)
         if (last != null && now() - last < NOTES_EVERY_MS) return@withLock
         prefs.put(key, now())
-        val text = runCatching { fetch(url) }.getOrNull() ?: return@withLock
+        val text = attempt { fetch(url) }.getOrNull() ?: return@withLock
         if (text.length > MAX_BYTES) return@withLock
         val parsed = parseNotes(text) ?: return@withLock
         if (parsed == state.value) return@withLock

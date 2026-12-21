@@ -7,7 +7,7 @@
  * base's document and the notes' own.
  */
 import { expect, type Locator, type Page, seeded, test } from './fixtures';
-import { collectErrors } from './support/app';
+import { collectErrors, expectCleanLayout } from './support/app';
 import { remoteFiles, remoteMarkdown, remoteText } from './support/remote';
 import { syncNow } from './support/sync';
 
@@ -200,7 +200,7 @@ test('the header is one docked row: the name, the view’s stats, Options and Ne
   const optionsBox = (await page.getByTestId('base-options').boundingBox())!;
   const newNoteBox = (await page.getByTestId('base-new-note').boundingBox())!;
   expect(Math.round(optionsBox.width)).toBe(Math.round(newNoteBox.width));
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(520);
+  await expectCleanLayout(page, 'base header narrow', ['overflow']);
   await page.screenshot({ path: test.info().outputPath('header-narrow.png') });
 
   // New Note still makes a note in the base, from the header.
@@ -1070,20 +1070,32 @@ test.describe('tall Board column', () => {
 
     // Narrow viewport (390×844): lane height stays constrained and header stays pinned on scroll.
     await page.setViewportSize({ width: 390, height: 844 });
-    const narrowLaneBox = (await doing.boundingBox())!;
-    expect(narrowLaneBox.height).toBeGreaterThan(200);
-    expect(narrowLaneBox.height).toBeLessThanOrEqual(844);
+    // Wait for the phone-layout reflow to paint before reading bounding boxes: immediately after
+    // shrinking from desktop to 390×844, doing.boundingBox() can transiently return null for a
+    // frame while the shell layout switches (W11).
+    let narrowLaneHeight = 0;
+    await expect
+      .poll(async () => {
+        const box = await doing.boundingBox();
+        narrowLaneHeight = box?.height ?? 0;
+        return narrowLaneHeight;
+      })
+      .toBeGreaterThan(200);
+    expect(narrowLaneHeight).toBeLessThanOrEqual(844);
     await scroller.evaluate((el) => {
       el.scrollTop = 0;
     });
     // Measured once the resize has laid out: read straight after it, the head could still be
     // where the wider layout put it (18 px off on a busy machine).
-    const headY = async () => Math.round((await head.boundingBox())!.y);
-    let settled = await headY();
+    const headY = async () => {
+      const box = await head.boundingBox();
+      return box ? Math.round(box.y) : null;
+    };
+    let settled: number | null = null;
     await expect
       .poll(async () => {
         const now = await headY();
-        const same = now === settled;
+        const same = now !== null && now === settled;
         settled = now;
         return same;
       })

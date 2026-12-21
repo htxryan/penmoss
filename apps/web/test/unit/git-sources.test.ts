@@ -13,8 +13,14 @@ import { readTitle, setTitle } from '@penmoss/model/note';
 import { readWorkspace } from '@penmoss/model/workspace';
 import { appendMarkdown } from '@penmoss/model/capture';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { testNotebook } from '../../../../packages/git-notebook/test/support/notebooks';
-import type { DesktopGit, GitAnswer, GitNotebookInfo } from '../../src/desktop/bridge';
+import { testNotebook } from '@penmoss/git-notebook/testing/notebooks';
+import type {
+  GitAnswer,
+  GitNotebookInfo,
+  HostGit,
+  HostGitOwnerChecks,
+  HostNotebookList,
+} from '@penmoss/host-api';
 import { memoryEngineKv } from '@penmoss/git-notebook/host';
 import { describeMacFailure as describeFailure } from '../../src/sources/engine-host';
 import { GitSource, type EngineLocks, type StatusChannel } from '../../src/sources/git-source';
@@ -102,7 +108,11 @@ function channels() {
 }
 
 /** The main process's git calls, over a memory transport (as `GitNotebooks.op` marshals them). */
-function fakeGit(transport: MemoryTransport): DesktopGit & { secrets: Map<string, string> } {
+function fakeGit(transport: MemoryTransport): {
+  git: HostGit;
+  ownerChecks: HostGitOwnerChecks;
+  secrets: Map<string, string>;
+} {
   const secrets = new Map<string, string>();
   const run = async (op: string, args: readonly unknown[]): Promise<unknown> => {
     const t = transport as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>;
@@ -126,16 +136,8 @@ function fakeGit(transport: MemoryTransport): DesktopGit & { secrets: Map<string
         return t[op]!(...args);
     }
   };
-  return {
-    secrets,
+  const git: HostGit = {
     list: () => Promise.resolve([]),
-    add: () => Promise.resolve(null),
-    remove: () => Promise.resolve(null),
-    update: () => Promise.resolve(null),
-    setToken: () => Promise.resolve(null),
-    purgeCheck: () => Promise.resolve({ ok: true, value: null }),
-    restoreCheck: () => Promise.resolve({ ok: true, value: null }),
-    purgesToConfirm: () => Promise.resolve({ ok: true, value: [] }),
     writerSecret: (localId, value) => {
       if (value !== undefined) secrets.set(localId, value);
       return Promise.resolve({
@@ -157,29 +159,14 @@ function fakeGit(transport: MemoryTransport): DesktopGit & { secrets: Map<string
       }
     },
     cancel: () => Promise.resolve(null),
-    identity: () => Promise.resolve({ name: 'Ryan', email: 'ryan@example.invalid' }),
-    agents: () => Promise.resolve(null),
-    disconnectAgent: () => Promise.resolve(null),
-    cli: () => Promise.resolve(null),
-    installCli: () => Promise.resolve(null),
-    removeCli: () => Promise.resolve(null),
     onChange: () => () => undefined,
-    // No GitHub to browse: every call answers null, as to a window that may not browse.
-    github: {
-      repos: () => Promise.resolve(null),
-      folders: () => Promise.resolve(null),
-      branches: () => Promise.resolve(null),
-      owners: () => Promise.resolve(null),
-      create: () => Promise.resolve(null),
-      // No sign-in here: its status is null, as from a window that may not sign in.
-      signIn: {
-        status: () => Promise.resolve(null),
-        start: () => Promise.resolve(null),
-        cancel: () => Promise.resolve(null),
-        onChange: () => () => undefined,
-      },
-    },
   };
+  const ownerChecks: HostGitOwnerChecks = {
+    purgeCheck: () => Promise.resolve({ ok: true, value: null }),
+    restoreCheck: () => Promise.resolve({ ok: true, value: null }),
+    purgesToConfirm: () => Promise.resolve({ ok: true, value: [] }),
+  };
+  return { git, ownerChecks, secrets };
 }
 
 const info = (overrides: Partial<GitNotebookInfo> = {}): GitNotebookInfo => ({
@@ -212,11 +199,12 @@ async function world() {
   const locks = fifoLocks();
   const channel = channels();
   const mac = nb.transport('Mac');
-  const git = fakeGit(mac);
+  const { git, ownerChecks } = fakeGit(mac);
   const window = (name: string) => {
     const store = connection(shared);
     const source = new GitSource(info(), {
       git,
+      ownerChecks,
       directory,
       canHost: true,
       notices: false,
@@ -229,7 +217,7 @@ async function world() {
     stops.push(() => source.stop());
     return source;
   };
-  return { nb, cli, first, shared, kv, locks, window, git, mac };
+  return { nb, cli, first, shared, kv, locks, window, git, ownerChecks, mac };
 }
 
 /** Wires two windows' store announcements, as the Mac app's main process does. */
@@ -497,7 +485,7 @@ describe('one engine per notebook per device (A822)', () => {
 
 describe('History’s restore and revert ask the Mac’s owner first, as Android does (A901)', () => {
   it('asks main, naming the note, and changes nothing when the owner says no', async () => {
-    const { first, window, git } = await world();
+    const { first, window, ownerChecks } = await world();
     const a = window('A');
     a.start();
     await vi.waitFor(() => expect(a.feed.status.phase).toBe('synced'));
@@ -506,7 +494,7 @@ describe('History’s restore and revert ask the Mac’s owner first, as Android
       ok: false,
       error: { code: 'not_confirmed', message: 'Not done: you cancelled.' },
     };
-    git.restoreCheck = (localId, note, revert) => {
+    ownerChecks.restoreCheck = (localId, note, revert) => {
       asked.push([localId, note, revert]);
       return Promise.resolve(answer);
     };
@@ -739,7 +727,6 @@ describe('sources side by side, git notebooks only (A820, A826, A827, T59)', () 
     const stored = vi.fn(() => Promise.resolve());
     return {
       stored,
-      kind: 'git',
       id,
       name: id,
       notes: {
@@ -767,7 +754,7 @@ describe('sources side by side, git notebooks only (A820, A826, A827, T59)', () 
           changed = listener;
           return () => undefined;
         },
-      } as unknown as DesktopGit,
+      } satisfies HostNotebookList,
       storage: options.storage ?? memoryStorage({}),
       makeGit: (each) => {
         const source = fakeSource(each.notebookId, [`${each.notebookId}-note`]);
@@ -931,45 +918,23 @@ describe('Delete for good confirmed again from Settings (A855)', () => {
     if (!added.ok || added.value.kind !== 'added') throw new Error('not added');
     // Nobody is asked at add (D51): the owner checks below are the first.
     const base = asked.length;
-    const bridge: DesktopGit = {
+    const bridge: HostGit = {
       list: () => main.list(),
-      add: () => Promise.resolve(null),
-      remove: () => Promise.resolve(null),
-      update: () => Promise.resolve(null),
-      setToken: () => Promise.resolve(null),
-      purgeCheck: (localId, ids) => main.purgeCheck(localId, ids),
-      restoreCheck: (localId, note, revert) => main.restoreCheck(localId, note, revert),
-      purgesToConfirm: (localId, also) => main.purgesToConfirm(localId, also ?? []),
       writerSecret: (localId, value) => main.writerSecret(localId, value),
       op: (localId, op, args) => main.op(localId, op, args),
       cancel: (localId) => Promise.resolve(main.cancel(localId)),
-      identity: () => Promise.resolve({ name: 'Ryan', email: 'ryan@example.invalid' }),
-      agents: () => Promise.resolve(null),
-      disconnectAgent: () => Promise.resolve(null),
-      cli: () => Promise.resolve(null),
-      installCli: () => Promise.resolve(null),
-      removeCli: () => Promise.resolve(null),
       onChange: () => () => undefined,
-      // No GitHub to browse: every call answers null, as to a window that may not browse.
-      github: {
-        repos: () => Promise.resolve(null),
-        folders: () => Promise.resolve(null),
-        branches: () => Promise.resolve(null),
-        owners: () => Promise.resolve(null),
-        create: () => Promise.resolve(null),
-        // No sign-in here: its status is null, as from a window that may not sign in.
-        signIn: {
-          status: () => Promise.resolve(null),
-          start: () => Promise.resolve(null),
-          cancel: () => Promise.resolve(null),
-          onChange: () => () => undefined,
-        },
-      },
+    };
+    const ownerChecks: HostGitOwnerChecks = {
+      purgeCheck: (localId, ids) => main.purgeCheck(localId, ids),
+      restoreCheck: (localId, note, revert) => main.restoreCheck(localId, note, revert),
+      purgesToConfirm: (localId, also) => main.purgesToConfirm(localId, also ?? []),
     };
     const store = connection(memoryNotes());
     const kv = memoryEngineKv();
     const source = new GitSource(added.value.notebook, {
       git: bridge,
+      ownerChecks,
       directory,
       canHost: true,
       notices: false,

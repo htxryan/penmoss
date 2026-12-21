@@ -4,7 +4,7 @@
  */
 import { parseQuery } from '@penmoss/core/search';
 import { expect, it } from 'vitest';
-import { syntheticVault } from '../../core/test/support/synthetic-vault';
+import { syntheticVault } from '@penmoss/test-kit/synthetic-vault';
 import { LocalSearchIndex } from '../src/local-index';
 
 const NOTES = 5000;

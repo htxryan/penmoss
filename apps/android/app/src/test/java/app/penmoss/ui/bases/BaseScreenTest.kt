@@ -1,5 +1,6 @@
 package app.penmoss.ui.bases
 
+import app.penmoss.engine.Contracts
 import android.content.Context
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -18,19 +19,17 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.penmoss.DeviceGraph
 import app.penmoss.NotebookGraph
 import app.penmoss.TestGraphs
+import app.penmoss.data.DeviceDatabase
 import app.penmoss.data.PenmossDatabase
 import app.penmoss.engine.api.BaseChanged
 import app.penmoss.engine.api.BaseScreenReply
-import app.penmoss.engine.api.HttpPenmossApi
-import app.penmoss.engine.api.NotebookApi
+import app.penmoss.engine.api.FakeNotebookApi
 import app.penmoss.stopMainScope
 import app.penmoss.ui.common.PenmossTheme
-import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
-import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -51,7 +50,7 @@ class BaseScreenTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val contract = Json.parseToJsonElement(
-        (System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("base-screen-v1.json") } ?: File("../contract/base-screen-v1.json")).readText(),
+        Contracts.read("base-screen-v1.json"),
     ).jsonObject
 
     /** The page's answers, decoded as strictly as can be: a key Kotlin doesn't know fails here. */
@@ -62,7 +61,7 @@ class BaseScreenTest {
     private val changes = CopyOnWriteArrayList<JsonObject>()
     private val asked = CopyOnWriteArrayList<String?>()
 
-    private val api = object : NotebookApi by HttpPenmossApi("http://127.0.0.1:9/", OkHttpClient()) {
+    private val api = object : FakeNotebookApi() {
         override suspend fun baseScreen(baseId: String, view: String?, offset: Int, limit: Int?): BaseScreenReply {
             asked += view
             return byView[view] ?: byView.getValue("view-table")
@@ -74,7 +73,7 @@ class BaseScreenTest {
         }
     }
 
-    private val device = DeviceGraph(context, database = PenmossDatabase.inMemory(context), box = TestGraphs.box)
+    private val device = DeviceGraph(context, database = DeviceDatabase.inMemory(context), box = TestGraphs.box)
     private val graph = NotebookGraph(context, device, PenmossDatabase.inMemory(context), "local-test", "01JBN00000000000000000TEST", "Notes", api)
 
     @After

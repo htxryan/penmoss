@@ -1,0 +1,337 @@
+/* Settings (T36 layout): back to the notes, the sections beside the open one. */
+.settings-shell {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: max(1rem, env(safe-area-inset-top)) 1.5rem 4rem;
+}
+
+.settings-bar {
+  display: flex;
+  align-items: center;
+  min-height: var(--pm-bar);
+}
+
+.settings-layout {
+  display: grid;
+  grid-template-columns: 14rem minmax(0, 1fr);
+  gap: 2.5rem;
+  align-items: start;
+}
+
+.settings-nav {
+  /* An entry's padding, its icon and the gap after it: Analytics Data's entry is set in by them. */
+  --settings-nav-pad: 0.6rem;
+  --settings-nav-icon: 16px;
+  --settings-nav-gap: 0.6rem;
+
+  position: sticky;
+  top: 1rem;
+  display: grid;
+  gap: 2px;
+}
+
+.settings-nav a {
+  display: flex;
+  align-items: center;
+  gap: var(--settings-nav-gap);
+  min-height: var(--pm-control);
+  padding: 0 var(--settings-nav-pad);
+  border-radius: 0;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-item);
+  text-decoration: none;
+}
+
+.settings-nav a:hover {
+  background: var(--pm-hover);
+  color: var(--pm-fg);
+}
+
+.settings-nav a[aria-current='page'] {
+  background: var(--pm-active);
+  color: var(--pm-fg);
+  font-weight: var(--pm-weight-semibold);
+}
+
+.settings-nav a[aria-current='page'] .i {
+  color: var(--pm-accent);
+}
+
+.settings-content {
+  min-width: 0;
+}
+
+/* Search Settings over the nav (PEN-146). */
+.settings-side {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.settings-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.settings-search > .i {
+  position: absolute;
+  left: 0.6rem;
+  color: var(--pm-muted);
+  pointer-events: none;
+}
+
+.settings-search > .input {
+  padding-left: 1.85rem;
+}
+
+/* The nav's five groups, each under its heading; This Mac's says it is not synced. */
+.settings-nav-group {
+  display: grid;
+  gap: 2px;
+}
+
+.settings-nav-group + .settings-nav-group {
+  margin-top: 0.75rem;
+}
+
+.settings-nav-heading {
+  margin: 0 0 0.15rem;
+  padding: 0 0.6rem;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-list-head);
+  font-weight: var(--pm-weight-list-head);
+}
+
+.settings-nav-scope {
+  font-weight: var(--pm-weight-regular);
+}
+
+/* The results while there is a query: each a label (its match marked) over its place. */
+.setting-results {
+  display: grid;
+  margin: 1rem 0 0;
+  padding: 0;
+  border: 1px solid var(--pm-border);
+  background: var(--pm-raised);
+  list-style: none;
+}
+
+.setting-results li + li {
+  border-top: 1px solid var(--pm-border-soft);
+}
+
+.setting-results a {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.6rem 0.8rem;
+  color: var(--pm-fg);
+  text-decoration: none;
+}
+
+.setting-results a:hover {
+  background: var(--pm-hover);
+}
+
+.setting-results a:focus-visible {
+  outline: 2px solid var(--pm-focus);
+  outline-offset: -2px;
+}
+
+.setting-result-label {
+  font-size: var(--pm-text-row-label);
+  font-weight: var(--pm-weight-row-label);
+}
+
+.setting-result-label mark {
+  background: var(--pm-accent-soft);
+  color: inherit;
+}
+
+.setting-result-place {
+  font-size: var(--pm-text-meta);
+}
+
+/* The setting a result opened, marked for a moment on its page. */
+.settings-content [data-setting][data-found] {
+  outline: 2px solid var(--pm-accent-line);
+  outline-offset: -2px;
+  background: var(--pm-accent-softer);
+  transition: background-color var(--pm-fast);
+}
+
+/* This Mac's pages (GitHub, Semantic Search, Updates): their groups and cards apart. */
+.settings-content .settings-section > :is(.settings-group, .updates-card, .github-token) {
+  margin-top: 1rem;
+}
+
+.settings-content .settings-section > .settings-group + .settings-group {
+  margin-top: 1rem;
+}
+
+.settings-content .settings-section > .repo-sign-in {
+  margin-top: 1rem;
+}
+
+/* A progress bar (Semantic Search's indexing): a track, its fill, and the percentage. */
+.settings-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 15rem;
+  max-width: 100%;
+}
+
+.settings-progress-track {
+  position: relative;
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  background: var(--pm-border);
+}
+
+.settings-progress-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--pm-accent);
+  transition: width var(--pm-fast);
+}
+
+.settings-progress-value {
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Updates' version card: the version, its chip and Check Now, then the channel and last check. */
+.updates-card {
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--pm-border);
+  background: var(--pm-raised);
+}
+
+.updates-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.updates-card-name {
+  font-size: var(--pm-text-group-head);
+  font-weight: var(--pm-weight-group-head);
+}
+
+.updates-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.updates-card-line,
+.updates-card .updates-status {
+  margin: 0.35rem 0 0;
+  font-size: var(--pm-text-meta);
+}
+
+/* A segmented control's group inside a row: no frame of its own. */
+.seg-field {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.updates-whats-new .release-notes {
+  margin-top: 0;
+}
+
+/* Back and Forward before "← Notes" (T51, A943). */
+.settings-bar {
+  gap: 0.75rem;
+}
+
+/*
+ * Settings scrolls only its content (T51, A942): the bar, the heading and the sections' list
+ * stay put, and the list scrolls on its own only in a short window. The page fills the window
+ * under anything above it (#root is a column the window's height); the content column scrolls,
+ * its scrollbar at the window's edge, and the 64rem column stays centred by its gutters. A phone
+ * keeps its sticky bar and its row of tabs over a page that scrolls (below).
+ */
+@media (min-width: 701px) {
+  .settings-shell {
+    --settings-gutter: max(1.5rem, calc((100vw - 64rem) / 2 + 1.5rem));
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+    max-width: none;
+    margin: 0;
+    padding: max(1rem, env(safe-area-inset-top)) 0 0;
+  }
+
+  .settings-bar {
+    flex: none;
+    padding-inline: var(--settings-gutter);
+  }
+
+  .settings-page {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .settings-layout {
+    flex: 1 1 0;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+    min-height: 0;
+    padding-left: var(--settings-gutter);
+  }
+
+  .settings-nav {
+    position: static;
+    align-self: start;
+    max-height: 100%;
+    box-sizing: border-box;
+    overflow-y: auto;
+    padding: 2px 2px 1rem;
+  }
+
+  /* Search Settings stays over the nav; in a short window the nav alone scrolls (PEN-146). */
+  .settings-side {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-height: 0;
+  }
+
+  .settings-side > .settings-search {
+    flex: none;
+    padding: 2px 2px 0;
+  }
+
+  .settings-side > .settings-nav {
+    flex: 0 1 auto;
+    align-self: stretch;
+    min-height: 0;
+    max-height: none;
+  }
+
+  .settings-content {
+    min-height: 0;
+    overflow-y: auto;
+    /* Room for focus rings at its left edge, which the scroll box would clip. */
+    margin-left: -4px;
+    padding: 0 var(--settings-gutter) 4rem 4px;
+  }
+
+  /* The pinned row runs to the content column's edges, its words where the page's are. */
+  .settings-head-bar {
+    margin-inline: -4px calc(-1 * var(--settings-gutter));
+    padding-inline: 4px var(--settings-gutter);
+  }
+}

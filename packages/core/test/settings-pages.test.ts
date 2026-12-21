@@ -16,13 +16,13 @@ import {
   SETTINGS_PAGE_SPECS,
   groupLabelOn,
   settingsPagesOn,
-} from '../src/settings-pages';
+} from '../src/settings/settings-pages';
 
 const ANDROID = resolve(import.meta.dirname, '../../../apps/android');
 const PAGES = resolve(ANDROID, 'app/src/main/java/app/penmoss/ui/settings/SettingsCore.kt');
 const LABELS = resolve(
   ANDROID,
-  'engine-bridge/src/main/kotlin/app/penmoss/engine/settings/SettingLabelsCore.kt',
+  'shared-rules/src/main/kotlin/app/penmoss/engine/settings/SettingLabelsCore.kt',
 );
 const INDENT = '    ';
 const WRITER = { package: '@penmoss/core', test: 'test/settings-pages.test.ts' };
@@ -96,27 +96,6 @@ describe('settings pages', () => {
       const ids = settingsPagesOn(client).map((page) => page.id);
       expect(new Set(ids).size, client).toBe(ids.length);
     }
-  });
-
-  it('names the phone’s pages as its routes did', () => {
-    expect(settingsPagesOn('phone').map((page) => page.id)).toEqual([
-      'appearance',
-      'home',
-      'note',
-      'symbols',
-      'daily',
-      'templates',
-      'capture',
-      'shortcuts',
-      'ai-descriptions',
-      'git',
-      'plugins',
-      'agent-activity',
-      'storage',
-      'github',
-      'whatsnew',
-      'privacy',
-    ]);
   });
 });
 

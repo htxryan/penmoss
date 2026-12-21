@@ -6,7 +6,8 @@
   "type": "module",
   "description": "Mermaid (PEN-391), a plugin shipped with the app: draws ```mermaid code blocks in its service frame",
   "exports": {
-    "./manifest": "./penmoss-plugin.json"
+    "./manifest": "./penmoss-plugin.json",
+    "./service": "./src/service.ts"
   },
   "scripts": {
     "build": "vite build",
@@ -14,6 +15,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@penmoss/core": "workspace:*",
     "mermaid": "12.2.0"
   },
   "devDependencies": {

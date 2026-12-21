@@ -6,7 +6,7 @@
  * kept on this device; a sent one goes through the outbox, so offline it waits (A796), with the
  * logs it previewed.
  */
-import { countBucket } from '@penmoss/core/analytics';
+import { countBucket } from '@penmoss/analytics';
 import {
   contextMarkdown,
   FEEDBACK_GROUP_TITLES,
@@ -36,13 +36,15 @@ import {
   type DragEvent,
   type KeyboardEvent,
 } from 'react';
-import { useTrackedDialog, type TrackedDialog } from '../analytics/dialog';
-import { useTypedChars, useTypedLength } from '../analytics/typed';
-import { record } from '../analytics/record';
-import { useCommands } from '../commands/hooks';
-import { DialogClose } from '../shell/DialogClose';
-import { ModalOverlay } from '../shell/ModalOverlay';
-import { Segmented } from '../shell/Segmented';
+import {
+  record,
+  type TrackedDialog,
+  useTrackedDialog,
+  useTypedChars,
+  useTypedLength,
+} from '../analytics';
+import { useCommands } from '../commands';
+import { DialogClose, ModalOverlay, Segmented } from '../shell';
 import { buildContext, type ContextFacts } from './context';
 import { checkImage, nameFor, outputType, prepareImage, type Screenshot } from './images';
 import { appVersion } from './open';
@@ -57,6 +59,7 @@ import { FeedbackScreenshots } from './FeedbackScreenshots';
 import { useReportLogs } from './report-logs';
 import { useFeedbackService } from './service';
 import type { OutboxEntry } from './store';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 const SEND_KEYS = 'Mod+Enter';
 
@@ -157,7 +160,7 @@ function FeedbackForm({
   useEffect(() => commands.suspend(), [commands]);
   // The markdown codec now, while the connection may still be up (an offline send needs it).
   useEffect(() => {
-    loadFeedbackMarkdown().catch(() => undefined);
+    void bestEffort(loadFeedbackMarkdown());
   }, []);
 
   // The description editor, once the draft is read.

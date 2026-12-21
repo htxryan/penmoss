@@ -24,7 +24,8 @@ function isLeapYear(year: number): boolean {
 
 const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] as const;
 
-function daysInMonth(year: number, month: number): number {
+/** Number of days in 1-based `month` (1..12) of `year`. */
+export function daysInMonth(year: number, month: number): number {
   return month === 2 && isLeapYear(year) ? 29 : (DAYS_IN_MONTH[month - 1] ?? 0);
 }
 
@@ -70,6 +71,14 @@ function fromEpochDay(days: number): PlainDate {
 
 export function addDays(date: PlainDate, days: number): PlainDate {
   return fromEpochDay(epochDay(date) + days);
+}
+
+/** The same day `months` months away (negative goes back), clamped to that month's last day. */
+export function addMonths(date: PlainDate, months: number): PlainDate {
+  const total = date.year * 12 + (date.month - 1) + months;
+  const year = Math.floor(total / 12);
+  const month = (((total % 12) + 12) % 12) + 1;
+  return plainDate(year, month, Math.min(date.day, daysInMonth(year, month)));
 }
 
 /** ISO weekday: 1 is Monday, 7 is Sunday. */

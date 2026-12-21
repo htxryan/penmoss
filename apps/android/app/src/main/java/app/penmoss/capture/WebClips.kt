@@ -2,14 +2,6 @@ package app.penmoss.capture
 
 import app.penmoss.editor.HostKind
 import app.penmoss.editor.RemotePictures
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import okhttp3.CookieJar
-import okhttp3.Dns
-import okhttp3.HttpUrl
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -18,6 +10,15 @@ import java.net.InetAddress
 import java.net.Proxy
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import okhttp3.CookieJar
+import okhttp3.Dns
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
 
 /**
  * Web clips (PEN-213): core's limits, reasons and link rule (`contract/clip-v1.json`, which
@@ -161,7 +162,7 @@ class PageFetcher(
      * checked; null when it may not or can't be had (the web view then gets nothing).
      */
     fun resource(address: String, headers: Map<String, String>): Resource? = try {
-        kotlinx.coroutines.runBlocking { fetch(address, headers["Accept"] ?: "*/*", WebClip.PICTURE_BYTES, WebClip.PAGE_MS, headers) }
+        runBlocking { fetch(address, headers["Accept"] ?: "*/*", WebClip.PICTURE_BYTES, WebClip.PAGE_MS, headers) }
             .let { Resource(it.url, it.status, it.contentType, it.bytes ?: return null) }
     } catch (error: ClipFailed) {
         null

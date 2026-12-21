@@ -8,7 +8,7 @@ import { MAX_ATTACHMENT_BYTES } from '@penmoss/core/attachments';
 import { periodicNoteId } from '@penmoss/core/periodic';
 import { describe, expect, it } from 'vitest';
 import { PhotonImage } from '@cf-wasm/photon';
-import { toBase64 } from '../src/base64';
+import { toBase64 } from '@penmoss/core/base64';
 import { usePictures } from '../src/local/pictures';
 import { LocalError, LocalMcpServer, localTools, LocalNotebook } from '../src/local';
 import { setTagDescription } from '@penmoss/model/workspace';

@@ -7,11 +7,14 @@
  */
 import { Icon } from '@penmoss/ui/icons';
 import { useCallback, useEffect, useState } from 'react';
-import { record } from '../analytics/record';
-import { CaptureForm } from '../capture/CaptureForm';
-import type { SavedCapture } from '../capture/save';
-import { desktop } from '../desktop/bridge';
-import { useSourcesRegistry } from '../sources/hooks';
+import { record } from '../analytics';
+import { CaptureForm, type SavedCapture } from '../capture';
+import { desktop } from '@penmoss/host-api';
+import {
+  sendExtensionMessage,
+  type ExtensionRuntimeLike,
+} from '@penmoss/host-api/extension-messages';
+import { useSourcesRegistry } from '../sources';
 import { ExtensionClip, type PendingClipPayload } from './ExtensionClip';
 import {
   openExtensionPage,
@@ -26,12 +29,16 @@ type PopupMode = 'capture' | 'clip';
 
 async function takePendingClip(): Promise<PendingClipPayload | null> {
   const g = globalThis as {
-    chrome?: { runtime?: { sendMessage?(msg: unknown): Promise<unknown> } };
-    browser?: { runtime?: { sendMessage?(msg: unknown): Promise<unknown> } };
+    chrome?: { runtime?: Partial<ExtensionRuntimeLike> };
+    browser?: { runtime?: Partial<ExtensionRuntimeLike> };
   };
   const runtime = g.browser?.runtime ?? g.chrome?.runtime;
-  const raw = await runtime?.sendMessage?.({ type: 'penmoss:clip:takePending' }).catch(() => null);
-  return raw && typeof raw === 'object' ? (raw as PendingClipPayload) : null;
+  if (!runtime?.sendMessage) return null;
+  const raw = await sendExtensionMessage(
+    runtime as ExtensionRuntimeLike,
+    'penmoss:clip:takePending',
+  ).catch(() => null);
+  return raw && typeof raw === 'object' ? raw : null;
 }
 
 export function ExtensionPopup() {

@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.trackedClick
 import app.penmoss.ui.common.OutlinedButton
@@ -98,7 +99,7 @@ private fun Missing(text: String, onOpenReleases: () -> Unit) {
 }
 
 @Composable
-private fun Heading(text: String, style: androidx.compose.ui.text.TextStyle, modifier: Modifier = Modifier) {
+private fun Heading(text: String, style: TextStyle, modifier: Modifier = Modifier) {
     Text(
         text,
         modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },

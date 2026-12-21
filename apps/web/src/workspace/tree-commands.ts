@@ -6,7 +6,7 @@
  */
 import type { WorkspaceTree } from '@penmoss/core/workspace';
 import type { RefObject } from 'react';
-import { useCommand } from '../commands/hooks';
+import { useCommand } from '../commands';
 import { planStep, type MovePlan, type Row } from './model';
 import type { Workspace } from './service';
 

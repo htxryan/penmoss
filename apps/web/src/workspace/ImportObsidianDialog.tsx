@@ -7,8 +7,8 @@ import { baseViewsText, leftOutWhy, notAVault, type Vault } from '@penmoss/core/
 import { counted } from '@penmoss/core/words';
 import { Select } from '@penmoss/ui/controls/Select';
 import { useId, useRef, useState } from 'react';
-import { ConfirmDialog } from '../shell/ConfirmDialog';
-import { useAllSources } from '../sources/hooks';
+import { ConfirmDialog } from '../shell';
+import { useAllSources } from '../sources';
 import {
   importObsidian,
   vaultCounts,
@@ -117,7 +117,7 @@ export function ImportObsidianDialog({
           in, in a new folder named after it.
         </p>
         {step.problem ? (
-          <p className="import-problem" role="alert">
+          <p className="pm-problem" role="alert">
             {step.problem}
           </p>
         ) : null}
@@ -197,7 +197,7 @@ export function ImportObsidianDialog({
           as they are.
         </p>
         {step.problem ? (
-          <p className="import-problem" role="alert">
+          <p className="pm-problem" role="alert">
             {step.problem}
           </p>
         ) : null}

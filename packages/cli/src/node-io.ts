@@ -2,7 +2,7 @@
 import type { ItemPreviewer } from '@penmoss/git-notebook/local';
 import { spawn } from 'node:child_process';
 import { closeSync, openSync, renameSync, statSync, writeSync } from 'node:fs';
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Io, MeaningIo, StdioIo } from './io';
@@ -11,6 +11,7 @@ import { nodeNativeHostHandler, stdinByteChunks, writeStdoutBytes } from './node
 import { nodeNotebooks } from './node-notebooks';
 import { childEnv } from './token-store';
 import { penmossHome } from '@penmoss/core/node/home';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /**
  * `self`: the arguments that run this CLI again after `process.execPath`, for a sync detached to
@@ -44,6 +45,7 @@ export function nodeIo(
     stderr: { write: (text) => void process.stderr.write(text) },
     openUrl,
     readFile: async (path) => new Uint8Array(await readFile(path)),
+    writeFile: async (path, bytes) => writeFile(path, bytes),
     fileSize: async (path) => (await stat(path)).size,
     readFolder,
     stdio: nodeStdio(),
@@ -187,11 +189,9 @@ function detach(args: readonly string[], log?: string): boolean {
   let fd: number | null = null;
   try {
     if (log) {
-      try {
+      bestEffort(() => {
         if (statSync(log).size > DETACHED_LOG_MAX) renameSync(log, `${log}.1`);
-      } catch {
-        // No log yet.
-      }
+      });
       fd = openSync(log, 'a', 0o600);
       writeSync(fd, `--- ${new Date().toISOString()} penmoss ${args.join(' ')}\n`);
     }

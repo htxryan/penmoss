@@ -1,10 +1,7 @@
 import { Icon } from '@penmoss/ui/icons';
 import { useMemo, useState } from 'react';
-import { DialogClose } from '../shell/DialogClose';
-import { PickerField, PickerListbox } from '../shell/picker';
-import { ModalOverlay } from '../shell/ModalOverlay';
-import { usePickerList } from '../shell/picker-list';
-import { useTrackedDialog } from '../analytics/dialog';
+import { DialogClose, ModalOverlay, PickerField, PickerListbox, usePickerList } from '../shell';
+import { useTrackedDialog } from '../analytics';
 import { deviceTimeZone, timeZones, utcOffset, zoneName } from './time-zones';
 
 /** What a query matches a zone by: its name, with spaces for underscores, and its offset. */

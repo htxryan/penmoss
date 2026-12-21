@@ -59,7 +59,7 @@ internal fun BasePluginLayout(
     val latest by rememberUpdatedState(layoutState)
     // The plugin and the view's rows, once; then the rows again as they change.
     LaunchedEffect(channel) {
-        val files = if (choice.plugin.shipped) null else choice.plugin.folder?.let { graph.api.pluginBundle(it) }
+        val files = state.pluginBundle(choice)
         channel.send(PluginProtocol.encode(ToPlugin.BaseView(state.baseId, choice.plugin.id, choice.layout.type, files, latest)))
     }
     LaunchedEffect(channel, layoutState) {

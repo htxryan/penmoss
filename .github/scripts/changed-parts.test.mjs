@@ -56,7 +56,7 @@ describe('what ships', () => {
   it("a merge of tests alone tests the apps, and ships nothing (build-1278's #159)", () => {
     const tests = [
       'apps/web/test/unit/engine-host.test.ts',
-      'apps/desktop/test/e2e/mac-window.spec.ts',
+      'apps/desktop/test/e2e/mac-keep-on-top.spec.ts',
       'apps/android/editor/test/git-page.test.ts',
       'packages/cli/test/notebook.test.ts',
       'packages/editor/src/lists.test.ts',
@@ -79,6 +79,7 @@ describe('what ships', () => {
       'apps/relay/src/index.ts',
       'scripts/vm/desktop-test.sh',
       'apps/android/play/upload.mjs',
+      'packages/test-kit/src/contracts.ts',
       '.claude/skills/penmoss-review/SKILL.md',
     ]) {
       assert.equal(parts([file]).ships, false, file);
@@ -92,6 +93,8 @@ describe('what ships', () => {
       'apps/desktop/scripts/cli-bundle.mjs',
       'apps/web/src/App.tsx',
       'apps/web/package.json',
+      'packages/analytics/src/events.ts',
+      'packages/host-api/src/index.ts',
       'packages/editor/src/lists.ts',
       'packages/model/src/note.ts',
       'packages/ui/src/toast.css',

@@ -6,6 +6,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import app.penmoss.engine.attempt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -42,7 +43,7 @@ class FoldStore(private val dao: FoldsDao) {
     /** The note's toggles, or none; a row that cannot be read counts as none. */
     suspend fun folds(noteId: String): Map<String, Boolean> = withContext(Dispatchers.IO) {
         val raw = dao.get(noteId) ?: return@withContext emptyMap()
-        val parsed = runCatching { Json.parseToJsonElement(raw) as? JsonObject }.getOrNull() ?: return@withContext emptyMap()
+        val parsed = attempt { Json.parseToJsonElement(raw) as? JsonObject }.getOrNull() ?: return@withContext emptyMap()
         buildMap {
             for ((key, value) in parsed) {
                 val open = (value as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull ?: continue

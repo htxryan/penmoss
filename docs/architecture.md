@@ -107,7 +107,7 @@ A git notebook is a repository, a branch and a directory (`packages/git-notebook
 - **Writers.** A writer is one install of one notebook: each device's app, each CLI clone, each agent. It writes only its own files, so two writers never conflict in git.
 - **Merging.** Notes and the folder tree are Yjs 14 documents ([ADR 0003](adr/0003-crdt-yjs-version.md)). A client merges every writer's log, so concurrent edits from the Mac, the phone and an agent all survive.
 - **The engine** (`packages/git-notebook`, `src/engine/`: one `Build` per attempt, a method per step of A822) is platform-free and reaches git only through a `GitTransport` (fetch, list, read, commit, push, log, and `readDir` for History). Every old note is read one way, `src/at-commit.ts`. System git backs it in Node (`src/node`), JGit on Android, GitHub's API in the relay, and an in-memory transport in tests. A push refused as non-fast-forward makes the engine fetch and rebuild (A822).
-- **The hosts** run the engine in each client: the Mac's `GitEngineHost` (`apps/web/src/sources/engine-host.ts`) and Android's `AndroidGitHost` (`apps/android/editor/src/git/host.ts`) schedule its syncs. They share the bounds of a sync, its retries, the words for a failure and the engine's own store, from `@penmoss/git-notebook/host` (A1510).
+- **The hosts** run the engine in each client: the Mac's `GitEngineHost` (`apps/web/src/sources/engine-host.ts`) and Android's `AndroidGitHost` (`apps/android/editor/src/git/host.ts`) schedule its syncs through the shared `SyncScheduler` in `@penmoss/git-notebook/host` (A1510, A1988), sharing sync bounds, retries, failure wording and the engine's own store. The CLI MCP server and native messaging host share `ServedSlot`, push scheduling and plugin collection (`@penmoss/git-notebook/served`, A1990), and Mac and CLI share `CommitIdentityPolicy` (A1992).
 - **Rendered markdown** is a pure function of the merged state, so every writer writes the same bytes (A823). `renderVersion` keeps clients of different ages from rewriting each other's files.
 
 ## Note format
@@ -149,22 +149,29 @@ Each writer keeps its own log. See [[Penmoss — MCP tools]].
 
 Dependencies point one way: `core` at the bottom, the apps on top.
 
-| Package                    | Holds                                                                                                        |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `packages/core`            | The markdown codec at its root; schema, ids, links, tags, periodic notes and the rest by subpath (pure)      |
-| `packages/editor`          | TipTap extensions, clipboard, slash menu, the editor's collaboration binding                                 |
-| `packages/model`           | Yjs documents, records, comments, tags, history, search index, a note as markdown and its edits (subpaths)   |
-| `packages/git-notebook`    | The git-notebook engine, History, the local notes API and MCP tools, the transports                          |
-| `packages/ui`              | Shared React components and themes, the app's stylesheets (`src/app`) and the drawing editor                 |
-| `packages/embed`           | Search by meaning on the Mac: the model store, the ONNX embedder, the vector cache and the embedding service |
-| `packages/cli`             | The penmoss CLI                                                                                              |
-| `apps/web`                 | The React app, loaded by the Mac app and the test harness; its IndexedDB store (`src/store`)                 |
-| `apps/desktop`             | The Mac app's main process, preload, capture window and packaging                                            |
-| `apps/android`             | The Android app                                                                                              |
-| `apps/relay`               | The relay                                                                                                    |
-| `apps/extension`           | The Chrome, Chromium and Firefox MV3 browser extension                                                       |
-| `apps/telemetry`           | The usage-data ingest Worker and its D1 schema, rollups and named queries                                    |
-| `apps/telemetry-dashboard` | The read-only usage dashboard Worker, behind Cloudflare Access                                               |
+| Package                    | Holds                                                                                                                                                           |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/core`            | The markdown codec at its root; schema, ids, links, tags, periodic notes and the rest by subpath (pure)                                                         |
+| `packages/analytics`       | Usage analytics event format, catalogue (per area), validation, consent, scrubber, store, sender and host                                                       |
+| `packages/host-api`        | Shared host bridge contract (`PenmossDesktop`), CSP builders, drag-region selectors and IPC git transport                                                       |
+| `packages/editor`          | TipTap extensions, clipboard, slash menu, the editor's collaboration binding and stylesheets (`@penmoss/editor/styles.css`, A1994)                              |
+| `packages/model`           | Yjs documents, records, comments, tags, history, search index, a note as markdown and its edits (subpaths)                                                      |
+| `packages/git-notebook`    | The git-notebook engine, shared `SyncScheduler`, `ServedSlot` and `CommitIdentityPolicy`, History, the local notes API and MCP tools, the transports            |
+| `packages/plugins`         | Plugin manifests, registries, shipped plugin bundles and agent plugin helpers                                                                                   |
+| `packages/plugin-runner`   | Sandboxed iframe runner for plugin views and Pages                                                                                                              |
+| `plugins/*`                | First-party plugins shipped with the app (Pages, Excalidraw, Mermaid, Tables, Dates, Outliner, Templater, …)                                                    |
+| `packages/ui`              | Shared React primitives, themes and shared app/token stylesheets (web-only feature styles live in `apps/web`, A1994)                                            |
+| `packages/embed`           | Search by meaning on the Mac: the model store, the ONNX embedder, the vector cache, the embedding service and the shared lease-guarded `MeaningIndexer` (A1995) |
+| `packages/cli`             | The penmoss CLI                                                                                                                                                 |
+| `packages/lint`            | Custom ESLint rules enforcing Penmoss package boundaries, command coverage, confirmations and error handling (A1983)                                            |
+| `packages/test-kit`        | Private shared test helpers, contract writer (`writeContract`), fakes and canary fixtures                                                                       |
+| `apps/web`                 | The React app, loaded by the Mac app and the test harness; its IndexedDB store (`src/store`)                                                                    |
+| `apps/desktop`             | The Mac app's main process, preload, capture window and packaging                                                                                               |
+| `apps/android`             | The Android app                                                                                                                                                 |
+| `apps/relay`               | The relay                                                                                                                                                       |
+| `apps/extension`           | The Chrome, Chromium and Firefox MV3 browser extension                                                                                                          |
+| `apps/telemetry`           | The usage-data ingest Worker and its D1 schema, rollups and named queries                                                                                       |
+| `apps/telemetry-dashboard` | The read-only usage dashboard Worker, behind Cloudflare Access                                                                                                  |
 
 ## Stack
 

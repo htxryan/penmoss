@@ -6,14 +6,12 @@
 import { baseViewsText, leftOutWhy, notAVault, type Vault } from '@penmoss/core/obsidian';
 import { counted } from '@penmoss/core/words';
 import { UsageError } from '../args';
-import type { Command } from '../command';
+import { group, type Command } from '../command';
 import { CliError, EXIT } from '../errors';
 
-const SOURCES = ['obsidian'];
-
-export const importCommand: Command = {
+export const importCommand: Command = group({
   name: 'import',
-  onNotebook: 'change',
+  onNotebook: true,
   summary: 'Bring an Obsidian vault into the notebook',
   usage: ['import obsidian <vault>'],
   description: [
@@ -25,83 +23,84 @@ export const importCommand: Command = {
     'penmoss import obsidian ~/Documents/Garden',
     'penmoss import obsidian ~/Garden --notebook work',
   ],
-  async run(context) {
-    const [source, folder, extra] = context.positionals;
-    if (source === undefined || !SOURCES.includes(source)) {
-      throw new UsageError(
-        source === undefined ? 'missing source: obsidian' : `unknown source “${source}” (obsidian)`,
-      );
-    }
-    if (folder === undefined) throw new UsageError('missing vault (the vault’s folder)');
-    if (extra !== undefined) throw new UsageError(`unexpected argument “${extra}”`);
-    const { readFolder, readFile } = context.io;
-    if (!readFolder || !readFile)
-      throw new CliError(EXIT.ERROR, 'This CLI cannot read files here.');
-    let listed: Awaited<ReturnType<typeof readFolder>>;
-    try {
-      listed = await readFolder(folder);
-    } catch {
-      throw new UsageError(`cannot read the folder “${folder}”`);
-    }
-    if (!listed.entries.some((entry) => /\.md$/i.test(entry.path) && !entry.path.startsWith('.'))) {
-      throw new CliError(EXIT.REFUSED, notAVault(listed.name), 'not_a_vault');
-    }
-    const base = folder.replace(/[\\/]+$/, '');
-    const vault: Vault = {
-      name: listed.name,
-      entries: listed.entries,
-      read: (path) => readFile(`${base}/${path}`),
-    };
-    const { plan, taken } = await context.write((notebook) => notebook.importObsidian(vault));
-    const notes = plan.notes.length;
-    const bases = plan.bases.map((base) => ({
-      id: base.id,
-      title: base.title,
-      path: base.path,
-      views: base.definition.views.map((view) => view.name),
-      notShown: base.notShown,
-    }));
-    const leftOut = plan.leftOut.map((item) => ({ ...item, why: leftOutWhy(item) }));
-    context.emit(
-      {
-        vault: plan.vault,
-        notes,
-        bases,
-        folders: Object.keys(taken.folders).length,
-        files: plan.files.size,
-        skipped: plan.skipped,
-        unresolved: plan.unresolved,
-        leftOut,
+  subcommands: [
+    {
+      name: 'obsidian',
+      changes: true,
+      async run(context) {
+        const [folder] = context.args(['vault (the vault’s folder)']);
+        const { readFolder, readFile } = context.io;
+        if (!readFolder || !readFile)
+          throw new CliError(EXIT.ERROR, 'This CLI cannot read files here.');
+        let listed: Awaited<ReturnType<typeof readFolder>>;
+        try {
+          listed = await readFolder(folder!);
+        } catch {
+          throw new UsageError(`cannot read the folder “${folder}”`);
+        }
+        if (
+          !listed.entries.some((entry) => /\.md$/i.test(entry.path) && !entry.path.startsWith('.'))
+        ) {
+          throw new CliError(EXIT.REFUSED, notAVault(listed.name), 'not_a_vault');
+        }
+        const base = folder!.replace(/[\\/]+$/, '');
+        const vault: Vault = {
+          name: listed.name,
+          entries: listed.entries,
+          read: (path) => readFile(`${base}/${path}`),
+        };
+        const { plan, taken } = await context.write((notebook) => notebook.importObsidian(vault));
+        const notes = plan.notes.length;
+        const bases = plan.bases.map((base) => ({
+          id: base.id,
+          title: base.title,
+          path: base.path,
+          views: base.definition.views.map((view) => view.name),
+          notShown: base.notShown,
+        }));
+        const leftOut = plan.leftOut.map((item) => ({ ...item, why: leftOutWhy(item) }));
+        context.emit(
+          {
+            vault: plan.vault,
+            notes,
+            bases,
+            folders: Object.keys(taken.folders).length,
+            files: plan.files.size,
+            skipped: plan.skipped,
+            unresolved: plan.unresolved,
+            leftOut,
+          },
+          () => [
+            notes === 0 && bases.length === 0
+              ? `Nothing new in “${plan.vault}”: ${plan.skipped === 1 ? 'its one note was' : `all ${counted(plan.skipped, 'note')} were`} brought in before.`
+              : `Imported ${[notes > 0 ? counted(notes, 'note') : '', bases.length > 0 ? counted(bases.length, 'base') : ''].filter(Boolean).join(' and ')} into “${plan.vault}”${plan.files.size > 0 ? `, with ${counted(plan.files.size, 'picture or file', 'pictures and files')}` : ''}.`,
+            ...(notes > 0 && plan.skipped > 0
+              ? [
+                  `${counted(plan.skipped, 'note')} brought in before stayed as ${plan.skipped === 1 ? 'it was' : 'they were'}.`,
+                ]
+              : []),
+            ...(plan.unresolved > 0
+              ? [
+                  `${counted(plan.unresolved, 'link')} ${plan.unresolved === 1 ? 'points' : 'point'} at notes that weren’t in the vault; they stay links to notes not made yet.`,
+                ]
+              : []),
+            ...(plan.bases.length > 0
+              ? [
+                  `Bases (${plan.bases.length}):`,
+                  ...plan.bases.map(
+                    (base) => `  ${base.path.replace(/\.base$/i, '')}: ${baseViewsText(base)}`,
+                  ),
+                ]
+              : []),
+            ...(leftOut.length > 0
+              ? [
+                  `Left out (${leftOut.length}):`,
+                  ...leftOut.map((item) => `  ${item.path}: ${item.why}`),
+                ]
+              : []),
+          ],
+        );
       },
-      () => [
-        notes === 0 && bases.length === 0
-          ? `Nothing new in “${plan.vault}”: ${plan.skipped === 1 ? 'its one note was' : `all ${counted(plan.skipped, 'note')} were`} brought in before.`
-          : `Imported ${[notes > 0 ? counted(notes, 'note') : '', bases.length > 0 ? counted(bases.length, 'base') : ''].filter(Boolean).join(' and ')} into “${plan.vault}”${plan.files.size > 0 ? `, with ${counted(plan.files.size, 'picture or file', 'pictures and files')}` : ''}.`,
-        ...(notes > 0 && plan.skipped > 0
-          ? [
-              `${counted(plan.skipped, 'note')} brought in before stayed as ${plan.skipped === 1 ? 'it was' : 'they were'}.`,
-            ]
-          : []),
-        ...(plan.unresolved > 0
-          ? [
-              `${counted(plan.unresolved, 'link')} ${plan.unresolved === 1 ? 'points' : 'point'} at notes that weren’t in the vault; they stay links to notes not made yet.`,
-            ]
-          : []),
-        ...(plan.bases.length > 0
-          ? [
-              `Bases (${plan.bases.length}):`,
-              ...plan.bases.map(
-                (base) => `  ${base.path.replace(/\.base$/i, '')}: ${baseViewsText(base)}`,
-              ),
-            ]
-          : []),
-        ...(leftOut.length > 0
-          ? [
-              `Left out (${leftOut.length}):`,
-              ...leftOut.map((item) => `  ${item.path}: ${item.why}`),
-            ]
-          : []),
-      ],
-    );
-  },
-};
+    },
+  ],
+});

@@ -11,7 +11,7 @@ import app.penmoss.NotebookGraph
 import app.penmoss.TestGraphs
 import app.penmoss.capture.Captures
 import app.penmoss.data.NoteEntity
-import app.penmoss.data.PenmossDatabase
+import app.penmoss.data.DeviceDatabase
 import app.penmoss.security.SecretBox
 import app.penmoss.stopMainScope
 import app.penmoss.ui.common.FolderItem
@@ -53,7 +53,7 @@ class RootSnackbarTest {
 
             override fun open(sealed: ByteArray) = sealed
         }
-        graph = TestGraphs.notebook(context, DeviceGraph(context, database = PenmossDatabase.inMemory(context), box = box))
+        graph = TestGraphs.notebook(context, DeviceGraph(context, database = DeviceDatabase.inMemory(context), box = box))
         root = RootUi(graph, NavHostController(context), context, NoteSelection(), window = null, screenScope = screens)
     }
 

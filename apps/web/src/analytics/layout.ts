@@ -21,7 +21,7 @@ import {
   type Props,
   type SidebarState,
   type ThemeModeName,
-} from '@penmoss/core/analytics';
+} from '@penmoss/analytics';
 import { record } from './record';
 
 /** How long the layout must hold before it is recorded. */

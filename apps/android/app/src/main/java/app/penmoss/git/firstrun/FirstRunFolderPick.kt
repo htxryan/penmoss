@@ -8,13 +8,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -24,8 +28,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
@@ -192,7 +201,7 @@ internal fun FolderPick(
                 Text(
                     if (chosen.isEmpty()) "Root (${repo.fullName})" else "$chosen/",
                     Modifier.testTag("first-run-folder-chosen"),
-                    style = MaterialTheme.roles.help.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+                    style = MaterialTheme.roles.help.copy(fontFamily = FontFamily.Monospace),
                 )
             }
             Link("New Folder…", "first-run-new-folder-open", "folder-plus", event = "firstrun.folder.new-folder") { making = true }
@@ -208,16 +217,16 @@ internal fun FolderPick(
             filtered = shown != null,
         ) { open = if (open.isNotEmpty()) emptySet() else children.keys.filter { it.isNotEmpty() }.toSet() }
         if (notebooks.isNotEmpty()) {
-            androidx.compose.material3.FilterChip(
+            FilterChip(
                 selected = onlyNotebooks,
                 onClick = trackedClick("firstrun.folder.only-notebooks") { onlyNotebooks = !onlyNotebooks },
                 label = { Text("Notebooks (${notebooks.size})", maxLines = 1, softWrap = false) },
                 leadingIcon = { LucideGlyph("notebook", null, 16) },
-                shape = androidx.compose.ui.graphics.RectangleShape,
+                shape = RectangleShape,
                 modifier = Modifier.testTag("first-run-folder-notebooks"),
             )
         }
-        androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxWidth().selectableGroup().testTag("first-run-folder-tree")) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().selectableGroup().testTag("first-run-folder-tree")) {
             if (shown == null && "" in free) {
                 item(key = "") { RootRow(repo.fullName, chosen == "") { chosen = "" } }
             }
@@ -297,7 +306,7 @@ private fun NewFolderDialog(inside: String, onDismiss: () -> Unit, onMake: (Stri
             }
         },
         dismiss = { Plain("Cancel", "first-run-new-folder-cancel", "x", onClick = onDismiss, event = "firstrun.folder.cancel") },
-        shape = androidx.compose.ui.graphics.RectangleShape,
+        shape = RectangleShape,
     )
 }
 
@@ -320,16 +329,16 @@ private fun RootRow(repo: String, selected: Boolean, onSelect: () -> Unit) {
             .fillMaxWidth()
             .height(44.dp)
             .selectable(selected, role = Role.RadioButton, onClick = trackedClick("firstrun.folder", onSelect))
-            .background(if (selected) colours.primary.copy(alpha = 0.18f) else androidx.compose.ui.graphics.Color.Transparent)
+            .background(if (selected) colours.primary.copy(alpha = 0.18f) else Color.Transparent)
             .padding(start = 8.dp, end = 10.dp)
             .testTag("first-run-folder-option"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides colours.primary) { LucideGlyph("book", null, 20) }
-        Text("Root", style = MaterialTheme.roles.rowLabel.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium))
-        Text("Top of the repository", Modifier.weight(1f), style = MaterialTheme.roles.help, color = colours.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-        if (selected) androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides colours.primary) { LucideGlyph("check", "Chosen", 20) }
+        CompositionLocalProvider(LocalContentColor provides colours.primary) { LucideGlyph("book", null, 20) }
+        Text("Root", style = MaterialTheme.roles.rowLabel.copy(fontWeight = FontWeight.Medium))
+        Text("Top of the repository", Modifier.weight(1f), style = MaterialTheme.roles.help, color = colours.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (selected) CompositionLocalProvider(LocalContentColor provides colours.primary) { LucideGlyph("check", "Chosen", 20) }
     }
 }
 

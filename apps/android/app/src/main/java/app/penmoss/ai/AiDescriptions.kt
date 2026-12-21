@@ -2,6 +2,7 @@ package app.penmoss.ai
 
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import app.penmoss.engine.attempt
 import app.penmoss.engine.git.AiHost
 import app.penmoss.security.SecretBox
 import kotlinx.coroutines.Dispatchers
@@ -111,7 +112,7 @@ class AnthropicClient(private val http: AiHttp, private val base: String = "http
         )
         val response = exchange { http.call("POST", "$base/v1/messages", headers(key), body.toString()) } ?: return OFFLINE
         if (response.code !in 200..299) return failure(response.code)
-        val content = runCatching { json.parseToJsonElement(response.body) as? JsonObject }.getOrNull()?.get("content") as? JsonArray
+        val content = attempt { json.parseToJsonElement(response.body) as? JsonObject }.getOrNull()?.get("content") as? JsonArray
         val text = content?.mapNotNull { block ->
             (block as? JsonObject)?.takeIf { (it["type"] as? JsonPrimitive)?.contentOrNull == "text" }
                 ?.let { (it["text"] as? JsonPrimitive)?.contentOrNull }

@@ -5,13 +5,13 @@
  */
 import type { NoteRecord } from '@penmoss/model/record';
 import { describe, expect, it, vi } from 'vitest';
-import { vaultDocuments } from '../../../../packages/core/test/support/search-vault-docs';
+import { vaultDocuments } from '@penmoss/core/testing/search-vault-docs';
 import type {
   DesktopMeaning,
   DesktopMeaningHit,
   DesktopMeaningNote,
   DesktopMeaningStatus,
-} from '../../src/desktop/bridge';
+} from '@penmoss/host-api';
 import { MEANING_DOWNLOADING, MEANING_NOT_READY, NotebookMeaning } from '../../src/search/meaning';
 import { coverageNotice } from '@penmoss/core/search';
 import { NO_FILTERS, SearchService, type SearchRequest } from '../../src/search/service';

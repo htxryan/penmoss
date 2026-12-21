@@ -6,7 +6,13 @@
  * `options.html` updates an open side panel immediately.
  */
 import { useCallback, useEffect, useState } from 'react';
+import {
+  sendExtensionMessage,
+  type ExtensionRuntimeLike,
+} from '@penmoss/host-api/extension-messages';
 import type { ExtensionBackend } from './backend';
+import { extensionBroadcastHub } from './hub';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export type OpenNotesIn = 'mac-if-running' | 'browser-app' | 'extension-page';
 
@@ -69,50 +75,36 @@ function parseDesignated(value: unknown): DesignatedNote | null {
 }
 
 function notifyPrefsChanged(): void {
-  try {
-    const channel = new BroadcastChannel('penmoss-extension');
-    channel.postMessage({ kind: 'prefs' });
-    channel.close();
-  } catch {
-    // Ignore when BroadcastChannel is unavailable.
-  }
+  extensionBroadcastHub().post({ kind: 'prefs' });
 }
 
 async function readKey(key: string): Promise<unknown> {
   const area = browserStorage();
   if (area) {
-    try {
+    const found = await bestEffort(async () => {
       const result = await area.get(key);
-      if (key in result) return result[key];
-    } catch {
-      // Fall through to localStorage.
-    }
+      return key in result ? { value: result[key] } : undefined;
+    });
+    if (found) return found.value;
   }
-  try {
+  return bestEffort(() => {
     const raw = globalThis.localStorage?.getItem(key);
-    if (raw !== null && raw !== undefined) return JSON.parse(raw) as unknown;
-  } catch {
-    // Ignore storage read errors.
-  }
-  return undefined;
+    return raw !== null && raw !== undefined ? (JSON.parse(raw) as unknown) : undefined;
+  });
 }
 
 async function writeKey(key: string, value: unknown): Promise<void> {
   const area = browserStorage();
   if (area) {
-    try {
+    await bestEffort(async () => {
       if (value === null || value === undefined) await area.remove(key);
       else await area.set({ [key]: value });
-    } catch {
-      // Fall through to localStorage.
-    }
+    });
   }
-  try {
+  bestEffort(() => {
     if (value === null || value === undefined) globalThis.localStorage?.removeItem(key);
     else globalThis.localStorage?.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore storage write errors.
-  }
+  });
   notifyPrefsChanged();
 }
 
@@ -174,11 +166,14 @@ export function openExtensionPage(path: string): void {
 /** Asks the background worker to open the browser side panel / sidebar. */
 export async function openExtensionSidePanel(): Promise<void> {
   const g = globalThis as {
-    chrome?: { runtime?: { sendMessage?(msg: unknown): Promise<unknown> } };
-    browser?: { runtime?: { sendMessage?(msg: unknown): Promise<unknown> } };
+    chrome?: { runtime?: Partial<ExtensionRuntimeLike> };
+    browser?: { runtime?: Partial<ExtensionRuntimeLike> };
   };
   const runtime = g.browser?.runtime ?? g.chrome?.runtime;
-  await runtime?.sendMessage?.({ type: 'penmoss:openPanel' }).catch(() => null);
+  if (!runtime?.sendMessage) return;
+  await sendExtensionMessage(runtime as ExtensionRuntimeLike, 'penmoss:openPanel').catch(
+    () => null,
+  );
 }
 
 export interface OpenNoteResult {
@@ -237,19 +232,10 @@ export function useOpenNotesIn(): readonly [OpenNotesIn, (next: OpenNotesIn) => 
       });
     };
     refresh();
-    let channel: BroadcastChannel | null = null;
-    try {
-      channel = new BroadcastChannel('penmoss-extension');
-      channel.addEventListener('message', (event: MessageEvent<unknown>) => {
-        const data = event.data as { kind?: unknown } | null;
-        if (data?.kind === 'prefs') refresh();
-      });
-    } catch {
-      // Ignore if BroadcastChannel is unavailable.
-    }
+    const off = extensionBroadcastHub().subscribe('prefs', refresh);
     return () => {
       alive = false;
-      channel?.close();
+      off();
     };
   }, []);
 
@@ -304,19 +290,10 @@ export function useJournalNewTab(): readonly [boolean, (next: boolean) => void] 
       });
     };
     refresh();
-    let channel: BroadcastChannel | null = null;
-    try {
-      channel = new BroadcastChannel('penmoss-extension');
-      channel.addEventListener('message', (event: MessageEvent<unknown>) => {
-        const data = event.data as { kind?: unknown } | null;
-        if (data?.kind === 'prefs') refresh();
-      });
-    } catch {
-      // Ignore if BroadcastChannel is unavailable.
-    }
+    const off = extensionBroadcastHub().subscribe('prefs', refresh);
     return () => {
       alive = false;
-      channel?.close();
+      off();
     };
   }, []);
 

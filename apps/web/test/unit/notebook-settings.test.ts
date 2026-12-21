@@ -5,8 +5,12 @@ import {
   activityAgents,
   filterActivity,
   mergeActivity,
-} from '../../src/sources/agent-activity-list';
-import { CONTROL_TAB, notebookTab, notebookTabPath } from '../../src/sources/notebook-tabs';
+} from '../../src/sources/settings/agent-activity-list';
+import {
+  CONTROL_TAB,
+  notebookTab,
+  notebookTabPath,
+} from '../../src/sources/settings/notebook-tabs';
 import {
   PULL_CHOICES,
   PUSH_CHOICES,
@@ -17,7 +21,7 @@ import {
   pushChoices,
   pushWords,
   syncLine,
-} from '../../src/sources/sync-words';
+} from '../../src/sources/settings/sync-words';
 
 // PEN-146: Settings → Notebooks' words and tabs, and Agent Activity across notebooks.
 

@@ -1,5 +1,6 @@
 package app.penmoss.ui.bases
 
+import app.penmoss.engine.Contracts
 import android.content.Context
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
@@ -13,19 +14,17 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.penmoss.DeviceGraph
 import app.penmoss.NotebookGraph
 import app.penmoss.TestGraphs
+import app.penmoss.data.DeviceDatabase
 import app.penmoss.data.PenmossDatabase
-import app.penmoss.engine.api.HttpPenmossApi
+import app.penmoss.engine.api.FakeNotebookApi
 import app.penmoss.engine.api.NewBaseChoice
 import app.penmoss.engine.api.NewBaseGuide
 import app.penmoss.engine.api.NewBaseSource
-import app.penmoss.engine.api.NotebookApi
 import app.penmoss.stopMainScope
 import app.penmoss.ui.common.PenmossTheme
-import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
-import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -45,7 +44,7 @@ class NewBaseSheetTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val contract = Json.parseToJsonElement(
-        (System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("new-base-v1.json") } ?: File("../contract/new-base-v1.json")).readText(),
+        Contracts.read("new-base-v1.json"),
     ).jsonObject
 
     /** The page's answers, decoded as strictly as can be: a key Kotlin doesn't know fails here. */
@@ -54,14 +53,14 @@ class NewBaseSheetTest {
     private val words = strict.decodeFromJsonElement(NewBaseGuide.serializer(), contract.getValue("words"))
     private val asked = CopyOnWriteArrayList<Pair<NewBaseSource, NewBaseChoice?>>()
 
-    private val api = object : NotebookApi by HttpPenmossApi("http://127.0.0.1:9/", OkHttpClient()) {
+    private val api = object : FakeNotebookApi() {
         override suspend fun guideNewBase(source: NewBaseSource, choice: NewBaseChoice?): NewBaseGuide {
             asked += source to choice
             return if (choice != null) words else folder
         }
     }
 
-    private val device = DeviceGraph(context, database = PenmossDatabase.inMemory(context), box = TestGraphs.box)
+    private val device = DeviceGraph(context, database = DeviceDatabase.inMemory(context), box = TestGraphs.box)
     private val graph = NotebookGraph(context, device, PenmossDatabase.inMemory(context), "local-test", "01JBN00000000000000000TEST", "Notes", api)
     private val made = CopyOnWriteArrayList<Pair<String, NewBaseChoice>>()
     private var blank = 0

@@ -5,7 +5,6 @@
  * (app-bridge.ts) as `window.penmossDesktop` and the relay's words for where notebooks are.
  * Signed out, it goes to the relay's sign-in, which comes back here.
  */
-import { RELAY_WORDS, setHostWords } from '../sources/host-words';
 import { appDesktop, type AppSession } from './app-bridge';
 import { answeredMode, keptBrowserId, startIn, tellRelay } from './this-browser';
 
@@ -30,7 +29,6 @@ export async function startOnRelay(): Promise<void> {
   const response = await fetch('/app/session', { credentials: 'same-origin' }).catch(() => null);
   if (response?.status === 401) await signInAgain();
   const session = response?.ok ? ((await response.json()) as AppSession) : OFFLINE;
-  setHostWords(RELAY_WORDS);
   let mode = answeredMode(session);
   if (!mode) {
     const { askThisComputer } = await import('./ask-this-computer');

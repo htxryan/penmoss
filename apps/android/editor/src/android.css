@@ -3,8 +3,7 @@
  * native top bar, and pads for the system bars it is drawn behind. Colours
  * come from the theme tokens only (A244).
  */
-html,
-body {
+html:has(> body.android-editor) {
   margin: 0;
   background: var(--pm-bg);
   color: var(--pm-fg);
@@ -58,7 +57,7 @@ body {
  * the keyboard formats (T33, A301), and Android's own selection menu sits
  * where the toolbar would.
  */
-.pm-toolbar {
+body.android-editor .pm-toolbar {
   display: none !important;
 }
 
@@ -115,7 +114,7 @@ body {
   min-height: 44px;
 }
 
-.pm-lightbox-stage {
+body.android-editor .pm-lightbox-stage {
   touch-action: none;
 }
 
@@ -125,12 +124,12 @@ body {
  * narrow note it left screenshots unreadable. The width stays in the note for the Mac; the phone
  * neither uses nor changes it, so the handle and the Width field go.
  */
-.note-body .pm-image img {
+.android-note .note-body .pm-image img {
   width: auto !important;
 }
 
-.note-body .pm-image-resize,
-.note-body .pm-image-tools label:has(> .pm-image-width) {
+.android-note .note-body .pm-image-resize,
+.android-note .note-body .pm-image-tools label:has(> .pm-image-width) {
   display: none;
 }
 
@@ -143,7 +142,7 @@ body {
  * The note's description under its title (PEN-161), when Settings → Note says so: a sentence or
  * two in the details' colour, as the Mac shows it.
  */
-.doc-meta-description {
+.android-note .doc-meta-description {
   margin: -0.4rem 0 0.9rem;
   color: var(--pm-color-meta, var(--pm-muted));
   font-size: var(--pm-text-body);

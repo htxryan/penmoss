@@ -13,9 +13,23 @@
  * it in (`take`): the same notebook, another one this server serves, or another engine page on
  * a phone.
  */
-import { keyBetween, type SortMode } from '@penmoss/core/workspace';
+import {
+  importedBefore,
+  newPropertyTypes,
+  planObsidianImport,
+  type ObsidianPlan,
+  type Vault,
+} from '@penmoss/core/obsidian';
+import { folderPath, keyBetween, type SortMode } from '@penmoss/core/workspace';
+import { obsidianBundle, readObsidianSource } from '@penmoss/model/obsidian';
 import { copyNote, copyTitle, noteAttachmentPaths } from '@penmoss/model/records';
-import { readWorkspace, registerNote, setSortMode } from '@penmoss/model/workspace';
+import {
+  readPropertySchema,
+  readWorkspace,
+  registerNote,
+  setPropertySchemaEntry,
+  setSortMode,
+} from '@penmoss/model/workspace';
 import * as Y from '@y/y';
 import { LocalError, type NoteCatalog } from './catalog';
 import type { NotebookOps } from '../ops';
@@ -170,7 +184,7 @@ export class LocalTransfer {
     folderId: string | null,
     options: { readonly tags?: boolean } = {},
   ): Promise<TakenBundle> {
-    this.notes.op(() => this.ops.requireFolder(folderId));
+    this.ops.requireFolder(folderId);
     const placed = new Map<string | null, string | null>([[null, folderId]]);
     const place = (parent: string | null): string | null => {
       if (placed.has(parent)) return placed.get(parent)!;
@@ -179,9 +193,7 @@ export class LocalTransfer {
     };
     const folders: Record<string, string> = {};
     for (const folder of bundle.folders) {
-      const id = this.notes.op(() =>
-        this.ops.createFolder({ name: folder.name, parentId: place(folder.parent) }),
-      );
+      const id = this.ops.createFolder({ name: folder.name, parentId: place(folder.parent) });
       if (folder.sortMode !== 'manual') setSortMode(this.workspace, id, folder.sortMode);
       placed.set(folder.id, id);
       folders[folder.id] = id;
@@ -226,16 +238,49 @@ export class LocalTransfer {
     const notes: string[] = [];
     for (const id of items.notes ?? []) {
       if (!this.notes.heldIds().includes(id)) continue;
-      this.notes.op(() => this.ops.trash(id));
+      this.ops.trash(id);
       notes.push(id);
     }
     const folders: string[] = [];
     for (const id of items.folders ?? []) {
       if (!this.notes.folder(id)) continue;
-      this.notes.op(() => this.ops.deleteFolder(id));
+      this.ops.deleteFolder(id);
       folders.push(id);
     }
     return { notes, folders };
+  }
+
+  /**
+   * Brings an Obsidian vault in (PEN-208): a folder named after it at the top, holding its
+   * folders, notes, pictures, files and bases (PEN-273), and its property types. A second run on the same vault adds only the notes not
+   * imported before (in Trash or not), in the folders made before.
+   */
+  async importObsidian(
+    vault: Vault,
+    options: { readonly progress?: (done: number, total: number) => void } = {},
+  ): Promise<{ readonly plan: ObsidianPlan; readonly taken: TakenBundle }> {
+    const sources = this.notes.all({ bases: true, items: true }).flatMap((info) => {
+      const source = readObsidianSource(this.notes.require(info.id).doc);
+      return source?.vault === vault.name
+        ? [{ id: info.id, path: source.path, folder: info.folderId }]
+        : [];
+    });
+    const before = importedBefore(sources, (id) => this.notes.folder(id)?.parentId ?? null);
+    const root = before.folders.get('');
+    const rootPath = root ? folderPath(readWorkspace(this.workspace).folders, root) : null;
+    const plan = await planObsidianImport(vault, {
+      newId: this.newId,
+      before,
+      ...(rootPath ? { rootPath } : {}),
+      ...(options.progress ? { progress: options.progress } : {}),
+    });
+    const bundle = obsidianBundle(plan, { now: new Date(this.clock()) });
+    const taken = await this.take(bundle, null);
+    // `.obsidian/types.json`: a type for each property the notebook doesn't type yet.
+    for (const [name, type] of newPropertyTypes(plan, readPropertySchema(this.workspace))) {
+      setPropertySchemaEntry(this.workspace, name, { type });
+    }
+    return { plan, taken };
   }
 }
 

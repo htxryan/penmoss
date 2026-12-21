@@ -12,7 +12,7 @@ import {
   type ServiceNote,
   type ServiceStatus,
 } from '@penmoss/embed/service';
-import type { DesktopMeaningStatus } from '../../../src/desktop/bridge';
+import type { DesktopMeaningStatus } from '@penmoss/host-api';
 
 /** Words by concept: power cuts, baking, travel in Japan. */
 export const CONCEPTS: Readonly<Record<string, number>> = Object.fromEntries(

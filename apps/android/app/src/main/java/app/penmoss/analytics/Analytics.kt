@@ -1,8 +1,10 @@
 package app.penmoss.analytics
 
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,7 +18,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import java.util.concurrent.atomic.AtomicLong
 
 /** What the phone fills in for every event it records. */
 data class ClientFields(
@@ -280,7 +281,7 @@ class AnalyticsService(
      * again later (offline, a 5xx, a 429). Only ever called off the main thread (the worker).
      */
     suspend fun sendDue(): Boolean = sending.withLock {
-        sendJob = kotlinx.coroutines.currentCoroutineContext()[Job]
+        sendJob = currentCoroutineContext()[Job]
         flush()
         repeat(MAX_BATCHES_PER_RUN) {
             val state = stateNow()

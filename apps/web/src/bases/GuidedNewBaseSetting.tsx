@@ -1,7 +1,7 @@
 import { GUIDED_NEW_BASE_SETTING, guidedNewBaseOf } from '@penmoss/core/settings';
 import { useId } from 'react';
-import { SettingRow, Switch } from '../pages/settings-rows';
-import { useAppSettings } from '../sources/hooks';
+import { SettingRow, Switch } from '../settings/kit';
+import { useAppSettings } from '../sources';
 
 /**
  * Guided New Base (PEN-274): whether New Base opens its steps (Notes, Properties, Layout, Name)

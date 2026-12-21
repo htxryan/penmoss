@@ -25,6 +25,7 @@ import {
   sameStamp,
   withTakeoverGuard,
 } from '@penmoss/core/node/exclusive-file';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export interface LeaseHolder {
   readonly writer: string;
@@ -191,7 +192,7 @@ export class Lease {
     if (this.lost) return;
     this.lost = true;
     const found = await readHolder(this.path);
-    if (found?.holder.token === this.holder.token) await unlink(this.path).catch(() => undefined);
+    if (found?.holder.token === this.holder.token) await bestEffort(unlink(this.path));
   }
 
   private start(): void {
@@ -207,7 +208,7 @@ export class Lease {
   private async beat(): Promise<void> {
     if (!(await this.held())) return;
     const now = new Date();
-    await utimes(this.path, now, now).catch(() => undefined);
+    await bestEffort(utimes(this.path, now, now));
   }
 
   private lose(): void {

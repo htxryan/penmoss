@@ -41,14 +41,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.NotebookGraph
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
+import app.penmoss.analytics.typedLength
 import app.penmoss.editor.ExtractAsk
 import app.penmoss.editor.TemplateQuestionsAsk
 import app.penmoss.engine.api.TemplateEntry
 import app.penmoss.engine.api.TemplateList
-import app.penmoss.engine.bridge.LeaveBehind
 import app.penmoss.engine.bridge.ComposerBridge
-import app.penmoss.analytics.typedLength
+import app.penmoss.engine.bridge.LeaveBehind
+import app.penmoss.ui.bases.folderPathOf
 import app.penmoss.ui.common.DialogButton
+import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.SQUARE
@@ -56,6 +58,7 @@ import app.penmoss.ui.common.SheetTitle
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.folders.FolderPickerFor
+import app.penmoss.engine.attempt
 import kotlinx.coroutines.flow.map
 
 /*
@@ -81,12 +84,10 @@ sealed interface TemplatesLoad {
 }
 
 /** The notebook's templates, from its engine after this phone's edits are sent. */
-internal suspend fun loadTemplates(graph: NotebookGraph): TemplatesLoad = try {
-    TemplatesLoad.Loaded(graph.api.templates())
-} catch (error: Exception) {
-    if (error is kotlinx.coroutines.CancellationException) throw error
-    TemplatesLoad.Failed("Couldn’t read the templates: ${error.message?.trimEnd('.') ?: "the notebook didn’t answer"}.")
-}
+internal suspend fun loadTemplates(graph: NotebookGraph): TemplatesLoad =
+    attempt { TemplatesLoad.Loaded(graph.api.templates()) }.getOrElse { error ->
+        TemplatesLoad.Failed("Couldn’t read the templates: ${error.message?.trimEnd('.') ?: "the notebook didn’t answer"}.")
+    }
 
 /**
  * The notebook's templates to choose from (PEN-363), found as you type. Without a Templates
@@ -243,7 +244,7 @@ fun ExtractDialog(
     var leave by rememberSaveable(ask.request) { mutableStateOf(LeaveBehind.LINK) }
     var choosing by remember { mutableStateOf(false) }
     val folders by remember { graph.store.folders.observeFolders() }.collectAsStateWithLifecycle(emptyList())
-    val folderName = remember(folders, folder) { app.penmoss.ui.bases.folderPathOf(folders, folder) ?: app.penmoss.ui.common.Items.TOP_LEVEL }
+    val folderName = remember(folders, folder) { folderPathOf(folders, folder) ?: Items.TOP_LEVEL }
     PenmossDialog(
         title = "Extract to New Note",
         onDismiss = onDismiss,

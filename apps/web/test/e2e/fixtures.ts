@@ -7,6 +7,7 @@
  * makes it on its first sync). `test.use({ seed: … })` seeds folders and notes first, pushed by
  * another writer, and `seed: null` starts with no notebook at all (the first run).
  */
+import { MAC_HOST } from '@penmoss/host-api';
 import {
   test as base,
   expect,
@@ -116,7 +117,7 @@ export async function connectContext(
   });
   const meaning = options.meaning ? host.enableMeaning() : null;
   await context.addInitScript(installFakeBridge, {
-    platform: process.platform,
+    host: MAC_HOST,
     meaning: meaning !== null,
     macWindow: options.macWindow === true,
     analytics: options.analytics ?? null,

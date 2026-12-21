@@ -9,6 +9,7 @@ import { execFile } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
+import { fromBase64 as base64ToBytes, toBase64 as bytesToBase64 } from '@penmoss/core/base64';
 import {
   envOptsOut,
   eventProblem,
@@ -16,20 +17,30 @@ import {
   stateFor,
   type AnalyticsEvent,
   type EventKind,
-} from '@penmoss/core/analytics';
+} from '@penmoss/analytics';
 import { CLIP_LIMITS, type ClipReason } from '@penmoss/core/clip';
-import { ClipGuard, Collected, type Resolve } from '@penmoss/core/clip-guard';
+import {
+  CLIP_PICTURE_BYTES,
+  CLIP_USER_AGENT,
+  ClipGuard,
+  fetchClipHop,
+  guardedClipGet,
+  type Resolve,
+} from '@penmoss/core/clip-guard';
 import {
   decodeWire,
   encodeWire,
   isTransportOp,
+  PULL_EVERY_MIN,
+  PUSH_DELAY_S,
   runTransportOp,
   type WriterRecord,
 } from '@penmoss/git-notebook';
 import { isTokenText } from '@penmoss/git-notebook/identity';
 import { lockNotebook, redactRemote, remoteParts } from '@penmoss/git-notebook/node';
+import type { NativeHostHandler } from '@penmoss/core/extension/native';
+import type { GitAnswer, GitNotebookInfo } from '@penmoss/host-api';
 import type { AnalyticsIo, TokenStore } from './io';
-import type { NativeHostHandler, NativeHostNotebook } from './native-host';
 import { Clones, type ClonesOptions } from './notebooks/clone';
 import { githubAccountOf } from './github-api';
 import { NotebookRegistry } from './notebooks/registry';
@@ -37,9 +48,6 @@ import { nodeTokenStore } from './token-store';
 import { VERSION } from './version';
 
 const execFileAsync = promisify(execFile);
-const PICTURE_BYTES = 20 * 1024 * 1024;
-const CLIP_USER_AGENT =
-  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36';
 
 export interface NodeNativeHostOptions {
   readonly home: string;
@@ -55,21 +63,7 @@ export interface NodeNativeHostOptions {
   readonly isAppRunning?: () => Promise<boolean>;
   readonly fetch?: typeof fetch;
   readonly resolveDns?: Resolve;
-}
-
-function bytesToBase64(bytes: Uint8Array): string {
-  let binary = '';
-  for (let i = 0; i < bytes.byteLength; i += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  }
-  return btoa(binary);
-}
-
-function base64ToBytes(text: string): Uint8Array {
-  const binary = atob(text);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-  return bytes;
+  readonly resolveSshHost?: ClonesOptions['resolveSshHost'];
 }
 
 const defaultResolveDns: Resolve = async (host) =>
@@ -85,30 +79,12 @@ async function defaultIsAppRunning(platform: NodeJS.Platform): Promise<boolean> 
   }
 }
 
-async function readAtMost(response: Response, limit: number): Promise<Uint8Array | null> {
-  const declared = Number(response.headers.get('content-length') ?? NaN);
-  if (declared > limit) {
-    await response.body?.cancel();
-    return null;
-  }
-  const body = new Collected(limit);
-  const reader = response.body?.getReader() as
-    { read(): Promise<{ done: boolean; value?: Uint8Array }>; cancel(): Promise<void> } | undefined;
-  if (!reader) return body.bytes();
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) return body.bytes();
-    if (value && !body.add(value)) {
-      await reader.cancel();
-      return null;
-    }
-  }
-}
-
 const BROWSER_ID = /^[0-9a-f]{16,64}$/i;
 
 /** Builds the Node-backed handler for `penmoss native-host`. */
-export function nodeNativeHostHandler(options: NodeNativeHostOptions): NativeHostHandler {
+export function nodeNativeHostHandler(
+  options: NodeNativeHostOptions,
+): NativeHostHandler<GitNotebookInfo, GitAnswer<unknown>> {
   const secrets: TokenStore =
     options.secrets ??
     nodeTokenStore({
@@ -126,6 +102,7 @@ export function nodeNativeHostHandler(options: NodeNativeHostOptions): NativeHos
       env: options.env,
       ...(options.gitEnv ? { gitEnv: options.gitEnv } : {}),
       ...(options.transport ? { transport: options.transport } : {}),
+      ...(options.resolveSshHost ? { resolveSshHost: options.resolveSshHost } : {}),
       githubAccount: githubAccountOf(options.env),
     },
     secrets,
@@ -150,7 +127,7 @@ export function nodeNativeHostHandler(options: NodeNativeHostOptions): NativeHos
         registry.read(),
         (options.isAppRunning ?? (() => defaultIsAppRunning(options.platform)))(),
       ]);
-      const notebooks: NativeHostNotebook[] = [];
+      const notebooks: GitNotebookInfo[] = [];
       for (const entry of reg.notebooks) {
         const parts = remoteParts(entry.remote);
         const token = await clones.tokenOf(entry);
@@ -164,8 +141,8 @@ export function nodeNativeHostHandler(options: NodeNativeHostOptions): NativeHos
           host: parts?.host ?? 'git',
           branch: entry.branch,
           dir: entry.dir,
-          pushDelayS: 5,
-          pullEveryMin: 1,
+          pushDelayS: PUSH_DELAY_S,
+          pullEveryMin: PULL_EVERY_MIN,
           sign: entry.sign !== false,
           author: null,
           hasToken: Boolean(token),
@@ -275,35 +252,16 @@ export function nodeNativeHostHandler(options: NodeNativeHostOptions): NativeHos
       if (!address || address.length > CLIP_LIMITS.address) {
         return { ok: false, reason: 'scheme' satisfies ClipReason };
       }
-      const signal = AbortSignal.timeout(CLIP_LIMITS.pictureMs);
-      let url = address;
-      try {
-        for (let hop = 0; ; hop += 1) {
-          const early = await guard.check(url);
-          if (early) return { ok: false, reason: early };
-          const response = await http(url, {
-            redirect: 'manual',
-            headers: { accept: 'image/*', 'user-agent': CLIP_USER_AGENT },
-            signal,
-          });
-          const location = response.headers.get('location');
-          if (response.status >= 300 && response.status < 400 && location) {
-            await response.body?.cancel();
-            if (hop >= CLIP_LIMITS.redirects) return { ok: false, reason: 'redirects' };
-            url = new URL(location, url).href;
-            continue;
-          }
-          if (response.status < 200 || response.status >= 300) {
-            await response.body?.cancel();
-            return { ok: false, reason: 'status', status: response.status };
-          }
-          const bytes = await readAtMost(response, PICTURE_BYTES);
-          if (!bytes) return { ok: false, reason: 'size' };
-          return { ok: true, base64: bytesToBase64(bytes) };
-        }
-      } catch {
-        return { ok: false, reason: signal.aborted ? 'timeout' : 'network' };
-      }
+      const got = await guardedClipGet({
+        guard,
+        url: address,
+        limit: CLIP_PICTURE_BYTES,
+        timeoutMs: CLIP_LIMITS.pictureMs,
+        hop: fetchClipHop(http, { accept: 'image/*', 'user-agent': CLIP_USER_AGENT }),
+      });
+      if (!got.ok) return got;
+      if (!got.bytes) return { ok: false, reason: 'size' };
+      return { ok: true, base64: bytesToBase64(got.bytes) };
     },
 
     async open(target) {

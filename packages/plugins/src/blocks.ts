@@ -1,10 +1,9 @@
 /**
  * The block types the note's editor offers (PEN-296 T10, P10): each plugin block that is on, as
- * the editor's `BlockType`. Every platform reads them from here.
+ * the editor's `PluginBlock`. Every platform reads them from here.
  */
 import type { BlockManifest, BlockPicture } from './manifest';
 import type { PluginRegistry, RegisteredPlugin } from './registry';
-import { EXCALIDRAW_ID } from './shipped';
 
 /** A block type the editor offers, with the plugin and file that edit it. */
 export interface PluginBlockType {
@@ -13,18 +12,29 @@ export interface PluginBlockType {
   readonly name: string;
   readonly source: string;
   readonly picture: BlockPicture;
-  readonly insert: { readonly title: string; readonly keywords: readonly string[] };
+  readonly insert: {
+    readonly title: string;
+    readonly command?: string;
+    readonly keywords: readonly string[];
+  };
   /**
-   * Its slash-menu item's id: `drawing` for Excalidraw (A1444), else `plugin-` and its own id in
-   * the letters, digits and dashes an item's id has on every platform (at most 40).
+   * Its slash-menu item's id: derived from `insert.command` (`editor.insert.<slug>` -> `<slug>`)
+   * when declared by a built-in plugin, else `plugin-` and its own id in the letters, digits and
+   * dashes an item's id has on every platform (at most 40).
    */
   readonly item: string;
   readonly plugin: RegisteredPlugin;
   readonly block: BlockManifest;
 }
 
-/** The slash-menu item Excalidraw's drawings have always had (`editor.insert.drawing`). */
-export const DRAWING_ITEM = 'drawing';
+const INSERT_COMMAND_PREFIX = 'editor.insert.';
+
+/** Slash-menu item id derived from a built-in `editor.insert.<slug>` command, or null. */
+function insertItemIdFromCommand(command: string | undefined): string | null {
+  return command?.startsWith(INSERT_COMMAND_PREFIX)
+    ? command.slice(INSERT_COMMAND_PREFIX.length)
+    : null;
+}
 
 /** A short, stable hash of `text` (FNV-1a), in base 36. */
 function hash(text: string): string {
@@ -53,9 +63,12 @@ export function blockTypes(registry: PluginRegistry): PluginBlockType[] {
       name: block.name,
       source: block.source,
       picture: block.picture,
-      insert: { title: block.insert.title, keywords: block.insert.keywords ?? [] },
-      item:
-        plugin.id === EXCALIDRAW_ID && block.id === 'excalidraw' ? DRAWING_ITEM : blockItemId(id),
+      insert: {
+        title: block.insert.title,
+        ...(block.insert.command ? { command: block.insert.command } : {}),
+        keywords: block.insert.keywords ?? [],
+      },
+      item: insertItemIdFromCommand(block.insert.command) ?? blockItemId(id),
       plugin,
       block,
     };

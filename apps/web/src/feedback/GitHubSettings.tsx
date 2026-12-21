@@ -9,23 +9,22 @@
  */
 import { FEEDBACK_REPO } from '@penmoss/core/feedback-github';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { useCommands } from '../commands/hooks';
+import { useCommands } from '../commands';
 import {
   desktop,
-  onRelay,
+  host,
   type DesktopGitHubSignIn,
   type DesktopGitHubToken,
   type DesktopGitHubTokenStatus,
-} from '../desktop/bridge';
+} from '@penmoss/host-api';
 import { Icon } from '@penmoss/ui/icons';
-import { GitHubSignIn } from '../sources/GitHubSignIn';
+import { GitHubSignIn } from '../sources/settings';
 import { accountsOf } from './github-accounts';
-import { GroupHead, SettingRow } from '../pages/settings-rows';
+import { GroupHead, SettingRow, SettingsHeader } from '../settings/kit';
 import { useFeedback, useOutbox } from './hooks';
 import type { FeedbackService } from './service';
-import { SettingsHeader } from '../pages/SettingsHeader';
 import { counted } from '@penmoss/core/words';
-import { hostWords } from '../sources/host-words';
+import { hostWords } from '../sources';
 
 const REPO = `${FEEDBACK_REPO.owner}/${FEEDBACK_REPO.repo}`;
 
@@ -37,9 +36,7 @@ export function GitHubSettings({ embedded = false }: { embedded?: boolean } = {}
   const bridge = desktop();
   const token = bridge?.githubToken;
   if (!token) return null;
-  return (
-    <GitHubSection token={token} signIn={bridge.git?.github?.signIn ?? null} embedded={embedded} />
-  );
+  return <GitHubSection token={token} signIn={bridge.githubSignIn ?? null} embedded={embedded} />;
 }
 
 function GitHubSection({
@@ -137,7 +134,7 @@ function GitHubSection({
                 <>
                   <span data-testid={at === 0 ? 'github-token-saved' : undefined}>
                     {[
-                      account.primary && accounts.length > 1 && hostWords().feedback
+                      account.primary && accounts.length > 1 && host().capabilities.feedback
                         ? 'Send Feedback uses it'
                         : null,
                       account.signedIn ? 'Signed In with GitHub' : 'Token Saved',
@@ -198,7 +195,7 @@ function GitHubSection({
             help={
               <span data-testid="github-token-none">
                 {keychain
-                  ? hostWords().feedback
+                  ? host().capabilities.feedback
                     ? 'Sign in to pick notebooks from your repositories and to send feedback.'
                     : 'Sign in to pick notebooks from your repositories.'
                   : hostWords().accountsCantKeep}
@@ -262,7 +259,7 @@ function GitHubSection({
           <GroupHead>Used For</GroupHead>
           <div className="settings-group">
             <SettingRow setting="adding-notebooks" label="Adding Notebooks" />
-            {onRelay() ? null : <FeedbackUse />}
+            {host().capabilities.feedback ? <FeedbackUse /> : null}
           </div>
         </>
       )}
@@ -352,7 +349,7 @@ function TokenForm({
         </button>
       </span>
       <p id={`${id}-help`} className="muted settings-help">
-        {hostWords().feedback ? (
+        {host().capabilities.feedback ? (
           <>
             A classic token with the public_repo scope or, as a collaborator, a fine-grained token
             for {REPO} with Issues and Contents (read and write). It is never shown again.

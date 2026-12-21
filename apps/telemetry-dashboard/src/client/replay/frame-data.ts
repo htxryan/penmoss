@@ -7,7 +7,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ICON_NAMES, Icon } from '@penmoss/ui/icons';
-import { PANEL_TABS } from '@penmoss/web/src/notes/panel-tabs';
+import { PANEL_TABS } from '@penmoss/core/panel-tabs';
 
 export interface FrameData {
   /** Every icon's SVG at 16 px, by name. */

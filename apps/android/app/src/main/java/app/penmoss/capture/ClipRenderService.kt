@@ -26,6 +26,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import app.penmoss.editor.RemotePictures
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -48,7 +49,7 @@ class ClipRenderService : Service() {
 
     /** Proof specs only, in a debug build: a fixture site on this phone's loopback. */
     private val loopbackFetcher by lazy {
-        PageFetcher(allowed = { it.isLoopbackAddress || app.penmoss.editor.RemotePictures.isPublic(it) })
+        PageFetcher(allowed = { it.isLoopbackAddress || RemotePictures.isPublic(it) })
     }
     private val requests = Executors.newFixedThreadPool(4)
 

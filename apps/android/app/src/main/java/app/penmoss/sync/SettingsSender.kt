@@ -2,7 +2,7 @@ package app.penmoss.sync
 
 import app.penmoss.data.NoteStore
 import app.penmoss.engine.api.ApiException
-import app.penmoss.engine.api.PenmossApi
+import app.penmoss.engine.api.NotebookApi
 import app.penmoss.engine.api.PenmossJson
 import app.penmoss.engine.api.SettingsChange
 import java.io.IOException
@@ -19,7 +19,7 @@ import kotlinx.serialization.json.JsonObject
  * server will never take (400, 413, 403) is dropped and Settings says so. When the notebook
  * doesn't answer, they wait.
  */
-class SettingsSender(private val store: NoteStore, private val api: PenmossApi) {
+class SettingsSender(private val store: NoteStore, private val api: NotebookApi) {
     /** Sends what is due; returns how many settings the server took. */
     suspend fun sendDue(): Int {
         var taken = 0
@@ -41,18 +41,19 @@ class SettingsSender(private val store: NoteStore, private val api: PenmossApi) 
                     error.unauthorized -> throw error
                     // Changed elsewhere since: those go (or are rebased, when it was this phone's own
                     // change); the rest are sent again in the next round. None named: malformed.
-                    error.status == 409 && named.isNotEmpty() -> store.settings.settingsOvertaken(named, error.settings)
-                    // Not a value the server takes, too large, or refused for this phone: dropped,
+                    error.code == "setting_changed" && named.isNotEmpty() ->
+                        store.settings.settingsOvertaken(named, error.settings)
+                    // Not a value the notebook takes, too large, or refused for this phone: dropped,
                     // and Settings says which and why.
-                    error.status == 400 || error.status == 409 || error.status == 413 -> {
+                    error.code in REFUSED_CODES -> {
                         store.settings.settingsRefused(named.ifEmpty { all }, error.message ?: "Penmoss would not take it")
                         if (named.isEmpty()) return taken
                     }
-                    error.status == 403 -> {
+                    error.code in FORBIDDEN_CODES -> {
                         store.settings.settingsRefused(all, error.message ?: "This phone may not change settings")
                         return taken
                     }
-                    // A busy notes server, or the page not answering: the next pass tries again.
+                    // Transient failure, or the page not answering: the next pass tries again.
                     else -> return taken
                 }
             } catch (offline: IOException) {
@@ -67,5 +68,12 @@ class SettingsSender(private val store: NoteStore, private val api: PenmossApi) 
     private companion object {
         /** More than every setting the phone changes, 20 a round, refused or rebased one by one. */
         const val MAX_ROUNDS = 40
+        val REFUSED_CODES = setOf(
+            ApiException.INVALID_REQUEST,
+            "invalid_setting",
+            "setting_changed",
+            ApiException.TOO_LARGE,
+        )
+        val FORBIDDEN_CODES = setOf("setting_not_allowed", "forbidden")
     }
 }

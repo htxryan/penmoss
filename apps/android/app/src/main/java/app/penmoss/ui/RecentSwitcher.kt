@@ -13,10 +13,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,8 +30,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import app.penmoss.ui.common.rememberNow
-import app.penmoss.ui.common.timeAgo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -37,7 +38,9 @@ import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
 import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.NoteItem
+import app.penmoss.ui.common.rememberNow
 import app.penmoss.ui.common.roles
+import app.penmoss.ui.common.timeAgo
 import app.penmoss.ui.keys.KeyNames
 import app.penmoss.ui.keys.LocalAppCommands
 import app.penmoss.ui.keys.RegisterCommand
@@ -209,16 +212,16 @@ internal const val RECENT_SWITCHER_NOTES = 9
  */
 @Composable
 internal fun RecentSwitcherHost(graph: app.penmoss.NotebookGraph, currentNote: String?, openNote: (String) -> Unit) {
-    val switch = androidx.compose.runtime.remember { RecentSwitch() }
-    val recent by androidx.compose.runtime.remember(graph) {
+    val switch = remember { RecentSwitch() }
+    val recent by remember(graph) {
         graph.store.editor.observeRecent(RECENT_SWITCHER_NOTES + 1)
             .map { Items.notes(it, System.currentTimeMillis()) }
             .distinctUntilChanged()
     }.collectAsStateWithLifecycle(emptyList())
     val notes = recentWithCurrent(recent, currentNote)
-    val listed by androidx.compose.runtime.rememberUpdatedState(notes)
-    val open by androidx.compose.runtime.rememberUpdatedState(openNote)
-    val current by androidx.compose.runtime.rememberUpdatedState(currentNote)
+    val listed by rememberUpdatedState(notes)
+    val open by rememberUpdatedState(openNote)
+    val current by rememberUpdatedState(currentNote)
     // Counted by name while it shows; choosing a note, by key or by tap, is what it is for.
     val tracked = rememberTrackedDialog("recent", open = switch.open)
     RecentSwitcherKeys(switch, count = { listed.size }) { at ->
@@ -249,12 +252,12 @@ internal fun RecentSwitcherHost(graph: app.penmoss.NotebookGraph, currentNote: S
 @Composable
 internal fun RecentSwitcherKeys(switch: RecentSwitch, count: () -> Int, choose: (Int) -> Unit) {
     val commands = LocalAppCommands.current
-    val counted by androidx.compose.runtime.rememberUpdatedState(count)
-    val chosen by androidx.compose.runtime.rememberUpdatedState(choose)
+    val counted by rememberUpdatedState(count)
+    val chosen by rememberUpdatedState(choose)
     RegisterCommand("app.recent") {
         if (switch.open) switch.step(1, counted()) else switch.start(counted())
     }
-    androidx.compose.runtime.DisposableEffect(commands, switch) {
+    DisposableEffect(commands, switch) {
         val remove = commands.take { event ->
             val keys = commands.bindings.value.keysOf("app.recent")
             // Closed, a key that types here or that Android keeps never opens it (A556); open, it

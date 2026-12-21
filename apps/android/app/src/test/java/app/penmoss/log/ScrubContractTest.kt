@@ -1,5 +1,6 @@
 package app.penmoss.log
 
+import app.penmoss.engine.Contracts
 import app.penmoss.feedback.ErrorScrub
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -11,7 +12,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * The phone's log scrubber is core's (PEN-137, AC14, AC22): every case of
@@ -20,8 +20,7 @@ import java.io.File
  */
 class ScrubContractTest {
     private val contract: JsonObject = run {
-        val file = System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("scrub-v1.json") }
-            ?: File("../contract/scrub-v1.json")
+        val file = Contracts.file("scrub-v1.json")
         Json.parseToJsonElement(file.readText()).jsonObject
     }
 

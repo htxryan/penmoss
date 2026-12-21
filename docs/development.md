@@ -84,19 +84,19 @@ Text takes its size, weight and line height from the role it plays, never from a
   Material's scale, with `item`, `field`, `code`, `glyph` and `display` beside them;
   `TextRolesTest` refuses a `fontSize = N.sp` and any `MaterialTheme.typography` outside
   `TextRoles.kt`.
-- On Android, `task lint` (`task lint:kotlin`, detekt with `apps/android/detekt.yml`) refuses an
-  unused import and an unused private function, property or class, and checks nothing else.
+- On Android, `task lint` (`task lint:kotlin`, detekt with `apps/android/detekt.yml`) enforces unused code, square/dialog wrappers, size limits and generic/swallowed exceptions against a shrinking baseline, and `task lint:conventions` checks Android Kotlin source conventions (analytics tracking, dialog Title Case, `TextRoles`, wrappers, no Yjs in Kotlin, no suspending `runCatching`, no composable `graph.api` calls; PEN-412).
 
 ## Testing
 
-| Level             | What                                                                | Where                                                  |
-| ----------------- | ------------------------------------------------------------------- | ------------------------------------------------------ |
-| Unit and property | Codec round-trips, merge cases, the engine, sorting, periodic notes | `packages/*/test`, `apps/*/test` (Vitest, fast-check)  |
-| End to end        | User flows on git notebooks, offline and online, clipboard, axe     | `apps/web/test/e2e` (Playwright)                       |
-| Browser app       | The relay's /app signed in, every screen audited, phone and laptop  | `apps/relay/test/e2e` (Playwright, `task relay:e2e`)   |
-| Mac app           | Launch, edit, capture, menus, git notebooks, local agents           | `apps/desktop/test` (Playwright for Electron, in a VM) |
-| Android           | The sync engine, the bridge, Room and Compose UI                    | `apps/android` (JVM and Robolectric)                   |
-| Manual            | The running app on the Mac and the Pixel                            | Evidence in the issue or pull request                  |
+| Level                | What                                                                                           | Where                                                                                     |
+| -------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Unit and property    | Codec round-trips, merge cases, the engine, sorting, periodic notes                            | `packages/*/test`, `apps/*/test` (Vitest, fast-check)                                     |
+| End to end           | User flows on git notebooks, offline and online, clipboard, axe                                | `apps/web/test/e2e` (Playwright)                                                          |
+| Browser app          | The relay's /app signed in, every screen audited, phone and laptop                             | `apps/relay/test/e2e` (Playwright, `task relay:e2e`)                                      |
+| Mac app              | Launch, edit, capture, menus, git notebooks, local agents                                      | `apps/desktop/test` (Playwright for Electron, in a VM)                                    |
+| Android              | The sync engine, the bridge, shared rules, Room and Compose UI                                 | `apps/android` (JVM and Robolectric)                                                      |
+| Android instrumented | Typing, drawings, search, sync off main, launch and round-trip budgets on API 37 (Pixel: jank) | `apps/android/app/src/androidTest` (headless emulator in CI, `task proof:android`, Pixel) |
+| Manual               | The running app on the Mac and the Pixel                                                       | Evidence in the issue or pull request                                                     |
 
 In `apps/web/test/e2e`, a spec is named for the feature it checks, and a ticket goes in a comment
 above its tests, never in a file name (A1527). The helpers most specs need are in `support/`:
@@ -116,7 +116,7 @@ How far the tests reach (A1968):
 
 - Run `task check:changed` before each commit and `task check` before pushing (A1176). CI runs `task check` on every push, too.
 - Run heavy commands (`task check`, `task check:changed`, `task e2e`) through the Taskfile, which waits for a free heavy-job slot on this Mac when the work is heavy (W12, A1175, A1224). Don't call Playwright or the whole Vitest run directly to skip the wait.
-- Put a wall-clock budget (a unit test that times itself with `performance.now()`) in a `*.budget.test.ts` file beside the unit test, which keeps the correctness checks. `task check` leaves budget files out; `task budgets` runs them alone, one file at a time, and so does CI's `Performance budgets` job. A bound that only shows a call didn't hang stays a unit test and uses `Date.now()`. A budget asserts with `budget(name, value, limit)` from `scripts/budget.mjs` (Android: `Budget.kt`), which prints its `[budget]` line and records the number for CI's `perf.json`. `task budgets:test` enforces this (A1244, A1967).
+- Put a wall-clock budget (a unit test that times itself with `performance.now()`) in a `*.budget.test.ts` file beside the unit test, which keeps the correctness checks. `task check` leaves budget files out; `task budgets` runs them alone, one file at a time, and so does CI's `Performance budgets` job. A bound that only shows a call didn't hang stays a unit test and uses `Date.now()`. A budget asserts with `budget(name, value, limit)` from `scripts/budget.mjs` (Android: `Budget.kt`), which prints its `[budget]` line and records the number for CI's `perf.json`. `task scripts:test` (`scripts/budgets.test.mjs`) enforces this (A1244, A1967).
 - Start a package's `vitest.config.ts` from `sharedTest()` in [`scripts/vitest-shared.mjs`](../scripts/vitest-shared.mjs): the timeouts, the budgets switch, the worker count (4 on CI, a quarter of the cores here, `PENMOSS_VITEST_WORKERS` over both) and, on a Mac, the real git ahead of Apple's `/usr/bin/git` shim on PATH (A1513). A test that runs git uses `packages/git-notebook/test/support/git.ts` for its isolated environment and bare repositories.
 - Run the Mac app's Electron tests with `task desktop:test`. On a Mac they run in the test VM, never on Ryan's screen, one run at a time (W10, [`AGENTS.md`](../AGENTS.md)).
 - Add codec fixtures for any new block.

@@ -9,7 +9,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.penmoss.engine.api.AgentActivityEntry
 import app.penmoss.engine.api.ApiException
-import app.penmoss.engine.api.PenmossApi
+import app.penmoss.engine.api.NotebookApi
+import app.penmoss.git.GitNotebookHub
 import app.penmoss.ui.common.Said
 import app.penmoss.ui.common.SnackbarTone
 import app.penmoss.ui.common.shortWhen
@@ -42,8 +43,8 @@ internal fun activityDetail(entry: AgentActivityEntry, now: Long, notebook: Stri
     return "✦ ${entry.actor.label}${notebook?.let { " · $it" }.orEmpty()} · ${shortWhen(entry.at, now)}$undone"
 }
 
-/** A notebook whose agents' changes the list reads: its branch, through its own notes server. */
-class ActivitySource(val id: String, val name: String, val api: () -> PenmossApi, val requestSync: () -> Unit = {})
+/** A notebook whose agents' changes the list reads: its branch, through its own engine API. */
+class ActivitySource(val id: String, val name: String, val api: () -> NotebookApi, val requestSync: () -> Unit = {})
 
 /** One change, and the notebook it was made in. */
 data class ActivityItem(val notebook: String, val notebookName: String, val entry: AgentActivityEntry) {
@@ -123,7 +124,7 @@ class AgentActivityModel(
             } catch (error: Exception) {
                 when (error) {
                     is CancellationException -> throw error
-                    is ApiException -> Said(error.message?.takeIf { it.isNotBlank() } ?: "Could not undo it (${error.status}).", SnackbarTone.Error)
+                    is ApiException -> Said(error.message?.takeIf { it.isNotBlank() } ?: "Could not undo it (${error.code}).", SnackbarTone.Error)
                     else -> Said("Couldn’t undo it just now: ${error.message?.trimEnd('.') ?: "try again in a moment"}.", SnackbarTone.Error)
                 }
             }
@@ -136,7 +137,7 @@ class AgentActivityModel(
 }
 
 /** Every notebook on this phone, as the list reads them. */
-internal fun activitySources(hub: app.penmoss.git.GitNotebookHub): List<ActivitySource> = hub.list.value.map { view ->
+internal fun activitySources(hub: GitNotebookHub): List<ActivitySource> = hub.list.value.map { view ->
     ActivitySource(view.localId, view.name, api = { hub.graph(view.localId).api }, requestSync = { runCatching { hub.graph(view.localId).sync.requestSync() } })
 }
 

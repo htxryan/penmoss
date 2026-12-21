@@ -60,22 +60,32 @@ describe('plugin suggesters', () => {
   });
 
   it('never opens inside a word, so an email address stays text', async () => {
-    const suggest = vi.fn(() => Promise.resolve([{ title: 'Today', insert: 'x' }]));
-    const collab = openEditor([paragraph('')], {
-      plugins: services([{ ...dates, suggest }]),
-    });
-    type(collab.editor.view, 'name@example');
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(suggest).not.toHaveBeenCalled();
-    expect(menu(collab.editor.view)).toBeNull();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const suggest = vi.fn(() => Promise.resolve([{ title: 'Today', insert: 'x' }]));
+      const collab = openEditor([paragraph('')], {
+        plugins: services([{ ...dates, suggest }]),
+      });
+      type(collab.editor.view, 'name@example');
+      await vi.advanceTimersByTimeAsync(50);
+      expect(suggest).not.toHaveBeenCalled();
+      expect(menu(collab.editor.view)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('does nothing for a trigger no plugin that is on uses', async () => {
-    const suggest = vi.fn(() => Promise.resolve([{ title: 'Today', insert: 'x' }]));
-    const collab = openEditor([paragraph('')], { plugins: services([]) });
-    type(collab.editor.view, '@to');
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(suggest).not.toHaveBeenCalled();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const suggest = vi.fn(() => Promise.resolve([{ title: 'Today', insert: 'x' }]));
+      const collab = openEditor([paragraph('')], { plugins: services([]) });
+      type(collab.editor.view, '@to');
+      await vi.advanceTimersByTimeAsync(50);
+      expect(suggest).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

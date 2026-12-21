@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -88,7 +89,7 @@ fun AgentActivityScreen(
         LazyColumn(Modifier.fillMaxSize().padding(padding).testTag("agentActivity"), state = list, contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
                 if (ui.loading || ui.busy != null) LinearProgressIndicator(Modifier.fillMaxWidth().testTag("activityLoading"))
-                androidx.compose.foundation.layout.Spacer(Modifier.settingRow("agent-activity"))
+                Spacer(Modifier.settingRow("agent-activity"))
             }
             ui.problem?.let { problem ->
                 item {

@@ -2,18 +2,21 @@ import { fuzzyMatch, highlightRuns } from '@penmoss/core/fuzzy';
 import type { MergePlace } from '@penmoss/model/note-composer';
 import { Icon } from '@penmoss/ui/icons';
 import { useId, useMemo, useState } from 'react';
-import { useTrackedDialog } from '../analytics/dialog';
-import { displayTitle } from '../notes/list';
+import { useTrackedDialog } from '../analytics';
+import { displayTitle } from '../notes';
 import { navigate, notePath } from '../router';
-import { ConfirmDialog } from '../shell/ConfirmDialog';
-import { DialogClose } from '../shell/DialogClose';
-import { ModalOverlay } from '../shell/ModalOverlay';
-import { PickerField, PickerListbox } from '../shell/picker';
-import { usePickerList } from '../shell/picker-list';
-import { Segmented } from '../shell/Segmented';
-import { useSource } from '../sources/hooks';
-import { closeTabsOfTrashed } from '../tabs/trash';
-import { showToast } from '../toasts/toasts';
+import {
+  ConfirmDialog,
+  DialogClose,
+  ModalOverlay,
+  PickerField,
+  PickerListbox,
+  Segmented,
+  usePickerList,
+} from '../shell';
+import { useSource } from '../sources';
+import { closeTabsOfTrashed } from '../tabs';
+import { showToast } from '../toasts';
 import { mergeNotes } from './merge';
 
 const PLACES: ReadonlyArray<{ readonly value: MergePlace; readonly label: string }> = [

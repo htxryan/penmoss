@@ -9,12 +9,10 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
-import { useNoteList } from '../notes/hooks';
-import { useItemIcon } from '../plugins/item-icons';
-import { IconValue } from '../plugins/ItemIcons';
-import { useStoredCollapse } from '../shell/collapsed';
-import { useShowTag } from '../search/show-tag';
-import { SectionHead } from '../shell/SectionHead';
+import { useNoteList } from '../notes';
+import { IconValue, useItemIcon } from '../icons';
+import { SectionHead, useStoredCollapse } from '../shell';
+import { useShowTag } from '../search';
 import { linkHandler } from '../router';
 import { notesText, renameProblem } from './manage';
 import { useTagChanges } from './tag-changes';

@@ -5,8 +5,10 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
@@ -85,7 +87,7 @@ object FeedbackPayload {
             put("description", draft.description)
             put("version", Js.trim(Js.collapseSpaces(version)).take(FeedbackLimits.VERSION_MAX))
             put("context", json.encodeToJsonElement(FeedbackContextData.serializer(), context.without(draft.omitted.toSet())))
-            if (draft.attachesLogs && logs.isNotEmpty()) put("logs", kotlinx.serialization.json.JsonArray(logs.map(::JsonPrimitive)))
+            if (draft.attachesLogs && logs.isNotEmpty()) put("logs", JsonArray(logs.map(::JsonPrimitive)))
         }.toString()
     }
 
@@ -105,10 +107,10 @@ object FeedbackPayload {
             description = text("description").orEmpty(),
         )
         val context = value["context"]?.let { reader.decodeFromJsonElement(FeedbackContextData.serializer(), it) } ?: FeedbackContextData()
-        val logs = (value["logs"] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }.orEmpty()
+        val logs = (value["logs"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }.orEmpty()
         Sent(if (draft.type == FeedbackType.BUG.wire && logs.isEmpty() && value["logs"] == null) draft.copy(logs = false) else draft, context, logs)
     } catch (error: Exception) {
-        if (error is kotlinx.coroutines.CancellationException) throw error
+        if (error is CancellationException) throw error
         null
     }
 }

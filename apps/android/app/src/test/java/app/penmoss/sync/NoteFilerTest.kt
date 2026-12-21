@@ -87,7 +87,7 @@ class NoteFilerTest {
     fun aFiledNotesMoveIntoAFolderGoneWithNoSafePlaceIsDroppedNotSentToTheTopLevel() = runTest {
         synced()
         store.placement.moveNote("soup", "garden")
-        api.onMove = { _, _ -> throw ApiException(422, "folder_not_found", "No such folder") }
+        api.onMove = { _, _ -> throw ApiException("parent_not_found", "No such folder") }
         assertEquals(1, filer.fileDue())
         assertEquals(listOf("soup" to "garden"), api.moves.toList())
         assertTrue(store.placement.readyToFile().isEmpty())
@@ -102,8 +102,8 @@ class NoteFilerTest {
         made("later", null)
         made("refused", null)
         api.onMove = { id, _ ->
-            if (id == "later") throw ApiException(404, "note_not_found", "Not yet")
-            else throw ApiException(400, "invalid", "No")
+            if (id == "later") throw ApiException("note_not_found", "Not yet")
+            else throw ApiException("invalid", "No")
         }
         assertEquals(1, filer.fileDue())
         assertEquals(listOf("later"), store.placement.readyToFile().map { it.id })
@@ -116,7 +116,7 @@ class NoteFilerTest {
     fun aBusyServerWhileFilingIntoAGoneFolderLeavesItForTheNextPass() = runTest {
         made("n", "gone-folder")
         made("other", null)
-        api.onMove = { id, _ -> if (id == "n") throw ApiException(503, "unavailable", "Down") }
+        api.onMove = { id, _ -> if (id == "n") throw ApiException("unavailable", "Down") }
         // Neither thrown out of the pass nor stopping the notes after it, nor tried at the top level.
         assertEquals(1, filer.fileDue())
         assertEquals(listOf("n"), store.placement.readyToFile().map { it.id })
@@ -189,7 +189,7 @@ class NoteFilerTest {
         synced()
         store.placement.moveNote("soup", "garden")
         // Trashed on the Mac after this pass's /sync/changes: the server refuses (A358).
-        api.onMove = { _, _ -> throw ApiException(409, "in_trash", "The note is in Trash") }
+        api.onMove = { _, _ -> throw ApiException("in_trash", "The note is in Trash") }
         assertEquals(1, filer.fileDue())
         assertTrue(store.placement.readyToFile().isEmpty())
         assertFalse(store.editor.note("soup")!!.toFile)
@@ -202,7 +202,7 @@ class NoteFilerTest {
     fun aMoveOvertakenByOneMadeElsewhereIsDropped() = runTest {
         synced()
         store.placement.moveNote("soup", "garden")
-        api.onMove = { _, _ -> throw ApiException(409, "note_moved", "Moved since") }
+        api.onMove = { _, _ -> throw ApiException("note_moved", "Moved since") }
         assertEquals(1, filer.fileDue())
         assertTrue(store.placement.readyToFile().isEmpty())
         // The next tree places it where the other device put it, and nothing is sent again.
@@ -245,7 +245,7 @@ class NoteFilerTest {
     @Test
     fun aRevokedTokenStopsThePass() = runTest {
         made("n", null)
-        api.onMove = { _, _ -> throw ApiException(401, "unauthorized", "Signed out") }
+        api.onMove = { _, _ -> throw ApiException("unauthorized", "Signed out") }
         try {
             filer.fileDue()
             fail("A revoked token must reach the sync coordinator")
@@ -289,7 +289,7 @@ class NoteFilerTest {
     @Test
     fun aDailyIntentRefusedForGoodIsDropped() = runTest {
         madePeriodic("daily1", "daily", "2026-10-21", "2026-10-21")
-        api.onDaily = { _, _ -> throw ApiException(400, "invalid_request", "No") }
+        api.onDaily = { _, _ -> throw ApiException("invalid_request", "No") }
         assertEquals(1, filer.fileDue())
         assertTrue(store.placement.readyToFile().isEmpty())
     }
@@ -298,7 +298,7 @@ class NoteFilerTest {
     @Test
     fun aDailyIntentAnsweredNotFoundIsDropped() = runTest {
         madePeriodic("daily1", "daily", "2026-10-21", "2026-10-21")
-        api.onDaily = { _, _ -> throw ApiException(404, "not_found", "No") }
+        api.onDaily = { _, _ -> throw ApiException("not_found", "No") }
         assertEquals(1, filer.fileDue())
         assertTrue(store.placement.readyToFile().isEmpty())
         assertEquals(0, filer.fileDue())

@@ -1,5 +1,5 @@
 /** Session detail's test kit (PEN-177): a note editor with NoteUsage on a fake clock. */
-import { eventProblem, type Props, type ScrollClock } from '@penmoss/core/analytics';
+import { eventProblem, type Props, type ScrollClock } from '@penmoss/analytics';
 import type { JSONContent } from '@tiptap/core';
 import { attachNoteUsage, type NoteUsage } from '../../src/usage';
 import type { CollabEditor } from '../../src/collab';

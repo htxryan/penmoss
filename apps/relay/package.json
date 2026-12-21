@@ -7,10 +7,9 @@
   "description": "The relay (T55, D48): a stateless Worker serving git notebooks' MCP tools to claude.ai over HTTP, through GitHub's API",
   "scripts": {
     "dev": "wrangler dev --local --port $(node ../../scripts/ports.mjs worker) --inspector-port $(node ../../scripts/ports.mjs inspector)",
-    "types": "wrangler types --include-runtime=false --env-file /dev/null && wrangler types --include-env=false ../../types/workers-runtime.d.ts",
-    "types:check": "wrangler types --include-runtime=false --env-file /dev/null --check && wrangler types --include-env=false --check ../../types/workers-runtime.d.ts",
+    "types": "wrangler types --include-runtime=false --env-file /dev/null",
+    "types:check": "wrangler types --include-runtime=false --env-file /dev/null --check",
     "typecheck": "pnpm run types:check && tsc --noEmit -p . && tsc --noEmit -p test/e2e",
-    "css": "node scripts/app-css.mjs",
     "test": "vitest run && vitest run --config vitest.workers.config.ts",
     "deploy": "node scripts/build.mjs deploy",
     "template": "node scripts/build.mjs template",
@@ -22,8 +21,10 @@
     "@cloudflare/puppeteer": "1.4.0",
     "@cloudflare/workers-oauth-provider": "1.2.4",
     "@jitl/quickjs-wasmfile-release-sync": "0.32.0",
+    "@penmoss/analytics": "workspace:*",
     "@penmoss/core": "workspace:*",
     "@penmoss/git-notebook": "workspace:*",
+    "@penmoss/host-api": "workspace:*",
     "@penmoss/plugin-runner": "workspace:*",
     "@penmoss/plugins": "workspace:*",
     "@penmoss/ui": "workspace:*"

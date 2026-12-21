@@ -9,6 +9,7 @@ import type {
   ExcalidrawImperativeAPI,
   ExcalidrawInitialDataState,
 } from '@excalidraw/excalidraw/types';
+import { toBase64 } from '@penmoss/core/base64';
 import { facesFor, fontFamilies } from './font-faces';
 
 export interface DrawingResult {
@@ -19,7 +20,7 @@ export interface DrawingResult {
 }
 
 /** A `.excalidraw` file's text as Excalidraw's initial data; throws when it isn't one. */
-export function parseScene(text: string): ExcalidrawInitialDataState {
+function parseScene(text: string): ExcalidrawInitialDataState {
   const data = JSON.parse(text) as {
     type?: unknown;
     elements?: unknown;
@@ -44,11 +45,7 @@ async function fontDataUrl(url: string): Promise<string> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`a font file is missing (${response.status})`);
   const bytes = new Uint8Array(await response.arrayBuffer());
-  let binary = '';
-  for (let at = 0; at < bytes.length; at += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
-  }
-  return `data:font/woff2;base64,${btoa(binary)}`;
+  return `data:font/woff2;base64,${toBase64(bytes)}`;
 }
 
 /**

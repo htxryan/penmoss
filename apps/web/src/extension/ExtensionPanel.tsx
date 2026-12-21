@@ -19,17 +19,12 @@ import {
   useSyncExternalStore,
   type KeyboardEvent,
 } from 'react';
-import { record } from '../analytics/record';
-import { openPeriodic, thisWeek, today } from '../journal/journal';
-import { useNotes, useSyncState } from '../notes/hooks';
-import type { NoteListEntry } from '../notes/list';
-import { NoteView } from '../notes/NoteView';
-import { useQuickAccessNotes } from '../notes/quick-access';
-import { syncHint } from '../notes/sync-label';
-import { SourceScope } from '../sources/context';
-import { useSourcesState } from '../sources/hooks';
-import type { Source } from '../sources/registry';
-import { useWorkspace } from '../workspace/hooks';
+import { record } from '../analytics';
+import { openPeriodic, thisWeek, today } from '../journal';
+import { type NoteListEntry, NoteView, syncHint, useNotes, useSyncState } from '../notes';
+import { useQuickAccessNotes } from '../sidebar';
+import { type GitSource, SourceScope, useSourcesState } from '../sources';
+import { useWorkspace } from '../workspace';
 import {
   openExtensionPage,
   openNoteInPreferredHost,
@@ -48,7 +43,7 @@ interface PickerEntry {
   readonly updatedAt: number;
 }
 
-function useAllSourceNotes(sources: readonly Source[]): readonly PickerEntry[] {
+function useAllSourceNotes(sources: readonly GitSource[]): readonly PickerEntry[] {
   const subscribe = useCallback(
     (listener: () => void) => {
       const offs = sources.map((source) => source.notes.subscribe(listener));

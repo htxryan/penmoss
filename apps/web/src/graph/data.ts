@@ -12,8 +12,7 @@ import {
 } from '@penmoss/core/workspace';
 import type { GraphGroup } from '@penmoss/ui/graph/GraphView';
 import type { GraphNoteInput } from '@penmoss/ui/graph/model';
-import { displayTitle } from '../notes/list';
-import type { LocalLinks } from '../notes/service-types';
+import { displayTitle, type LocalLinks } from '../notes';
 
 export interface GraphSource {
   readonly folders: readonly FolderRecord[];

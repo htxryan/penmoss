@@ -212,3 +212,5 @@ export function describeTags(
       }),
   }));
 }
+
+export * from './tag-notes';

@@ -1,10 +1,11 @@
 package app.penmoss.ui.plugins
 
 import app.penmoss.engine.api.PluginOriginSummary
-import app.penmoss.git.firstrun.GitHubBrowse
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import app.penmoss.github.GitHubRestClient
+import app.penmoss.github.GitHubRestException
+import app.penmoss.github.GitHubRestReply
+import app.penmoss.github.OkHttpGitHubTransport
+import java.io.IOException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -14,9 +15,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.Response
-import java.io.ByteArrayOutputStream
 
 /**
  * Install from GitHub on the phone (PEN-296 T9): the twin of `GitHubBrowse.pluginOffer` and
@@ -25,9 +23,9 @@ import java.io.ByteArrayOutputStream
  * token goes only to the API: the download it redirects to is fetched without it. The archive
  * itself is read by the engine page, with the web's own code.
  */
-class GitHubPlugins(http: OkHttpClient, api: String = GitHubBrowse.GITHUB_API) {
-    private val api = api.trimEnd('/')
-    private val http = http.newBuilder().followRedirects(false).followSslRedirects(false).build()
+class GitHubPlugins(http: OkHttpClient, api: String = GitHubRestClient.GITHUB_API) {
+    private val rest = GitHubRestClient(OkHttpGitHubTransport(http), api = api)
+    private val api = rest.api
 
     /** Where a version comes from: what `penmoss-origin.json` says. */
     data class Origin(val repo: String, val release: String?, val branch: String?, val commit: String?) {
@@ -54,72 +52,41 @@ class GitHubPlugins(http: OkHttpClient, api: String = GitHubBrowse.GITHUB_API) {
         data class Failed(val message: String) : Answer<Nothing>
     }
 
-    private fun request(url: String, token: String?, accept: String = "application/vnd.github+json"): Request =
-        Request.Builder().url(url)
-            .header("Accept", accept)
-            .header("X-GitHub-Api-Version", "2022-11-28")
-            .header("User-Agent", "Penmoss")
-            .apply { if (token != null) header("Authorization", "Bearer $token") }
-            .build()
-
-    private class Got(val status: Int, val body: ByteArray, val location: String?, val length: Long?)
-
-    private suspend fun get(request: Request, limit: Long = 1_000_000): Got = withContext(Dispatchers.IO) {
-        http.newCall(request).execute().use { response -> Got(response.code, read(response, limit), response.header("Location"), response.header("Content-Length")?.toLongOrNull()) }
-    }
-
-    private fun read(response: Response, limit: Long): ByteArray {
-        val length = response.header("Content-Length")?.toLongOrNull()
-        if (length != null && length > limit) throw TooBig()
-        val out = ByteArrayOutputStream()
-        val buffer = ByteArray(64 * 1024)
-        response.body.byteStream().use { input ->
-            while (true) {
-                val n = input.read(buffer)
-                if (n < 0) break
-                out.write(buffer, 0, n)
-                if (out.size() > limit) throw TooBig()
-            }
-        }
-        return out.toByteArray()
-    }
-
-    private class TooBig : Exception()
-
     /** One API call's JSON, or why not, in the Mac's words. */
     private suspend fun json(url: String, token: String?, ok: Set<Int> = setOf(200)): Pair<Int, JsonObject?>? {
-        if (!url.startsWith("$api/")) return null
-        val got = get(request(url, token))
-        if (got.status !in ok) throw Refused(got.status, refusal(got))
-        val text = got.body.decodeToString()
-        return got.status to runCatching { app.penmoss.engine.api.PenmossJson.parseToJsonElement(text).jsonObject }.getOrNull()
+        val reply = try {
+            rest.json("GET", url, token, maxBytes = 1_000_000)
+        } catch (_: GitHubRestException.WrongHost) {
+            return null
+        }
+        if (reply.status !in ok) throw Refused(reply.status, refusal(reply))
+        return reply.status to (reply.json as? JsonObject)
     }
 
     private class Refused(val status: Int, override val message: String) : Exception(message)
 
-    private fun refusal(got: Got): String {
-        val said = runCatching {
-            app.penmoss.engine.api.PenmossJson.parseToJsonElement(got.body.decodeToString()).jsonObject["message"]?.jsonPrimitive?.contentOrNull
-        }.getOrNull()
+    private fun refusal(reply: GitHubRestReply): String {
+        val said = reply.firstErrorOrMessage
         return when {
-            (got.status == 403 || got.status == 429) && said?.contains("rate limit", ignoreCase = true) == true ->
-                "GitHub is limiting requests for now. Try again in a few minutes."
-            got.status == 401 -> UNAUTHORIZED
-            got.status == 403 -> said?.let { "GitHub refused: $it" } ?: "GitHub refused."
-            got.status == 404 -> "GitHub has no such repository, or it is not shown to this sign-in."
-            else -> "GitHub answered ${got.status}${said?.let { ": $it" }.orEmpty()}."
+            reply.rateLimited -> "GitHub is limiting requests for now. Try again in a few minutes."
+            reply.status == 401 -> UNAUTHORIZED
+            reply.status == 403 -> said?.let { "GitHub refused: $it" } ?: "GitHub refused."
+            reply.status == 404 -> "GitHub has no such repository, or it is not shown to this sign-in."
+            else -> "GitHub answered ${reply.status}${said?.let { ": $it" }.orEmpty()}."
         }
     }
 
     private suspend fun <T> answer(block: suspend () -> Answer<T>): Answer<T> = try {
         block()
-    } catch (error: CancellationException) {
-        throw error
     } catch (error: Refused) {
         Answer.Failed(error.message)
-    } catch (_: TooBig) {
+    } catch (_: GitHubRestException.WrongHost) {
+        Answer.Failed("GitHub answered with another host.")
+    } catch (_: GitHubRestException.TooBig) {
         Answer.Failed(TOO_BIG)
-    } catch (_: Exception) {
+    } catch (error: GitHubRestException.BadRedirect) {
+        Answer.Failed(error.message.orEmpty())
+    } catch (_: IOException) {
         Answer.Failed("Can’t reach GitHub. Check the connection.")
     }
 
@@ -167,17 +134,15 @@ class GitHubPlugins(http: OkHttpClient, api: String = GitHubBrowse.GITHUB_API) {
 
     /** [offer]'s archive, downloaded: the token to the API only, never to the download. */
     suspend fun download(token: String?, offer: Offer): Answer<Archive> = answer {
-        if (!offer.url.startsWith("$api/")) return@answer Answer.Failed("GitHub answered with another host.")
-        val accept = if (offer.kind == "zip") "application/octet-stream" else "application/vnd.github+json"
-        var got = get(request(offer.url, if (offer.anonymous) null else token, accept), MAX_BYTES)
-        if (got.status in 301..308) {
-            val to = got.location?.let { runCatching { java.net.URI(offer.url).resolve(it) }.getOrNull() }
-            val scheme = java.net.URI(api).scheme
-            if (to == null || (to.scheme != "https" && to.scheme != scheme)) return@answer Answer.Failed("GitHub gave no download.")
-            got = get(Request.Builder().url(to.toString()).header("User-Agent", "Penmoss").build(), MAX_BYTES)
-        }
+        val accept = if (offer.kind == "zip") "application/octet-stream" else GitHubRestClient.ACCEPT_JSON
+        val got = rest.downloadRedirected(
+            url = offer.url,
+            token = if (offer.anonymous) null else token,
+            accept = accept,
+            maxBytes = MAX_BYTES,
+        )
         if (got.status != 200) return@answer Answer.Failed("GitHub’s download answered ${got.status}.")
-        Answer.Ok(Archive(offer.origin, offer.kind, got.body))
+        Answer.Ok(Archive(offer.origin, offer.kind, got.bytes))
     }
 
     companion object {

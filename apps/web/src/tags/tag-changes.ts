@@ -6,10 +6,11 @@
  */
 import type { TagChange } from '@penmoss/model/tags';
 import { useCallback } from 'react';
-import { useNotes } from '../notes/hooks';
-import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
+import { useNotes } from '../notes';
+import { useWorkspace, useWorkspaceState } from '../workspace';
 import { describedAfter } from './manage';
 import type { TagDone } from './TagDoneToast';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /**
  * Makes tag changes in the notebook in context: `change(changes, text)` changes the notes, moves
@@ -30,13 +31,13 @@ export function useTagChanges(): (
       for (const [tag, description] of Object.entries(moved)) {
         workspace.setTagDescription(tag, description);
       }
-      void workspace.flush().catch(() => undefined);
+      void bestEffort(workspace.flush());
       return {
         text: text(result.notes.length),
         undo: async () => {
           const back = await result.undo();
           for (const tag of Object.keys(moved)) workspace.setTagDescription(tag, before[tag] ?? '');
-          void workspace.flush().catch(() => undefined);
+          void bestEffort(workspace.flush());
           return back.length;
         },
       };

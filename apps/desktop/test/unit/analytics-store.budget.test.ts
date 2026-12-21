@@ -12,9 +12,9 @@ import { Worker } from 'node:worker_threads';
 import { build } from 'esbuild';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { budget } from '../../../../scripts/budget.mjs';
-import { STATES, type AnalyticsEvent, type StateCode } from '@penmoss/core/analytics';
-import { AnalyticsStore, writeConsentFile } from '@penmoss/core/analytics/node';
-import { newConsentFile } from '@penmoss/core/analytics';
+import { STATES, type AnalyticsEvent, type StateCode } from '@penmoss/analytics';
+import { AnalyticsStore, writeConsentFile } from '@penmoss/analytics/node';
+import { newConsentFile } from '@penmoss/analytics';
 import { Analytics, macFields } from '../../src/analytics';
 import { WorkerStore } from '../../src/analytics-store';
 

@@ -49,6 +49,12 @@
   --pm-shadow-1: 0 1px 2px color-mix(in oklab, var(--pm-shadow-color) 30%, transparent);
 }
 
+@keyframes pm-fade {
+  from {
+    opacity: 0;
+  }
+}
+
 body {
   margin: 0;
   background: var(--pm-bg);
@@ -103,38 +109,6 @@ a {
   margin: 0.25rem 0 0.75rem;
 }
 
-.list {
-  margin: 0 0 1rem;
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--pm-border);
-  border-radius: 0;
-  background: var(--pm-raised);
-  list-style: none;
-}
-
-.list:empty {
-  display: none;
-}
-
-.list li {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: 3.25rem;
-  padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid var(--pm-border-soft);
-  font-size: var(--pm-text-item);
-}
-
-.list li:last-child {
-  border-bottom: 0;
-}
-
-.list small {
-  color: var(--pm-muted);
-}
-
 .row {
   display: flex;
   flex-wrap: wrap;
@@ -164,4 +138,10 @@ a {
 
 .error {
   color: var(--pm-danger);
+}
+
+/* Inline validation / problem line shared across dialogs, pickers and settings (T14, A1994). */
+.pm-problem {
+  color: var(--pm-danger);
+  font-size: var(--pm-text-help);
 }

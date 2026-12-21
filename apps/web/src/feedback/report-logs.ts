@@ -1,7 +1,8 @@
 /** The logs a bug report attaches in Send Feedback (PEN-137; FeedbackDialog.tsx). */
-import type { Limits } from '@penmoss/core/analytics';
+import type { Limits } from '@penmoss/analytics';
 import { useEffect, useState } from 'react';
-import { desktop } from '../desktop/bridge';
+import { desktop } from '@penmoss/host-api';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** A bug report's logs as the form shows and attaches them (PEN-137). */
 export interface ShownLogs {
@@ -24,14 +25,14 @@ export function useReportLogs(
     const analytics = desktop()?.analytics;
     if (!loaded || !analytics) return;
     let live = true;
-    void Promise.all([
-      analytics.status(),
-      keptLogs ? { lines: keptLogs } : analytics.reportLogs(names),
-    ])
-      .then(([status, report]) => {
+    void bestEffort(
+      Promise.all([
+        analytics.status(),
+        keptLogs ? { lines: keptLogs } : analytics.reportLogs(names),
+      ]).then(([status, report]) => {
         if (live) setLogs({ lines: report.lines, limits: status.limits });
-      })
-      .catch(() => undefined);
+      }),
+    );
     return () => {
       live = false;
     };

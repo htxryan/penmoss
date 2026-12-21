@@ -1,5 +1,6 @@
 package app.penmoss.git.firstrun
 
+import app.penmoss.engine.Contracts
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -9,7 +10,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * Names in Add Notebook are core's (`@penmoss/core/repo-names`): every case core wrote to
@@ -18,7 +18,7 @@ import java.io.File
  */
 class RepoNamesContractTest {
     private val contract: JsonObject = Json.parseToJsonElement(
-        (System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("repo-names-v1.json") } ?: File("../contract/repo-names-v1.json")).readText(),
+        Contracts.read("repo-names-v1.json"),
     ).jsonObject
 
     private fun check(key: String, rule: (String) -> String?) {

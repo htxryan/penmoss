@@ -9,14 +9,17 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { windowDescriber } from '../notes/describer';
-import { useNoteList } from '../notes/hooks';
-import { SourceScope } from '../sources/context';
-import { useAppWorkspace, useSource, useSourcesState } from '../sources/hooks';
-import { showToast } from '../toasts/toasts';
-import type { Source } from '../sources/registry';
-import type { Workspace } from '../workspace/service';
-import { useWorkspace, useWorkspaceState } from '../workspace/hooks';
+import { windowDescriber } from '../ai-descriptions';
+import { useNoteList } from '../notes';
+import {
+  type GitSource,
+  SourceScope,
+  useAppWorkspace,
+  useSource,
+  useSourcesState,
+} from '../sources';
+import { showToast } from '../toasts';
+import { useWorkspace, useWorkspaceState, type Workspace } from '../workspace';
 import { filterKey, mergeChanges, notesText, rowMatches, tagList, tagRows } from './manage';
 import { ChooseAiProviderDialog, GenerateTagsDialog } from './GenerateTagsDialog';
 import { DeleteDialog, MergeDialog } from './TagDialogs';
@@ -24,6 +27,7 @@ import { useTagChanges } from './tag-changes';
 import { TagDoneToast, type TagDone } from './TagDoneToast';
 import { counted } from '@penmoss/core/words';
 import { Checkbox, TagRowView } from './TagRow';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** What choosing a tag's name does: what choosing it in the sidebar does, in its notebook. */
 export type ShowTag = (sourceId: string | null, tag: string) => void;
@@ -51,7 +55,7 @@ export function TagsPage({ onShowTag }: { readonly onShowTag: ShowTag }) {
   // The provider is this device's setting: re-read when the app's settings change.
   useSyncExternalStore(app.subscribe, app.getState, app.getState);
   const provider = aiProviderOf(app.settings());
-  const section = (source: Source) => (
+  const section = (source: GitSource) => (
     <NotebookTags
       name={source.name}
       sourceId={source.id}
@@ -135,14 +139,14 @@ function describedDone(workspace: Workspace, tag: string, text: string, before: 
     undone: `The description of #${tag} is as it was.`,
     undo: async () => {
       workspace.setTagDescription(tag, before);
-      await workspace.flush().catch(() => undefined);
+      await bestEffort(workspace.flush());
       return 0;
     },
   };
 }
 
 /** Whether any notebook has a tag. */
-function useAnyTags(sources: readonly Source[]): boolean {
+function useAnyTags(sources: readonly GitSource[]): boolean {
   const subscribe = useMemo(
     () => (listener: () => void) => {
       const offs = sources.map((source) => source.notes.subscribe(listener));
@@ -286,7 +290,7 @@ function NotebookTags({
   const clear = (tag: string) => {
     const before = descriptions[tag] ?? '';
     workspace.setTagDescription(tag, '');
-    void workspace.flush().catch(() => undefined);
+    void bestEffort(workspace.flush());
     onDone(describedDone(workspace, tag, `Cleared the description of #${tag}.`, before));
   };
 

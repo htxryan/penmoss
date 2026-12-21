@@ -1,6 +1,6 @@
 /** Public addresses for web clips (PEN-213): Android's `RemotePictures` cases, in core. */
 import { describe, expect, it } from 'vitest';
-import { clipUrl, hostKind, isPublicAddress } from '../src/public-address';
+import { clipUrl, hostKind, isPublicAddress } from '../src/import/public-address';
 
 describe('isPublicAddress', () => {
   it('takes public addresses', () => {

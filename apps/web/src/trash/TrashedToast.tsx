@@ -1,8 +1,8 @@
 import { Icon } from '@penmoss/ui/icons';
 import { useEffect, useRef, useState } from 'react';
-import { useHeldTimeout } from '../toasts/toasts';
+import { ActionToast, ToastSlot, useHeldTimeout } from '../toasts';
 import { navigate, notePath } from '../router';
-import { reopenTabsOfRestored } from '../tabs/trash';
+import { reopenTabsOfRestored } from '../tabs';
 import {
   TRASHED_MS,
   trashedNote,
@@ -13,8 +13,6 @@ import {
   useTrashedNote,
   type Trashed,
 } from './trashed';
-import { ActionToast } from '../toasts/ActionToast';
-import { ToastSlot } from '../toasts/ToastSlot';
 
 /**
  * "Moved “…” to Trash" with Undo (T39 pass 2, A524). A note moved to Trash by mistake (the

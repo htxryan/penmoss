@@ -1,6 +1,6 @@
-import { useTrackedDialog } from '../analytics/dialog';
+import { useTrackedDialog } from '../analytics';
 import { CaptureForm } from './CaptureForm';
-import { ModalOverlay } from '../shell/ModalOverlay';
+import { ModalOverlay } from '../shell';
 
 /** The app's Capture command (T30): the capture form over the page; a save or Escape closes it. */
 export function CaptureDialog({ onClose }: { onClose: (restoreFocus?: boolean) => void }) {

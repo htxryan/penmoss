@@ -4,7 +4,8 @@
  * search embeds (T23). Both read ProseMirror JSON, which every reader takes
  * from its replica (`bodyJson`), so every index holds the same headings.
  */
-import { headingsOf, linkLabel, linkRefOf, type DocJson } from '../links';
+import { docInlineText, isInlineContainer, walkDoc, type DocJson } from '../doc-json';
+import { headingsOf, linkLabel, linkRefOf } from '../links';
 
 /** The headings column: one heading per line. */
 export function noteHeadings(doc: DocJson): string {
@@ -49,23 +50,19 @@ export function noteSections(doc: DocJson): NoteSection[] {
 }
 
 function inlineText(node: DocJson): string {
-  return (node.content ?? [])
-    .map(
-      (child) =>
-        child.text ?? (child.type === 'wikilink' ? linkLabel(linkRefOf(child.attrs), null) : ''),
-    )
-    .join('');
+  return docInlineText(node, { wikilink: (child) => linkLabel(linkRefOf(child.attrs), null) });
 }
 
 /** Text blocks' text, in document order, empty ones left out. */
 function blockLines(node: DocJson, out: string[]): void {
-  const children = node.content ?? [];
-  if (children.some((child) => child.type === 'text' || child.type === 'wikilink')) {
-    const line = inlineText(node).trim();
-    if (line) out.push(line);
-    return;
-  }
-  for (const child of children) blockLines(child, out);
+  walkDoc(node, (current) => {
+    if (isInlineContainer(current)) {
+      const line = inlineText(current).trim();
+      if (line) out.push(line);
+      return false;
+    }
+    return undefined;
+  });
 }
 
 /** Longest chunk body embedded at once; longer sections are split. bge-m3 reads far more. */

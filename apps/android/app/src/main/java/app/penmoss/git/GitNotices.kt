@@ -5,20 +5,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import app.penmoss.ui.common.OutlinedButton
 import androidx.compose.material3.Text
-import app.penmoss.ui.common.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.size
-import app.penmoss.ui.common.roles
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -26,6 +24,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.trackedClick
 import app.penmoss.engine.git.OwnerWords
+import app.penmoss.ui.common.OutlinedButton
+import app.penmoss.ui.common.TextButton
+import app.penmoss.ui.common.roles
 import app.penmoss.ui.settings.Help
 
 /* What a notebook says about its notes: what Android clearing the store brought back (A886), the copies kept on this phone, and the deletions for good waiting on its branch; split from GitNotebooksScreen.kt (PEN-186). */
@@ -39,7 +40,7 @@ fun RecoveryNotice(notice: GitRecoveryNotice, onSave: () -> Unit = {}, onDismiss
     if (!notice.shown) return
     Card(
         Modifier.fillMaxWidth().testTag("gitRecovered").semantics { liveRegion = LiveRegionMode.Polite },
-        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
@@ -68,7 +69,7 @@ fun WithheldNotice(copies: List<WithheldView>, onSave: () -> Unit, onDelete: (St
     if (copies.isEmpty()) return
     Card(
         Modifier.fillMaxWidth().testTag("gitWithheld").semantics { liveRegion = LiveRegionMode.Polite },
-        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(

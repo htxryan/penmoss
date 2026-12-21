@@ -5,19 +5,13 @@
  * the app's own.
  */
 import { useEffect, useId, useState } from 'react';
-import { SettingsHeader } from '../pages/SettingsHeader';
-import { ConfirmDialog } from '../shell/ConfirmDialog';
-import { GroupHead, SettingRow, Switch } from '../pages/settings-rows';
-import { browserLabel } from './browser-label';
+import type { ExtensionTokenSummary } from '@penmoss/host-api';
+import { createRelayAppClient } from '@penmoss/host-api/relay-client';
+import { GroupHead, SettingRow, SettingsHeader, Switch } from '../settings/kit';
+import { ConfirmDialog } from '../shell';
+import { browserLabel } from '@penmoss/core/browser-label';
 import { signOut, startKeeping, stopKeeping, thisBrowser } from './this-browser';
-
-interface SignedInExtension {
-  readonly id: string;
-  readonly extensionId: string;
-  readonly label: string;
-  readonly createdAt: number;
-  readonly lastUsedAt: number;
-}
+import { bestEffort } from '@penmoss/core/best-effort';
 
 function lastActiveText(timestamp: number): string {
   const date = new Date(timestamp);
@@ -32,19 +26,21 @@ export function ThisBrowserSettings() {
   const id = useId();
   const browser = thisBrowser();
   const [asking, setAsking] = useState<'stop-keeping' | 'sign-out' | null>(null);
-  const [revoking, setRevoking] = useState<SignedInExtension | null>(null);
-  const [extensions, setExtensions] = useState<readonly SignedInExtension[]>([]);
+  const [revoking, setRevoking] = useState<ExtensionTokenSummary | null>(null);
+  const [extensions, setExtensions] = useState<readonly ExtensionTokenSummary[]>([]);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!browser) return;
     let alive = true;
-    void fetch('/app/extensions', { credentials: 'same-origin' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { ok?: boolean; value?: readonly SignedInExtension[] } | null) => {
-        if (alive && data?.ok && Array.isArray(data.value)) setExtensions(data.value);
-      })
-      .catch(() => undefined);
+    const client = createRelayAppClient({
+      auth: { kind: 'cookie', csrf: browser.session.csrf },
+    });
+    void bestEffort(
+      client.listExtensions().then((list) => {
+        if (alive && list) setExtensions(list);
+      }),
+    );
     return () => {
       alive = false;
     };
@@ -56,17 +52,11 @@ export function ThisBrowserSettings() {
     setBusy(true);
     void act().finally(() => setBusy(false));
   };
-  const revokeExtension = async (entry: SignedInExtension) => {
-    const res = await fetch('/app/extensions/revoke', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: {
-        'content-type': 'application/json',
-        'x-penmoss-csrf': browser.session.csrf,
-      },
-      body: JSON.stringify({ id: entry.id }),
+  const revokeExtension = async (entry: ExtensionTokenSummary) => {
+    const client = createRelayAppClient({
+      auth: { kind: 'cookie', csrf: browser.session.csrf },
     });
-    if (res.ok) {
+    if (await client.revokeExtension(entry.id)) {
       setExtensions((prev) => prev.filter((item) => item.id !== entry.id));
     }
   };

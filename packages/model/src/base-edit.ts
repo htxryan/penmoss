@@ -23,6 +23,7 @@ import {
 import type { PropertySchema, PropertyValue } from '@penmoss/core/properties';
 import { folderPath } from '@penmoss/core/workspace';
 import type * as Y from '@y/y';
+import { ModelError } from './errors';
 import {
   readBase,
   removeView,
@@ -79,13 +80,12 @@ export type BaseChange =
   /** A folder id, `/` for the top level, or null for Automatic. */
   | { readonly op: 'setNewNotesIn'; readonly folderId: string | null };
 
+export type BaseChangeErrorCode = 'view_not_found' | 'invalid_change' | 'last_view';
+
 /** Why a change can't be made, said as the app says it. */
-export class BaseChangeError extends Error {
-  constructor(
-    readonly code: 'view_not_found' | 'invalid_change' | 'last_view',
-    message: string,
-  ) {
-    super(message);
+export class BaseChangeError extends ModelError<BaseChangeErrorCode> {
+  constructor(code: BaseChangeErrorCode, message: string) {
+    super(code, message, 'BaseChangeError');
   }
 }
 

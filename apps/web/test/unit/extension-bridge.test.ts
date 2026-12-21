@@ -1,7 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { WriterRecord } from '@penmoss/git-notebook';
-import { extensionContentSecurityPolicy } from '../../csp';
-import { onExtension, onMac, onRelay, type GitNotebookInfo } from '../../src/desktop/bridge';
+import { extensionContentSecurityPolicy } from '@penmoss/host-api/csp';
+import {
+  EXTENSION_HOST,
+  MAC_HOST,
+  RELAY_HOST,
+  WEB_HOST,
+  host,
+  isHostGit,
+  type GitNotebookInfo,
+  type PenmossDesktop,
+} from '@penmoss/host-api';
 import { emptyExtensionBackend, type ExtensionBackend } from '../../src/extension/backend';
 import { extensionDesktop } from '../../src/extension/bridge';
 
@@ -48,13 +57,40 @@ function makeChannelPair() {
 }
 
 describe('extensionDesktop (PEN-254 T1)', () => {
-  it('sets platform to extension and keeps onMac false', () => {
+  it('exposes EXTENSION_HOST descriptor and no Mac-only shell stubs', () => {
     const bridge = extensionDesktop({ backend: emptyExtensionBackend('0.1.0'), channel: null });
-    expect(bridge.platform).toBe('extension');
+    expect(bridge.host).toBe(EXTENSION_HOST);
     expect(bridge.version).toBe('0.1.0');
-    expect(onExtension(bridge)).toBe(true);
-    expect(onMac(bridge)).toBe(false);
-    expect(onRelay(bridge)).toBe(false);
+    expect(host(bridge).kind).toBe('extension');
+    expect(host(bridge).capabilities.extensionPages).toBe(true);
+    expect(host(bridge).capabilities.feedback).toBe(false);
+    expect(host(bridge).capabilities.thisBrowserSettings).toBe(false);
+    expect(host(bridge).words.here).toBe('this extension');
+    expect(host(bridge).words.device).toBe('this browser');
+    // Extension host exposes only the portable git core, never Mac-only shell stubs.
+    expect(bridge.menu).toBeUndefined();
+    expect(bridge.theme).toBeUndefined();
+    expect(bridge.capture).toBeUndefined();
+    expect(bridge.gitManage).toBeUndefined();
+    expect(bridge.gitOwnerChecks).toBeUndefined();
+    expect(bridge.github).toBeUndefined();
+    expect(bridge.agents).toBeUndefined();
+    expect(bridge.cli).toBeUndefined();
+  });
+
+  it('resolves host() descriptors for Mac, Relay, Extension, Web, and partial bridges (A1711)', () => {
+    expect(host(null)).toBe(WEB_HOST);
+    expect(host({ host: MAC_HOST } as PenmossDesktop)).toBe(MAC_HOST);
+    expect(host({ host: RELAY_HOST } as PenmossDesktop)).toBe(RELAY_HOST);
+    expect(host({ host: EXTENSION_HOST } as PenmossDesktop)).toBe(EXTENSION_HOST);
+    // Partial Mac test fixtures omitting `host` default to MAC_HOST.
+    expect(host({} as PenmossDesktop)).toBe(MAC_HOST);
+    expect(MAC_HOST.capabilities.feedback).toBe(true);
+    expect(RELAY_HOST.capabilities.thisBrowserSettings).toBe(true);
+    expect(RELAY_HOST.capabilities.openInApp).toBe(true);
+    expect(RELAY_HOST.capabilities.openInBrowser).toBe(false);
+    expect(WEB_HOST.words.device).toBe('this device');
+    expect(WEB_HOST.words.devicePossessive).toBe('This Device’s');
   });
 
   it('delegates list, git.op, writerSecret, writers and cancel to the pluggable backend', async () => {
@@ -94,14 +130,17 @@ describe('extensionDesktop (PEN-254 T1)', () => {
     };
 
     const bridge = extensionDesktop({ backend, channel: null });
-    expect(await bridge.git.list()).toEqual([NOTEBOOK]);
-    expect(await bridge.git.op('nb-1', 'list', ['prefix'])).toEqual({
+    expect(isHostGit(bridge.git)).toBe(true);
+    if (!isHostGit(bridge.git)) throw new Error('expected HostGit');
+    const git = bridge.git;
+    expect(await git.list()).toEqual([NOTEBOOK]);
+    expect(await git.op('nb-1', 'list', ['prefix'])).toEqual({
       ok: true,
       value: { localId: 'nb-1', name: 'list', args: ['prefix'] },
     });
-    expect(bridge.git.writers?.label).toBe('Chrome on this Mac');
-    expect(await bridge.git.writerSecret('nb-1', 'sec-1')).toEqual({ ok: true, value: 'sec-1' });
-    expect(await bridge.git.writerSecret('nb-1')).toEqual({ ok: true, value: 'sec-1' });
+    expect(git.writers?.label).toBe('Chrome on this Mac');
+    expect(await git.writerSecret('nb-1', 'sec-1')).toEqual({ ok: true, value: 'sec-1' });
+    expect(await git.writerSecret('nb-1')).toEqual({ ok: true, value: 'sec-1' });
 
     const record: WriterRecord = {
       id: 'w-1',
@@ -109,14 +148,14 @@ describe('extensionDesktop (PEN-254 T1)', () => {
       kind: 'device',
       label: 'Chrome on this Mac',
     };
-    await bridge.git.writers?.keep('nb-1', record);
-    expect(await bridge.git.writers?.resume('nb-1')).toEqual(record);
+    await git.writers?.keep('nb-1', record);
+    expect(await git.writers?.resume('nb-1')).toEqual(record);
 
-    await bridge.git.cancel('nb-1');
+    await git.cancel('nb-1');
     expect(cancelled).toEqual(['nb-1']);
 
     const listSpy = vi.fn();
-    const off = bridge.git.onChange(listSpy);
+    const off = git.onChange(listSpy);
     for (const cb of onChangeCallbacks) cb();
     expect(listSpy).toHaveBeenCalledTimes(1);
     off();
@@ -128,10 +167,10 @@ describe('extensionDesktop (PEN-254 T1)', () => {
     const pageB = extensionDesktop({ backend: emptyExtensionBackend(), channel: b });
 
     const seen: Array<readonly string[] | undefined> = [];
-    const off = pageB.onStoreChanged((ids) => seen.push(ids));
-    pageA.stored(['nb-1/note-42']);
+    const off = pageB.onStoreChanged?.((ids) => seen.push(ids));
+    pageA.stored?.(['nb-1/note-42']);
     expect(seen).toEqual([['nb-1/note-42']]);
-    off();
+    off?.();
   });
 
   it('produces a valid MV3 extension_pages CSP without unsafe-eval or remote scripts', () => {

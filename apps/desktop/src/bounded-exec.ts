@@ -10,6 +10,7 @@
  * have theirs (`@penmoss/git-notebook/system-git`), with a pid file across launches.
  */
 import { spawn } from 'node:child_process';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** How long to wait for the pipes to close after the program exits. */
 const DRAIN_MS = 100;
@@ -42,11 +43,9 @@ export type BoundedResult =
 const live = new Set<number>();
 
 function killGroup(pid: number): void {
-  try {
+  bestEffort(() => {
     process.kill(-pid, 'SIGKILL');
-  } catch {
-    // Already gone.
-  }
+  });
 }
 
 /** Kills every group still running (the app is quitting). */

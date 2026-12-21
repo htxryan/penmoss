@@ -4,18 +4,12 @@
  * registers its handlers through `ipc.ts`, which applies the policy written here; the preload
  * calls through the typed helpers below, and its `window.penmossDesktop` is checked against the
  * page's own description of it (`apps/web/src/desktop/bridge.ts`, `PenmossDesktop`). So a
- * channel's types and its guard are stated once, and `test/unit/ipc-contract.test.ts` lists the
- * policy, so a change to it shows in the diff.
+ * channel's types and its guard are stated once here, and `test/unit/ipc-contract.test.ts`
+ * verifies every channel has a registered handler and enforces the guards.
  *
  * Plain data only: the preload bundles this file, and no Electron is imported here.
  */
-import type {
-  ConsentAnswer,
-  ForgetResult,
-  LimitKey,
-  Page,
-  PageQuery,
-} from '@penmoss/core/analytics';
+import type { ConsentAnswer, ForgetResult, LimitKey, Page, PageQuery } from '@penmoss/analytics';
 import type {
   CaptureHotkey,
   CliInfo,
@@ -58,7 +52,7 @@ import type {
   RepoFolders,
   RepoList,
   ReportLogs,
-} from '../../web/src/desktop/bridge';
+} from '@penmoss/host-api';
 import type { ClipPageAnswer, ClipPictureAnswer, ClipRenderAnswer } from '@penmoss/core/clip';
 import type { StoreReply, StoreRequest } from './store-requests';
 

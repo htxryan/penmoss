@@ -1,0 +1,22 @@
+name: Every part passed
+description: Fail an aggregator check job when its upstream matrix or part job did not succeed.
+inputs:
+  result:
+    description: Upstream job result (for example, needs.<job>.result).
+    required: true
+  message:
+    description: Error annotation message printed when the upstream job did not succeed.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Check upstream result
+      shell: bash
+      env:
+        RESULT: ${{ inputs.result }}
+        MESSAGE: ${{ inputs.message }}
+      run: |
+        if [ "$RESULT" != success ]; then
+          echo "::error::${MESSAGE}"
+          exit 1
+        fi

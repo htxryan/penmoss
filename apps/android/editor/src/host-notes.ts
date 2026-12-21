@@ -2,7 +2,7 @@
  * The editor host's open note (PEN-186, split from `host.ts`): comments, headings, the Info
  * sheet's details, and opening and closing a note.
  */
-import { type Props } from '@penmoss/core/analytics';
+import { type Props } from '@penmoss/analytics';
 import { extractLinks } from '@penmoss/core/links';
 import { capNoteText, MAX_NOTE_HEADINGS_BYTES } from '@penmoss/core/note-text';
 import { noteHeadings } from '@penmoss/core/search';
@@ -16,7 +16,6 @@ import {
   noteExtensions,
   openLightboxNow,
   revealPosition,
-  setNativeClipboard,
   storedTableWidths,
   UnsupportedContentError,
 } from '@penmoss/editor';
@@ -30,7 +29,7 @@ function pageStorage(): Storage | null {
   }
 }
 import { noteFields } from '@penmoss/model/note-fields';
-import { bindTitleField } from '@penmoss/model/title';
+import { bindTitleField } from '@penmoss/editor/title';
 import { readIdentity, readTitle } from '@penmoss/model/note';
 import { frontmatterTags, noteTags } from '@penmoss/model/tags';
 import {
@@ -448,8 +447,8 @@ export abstract class HostNotes extends HostEditing {
           files,
           // Bases in the note (PEN-375): the engine works them out, through the app.
           bases: this.bases.services(noteId),
-          // Drawings (PEN-189): Excalidraw over the note, under the note screen's drawing bar.
-          drawings: this.pluginBlocks.services,
+          // Plugin blocks (PEN-189, PEN-296 T10): opened over the note, under the note screen's bar.
+          pluginBlocks: this.pluginBlocks.services,
           // Plugin API 2 (PEN-367): plugins' suggesters, from their service frames.
           plugins: this.editorPlugins.services,
           // Toggles open as this phone left them (T40 P8, ED8), kept by the app per note.
@@ -468,12 +467,14 @@ export abstract class HostNotes extends HostEditing {
           // app's picker; Extract to New Note asks the app for its dialog.
           pickTemplate: () => this.post({ v: BRIDGE_VERSION, type: 'pickTemplate', noteId }),
           extract: true,
-          // Copy as Markdown of a whole note carries its frontmatter, as on the web (T15).
+          // Copy as Markdown of a whole note carries its frontmatter, as on the web (T15), and
+          // copies (and a code block's Copy button) go to the app's clipboard (T40 P8, ED9, ED7).
           clipboard: {
             note: () => noteFields(noteId, replica),
             onCopy: (_format, ok) => {
               if (!ok) this.notice(noteId, COPY_REFUSED);
             },
+            nativeClipboard: (payload) => Promise.resolve(this.toClipboard(open, payload)),
           },
         }),
         replica,
@@ -500,9 +501,6 @@ export abstract class HostNotes extends HostEditing {
       };
       editor.on('transaction', follow);
       cleanups.push(() => editor.off('transaction', follow));
-      // Copies (and a code block's Copy button) go to the app's clipboard (T40 P8, ED9, ED7).
-      setNativeClipboard((payload) => Promise.resolve(this.toClipboard(open, payload)));
-      cleanups.push(() => setNativeClipboard(null));
       cleanups.push(this.tagTaps(noteId, editor));
       // The note's threads (T48): listed for the Comments sheet and drawn in the note.
       open.comments = new NoteComments(noteId, replica, editor, {

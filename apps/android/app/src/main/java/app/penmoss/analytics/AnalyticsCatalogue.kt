@@ -14,10 +14,10 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 
 /**
- * The names an event may carry, by kind (PEN-137): core's `catalogue.ts`, shipped with the app as
- * `apps/android/contract/analytics-v1.json` (a resource of engine-bridge, as the shortcuts are).
- * An event whose name is not here, or whose props are not typed for its kind, is dropped before
- * it is stored (core's `validate.ts`), so the phone can never record free text.
+ * The names an event may carry, by kind (PEN-137, A1989): analytics' `catalogue.ts`, shipped with
+ * the app as `apps/android/contract/analytics-catalogue-v1.json` (a resource of shared-rules, as
+ * the shortcuts are). An event whose name is not here, or whose props are not typed for its kind,
+ * is dropped before it is stored (`validate.ts`), so the phone can never record free text.
  */
 class AnalyticsCatalogue(
     private val names: Map<String, Set<String>>,
@@ -232,10 +232,10 @@ class AnalyticsCatalogue(
         const val MAX_FLAGS = AnalyticsCore.MAX_FLAGS
         const val MAX_SETTING_NUMBER = AnalyticsCore.MAX_SETTING_NUMBER
 
-        /** Reads the contract: its `catalogue` (kind → names), `settingValues`, `cliFlags` and `kindClients`. */
+        /** Reads the runtime catalogue: its `catalogue` (kind → names), `settingValues`, `cliFlags` and `kindClients`. */
         fun parse(text: String): AnalyticsCatalogue {
             val root = Json.parseToJsonElement(text) as JsonObject
-            val catalogue = root["catalogue"] as? JsonObject ?: error("analytics-v1.json has no catalogue")
+            val catalogue = root["catalogue"] as? JsonObject ?: error("analytics-catalogue-v1.json has no catalogue")
             fun words(value: JsonElement?) = (value as? JsonArray)?.mapNotNull { it.stringOrNull }?.toSet().orEmpty()
             return AnalyticsCatalogue(
                 catalogue.mapValues { (_, names) -> words(names) },
@@ -251,7 +251,7 @@ class AnalyticsCatalogue(
          */
         val bundled: AnalyticsCatalogue by lazy {
             runCatching {
-                AnalyticsCatalogue::class.java.getResourceAsStream("/analytics-v1.json")?.use { parse(it.readBytes().decodeToString()) }
+                AnalyticsCatalogue::class.java.getResourceAsStream("/analytics-catalogue-v1.json")?.use { parse(it.readBytes().decodeToString()) }
             }.getOrNull() ?: AnalyticsCatalogue(emptyMap())
         }
     }

@@ -1,12 +1,9 @@
 import { Icon } from '@penmoss/ui/icons';
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { fuzzyMatch, highlightRuns } from '@penmoss/core/fuzzy';
-import { DialogClose } from '../shell/DialogClose';
-import { PickerField, PickerListbox } from '../shell/picker';
-import { ModalOverlay } from '../shell/ModalOverlay';
-import { usePickerList } from '../shell/picker-list';
+import { DialogClose, ModalOverlay, PickerField, PickerListbox, usePickerList } from '../shell';
 import type { FolderChoice } from './model';
-import { useTrackedDialog } from '../analytics/dialog';
+import { useTrackedDialog } from '../analytics';
 import { displayTitle } from '@penmoss/core/titles';
 
 export interface FolderPickerProps {

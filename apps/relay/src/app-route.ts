@@ -12,7 +12,8 @@
  */
 import { appJson, appRefusal, refusal } from './answers';
 import { encodeWire } from '@penmoss/git-notebook';
-import { contentSecurityPolicy } from '../../web/csp';
+import type { AppSession, ExtensionAppSession } from '@penmoss/host-api';
+import { contentSecurityPolicy } from '@penmoss/host-api/csp';
 import { FRAME_PATH, frameGrant, frameRoute, GRANT_PATH } from './frames';
 import { analyticsCall, osNamed } from './browser-analytics';
 import { MAX_CALL_BYTES } from './browser-git';
@@ -116,6 +117,37 @@ export async function appFiles(
   });
 }
 
+/** Builds the shared `/app/session` response body for browser cookie or extension bearer sessions. */
+function buildSessionBody(
+  origin: string,
+  screenshots: boolean,
+  caller:
+    | { readonly kind: 'cookie'; readonly session: Session }
+    | { readonly kind: 'extension'; readonly record: ExtensionTokenRecord },
+): AppSession | ExtensionAppSession {
+  const base = {
+    relay: origin,
+    version: relayVersion,
+    app: appBuild,
+    // Whether the relay can draw a clip's page (Browser Rendering, PEN-213): Save Screenshot.
+    screenshots,
+  };
+  if (caller.kind === 'extension') {
+    return {
+      ...base,
+      login: caller.record.login,
+      mode: 'kept',
+      extensionId: caller.record.extensionId,
+    };
+  }
+  return {
+    ...base,
+    login: caller.session.login,
+    csrf: caller.session.csrf,
+    mode: caller.session.mode ?? null,
+  };
+}
+
 /** `/app/session`: who is signed in, and the session's call token, for the page's calls. */
 function sessionAnswer(
   session: Session,
@@ -123,25 +155,13 @@ function sessionAnswer(
   screenshots: boolean,
   cookie: string | null = null,
 ): Response {
-  return Response.json(
-    {
-      login: session.login,
-      csrf: session.csrf,
-      mode: session.mode ?? null,
-      relay: origin,
-      version: relayVersion,
-      app: appBuild,
-      // Whether the relay can draw a clip's page (Browser Rendering, PEN-213): Save Screenshot.
-      screenshots,
+  return Response.json(buildSessionBody(origin, screenshots, { kind: 'cookie', session }), {
+    headers: {
+      'cache-control': 'no-store',
+      ...HEADERS,
+      ...(cookie ? { 'set-cookie': cookie } : {}),
     },
-    {
-      headers: {
-        'cache-control': 'no-store',
-        ...HEADERS,
-        ...(cookie ? { 'set-cookie': cookie } : {}),
-      },
-    },
-  );
+  });
 }
 
 /** A body for the app's git calls: the refusal in the wire's shape, so the page reads it alike. */
@@ -491,6 +511,51 @@ const sameSite = (request: Request) => {
   return site === null || site === 'same-origin';
 };
 
+type AppRouteHandler = (
+  request: Request,
+  url: URL,
+  env: LoginEnv,
+  basics: RelayBasics,
+) => Promise<Response> | Response;
+
+interface AppRouteEntry {
+  readonly methods: readonly string[];
+  readonly run: AppRouteHandler;
+}
+
+const APP_EXACT_ROUTES: Readonly<Record<string, AppRouteEntry>> = {
+  [FRAME_PATH]: {
+    methods: ['GET', 'HEAD'],
+    run: (request, _url, env) => frameRoute(request, env.OAUTH_KV),
+  },
+  [GRANT_PATH]: { methods: ['POST'], run: frameGrantRoute },
+  '/app/notebooks': {
+    methods: ['GET'],
+    run: (request, _url, env, basics) => notebooksListRoute(request, env, basics),
+  },
+  '/app/extensions': {
+    methods: ['GET'],
+    run: (request, _url, env, basics) => extensionsListRoute(request, env, basics),
+  },
+  '/app/extensions/revoke': {
+    methods: ['POST'],
+    run: (request, _url, env, basics) => revokeExtensionRoute(request, env, basics),
+  },
+  '/app/writer': {
+    methods: ['POST'],
+    run: (request, _url, env, basics) => writerRoute(request, env, basics),
+  },
+  '/app/analytics': {
+    methods: ['POST'],
+    run: (request, _url, env, basics) => analyticsRoute(request, env, basics),
+  },
+};
+
+const APP_PREFIX_ROUTES: readonly (AppRouteEntry & { readonly prefix: string })[] = [
+  { prefix: '/app/git/', methods: ['POST'], run: gitCall },
+  { prefix: '/app/clip/', methods: ['POST'], run: clipRoute },
+];
+
 /**
  * Everything under `/app` (PEN-200): the app's files and its calls, only for the owner, signed in.
  * Null for a method the path doesn't take.
@@ -504,34 +569,15 @@ export async function appRoute(
   if (request.method === 'OPTIONS' && isExtensionCorsPath(url.pathname)) {
     return preflightExtensionCors(request, basics);
   }
-  if (url.pathname === FRAME_PATH) {
-    return request.method === 'GET' || request.method === 'HEAD'
-      ? frameRoute(request, env.OAUTH_KV)
+  const exact = APP_EXACT_ROUTES[url.pathname];
+  if (exact) {
+    return exact.methods.includes(request.method) ? exact.run(request, url, env, basics) : null;
+  }
+  const prefixed = APP_PREFIX_ROUTES.find((entry) => url.pathname.startsWith(entry.prefix));
+  if (prefixed) {
+    return prefixed.methods.includes(request.method)
+      ? prefixed.run(request, url, env, basics)
       : null;
-  }
-  if (url.pathname === GRANT_PATH) {
-    return request.method === 'POST' ? frameGrantRoute(request, url, env, basics) : null;
-  }
-  if (url.pathname === '/app/notebooks') {
-    return request.method === 'GET' ? notebooksListRoute(request, env, basics) : null;
-  }
-  if (url.pathname === '/app/extensions') {
-    return request.method === 'GET' ? extensionsListRoute(request, env, basics) : null;
-  }
-  if (url.pathname === '/app/extensions/revoke') {
-    return request.method === 'POST' ? revokeExtensionRoute(request, env, basics) : null;
-  }
-  if (url.pathname.startsWith('/app/git/')) {
-    return request.method === 'POST' ? gitCall(request, url, env, basics) : null;
-  }
-  if (url.pathname === '/app/writer') {
-    return request.method === 'POST' ? writerRoute(request, env, basics) : null;
-  }
-  if (url.pathname.startsWith('/app/clip/')) {
-    return request.method === 'POST' ? clipRoute(request, url, env, basics) : null;
-  }
-  if (url.pathname === '/app/analytics') {
-    return request.method === 'POST' ? analyticsRoute(request, env, basics) : null;
   }
   if (request.method === 'POST' && APP_SESSION_CALLS.has(url.pathname)) {
     return appSessionCall(request, url, env, basics);
@@ -545,15 +591,10 @@ export async function appRoute(
     if (!auth.ok) return appRefusal(auth.status, auth.code, auth.message, auth.headers);
     if (auth.caller.kind === 'extension') {
       return Response.json(
-        {
-          login: auth.caller.record.login,
-          mode: 'kept',
-          relay: url.origin,
-          version: relayVersion,
-          app: appBuild,
-          screenshots: Boolean(env.BROWSER),
-          extensionId: auth.caller.record.extensionId,
-        },
+        buildSessionBody(url.origin, Boolean(env.BROWSER), {
+          kind: 'extension',
+          record: auth.caller.record,
+        }),
         {
           headers: {
             'cache-control': 'no-store',

@@ -2,7 +2,7 @@ import { CommandButton } from './CommandButton';
 import { BrandMark, Icon } from '@penmoss/ui/icons';
 import { Fragment, useContext, type ReactNode } from 'react';
 import { DrawerContext } from './drawer';
-import { TabsButton } from '../tabs/TabsSheet';
+import { TabsButton } from '../tabs';
 import { displayTitle } from '@penmoss/core/titles';
 
 /**

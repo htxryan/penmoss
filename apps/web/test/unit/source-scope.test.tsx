@@ -4,10 +4,10 @@ import { createRoot } from 'react-dom/client';
 import { describe, expect, it } from 'vitest';
 import { useNotes } from '../../src/notes/hooks';
 import type { Notes } from '../../src/notes/service';
-import { NotesProvider } from '../../src/notes/context';
+import { SourceServices } from './support/source-scope';
 import { SourceScopeOr } from '../../src/sources/context';
 import { useSource } from '../../src/sources/hooks';
-import type { Source } from '../../src/sources/registry';
+import type { GitSource } from '../../src/sources/git-source';
 
 // T50 (A862): the overlays and toasts sit in the open note's source, and none is open on the
 // home screen. Mounted again when a note opened, the Trash toast took focus back from the new
@@ -31,16 +31,16 @@ describe('SourceScopeOr', () => {
       notes: { name: 'git' },
       workspace: {},
       directory: {},
-    } as unknown as Source;
+    } as unknown as GitSource;
     const root = createRoot(document.createElement('div'));
     const mounts: number[] = [];
     const seen: string[] = [];
-    const tree = (source: Source | null) => (
-      <NotesProvider notes={own}>
+    const tree = (source: GitSource | null) => (
+      <SourceServices notes={own}>
         <SourceScopeOr source={source}>
           <Probe mounts={mounts} seen={seen} />
         </SourceScopeOr>
-      </NotesProvider>
+      </SourceServices>
     );
     act(() => root.render(tree(null)));
     act(() => root.render(tree(git)));

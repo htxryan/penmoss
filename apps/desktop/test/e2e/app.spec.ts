@@ -4,7 +4,7 @@ import { expect, test, type ElectronApplication } from '@playwright/test';
 import { budget, median } from '../../../../scripts/budget.mjs';
 import { NORD } from '@penmoss/ui/theme';
 // The page's `window.penmossDesktop` (types only).
-import type {} from '../../../web/src/desktop/bridge';
+import type {} from '@penmoss/host-api';
 import {
   body,
   gitNotebook,
@@ -73,11 +73,15 @@ test('edits a note in a git notebook, opens it again with the network blocked, a
     'undefined',
     'undefined',
     [
+      // Local agents connected to git notebooks on this Mac (T54, A993).
+      'agents',
       // AI Descriptions (PEN-161): the providers' status and the call; the key never comes back.
       'ai',
       // Usage analytics and the log file (PEN-137): events by name, never note data.
       'analytics',
       'capture',
+      // The `penmoss` CLI command installer on this Mac (A992).
+      'cli',
       // Web clips (PEN-213): main fetches a captured link's page, its pictures and a screenshot.
       'clip',
       'clipboard',
@@ -87,7 +91,12 @@ test('edits a note in a git notebook, opens it again with the network blocked, a
       // Plugin frames (PEN-296): main signs each frame's grant and serves its runner.
       'frames',
       'git',
+      'gitManage',
+      'gitOwnerChecks',
+      'github',
+      'githubSignIn',
       'githubToken',
+      'host',
       // The Mac's window behaviours (A720–A725) and its menu bar icon (T51, A945): a Mac only.
       ...(mac ? ['macWindow'] : []),
       // Search by meaning's service, through main's named calls (T76, A1152).
@@ -99,7 +108,6 @@ test('edits a note in a git notebook, opens it again with the network blocked, a
       'onStoreChanged',
       // A page's folder (PEN-334, PEN-333): Open In and Launch Claude Code, each page checked in main.
       'pageFolder',
-      'platform',
       'stored',
       'theme',
       // Auto-Update's switch and Install and Restart (T64, A1196).

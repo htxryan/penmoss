@@ -7,7 +7,7 @@ import { type BaseDefinition, emptyBase, folderFilter } from '@penmoss/core/base
 import { ulid } from '@penmoss/core/ids';
 import { folderPath } from '@penmoss/core/workspace';
 import { navigate, notePath } from '../router';
-import type { Workspace } from '../workspace/service';
+import type { Workspace } from '../workspace';
 import type { Notes } from './service';
 
 /**

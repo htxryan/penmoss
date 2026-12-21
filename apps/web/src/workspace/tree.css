@@ -1,0 +1,420 @@
+/* Folder tree (T7): after the prototype's sidebar tree. */
+/* Grows to fill the sidebar (a large drop target for the top level), above the calendar and tags. */
+.folders {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+/*
+ * A notebook's actions on its name's row (T53 item 4): hidden until the pointer is over the row,
+ * focus is in it or the sort menu is open, then before the sync dot (which stays at the far
+ * right), the name giving up the room it needs. Each is as tall as the dot's target, so the row
+ * keeps its height. Touch has no hover: they show there always.
+ */
+.tree-actions {
+  display: none;
+  flex: none;
+  align-items: center;
+  gap: 1px;
+}
+
+.sb-section-head:hover .tree-actions,
+.sb-section-head:focus-within .tree-actions,
+.tree-actions[data-open] {
+  display: flex;
+}
+
+@media (hover: none) {
+  .tree-actions {
+    display: flex;
+  }
+}
+
+.icon-btn {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--pm-control);
+  height: var(--pm-control);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--pm-muted);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background var(--pm-fast),
+    color var(--pm-fast);
+}
+
+.icon-btn:hover:not(:disabled) {
+  background: var(--pm-hover);
+  color: var(--pm-fg);
+}
+
+.icon-btn:active:not(:disabled),
+.icon-btn[aria-pressed='true'],
+.icon-btn[aria-expanded='true'] {
+  background: var(--pm-active);
+  color: var(--pm-fg);
+}
+
+.icon-btn.danger:hover:not(:disabled) {
+  background: var(--pm-danger-soft);
+  color: var(--pm-danger);
+}
+
+.tree-actions .icon-btn {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.tree-actions .icon-btn[aria-current='page'] {
+  background: var(--pm-active);
+  color: var(--pm-fg);
+}
+
+.tree {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  border-radius: 0;
+}
+
+.tree-row {
+  --drop-inset: calc(var(--sb-tree-pad, 8px) + var(--depth, 0) * var(--tree-indent, 12px));
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: 1.5rem;
+  padding: 0 0.3rem 0 var(--drop-inset);
+  border-radius: 0;
+  color: var(--pm-fg);
+  font-size: var(--pm-text-sidebar-item);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.tree-row[data-dragging='true'] {
+  opacity: 0.45;
+}
+
+/* Vertical indent guide lines aligned under each ancestor folder's twisty chevron. */
+.tree-guides {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.tree-guide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--sb-tree-pad, 8px) + var(--guide, 0) * var(--tree-indent, 12px) + 7px);
+  width: 1px;
+  background: var(--pm-border-soft);
+  transition: background var(--pm-fast);
+}
+
+.tree:hover .tree-guide,
+.tree:focus-within .tree-guide {
+  background: color-mix(in oklab, var(--pm-fg) 14%, transparent);
+}
+
+.tree-row:hover .tree-guide:last-child,
+.tree-row:focus-visible .tree-guide:last-child {
+  background: color-mix(in oklab, var(--pm-fg) 22%, transparent);
+}
+
+.tree-guide[data-active='true'],
+.tree:hover .tree-guide[data-active='true'],
+.tree:focus-within .tree-guide[data-active='true'] {
+  background: color-mix(in oklab, var(--pm-fg) 26%, transparent);
+}
+
+.tree-row:hover {
+  background: var(--pm-hover);
+}
+
+.tree-row:focus-visible {
+  outline: 2px solid var(--pm-focus);
+  outline-offset: -2px;
+}
+
+.folder-row[aria-selected='true'] {
+  background: var(--pm-active);
+  font-weight: var(--pm-weight-semibold);
+}
+
+.folder-row[aria-selected='true'] .twisty {
+  color: var(--pm-accent);
+}
+
+.twisty {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  color: var(--pm-muted);
+  transition: transform 120ms ease;
+}
+
+.twisty[data-open='true'] {
+  transform: rotate(90deg);
+}
+
+.twisty[data-empty] {
+  visibility: hidden;
+}
+
+/* An open folder with nothing in it (#231): a quiet line where its first row would be. */
+.tree-empty-row {
+  color: var(--pm-muted);
+  font-style: italic;
+  cursor: default;
+}
+
+.tree-empty-row:hover {
+  background: transparent;
+}
+
+.chevron {
+  width: 12px;
+  height: 12px;
+}
+
+.tree-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--pm-muted);
+}
+
+.tree-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tree-link {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  height: 100%;
+  color: inherit;
+  text-decoration: none;
+}
+
+.tree-link[aria-current='page'] {
+  font-weight: var(--pm-weight-semibold);
+}
+
+.note-row:has([aria-current='page']) {
+  background: var(--pm-raised);
+  box-shadow: inset 2px 0 0 var(--pm-accent);
+}
+
+.tree-link[data-untitled] {
+  color: var(--pm-muted);
+}
+
+.sort-badge {
+  flex: none;
+  padding: 0 0.35rem;
+  border-radius: 0;
+  background: var(--pm-hover);
+  color: var(--pm-muted);
+  font-size: var(--pm-text-badge);
+  font-weight: var(--pm-weight-medium);
+}
+
+.row-actions {
+  display: none;
+  flex: none;
+}
+
+.folder-row:hover .row-actions,
+.folder-row:focus-visible .row-actions,
+.folder-row[data-menu-open] .row-actions {
+  display: flex;
+}
+
+.row-actions .icon-btn {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+/*
+ * With a pointer, a folder's actions lie over its row's end, on the row's colour, and show by
+ * visibility (A989): shown in the row's flow, each row the tree scrolled under a resting pointer
+ * laid out the whole tree again, and a long tree's scrolling stuttered. Touch keeps them in the
+ * flow, always shown (below).
+ */
+@media (hover: hover) {
+  /* Flush with the row's end and as tall as it, as a notebook's buttons are (finding 20). */
+  .row-actions {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    display: flex;
+    visibility: hidden;
+    background: var(--pm-sidebar);
+  }
+
+  /* Inside the focus ring (2px, drawn within the row) while it shows. */
+  .folder-row:focus-visible .row-actions {
+    inset-block: 2px;
+    inset-inline-end: 2px;
+  }
+
+  .folder-row:hover .row-actions,
+  .folder-row:focus-visible .row-actions,
+  .folder-row[data-menu-open] .row-actions {
+    visibility: visible;
+  }
+
+  .folder-row:hover .pm-key-chip,
+  .folder-row:focus-visible .pm-key-chip,
+  .folder-row[data-menu-open] .pm-key-chip {
+    visibility: hidden;
+  }
+
+  .folder-row:hover .row-actions {
+    background: linear-gradient(var(--pm-hover), var(--pm-hover)), var(--pm-sidebar);
+  }
+
+  .folder-row[aria-selected='true'] .row-actions {
+    background: linear-gradient(var(--pm-active), var(--pm-active)), var(--pm-sidebar);
+  }
+}
+
+.tree-input {
+  flex: 1;
+  min-width: 0;
+  height: 1.25rem;
+  padding: 0 0.3rem;
+  border: 1px solid var(--pm-accent);
+  border-radius: 0;
+  background: var(--pm-raised);
+  color: var(--pm-fg);
+  font: inherit;
+  font-size: var(--pm-text-field);
+}
+
+.tree-input:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--pm-accent) 30%, transparent);
+}
+
+.tree-row[data-drop='before']::before,
+.tree-row[data-drop='after']::after {
+  content: '';
+  position: absolute;
+  right: 0.25rem;
+  left: var(--drop-inset);
+  z-index: 4;
+  height: 2px;
+  border-radius: 0;
+  background: var(--pm-accent);
+  pointer-events: none;
+}
+
+.tree-row[data-drop='before']::after,
+.tree-row[data-drop='after']::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--drop-inset) - 3px);
+  z-index: 4;
+  width: 6px;
+  height: 6px;
+  border-radius: 0;
+  background: var(--pm-accent);
+  pointer-events: none;
+}
+
+.tree-row[data-drop='before']::before {
+  top: -1px;
+}
+
+.tree-row[data-drop='before']::after {
+  top: -3px;
+}
+
+.tree-row[data-drop='after']::after {
+  bottom: -1px;
+}
+
+.tree-row[data-drop='after']::before {
+  bottom: -3px;
+}
+
+.tree > .tree-row:first-child[data-drop='before']::before {
+  top: 2px;
+}
+
+.tree > .tree-row:first-child[data-drop='before']::after {
+  top: 0;
+}
+
+.tree-row[data-drop='inside'] {
+  background: var(--pm-drop);
+  box-shadow: inset 0 0 0 1px var(--pm-accent);
+}
+
+.tree-end {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 2.5rem;
+  border-radius: 0;
+}
+
+.tree-end-hint {
+  display: none;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+  pointer-events: none;
+  user-select: none;
+}
+
+/*
+ * With two or more notebooks each tree ends in a sliver, not 2.5rem: that dead space sat between
+ * one notebook's last row and the next notebook's name (T62 item 8). While any tree drag is in
+ * flight, it opens immediately to a comfortable target so hovering it never jumps.
+ */
+.sb-section .tree-end {
+  flex: none;
+  min-height: 0.25rem;
+}
+
+.tree[data-tree-dragging='true'] .tree-end {
+  border: 1px dashed var(--pm-border);
+}
+
+.sb-section .tree[data-tree-dragging='true'] .tree-end {
+  min-height: 2rem;
+}
+
+.tree[data-tree-dragging='true'] .tree-end-hint {
+  display: inline;
+}
+
+.tree[data-drop] .tree-end {
+  border: 1px solid var(--pm-accent);
+  background: var(--pm-drop);
+}
+
+.tree[data-drop] .tree-end-hint {
+  color: var(--pm-accent);
+}

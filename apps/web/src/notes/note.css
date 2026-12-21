@@ -1,0 +1,92 @@
+/* The note's gutters (T39, A500): the text column and the Info panel below it share them. */
+.note {
+  --doc-gutter: 3rem;
+}
+
+.doc {
+  /* The theme's note width (T28, A500): Penmoss 52rem of text. The full width up to it, also as a
+     grid item beside the Info panel, where auto margins would shrink it to its content
+     (T39); its padding is inside that width, so it never overflows a narrow pane. Full width
+     (A501) lifts only the cap; the gutters stay. */
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(var(--pm-editor-width, 52rem) + 2 * var(--doc-gutter, 3rem));
+  margin: 0 auto;
+  /* T52 item 7: 2.5rem below the last line, not 10rem, so the status bar follows the text. */
+  padding: 1.5rem var(--doc-gutter, 3rem) 2.5rem;
+}
+
+.doc-title {
+  display: block;
+  width: 100%;
+  /* Room below the last line for the system font's descenders, which overflow a 1.2 line
+     height by about 2 px and would be clipped (T39); the gap below stays the same. */
+  margin: 0 0 calc(0.75rem - 0.1em);
+  padding: 0 0 0.1em;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: var(--pm-fg);
+  font-family: var(--pm-font-body, var(--pm-font));
+  font-weight: var(--pm-note-title-weight);
+  /* 1.9rem at the default note size; the Note Font Size setting scales it with the text and
+     its headings (T51 item 16, A944). */
+  font-size: var(--pm-note-title-size);
+  line-height: var(--pm-note-title-leading);
+  letter-spacing: -0.02em;
+  /* A long title wraps and the field grows with it (T39; JS sizes it where this is missing). */
+  field-sizing: content;
+  overflow-wrap: anywhere;
+  resize: none;
+}
+
+.doc-title::placeholder {
+  color: var(--pm-muted);
+  opacity: 0.7;
+}
+
+.doc-title:focus {
+  outline: none;
+}
+
+/*
+ * The fields pinned under the title (T62 item 4): one muted row of short labels, then the tags'
+ * chips and +, wrapping as one line of text would. The title's gap below moves under the row.
+ */
+.doc-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 1rem;
+  margin: calc(-0.75rem + 0.1em + 0.15rem) 0 0.75rem;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-item);
+  font-variant-numeric: tabular-nums;
+}
+
+.doc-meta-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.9rem;
+}
+
+.doc-meta-field {
+  white-space: nowrap;
+}
+
+.doc-meta .note-tags {
+  margin: 0;
+}
+
+/* A note a newer version wrote, shown read-only as text (A158). */
+.note-unsupported-text {
+  white-space: pre-wrap;
+  color: var(--pm-fg);
+}
+
+.notice {
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0;
+  background: var(--pm-warn-bg);
+}

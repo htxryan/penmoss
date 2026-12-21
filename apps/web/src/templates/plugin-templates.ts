@@ -9,17 +9,16 @@ import {
   type TemplateFillInput,
   type TemplatePlugin,
 } from '@penmoss/plugins';
-import { askPluginService } from '../plugins/plugin-services';
-import { plugins } from '../plugins/service';
-import type { Source } from '../sources/registry';
-import { showToast } from '../toasts/toasts';
+import { askPluginService, plugins } from '../plugins';
+import type { GitSource } from '../sources';
+import { showToast } from '../toasts';
 
 export interface FilledTemplate {
   readonly markdown: string;
 }
 
 /** The notebook's plugins on now that do something with templates. */
-function templatePlugins(source: Source): TemplatePlugin[] {
+function templatePlugins(source: GitSource): TemplatePlugin[] {
   return plugins
     .registryFor(source.id)
     .on()
@@ -39,7 +38,7 @@ const problem = (plugin: string, text: string) =>
 
 /** The template as the plugins fill it after core; null when a question was cancelled. */
 export function fillWithPlugins(
-  source: Source,
+  source: GitSource,
   input: TemplateFillInput,
   ask: AskQuestions,
 ): Promise<FilledTemplate | null> {

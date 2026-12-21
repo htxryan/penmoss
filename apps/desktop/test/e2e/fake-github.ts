@@ -15,7 +15,7 @@
  * Every request is logged as a JSON line on stdout (method, path, status), never the token.
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { FakeFeedbackGitHub } from '../../../../packages/core/test/support/fake-github-feedback.ts';
+import { FakeFeedbackGitHub } from '@penmoss/test-kit/fake-github-feedback';
 
 const [portArg = '8791', token = 'fake-local-token'] = process.argv.slice(2);
 const port = Number(portArg);

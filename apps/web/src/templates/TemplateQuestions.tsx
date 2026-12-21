@@ -1,6 +1,6 @@
 import type { TemplateQuestion } from '@penmoss/plugins';
 import { useState } from 'react';
-import { ConfirmDialog } from '../shell/ConfirmDialog';
+import { ConfirmDialog } from '../shell';
 
 /**
  * Fill in Template (PEN-363): a plugin's questions before it fills a template (Templater's

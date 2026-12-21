@@ -1,3 +1,4 @@
+import { bestEffort } from '@penmoss/core/best-effort';
 /**
  * What a frame's page may not reach, taken away before it runs (PEN-296 T5): WebRTC, which the
  * frame's CSP can't govern (no browser enforces its `webrtc` directive yet), so a plugin could
@@ -20,11 +21,9 @@ const FRAMES = 'iframe,frame,object,embed,fencedframe,portal';
 function dropWebRtc(win: Window): void {
   for (const name of Object.getOwnPropertyNames(win)) {
     if (!isWebRtc(name)) continue;
-    try {
+    bestEffort(() => {
       delete (win as unknown as Record<string, unknown>)[name];
-    } catch {
-      // Not configurable: it stays, and the browser's own refusal holds.
-    }
+    });
   }
 }
 
@@ -52,14 +51,12 @@ const sealed = new WeakSet<object>();
 
 /** Seals a window the page can reach, once. */
 function sealWindow(win: Window | null): void {
-  try {
+  bestEffort(() => {
     if (!win || sealed.has(win)) return;
     // Throws for another origin's window: nothing to seal from here.
     void win.document;
     seal(win);
-  } catch {
-    // Another origin's.
-  }
+  });
 }
 
 /** Takes out every frame of the page's own origin, and seals the windows of the rest. */

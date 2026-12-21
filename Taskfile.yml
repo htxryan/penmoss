@@ -5,6 +5,11 @@ version: '3'
 env:
   COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
 
+vars:
+  # Shared between `check:all` and `check:rest` so CI's Check part and local `task check` run the
+  # exact same list without sed-parsing Taskfile.yml (PEN-411).
+  CHECK_REST_TASKS: typecheck releases:test workflows:test audit:secrets scripts:test vm:test ci:lint android:publish:test
+
 # Each area's tasks are in taskfiles/, so CI can tell from the file a change touches which jobs
 # it needs (.github/scripts/changed-parts.sh). This file holds the checks every change runs.
 includes:
@@ -66,29 +71,18 @@ tasks:
   check:all:
     cmds:
       - task: lint
-      - task: typecheck
       - task: test
-      - task: releases:test
-      - task: workflows:test
-      - task: audit:secrets
-      - task: audit:test
-      - task: ports:test
-      - task: budgets:test
-      - task: confidence:test
-      - task: check-changed:test
-      - task: stylelint:test
-      - task: design-system:test
-      - task: vm:test
-      - task: ci:lint
-      - task: android:publish:test
+      - |
+        for step in {{.CHECK_REST_TASKS}}; do
+          {{.TASK_EXE}} "$step"
+        done
 
   check:rest:
     desc: "Every step of `task check` but lint and the unit tests (CI's Check part beside them, A1742): typecheck, and the scripts', workflows' and audits' own tests. Runs them all, then names each that failed"
     cmds:
       - |
         failed=""
-        for step in $(sed -n '/^  check:all:/,/^  [^ ]/s/^ *- task: *//p' Taskfile.yml); do
-          case "$step" in lint | test) continue ;; esac
+        for step in {{.CHECK_REST_TASKS}}; do
           {{.TASK_EXE}} "$step" || failed="$failed $step"
         done
         if [ -n "$failed" ]; then echo "failed:$failed" >&2; exit 1; fi
@@ -98,15 +92,10 @@ tasks:
     cmds:
       - sh scripts/check-changed.sh {{.CLI_ARGS}}
 
-  ports:test:
-    desc: "Port blocks (#260): scripts/ports.mjs, which PENMOSS_PORT_BLOCK=n moves every dev and test port with; `task decision:next`'s numbers (A1253); and the UI audit's Title Case rule (scripts/title-case.cjs)"
+  scripts:test:
+    desc: "All repository tooling scripts' tests (`scripts/*.test.mjs`): ports, decision numbers, Title Case, budgets, vitest-shared, perf, workers-types, coverage, critical register, check-changed, design-system, stylelint, docs-style, android-words, lint-conventions, eslint-split, backlog-intake and secret audit (PEN-411)"
     cmds:
-      - node --test scripts/ports.test.mjs scripts/decision-next.test.mjs scripts/title-case.test.mjs
-
-  budgets:test:
-    desc: 'Wall-clock budgets stay out of the unit run (A1244): only a *.budget.test.ts file times itself, and each package with one runs it in `budgets`; the shared vitest config they start from (A1513); and how each reports its number and CI gathers them (scripts/budget.mjs, scripts/perf.mjs, PEN-402)'
-    cmds:
-      - node --test scripts/budgets.test.mjs scripts/vitest-shared.test.mjs scripts/perf.test.mjs
+      - node --test scripts/*.test.mjs
 
   coverage:
     desc: "Line and branch coverage of the packages' unit tests (PEN-402): `task coverage -- core model` for some, every vitest package when none is named; writes coverage/packages.json and prints its table. `node scripts/coverage.mjs compare <base> <head>` says what fell. Android's engines: `task android:coverage`. Waits for a free heavy-job slot"
@@ -122,26 +111,6 @@ tasks:
     desc: 'The critical-scenario register (PEN-402): every test scripts/critical.mjs lists for S1–S14 still exists and is not skipped. A refactor that drops one names the test that now guards the scenario there'
     cmds:
       - node scripts/critical.mjs
-
-  confidence:test:
-    desc: "The confidence tooling's own tests and the register (PEN-402): scripts/coverage.mjs and scripts/critical.mjs"
-    cmds:
-      - node --test scripts/coverage.test.mjs scripts/critical.test.mjs
-
-  check-changed:test:
-    desc: 'What `task check:changed` checks (A1224): the change about to be committed, or the last commit, never the whole branch'
-    cmds:
-      - node --test scripts/check-changed.test.mjs
-
-  design-system:test:
-    desc: "The design system's files (PEN-138): every token in the app's and the site's CSS reaches tokens.json or the bundle's stylesheet"
-    cmds:
-      - node --test scripts/design-system.test.mjs
-
-  stylelint:test:
-    desc: 'The type rule (A1561): a raw font size, weight or line height fails stylelint outside packages/ui/src/app/shell/type.css'
-    cmds:
-      - node --test scripts/stylelint-type.test.mjs
 
   vm:test:
     desc: "Sharing the test VM (A1174): scripts/vm/desktop-test.sh against a fake tart; a VM it didn't start is waited for, never stopped"
@@ -174,9 +143,9 @@ tasks:
       - node .github/scripts/release-tag.mjs {{.CLI_ARGS}}
 
   workflows:test:
-    desc: "Which parts a change touches and whether it ships (A1095, PEN-128); GitHub issues copied into the backlog (D66); CI's Android emulator (A1227) against a stub adb and emulator; Chromium's system libraries; and the pull request's Release note (A1294). The fork guard is `task ci:lint`'s (A1481)"
+    desc: "Which parts a change touches and whether it ships (A1095, PEN-128); CI's Android emulator (A1227) against a stub adb and emulator; Chromium's system libraries; and the pull request's Release note (A1294). The fork guard is `task ci:lint`'s (A1481)"
     cmds:
-      - node --test .github/scripts/changed-parts.test.mjs scripts/backlog-intake.test.mjs .github/scripts/feedback-logs.test.mjs .github/scripts/android-emulator.test.mjs .github/scripts/system-deps.test.mjs .github/scripts/release-note.test.mjs
+      - node --test .github/scripts/changed-parts.test.mjs .github/scripts/feedback-logs.test.mjs .github/scripts/android-emulator.test.mjs .github/scripts/system-deps.test.mjs .github/scripts/release-note.test.mjs
 
   audit:secrets:
     desc: 'gitleaks over the tree, or every commit with `-- --history` (T80.1, A1185; docs/qa/public-release-audit.md)'
@@ -195,11 +164,6 @@ tasks:
           scripts/pinned-tool.sh gitleaks dir --no-banner --redact --config .github/gitleaks.toml "$tmp"
         fi
 
-  audit:test:
-    desc: 'The secret scan catches a planted token and passes the reviewed false positives'
-    cmds:
-      - node --test scripts/audit-secrets.test.mjs
-
   lint:
     desc: ESLint, stylelint (no literal colours, T28; no literal type sizes, A1561), Prettier, the user docs' style (A1725), knip's unused exports and detekt's dead Kotlin and round Material buttons (PEN-187) across the repo
     cmds:
@@ -214,24 +178,42 @@ tasks:
       - sh scripts/no-plan-files.sh
       # The user docs: no history, reassurance or filler, and short paragraphs (docs/user-docs.md, A1725).
       - node scripts/docs-style.mjs
-      - node --test scripts/docs-style.test.mjs
+      # Shared Mac and Android wording parity (ux-conventions, A1983).
+      - node scripts/android-words.mjs
       # An export nothing outside its own file uses (package.json's knip, PEN-187).
       - pnpm exec knip
       - task: lint:kotlin
+      - task: lint:conventions
 
   lint:kotlin:
-    desc: "The Android app's Kotlin: detekt fails on an unused import, an unused private function, property or class, or an import of a Material button the app wraps square, and nothing else (apps/android/detekt.yml, PEN-187). Needs Java 17+"
+    desc: "The Android app's Kotlin: detekt checks dead code, square/dialog wrappers, size limits, and generic/swallowed exceptions against a shrinking baseline (apps/android/detekt.yml, PEN-187, PEN-412). Needs Java 17+"
     cmds:
-      - bash scripts/pinned-tool.sh detekt --input apps/android --excludes '**/build/**' --config apps/android/detekt.yml
+      - bash scripts/pinned-tool.sh detekt --input apps/android --excludes '**/build/**' --config apps/android/detekt.yml --baseline apps/android/detekt-baseline.xml
+
+  lint:conventions:
+    desc: 'Android Kotlin source conventions (PEN-412): tracked controls & analytics catalogue, dialog Title Case, TextRoles-only sizing, OutlinedTextField & PenmossDialog wrappers, no Yjs in Kotlin, no suspending runCatching, no composable graph.api calls'
+    cmds:
+      - node scripts/lint-conventions.mjs
 
   format:
     desc: Format the repo with Prettier
     cmds:
       - pnpm exec prettier --write .
 
+  workers:types:
+    desc: "Regenerate the shared Cloudflare Workers runtime types (types/workers-runtime.d.ts) once and each Worker's worker-configuration.d.ts (PEN-411)"
+    cmds:
+      - node scripts/workers-types.mjs
+
+  workers:types:check:
+    desc: 'Verify all three Workers agree on compatibility_date/flags and that types/workers-runtime.d.ts and every worker-configuration.d.ts are current (PEN-411)'
+    cmds:
+      - node scripts/workers-types.mjs --check
+
   typecheck:
     desc: "Type-check every package with tsc, and the JavaScript tooling's JSDoc (tsconfig.tooling.json, A1484)"
     cmds:
+      - node scripts/workers-types.mjs --check --runtime-only
       - pnpm -r --workspace-concurrency=2 typecheck
       - pnpm exec tsc -p tsconfig.tooling.json
 
@@ -243,8 +225,8 @@ tasks:
   test:shard:
     desc: "Half the unit tests, for CI's two Check runners (A1742): `task test:shard -- 1` the packages TEST_SHARD_1 names, `-- 2` every other one, so a new package always runs"
     vars:
-      # Picked by time on a hosted runner, about 1.8 minutes each (1 Dec 2026).
-      TEST_SHARD_1: git-notebook desktop cli model embed ui telemetry-dashboard
+      # Picked by time on a hosted runner, ~2.2 minutes each (21 Dec 2026: 134 s vs 130 s, PEN-411).
+      TEST_SHARD_1: git-notebook editor cli desktop model telemetry-dashboard embed ui
     cmds:
       - '{{if eq .CLI_ARGS "1"}}pnpm -r --workspace-concurrency=1{{range (splitList " " .TEST_SHARD_1)}} --filter "@penmoss/{{.}}"{{end}} test{{else if eq .CLI_ARGS "2"}}pnpm -r --workspace-concurrency=1{{range (splitList " " .TEST_SHARD_1)}} --filter "!@penmoss/{{.}}"{{end}} test{{else}}echo "task test:shard -- 1|2" >&2; exit 2{{end}}'
 

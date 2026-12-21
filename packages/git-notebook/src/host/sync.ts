@@ -27,12 +27,7 @@ export const RETRY_MAX_MS = 10 * 60_000;
 export const FRONT_PULL_GAP_MS = 30_000;
 /** Edits that keep coming are pushed at least this many push delays after the first. */
 export const MAX_PUSH_DELAYS = 5;
-/**
- * The sync cadence (A1013): push 12 s after edits settle, pull every minute while the app is in
- * front. Each notebook may have its own; these are the defaults.
- */
-export const PUSH_DELAY_S = 12;
-export const PULL_EVERY_MIN = 1;
+export { PULL_EVERY_MIN, PUSH_DELAY_S } from '../cadence';
 
 /** A sync that ran out of time (A859). */
 export class SyncTimeout extends Error {

@@ -1,48 +1,34 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
-import { CaptureWindow } from './capture/CaptureWindow';
-import { desktop, onExtension, onRelay } from './desktop/bridge';
-import { startTitleBar } from './desktop/mac-window';
-import { NoteDirectory } from './notes/directory';
-import { plugins } from './plugins/service';
-import { featureOnIn } from './plugins/features';
-import { openPeriodic } from './journal/journal';
-import type { Notes } from './notes/service';
-import { FirstRunGate } from './sources/FirstRun';
-import { JournalScope } from './sources/JournalScope';
-import { SourcesProvider } from './sources/context';
-import { GIT_STATUS_CHANNEL } from './sources/git-source';
-import { Sources } from './sources/registry';
-import { errorRing } from './feedback/errors';
-import { FeedbackContext, FeedbackService } from './feedback/service';
-import { deviceStorage } from './shell/device-pref';
-import { installModalFocusTrap } from './shell/focus-trap';
-import { followKeyboard } from './shell/keyboard-inset';
-import { installClickTracking } from './analytics/track';
-import { installTypedTracking } from './analytics/typed';
-import { installMainTabs } from './tabs/controller';
-import { shownLayoutNotes } from './tabs/layout';
-import { setTabNotes } from './notes/kept-editors';
+import { CaptureWindow } from './capture';
+import { desktop, host } from '@penmoss/host-api';
+import { startTitleBar } from './desktop';
+import { NoteDirectory, type Notes, setTabNotes } from './notes';
+import { featureOnIn, plugins } from './plugins';
+import { openPeriodic } from './journal';
+import { FirstRunGate } from './first-run';
+import { GIT_STATUS_CHANNEL, JournalScope, Sources, SourcesProvider } from './sources';
+import { errorRing, FeedbackContext, FeedbackService } from './feedback';
+import { followKeyboard, installModalFocusTrap } from './shell';
+import { deviceStorage } from './device-pref';
+import { installClickTracking, installTypedTracking } from './analytics';
+import { installMainTabs, shownLayoutNotes } from './tabs';
 import '@penmoss/ui/app/theme/defaults.css';
-import '@penmoss/ui/app/styles.css';
-import '@penmoss/ui/app/blocks.css';
-import '@penmoss/ui/app/links.css';
+import './styles.css';
+import '@penmoss/editor/styles.css';
+import './notes/links.css';
 import './search/search.css';
 import './feedback/feedback.css';
 import './theme/theme.css';
 import { hasTabs, isNoteWindowPath, navigate, openPath, startHistory } from './router';
-import { openNoteWindow, setStoreBeforeNoteWindow } from './window/open';
-import { StorePuller, storeSync } from './window/store-sync';
-import { browserThemeEnvironment, ThemeController } from './theme/controller';
-import { ThemeContext } from './theme/hooks';
-import { ThemeProvider } from './theme/ThemeProvider';
-import type { Workspace } from './workspace/service';
-import { aiBridge } from './notes/ai-bridge';
-import { Describer, installDescriber } from './notes/describer';
-import { guardLeaving } from './relay/this-browser';
+import { openNoteWindow, setStoreBeforeNoteWindow, StorePuller, storeSync } from './window';
+import { browserThemeEnvironment, ThemeContext, ThemeController, ThemeProvider } from './theme';
+import type { Workspace } from './workspace';
+import { aiBridge, Describer, installDescriber } from './ai-descriptions';
+import { guardLeaving } from './relay';
 import { addressOf, appLocation, appPath } from './address';
-import { blockSavesSettled } from './blocks/saves';
+import { blockSavesSettled } from './blocks';
 
 /** How long a closing window waits for a block's Done to land in its note (PEN-296 T5). */
 const BLOCK_SAVE_BEFORE_CLOSE_MS = 2_000;
@@ -99,21 +85,31 @@ const noteWindow = bridge?.window === 'note' || isNoteWindowPath(appPath());
 const windows = storeSync(bridge);
 
 // Wikilinks (T16): the registry as links see it, offline included; each source has its own.
-const makeDirectory = (notes: Notes, workspace: Workspace, notebookId: string) =>
-  new NoteDirectory({
+const makeDirectory = (notes: Notes, workspace: Workspace, notebookId: string) => {
+  type Snapshot = ReturnType<Workspace['getState']>['snapshot'];
+  let cachedSnapshot: Snapshot | null = null;
+  let notesById = new Map<string, Snapshot['notes'][number]>();
+  let foldersById = new Map<string, Snapshot['folders'][number]>();
+  const index = () => {
+    const snapshot = workspace.getState().snapshot;
+    if (snapshot !== cachedSnapshot) {
+      cachedSnapshot = snapshot;
+      notesById = new Map(snapshot.notes.map((entry) => [entry.id, entry]));
+      foldersById = new Map(snapshot.folders.map((folder) => [folder.id, folder]));
+    }
+    return { notesById, foldersById };
+  };
+  return new NoteDirectory({
     notes,
     // Bare keys link while Note Keys is on in this notebook (PEN-389).
     keysOn: () => featureOnIn('noteKeys', notebookId),
     subscribeKeys: plugins.subscribe,
-    folderOf: (id) =>
-      workspace.getState().snapshot.notes.find((entry) => entry.id === id)?.folderId ?? null,
-    folderName: (id) =>
-      workspace.getState().snapshot.folders.find((folder) => folder.id === id)?.name ?? null,
-    pathOf: (id) =>
-      workspace.getState().snapshot.notes.find((entry) => entry.id === id)?.path ?? null,
+    folderOf: (id) => index().notesById.get(id)?.folderId ?? null,
+    folderName: (id) => index().foldersById.get(id)?.name ?? null,
+    pathOf: (id) => index().notesById.get(id)?.path ?? null,
     register: (id, folderId) => workspace.registerNote(id, folderId),
     navigate: (path) => {
-      if (onExtension(bridge)) {
+      if (host(bridge).capabilities.extensionPages) {
         const match = /^\/notes\/([^/?#]+)/.exec(path);
         if (match?.[1]) {
           window.dispatchEvent(
@@ -144,12 +140,15 @@ const makeDirectory = (notes: Notes, workspace: Workspace, notebookId: string) =
         where === 'tab' ? { newTab: 'background' } : {},
       ),
   });
+};
 
 // Each git notebook on this Mac, side by side (T50, A862); the only kind (D48, A1030). The
 // capture window lists them only (it never runs an engine; its captures reach the engine's
 // window through the store, A822).
 const sources = new Sources({
   git: bridge?.git ?? null,
+  gitManage: bridge?.gitManage ?? null,
+  gitOwnerChecks: bridge?.gitOwnerChecks ?? null,
   gitDeps: {
     directory: makeDirectory,
     bareKeys: (notebookId) => featureOnIn('noteKeys', notebookId),
@@ -177,17 +176,13 @@ sourcesLoaded = sources
   .catch((error: unknown) => console.warn('[git] could not list', error));
 await sourcesLoaded;
 // A shared computer keeps nothing past the tab: closing it with an edit on its way asks (A1712).
-guardLeaving(() =>
-  sources
-    .getState()
-    .all.some((source) => source.kind === 'git' && source.feed.status.pending.length > 0),
-);
+guardLeaving(() => sources.getState().all.some((source) => source.feed.status.pending.length > 0));
 // A closing window announces what it stored in its last moments.
 window.addEventListener('pagehide', () => windows.flush());
 // The Mac app closes a window only once its notes and folders are stored (T29), and each git
 // notebook has synced once if it can (A825). Main asks for `flush` before the capture window
 // reads the store or a title bar change: then nothing syncs (#174 review).
-bridge?.onBeforeClose(async (reason) => {
+bridge?.onBeforeClose?.(async (reason) => {
   // The tabs as they are, for the next launch (A228, A626). As the window closes, the last
   // time: a main window opened while this one still pushes keeps its own (A1577).
   if (reason === 'close') tabs?.closeWindow();
@@ -212,24 +207,23 @@ if (bridge) {
 // are the Journal notebook's (the app's own, A827).
 const rootNotes = () => sources.getState().journal?.notes ?? null;
 // Not in a browser or extension (PEN-20, PEN-254): no Send Feedback there, so no buttons show.
-const feedback =
-  onRelay(bridge) || onExtension(bridge)
-    ? null
-    : new FeedbackService({
-        syncState: () => rootNotes()?.syncState() ?? { phase: 'syncing', pending: 0, detail: null },
-        subscribeSync: (listener) => {
-          let offNotes = rootNotes()?.subscribeSync(listener) ?? null;
-          const offSources = sources.subscribe(() => {
-            offNotes?.();
-            offNotes = rootNotes()?.subscribeSync(listener) ?? null;
-            listener();
-          });
-          return () => {
-            offSources();
-            offNotes?.();
-          };
-        },
-      });
+const feedback = !host(bridge).capabilities.feedback
+  ? null
+  : new FeedbackService({
+      syncState: () => rootNotes()?.syncState() ?? { phase: 'syncing', pending: 0, detail: null },
+      subscribeSync: (listener) => {
+        let offNotes = rootNotes()?.subscribeSync(listener) ?? null;
+        const offSources = sources.subscribe(() => {
+          offNotes?.();
+          offNotes = rootNotes()?.subscribeSync(listener) ?? null;
+          listener();
+        });
+        return () => {
+          offSources();
+          offNotes?.();
+        };
+      },
+    });
 if (bridge?.window !== 'capture') feedback?.start(window);
 
 const capture = bridge?.window === 'capture';
@@ -257,7 +251,7 @@ const tabs =
       });
 // The kept editors favour the notes in tabs (A1500).
 if (tabs) setTabNotes(() => shownLayoutNotes(tabs.getLayout()));
-const extensionPage = onExtension(bridge)
+const extensionPage = host(bridge).capabilities.extensionPages
   ? (await import('./extension/start')).extensionPageKind()
   : null;
 const ExtensionOptionsPage =

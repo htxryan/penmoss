@@ -1,18 +1,16 @@
 /**
- * Plugin blocks (PEN-296 T10; drawings, PEN-28): the editor's `DrawingServices` for the app's
+ * Plugin blocks (PEN-296 T10; drawings, PEN-28): the editor's `PluginBlockServices` for the app's
  * page. The block types are the notebook's plugins' that are on; opening one shows its plugin's
  * editor over the window (BlockEditor), and Done stores the source and its picture as
  * attachments, content-addressed like any other (`attachments/<sha256>.excalidraw` and `.svg`),
  * and the note points at the new pair.
  */
-import type { DrawingFiles, DrawingServices } from '@penmoss/editor';
+import type { PluginBlockFiles, PluginBlockServices } from '@penmoss/editor';
 import { blockTypes } from '@penmoss/plugins';
 import { createRoot } from 'react-dom/client';
 import { drawingMissing, DRAWING_EDITOR_UNLOADED } from '@penmoss/core/drawing';
-import type { Source } from '../sources/registry';
-import { plugins } from '../plugins/service';
-import { pluginFiles } from '../plugins/frame/bundle';
-import { frameHost, frameTheme, signFrame } from '../plugins/frame/frames';
+import type { GitSource } from '../sources';
+import { pluginFiles, plugins, webFramePlatform } from '../plugins';
 import { renderBlockInPage } from '@penmoss/plugins/frame';
 import { trackBlockSave } from './saves';
 import { BlockEditor, type BlockStep } from './BlockEditor';
@@ -41,10 +39,10 @@ export interface BlockServicesOptions {
 }
 
 export function blockServices(
-  source: Source,
+  source: GitSource,
   store: BlockStore,
   { onError, suspendShortcuts, commands }: BlockServicesOptions,
-): DrawingServices {
+): PluginBlockServices {
   return {
     types: () => blockTypes(plugins.registryFor(source.id)),
     // A block an agent made or changed (PEN-296 T5): drawn by its plugin where no one sees it.
@@ -56,12 +54,7 @@ export function blockServices(
         const bytes = await store.bytes(sourcePath);
         if (!bytes) return null;
         const picture = await renderBlockInPage(document, {
-          platform: {
-            host: frameHost,
-            sign: signFrame,
-            theme: frameTheme,
-            attachment: () => Promise.resolve(null),
-          },
+          platform: webFramePlatform(),
           plugin: { id: type.plugin.id, name: type.plugin.manifest.name },
           grant,
           entry: type.block.editor,
@@ -75,7 +68,7 @@ export function blockServices(
         return null;
       }
     },
-    async edit(asked, sourcePath): Promise<DrawingFiles | null> {
+    async edit(asked, sourcePath): Promise<PluginBlockFiles | null> {
       if (open) return null;
       const type = blockTypes(plugins.registryFor(source.id)).find((each) => each.id === asked.id);
       const grant = type ? plugins.grantOf(source.id, type.plugin.id) : null;
@@ -100,57 +93,58 @@ export function blockServices(
         }
         const resume = suspendShortcuts?.();
         try {
-          const outcome = await new Promise<{ files: DrawingFiles | null; step: BlockStep | null }>(
-            (resolve) => {
-              const host = document.createElement('div');
-              host.className = 'drawing-editor-host';
-              document.body.append(host);
-              const root = createRoot(host);
-              const close = (kept: DrawingFiles | null, went: BlockStep | null) => {
-                root.unmount();
-                host.remove();
-                resolve({ files: kept, step: went });
-              };
-              root.render(
-                <BlockEditor
-                  type={type}
-                  grant={grant}
-                  files={files}
-                  source={bytes}
-                  onDone={async (result, went) => {
-                    // Until the note has it: a window closing now waits (saves.ts).
-                    let landed: () => void = () => undefined;
-                    trackBlockSave(new Promise<void>((resolve) => (landed = resolve)));
-                    // The note's editor puts the files in before a timer's turn (R2-18).
-                    const land = () => setTimeout(landed, 0);
-                    // Not stored: the frame says why, and stays open.
-                    try {
-                      const kept = await store.addFile(
-                        result.source.slice(),
-                        `drawing.${type.source}`,
-                      );
-                      const picture = await store.addFile(
-                        result.picture.slice(),
-                        `drawing.${type.picture}`,
-                      );
-                      close(
-                        {
-                          source: kept.path,
-                          picture: picture.path,
-                          ...(result.alt ? { alt: result.alt } : {}),
-                        },
-                        went,
-                      );
-                    } finally {
-                      land();
-                    }
-                  }}
-                  onCancel={() => close(null, null)}
-                  {...(commands ? { commands } : {})}
-                />,
-              );
-            },
-          );
+          const outcome = await new Promise<{
+            files: PluginBlockFiles | null;
+            step: BlockStep | null;
+          }>((resolve) => {
+            const host = document.createElement('div');
+            host.className = 'drawing-editor-host';
+            document.body.append(host);
+            const root = createRoot(host);
+            const close = (kept: PluginBlockFiles | null, went: BlockStep | null) => {
+              root.unmount();
+              host.remove();
+              resolve({ files: kept, step: went });
+            };
+            root.render(
+              <BlockEditor
+                type={type}
+                grant={grant}
+                files={files}
+                source={bytes}
+                onDone={async (result, went) => {
+                  // Until the note has it: a window closing now waits (saves.ts).
+                  let landed: () => void = () => undefined;
+                  trackBlockSave(new Promise<void>((resolve) => (landed = resolve)));
+                  // The note's editor puts the files in before a timer's turn (R2-18).
+                  const land = () => setTimeout(landed, 0);
+                  // Not stored: the frame says why, and stays open.
+                  try {
+                    const kept = await store.addFile(
+                      result.source.slice(),
+                      `drawing.${type.source}`,
+                    );
+                    const picture = await store.addFile(
+                      result.picture.slice(),
+                      `drawing.${type.picture}`,
+                    );
+                    close(
+                      {
+                        source: kept.path,
+                        picture: picture.path,
+                        ...(result.alt ? { alt: result.alt } : {}),
+                      },
+                      went,
+                    );
+                  } finally {
+                    land();
+                  }
+                }}
+                onCancel={() => close(null, null)}
+                {...(commands ? { commands } : {})}
+              />,
+            );
+          });
           step = outcome.step;
           return outcome.files;
         } finally {

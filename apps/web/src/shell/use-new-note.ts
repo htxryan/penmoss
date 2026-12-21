@@ -1,26 +1,22 @@
 import { useCallback, useRef } from 'react';
 import { appPath } from '../address';
-import { useCommand, useCommands } from '../commands/hooks';
-import { useNotes } from '../notes/hooks';
-import { useStartNewBase } from '../bases/start-new-base';
-import { isKeyRepeat, isRepeatedNewNote, type LastCreated } from '../notes/new-note';
+import { openOverlay, useCommand, useCommands } from '../commands';
+import { isKeyRepeat, isRepeatedNewNote, type LastCreated, useNotes } from '../notes';
+import { useStartNewBase } from '../bases';
 import { navigate, notePath, openPath, parseRoute } from '../router';
-import { useSourcesRegistry } from '../sources/hooks';
-import type { Source } from '../sources/registry';
+import { type GitSource, useSourcesRegistry } from '../sources';
 import { PAGES_ID } from '@penmoss/plugins';
-import { newItemRequest } from '../plugins/new-item-request';
-import { usePluginRegistry } from '../plugins/use-plugins';
-import { randomNoteOf } from '../composer/random-note';
-import { templateRequest } from '../templates/template-request';
-import { folderTemplateFor } from '../templates/templates';
-import { showToast } from '../toasts/toasts';
+import { usePluginRegistry } from '../plugins';
+import { randomNoteOf } from '../composer';
+import { folderTemplateFor } from '../templates';
+import { showToast } from '../toasts';
 
 /**
  * New Note (`note.new`: ⌘⌥N on a Mac, Alt+N elsewhere, by default; T20 registry, A90): a note in
  * `source`'s `folder`, opened on screen or, from New Tab's picker, in a new tab (A1594). A double
  * click, double tap or held key makes one note, not several (T39).
  */
-export function useNewNote(source: Source, folder: string | null) {
+export function useNewNote(source: GitSource, folder: string | null) {
   const notes = useNotes();
   const commands = useCommands();
   const sourcesRegistry = useSourcesRegistry();
@@ -59,12 +55,14 @@ export function useNewNote(source: Source, folder: string | null) {
   useCommand('note.new', (context) => {
     if (isKeyRepeat(context)) return;
     const templateId = folderTemplateFor(source, folder);
-    if (templateId) templateRequest.set({ mode: 'new', source, folderId: folder, templateId });
+    if (templateId)
+      openOverlay({ kind: 'template', ask: { mode: 'new', source, folderId: folder, templateId } });
     else createNote(context.newTab);
   });
   // New Note from Template… (PEN-363): the picker, then the note in the same folder.
   useCommand('note.newFromTemplate', (context) => {
-    if (!isKeyRepeat(context)) templateRequest.set({ mode: 'new', source, folderId: folder });
+    if (!isKeyRepeat(context))
+      openOverlay({ kind: 'template', ask: { mode: 'new', source, folderId: folder } });
   });
   // Open Random Note (PEN-373): any note of the notebook but the one open.
   useCommand('note.random', () => {
@@ -86,7 +84,10 @@ export function useNewNote(source: Source, folder: string | null) {
     'page.new',
     (context) => {
       if (isKeyRepeat(context) || !pageKind) return;
-      newItemRequest.set({ source, folderId: folder, pluginId: PAGES_ID, kind: pageKind });
+      openOverlay({
+        kind: 'newItem',
+        ask: { source, folderId: folder, pluginId: PAGES_ID, kind: pageKind },
+      });
     },
     () => pageKind !== undefined,
   );

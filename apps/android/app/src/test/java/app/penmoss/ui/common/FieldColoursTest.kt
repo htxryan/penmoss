@@ -7,16 +7,15 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
 /**
  * A field stands off its page (Android feedback 14): every outlined field is filled with the
  * theme's raised colour (white in the light themes), not Material's see-through fill on the
- * page's own colour, and no screen reaches past the app's field to Material's.
+ * page's own colour. (Source check for raw `OutlinedTextField` imports lives in
+ * `task lint:conventions`.)
  */
 @RunWith(AndroidJUnit4::class)
 class FieldColoursTest {
@@ -43,13 +42,5 @@ class FieldColoursTest {
             if (!dark) assertEquals(Color.White, fill.unfocusedContainerColor)
         }
         assertEquals(2, seen.size)
-    }
-
-    @Test
-    fun everyOutlinedFieldIsTheAppsField() {
-        val sources = File("src/main/java").walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
-        assertTrue(sources.size > 50)
-        val direct = sources.filter { it.name != "Fields.kt" && it.readText().contains("import androidx.compose.material3.OutlinedTextField\n") }
-        assertEquals(emptyList<String>(), direct.map { it.name })
     }
 }

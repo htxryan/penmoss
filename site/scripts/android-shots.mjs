@@ -25,6 +25,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ANDROID, IMG_DIR, imageProblems, SCHEMES } from './images.mjs';
 import { encode } from './webp.mjs';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 const SITE = fileURLToPath(new URL('../', import.meta.url));
 const ROOT = path.join(SITE, '..');
@@ -287,10 +288,8 @@ async function boot() {
   );
   for (let waited = 0; waited < 240; waited += 2) {
     await sleep(2000);
-    try {
-      if (adb('shell', 'getprop', 'sys.boot_completed').trim() === '1') return emulator;
-    } catch {
-      // Not up yet.
+    if (bestEffort(() => adb('shell', 'getprop', 'sys.boot_completed').trim()) === '1') {
+      return emulator;
     }
   }
   emulator.kill();
@@ -326,11 +325,9 @@ async function prepare() {
   adb('wait-for-device');
   // An app left by another checkout is signed with its own debug key: removed first.
   for (const app of [`${APP}.test`, APP]) {
-    try {
+    bestEffort(() => {
       adb('uninstall', app);
-    } catch {
-      // Not installed.
-    }
+    });
   }
   for (const apk of ['debug/app-debug.apk', 'androidTest/debug/app-debug-androidTest.apk']) {
     adb('install', '-r', '-t', path.join(APKS, apk));

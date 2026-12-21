@@ -27,7 +27,7 @@ import {
   normaliseKeyPrefix,
   noteKeyProblem,
   parseNoteKey,
-  parseTitleKeyPrefix,
+  planKeyMigration,
 } from '@penmoss/core/keys';
 import { keyBetween } from '@penmoss/core/workspace';
 import { periodicNote } from '@penmoss/model/periodic';
@@ -48,6 +48,7 @@ import {
   createFolder,
   deleteFolder,
   fileJournalNote,
+  mergeFolder,
   moveFolder,
   moveNote,
   NOTEBOOK_MAP,
@@ -55,7 +56,6 @@ import {
   readSettings,
   readWorkspace,
   registerNote,
-  removeEmptyFolder,
   renameFolder,
   restoreFolder,
   setFolderKeys as setWorkspaceFolderKeys,
@@ -65,19 +65,9 @@ import { docToDelta } from '@y/prosemirror';
 import * as Y from '@y/y';
 import type { GitNotebookEngine } from './engine';
 import { notebookSalt } from './layout';
+import { LocalError } from './local-error';
 import { isPurged, markPurged } from './purge';
 import { formatBytes } from '@penmoss/core/words';
-
-export class NotebookOpError extends Error {
-  constructor(
-    readonly code: string,
-    message: string,
-    readonly status = 422,
-  ) {
-    super(message);
-    this.name = 'NotebookOpError';
-  }
-}
 
 /** ISO 8601 with the offset of `timeZone` at `at` (frontmatter `created`, A209). */
 function isoInZone(at: number, timeZone: string): string {
@@ -117,8 +107,7 @@ export class NotebookOps {
    */
   get salt(): string {
     const info = this.engine.info;
-    if (!info)
-      throw new NotebookOpError('no_notebook', 'The notebook has not been opened yet', 409);
+    if (!info) throw new LocalError(409, 'no_notebook', 'The notebook has not been opened yet');
     return notebookSalt(info);
   }
 
@@ -144,7 +133,7 @@ export class NotebookOps {
   requireNote(id: string): Y.Doc {
     const doc = this.note(id);
     if (!doc || !readWorkspace(this.workspace).notes.some((note) => note.id === id)) {
-      throw new NotebookOpError('not_found', 'No such note', 404);
+      throw new LocalError(404, 'not_found', 'No such note');
     }
     return doc;
   }
@@ -152,7 +141,7 @@ export class NotebookOps {
   requireFolder(id: string | null): void {
     if (id === null) return;
     if (!readWorkspace(this.workspace).folders.some((folder) => folder.id === id)) {
-      throw new NotebookOpError('folder_not_found', 'No such folder', 422);
+      throw new LocalError(422, 'folder_not_found', 'No such folder');
     }
   }
 
@@ -178,35 +167,35 @@ export class NotebookOps {
     };
   }): string {
     if (isPluginKind(input.kind) !== !!input.item) {
-      throw new NotebookOpError(
+      throw new LocalError(
+        400,
         'invalid_request',
         input.item ? 'Only a plugin kind has files' : 'A plugin item needs its extension',
-        400,
       );
     }
     if (input.item && !validItemExt(input.item.ext)) {
-      throw new NotebookOpError(
+      throw new LocalError(
+        400,
         'invalid_request',
         `“${String(input.item.ext)}” can't name an item`,
-        400,
       );
     }
     const id = input.id ?? this.newId();
     const folderId = input.folderId ?? null;
     this.requireFolder(folderId);
-    if (this.note(id)) throw new NotebookOpError('conflict', 'A note with this id exists', 409);
+    if (this.note(id)) throw new LocalError(409, 'conflict', 'A note with this id exists');
     if (isPurged(this.workspace, id)) {
-      throw new NotebookOpError('gone', 'That note was deleted for good', 409);
+      throw new LocalError(409, 'gone', 'That note was deleted for good');
     }
     let assignedKey: string | undefined;
     let floorRaise: { readonly folderId: string; readonly floor: number } | null = null;
     if (typeof input.key === 'string') {
       const parsed = parseNoteKey(input.key);
       if (!parsed) {
-        throw new NotebookOpError(
+        throw new LocalError(
+          400,
           'invalid_request',
           noteKeyProblem(input.key) ?? 'Invalid note key',
-          400,
         );
       }
       assignedKey = parsed.key;
@@ -299,7 +288,7 @@ export class NotebookOps {
     }
     const parsed = parseNoteKey(key);
     if (!parsed) {
-      throw new NotebookOpError('invalid_request', noteKeyProblem(key) ?? 'Invalid note key', 400);
+      throw new LocalError(400, 'invalid_request', noteKeyProblem(key) ?? 'Invalid note key');
     }
     setKey(doc, parsed.key);
     for (const folder of readWorkspace(this.workspace).folders) {
@@ -318,7 +307,7 @@ export class NotebookOps {
     this.requireFolder(id);
     if (config.prefix !== null && config.prefix.trim() !== '') {
       const problem = keyPrefixProblem(config.prefix);
-      if (problem) throw new NotebookOpError('invalid_request', problem, 400);
+      if (problem) throw new LocalError(400, 'invalid_request', problem);
     }
     setWorkspaceFolderKeys(this.workspace, id, config);
   }
@@ -347,10 +336,10 @@ export class NotebookOps {
     this.requireFolder(folderId);
     const wantedPrefix = options.prefix ? normaliseKeyPrefix(options.prefix) : null;
     if (options.prefix && !wantedPrefix) {
-      throw new NotebookOpError(
+      throw new LocalError(
+        400,
         'invalid_request',
         keyPrefixProblem(options.prefix) ?? 'Invalid prefix',
-        400,
       );
     }
     const snapshot = readWorkspace(this.workspace);
@@ -369,55 +358,42 @@ export class NotebookOps {
         }
       }
     }
-    const items: Array<{
+    const folders = new Map(snapshot.folders.map((f) => [f.id, f]));
+    const subtreeNotes: Array<{
       readonly id: string;
-      readonly key: string;
-      readonly prefix: string;
-      readonly number: number;
-      readonly oldTitle: string;
-      readonly newTitle: string;
+      readonly title: string;
+      readonly key: string | null;
+      readonly kind: string | undefined;
+      readonly deleted: boolean;
     }> = [];
     for (const entry of snapshot.notes) {
       if (!entry.folderId || !inSubtree.has(entry.folderId)) continue;
       if (isPurged(this.workspace, entry.id)) continue;
       const doc = this.note(entry.id);
-      if (!doc || isDeleted(doc) || readKey(doc) !== null) continue;
-      const oldTitle = readTitle(doc);
-      const parsed = parseTitleKeyPrefix(oldTitle, wantedPrefix);
-      if (!parsed) continue;
-      items.push({
+      if (!doc) continue;
+      subtreeNotes.push({
         id: entry.id,
-        key: parsed.key,
-        prefix: parsed.prefix,
-        number: parsed.number,
-        oldTitle,
-        newTitle: parsed.trimmedTitle,
+        title: readTitle(doc),
+        key: readKey(doc),
+        kind: this.engine.replica.summary(entry.id)?.kind,
+        deleted: isDeleted(doc),
       });
     }
-    items.sort((a, b) =>
-      a.prefix === b.prefix ? a.number - b.number : a.prefix < b.prefix ? -1 : 1,
-    );
-    // Choose the target prefix (explicit, or the folder's existing prefix, or the dominant migrated prefix).
-    const folder = snapshot.folders.find((f) => f.id === folderId);
-    const prefixCounts = new Map<string, number>();
-    for (const item of items)
-      prefixCounts.set(item.prefix, (prefixCounts.get(item.prefix) ?? 0) + 1);
-    const inferredPrefix = [...prefixCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-    const prefix = wantedPrefix ?? folder?.keyPrefix ?? inferredPrefix;
-    const filtered = prefix ? items.filter((item) => item.prefix === prefix) : items;
-    let maxNum = folder?.keyPrefix === prefix ? (folder?.keyFloor ?? 0) : 0;
+    const existingKeys: Array<string | null | undefined> = [];
     for (const noteId of this.engine.replica.noteIds()) {
       if (isPurged(this.workspace, noteId)) continue;
-      const existing = parseNoteKey(this.engine.replica.summary(noteId)?.key);
-      if (existing && existing.prefix === prefix && existing.number > maxNum)
-        maxNum = existing.number;
+      existingKeys.push(this.engine.replica.summary(noteId)?.key);
     }
-    for (const item of filtered) {
-      if (item.number > maxNum) maxNum = item.number;
-    }
+    const plan = planKeyMigration({
+      folderId,
+      folders,
+      notes: subtreeNotes,
+      existingKeys,
+      prefix: wantedPrefix,
+    });
     const applied = options.apply === true;
     if (applied) {
-      for (const item of filtered) {
+      for (const item of plan.items) {
         const doc = this.note(item.id);
         if (!doc) continue;
         doc.transact(() => {
@@ -425,21 +401,23 @@ export class NotebookOps {
           setTitle(doc, item.newTitle);
         });
       }
-      if (prefix) {
-        setWorkspaceFolderKeys(this.workspace, folderId, {
-          prefix,
-          floor: maxNum,
-          inherit: folder?.keyInherit !== false,
-        });
+      if (plan.counterAction?.kind === 'raiseFloor') {
+        raiseFolderKeyFloor(this.workspace, plan.counterAction.folderId, plan.counterAction.floor);
+      } else if (plan.counterAction?.kind === 'setFolderKeys') {
+        setWorkspaceFolderKeys(
+          this.workspace,
+          plan.counterAction.folderId,
+          plan.counterAction.config,
+        );
       }
     }
     return {
       folderId,
-      prefix,
-      floor: maxNum,
-      nextNumber: maxNum + 1,
+      prefix: plan.prefix,
+      floor: plan.floor,
+      nextNumber: plan.nextNumber,
       applied,
-      items: filtered.map(({ id, key, oldTitle, newTitle }) => ({ id, key, oldTitle, newTitle })),
+      items: plan.items,
     };
   }
 
@@ -458,10 +436,10 @@ export class NotebookOps {
     const timeZone = this.timeZone();
     const day = input.date ? parsePlainDate(input.date) : todayIn(timeZone, new Date(this.clock()));
     if (!day) {
-      throw new NotebookOpError(
+      throw new LocalError(
+        400,
         'invalid_request',
         `date must be a calendar date like 2026-10-22 (got ${input.date})`,
-        400,
       );
     }
     const period = kind === 'daily' ? day.toString() : isoWeek(day).toString();
@@ -590,32 +568,7 @@ export class NotebookOps {
    * emptied folder goes (not to Trash: nothing in it is lost). False when either is gone.
    */
   mergeFolder(sourceId: string, targetId: string): boolean {
-    const now = readWorkspace(this.workspace);
-    if (sourceId === targetId) return false;
-    if (!now.folders.some((folder) => folder.id === sourceId)) return false;
-    if (!now.folders.some((folder) => folder.id === targetId)) return false;
-    for (const note of now.notes.filter((each) => each.folderId === sourceId)) {
-      this.move(note.id, targetId);
-    }
-    const key = (name: string) => name.trim().toLocaleLowerCase();
-    for (const sub of now.folders.filter((folder) => folder.parentId === sourceId)) {
-      const fresh = readWorkspace(this.workspace).folders;
-      const twin = fresh.find(
-        (folder) => folder.parentId === targetId && key(folder.name) === key(sub.name),
-      );
-      if (twin) {
-        this.mergeFolder(sub.id, twin.id);
-        continue;
-      }
-      const last = fresh
-        .filter((folder) => folder.parentId === targetId)
-        .map((folder) => folder.position)
-        .sort()
-        .at(-1);
-      moveFolder(this.workspace, sub.id, targetId, keyBetween(last ?? null, null));
-    }
-    removeEmptyFolder(this.workspace, sourceId);
-    return true;
+    return mergeFolder(this.workspace, sourceId, targetId);
   }
 
   /**
@@ -645,15 +598,15 @@ export class NotebookOps {
    */
   async keepAttachment(bytes: Uint8Array, ext: string): Promise<{ sha256: string; path: string }> {
     if (bytes.byteLength > MAX_ATTACHMENT_BYTES) {
-      throw new NotebookOpError(
+      throw new LocalError(
+        413,
         'file_too_large',
         `Files in a git notebook are at most ${formatBytes(MAX_ATTACHMENT_BYTES)}`,
-        413,
       );
     }
     const sha256 = await sha256Hex(bytes as Uint8Array<ArrayBuffer>);
     if (!isSha256(sha256) || !/^[a-z0-9]{1,10}$/.test(ext)) {
-      throw new NotebookOpError('invalid_request', 'Not an attachment', 400);
+      throw new LocalError(400, 'invalid_request', 'Not an attachment');
     }
     await this.engine.storage.writeAttachment(`${sha256}.${ext}`, bytes);
     return { sha256, path: `attachments/${sha256}.${ext}` };

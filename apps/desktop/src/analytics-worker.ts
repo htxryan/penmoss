@@ -4,7 +4,7 @@
  * serves main's messages through `StoreHost`; SQLite never runs on the main thread.
  */
 import { parentPort, workerData } from 'node:worker_threads';
-import { AnalyticsStore } from '@penmoss/core/analytics/node';
+import { AnalyticsStore } from '@penmoss/analytics/node';
 import { StoreHost, type HostData, type HostMessage } from './analytics-host';
 
 const port = parentPort;

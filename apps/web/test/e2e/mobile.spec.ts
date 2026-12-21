@@ -1,5 +1,5 @@
-import { expect, type Locator, type Page, test } from './fixtures';
-import { body, collectErrors, ULID } from './support/app';
+import { expect, type Page, test } from './fixtures';
+import { body, collectErrors, expectCleanLayout, ULID } from './support/app';
 
 // T36: the phone layout. Every screen is reachable on a phone-sized screen without the desktop
 // site: the app bar's menu opens the sidebar as a drawer (Settings, Trash, folders, journal,
@@ -14,24 +14,14 @@ test.use({ viewport: PHONE, isMobile: true, hasTouch: true });
 const appBar = (page: Page) => page.getByTestId('app-bar');
 const drawer = (page: Page) => page.getByRole('complementary', { name: 'Notes' });
 
-/** Neither the page nor the notes pane scrolls sideways. */
-async function expectNoSideScroll(page: Page, where: string) {
-  const overflow = await page.evaluate(() => {
-    const root = document.scrollingElement ?? document.documentElement;
-    const main = document.querySelector('.note-main');
-    return {
-      page: root.scrollWidth - root.clientWidth,
-      main: main ? main.scrollWidth - main.clientWidth : 0,
-    };
-  });
-  expect(overflow, where).toEqual({ page: 0, main: 0 });
-}
-
-async function expectTouchSize(target: Locator, label: string) {
-  const box = await target.boundingBox();
-  expect(box, label).not.toBeNull();
-  expect(box!.width, `${label} width`).toBeGreaterThanOrEqual(44);
-  expect(box!.height, `${label} height`).toBeGreaterThanOrEqual(44);
+async function openNoteActions(page: Page) {
+  await appBar(page).getByRole('button', { name: 'Note Actions' }).tap();
+  const sheet = page.getByRole('menu', { name: 'Note Actions' });
+  await expect(sheet).toBeVisible();
+  await sheet.evaluate((element) =>
+    Promise.all(element.getAnimations().map((animation) => animation.finished)),
+  );
+  return sheet;
 }
 
 async function openDrawer(page: Page) {
@@ -75,16 +65,14 @@ test('a phone reaches Settings → Notebooks, History and Trash from a note', as
     .first()
     .textContent())!.trim();
   await expect(appBar(page).getByTestId('app-bar-path')).toHaveText(notebook);
-  await expectNoSideScroll(page, 'note');
+  await expectCleanLayout(page, 'note', ['overflow', 'touch-target']);
 
   // A phone's default is closed (A960), with no strip of tab icons at the note's edge: every tab
   // is in the ⋯ sheet (T53 item 9).
   await expect(page.locator('.note-columns')).toHaveAttribute('data-panel', 'closed');
   await expect(page.getByTestId('note-rail')).toBeHidden();
   // History, from the note's sheet.
-  await appBar(page).getByRole('button', { name: 'Note Actions' }).tap();
-  const sheet = page.getByRole('menu', { name: 'Note Actions' });
-  await expect(sheet).toBeVisible();
+  const sheet = await openNoteActions(page);
   await sheet.getByRole('menuitemcheckbox', { name: 'Version History' }).tap();
   await expect(sheet).toBeHidden();
   // The History tab of the note's panel covers the note below the app bar on a phone (T53 item 9):
@@ -111,7 +99,7 @@ test('a phone reaches Settings → Notebooks, History and Trash from a note', as
   // The strip's icons sit below the app bar, each a touch target, and change the tab.
   const infoTab = page.getByTestId('note-tab-info');
   expect((await infoTab.boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height - 1);
-  await expectTouchSize(infoTab, 'Metadata tab');
+  await expectCleanLayout(page, 'note side panel rail', ['overflow', 'touch-target']);
   await infoTab.tap();
   await expect(page.getByRole('complementary', { name: 'Metadata' })).toBeVisible();
   await expect(infoTab).toHaveAttribute('aria-selected', 'true');
@@ -123,7 +111,7 @@ test('a phone reaches Settings → Notebooks, History and Trash from a note', as
   // Closed, no strip: every tab is in the sheet.
   await expect(rail).toBeHidden();
   // The sheet has each tab, ticked while it shows, and no Note Panel modes any more.
-  await appBar(page).getByRole('button', { name: 'Note Actions' }).tap();
+  await openNoteActions(page);
   await expect(sheet.getByRole('menuitem', { name: /^Note Panel/ })).toHaveCount(0);
   await expect(sheet.getByRole('menuitemcheckbox', { name: 'Version History' })).toHaveAttribute(
     'aria-checked',
@@ -149,11 +137,11 @@ test('a phone reaches Settings → Notebooks, History and Trash from a note', as
   ).toBeVisible();
   // The list, then the notebook's own page (A1098).
   await expect(gitSettings.getByTestId('git-notebook-row')).toHaveCount(1);
-  await expectNoSideScroll(page, 'git notebooks');
+  await expectCleanLayout(page, 'git notebooks', ['overflow', 'touch-target']);
   await gitSettings.getByTestId('git-notebook-row').tap();
   await expect(gitSettings.getByTestId('git-notebook')).toHaveCount(1);
   await expect(gitSettings.getByTestId('git-sync-now')).toBeVisible();
-  await expectNoSideScroll(page, 'git notebook page');
+  await expectCleanLayout(page, 'git notebook page', ['overflow', 'touch-target']);
 
   // Back to the note (the Mac app goes back to the note open before Settings, B13), then to
   // Trash through the note's sheet and the drawer.
@@ -162,7 +150,7 @@ test('a phone reaches Settings → Notebooks, History and Trash from a note', as
   await expect(page.getByTestId('note-title')).toHaveValue(title);
   // Opening a note closed the drawer.
   await expect(drawer(page)).toBeHidden();
-  await appBar(page).getByRole('button', { name: 'Note Actions' }).tap();
+  await openNoteActions(page);
   await page.getByRole('menuitem', { name: 'Move to Trash' }).tap();
   await expect(page).toHaveURL(/\/$/);
   // Back on the screen it was last opened on, the drawer stays closed.
@@ -179,7 +167,7 @@ test('a phone reaches Settings → Notebooks, History and Trash from a note', as
   await expect(drawer(page)).toBeHidden();
   await expect(page.getByTestId('trash').getByText(title, { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: `Restore ${title}` })).toBeVisible();
-  await expectNoSideScroll(page, 'trash');
+  await expectCleanLayout(page, 'trash', ['overflow', 'touch-target']);
   expect(errors).toEqual([]);
 });
 
@@ -206,56 +194,34 @@ test('phone controls are at least 44 px and nothing scrolls sideways', async ({ 
   const errors = collectErrors(page);
   await page.goto('/');
   await expect(appBar(page)).toBeVisible();
-  for (const name of ['Open Navigation', 'Search Notes']) {
-    await expectTouchSize(appBar(page).getByRole('button', { name, exact: true }), name);
-  }
-  await expectTouchSize(page.getByRole('button', { name: 'New Note', exact: true }), 'New Note');
+  await expectCleanLayout(page, 'home phone', ['overflow', 'touch-target']);
   const id = await newNote(page, `Touch ${RUN}`, 'Big enough to tap.');
   const toolbar = page.getByRole('toolbar', { name: 'Formatting' });
   await expect(toolbar).toBeVisible();
-  for (const name of ['Bold', 'Italic', 'Checklist', 'Undo']) {
-    await expectTouchSize(toolbar.getByRole('button', { name }), `format ${name}`);
-  }
+  await expectCleanLayout(page, 'note formatting bar', ['overflow', 'touch-target']);
   // The formatting bar acts on the note.
   await page.getByTestId('note-body').locator('.ProseMirror').press('ControlOrMeta+a');
   await toolbar.getByRole('button', { name: 'Bold' }).tap();
   await expect(page.getByTestId('note-body').locator('strong')).toHaveText('Big enough to tap.');
 
-  await appBar(page).getByRole('button', { name: 'Note Actions' }).tap();
-  const items = page.getByRole('menu', { name: 'Note Actions' }).locator('[role^="menuitem"]');
+  const sheet = await openNoteActions(page);
+  const items = sheet.locator('[role^="menuitem"]');
   expect(await items.count()).toBeGreaterThanOrEqual(8);
-  for (const item of await items.all()) await expectTouchSize(item, (await item.textContent())!);
+  await expectCleanLayout(page, 'note actions sheet', ['overflow', 'touch-target']);
   await page.keyboard.press('Escape');
 
   await openDrawer(page);
   const actions = drawer(page).locator('.sb-actions');
-  // One row of icon buttons, New Note first (T51, A932; T52), each still a 44 px target.
-  for (const name of [
-    'New Note',
-    'Search',
-    'Tags',
-    'Properties',
-    'Today',
-    'This Week',
-    'Commands',
-  ]) {
-    await expectTouchSize(actions.getByRole('button', { name, exact: true }), name);
-  }
-  await expectTouchSize(actions.getByRole('link', { name: 'Graph', exact: true }), 'Graph');
   // The icons keep one row (the ⋯ menu moved to Settings → Display, T62 item 11).
   const icons = await actions.locator('.sb-shortcut').all();
   const tops = await Promise.all(icons.map(async (icon) => (await icon.boundingBox())!.y));
   expect(new Set(tops.map(Math.round)).size).toBe(1);
   await expect(drawer(page).getByTestId('sidebar-more')).toHaveCount(0);
-  for (const name of ['Settings']) {
-    await expectTouchSize(drawer(page).getByRole('link', { name, exact: true }), name);
-  }
   // The notebook's ⋯, which holds the sort order (R2-21), is an icon button that opens a menu,
   // still a 44 px target (T36).
   const more = drawer(page).getByRole('button', { name: 'More Notebook Actions', exact: true });
-  await expectTouchSize(more, 'more notebook actions');
   expect((await more.boundingBox())!.width).toBeLessThan(60);
-  await expectNoSideScroll(page, 'drawer');
+  await expectCleanLayout(page, 'drawer', ['overflow', 'touch-target']);
   await page.keyboard.press('Escape');
 
   // Settings → Keyboard Shortcuts: one compact row per command, its keys and Remove side by side.
@@ -263,8 +229,7 @@ test('phone controls are at least 44 px and nothing scrolls sideways', async ({ 
   const row = page.locator('[data-command-row="app.palette"]');
   const change = row.getByRole('button', { name: 'Change the Shortcut for Command Palette' });
   const remove = row.getByRole('button', { name: 'Remove the Shortcut for Command Palette' });
-  await expectTouchSize(change, 'Change');
-  await expectTouchSize(remove, 'Remove');
+  await expectCleanLayout(page, 'shortcuts phone', ['overflow', 'touch-target']);
   expect((await remove.boundingBox())!.y).toBeCloseTo((await change.boundingBox())!.y, 0);
   expect((await row.boundingBox())!.height).toBeLessThan(80);
 
@@ -284,7 +249,7 @@ test('phone controls are at least 44 px and nothing scrolls sideways', async ({ 
       await page.goto(path);
       await expect(page.getByTestId('app-root')).toBeVisible();
       await page.waitForTimeout(300);
-      await expectNoSideScroll(page, `${path} at ${width} px`);
+      await expectCleanLayout(page, `${path} at ${width} px`, ['overflow', 'touch-target']);
     }
   }
   expect(errors).toEqual([]);
@@ -325,21 +290,19 @@ test.describe('on a phone', () => {
     await expect(drawer).toBeHidden();
 
     // The picker's close button is a touch target and closes it.
-    await appBar.getByRole('button', { name: 'Note Actions' }).tap();
+    await openNoteActions(page);
     await page.getByRole('menuitem', { name: 'Move to Folder…' }).tap();
     const picker = page.getByRole('dialog', { name: `Move “${title}” to a folder` });
     await expect(picker).toBeVisible();
     const close = picker.getByRole('button', { name: 'Close Folder Picker' });
-    const box = await close.boundingBox();
-    expect(box!.width).toBeGreaterThanOrEqual(44);
-    expect(box!.height).toBeGreaterThanOrEqual(44);
+    await expectCleanLayout(page, 'folder picker on phone', ['overflow', 'touch-target']);
     // No keyboard hints on a touch screen.
     await expect(picker.locator('.dlg-foot')).toBeHidden();
     await close.tap();
     await expect(picker).toBeHidden();
 
     // Moved by touch: the toast says where, and the note has focus again.
-    await appBar.getByRole('button', { name: 'Note Actions' }).tap();
+    await openNoteActions(page);
     await page.getByRole('menuitem', { name: 'Move to Folder…' }).tap();
     await expect(picker).toBeVisible();
     await picker.getByRole('option', { name: folder }).tap();

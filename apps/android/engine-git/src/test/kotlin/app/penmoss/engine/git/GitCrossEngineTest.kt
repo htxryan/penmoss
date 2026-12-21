@@ -669,8 +669,7 @@ class GitCrossEngineTest {
         engine.open(entry, "Penmoss for Android (Pixel)", front = false)
         val api = GitNotebookApi(phone.asks) { engine }
         val store = InMemorySyncStore()
-        val texts = mutableMapOf<String, String>()
-        val sync = SyncEngine(api, store) { result: ExchangeResult -> result.text?.let { texts[result.noteId] = it } }
+        val sync = SyncEngine(api, store)
 
         val note = "01JBN0000000000000000000P1"
         store.addPending(note, NodeGitRunner.note(note, "Plan", "From the phone"))
@@ -692,13 +691,16 @@ class GitCrossEngineTest {
         assertEquals(read.stderr, 0, read.code)
         assertTrue(read.stdout, read.stdout.contains("From the phone"))
 
-        // The CLI writes one; the phone's next pull and pass bring it, title and text.
+        // The CLI writes one; the phone's next pull and pass bring its updates and the engine page searches its text (A1997).
         val made = NodeGitRunner.cli(home, "new", "Groceries", "--text", "Milk and bread", "--notebook", "work", "--json")
         assertEquals(made.stderr, 0, made.code)
         assertEquals("synced", engine.sync().phase)
         sync.sync()
         val groceries = store.notes.values.single { it.title == "Groceries" }
-        assertTrue(texts[groceries.id].orEmpty(), texts[groceries.id].orEmpty().contains("Milk and bread"))
+        assertTrue(store.updates(groceries.id, InMemorySyncStore.State.SYNCED).isNotEmpty())
+        val hit = api.searchNotes("Milk and bread").results.single()
+        assertEquals(groceries.id, hit.id)
+        assertTrue(hit.snippet, hit.snippet.contains("Milk"))
 
         // The phone renames it offline-style (a pending edit on its own copy); the CLI sees it.
         val renamed = NodeGitRunner.retitle(groceries.id, "Shopping", store.updates(groceries.id, InMemorySyncStore.State.SYNCED))
@@ -740,7 +742,7 @@ class GitCrossEngineTest {
             api.purgeNote(noteId)
             fail("purged without the owner")
         } catch (error: ApiException) {
-            assertEquals(403, error.status)
+            assertEquals("not_confirmed", error.code)
         }
         // The words name the note as the branch has it, isolated, its bidi controls taken out.
         val asked = words.single()

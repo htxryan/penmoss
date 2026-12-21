@@ -6,7 +6,7 @@ import app.penmoss.engine.api.ClipComposeRequest
 import app.penmoss.engine.api.ClipNote
 import app.penmoss.engine.api.ClipRead
 import app.penmoss.engine.api.ClipShot
-import app.penmoss.engine.api.PenmossApi
+import app.penmoss.engine.api.NotebookApi
 import java.io.IOException
 
 /**
@@ -31,7 +31,7 @@ fun interface PageRenderer {
  */
 class Clipper(
     private val fetcher: PageFetcher,
-    private val api: PenmossApi,
+    private val api: NotebookApi,
     private val pictures: Attachments,
     /** None where the phone can't draw a page: Save Screenshot is then not offered. */
     private val renderer: PageRenderer?,

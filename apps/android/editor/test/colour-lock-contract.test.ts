@@ -9,7 +9,7 @@
  * After changing `packages/core/src/colour-lock.ts`, the Characters or Node's Unicode, write the
  * files again: `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/android-editor test colour-lock-contract`.
  */
-import { writeFileSync } from 'node:fs';
+import { writeContract } from '@penmoss/test-kit/contracts';
 import { resolve } from 'node:path';
 import { loadCharacters } from '@penmoss/core/characters';
 import { COLOUR_LOCKED_NOTE, isColourLocked, isEmojiPresentation } from '@penmoss/core/colour-lock';
@@ -56,7 +56,7 @@ function presentationRanges(): Array<[number, number]> {
 
 const KOTLIN = resolve(
   import.meta.dirname,
-  '../../engine-bridge/src/main/kotlin/app/penmoss/engine/settings/ColourLockCore.kt',
+  '../../shared-rules/src/main/kotlin/app/penmoss/engine/settings/ColourLockCore.kt',
 );
 const INDENT = '    ';
 const PER_LINE = 8;
@@ -107,11 +107,8 @@ describe('colour lock contract v1', () => {
       locked: glyphs.filter(isColourLocked),
       unlocked: glyphs.filter((glyph) => !isColourLocked(glyph)),
     };
-    if (process.env['PENMOSS_WRITE_CONTRACTS']) {
-      // Run from the package, as `pnpm --filter` does.
-      const file = resolve(process.cwd(), '../contract/colour-lock-v1.json');
-      writeFileSync(file, `${JSON.stringify(expected, null, 2)}\n`);
-    }
+    // Run from the package, as `pnpm --filter` does.
+    writeContract(resolve(process.cwd(), '../contract/colour-lock-v1.json'), expected);
     expect(contract).toEqual(expected);
   });
 });

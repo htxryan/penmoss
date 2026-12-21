@@ -10,6 +10,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.DeviceGraph
+import app.penmoss.analytics.SettingEvents
+import app.penmoss.engine.attempt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -17,7 +19,7 @@ import kotlinx.coroutines.withContext
 /** What this phone's storage holds now (PEN-146): every notebook's files, and the web pictures kept. */
 internal suspend fun storageUse(device: DeviceGraph): StorageUse = withContext(Dispatchers.IO) {
     val hub = device.gitIfAny
-    val files = hub?.list?.value.orEmpty().sumOf { view -> runCatching { hub!!.graph(view.localId).attachments.bytesUsed() }.getOrDefault(0L) }
+    val files = hub?.list?.value.orEmpty().sumOf { view -> attempt { hub!!.graph(view.localId).attachments.bytesUsed() }.getOrDefault(0L) }
     StorageUse(files, device.webPictures.pictures.bytesUsed(), device.webPictures.pictures.count())
 }
 
@@ -33,7 +35,7 @@ internal fun StorageRoute(device: DeviceGraph, onBack: () -> Unit) {
         use,
         setting,
         onWebPictures = { setting ->
-            app.penmoss.analytics.SettingEvents.recordValue("pictures.fromWeb", setting.key)
+            SettingEvents.recordValue("pictures.fromWeb", setting.key)
             device.webPictures.settings.set(setting)
         },
         onClearWebPictures = {

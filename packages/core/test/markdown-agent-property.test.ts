@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { parseMarkdown } from '../src/markdown/parse';
 import { serializeMarkdown } from '../src/markdown/serialize';
-import { agentMarkdown } from './support/agent-markdown';
+import { agentMarkdown } from '@penmoss/test-kit/agent-markdown';
 
 const RUNS = Number(globalThis.process?.env['PENMOSS_PROPERTY_RUNS'] ?? 300);
 const TIMEOUT = 120_000;

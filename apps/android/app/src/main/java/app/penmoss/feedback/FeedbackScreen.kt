@@ -55,10 +55,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -82,6 +84,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import app.penmoss.analytics.Analytics
+import app.penmoss.analytics.AnalyticsCopy
+import app.penmoss.analytics.Limits
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.trackedToggle
@@ -118,7 +123,7 @@ data class FeedbackUi(
     /** The anonymised log lines a bug report attaches (PEN-137): exactly what is sent. */
     val logs: List<String> = emptyList(),
     /** The limits the lines were read within, which the hint states. */
-    val logLimits: app.penmoss.analytics.Limits = app.penmoss.analytics.Limits.DEFAULTS,
+    val logLimits: Limits = Limits.DEFAULTS,
 ) {
     /** What is sent: the context without the groups left out. The preview shows exactly this. */
     val sent: FeedbackContextData get() = context.without(draft.omitted.toSet())
@@ -418,14 +423,14 @@ internal fun MarkdownPreviewView(markdown: String, modifier: Modifier = Modifier
         if (blocks.isEmpty()) Text("Nothing to preview", color = MaterialTheme.colorScheme.onSurfaceVariant)
         val codeBackground = MaterialTheme.colorScheme.surfaceVariant
         val link = MaterialTheme.colorScheme.primary
-        val uris = androidx.compose.ui.platform.LocalUriHandler.current
+        val uris = LocalUriHandler.current
         fun text(runs: List<MarkdownPreview.Run>) = buildAnnotatedString {
             for (run in runs) {
                 val style = SpanStyle(
                     fontWeight = if (run.bold) FontWeight.Bold else null,
                     fontStyle = if (run.italic) FontStyle.Italic else null,
                     fontFamily = if (run.code) FontFamily.Monospace else null,
-                    background = if (run.code) codeBackground else androidx.compose.ui.graphics.Color.Unspecified,
+                    background = if (run.code) codeBackground else Color.Unspecified,
                 )
                 if (run.url != null) {
                     // A link's tap is counted (PEN-175), then opens it as the link's own would.
@@ -435,7 +440,7 @@ internal fun MarkdownPreviewView(markdown: String, modifier: Modifier = Modifier
                             url,
                             TextLinkStyles(SpanStyle(color = link, textDecoration = TextDecoration.Underline)),
                             linkInteractionListener = {
-                                app.penmoss.analytics.Analytics.click("markdown-preview.link")
+                                Analytics.click("markdown-preview.link")
                                 runCatching { uris.openUri(url) }
                             },
                         ),
@@ -552,7 +557,7 @@ private fun CapturedContext(ui: FeedbackUi, actions: FeedbackActions, editing: B
             .testTag("contextToggle"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(app.penmoss.analytics.AnalyticsCopy.text("feedback.context.title"), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.roles.listHead, color = MaterialTheme.colorScheme.primary)
+        Text(AnalyticsCopy.text("feedback.context.title"), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.roles.listHead, color = MaterialTheme.colorScheme.primary)
         Icon(if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, contentDescription = null)
     }
     Text(
@@ -592,7 +597,7 @@ private fun CapturedContext(ui: FeedbackUi, actions: FeedbackActions, editing: B
  */
 @Composable
 private fun AnonymisedLogs(ui: FeedbackUi, actions: FeedbackActions, editing: Boolean) {
-    val copy = app.penmoss.analytics.AnalyticsCopy
+    val copy = AnalyticsCopy
     val ticked = ui.draft.attachesLogs
     var open by rememberSaveable { mutableStateOf(false) }
     val limits = ui.logLimits
@@ -600,7 +605,7 @@ private fun AnonymisedLogs(ui: FeedbackUi, actions: FeedbackActions, editing: Bo
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp)
             .toggleable(value = ticked, enabled = editing, role = Role.Checkbox) {
-                app.penmoss.analytics.Analytics.click("feedback.logs.toggle", it)
+                Analytics.click("feedback.logs.toggle", it)
                 actions.logs(it)
             }
             .testTag("feedbackLogs"),
@@ -629,7 +634,7 @@ private fun AnonymisedLogs(ui: FeedbackUi, actions: FeedbackActions, editing: Bo
         Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .toggleable(value = open, role = Role.Button) {
                 open = it
-                if (it) app.penmoss.analytics.Analytics.click("feedback.logs.preview")
+                if (it) Analytics.click("feedback.logs.preview")
             }
             .semantics { stateDescription = if (open) "Shown" else "Hidden" }
             .testTag("feedbackLogsToggle"),

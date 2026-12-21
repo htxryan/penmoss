@@ -4,7 +4,7 @@
  */
 import type { TaskStatusFilter } from '@penmoss/core/tasks';
 import { UsageError } from '../args';
-import type { Command, Context } from '../command';
+import { group, type Command, type Context } from '../command';
 import { resolveFolder, resolveNote } from '../refs';
 
 async function listTasks(context: Context): Promise<void> {
@@ -58,9 +58,10 @@ async function toggleTask(context: Context, noteRef: string, rawIndex: string): 
   context.emit(result, () => `${result.checked ? '[x]' : '[ ]'} ${result.text}`);
 }
 
-export const tasks: Command = {
+export const tasks: Command = group({
   name: 'tasks',
-  onNotebook: 'change',
+  onNotebook: true,
+  default: 'ls',
   summary: 'List and toggle tasks across notes',
   usage: [
     'tasks [ls] [--all | --completed] [--folder <folder>] [--query <text>] [--limit <n>]',
@@ -101,18 +102,21 @@ export const tasks: Command = {
     'penmoss tasks --all --json',
     'penmoss tasks toggle "Sprint Plan" 0 --checked',
   ],
-  async run(context) {
-    const [action, noteRef, indexRef, extra] = context.positionals;
-    if (action === undefined || action === 'ls') {
-      if (noteRef !== undefined) throw new UsageError(`unexpected argument “${noteRef}”`);
-      return listTasks(context);
-    }
-    if (action === 'toggle') {
-      if (noteRef === undefined) throw new UsageError('missing note for toggle');
-      if (indexRef === undefined) throw new UsageError('missing task index for toggle');
-      if (extra !== undefined) throw new UsageError(`unexpected argument “${extra}”`);
-      return toggleTask(context, noteRef, indexRef);
-    }
-    throw new UsageError(`unknown tasks command “${action}” (ls, toggle)`);
-  },
-};
+  subcommands: [
+    {
+      name: 'ls',
+      async run(context) {
+        context.args([]);
+        return listTasks(context);
+      },
+    },
+    {
+      name: 'toggle',
+      changes: true,
+      async run(context) {
+        const [noteRef, indexRef] = context.args(['note', 'task index']);
+        return toggleTask(context, noteRef!, indexRef!);
+      },
+    },
+  ],
+});

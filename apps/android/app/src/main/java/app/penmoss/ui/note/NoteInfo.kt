@@ -14,7 +14,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -26,6 +29,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
@@ -34,7 +38,9 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +54,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -55,23 +62,32 @@ import app.penmoss.analytics.trackedClick
 import app.penmoss.data.BacklinkSource
 import app.penmoss.data.NoteStore
 import app.penmoss.editor.NoteCounts
+import app.penmoss.editor.OutgoingState
+import app.penmoss.engine.api.AiNoteStatus
 import app.penmoss.engine.api.ApiException
 import app.penmoss.engine.api.BacklinksReply
-import app.penmoss.engine.api.PenmossApi
+import app.penmoss.engine.api.NotebookApi
 import app.penmoss.engine.api.PenmossJson
+import app.penmoss.engine.attempt
+import app.penmoss.engine.bridge.BridgeProtocol
 import app.penmoss.engine.bridge.FromEditor
+import app.penmoss.engine.bridge.InfoField
 import app.penmoss.engine.notes.BacklinkLists
 import app.penmoss.engine.notes.Backlinks
 import app.penmoss.engine.notes.ContextPart
 import app.penmoss.engine.notes.LinkedNote
 import app.penmoss.engine.notes.UnlinkedNote
+import app.penmoss.ui.common.FilledTonalButton
 import app.penmoss.ui.common.IconButton
 import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.KeyChip
+import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.SQUARE
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.noteCount
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.common.shortWhen
+import app.penmoss.ui.settings.Segments
 import app.penmoss.ui.settings.SettingsIcons
 import java.io.IOException
 import java.time.OffsetDateTime
@@ -212,7 +228,7 @@ data class BacklinksUi(val loading: Boolean = true, val view: BacklinksView? = n
 class BacklinksModel(
     private val noteId: String,
     private val store: NoteStore,
-    private val api: PenmossApi,
+    private val api: NotebookApi,
     private val scope: CoroutineScope,
 ) {
     private val state = MutableStateFlow(BacklinksUi())
@@ -242,9 +258,9 @@ class BacklinksModel(
             state.update { it.copy(loading = true) }
             // The last answer read shows at once (PEN-337), while the lists are read again.
             if (server == null) {
-                val cached = app.penmoss.engine.attempt { store.index.cachedBacklinks(noteId) }.getOrNull()
+                val cached = attempt { store.index.cachedBacklinks(noteId) }.getOrNull()
                 val reply = cached?.let { row ->
-                    runCatching { PenmossJson.decodeFromString(BacklinksReply.serializer(), row.json) }.getOrNull()
+                    attempt { PenmossJson.decodeFromString(BacklinksReply.serializer(), row.json) }.getOrNull()
                 }
                 if (reply != null) {
                     server = Backlinks.lists(reply) to BacklinksSource.SERVER
@@ -253,16 +269,16 @@ class BacklinksModel(
             }
             try {
                 val reply = api.backlinks(noteId, title)
-                app.penmoss.engine.attempt { store.index.cacheBacklinks(noteId, PenmossJson.encodeToString(BacklinksReply.serializer(), reply)) }
+                attempt { store.index.cacheBacklinks(noteId, PenmossJson.encodeToString(BacklinksReply.serializer(), reply)) }
                 server = Backlinks.lists(reply) to BacklinksSource.SERVER
                 readAt = null
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
                 if (error !is IOException && error !is ApiException) throw error
-                val cached = app.penmoss.engine.attempt { store.index.cachedBacklinks(noteId) }.getOrNull()
+                val cached = attempt { store.index.cachedBacklinks(noteId) }.getOrNull()
                 val reply = cached?.let { row ->
-                    runCatching { PenmossJson.decodeFromString(BacklinksReply.serializer(), row.json) }.getOrNull()
+                    attempt { PenmossJson.decodeFromString(BacklinksReply.serializer(), row.json) }.getOrNull()
                 }
                 if (reply != null) {
                     server = Backlinks.lists(reply) to BacklinksSource.CACHED
@@ -324,7 +340,7 @@ internal fun InfoSheet(
     rows: List<InfoRow>,
     tags: List<String>?,
     canTag: Boolean,
-    fields: List<app.penmoss.engine.bridge.InfoField>?,
+    fields: List<InfoField>?,
     /** The notes linking here; null leaves them out (the panel's Backlinks tab has them, PEN-311). */
     backlinks: BacklinksUi?,
     titleOf: (String) -> String?,
@@ -509,7 +525,7 @@ private fun SheetHeading(text: String, large: Boolean = false) {
 }
 
 /** The web's Backlinks panel, in its words: linked mentions with their text, then unlinked mentions. */
-internal fun androidx.compose.foundation.lazy.LazyListScope.backlinksItems(
+internal fun LazyListScope.backlinksItems(
     noteId: String,
     ui: BacklinksUi,
     titleOf: (String) -> String?,
@@ -577,8 +593,8 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.backlinksItems(
  * The Links tab's Outgoing Links (PEN-373), as the Mac's: the notes this one links to (one not
  * made yet is Not Created, with Create), then the notes it names without a link, with Link.
  */
-internal fun androidx.compose.foundation.lazy.LazyListScope.outgoingItems(
-    outgoing: app.penmoss.editor.OutgoingState?,
+internal fun LazyListScope.outgoingItems(
+    outgoing: OutgoingState?,
     editable: Boolean,
     onOpen: (String) -> Unit,
     onCreate: (String) -> Unit,
@@ -703,7 +719,7 @@ data class DescriptionUi(
     val onAi: (String) -> Unit,
     val onAnswer: (Boolean) -> Unit,
     /** What the note's setting comes to and from where (the engine's answer), null while read. */
-    val effective: app.penmoss.engine.api.AiNoteStatus? = null,
+    val effective: AiNoteStatus? = null,
     val describing: Boolean = false,
     /** What Describe Now came to, in plain words. */
     val said: String? = null,
@@ -724,7 +740,7 @@ internal fun aiStatusLine(ui: DescriptionUi): String = when {
 
 /** "● On" and where it comes from (the Mac's option A): a folder, notebook or globe chip. */
 @Composable
-private fun AiEffectiveRow(status: app.penmoss.engine.api.AiNoteStatus) {
+private fun AiEffectiveRow(status: AiNoteStatus) {
     val source = status.effective.source
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp).testTag("infoAiEffective"),
@@ -734,12 +750,12 @@ private fun AiEffectiveRow(status: app.penmoss.engine.api.AiNoteStatus) {
         Text(if (status.effective.on) "● On" else "○ Off", style = MaterialTheme.roles.body)
         if (source.level != "note") {
             val (icon, name) = when (source.level) {
-                "folder" -> app.penmoss.ui.settings.SettingsIcons.Folder to source.name.orEmpty()
-                "notebook" -> app.penmoss.ui.settings.SettingsIcons.Notebook to source.name.orEmpty()
-                else -> app.penmoss.ui.settings.SettingsIcons.Globe to "Everywhere"
+                "folder" -> SettingsIcons.Folder to source.name.orEmpty()
+                "notebook" -> SettingsIcons.Notebook to source.name.orEmpty()
+                else -> SettingsIcons.Globe to "Everywhere"
             }
-            androidx.compose.material3.Surface(
-                shape = app.penmoss.ui.common.SQUARE,
+            Surface(
+                shape = SQUARE,
                 color = MaterialTheme.colorScheme.surfaceVariant,
                 modifier = Modifier.testTag("infoAiSource"),
             ) {
@@ -752,17 +768,17 @@ private fun AiEffectiveRow(status: app.penmoss.engine.api.AiNoteStatus) {
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.descriptionItems(ui: DescriptionUi) {
+private fun LazyListScope.descriptionItems(ui: DescriptionUi) {
     item { SheetHeading("Description") }
     item {
-        var draft by androidx.compose.runtime.saveable.rememberSaveable(ui.text) { androidx.compose.runtime.mutableStateOf(ui.text.orEmpty()) }
-        app.penmoss.ui.common.OutlinedTextField(
+        var draft by rememberSaveable(ui.text) { mutableStateOf(ui.text.orEmpty()) }
+        OutlinedTextField(
             value = draft,
-            onValueChange = { draft = it.take(app.penmoss.engine.bridge.BridgeProtocol.MAX_DESCRIPTION_CHARS) },
+            onValueChange = { draft = it.take(BridgeProtocol.MAX_DESCRIPTION_CHARS) },
             enabled = ui.editable,
             placeholder = { Text("No description yet. Write one, or let Claude.") },
-            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
-            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (draft.trim() != ui.text.orEmpty()) ui.onText(draft) }),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { if (draft.trim() != ui.text.orEmpty()) ui.onText(draft) }),
             minLines = 2,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp).testTag("infoDescription")
                 .onFocusChanged { focus -> if (!focus.isFocused && draft.trim() != ui.text.orEmpty()) ui.onText(draft) },
@@ -788,8 +804,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.descriptionItems(ui: 
                 Text("Keep Your Description?", style = MaterialTheme.roles.groupHead, color = MaterialTheme.colorScheme.onSecondaryContainer)
                 Text("Claude would rewrite it the next time this note changes.", style = MaterialTheme.roles.help, color = MaterialTheme.colorScheme.onSecondaryContainer)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    app.penmoss.ui.common.FilledTonalButton(onClick = trackedClick("note.ai.keep-mine") { ui.onAnswer(true) }, modifier = Modifier.testTag("infoKeepMine")) { Text("Keep Mine") }
-                    app.penmoss.ui.common.TextButton(onClick = trackedClick("note.ai.let-claude") { ui.onAnswer(false) }, modifier = Modifier.testTag("infoLetClaude")) { Text("Let Claude Update It") }
+                    FilledTonalButton(onClick = trackedClick("note.ai.keep-mine") { ui.onAnswer(true) }, modifier = Modifier.testTag("infoKeepMine")) { Text("Keep Mine") }
+                    TextButton(onClick = trackedClick("note.ai.let-claude") { ui.onAnswer(false) }, modifier = Modifier.testTag("infoLetClaude")) { Text("Let Claude Update It") }
                 }
             }
         }
@@ -818,7 +834,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.descriptionItems(ui: 
     }
     if (!ui.aiOpen) return
     item {
-        app.penmoss.ui.settings.Segments(
+        Segments(
             listOf("inherit" to "Inherit", "on" to "On", "off" to "Off"),
             ui.ai,
             ui.editable,
@@ -841,15 +857,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.descriptionItems(ui: 
     }
     item {
         Row(Modifier.padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            app.penmoss.ui.common.TextButton(
+            TextButton(
                 onClick = trackedClick("note.ai.describe-now", ui.onDescribeNow),
                 enabled = ui.editable && ui.ready && ui.effective?.effective?.on == true && !ui.describing,
                 modifier = Modifier.testTag("infoDescribeNow"),
             ) {
-                Icon(app.penmoss.ui.settings.SettingsIcons.Sparkle, contentDescription = null, Modifier.size(18.dp))
+                Icon(SettingsIcons.Sparkle, contentDescription = null, Modifier.size(18.dp))
                 Text("Describe Now", Modifier.padding(start = 6.dp))
             }
-            app.penmoss.ui.common.TextButton(
+            TextButton(
                 onClick = trackedClick("note.ai.clear") { ui.onText("") },
                 enabled = ui.editable && !ui.text.isNullOrEmpty(),
                 modifier = Modifier.testTag("infoDescriptionClear"),

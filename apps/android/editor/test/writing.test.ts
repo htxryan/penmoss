@@ -16,7 +16,7 @@ import { fromBase64, toBase64 } from 'lib0/buffer';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { press, select, type } from '../../../../packages/editor/test/support/editor';
+import { press, select, type } from '@penmoss/editor/testing';
 import { normaliseHref } from '@penmoss/editor';
 import { ATTACHMENT_URL_PREFIX, EditorHost, HOLD_MAX_MS } from '../src/host';
 import { parseToEditor, type FormatCommand, type FromEditor, type ToEditor } from '../src/protocol';
@@ -931,80 +931,32 @@ describe('normaliseHref', () => {
   });
 });
 
-describe('the title against a first heading (T39 pass 3, A554)', () => {
-  // Read from the stylesheets themselves: happy-dom lays nothing out. The note's text is 1rem.
-  const css = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
-  /** The app's stylesheet as the page gets it: `styles.css` lists its files in cascade order. */
-  const APP = '../../../../packages/ui/src/app/';
-  const webCss = () =>
-    [...css(`${APP}styles.css`).matchAll(/^@import '\.\/([^']+)';/gm)]
-      .map((match) => css(`${APP}${match[1]!}`))
-      .join('\n');
-  const size = (sheet: string, rule: RegExp) => Number(rule.exec(sheet)?.[1] ?? Number.NaN);
+describe('shared editor and type stylesheets on the phone (A554, A1283, PEN-416)', () => {
+  const read = (path: string) =>
+    readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
 
-  it('sets the title a step above a first heading on the phone and on a narrow web page', () => {
-    // The note's scale lives in type.css (A1561): the heading in em of the text, the title as a
-    // multiple of the Note Font Size, and a narrow page's (the phone's) title in its media block.
-    const web = webCss();
-    const phone = css('../src/android.css');
-    expect(web).toMatch(/\.note-body h1 \{\s*font-size: var\(--pm-note-h1-size\);/);
-    expect(web).toMatch(/\n\.doc-title \{[^}]*font-size: var\(--pm-note-title-size\);/);
-    expect(phone).toMatch(
-      /\.android-note \.doc-title \{[^}]*font-size: var\(--pm-note-title-size\);/,
-    );
-    const heading = size(web, /--pm-note-h1-size: ([\d.]+)em;/);
-    const title = /--pm-note-title-size: calc\(var\(--pm-note-size, 16px\) \* ([\d.]+)\);/g;
-    const [wide, narrow] = [...web.matchAll(title)].map((match) => Number(match[1]));
-    expect(web).toMatch(
-      /@media \(max-width: 700px\) \{\s*:root \{[^}]*--pm-note-title-size: calc\(var\(--pm-note-size, 16px\) \* [\d.]+\);/,
-    );
-    expect(heading).toBe(1.6);
-    for (const each of [wide, narrow]) expect(each).toBeGreaterThanOrEqual(heading * 1.15);
-  });
-
-  it('gives a picture its own line with no empty line under it, as the web does (PEN-66, A1283)', () => {
-    const web = webCss();
-    const phone = css('../src/android.css');
-    // The page loads the web's stylesheet (main.ts), whose picture rules lay a picture out: the
-    // node inline, its frame (the picture) an inline grid its own size, so ProseMirror's cursor
-    // helpers after it share its line rather than making an empty one.
-    const main = css('../src/main.ts');
-    expect(main).toContain("import '@penmoss/ui/app/styles.css';");
-    expect(web).toMatch(/\n\.note-body \.pm-image-frame \{[^}]*display: inline-grid;/);
-    // Not positioned (only while its fields show): beside a positioned box in the node, Chromium
-    // and the WebView draw no caret after the picture (AC5).
-    expect(web).not.toMatch(/\n\.note-body \.pm-image-frame \{[^}]*position:/);
-    expect(web).not.toMatch(/\n\.note-body \.pm-image-resize \{[^}]*position:/);
-    // Text keeps off the picture's line: a block 0.4 em tall breaks the line before it, unless it
-    // starts its line; the frame's end margin, as wide as the line, wraps what follows, unless the
-    // picture ends its block or a line break follows it (A1354), in a mark or not.
-    expect(web).toMatch(
-      /\n\.note-body \.pm-image::before \{[^}]*display: block;[^}]*height: 0\.4em;/,
-    );
-    expect(web).toMatch(/\.ProseMirror-separator \+ \.pm-image::before \{\s*display: none;/);
-    expect(web).toMatch(/\.pm-image \+ \.pm-image::before \{\s*height: 0;/);
-    expect(web).toMatch(
-      /\n\.note-body \.pm-image-frame \{\s*width: max-content;\s*margin-inline-end: 100%;/,
-    );
-    expect(web).toMatch(
-      /:has\(\+ \.ProseMirror-separator \+ br\),\s*:has\(\+ br\),[^{]*:has\(\+ \.ProseMirror-separator \+ br\) > \.pm-image:last-child[^{]*\{\s*margin-inline-end: 0;\s*padding-inline-end: 3px;/,
-    );
-    // No picture rule of its own on the phone undoes that, and the old lone-picture exception
-    // (a `:has()` on the paragraph's exact children, A1107) is gone.
+  it('loads the shared type scale and editor stylesheets directly instead of duplicating them', () => {
+    const main = read('../src/main.ts');
+    expect(main).toContain("import '@penmoss/ui/app/shell/type.css';");
+    expect(main).toContain("import '@penmoss/editor/styles.css';");
+    // Android keeps only platform overrides in android.css; picture layout lives in @penmoss/editor.
+    const phone = read('../src/android.css');
     expect(phone).not.toMatch(
       /\.pm-image(-frame)?(::before)? \{[^}]*(display|width|margin[a-z-]*|height):/,
     );
-    expect(web).not.toContain('.ProseMirror-trailingBreak:last-child');
   });
 
-  it('sets the title in the Note Font, as the web does, not the interface font (T51, A944)', () => {
-    const web = webCss();
-    const phone = css('../src/android.css');
-    const family = (sheet: string, rule: RegExp) => rule.exec(sheet)?.[1]?.trim();
-    const webTitle = family(web, /\n\.doc-title \{[^}]*font-family: ([^;]+);/);
-    const phoneTitle = family(phone, /\.android-note \.doc-title \{[^}]*font-family: ([^;]+);/);
-    expect(webTitle).toBe('var(--pm-font-body, var(--pm-font))');
-    expect(phoneTitle).toBe(webTitle);
+  it('keeps the note title token at least 1.15× the first heading token at every viewport (A554)', () => {
+    const typeCss = read('../../../../packages/ui/src/app/shell/type.css');
+    const heading = Number(/--pm-note-h1-size:\s*([\d.]+)em;/.exec(typeCss)?.[1] ?? Number.NaN);
+    const titleMultipliers = [
+      ...typeCss.matchAll(
+        /--pm-note-title-size:\s*calc\(var\(--pm-note-size, 16px\) \* ([\d.]+)\);/g,
+      ),
+    ].map((match) => Number(match[1]));
+    expect(heading).toBe(1.6);
+    expect(titleMultipliers.length).toBeGreaterThanOrEqual(2);
+    for (const each of titleMultipliers) expect(each).toBeGreaterThanOrEqual(heading * 1.15);
   });
 });
 
@@ -1019,7 +971,7 @@ describe('a picture on the phone (A1627)', () => {
 
   it('has no handle or Width field, so the phone never changes a width it does not use', () => {
     expect(phone).toMatch(
-      /\.note-body \.pm-image-resize,\s*\.note-body \.pm-image-tools label:has\(> \.pm-image-width\) \{\s*display: none;\s*\}/,
+      /\.android-note \.note-body \.pm-image-resize,\s*\.android-note \.note-body \.pm-image-tools label:has\(> \.pm-image-width\) \{\s*display: none;\s*\}/,
     );
   });
 });

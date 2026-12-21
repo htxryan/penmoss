@@ -1,6 +1,7 @@
 package app.penmoss.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,8 +34,10 @@ import app.penmoss.ai.AiDescriptionCore
 import app.penmoss.ai.AiKeyState
 import app.penmoss.ai.AiKeys
 import app.penmoss.ai.AiResult
-import app.penmoss.engine.settings.LocalSettings
 import app.penmoss.analytics.trackedClick
+import app.penmoss.engine.attempt
+import app.penmoss.engine.settings.LocalSettings
+import app.penmoss.git.GitNotebookHub
 import app.penmoss.ui.common.FilledTonalButton
 import app.penmoss.ui.common.OutlinedButton
 import app.penmoss.ui.common.OutlinedTextField
@@ -117,9 +119,9 @@ internal fun AiDescriptionsRoute(host: SettingsHost, onBack: () -> Unit) {
  * Describe All Notes (Settings → AI Descriptions): each notebook's Describe Notes Now, one after
  * another. How many notes go in all, or null when no notebook could start.
  */
-internal suspend fun describeAllNotes(hub: app.penmoss.git.GitNotebookHub?): Int? {
+internal suspend fun describeAllNotes(hub: GitNotebookHub?): Int? {
     hub ?: return null
-    val counts = hub.list.value.map { view -> runCatching { hub.graph(view.localId).api.describeAll(null) }.getOrNull() }
+    val counts = hub.list.value.map { view -> attempt { hub.graph(view.localId).api.describeAll(null) }.getOrNull() }
     return if (counts.isNotEmpty() && counts.all { it == null }) null else counts.sumOf { it ?: 0 }
 }
 

@@ -13,8 +13,8 @@ import {
   type WriterRecord,
   type WriterSecrets,
 } from '@penmoss/git-notebook';
-import { fakeGitHub } from '../../../../packages/git-notebook/test/support/fake-github';
-import type { testNotebook } from '../../../../packages/git-notebook/test/support/notebooks';
+import { fakeGitHub } from '@penmoss/git-notebook/testing/fake-github';
+import type { testNotebook } from '@penmoss/git-notebook/testing/notebooks';
 import { call, keepTestApp, keepTestNotebooks, signInToPages } from './support';
 
 export const TOKEN = 'github_pat_quanta0042';

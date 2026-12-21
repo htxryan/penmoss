@@ -39,16 +39,23 @@ import { GitNotebooks } from '../../../../desktop/src/git-notebooks';
 import type { CredentialAnswer } from '../../../../desktop/src/git-credential';
 import { GitHubBrowseHost } from '../../../../desktop/src/github-browse-host';
 import { DeviceSignIn, type SignInState } from '../../../../desktop/src/github-device-sign-in';
+import { FeedbackFiler } from '../../../../desktop/src/feedback-filer';
 import { GitHubToken } from '../../../../desktop/src/github-token';
 import { keptLoginPath } from '../../../../desktop/src/local-agents';
 import { Updates, type Updater, type UpdateState } from '../../../../desktop/src/updater';
-import { FakeFeedbackGitHub } from '../../../../../packages/core/test/support/fake-github-feedback';
+import { FakeFeedbackGitHub } from '@penmoss/test-kit/fake-github-feedback';
 import {
   FakeGitHubBrowse,
   type FakeBrowseRepo,
-} from '../../../../../packages/git-notebook/test/support/fake-github-browse';
-import type { DesktopGit, DesktopReleaseNotes, GitNotebookInfo } from '../../../src/desktop/bridge';
-import { IpcGitTransport } from '../../../src/sources/ipc-transport';
+} from '@penmoss/git-notebook/testing/fake-github-browse';
+import type {
+  DesktopReleaseNotes,
+  GitNotebookInfo,
+  HostGit,
+  HostGitManage,
+  HostGitOwnerChecks,
+} from '@penmoss/host-api';
+import { IpcGitTransport } from '@penmoss/host-api/ipc-transport';
 import { MeaningHost } from './meaning-host';
 
 /** Who commits from the stand-in Mac, and no signing (CI has no signer). */
@@ -63,7 +70,7 @@ const GIT_CONFIG = [
   '',
 ].join('\n');
 
-/** The DesktopGit calls that go to `GitNotebooks` (the rest the fake bridge answers itself). */
+/** The git host calls that go to `GitNotebooks` (the rest the fake bridge answers itself). */
 export const HOST_CALLS = [
   'list',
   'add',
@@ -77,7 +84,7 @@ export const HOST_CALLS = [
   'op',
   'cancel',
   'identity',
-] as const satisfies ReadonlyArray<keyof DesktopGit>;
+] as const satisfies ReadonlyArray<keyof HostGit | keyof HostGitManage | keyof HostGitOwnerChecks>;
 /** Send feedback's calls (`feedback.file`, `githubToken.*`), which go to `GitHubToken`. */
 export const FEEDBACK_CALLS = [
   'feedbackFile',
@@ -241,6 +248,8 @@ export class GitHost {
   readonly github = new FakeFeedbackGitHub({ token: GITHUB_TOKEN });
   /** The person's GitHub token, as the Mac's main process keeps it (A1012). */
   readonly githubToken: GitHubToken;
+  /** Send Feedback filing and deduplication ledger, as the Mac's main process keeps it (A1010). */
+  readonly feedbackFiler: FeedbackFiler;
   /** Every `payload` part a page asked main to file, as sent (A791: never a note's text). */
   readonly feedbackPayloads: string[] = [];
   private readonly listeners = new Set<() => void>();
@@ -326,6 +335,13 @@ export class GitHost {
       onChange: () => {
         for (const listener of this.tokenListeners) listener();
       },
+    });
+    this.feedbackFiler = new FeedbackFiler({
+      dir: join(this.root, 'userData'),
+      token: () => this.githubToken.token(),
+      noteProblem: (problem) => this.githubToken.noteProblem(problem),
+      fetch: this.github.fetch,
+      api: this.github.base,
     });
     this.updates = new Updates({
       mode: () => 'enabled',
@@ -547,7 +563,7 @@ export class GitHost {
             )
           : [];
         if (typeof a === 'string') this.feedbackPayloads.push(a);
-        return this.githubToken.file(a, shots);
+        return this.feedbackFiler.file(a, shots);
       }
       case 'tokenStatus':
         return this.githubToken.status();
@@ -705,7 +721,7 @@ export class GitHost {
       op: (localId: string, op: string, args: readonly unknown[]) =>
         this.notebooks.op(localId, op, args),
       cancel: (localId: string) => Promise.resolve(this.notebooks.cancel(localId)),
-    } as unknown as DesktopGit;
+    } as unknown as HostGit;
     const engine = await GitNotebookEngine.open({
       transport: new IpcGitTransport(git, info.localId, info.dir ? `${info.dir}/` : ''),
       storage: new MemoryStorage(),

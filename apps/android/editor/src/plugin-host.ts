@@ -68,7 +68,7 @@ import {
   FROM_APP,
   STORE_PICTURE_MS as STORE_FILE_MS,
 } from './host-support';
-import { parseToEditor } from './parse-to-editor';
+import { parseToEditor } from './protocol';
 import { notebookBundle, shippedAssets } from './plugin-bundle';
 import { AndroidFrames } from './frame-signer';
 import {

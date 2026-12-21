@@ -7,11 +7,7 @@ import { loadBacklinks, localUnlinked, distinct, othersKey } from '../../src/not
 import { NoteDirectory, noteHref } from '../../src/notes/directory';
 import { MAX_LIVE_EMBEDS } from '../../src/notes/embed-watcher';
 import type { Notes } from '../../src/notes/service';
-import {
-  appendHeading,
-  appendLinkParagraph,
-  appendParagraph,
-} from '../../../../packages/model/test/support/editing';
+import { appendHeading, appendLinkParagraph, appendParagraph } from '@penmoss/model/testing';
 import { testNotes } from './support/local-sources';
 import { memoryNotes } from './support/memory-notes';
 
@@ -294,6 +290,16 @@ describe('backlinks', () => {
       { text: 'd', match: true },
     ]);
     expect(localUnlinked([{ noteId: 'a', title: 'A', text: 'x' }], 't', '  ', [])).toEqual([]);
+  });
+
+  it('treats underscores as word characters when matching unlinked mentions (A1975)', () => {
+    const texts = [
+      { noteId: 'a', title: 'A', text: 'Use my_Plan and Plan_v2 in code.' },
+      { noteId: 'b', title: 'B', text: 'Review Plan, then ship.' },
+      { noteId: 'c', title: 'C', text: 'Refer to my_Plan directly.' },
+    ];
+    expect(localUnlinked(texts, 't', 'Plan', []).map((note) => note.id)).toEqual(['b']);
+    expect(localUnlinked(texts, 't', 'my_Plan', []).map((note) => note.id)).toEqual(['a', 'c']);
   });
 });
 

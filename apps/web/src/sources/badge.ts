@@ -11,8 +11,8 @@
 import { fnv1a } from '@penmoss/core/fnv';
 import { NOTEBOOK_BADGE_COLOURS, NOTEBOOK_BADGE_INK, contrast } from '@penmoss/ui/theme';
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
-import { LUCIDE_PREFIX, lucideName } from '../shell/lucide';
-import type { Source } from './registry';
+import { LUCIDE_PREFIX, lucideName } from '../icons';
+import type { GitSource } from './git-source';
 
 /** The badge's colour: a preset's name (`moss`) or `#rrggbb`. */
 export const BADGE_COLOR_SETTING = 'badge.color';
@@ -232,7 +232,7 @@ export function badgeOf(
 }
 
 /** A notebook's badge now, from its synced settings and its name (not a hook: read it again). */
-export function badgeOfSource(source: Source): NotebookBadgeValue {
+export function badgeOfSource(source: GitSource): NotebookBadgeValue {
   return badgeOf(source.id, source.name, source.workspace.settings());
 }
 
@@ -250,7 +250,7 @@ export interface BadgeChange {
 }
 
 /** Writes a badge change into the notebook's settings (undefined removes a key, A827). */
-export function setNotebookBadge(source: Source, change: BadgeChange): void {
+export function setNotebookBadge(source: GitSource, change: BadgeChange): void {
   const { workspace } = source;
   if ('color' in change) {
     const color = change.color === null ? null : parseBadgeColor(change.color);
@@ -266,7 +266,7 @@ export function setNotebookBadge(source: Source, change: BadgeChange): void {
 }
 
 /** A notebook's badge as it changes (its settings, its name); null without a notebook. */
-export function useNotebookBadge(source: Source | null): NotebookBadgeValue | null {
+export function useNotebookBadge(source: GitSource | null): NotebookBadgeValue | null {
   const subscribe = useCallback(
     (listener: () => void) => {
       if (!source) return () => undefined;

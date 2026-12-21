@@ -3,6 +3,7 @@
  * `date.format()` takes, written here so no client needs Moment; duration strings (`"1d"`,
  * `"2 hours"`, `"1M"`); calendar arithmetic; and `relative()`'s "3 days ago".
  */
+import { daysInMonth } from '../../periodic';
 import { type DateValue, type DurationValue, date, duration } from './values';
 
 const DAY = 86_400_000;
@@ -80,10 +81,6 @@ export function parseDuration(text: string): DurationValue | null {
   return duration(months, Math.round(ms));
 }
 
-function daysInMonth(year: number, month: number): number {
-  return new Date(year, month + 1, 0).getDate();
-}
-
 /**
  * A date moved by a duration: months by the calendar (31 January plus a month is 28 or 29
  * February, as Moment does), the rest exactly. The result has a time of day if either had one.
@@ -96,7 +93,7 @@ export function addDuration(at: DateValue, by: DurationValue, sign: 1 | -1 = 1):
     const target = d.getMonth() + months;
     const year = d.getFullYear() + Math.floor(target / 12);
     const month = ((target % 12) + 12) % 12;
-    const day = Math.min(d.getDate(), daysInMonth(year, month));
+    const day = Math.min(d.getDate(), daysInMonth(year, month + 1));
     ms = new Date(
       year,
       month,

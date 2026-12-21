@@ -10,6 +10,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
+import { anchoredStyle, useAnchoredPlace } from './anchored';
 import { MENU_ITEMS, menuKeyDown } from './menu-keys';
 import { usePopover } from './popover';
 
@@ -31,6 +32,7 @@ export function Menu({
   className = 'icon-btn',
   iconSize = 16,
   sheet = false,
+  fixed = false,
   face,
   disabled = false,
   setting,
@@ -50,6 +52,8 @@ export function Menu({
   readonly iconSize?: number;
   /** Opens as a bottom sheet on a phone. */
   readonly sheet?: boolean;
+  /** Places the menu in the viewport via `position: fixed`, for buttons inside clipping boxes. */
+  readonly fixed?: boolean;
   /** The button's whole content, in place of the icon and text (Add Notebook's account switcher). */
   readonly face?: ReactNode;
   /** The button can't be pressed (a list that is full). */
@@ -68,10 +72,18 @@ export function Menu({
     onOpenChange?.(next);
   };
   const id = useId();
+  const place = useAnchoredPlace(
+    menuRef,
+    () => (open && fixed ? buttonRef.current?.getBoundingClientRect() : null),
+    [open, fixed],
+    { flip: true, gap: 4 },
+  );
 
   useEffect(() => {
-    if (open) menuRef.current?.querySelector<HTMLElement>(MENU_ITEMS)?.focus();
-  }, [open, menuRef]);
+    if (!open) return;
+    if (fixed && !place) return;
+    menuRef.current?.querySelector<HTMLElement>(MENU_ITEMS)?.focus();
+  }, [open, fixed, place, menuRef]);
 
   const close = () => {
     setOpen(false);
@@ -128,6 +140,8 @@ export function Menu({
             role="menu"
             aria-label={label}
             data-sheet={sheet ? '' : undefined}
+            data-fixed={fixed ? '' : undefined}
+            style={fixed ? anchoredStyle(place) : undefined}
             onKeyDown={onMenuKeyDown}
             onClick={onMenuClick}
           >

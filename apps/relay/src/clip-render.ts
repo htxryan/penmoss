@@ -10,6 +10,7 @@
  */
 import { CLIP_LIMITS, type ClipReason, type ClipRenderAnswer } from '@penmoss/core/clip';
 import type { ClipGuard } from '@penmoss/core/clip-guard';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export interface RenderRequest {
   url(): string;
@@ -108,7 +109,7 @@ export async function clipRender(
     return { ok: false, reason: want.screenshot ? 'screenshot' : 'network' };
   } finally {
     clearTimeout(timer);
-    await (browser as RenderBrowser | null)?.close().catch(() => undefined);
+    await bestEffort((browser as RenderBrowser | null)?.close());
   }
 }
 
@@ -125,19 +126,21 @@ async function draw(
   /** Why the guard stopped the page itself, when it did. */
   let stopped: ClipReason | null = null;
   page.on('request', (request) => {
-    void (async () => {
-      const url = request.url();
-      // A page's own data: and blob: addresses never leave the browser.
-      if (/^(data|blob):/i.test(url)) return request.continue();
-      let reason: ClipReason | null =
-        request.method() === 'GET' || request.method() === 'HEAD'
-          ? await guard.check(url)
-          : 'scheme';
-      if (!reason && request.redirectChain().length > CLIP_LIMITS.redirects) reason = 'redirects';
-      if (!reason) return request.continue();
-      if (request.isNavigationRequest()) stopped ??= reason;
-      return request.abort('blockedbyclient');
-    })().catch(() => undefined);
+    void bestEffort(
+      (async () => {
+        const url = request.url();
+        // A page's own data: and blob: addresses never leave the browser.
+        if (/^(data|blob):/i.test(url)) return request.continue();
+        let reason: ClipReason | null =
+          request.method() === 'GET' || request.method() === 'HEAD'
+            ? await guard.check(url)
+            : 'scheme';
+        if (!reason && request.redirectChain().length > CLIP_LIMITS.redirects) reason = 'redirects';
+        if (!reason) return request.continue();
+        if (request.isNavigationRequest()) stopped ??= reason;
+        return request.abort('blockedbyclient');
+      })(),
+    );
   });
   let response: { status(): number } | null;
   try {

@@ -1,11 +1,17 @@
 package app.penmoss.data
 
+import androidx.annotation.VisibleForTesting
 import app.penmoss.engine.api.ApiException
-import app.penmoss.engine.api.PenmossApi
+import app.penmoss.engine.api.NotebookApi
 import app.penmoss.engine.api.UploadInterrupted
 import app.penmoss.engine.bridge.BridgeProtocol
 import app.penmoss.engine.bridge.FileLimits
 import app.penmoss.engine.bridge.StoredFile
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -14,11 +20,6 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.IOException
-import java.io.InputStream
-import java.security.MessageDigest
-import java.util.concurrent.ConcurrentHashMap
 
 /** A picture this phone will not store, with the reason to show. */
 class PictureRefused(message: String) : Exception(message)
@@ -70,7 +71,7 @@ class Attachments(
     private val dir: File,
     /** Pictures fetched to show. */
     private val cache: File,
-    private val api: PenmossApi,
+    private val api: NotebookApi,
     /** A picture was added: upload it soon. */
     private val onAdded: () -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
@@ -290,9 +291,8 @@ class Attachments(
                 uploaded++
             } catch (error: ApiException) {
                 if (error.unauthorized) throw error
-                // Only a timeout or a busy server passes. The upload needs no note on the server, so a
-                // 404 means this is not the API the phone thinks (A313): not worth 50 MB an hour.
-                val forGood = error.status in 400..499 && error.status !in RETRIED
+                // Only a transient failure passes (A313): a permanent refusal is not worth retrying 50 MB an hour.
+                val forGood = !error.isTransient
                 dao.attempted(picture.sha256, now() + backoff(picture.attempts), failed = forGood)
             } catch (error: UploadInterrupted) {
                 // Cut short once its bytes were going out (a slow uplink's timeout): an attempt, so a
@@ -340,7 +340,7 @@ class Attachments(
     fun bytesUsed(): Long = listOf(dir, cache).sumOf { folder -> folder.listFiles()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L }
 
     /** Forgets every picture's file. */
-    @androidx.annotation.VisibleForTesting
+    @VisibleForTesting
     fun clearFiles() {
         dir.deleteRecursively()
         cache.deleteRecursively()
@@ -435,9 +435,6 @@ class Attachments(
 
         /** The type a stored file is served as (the server's rule): pictures and PDFs as themselves. */
         fun typeOf(ext: String): String = TYPES[ext] ?: if (ext == PDF_EXT) PDF_TYPE else GENERIC_TYPE
-
-        /** Refusals worth trying again: a timeout, too many requests. */
-        private val RETRIED = setOf(408, 429)
 
         /** Answers short of success before a picture is given up (A313): about half a day of tries. */
         const val MAX_ATTEMPTS = 20

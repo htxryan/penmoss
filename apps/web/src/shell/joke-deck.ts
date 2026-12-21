@@ -4,7 +4,8 @@
  * `localStorage`; where that cannot be read or written (a private window, blocked storage) a deck
  * in memory does the same for this page.
  */
-import type { KeyValueStore } from './key-value';
+import type { KeyValueStore } from '../key-value';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export const JOKE_DECK_KEY = 'penmoss.jokeDeck';
 
@@ -48,11 +49,9 @@ function read(store: KeyValueStore | null, size: number): Deck | null {
 
 function write(store: KeyValueStore | null, deck: Deck): void {
   inMemory = deck;
-  try {
+  bestEffort(() => {
     store?.setItem(JOKE_DECK_KEY, JSON.stringify(deck));
-  } catch {
-    // The deck in memory carries on for this page.
-  }
+  });
 }
 
 /** The next joke from `jokes`, dealt from the device's deck (A1576). */

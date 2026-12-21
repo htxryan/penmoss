@@ -1,4 +1,4 @@
-import { CommandButton } from '../shell/CommandButton';
+import { CommandButton } from '../shell';
 import { NOTE_BAR_BUTTON_INFO, type NoteBarButton } from './note-bar';
 
 /** Test ids the bar's first two buttons had before the setting (T42, T52), kept for them. */

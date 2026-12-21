@@ -29,6 +29,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -44,6 +45,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.penmoss.analytics.Analytics
+import app.penmoss.analytics.AnalyticsCatalogue
 import app.penmoss.analytics.trackedClick
 import app.penmoss.ui.common.Button
 import app.penmoss.ui.common.IconAndText
@@ -81,11 +84,11 @@ internal fun Frame(
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
     // Each step is recorded by its kind (PEN-137): `firstrun.<name>`, never what it holds.
-    androidx.compose.runtime.LaunchedEffect(name) {
-        val catalogue = app.penmoss.analytics.AnalyticsCatalogue.bundled
+    LaunchedEffect(name) {
+        val catalogue = AnalyticsCatalogue.bundled
         // A screen's variant ("repo-empty") is its step's kind ("repo").
         val kind = "firstrun.$name".takeIf { catalogue.has("screen", it) } ?: "firstrun.${name.substringBefore('-')}"
-        app.penmoss.analytics.Analytics.screen(kind)
+        Analytics.screen(kind)
     }
     // The screen draws its own background, so its text takes the colour on it: without this,
     // words with no colour of their own were black on dark (Ryan, on his phone).

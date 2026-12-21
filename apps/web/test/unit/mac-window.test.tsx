@@ -1,29 +1,32 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommandCenter, memoryBindings } from '../../src/commands/center';
 import { COMMANDS } from '../../src/commands/definitions';
 import { CommandsContext } from '../../src/commands/hooks';
-import type {
-  DesktopMenu,
-  MacWindow,
-  MacWindowState,
-  MenuCommandEvent,
-  PenmossDesktop,
-} from '../../src/desktop/bridge';
+import {
+  MAC_HOST,
+  type DesktopMenu,
+  type MacWindow,
+  type MacWindowState,
+  type MenuCommandEvent,
+  type PenmossDesktop,
+} from '@penmoss/host-api';
 import { DesktopIntegration } from '../../src/desktop/DesktopIntegration';
 import { KeepOnTopButton } from '../../src/desktop/KeepOnTopButton';
 import { macWindowStore, startTitleBar } from '../../src/desktop/mac-window';
 import { menuOf } from '../../src/desktop/menu';
-import { appCss } from './support/app-css';
 import {
   NO_DRAG_CONTROLS,
   NO_DRAG_SURFACES,
   PICTURES,
   TITLE_BAR_ROWS,
   UNDER_ROWS,
-} from '../../src/desktop/no-drag';
+} from '@penmoss/host-api/no-drag';
 
 // T46 (D38, A720) and T47 (D39, A722, A723) in the page: keep on top's menu tick, pin button
 // and command kept in step by the main process's state event, and the compact title bar's
@@ -61,7 +64,7 @@ function fakeMac(titleBar: MacWindow['titleBar'] = 'compact') {
 
 function install(mac: MacWindow | undefined) {
   const bridge = {
-    platform: 'darwin',
+    host: MAC_HOST,
     version: '0.0.0',
     window: 'note',
     menu: {
@@ -200,9 +203,15 @@ describe('the compact title bar in the page (T47, A722, A723)', () => {
     expect(document.documentElement.dataset['titlebar']).toBeUndefined();
   });
 
-  /** The selectors of the compact rule in the app's styles that sets `value`. */
+  const titlebarCss = () =>
+    readFileSync(
+      resolve(dirname(fileURLToPath(import.meta.url)), '../../src/desktop/titlebar.css'),
+      'utf8',
+    );
+
+  /** The selectors of the compact rule in `desktop/titlebar.css` that sets `value`. */
   function cssList(value: 'drag' | 'no-drag'): string[][] {
-    const css = appCss();
+    const css = titlebarCss();
     const rules = [
       ...css.matchAll(
         /:root\[data-titlebar='compact'\]\s*:is\(([^{]*)\)\s*\{\s*-webkit-app-region: ([a-z-]+);/g,
@@ -235,7 +244,7 @@ describe('the compact title bar in the page (T47, A722, A723)', () => {
   it('lets no row drag inside a picture of the app, a Settings preview (A1564)', () => {
     const rule =
       /:root\[data-titlebar='compact'\]\s*:is\(([^)]*)\)\s*:is\(([^{]*?)\)\s*\{\s*-webkit-app-region: no-drag;/.exec(
-        appCss(),
+        titlebarCss(),
       );
     expect(rule).not.toBeNull();
     const list = (text: string) =>
@@ -248,7 +257,7 @@ describe('the compact title bar in the page (T47, A722, A723)', () => {
   });
 
   it('gives what scrolls under a row no region, but its floating surfaces (A1123)', () => {
-    const css = appCss();
+    const css = titlebarCss();
     const rule =
       /:root\[data-titlebar='compact'\]\s*:is\(([^)]*)\)\s*:is\(([^{]*?)\):not\(([^{]*)\)\s*\{\s*-webkit-app-region: unset;/.exec(
         css,

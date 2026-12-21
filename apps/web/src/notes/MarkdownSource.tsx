@@ -8,11 +8,12 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { splitFrontmatter } from '@penmoss/core/frontmatter-fence';
 import { sourceFindTarget, type FindTarget } from '@penmoss/editor';
+import { Kbd, useKeys } from '../commands';
 
 /** How long a pause in typing is before the body is applied to the note. */
 const APPLY_AFTER_MS = 400;
 
-export function MarkdownSource({
+function MarkdownSource({
   markdown,
   editable,
   onEdit,
@@ -104,6 +105,41 @@ export function MarkdownSource({
           const element = bodyRef.current;
           if (element && element.textContent !== body) element.textContent = body;
         }}
+      />
+    </div>
+  );
+}
+
+/** Full markdown source pane with read-only/edit hint and shortcut back to the editor (T11). */
+export function NoteSourcePane({
+  markdown,
+  editable,
+  onEdit,
+  onFindTarget,
+}: {
+  readonly markdown: string;
+  readonly editable: boolean;
+  readonly onEdit: (body: string) => void;
+  readonly onFindTarget: (target: FindTarget | null) => void;
+}) {
+  const sourceKeys = useKeys('note.toggleSource');
+  return (
+    <div className="doc note-source">
+      <p className="note-source-hint" data-testid="note-markdown-hint">
+        {editable
+          ? 'Edit the markdown below. The frontmatter comes from the note’s title and fields.'
+          : 'Read-only.'}{' '}
+        {sourceKeys[0] ? (
+          <>
+            <Kbd combo={sourceKeys[0]} /> goes back to the editor.
+          </>
+        ) : null}
+      </p>
+      <MarkdownSource
+        markdown={markdown}
+        editable={editable}
+        onEdit={onEdit}
+        onFindTarget={onFindTarget}
       />
     </div>
   );

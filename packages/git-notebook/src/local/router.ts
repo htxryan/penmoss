@@ -2,35 +2,37 @@
  * One local MCP server over several git notebooks (PEN-139, PEN-150): `penmoss mcp` with no
  * `--notebook`. The tools are the one-notebook server's, plus an optional `notebook` argument.
  *
- * - A call that names a note (its `id`, short or full) or a folder runs on the notebook that
- *   holds it: a short id names its notebook in its first 4 characters, and a full id or a folder
- *   id is looked up among the served notebooks, on this machine.
- * - A read that names neither spans every notebook (`SPANS`), and each result names its notebook.
- * - A write that names neither needs `notebook` when more than one notebook is served.
- * - `move_note`, `move_folder`, `copy_note` and `copy_folder` go into another notebook when
- *   `toNotebook` or the folder they go into names it (PEN-217): the notebook it leaves gives a
- *   bundle, the other takes it in as new notes and folders, and a move then puts the originals
- *   in Trash where they were. Each step runs on its notebook as the one-notebook server would.
- *
- * The router runs each tool exactly as the one-notebook server does (`RunOn`), so a tool's
- * behaviour on one notebook never differs between the two servers.
+ * All routing (`route`), spanning (`spans`), cross-notebook merge (`merge`) and cross-notebook
+ * transfers (`transfer`) are derived directly from each `ToolSpec` (T3 of PEN-401): built-in and
+ * plugin tools route the same way, with no parallel name tables or merge switch here.
  */
-import type { LocalToolOutcome } from './outcome';
-import { pulledWords, type Freshness } from './freshness';
-import type { AgentSession } from '../sessions';
 import { parseNoteRef } from '@penmoss/core/note-ref';
-import { reciprocalRankFusion } from '@penmoss/core/search';
-import { placedFolder, type ToolDefinition } from './tools';
+import type { AgentSession } from '../sessions';
+import { pulledWords, type Freshness } from './freshness';
 import type { LocalNotebook } from './notebook';
-import type { TakenBundle, TransferBundle } from './transfer';
+import type { LocalToolOutcome } from './outcome';
+import {
+  defaultSpanMerge,
+  onNotebook,
+  placedFolder,
+  type Args,
+  type Handler,
+  type ServedNotebook,
+  type SpanAnswer,
+  type ToolDefinition,
+  type ToolSpec,
+} from './tools';
+import type { TakenBundle, TransferBundle, TransferItems } from './transfer';
+
+export type { ServedNotebook } from './tools';
 
 /** The internal steps of a move or copy between notebooks (PEN-217): never listed or called by name. */
-export const TRANSFER_BUNDLE = '__transfer_bundle';
-export const TRANSFER_TAKE = '__transfer_take';
-export const TRANSFER_REMOVE = '__transfer_remove';
+const TRANSFER_BUNDLE = '__transfer_bundle';
+const TRANSFER_TAKE = '__transfer_take';
+const TRANSFER_REMOVE = '__transfer_remove';
 
-/** An internal step as the one-notebook server runs it: `id` there is a note's, short or full. */
-const step = (name: string, write: boolean): ToolDefinition => ({
+/** An internal transfer step as a `ToolSpec` run on one notebook by `RunOn`. */
+const step = (name: string, write: boolean, handler: Handler): ToolSpec => ({
   name,
   title: name,
   description: '',
@@ -42,36 +44,43 @@ const step = (name: string, write: boolean): ToolDefinition => ({
   },
   write,
   annotations: { readOnlyHint: !write, openWorldHint: false },
+  handler,
 });
 
-/**
- * The tools that move or copy into a place, which may be another notebook's (PEN-217): what they
- * move (a note by `id`, or a folder by `folderId`), the argument naming where, and whether the
- * original goes.
- */
-const TRANSFERS: Readonly<
-  Record<
-    string,
-    { readonly what: 'note' | 'folder'; readonly into: string; readonly move: boolean }
-  >
-> = {
-  move_note: { what: 'note', into: 'folderId', move: true },
-  copy_note: { what: 'note', into: 'folderId', move: false },
-  move_folder: { what: 'folder', into: 'folderId', move: true },
-  copy_folder: { what: 'folder', into: 'folderId', move: false },
-};
+const STEP_BUNDLE = step(TRANSFER_BUNDLE, false, async (notebook, args) => {
+  const id = args['id'];
+  return {
+    data: {
+      bundle: await notebook.transferBundle(
+        typeof id === 'string' ? { notes: [id] } : { folders: [args['folderId'] as string] },
+      ),
+    },
+  };
+});
+
+const STEP_TAKE = step(TRANSFER_TAKE, true, async (notebook, args) => {
+  const taken = await notebook.takeBundle(
+    args['bundle'] as TransferBundle,
+    (args['folderId'] as string | null | undefined) ?? null,
+    { tags: args['tags'] !== false },
+  );
+  const refName = notebook.refNamer();
+  return {
+    data: {
+      ...taken,
+      shortIds: Object.fromEntries(Object.values(taken.notes).map((id) => [id, refName(id)])),
+    },
+  };
+});
+
+const STEP_REMOVE = step(TRANSFER_REMOVE, true, (notebook, args) => ({
+  data: notebook.removeTransferred(args['items'] as TransferItems),
+}));
 
 /** What `toNotebook` is, in the schema of the tools that move or copy. */
 const TO_NOTEBOOK_ARGUMENT =
   'Another notebook to put it in, by its name or the 4 characters its short ids start with: its top level, or the folder you name there. ' +
   'A folder id of another notebook finds it too. In another notebook it becomes a new note or folder with new ids.';
-
-/** A notebook the server serves: its name, as the app shows it, and its short ids' first part. */
-export interface ServedNotebook {
-  readonly name: string;
-  /** The 4 characters its short ids start with (PEN-69); null before its first sync. */
-  readonly tag: string | null;
-}
 
 /** The notebook is held by another call or process for longer than the call would wait. */
 export class NotebookBusy extends Error {
@@ -99,13 +108,12 @@ export interface NotebookSet {
   fresh?(notebook: string): Freshness;
 }
 
-type Args = Record<string, unknown>;
 type Outcome = LocalToolOutcome;
 
 /** Runs one tool on one notebook, as the one-notebook server would. */
 export type RunOn = (
   notebook: string,
-  tool: ToolDefinition,
+  tool: ToolSpec,
   args: Args,
   waitMs?: number,
   /** Who is calling (PEN-152): a write names them. */
@@ -115,80 +123,6 @@ export type RunOn = (
 /** How long a read across every notebook waits for one notebook before leaving it out. */
 const SPAN_WAIT_MS = 5_000;
 
-/** Tools whose `id` names a note: they run on its notebook. */
-const NOTE_TOOLS: ReadonlySet<string> = new Set([
-  'read_note',
-  'read_attachment',
-  'get_backlinks',
-  'get_history',
-  'append_to_note',
-  'update_section',
-  'replace_text',
-  'set_properties',
-  'set_note_key',
-  'tag_note',
-  'toggle_task',
-  'move_note',
-  'duplicate_note',
-  'merge_notes',
-  'copy_note',
-  'trash_note',
-  'restore_note',
-  'save_version',
-  'restore_version',
-  'revert_edit',
-  'attach_file',
-  'create_comment_thread',
-  'read_comment_thread',
-  'reply_to_comment_thread',
-  'resolve_comment_thread',
-  'read_base',
-  'query_base',
-  'update_base',
-  // With an id; without one it spans.
-  'list_comment_threads',
-]);
-
-/** Tools that run on the notebook of the folder this argument names, when it names one. */
-const FOLDER_TOOLS: Readonly<Record<string, string>> = {
-  list_folder: 'folderId',
-  search_notes: 'folderId',
-  create_note: 'folderId',
-  random_note: 'folderId',
-  create_folder: 'folderId',
-  rename_folder: 'id',
-  move_folder: 'id',
-  copy_folder: 'id',
-  set_folder_sort: 'folderId',
-  set_folder_keys: 'folderId',
-  migrate_folder_keys: 'folderId',
-  delete_folder: 'id',
-  list_bases: 'folderId',
-  create_base: 'folderId',
-  list_tasks: 'folderId',
-};
-
-/** Other folders a call names: they must be in the notebook it runs on (`cross_notebook`). */
-const SAME_NOTEBOOK_FOLDERS: Readonly<Record<string, readonly string[]>> = {
-  move_folder: ['before', 'after'],
-};
-
-/** Reads that cover every notebook when they name no note, folder or notebook. */
-const SPANS: ReadonlySet<string> = new Set([
-  'search_notes',
-  'list_recent',
-  'list_tags',
-  'describe_tags',
-  'list_comment_threads',
-  'get_settings',
-  'get_property_schema',
-  'list_properties',
-  'list_folder',
-  'list_bases',
-  'list_tasks',
-  'list_key_conflicts',
-]);
-
 /** What `notebook` is, in each tool's schema. */
 const NOTEBOOK_ARGUMENT =
   'The notebook, by its name as Penmoss shows it or by the 4 characters its short ids start with. ' +
@@ -196,7 +130,7 @@ const NOTEBOOK_ARGUMENT =
   'Searches and lists cover every notebook without it. A new note, folder or daily note needs it when more than one notebook is served.';
 
 /** A tool as the several-notebook server lists it: its own words, and `notebook`. */
-export function withNotebookArgument(tool: ToolDefinition): ToolDefinition {
+export function withNotebookArgument<T extends ToolDefinition>(tool: T): T {
   return {
     ...tool,
     description: tool.several ?? tool.description,
@@ -205,7 +139,7 @@ export function withNotebookArgument(tool: ToolDefinition): ToolDefinition {
       properties: {
         ...tool.inputSchema.properties,
         notebook: { type: 'string', description: NOTEBOOK_ARGUMENT },
-        ...(Object.hasOwn(TRANSFERS, tool.name)
+        ...(tool.transfer
           ? { toNotebook: { type: 'string', description: TO_NOTEBOOK_ARGUMENT } }
           : {}),
       },
@@ -232,57 +166,11 @@ function pickNotebook(asked: string, served: readonly ServedNotebook[]): ServedN
   );
 }
 
-/** The notebook's name on each item of a list. */
-function named(items: unknown, notebook: string): unknown {
-  if (!Array.isArray(items)) return items;
-  return items.map((item: unknown) =>
-    typeof item === 'object' && item !== null && !Array.isArray(item)
-      ? { notebook, ...(item as Record<string, unknown>) }
-      : item,
-  );
-}
-
-/** An ISO time to sort by, newest last: '' for none. */
-const stamp = (value: unknown): string => (typeof value === 'string' ? value : '');
-
-/** When each notebook's copy last pulled from its remote (PEN-284), when the hosts say. */
-function pulled(ok: readonly Answer[]): { pulled?: { notebook: string; at: unknown }[] } {
-  const each = ok.flatMap((answer) =>
-    'data' in answer.outcome && 'pulledAt' in answer.outcome.data
-      ? [{ notebook: answer.notebook.name, at: answer.outcome.data['pulledAt'] }]
-      : [],
-  );
-  return each.length > 0 ? { pulled: each } : {};
-}
-
-/** An outcome of one notebook, saying which. */
-function onNotebook(outcome: Outcome, notebook: string): Outcome {
-  if ('error' in outcome) return outcome;
-  const data = { notebook, ...outcome.data };
-  const images = outcome.images ? { images: outcome.images } : {};
-  if (!outcome.text) return { data, ...images };
-  const [first, ...rest] = outcome.text;
-  try {
-    const meta = JSON.parse(first ?? '') as unknown;
-    if (typeof meta === 'object' && meta !== null && !Array.isArray(meta)) {
-      return { data, text: [JSON.stringify({ notebook, ...meta }), ...rest], ...images };
-    }
-  } catch {
-    // Not JSON: the text stays as it is.
-  }
-  return { data, text: outcome.text, ...images };
-}
-
 /** Where a call's ids lead: the notebooks that hold them, or a refusal. */
 type Located =
   | { readonly kind: 'none' }
   | { readonly kind: 'some'; readonly candidates: readonly ServedNotebook[]; readonly what: string }
   | { readonly kind: 'error'; readonly error: string };
-
-interface Answer {
-  readonly notebook: ServedNotebook;
-  readonly outcome: Outcome;
-}
 
 export class NotebookRouter {
   constructor(
@@ -294,11 +182,7 @@ export class NotebookRouter {
     return [...(await this.set.notebooks())];
   }
 
-  async call(
-    tool: ToolDefinition,
-    checked: Args,
-    session: AgentSession | null = null,
-  ): Promise<Outcome> {
+  async call(tool: ToolSpec, checked: Args, session: AgentSession | null = null): Promise<Outcome> {
     const served = await this.notebooks();
     if (served.length === 0) {
       return {
@@ -339,20 +223,20 @@ export class NotebookRouter {
         target = candidates[0]!;
       }
     }
-    if (target && Object.hasOwn(TRANSFERS, tool.name)) {
-      const into = await this.destination(tool.name, args, target, served);
+    if (target && tool.transfer) {
+      const into = await this.destination(tool, args, target, served);
       if ('error' in into) return into;
       delete args['toNotebook'];
       if (into.notebook.name !== target.name) {
-        return this.across(tool.name, args, target, into.notebook, session);
+        return this.across(tool, args, target, into.notebook, session);
       }
     }
     if (target) {
-      const refused = await this.crossNotebook(tool.name, args, target, served);
+      const refused = await this.crossNotebook(tool, args, target, served);
       if (refused) return { error: refused, result: 'invalid' };
       return this.one(target, tool, args, session);
     }
-    if (SPANS.has(tool.name)) return this.span(tool, args, served);
+    if (tool.spans) return this.span(tool, args, served);
     if (served.length === 1) return this.one(served[0]!, tool, args, session);
     return {
       error: `${tool.name} needs notebook here, since this server serves ${served.length} notebooks: pass the notebook's name. ${listing(served)}`,
@@ -366,13 +250,14 @@ export class NotebookRouter {
     args: Args,
     served: readonly ServedNotebook[],
   ): Promise<Located> {
-    const { name, route } = tool;
-    const id = args['id'];
-    const byNote = NOTE_TOOLS.has(name) || (route !== undefined && 'note' in route);
-    if (byNote && typeof id === 'string') return this.byNote(id, served);
-    const folderArg =
-      FOLDER_TOOLS[name] ?? (route !== undefined && 'folder' in route ? route.folder : undefined);
-    const folder = folderArg === undefined ? undefined : args[folderArg];
+    const { route } = tool;
+    if (!route) return { kind: 'none' };
+    if ('note' in route) {
+      const id = args['id'];
+      if (typeof id === 'string') return this.byNote(id, served);
+      return { kind: 'none' };
+    }
+    const folder = args[route.folder];
     if (typeof folder === 'string') {
       const candidates = await this.holding(served, (notebook) => notebook.holdsFolder(folder));
       if (candidates.length === 0) {
@@ -437,14 +322,16 @@ export class NotebookRouter {
     return found.filter((each): each is ServedNotebook => each !== null);
   }
 
-  /** A refusal when the call moves something into another notebook's folder. */
+  /** A refusal when the call names sibling folders in another notebook. */
   private async crossNotebook(
-    name: string,
+    tool: ToolDefinition,
     args: Args,
     target: ServedNotebook,
     served: readonly ServedNotebook[],
   ): Promise<string | null> {
-    for (const arg of SAME_NOTEBOOK_FOLDERS[name] ?? []) {
+    const sameNotebook =
+      tool.route && 'folder' in tool.route ? (tool.route.sameNotebook ?? []) : [];
+    for (const arg of sameNotebook) {
       const folder = args[arg];
       if (typeof folder !== 'string') continue;
       const here = await this.set
@@ -466,7 +353,7 @@ export class NotebookRouter {
    * the one the call runs on. A folder that `toNotebook` does not hold is refused.
    */
   private async destination(
-    name: string,
+    tool: ToolDefinition,
     args: Args,
     from: ServedNotebook,
     served: readonly ServedNotebook[],
@@ -485,7 +372,7 @@ export class NotebookRouter {
         };
       }
     }
-    const folder = args[TRANSFERS[name]!.into];
+    const folder = args[tool.transfer!.into];
     if (typeof folder !== 'string') return { notebook: to ?? from };
     const holders = await this.holding(to ? [to] : served, (notebook) =>
       notebook.holdsFolder(folder),
@@ -509,30 +396,31 @@ export class NotebookRouter {
    * in `from`. Each step runs on its notebook as the one-notebook server would, as `session`.
    */
   private async across(
-    name: string,
+    tool: ToolDefinition,
     args: Args,
     from: ServedNotebook,
     to: ServedNotebook,
     session: AgentSession | null,
   ): Promise<Outcome> {
-    const spec = TRANSFERS[name]!;
-    if (
-      name === 'move_folder' &&
-      (args['before'] !== undefined || args['after'] !== undefined || 'expectedFolderId' in args)
-    ) {
+    const spec = tool.transfer!;
+    if (spec.rejectAcross?.some((key) => Object.hasOwn(args, key))) {
+      const names =
+        spec.rejectAcross.length > 1
+          ? `${spec.rejectAcross.slice(0, -1).join(', ')} and ${spec.rejectAcross.at(-1)!}`
+          : spec.rejectAcross[0]!;
       return {
-        error: `before, after and expectedFolderId belong to a move within one notebook; leave them out to move the folder into “${to.name}”.`,
+        error: `${names} belong to a move within one notebook; leave them out to move the ${spec.what} into “${to.name}”.`,
         result: 'invalid',
       };
     }
     const what = spec.what === 'note' ? { id: args['id'] } : { folderId: args['id'] };
-    const out = await this.one(from, step(TRANSFER_BUNDLE, false), what, session, false);
+    const out = await this.one(from, STEP_BUNDLE, what, session, false);
     if ('error' in out) return out;
     const bundle = out.data['bundle'] as TransferBundle;
     const place = (args[spec.into] as string | null | undefined) ?? null;
     const taken = await this.one(
       to,
-      step(TRANSFER_TAKE, true),
+      STEP_TAKE,
       { bundle, folderId: place, tags: spec.move || args['tags'] !== false },
       session,
       false,
@@ -546,7 +434,7 @@ export class NotebookRouter {
           .filter((folder) => folder.parent === null)
           .map((folder) => folder.id),
       };
-      const removed = await this.one(from, step(TRANSFER_REMOVE, true), { items }, session, false);
+      const removed = await this.one(from, STEP_REMOVE, { items }, session, false);
       if ('error' in removed) {
         return {
           error: `Copied into “${to.name}”, but the originals could not go to Trash in “${from.name}”: ${removed.error}`,
@@ -585,7 +473,7 @@ export class NotebookRouter {
 
   private async one(
     target: ServedNotebook,
-    tool: ToolDefinition,
+    tool: ToolSpec,
     args: Args,
     session: AgentSession | null,
     /** Names the notebook on the answer (false for an internal step's). */
@@ -602,14 +490,14 @@ export class NotebookRouter {
     }
   }
 
-  /** A read on every notebook, its answers merged. */
+  /** A read on every notebook, its answers merged by the tool's spec. */
   private async span(
-    tool: ToolDefinition,
+    tool: ToolSpec,
     args: Args,
     served: readonly ServedNotebook[],
   ): Promise<Outcome> {
     const answers = await Promise.all(
-      served.map(async (notebook): Promise<Answer | { readonly busy: ServedNotebook }> => {
+      served.map(async (notebook): Promise<SpanAnswer | { readonly busy: ServedNotebook }> => {
         try {
           return { notebook, outcome: await this.runOn(notebook.name, tool, args, SPAN_WAIT_MS) };
         } catch (error) {
@@ -618,26 +506,15 @@ export class NotebookRouter {
         }
       }),
     );
-    const done = answers.filter((each): each is Answer => 'outcome' in each);
+    const done = answers.filter((each): each is SpanAnswer => 'outcome' in each);
     const ok = done.filter((each) => !('error' in each.outcome));
     const failed = done.filter((each) => 'error' in each.outcome);
     const busy = answers.flatMap((each) => ('busy' in each ? [each.busy] : []));
 
-    if (tool.name === 'list_folder' && typeof args['path'] === 'string') {
-      // A path names a folder by its names: only the notebooks that have it answer.
-      if (ok.length === 1) return onNotebook(ok[0]!.outcome, ok[0]!.notebook.name);
-      if (ok.length > 1) {
-        return {
-          error: `${String(args['path'])} is a folder in more than one notebook (${ok.map((each) => `“${each.notebook.name}”`).join(', ')}): pass notebook to say which.`,
-          result: 'invalid',
-        };
-      }
-    }
     if (ok.length === 0) {
       if (failed.length > 0) return failed[0]!.outcome;
       return { error: 'Every notebook is busy syncing. Try again in a moment.' };
     }
-    const merged = this.merge(tool.name, args, ok, served);
     const skipped = [
       ...busy.map((notebook) => ({ notebook: notebook.name, reason: 'busy syncing' })),
       ...failed.map((each) => ({
@@ -645,147 +522,7 @@ export class NotebookRouter {
         reason: 'error' in each.outcome ? each.outcome.error : '',
       })),
     ];
-    if (skipped.length === 0) return merged;
-    if ('error' in merged) return merged;
-    return { ...merged, data: { ...merged.data, skipped } };
-  }
-
-  private merge(
-    name: string,
-    args: Args,
-    ok: readonly Answer[],
-    served: readonly ServedNotebook[],
-  ): Outcome {
-    const data = (answer: Answer) => ('data' in answer.outcome ? answer.outcome.data : {});
-    const list = (answer: Answer, key: string) => {
-      const value = data(answer)[key];
-      return Array.isArray(value) ? (value as Record<string, unknown>[]) : [];
-    };
-    switch (name) {
-      case 'search_notes': {
-        const lists = ok.map((answer) => list(answer, 'results'));
-        const fused = reciprocalRankFusion(
-          lists.map((results, which) => results.map((hit) => `${which}\u0000${String(hit['id'])}`)),
-        );
-        const limit = (args['limit'] as number | undefined) ?? 10;
-        const all = fused.map((entry) => {
-          const which = Number(entry.id.slice(0, entry.id.indexOf('\u0000')));
-          const id = entry.id.slice(entry.id.indexOf('\u0000') + 1);
-          const hit = lists[which]!.find((each) => String(each['id']) === id)!;
-          return { notebook: ok[which]!.notebook.name, ...hit };
-        });
-        // A note the query names by its id comes first (PEN-284).
-        const byId = (hit: Args) =>
-          Array.isArray(hit['foundBy']) && (hit['foundBy'] as unknown[]).includes('id');
-        const results = [...all.filter(byId), ...all.filter((hit) => !byId(hit))].slice(0, limit);
-        const coverage = ok.flatMap((answer) => {
-          const value = data(answer)['coverage'];
-          return value === undefined
-            ? []
-            : [{ notebook: answer.notebook.name, ...(value as object) }];
-        });
-        const notices = ok.flatMap((answer) => {
-          const value = data(answer)['notice'];
-          return typeof value === 'string' ? [`${answer.notebook.name}: ${value}`] : [];
-        });
-        return {
-          data: {
-            mode: data(ok[0]!)['mode'],
-            results,
-            ...(coverage.length > 0 ? { coverage } : {}),
-            ...pulled(ok),
-            ...(notices.length > 0 ? { notice: notices.join(' ') } : {}),
-          },
-        };
-      }
-      case 'list_recent': {
-        const limit = (args['limit'] as number | undefined) ?? 20;
-        const notes = ok
-          .flatMap((answer) => named(list(answer, 'notes'), answer.notebook.name) as Args[])
-          .sort((a, b) => stamp(b['updatedAt']).localeCompare(stamp(a['updatedAt'])))
-          .slice(0, limit);
-        return { data: { notes, ...pulled(ok) } };
-      }
-      case 'list_tasks': {
-        const limit = (args['limit'] as number | undefined) ?? 200;
-        const all = ok
-          .flatMap((answer) => named(list(answer, 'tasks'), answer.notebook.name) as Args[])
-          .sort((a, b) => {
-            const byTime = Number(b['updatedAt'] ?? 0) - Number(a['updatedAt'] ?? 0);
-            if (byTime !== 0) return byTime;
-            const noteA = typeof a['noteId'] === 'string' ? a['noteId'] : '';
-            const noteB = typeof b['noteId'] === 'string' ? b['noteId'] : '';
-            const byNote = noteA.localeCompare(noteB);
-            if (byNote !== 0) return byNote;
-            return Number(a['index'] ?? 0) - Number(b['index'] ?? 0);
-          });
-        const total = ok.reduce((sum, answer) => sum + Number(data(answer)['total'] ?? 0), 0);
-        const tasks = all.slice(0, limit);
-        return { data: { tasks, total, truncated: total > tasks.length, ...pulled(ok) } };
-      }
-      case 'list_tags': {
-        if (args['tag'] !== undefined) break;
-        const tags = new Map<
-          string,
-          { name: string; notes: number; description?: string; notebooks: string[] }
-        >();
-        for (const answer of ok) {
-          for (const tag of list(answer, 'tags')) {
-            const tagName = String(tag['name']);
-            const entry = tags.get(tagName) ?? { name: tagName, notes: 0, notebooks: [] };
-            entry.notes += typeof tag['notes'] === 'number' ? tag['notes'] : 0;
-            if (entry.description === undefined && typeof tag['description'] === 'string') {
-              entry.description = tag['description'];
-            }
-            entry.notebooks.push(answer.notebook.name);
-            tags.set(tagName, entry);
-          }
-        }
-        return {
-          data: {
-            tags: [...tags.values()].sort(
-              (a, b) => b.notes - a.notes || a.name.localeCompare(b.name),
-            ),
-          },
-        };
-      }
-      case 'list_comment_threads': {
-        const threads = ok
-          .flatMap((answer) => named(list(answer, 'threads'), answer.notebook.name) as Args[])
-          .sort((a, b) => stamp(b['updated']).localeCompare(stamp(a['updated'])));
-        const merged = { status: data(ok[0]!)['status'], threads };
-        const first = ok[0]!.outcome;
-        const hint = 'text' in first ? first.text?.slice(1) : undefined;
-        return { data: merged, text: [JSON.stringify(merged), ...(hint ?? [])] };
-      }
-      case 'get_settings':
-        return {
-          data: {
-            notebooks: ok.map((answer) => ({ notebook: answer.notebook.name, ...data(answer) })),
-          },
-        };
-      default:
-        break;
-    }
-    // Lists of each notebook joined, each item naming its notebook; anything else the first's.
-    const merged: Record<string, unknown> = {};
-    for (const answer of ok) {
-      for (const [key, value] of Object.entries(data(answer))) {
-        if (Array.isArray(value)) {
-          const before: unknown = merged[key];
-          merged[key] = [
-            ...(Array.isArray(before) ? (before as unknown[]) : []),
-            ...(named(value, answer.notebook.name) as unknown[]),
-          ];
-        } else if (!(key in merged)) {
-          merged[key] = value;
-        }
-      }
-    }
-    if (name === 'list_folder') {
-      merged['notebooks'] = served.map((each) => ({ name: each.name, tag: each.tag }));
-    }
-    return { data: merged };
+    return tool.merge ? tool.merge({ args, ok, served, skipped }) : defaultSpanMerge(ok, skipped);
   }
 }
 

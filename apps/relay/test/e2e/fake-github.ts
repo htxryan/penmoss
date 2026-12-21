@@ -17,9 +17,9 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { MemoryRemote } from '../../../../packages/git-notebook/src';
-import { fakeGitHub } from '../../../../packages/git-notebook/test/support/fake-github';
-import { FakeGitHubBrowse } from '../../../../packages/git-notebook/test/support/fake-github-browse';
+import type { MemoryRemote } from '@penmoss/git-notebook';
+import { fakeGitHub } from '@penmoss/git-notebook/testing/fake-github';
+import { FakeGitHubBrowse } from '@penmoss/git-notebook/testing/fake-github-browse';
 
 export const OWNER = 'htxryan';
 /** The token the owner signs in with, and saves for their notebooks. */

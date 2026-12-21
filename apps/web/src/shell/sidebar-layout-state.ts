@@ -11,7 +11,7 @@ import {
   withSectionHidden,
   type SidebarSection,
 } from '@penmoss/core/sidebar-layout';
-import { useAppSettings } from '../sources/hooks';
+import { useAppSettings } from '../sources';
 
 export interface SidebarLayout {
   /** Every section in the order shown, hidden ones included. */

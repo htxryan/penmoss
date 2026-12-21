@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { readThreads, orderThreads } from '@penmoss/model/comments';
+import { SourceServices } from './support/source-scope';
 import { createYjs14Replica, type Yjs14Replica } from '@penmoss/model/yjs14';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -10,8 +11,7 @@ import { CommandsContext } from '../../src/commands/hooks';
 import { CommentPopover } from '../../src/notes/CommentPopover';
 import { CommentsPanel } from '../../src/notes/CommentsPanel';
 import { startNoteThread } from '../../src/notes/comments';
-import { SourceContext } from '../../src/sources/hooks';
-import type { Source } from '../../src/sources/registry';
+import type { GitSource } from '../../src/sources/git-source';
 
 // T52 item 5: a thread on the note as a whole from the Comments tab, listed first; a new
 // thread's composer floating over the note, closed by Escape.
@@ -19,7 +19,6 @@ import type { Source } from '../../src/sources/registry';
 const RYAN = { id: 'device:d', kind: 'device', label: 'MacBook' } as const;
 const GIT = {
   id: 'git-1',
-  kind: 'git',
   // Its WorkspaceDoc, with no agent sessions in it (T60, A1060).
   workspace: {
     doc: createYjs14Replica().doc,
@@ -27,7 +26,7 @@ const GIT = {
     getState: () => ({ loaded: true }),
   },
   agentSent: () => Promise.resolve(),
-} as unknown as Source;
+} as unknown as GitSource;
 
 let unmount = () => undefined as void;
 afterEach(() => unmount());
@@ -46,7 +45,7 @@ function mount(node: React.ReactNode, commands = new CommandCenter(COMMANDS, mem
     act(() =>
       root.render(
         <CommandsContext.Provider value={commands}>
-          <SourceContext.Provider value={GIT}>{next}</SourceContext.Provider>
+          <SourceServices source={GIT}>{next}</SourceServices>
         </CommandsContext.Provider>,
       ),
     );

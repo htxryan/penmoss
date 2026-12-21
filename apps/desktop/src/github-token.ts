@@ -21,16 +21,13 @@ import { GITHUB_API } from '@penmoss/core/github-rest';
 import {
   FEEDBACK_REPO,
   FeedbackGitHub,
-  fileFeedback,
   GITHUB_UPLOADS,
   TOKEN_MESSAGES,
   tokenIsWhole,
-  type FeedbackAnswer,
-  type FeedbackLedger,
-  type FeedbackLedgerEntry,
   type TokenCheck,
 } from '@penmoss/core/feedback-github';
 import { writeFileAtomic } from './atomic-file';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 type Fetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
@@ -94,26 +91,16 @@ interface GitHubTokenOptions {
   readonly api?: string | null;
   readonly log?: (message: string) => void;
   readonly onChange?: () => void;
-  readonly now?: () => number;
 }
-
-/** How many filed or tried submissions the ledger keeps (the outbox holds far fewer). */
-const LEDGER_MAX = 200;
 
 export class GitHubToken {
   /** The accounts, the first (Send Feedback's) first; tokens that would not unseal are left out. */
   private cache: Kept[] | null = null;
-  private ledgerLoaded: Map<string, FeedbackLedgerEntry> | null = null;
-  private writing: Promise<void> = Promise.resolve();
 
   constructor(private readonly options: GitHubTokenOptions) {}
 
   private get tokenFile(): string {
     return join(this.options.dir, 'github-token.json');
-  }
-
-  private get ledgerFile(): string {
-    return join(this.options.dir, 'feedback-ledger.json');
   }
 
   private github(token: string): FeedbackGitHub {
@@ -316,85 +303,14 @@ export class GitHubToken {
   }
 
   /** Remembers what GitHub last refused an account's token for, so Settings says it too. */
-  private async noteProblem(problem: string | null, login?: string | null): Promise<void> {
+  async noteProblem(problem: string | null, login?: string | null): Promise<void> {
     const kept = await this.load();
     const was = this.find(kept, login);
     if (!was || was.account.problem === problem) return;
     const next = kept.map((each) =>
       each === was ? { token: each.token, account: { ...each.account, problem } } : each,
     );
-    await this.keepAll(next).catch(() => undefined);
+    await bestEffort(this.keepAll(next));
     this.options.onChange?.();
-  }
-
-  // --- the ledger (A1010) ---
-
-  private async ledgerRows(): Promise<Map<string, FeedbackLedgerEntry>> {
-    if (this.ledgerLoaded) return this.ledgerLoaded;
-    const rows = new Map<string, FeedbackLedgerEntry>();
-    try {
-      const parsed = JSON.parse(await readFile(this.ledgerFile, 'utf8')) as Record<
-        string,
-        FeedbackLedgerEntry
-      >;
-      for (const [id, entry] of Object.entries(parsed)) {
-        if (entry && typeof entry.createdAt === 'number') rows.set(id, entry);
-      }
-    } catch {
-      // None yet.
-    }
-    this.ledgerLoaded = rows;
-    return rows;
-  }
-
-  private readonly ledger: FeedbackLedger = {
-    get: async (id) => (await this.ledgerRows()).get(id) ?? null,
-    set: async (id, entry) => {
-      const rows = await this.ledgerRows();
-      rows.delete(id);
-      rows.set(id, entry);
-      while (rows.size > LEDGER_MAX) rows.delete(rows.keys().next().value!);
-      const snapshot = Object.fromEntries(rows);
-      this.writing = this.writing
-        .then(() => this.write(this.ledgerFile, snapshot))
-        .catch((error: unknown) =>
-          this.options.log?.(`feedback ledger not saved: ${String(error)}`),
-        );
-      await this.writing;
-    },
-  };
-
-  /**
-   * Files one submission (A1010): the page's `payload` part and its screenshots. Answers the
-   * Worker's shape; with no token, status 0 `no_github_token`, which the outbox keeps waiting.
-   */
-  async file(
-    payload: unknown,
-    screenshots: ReadonlyArray<{ readonly type: string; readonly bytes: Uint8Array }>,
-  ): Promise<FeedbackAnswer> {
-    const token = await this.token();
-    if (!token) {
-      return {
-        status: 0,
-        body: { error: { code: 'no_github_token', message: TOKEN_MESSAGES.missing } },
-      };
-    }
-    const answer = await fileFeedback({
-      github: this.github(token),
-      ledger: this.ledger,
-      payload: typeof payload === 'string' ? payload : '',
-      screenshots: screenshots.map((shot) => ({
-        type: shot.type,
-        blob: new Blob([shot.bytes as Uint8Array<ArrayBuffer>], { type: shot.type }),
-      })),
-      client: 'mac',
-      ...(this.options.now ? { now: this.options.now } : {}),
-    });
-    const refused =
-      'error' in answer.body && answer.body.error.code === 'token_cannot_file'
-        ? answer.body.error.message
-        : null;
-    if (refused || answer.status < 300) await this.noteProblem(refused);
-    return answer;
   }
 }

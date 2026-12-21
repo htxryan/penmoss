@@ -26,7 +26,7 @@ import {
 } from '@penmoss/core/search';
 import { tagMatches } from '@penmoss/core/tags';
 import { folderPath, folderSubtree, type FolderRecord } from '@penmoss/core/workspace';
-import type { NoteText } from '../store/idb';
+import type { NoteText } from '../store';
 import type { NoteMeta, NoteRecord } from '@penmoss/model/record';
 import {
   LocalSearchIndex,
@@ -34,7 +34,7 @@ import {
   type SliceOptions,
 } from '@penmoss/model/local-index';
 import type { RegistryEntry } from '@penmoss/model/workspace';
-import type { NoteListEntry } from '../notes/list';
+import type { NoteListEntry } from '../notes';
 import { MEANING_ELSEWHERE, sectionsOfRecord, type NotebookMeaning } from './meaning';
 
 export { type SearchMode } from '@penmoss/core/search';

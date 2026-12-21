@@ -1,9 +1,16 @@
 package app.penmoss.git.firstrun
 
 import app.penmoss.engine.api.string
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import app.penmoss.engine.attempt
+import app.penmoss.engine.git.GitHubAccount
+import app.penmoss.github.GitHubBody
+import app.penmoss.github.GitHubRawResponse
+import app.penmoss.github.GitHubRestClient
+import app.penmoss.github.GitHubRestException
+import app.penmoss.github.GitHubRestReply
+import app.penmoss.github.GitHubTransport
+import app.penmoss.github.OkHttpGitHubTransport
+import java.io.IOException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -13,10 +20,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
  * Browsing GitHub for the first run (A1404, A1405; the Mac's `github-browse.ts`, T81, A1164): the
@@ -24,38 +28,28 @@ import okhttp3.RequestBody.Companion.toRequestBody
  * new repository can go under, and making an empty private repository. The token goes only to
  * [api], and a redirect is never followed with it.
  */
-class GitHubBrowse(private val http: BrowseHttp, api: String = GITHUB_API) {
-    private val api = api.trimEnd('/')
-
-    private fun headers(token: String) = mapOf(
-        "Accept" to "application/vnd.github+json",
-        "Authorization" to "Bearer $token",
-        "X-GitHub-Api-Version" to "2022-11-28",
-        "User-Agent" to "Penmoss",
-    )
+class GitHubBrowse(http: BrowseHttp, api: String = GITHUB_API) {
+    private val rest = GitHubRestClient(browseTransport(http), api = api)
+    private val api = rest.api
 
     private sealed interface Call {
-        data class Ok(val response: BrowseResponse) : Call
+        data class Ok(val reply: GitHubRestReply) : Call
         data class Failed(val status: Int, val error: BrowseError) : Call
     }
 
     private suspend fun call(url: String, token: String, method: String = "GET", body: JsonObject? = null): Call {
-        // A Link header naming another host is never followed with the token.
-        if (!url.startsWith("$api/")) return Call.Failed(0, BrowseError(BrowseReason.GITHUB, "GitHub answered with another host."))
-        val response = try {
-            http.call(method, url, headers(token), body?.toString())
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
+        val reply = try {
+            rest.json(method, url, token, body?.toString())
+        } catch (_: GitHubRestException.WrongHost) {
+            return Call.Failed(0, BrowseError(BrowseReason.GITHUB, "GitHub answered with another host."))
+        } catch (_: IOException) {
             return Call.Failed(0, BrowseError(BrowseReason.OFFLINE, "Can’t reach GitHub. Check the connection, or paste an address."))
         }
-        if (response.status in 200..299) return Call.Ok(response)
-        val said = messageOf(response.body)
-        val status = response.status
-        val limited = (status == 403 || status == 429) &&
-            (response.header("x-ratelimit-remaining") == "0" || said?.contains("rate limit", ignoreCase = true) == true)
+        if (reply.ok) return Call.Ok(reply)
+        val said = reply.firstErrorOrMessage
+        val status = reply.status
         val error = when {
-            limited -> BrowseError(BrowseReason.RATE_LIMITED, "GitHub is limiting requests for now. Try again in a few minutes, or paste an address.")
+            reply.rateLimited -> BrowseError(BrowseReason.RATE_LIMITED, "GitHub is limiting requests for now. Try again in a few minutes, or paste an address.")
             status == 401 -> BrowseError(BrowseReason.UNAUTHORIZED, "GitHub refused the sign-in Penmoss has for it.")
             status == 403 -> BrowseError(BrowseReason.FORBIDDEN, said?.let { "GitHub refused: $it" } ?: "GitHub refused.")
             status == 404 -> BrowseError(BrowseReason.NOT_FOUND, "GitHub has no such repository, or it is not shown to this sign-in.")
@@ -76,11 +70,11 @@ class GitHubBrowse(private val http: BrowseHttp, api: String = GITHUB_API) {
             val answer = call(url, token)
             if (answer is Call.Failed) return BrowseResult.Failed(answer.error)
             answer as Call.Ok
-            val body = parse(answer.response.body) as? JsonArray
+            val body = answer.reply.json as? JsonArray
                 ?: return BrowseResult.Failed(BrowseError(BrowseReason.GITHUB, "GitHub sent a list Penmoss cannot read."))
             body.forEach { raw -> (raw as? JsonObject)?.let(::repoOf)?.let(repos::add) }
             pages += 1
-            url = nextLink(answer.response.header("link"))
+            url = nextLink(answer.reply.header("link"))
         }
         return BrowseResult.Ok(RepoList(repos.take(MAX_REPOS), more = url != null))
     }
@@ -101,11 +95,11 @@ class GitHubBrowse(private val http: BrowseHttp, api: String = GITHUB_API) {
             val answer = call(url, token)
             if (answer is Call.Failed) return BrowseResult.Failed(answer.error)
             answer as Call.Ok
-            val body = parse(answer.response.body) as? JsonArray
+            val body = answer.reply.json as? JsonArray
                 ?: return BrowseResult.Failed(BrowseError(BrowseReason.GITHUB, "GitHub sent a list Penmoss cannot read."))
             body.forEach { raw -> (raw as? JsonObject)?.string("name")?.takeIf { it.isNotEmpty() }?.let(names::add) }
             pages += 1
-            url = nextLink(answer.response.header("link"))
+            url = nextLink(answer.reply.header("link"))
         }
         val sorted = names.distinct().sortedWith(compareBy<String> { it != defaultBranch }.thenBy { it.lowercase() })
         return BrowseResult.Ok(sorted)
@@ -129,7 +123,7 @@ class GitHubBrowse(private val http: BrowseHttp, api: String = GITHUB_API) {
             return BrowseResult.Failed(answer.error)
         }
         answer as Call.Ok
-        val body = parse(answer.response.body) as? JsonObject
+        val body = answer.reply.json as? JsonObject
         val entries = (body?.get("tree") as? JsonArray).orEmpty()
         val dirs = sortedSetOf<String>()
         val notebookBlobs = linkedMapOf<String, String>()
@@ -146,8 +140,8 @@ class GitHubBrowse(private val http: BrowseHttp, api: String = GITHUB_API) {
         val notebooks = linkedMapOf<String, FolderNotebook>()
         for ((folder, sha) in notebookBlobs.entries.take(MAX_NOTEBOOKS)) {
             val blob = call("$base/git/blobs/$sha", token) as? Call.Ok ?: continue
-            runCatching {
-                val content = (parse(blob.response.body) as JsonObject).string("content").orEmpty()
+            attempt {
+                val content = (blob.reply.json as JsonObject).string("content").orEmpty()
                 val decoded = String(java.util.Base64.getMimeDecoder().decode(content), Charsets.UTF_8)
                 val parsed = parse(decoded) as JsonObject
                 val id = parsed.string("id")
@@ -163,10 +157,10 @@ class GitHubBrowse(private val http: BrowseHttp, api: String = GITHUB_API) {
     }
 
     /** The account [token] belongs to (`GET /user`): what its commits' no-reply address is made from (PEN-399). */
-    suspend fun account(token: String): app.penmoss.engine.git.GitHubAccount? {
+    suspend fun account(token: String): GitHubAccount? {
         val me = call("$api/user", token) as? Call.Ok ?: return null
-        val user = parse(me.response.body) as? JsonObject ?: return null
-        return app.penmoss.engine.git.GitHubAccount.of(
+        val user = me.reply.json as? JsonObject ?: return null
+        return GitHubAccount.of(
             (user["id"] as? JsonPrimitive)?.longOrNull,
             user.string("login"),
             user.string("name"),
@@ -177,12 +171,12 @@ class GitHubBrowse(private val http: BrowseHttp, api: String = GITHUB_API) {
     suspend fun owners(token: String): BrowseResult<List<GitHubOwner>> {
         val me = call("$api/user", token)
         if (me is Call.Failed) return BrowseResult.Failed(me.error)
-        val login = (parse((me as Call.Ok).response.body) as? JsonObject)?.string("login")
+        val login = ((me as Call.Ok).reply.json as? JsonObject)?.string("login")
             ?: return BrowseResult.Failed(BrowseError(BrowseReason.GITHUB, "GitHub did not say who is signed in."))
         val owners = mutableListOf(GitHubOwner(login, org = false))
         val orgs = call("$api/user/orgs?per_page=100", token)
         if (orgs is Call.Ok) {
-            (parse(orgs.response.body) as? JsonArray)?.forEach { org ->
+            (orgs.reply.json as? JsonArray)?.forEach { org ->
                 (org as? JsonObject)?.string("login")?.let { owners += GitHubOwner(it, org = true) }
             }
         }
@@ -204,13 +198,13 @@ class GitHubBrowse(private val http: BrowseHttp, api: String = GITHUB_API) {
         }
         val answer = call(url, token, "POST", body)
         if (answer is Call.Failed) return BrowseResult.Failed(answer.error)
-        val repo = (parse((answer as Call.Ok).response.body) as? JsonObject)?.let(::repoOf)
+        val repo = ((answer as Call.Ok).reply.json as? JsonObject)?.let(::repoOf)
             ?: return BrowseResult.Failed(BrowseError(BrowseReason.GITHUB, "GitHub made the repository but did not say where."))
         return BrowseResult.Ok(repo.copy(canPush = true, empty = true))
     }
 
     companion object {
-        const val GITHUB_API = "https://api.github.com"
+        const val GITHUB_API = GitHubRestClient.GITHUB_API
 
         /** At most this many repositories load (D62: 3 pages of 100). */
         const val MAX_REPOS = 300
@@ -239,21 +233,9 @@ class GitHubBrowse(private val http: BrowseHttp, api: String = GITHUB_API) {
         }
 
         /** The `rel="next"` address of a Link header, or null. */
-        internal fun nextLink(link: String?): String? {
-            if (link == null) return null
-            for (part in link.split(',')) {
-                Regex("""<([^>]+)>\s*;\s*rel="next"""").find(part)?.let { return it.groupValues[1] }
-            }
-            return null
-        }
+        internal fun nextLink(link: String?): String? = GitHubRestClient.nextLink(link)
 
         private fun parse(text: String): JsonElement? = runCatching { Json.parseToJsonElement(text) }.getOrNull()
-
-        private fun messageOf(body: String): String? {
-            val json = parse(body) as? JsonObject ?: return null
-            val first = (json["errors"] as? JsonArray)?.firstNotNullOfOrNull { (it as? JsonObject)?.string("message") }
-            return first ?: json.string("message")
-        }
 
         private fun repoOf(raw: JsonObject): GitHubRepo? {
             val fullName = raw.string("full_name") ?: return null
@@ -293,27 +275,25 @@ data class BrowseResponse(val status: Int, val headers: Map<String, String>, val
     fun header(name: String): String? = headers[name.lowercase()]
 }
 
-/** [BrowseHttp] over OkHttp, with redirects off so the token never goes anywhere else. */
+/** [BrowseHttp] over the shared [OkHttpGitHubTransport], with redirects off (A1738, A1989). */
 fun okHttpBrowse(http: OkHttpClient): BrowseHttp {
-    val client = http.newBuilder().followRedirects(false).followSslRedirects(false).build()
+    val transport = OkHttpGitHubTransport(http)
     return BrowseHttp { method, url, headers, body ->
-        withContext(Dispatchers.IO) {
-            val request = Request.Builder().url(url).apply {
-                headers.forEach { (key, value) -> header(key, value) }
-                if (body != null) method(method, body.toRequestBody(JSON)) else method(method, null)
-            }.build()
-            client.newCall(request).execute().use { response ->
-                BrowseResponse(
-                    response.code,
-                    response.headers.names().associate { it.lowercase() to (response.header(it) ?: "") },
-                    response.body.string(),
-                )
-            }
-        }
+        val raw = transport.execute(
+            method = method,
+            url = url,
+            headers = headers,
+            body = body?.let { GitHubBody.Text(it) },
+            maxBytes = GitHubRestClient.DEFAULT_MAX_BYTES,
+        )
+        BrowseResponse(raw.status, raw.headers, raw.text)
     }
 }
 
-private val JSON = "application/json; charset=utf-8".toMediaType()
+private fun browseTransport(http: BrowseHttp): GitHubTransport = GitHubTransport { method, url, headers, body, _ ->
+    val response = http.call(method, url, headers, (body as? GitHubBody.Text)?.text)
+    GitHubRawResponse(response.status, response.headers.mapKeys { (k, _) -> k.lowercase() }, response.body.toByteArray())
+}
 
 enum class RepoVisibility(val words: String) { PRIVATE("Private"), PUBLIC("Public"), INTERNAL("Internal") }
 

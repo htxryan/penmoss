@@ -26,7 +26,11 @@ export function fakeDiagrams(): PluginEditorServices & {
             {
               language: 'mermaid',
               title: 'Mermaid Diagram',
-              insert: { title: 'Diagram: Mermaid', keywords: ['flowchart'] },
+              insert: {
+                title: 'Diagram: Mermaid',
+                command: 'editor.insert.mermaid',
+                keywords: ['flowchart'],
+              },
             },
           ]
         : [],

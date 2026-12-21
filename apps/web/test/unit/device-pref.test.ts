@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { devicePref } from '../../src/shell/device-pref';
+import { devicePref } from '../../src/device-pref';
 import { memoryStorage } from './support/memory-storage';
 
 afterEach(() => vi.unstubAllGlobals());

@@ -10,6 +10,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.Message
 import android.os.Messenger
+import app.penmoss.engine.attempt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -53,7 +54,7 @@ class ClipRenderClient(
                     }
                     replyTo = replies
                 }
-                runCatching { Messenger(service).send(ask) }.onFailure { answer.complete(Bundle()) }
+                attempt { Messenger(service).send(ask) }.onFailure { answer.complete(Bundle()) }
             }
 
             override fun onServiceDisconnected(name: ComponentName?) {
@@ -78,7 +79,7 @@ class ClipRenderClient(
                 )
             }
         } finally {
-            runCatching { context.unbindService(connection) }
+            attempt { context.unbindService(connection) }
             withContext(Dispatchers.IO) { dir.listFiles()?.filter { it.name.startsWith(out.name) }?.forEach { it.delete() } }
         }
     }

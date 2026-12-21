@@ -12,6 +12,7 @@ import {
   type NotebookStorage,
   type WriterSecrets,
 } from '@penmoss/git-notebook';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** Keyed bytes with a transaction: SQLite in the Durable Object, a Map in tests. */
 export interface Blobs {
@@ -184,11 +185,9 @@ export class BlobStorage implements NotebookStorage {
       notes.set(key.slice(NOTE.length), this.blobs.get(key)!);
     const summaries = new Map<string, unknown>();
     for (const key of this.blobs.keys(SUMMARY)) {
-      try {
+      bestEffort(() => {
         summaries.set(key.slice(SUMMARY.length), JSON.parse(decoder.decode(this.blobs.get(key)!)));
-      } catch {
-        // Unreadable: its doc is decoded instead.
-      }
+      });
     }
     return Promise.resolve({
       workspace: this.blobs.get('workspace'),

@@ -2,11 +2,11 @@
  * Opening Send feedback (T49): the context is read and, in the Mac app, the window captured,
  * before the form is drawn, so both describe the screen behind it (A791, A798).
  */
-import type { ThemeController } from '../theme/controller';
-import { desktop, type PenmossDesktop } from '../desktop/bridge';
-import { macWindowStore } from '../desktop/mac-window';
-import type { Notes } from '../notes/service';
-import type { Workspace } from '../workspace/service';
+import type { ThemeController } from '../theme';
+import { desktop, type PenmossDesktop } from '@penmoss/host-api';
+import { macWindowStore } from '../desktop';
+import type { Notes } from '../notes';
+import type { Workspace } from '../workspace';
 import type { ContextFacts } from './context';
 import { gatherContext, panelsOn, sidebarOn, type GatherDeps } from './gather';
 import type { FeedbackService } from './service';

@@ -22,6 +22,7 @@ import {
 import type { Screenshot } from './images';
 import type { FeedbackService } from './service';
 import type { FeedbackDraftText } from './store';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** How long typing pauses before the draft is written. */
 const WRITE_DELAY_MS = 400;
@@ -197,6 +198,6 @@ export function useFeedbackDraft(
     keeping: (keep) => {
       keepDraft.current = keep;
     },
-    clear: () => feedback.store.writeDraft(null).catch(() => undefined),
+    clear: () => bestEffort(feedback.store.writeDraft(null)),
   };
 }

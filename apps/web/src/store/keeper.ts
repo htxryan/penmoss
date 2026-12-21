@@ -22,6 +22,8 @@ import {
   type ReplicaStore,
 } from '@penmoss/model/record';
 import type { Replica, UpdateInfo } from '@penmoss/model/replica';
+import { createEmitter } from './observable';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** A note's state held in memory, e.g. while its last write is still in flight. */
 export interface ReplicaSnapshot {
@@ -148,7 +150,7 @@ export class ReplicaKeeper {
   /** The last write reused an old text, so a refresh write is due. */
   private describeStale = false;
   private closing: Promise<void> | null = null;
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = createEmitter();
   private readonly offUpdate: () => void;
 
   constructor(private readonly options: ReplicaKeeperOptions) {
@@ -207,8 +209,7 @@ export class ReplicaKeeper {
 
   /** Called whenever `persistError` or `savedLocally` changes. */
   onChange(listener: () => void): () => void {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+    return this.listeners.subscribe(listener);
   }
 
   /** Writes the replica to IndexedDB now. Rejects if that write fails (it is retried with backoff). */
@@ -237,7 +238,7 @@ export class ReplicaKeeper {
           throw error;
         },
       );
-    this.persistChain = write.catch(() => undefined);
+    this.persistChain = bestEffort(write);
     this.lastWrite = write;
     return write;
   }
@@ -273,7 +274,7 @@ export class ReplicaKeeper {
       },
     );
     const before = this.persistChain;
-    this.persistChain = Promise.all([before, write.catch(() => undefined)]).then(() => undefined);
+    this.persistChain = Promise.all([before, bestEffort(write)]).then(() => undefined);
     this.lastWrite = write;
     this.savingNow = { seq, write };
     return write;
@@ -304,7 +305,7 @@ export class ReplicaKeeper {
         updatedAt: this.contentAt ?? Date.now(),
       }) ?? false;
     if (kept) this.unloadSeq = this.changeSeq;
-    else void this.saveNow().catch(() => undefined);
+    else void bestEffort(this.saveNow());
   }
 
   /**
@@ -337,7 +338,7 @@ export class ReplicaKeeper {
     this.describeStale = false;
     while (this.savedSeq < this.changeSeq) {
       const target = this.changeSeq;
-      this.flush().catch(() => undefined); // Retried with backoff by persistFailed.
+      void bestEffort(this.flush()); // Retried with backoff by persistFailed.
       await new Promise<void>((resolve) => {
         if (this.savedSeq >= target) resolve();
         else this.savedWaiters.push(resolve);
@@ -507,7 +508,7 @@ export class ReplicaKeeper {
     this.persistTimer = setTimeout(() => {
       this.persistTimer = null;
       this.persistRetry = false;
-      this.flush().catch(() => undefined); // Reported through persistError.
+      void bestEffort(this.flush()); // Reported through persistError.
     }, delay);
   }
 
@@ -544,6 +545,6 @@ export class ReplicaKeeper {
   }
 
   private notify(): void {
-    for (const listener of this.listeners) listener();
+    this.listeners.emit();
   }
 }

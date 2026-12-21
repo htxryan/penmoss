@@ -8,6 +8,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.NotebookGraph
 import app.penmoss.editor.NoteComments
+import app.penmoss.engine.attempt
 import app.penmoss.engine.bridge.BridgeProtocol
 import app.penmoss.engine.bridge.CommentFromEditor
 import app.penmoss.engine.bridge.CommentToEditor
@@ -19,6 +20,7 @@ import app.penmoss.ui.note.InfoSheet
 import app.penmoss.ui.note.NoteCommentsSheet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -52,13 +54,13 @@ private fun baseComments(graph: NotebookGraph, baseId: String, scope: CoroutineS
             put("noteId", baseId)
             put("open", reply["open"] ?: JsonPrimitive(0))
             put("active", active?.let(::JsonPrimitive) ?: JsonNull)
-            put("threads", reply["threads"] ?: kotlinx.serialization.json.JsonArray(emptyList()))
+            put("threads", reply["threads"] ?: JsonArray(emptyList()))
         }
         (BridgeProtocol.decodeFromEditor(message.toString()) as? CommentFromEditor)?.let(sheet::onMessage)
         Unit
     }
     val change = { body: JsonObject ->
-        scope.launch { runCatching { graph.api.changeBaseComments(baseId, body) }.onSuccess(show) }
+        scope.launch { attempt { graph.api.changeBaseComments(baseId, body) }.onSuccess(show) }
     }
     sheet = NoteComments(
         noteId = baseId,
@@ -106,7 +108,7 @@ private fun baseComments(graph: NotebookGraph, baseId: String, scope: CoroutineS
                 )
                 is CommentToEditor.Active -> {
                     active = message.threadId
-                    scope.launch { runCatching { graph.api.baseThreads(baseId) }.onSuccess(show) }
+                    scope.launch { attempt { graph.api.baseThreads(baseId) }.onSuccess(show) }
                 }
                 // Sessions gone a week fail their deliveries in the editor page, which a base has not.
                 is CommentToEditor.Sessions, null -> Unit
@@ -115,7 +117,7 @@ private fun baseComments(graph: NotebookGraph, baseId: String, scope: CoroutineS
         showing = { true },
         notify = {},
     )
-    return BaseComments(sheet) { runCatching { graph.api.baseThreads(baseId) }.onSuccess(show) }
+    return BaseComments(sheet) { attempt { graph.api.baseThreads(baseId) }.onSuccess(show) }
 }
 
 /** A base's Metadata (PEN-311 item 11): its folder, when it was edited, and its id. */

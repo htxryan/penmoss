@@ -11,10 +11,12 @@ import type { Manifest } from '@penmoss/plugins/manifest';
 import { parseRepo, type PluginOrigin } from '@penmoss/plugins/origin';
 
 export type { PluginOrigin };
-import { fromBase64 } from './github';
+import { fromBase64, toBase64 } from '@penmoss/core/base64';
 import { gitHubAccount, type GitHubAccount } from './identity';
+import { encodeNotebookInfo, Layout, RENDER_VERSION } from './layout';
 import { unpackPlugin, type PluginArchiveKind, type UnpackedPlugin } from './plugin-archive';
 import { MAX_PLUGIN_BYTES } from './plugins';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** A fetch as this module needs it: `globalThis.fetch` and Electron's `net.fetch` both fit. */
 export type BrowseFetch = (
@@ -111,16 +113,11 @@ export interface WirePlugin extends Omit<FetchedPlugin, 'files'> {
   readonly files: readonly (readonly [string, string])[];
 }
 
-function base64(bytes: Uint8Array): string {
-  let text = '';
-  for (let at = 0; at < bytes.length; at += 0x8000) {
-    text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
-  }
-  return btoa(text);
-}
-
 export function pluginToWire(plugin: FetchedPlugin): WirePlugin {
-  return { ...plugin, files: plugin.files.map(([path, bytes]) => [path, base64(bytes)] as const) };
+  return {
+    ...plugin,
+    files: plugin.files.map(([path, bytes]) => [path, toBase64(bytes)] as const),
+  };
 }
 
 export function pluginFromWire(plugin: WirePlugin): FetchedPlugin {
@@ -289,7 +286,7 @@ async function readCapped(
         if (next.done) break;
         total += next.value.byteLength;
         if (total > limit) {
-          await reader.cancel().catch(() => {});
+          await bestEffort(reader.cancel());
           return 'too_big';
         }
         chunks.push(next.value);
@@ -562,7 +559,7 @@ export class GitHubBrowse {
     for (const [folder, sha] of [...notebookBlobs].slice(0, MAX_NOTEBOOKS)) {
       const blob = await this.call(`${base}/git/blobs/${encodeURIComponent(sha)}`, token);
       if (!blob.ok) continue;
-      try {
+      await bestEffort(async () => {
         const content = (await blob.response.json()) as { content?: unknown };
         const parsed = JSON.parse(
           new TextDecoder().decode(fromBase64(text(content.content) ?? '')),
@@ -572,9 +569,7 @@ export class GitHubBrowse {
         };
         const id = text(parsed.id);
         if (id) notebooks.set(folder, { id, name: text(parsed.name) || 'Notebook' });
-      } catch {
-        // A notebook.json Penmoss cannot read is listed as a plain folder.
-      }
+      });
     }
     const hidden = (path: string) =>
       path.split('/').some((part) => part.startsWith('.')) ||
@@ -788,5 +783,108 @@ export class GitHubBrowse {
     }
     const bytes = read;
     return unpackPlugin({ kind: offer.archive.kind, bytes }, offer.origin);
+  }
+
+  /**
+   * Reads `.penmoss/notebook.json` at `fullName` / `branch` / `root`. Returns `null` when the
+   * file is absent (404), `{ id, name }` when present, or a `BrowseError`.
+   */
+  async notebookFile(
+    token: string,
+    fullName: string,
+    branch: string,
+    root = '',
+  ): Promise<BrowseResult<{ readonly id: string; readonly name: string } | null>> {
+    const [owner, name, ...rest] = fullName.split('/');
+    if (!owner || !name || rest.length > 0 || !ownerOk(owner) || !repoNameOk(name)) {
+      return {
+        ok: false,
+        error: { reason: 'invalid', message: 'That is not a GitHub repository name.' },
+      };
+    }
+    if (!branchNameOk(branch)) {
+      return {
+        ok: false,
+        error: { reason: 'invalid', message: `“${branch}” is not a branch name git takes.` },
+      };
+    }
+    const normalizedRoot = root && !root.endsWith('/') ? `${root}/` : root;
+    const filePath = new Layout(normalizedRoot).notebook
+      .split('/')
+      .map(encodeURIComponent)
+      .join('/');
+    const answer = await this.call(
+      `${this.api}/repos/${owner}/${name}/contents/${filePath}?ref=${encodeURIComponent(branch)}`,
+      token,
+    );
+    if (!answer.ok) {
+      if (answer.status === 404) return { ok: true, value: null };
+      return answer;
+    }
+    const where = `${fullName} on ${branch}${root ? `, in ${root}` : ''}`;
+    const body = (await answer.response.json().catch(() => null)) as { content?: unknown } | null;
+    try {
+      const content = typeof body?.content === 'string' ? body.content : '';
+      const info = JSON.parse(new TextDecoder().decode(fromBase64(content))) as {
+        name?: unknown;
+        id?: unknown;
+      };
+      if (typeof info.name !== 'string' || typeof info.id !== 'string') throw new Error('fields');
+      return { ok: true, value: { id: info.id, name: info.name } };
+    } catch {
+      return {
+        ok: false,
+        error: {
+          reason: 'invalid',
+          message: `The .penmoss/notebook.json in ${where} can’t be read as a Penmoss notebook.`,
+        },
+      };
+    }
+  }
+
+  /**
+   * Commits `.penmoss/notebook.json` at `fullName` / `branch` / `root` through the contents API,
+   * which works on an empty repository too.
+   */
+  async createNotebookFile(
+    token: string,
+    fullName: string,
+    branch: string,
+    root: string,
+    notebook: { readonly id: string; readonly name: string },
+  ): Promise<BrowseResult<null>> {
+    const [owner, name, ...rest] = fullName.split('/');
+    if (!owner || !name || rest.length > 0 || !ownerOk(owner) || !repoNameOk(name)) {
+      return {
+        ok: false,
+        error: { reason: 'invalid', message: 'That is not a GitHub repository name.' },
+      };
+    }
+    if (!branchNameOk(branch)) {
+      return {
+        ok: false,
+        error: { reason: 'invalid', message: `“${branch}” is not a branch name git takes.` },
+      };
+    }
+    const normalizedRoot = root && !root.endsWith('/') ? `${root}/` : root;
+    const filePath = new Layout(normalizedRoot).notebook
+      .split('/')
+      .map(encodeURIComponent)
+      .join('/');
+    const bytes = encodeNotebookInfo({ ...notebook, format: 1, renderVersion: RENDER_VERSION });
+    const answer = await this.call(
+      `${this.api}/repos/${owner}/${name}/contents/${filePath}`,
+      token,
+      {
+        method: 'PUT',
+        body: {
+          message: `Make the notebook “${notebook.name}”`,
+          content: toBase64(bytes),
+          branch,
+        },
+      },
+    );
+    if (!answer.ok) return answer;
+    return { ok: true, value: null };
   }
 }

@@ -2,7 +2,19 @@ package app.penmoss.ui.bases
 
 import app.penmoss.NotebookGraph
 import app.penmoss.data.FolderEntity
+import app.penmoss.data.folderPath
 import app.penmoss.engine.api.NewBaseChoice
+import app.penmoss.engine.api.NewBaseGuide
+import app.penmoss.engine.api.NewBaseSource
+import app.penmoss.engine.attempt
+
+/**
+ * State holder for Guided New Base's notebook engine queries (PEN-274, PEN-412).
+ */
+internal class NewBaseModel(private val graph: NotebookGraph) {
+    suspend fun guide(source: NewBaseSource, choice: NewBaseChoice? = null): NewBaseGuide? =
+        attempt { graph.api.guideNewBase(source, choice) }.getOrNull()
+}
 
 /**
  * New Base (PEN-27, B2): made by the notebook's engine page in [folderId] (null: the top level),
@@ -21,4 +33,4 @@ internal fun newBaseFailed(error: Throwable): String =
 
 /** A folder's path as the engine page names it (its folders' names from the top, by `/`); null at the top level. */
 internal fun folderPathOf(folders: List<FolderEntity>, folderId: String?): String? =
-    app.penmoss.data.folderPath(folders.associateBy { it.id }, folderId)
+    folderPath(folders.associateBy { it.id }, folderId)

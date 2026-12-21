@@ -2,7 +2,8 @@
 import { TAG_DESCRIPTION_MAX } from '@penmoss/core/tags';
 import { Icon } from '@penmoss/ui/icons';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { Workspace } from '../workspace/service';
+import type { Workspace } from '../workspace';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'failed';
 
@@ -60,7 +61,7 @@ export function DescriptionField({
       // Leaving the page: whatever is typed is stored now.
       if (timer.current) {
         clearTimeout(timer.current);
-        void workspace.flush().catch(() => undefined);
+        void bestEffort(workspace.flush());
       }
       if (fade.current) clearTimeout(fade.current);
     },

@@ -1,5 +1,6 @@
 package app.penmoss.search
 
+import app.penmoss.engine.Contracts
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -10,7 +11,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * Search's actions are the commands contract's (T40 P6, FD6, A466): `commands-v1.json` lists
@@ -20,8 +20,7 @@ import java.io.File
  */
 class SearchActionsTest {
     private val contract: JsonObject = run {
-        val file = System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("commands-v1.json") }
-            ?: File("../contract/commands-v1.json")
+        val file = Contracts.file("commands-v1.json")
         Json.parseToJsonElement(file.readText()).jsonObject
     }
 

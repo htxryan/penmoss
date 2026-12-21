@@ -4,13 +4,14 @@
  * Penmoss note or page on a verified/configured relay or whose ID lives in one of the open
  * notebooks, open it inside the app instead of launching the external browser.
  */
+import type { MouseEvent } from 'react';
 import { isShortNoteRef } from '@penmoss/core/note-ref';
 import { noteRoutePath, parseAnyRelayNoteUrl, parseDeepLinkUrl } from '@penmoss/core/penmoss-links';
 import { relayUrlOf } from '@penmoss/core/settings';
-import type { Source } from '../sources/registry';
-import { noteOfShortRef } from '../sources/short-ref';
+import { openIntent, openPath } from '../router';
+import { noteOfShortRef, type GitSource } from '../sources';
 
-export function resolveInAppLink(href: string, sources: readonly Source[]): string | null {
+export function resolveInAppLink(href: string, sources: readonly GitSource[]): string | null {
   const extraOrigins = sources
     .map((source) => relayUrlOf(source.workspace.settings()))
     .filter((origin): origin is string => origin !== null);
@@ -29,4 +30,25 @@ export function resolveInAppLink(href: string, sources: readonly Source[]): stri
     return noteRoutePath(relay.id, relay.fragment);
   }
   return null;
+}
+
+/** Handles clicks on in-app note links and ⌘-clicked inline `#tag` chips inside a note body. */
+export function handleNoteBodyClick(
+  event: MouseEvent<HTMLDivElement>,
+  sources: readonly GitSource[],
+  showTag: (tag: string) => void,
+): void {
+  const href = (event.target as Element | null)?.closest?.('a[href]')?.getAttribute('href');
+  if (href) {
+    const target = resolveInAppLink(href, sources);
+    if (target) {
+      event.preventDefault();
+      event.stopPropagation();
+      openPath(target, openIntent(event) ?? 'current');
+      return;
+    }
+  }
+  if (!(event.metaKey || event.ctrlKey)) return;
+  const tag = (event.target as HTMLElement).closest<HTMLElement>('.pm-tag')?.dataset['tag'];
+  if (tag) showTag(tag);
 }

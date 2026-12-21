@@ -1,6 +1,7 @@
 package app.penmoss.engine.git
 
 import app.penmoss.engine.api.ApiException
+import app.penmoss.engine.attempt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,7 +14,6 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -363,8 +363,8 @@ class GitEngine(
     }
 
     /**
-     * One of the app's calls to the notebook (A1753): [op] is the `PenmossApi` method, [args] its
-     * arguments. A refusal is an [ApiException] with the notebook's status and code.
+     * One of the app's calls to the notebook (A1753, A1984): [op] is a [NotebookOps] constant, [args] its
+     * arguments. A refusal is an [ApiException] with the notebook's code and message.
      */
     suspend fun notebook(op: String, args: JsonObject, bytes: ByteArray? = null, timeoutMs: Long? = NOTEBOOK_MS): NotebookReply {
         val answer = channel.call("notebook", timeoutMs) { frame ->
@@ -381,8 +381,7 @@ class GitEngine(
             return NotebookReply(value["value"] ?: JsonNull, answer.bytes(value["bytes"]))
         }
         throw ApiException(
-            status = (value["status"] as? JsonPrimitive)?.intOrNull ?: 500,
-            code = value["code"].text(),
+            code = value["code"].text() ?: "error",
             message = value["message"].text() ?: "The notebook refused",
             keys = (value["keys"] as? JsonArray)?.mapNotNull { it.text() }.orEmpty(),
             settings = value["settings"] as? JsonObject,
@@ -399,7 +398,7 @@ class GitEngine(
                 },
             )
         }
-        return runCatching { json.decodeFromJsonElement(GitEngineStatus.serializer(), answer.value) }.getOrNull()?.also { state.value = it } ?: state.value
+        return attempt { json.decodeFromJsonElement(GitEngineStatus.serializer(), answer.value) }.getOrNull()?.also { state.value = it } ?: state.value
     }
 
     suspend fun setFront(front: Boolean) {
@@ -434,7 +433,7 @@ class GitEngine(
 
     /** Stops its timers: the page is about to go. */
     suspend fun stop() {
-        runCatching { channel.call("stop", CALL_MS) }
+        attempt { channel.call("stop", CALL_MS) }
     }
 
     /** Deletes the notebook's store in the page (Remove). */

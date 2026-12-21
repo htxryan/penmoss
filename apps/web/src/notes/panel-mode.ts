@@ -7,9 +7,10 @@
  * panel (60rem), the open panel lies over the note's text instead of pushing it.
  */
 import { useCallback, useLayoutEffect, useState, type RefObject } from 'react';
-import { devicePref, deviceStorage, useDevicePref } from '../shell/device-pref';
-import type { KeyValueStore } from '../shell/key-value';
-import { useNarrowWindow } from '../shell/media';
+import { useNarrowWindow } from '../shell';
+import { devicePref, deviceStorage, useDevicePref } from '../device-pref';
+import type { KeyValueStore } from '../key-value';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export type NotePanelMode = 'closed' | 'open';
 
@@ -117,12 +118,10 @@ function writeNotePanelMode(
   mode: NotePanelMode,
   store: KeyValueStore | null = deviceStorage(),
 ): void {
-  try {
+  bestEffort(() => {
     const list = parsePanelModes(store?.getItem(PANEL_NOTES_KEY) ?? null);
     store?.setItem(PANEL_NOTES_KEY, JSON.stringify(rememberPanelMode(list, noteId, mode)));
-  } catch {
-    // Private mode: the choice lasts while the note is open.
-  }
+  });
 }
 
 /** This device's default, as chosen in Settings (null: none chosen). */

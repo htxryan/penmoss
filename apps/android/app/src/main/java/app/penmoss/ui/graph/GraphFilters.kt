@@ -1,6 +1,7 @@
 package app.penmoss.ui.graph
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.Color
 import app.penmoss.engine.api.GraphExtrasReply
 import app.penmoss.engine.bridge.GraphAttachment
 import app.penmoss.engine.bridge.GraphColour
@@ -8,6 +9,7 @@ import app.penmoss.engine.bridge.GraphProtocol
 import app.penmoss.engine.bridge.GraphViewFilters
 import app.penmoss.engine.bridge.ToGraph
 import app.penmoss.engine.search.SearchNavCore
+import kotlin.math.roundToLong
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -23,7 +25,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
-import kotlin.math.roundToLong
 
 /** A colour group as kept (PEN-379): a search, and one of the eight colours (0–7). */
 @Immutable
@@ -197,18 +198,18 @@ data class GraphFilters(
  * The eight colour group colours of the theme on screen (`graph1` to `graph8`), for the sheet's
  * swatches and the legend; a theme without them falls back to Penmoss's own (`builtins.ts`).
  */
-internal fun graphSwatches(tokens: Map<String, String>, dark: Boolean): List<androidx.compose.ui.graphics.Color> {
+internal fun graphSwatches(tokens: Map<String, String>, dark: Boolean): List<Color> {
     val fallback = if (dark) DARK_SWATCHES else LIGHT_SWATCHES
     return (1..GraphProtocol.COLOURS).map { n ->
         val hex = tokens["graph$n"]?.takeIf { HEX.matches(it) } ?: fallback[n - 1]
-        androidx.compose.ui.graphics.Color(0xFF000000 or hex.removePrefix("#").toLong(16))
+        Color(0xFF000000 or hex.removePrefix("#").toLong(16))
     }
 }
 
 /** The colour of notes no colour group finds (`graphUngrouped`), as the web's legend shows it. */
-internal fun graphUngrouped(tokens: Map<String, String>, dark: Boolean): androidx.compose.ui.graphics.Color {
+internal fun graphUngrouped(tokens: Map<String, String>, dark: Boolean): Color {
     val hex = tokens["graphUngrouped"]?.takeIf { HEX.matches(it) } ?: if (dark) "#9aa69e" else "#7d857f"
-    return androidx.compose.ui.graphics.Color(0xFF000000 or hex.removePrefix("#").toLong(16))
+    return Color(0xFF000000 or hex.removePrefix("#").toLong(16))
 }
 
 private val HEX = Regex("^#[0-9a-fA-F]{6}$")

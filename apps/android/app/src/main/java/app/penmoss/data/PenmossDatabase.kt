@@ -4,15 +4,19 @@ import android.content.Context
 import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.DeleteColumn
+import androidx.room.DeleteTable
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.AutoMigrationSpec
 import androidx.sqlite.db.SupportSQLiteDatabase
+import app.penmoss.feedback.FeedbackContextDao
+import app.penmoss.feedback.FeedbackOutboxDao
+import app.penmoss.feedback.FeedbackOutboxEntity
 
 /** The device's cache (T32): note metadata, the folder tree, and each note's opaque updates. */
 @Database(
-    entities = [NoteEntity::class, FolderEntity::class, FolderOpEntity::class, UpdateEntity::class, SettingEntity::class, AttachmentEntity::class, CaptureEntity::class, PendingSettingEntity::class, HistoryCacheEntity::class, FoldsEntity::class, NoteLinkEntity::class, BacklinksCacheEntity::class, NoteTextEntity::class, NoteTextFts::class, NoteTagEntity::class, NotePropertyEntity::class, NoteWordFts::class, app.penmoss.feedback.FeedbackOutboxEntity::class],
-    version = 23,
+    entities = [NoteEntity::class, FolderEntity::class, FolderOpEntity::class, UpdateEntity::class, SettingEntity::class, AttachmentEntity::class, CaptureEntity::class, PendingSettingEntity::class, HistoryCacheEntity::class, FoldsEntity::class, NoteLinkEntity::class, BacklinksCacheEntity::class, NoteTagEntity::class, NotePropertyEntity::class, FeedbackOutboxEntity::class],
+    version = 24,
     exportSchema = true,
     // 2: each pending edit's epoch (A291). 3: pictures (A304) and notes made on the phone to file (A303).
     // 4: quick captures waiting to be sent (A337). 5: where a note moved here was moved from (A359).
@@ -35,7 +39,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     // (T43, A766). 20: those notebook columns and the settings queue's change time go, unread
     // and unwritten since A1470 (A1536). 21: a capture's web clip, its link and boxes, then
     // the note's title and source once the page is saved (PEN-213). 22: each note's property
-    // values, for bases (B5); `/sync/changes` is read again for them.
+    // 22: each note's property values, for bases (B5); `/sync/changes` is read again for them.
+    // 23: each note's sequential key and each folder's key counter.
+    // 24: drop the Kotlin Room FTS4 offline search tables (`note_texts`, `note_text_fts`,
+    // `note_word_fts`, and the auxiliary `note_word_terms`); Android search now queries the
+    // notebook's in-process engine page directly (A1997).
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -59,6 +67,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AutoMigration(from = 20, to = 21),
         AutoMigration(from = 21, to = 22, spec = PenmossDatabase.ReadChangesAgain::class),
         AutoMigration(from = 22, to = 23, spec = PenmossDatabase.ReadTreeAndChangesAgain::class),
+        AutoMigration(from = 23, to = 24, spec = PenmossDatabase.DropOfflineSearch::class),
     ],
 )
 abstract class PenmossDatabase : RoomDatabase() {
@@ -113,48 +122,26 @@ abstract class PenmossDatabase : RoomDatabase() {
     }
 
     /**
-     * Schema 16 lists each held note's words as written (#120, A680): the text already here is
-     * read once more and its words written beside it, and their index built, so a partly typed
-     * word finds it without waiting for the note to change (A683). The update triggers on
-     * `note_texts` are set aside meanwhile: `fwords` is the only change, so `note_text_fts` needs
-     * nothing, and `note_word_fts` is rebuilt once at the end. Each body is read in slices, so a
-     * row larger than a CursorWindow (2 MB) never fails the migration (review S3).
+     * Schema 16 historically backfilled `note_texts.fwords` and rebuilt `note_word_fts` (#120,
+     * A680). Schema 24 drops `note_texts`, `note_text_fts` and `note_word_fts` (A1997), so on
+     * upgrades passing through 15 → 16 → … → 24 this step is a no-op.
      */
-    class ListWords : AutoMigrationSpec {
+    class ListWords : AutoMigrationSpec
+
+    /**
+     * Schema 24 drops the Kotlin Room FTS4 offline search tables (`note_texts`, `note_text_fts`,
+     * `note_word_fts`, and the `fts4aux` table `note_word_terms`) now that Android search queries
+     * the notebook's in-process engine page directly (A1997). `note_tags` and `note_properties`
+     * remain for the tag browser, tag filters, bases and `[[` alias completion.
+     */
+    @DeleteTable.Entries(
+        DeleteTable(tableName = "note_texts"),
+        DeleteTable(tableName = "note_text_fts"),
+        DeleteTable(tableName = "note_word_fts"),
+    )
+    class DropOfflineSearch : AutoMigrationSpec {
         override fun onPostMigrate(db: SupportSQLiteDatabase) {
-            val triggers = ArrayList<Pair<String, String>>()
-            db.query("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'note_texts' AND name LIKE '%UPDATE'").use { cursor ->
-                while (cursor.moveToNext()) triggers += cursor.getString(0) to cursor.getString(1)
-            }
-            for ((name, _) in triggers) db.execSQL("DROP TRIGGER IF EXISTS `$name`")
-            val rowids = ArrayList<Long>()
-            db.query("SELECT rowid FROM note_texts").use { cursor -> while (cursor.moveToNext()) rowids += cursor.getLong(0) }
-            for (rowid in rowids) {
-                val columns = listOf("title", "body", "tags", "headings").map { column -> NoteTextEntity.searchText(read(db, column, rowid)) }
-                db.execSQL("UPDATE note_texts SET fwords = ? WHERE rowid = ?", arrayOf<Any>(SearchCompletions.words(columns), rowid))
-            }
-            for ((_, sql) in triggers) db.execSQL(sql)
-            // The words' index from the rows as they now are.
-            db.execSQL("INSERT INTO note_word_fts(note_word_fts) VALUES ('rebuild')")
-        }
-
-        /** One column of one row, [SLICE] characters at a time. */
-        private fun read(db: SupportSQLiteDatabase, column: String, rowid: Long): String {
-            val out = StringBuilder()
-            var from = 1L
-            while (true) {
-                val part = db.query("SELECT substr($column, ?, $SLICE) FROM note_texts WHERE rowid = ?", arrayOf<Any>(from, rowid)).use { cursor ->
-                    if (cursor.moveToNext()) cursor.getString(0).orEmpty() else ""
-                }
-                out.append(part)
-                if (part.length < SLICE) return out.toString()
-                from += SLICE
-            }
-        }
-
-        private companion object {
-            /** Characters per read: at most 1 MB of UTF-8 (a CursorWindow holds 2 MB). */
-            const val SLICE = 262_144
+            db.execSQL("DROP TABLE IF EXISTS `note_word_terms`")
         }
     }
 
@@ -198,15 +185,20 @@ abstract class PenmossDatabase : RoomDatabase() {
 
     abstract fun backlinksCache(): BacklinksCacheDao
 
-    /** Feedback's outbox (T49, A796) and the counts its captured context reads. */
-    abstract fun feedback(): app.penmoss.feedback.FeedbackDao
+    /** Feedback's outbox (T49, A796) for a notebook graph. */
+    abstract fun feedbackOutbox(): FeedbackOutboxDao
+
+    /** Captured feedback context counts from this notebook's tables (T49, A791). */
+    abstract fun feedbackContext(): FeedbackContextDao
 
     companion object {
+        const val NAME = "penmoss.db"
+
         /**
-         * The app's own database (device settings since T59, A1041), or ([name]) a git notebook's own (T50 G7, A880): the same
-         * schema in a file of its own, so nothing crosses sources (A826) and no key needs a source.
+         * A git notebook's own database (T50 G7, A880), or the legacy `penmoss.db` schema: the
+         * same schema in a file of its own, so nothing crosses sources (A826) and no key needs a source.
          */
-        fun open(context: Context, name: String = "penmoss.db"): PenmossDatabase =
+        fun open(context: Context, name: String = NAME): PenmossDatabase =
             Room.databaseBuilder(context, PenmossDatabase::class.java, name)
                 .addCallback(KEEP_STATEMENTS)
                 .build()

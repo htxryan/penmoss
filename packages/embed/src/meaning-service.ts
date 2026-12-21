@@ -10,8 +10,14 @@
  */
 import { MeaningIndex, type MeaningHit, type MeaningNote } from '@penmoss/core/search';
 import type { NoteSection } from '@penmoss/core/search';
-import { LeaseKeeper } from './lease-keeper';
+import {
+  INDEX_BATCH,
+  INDEX_SLICE_MS,
+  MeaningIndexer,
+  type MeaningIndexerSliceContext,
+} from './meaning-indexer';
 import type { NodeMeaning, OpenedMeaning } from './node-meaning';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** What the service needs of `NodeMeaning` (tests give it a fake embedder). */
 export type MeaningSource = Pick<
@@ -82,16 +88,10 @@ export class MeaningService {
   private received: number | undefined;
   private error: string | undefined;
   private opened: OpenedMeaning | null = null;
-  /** Tries for the indexing lease while the model is open (A1157, A1350). */
-  private keeper: LeaseKeeper | null = null;
+  /** Lease-guarded slice scheduler while the model is open (A1157, A1350, A1995). */
+  private indexer: MeaningIndexer | null = null;
   private readonly notebooks = new Map<string, Notebook>();
   private starting: Promise<void> | null = null;
-  private indexing = false;
-  /** Notes changed while a run was under way, which may have read them before: one more run. */
-  private indexAgain = false;
-  private indexTimer: ReturnType<typeof setTimeout> | null = null;
-  /** The indexing run under way, which Off waits for. */
-  private slice: Promise<void> | null = null;
   /** The first compaction waits a while too, so every open notebook has been sent. */
   private lastCompaction = Date.now();
   private download: AbortController | null = null;
@@ -127,7 +127,7 @@ export class MeaningService {
       ...(this.received !== undefined ? { received: this.received } : {}),
       indexed,
       total,
-      ...(this.opened && !this.keeper?.held ? { leaseElsewhere: true } : {}),
+      ...(this.opened && !this.indexer?.held ? { leaseElsewhere: true } : {}),
       ...(this.error ? { error: this.error } : {}),
     };
     const disk = await this.node.status();
@@ -167,7 +167,7 @@ export class MeaningService {
     }
     notebook.notes = next;
     notebook.total = notes.length;
-    this.indexSoon(0);
+    this.indexer?.schedule(0);
     await this.emitStatus();
     return need;
   }
@@ -197,8 +197,8 @@ export class MeaningService {
     // Take what other processes indexed meanwhile, embedding nothing (A1157).
     await index.update(notebook.notes.values(), { embed: false });
     // Notes without vectors and nobody here indexing them: try for the lease now, not in 30 s.
-    if (!this.keeper?.held && index.coverage().indexed < notebook.total) {
-      void this.keeper?.check();
+    if (!this.indexer?.held && index.coverage().indexed < notebook.total) {
+      void this.indexer?.checkLease();
     }
     return index.search(query, {
       ...(options.limit !== undefined ? { limit: options.limit } : {}),
@@ -249,20 +249,16 @@ export class MeaningService {
   async removeIndex(): Promise<ServiceStatus> {
     this.removing = true;
     try {
-      if (this.indexTimer) clearTimeout(this.indexTimer);
-      this.indexTimer = null;
-      await this.slice?.catch(() => undefined);
-      this.slice = null;
+      await this.indexer?.pause();
       await this.node.removeIndex();
       this.opened?.cache.forget();
       for (const notebook of this.notebooks.values()) notebook.index = null;
     } finally {
       this.removing = false;
     }
-    if (this.enabled && this.opened) {
-      this.state = 'indexing';
-      this.indexSoon(0);
-    }
+    const restart = this.enabled && this.opened !== null;
+    if (restart) this.state = 'indexing';
+    this.indexer?.resume(restart);
     return this.emitStatus();
   }
 
@@ -270,7 +266,7 @@ export class MeaningService {
   private async switchOff(): Promise<void> {
     this.enabled = false;
     this.download?.abort();
-    await this.starting?.catch(() => undefined);
+    await bestEffort(this.starting);
     await this.shut();
     this.notebooks.clear();
     this.state = 'off';
@@ -282,7 +278,7 @@ export class MeaningService {
   async stop(): Promise<void> {
     this.stopped = true;
     this.download?.abort();
-    await this.starting?.catch(() => undefined);
+    await bestEffort(this.starting);
     await this.shut();
   }
 
@@ -345,11 +341,11 @@ export class MeaningService {
         await this.emitStatus();
         return;
       }
-      await this.takeLease(this.opened);
+      await this.startIndexer(this.opened);
       this.state = 'indexing';
       this.error = undefined;
       await this.emitStatus();
-      this.indexSoon(0);
+      this.indexer?.schedule(0);
     } catch (error) {
       this.download = null;
       if (!this.enabled || this.stopped) return;
@@ -361,88 +357,61 @@ export class MeaningService {
   }
 
   /** Takes the lease now, and keeps trying for it (and checking it) while the model is open. */
-  private async takeLease(opened: OpenedMeaning): Promise<void> {
-    if (this.keeper) return;
-    const keeper = new LeaseKeeper(() => opened.lease(), {
-      retryMs: this.options.leaseRetryMs ?? 30_000,
-      onChange: (held) => {
-        if (this.keeper !== keeper) return;
-        if (held) this.indexSoon(0);
+  private async startIndexer(opened: OpenedMeaning): Promise<void> {
+    if (this.indexer) return;
+    const indexer = new MeaningIndexer({
+      takeLease: () => opened.lease(),
+      leaseRetryMs: this.options.leaseRetryMs ?? 30_000,
+      onLeaseChange: () => {
+        if (this.indexer !== indexer) return;
         void this.emitStatus();
+      },
+      onSlice: (ctx) => this.indexSlice(ctx),
+      onError: (error) => {
+        this.options.log?.(
+          `[meaning] indexing failed: ${error instanceof Error ? error.message : String(error)}`,
+        );
       },
       ...(this.options.log
         ? { log: (text: string) => this.options.log!(`[meaning] ${text}`) }
         : {}),
     });
-    this.keeper = keeper;
-    await keeper.start();
-  }
-
-  private indexSoon(ms: number): void {
-    if (!this.opened || !this.keeper?.held || this.stopped || this.removing) return;
-    if (this.indexTimer) clearTimeout(this.indexTimer);
-    this.indexTimer = setTimeout(() => {
-      // A run under way may have read the notes before this change: it runs again once done,
-      // and Off still waits for the run under way.
-      if (this.indexing) {
-        this.indexAgain = true;
-        return;
-      }
-      this.slice = this.indexSlice();
-    }, ms);
-    this.indexTimer.unref?.();
+    this.indexer = indexer;
+    await indexer.start();
   }
 
   /** One slice: each notebook's missing chunks for a few seconds, then again until caught up. */
-  private async indexSlice(): Promise<void> {
-    if (this.indexing || !this.opened || !this.keeper?.held) return;
-    this.indexing = true;
-    this.indexAgain = false;
-    try {
-      // Lost it (a hang let another take it over): the keeper tries again.
-      if (!(await this.keeper.check())) return;
-      let waiting = 0;
+  private async indexSlice(ctx: MeaningIndexerSliceContext): Promise<number | null> {
+    if (!this.opened || this.removing || ctx.isStopping()) return null;
+    let waiting = 0;
+    for (const notebook of this.notebooks.values()) {
+      // Off, or the index being removed: stop between notebooks, its writes done.
+      if (!this.opened || this.removing || ctx.isStopping()) return null;
+      const index = this.indexOf(notebook);
+      await index.update(notebook.notes.values(), {
+        budgetMs: this.options.sliceMs ?? INDEX_SLICE_MS,
+        batch: this.options.batch ?? INDEX_BATCH,
+      });
+      waiting += index.waiting;
+    }
+    this.state = waiting > 0 ? 'indexing' : 'ready';
+    await this.emitStatus();
+    if (waiting > 0) return 0;
+    if (
+      Date.now() - this.lastCompaction >= (this.options.compactEveryMs ?? 60 * 60_000) &&
+      this.everyNoteSent()
+    ) {
+      const keep = new Set<string>();
       for (const notebook of this.notebooks.values()) {
-        // Off, or the index being removed: stop between notebooks, its writes done.
-        if (!this.opened || this.removing) return;
-        const index = this.indexOf(notebook);
-        await index.update(notebook.notes.values(), {
-          budgetMs: this.options.sliceMs ?? 5_000,
-          batch: this.options.batch ?? 2,
-        });
-        waiting += index.waiting;
+        for (const key of notebook.index?.index.keys() ?? []) keep.add(key);
       }
-      this.state = waiting > 0 ? 'indexing' : 'ready';
-      await this.emitStatus();
-      if (waiting > 0) {
-        this.indexSoon(0);
-      } else if (
-        Date.now() - this.lastCompaction >= (this.options.compactEveryMs ?? 60 * 60_000) &&
-        this.everyNoteSent()
-      ) {
-        const keep = new Set<string>();
-        for (const notebook of this.notebooks.values()) {
-          for (const key of notebook.index?.index.keys() ?? []) keep.add(key);
-        }
-        if (keep.size > 0) {
-          this.lastCompaction = Date.now();
-          const dropped = await this.opened.cache.compact(keep);
-          if (dropped > 0)
-            this.options.log?.(`[meaning] collected ${dropped} vectors no note uses`);
-        }
-      }
-    } catch (error) {
-      this.options.log?.(
-        `[meaning] indexing failed: ${error instanceof Error ? error.message : String(error)}`,
-      );
-      this.indexSoon(30_000);
-    } finally {
-      this.indexing = false;
-      if (this.indexAgain) {
-        this.indexAgain = false;
-        this.indexSoon(0);
+      if (keep.size > 0) {
+        this.lastCompaction = Date.now();
+        const dropped = await this.opened.cache.compact(keep);
+        if (dropped > 0) this.options.log?.(`[meaning] collected ${dropped} vectors no note uses`);
       }
     }
+    return null;
   }
 
   /**
@@ -458,15 +427,11 @@ export class MeaningService {
 
   private async shut(): Promise<void> {
     const opened = this.opened;
-    const keeper = this.keeper;
+    const indexer = this.indexer;
     this.opened = null;
-    this.keeper = null;
-    if (this.indexTimer) clearTimeout(this.indexTimer);
-    this.indexTimer = null;
+    this.indexer = null;
     // An indexing run under way finishes its writes first, so Off's removal is the last word.
-    await this.slice?.catch(() => undefined);
-    this.slice = null;
-    await keeper?.stop();
+    await indexer?.stop();
     for (const notebook of this.notebooks.values()) notebook.index = null;
     await opened?.close();
   }

@@ -2,6 +2,7 @@ package app.penmoss.ui.search
 
 import app.penmoss.engine.bridge.PeriodKind
 import app.penmoss.ui.graph.graphRoute
+import app.penmoss.ui.keys.CommandRoutes
 import app.penmoss.ui.open
 import app.penmoss.ui.settings.SettingsRoutes
 import app.penmoss.ui.trash.TrashRoutes
@@ -50,20 +51,20 @@ internal fun runSearchAction(id: String, to: ActionTargets): Boolean {
     }
     when (id) {
         // Settings → Keyboard shortcuts lists the keys and changes them (T40 P9, ST8, FD8).
-        "app.cheatsheet", "app.shortcuts" -> to.open(app.penmoss.ui.keys.CommandRoutes.SHORTCUTS)
+        "app.cheatsheet", "app.shortcuts" -> to.open(CommandRoutes.SHORTCUTS)
         "app.settings" -> to.open(SettingsRoutes.HOME)
-        "app.gitNotebooks" -> to.open(app.penmoss.ui.keys.CommandRoutes.GIT_NOTEBOOKS)
-        "app.status" -> to.open(app.penmoss.ui.keys.CommandRoutes.ABOUT)
+        "app.gitNotebooks" -> to.open(CommandRoutes.GIT_NOTEBOOKS)
+        "app.status" -> to.open(CommandRoutes.ABOUT)
         "app.privacy" -> to.open(SettingsRoutes.PRIVACY)
         "app.sendFeedback" -> to.feedback()
         "app.home" -> to.home()
         // Every note's graph, as Home's ⋮ → Graph opens it (T40 P7, LK7).
         "app.graph" -> to.open(graphRoute(null))
         // The notebook's tags, as Home's Tags opens them (A1677).
-        "app.tags" -> to.open(app.penmoss.ui.keys.CommandRoutes.TAGS)
+        "app.tags" -> to.open(CommandRoutes.TAGS)
         // Every property, as the Mac's Properties page (PEN-377).
-        "app.properties" -> to.open(app.penmoss.ui.keys.CommandRoutes.PROPERTIES)
-        "app.tasks" -> to.open(app.penmoss.ui.keys.CommandRoutes.TASKS)
+        "app.properties" -> to.open(CommandRoutes.PROPERTIES)
+        "app.tasks" -> to.open(CommandRoutes.TASKS)
         "note.new" -> to.newNote()
         "app.capture" -> to.capture()
         "app.trash" -> to.open(TrashRoutes.TRASH)

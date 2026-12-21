@@ -3,11 +3,11 @@ package app.penmoss.ui.plugins
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
@@ -43,16 +43,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.penmoss.analytics.rememberTrackedDialog
-import app.penmoss.analytics.typedLength
 import app.penmoss.analytics.trackedClick
+import app.penmoss.analytics.typedLength
 import app.penmoss.engine.api.PluginPreview
+import app.penmoss.engine.attempt
 import app.penmoss.git.firstrun.BrowseResult
 import app.penmoss.git.firstrun.GitHubBrowse
 import app.penmoss.git.firstrun.GitHubRepo
+import app.penmoss.search.Fuzzy
 import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.IconButton
 import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.roles
+import app.penmoss.ui.common.timeAgo
 import app.penmoss.ui.settings.Help
 
 /**
@@ -105,7 +108,7 @@ internal fun InstallFromGitHub(
             is GitHubPlugins.Answer.Failed -> Stage.Failed(current.repo, offer.message)
             is GitHubPlugins.Answer.Ok -> when (val got = installer.plugins.download(token, offer.value)) {
                 is GitHubPlugins.Answer.Failed -> Stage.Failed(current.repo, got.message)
-                is GitHubPlugins.Answer.Ok -> runCatching { installer.preview(got.value) }.fold(
+                is GitHubPlugins.Answer.Ok -> attempt { installer.preview(got.value) }.fold(
                     onSuccess = { preview ->
                         // Update… found the repository holds another plugin now: never an update.
                         if (updating != null && preview.id != updating.id) {
@@ -225,7 +228,7 @@ private fun RepoPicker(installer: PluginInstaller, onPick: (String) -> Unit, onD
     var note by remember { mutableStateOf<String?>(null) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
-        runCatching { focus.requestFocus() }
+        attempt { focus.requestFocus() }
         val token = installer.token()
         if (token == null) {
             repos = emptyList()
@@ -244,7 +247,7 @@ private fun RepoPicker(installer: PluginInstaller, onPick: (String) -> Unit, onD
         val typed = GitHubPlugins.parseRepo(q)
         // The web's fuzzy match (core's), best first.
         val found = repos.orEmpty()
-            .mapNotNull { repo -> (if (q.isEmpty()) 0.0 else app.penmoss.search.Fuzzy.score(q, repo.fullName))?.let { repo to it } }
+            .mapNotNull { repo -> (if (q.isEmpty()) 0.0 else Fuzzy.score(q, repo.fullName))?.let { repo to it } }
             .sortedByDescending { it.second }
             .map { RepoChoice.Listed(it.first) }
         val listed = typed != null && found.any { it.name.equals(typed, ignoreCase = true) }
@@ -318,4 +321,4 @@ private fun RepoPicker(installer: PluginInstaller, onPick: (String) -> Unit, onD
 /** When a repository was last pushed, as the web's repository lists say it ("2 min ago"). */
 private fun pushedWords(iso: String?): String =
     if (iso == null) "never pushed"
-    else runCatching { app.penmoss.ui.common.timeAgo(java.time.Instant.parse(iso).toEpochMilli()) }.getOrDefault("")
+    else runCatching { timeAgo(java.time.Instant.parse(iso).toEpochMilli()) }.getOrDefault("")

@@ -6,9 +6,13 @@ import app.penmoss.engine.api.FeedbackAnswer
 import app.penmoss.engine.api.FeedbackImage
 import app.penmoss.engine.api.PenmossFeedbackApi
 import app.penmoss.engine.api.stringOrNull
+import app.penmoss.engine.attempt
+import app.penmoss.github.GitHubRestClient
+import app.penmoss.github.GitHubRestException
+import app.penmoss.github.GitHubRestReply
 import app.penmoss.github.GitHubTokenMessages
+import app.penmoss.github.OkHttpGitHubTransport
 import java.io.IOException
-import java.io.InterruptedIOException
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -27,11 +31,7 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.asRequestBody
-import okhttp3.RequestBody.Companion.toRequestBody
 
 /*
  * Send feedback filed from the phone with the person's own GitHub token (T57, D48), a port of
@@ -150,7 +150,8 @@ class GitHubFeedbackError(
     val retryAfter: Long? = null,
     /** No answer at all and nothing timed out: the phone is offline. */
     val offline: Boolean = false,
-) : Exception(message) {
+    cause: Throwable? = null,
+) : Exception(message, cause) {
     /** A refusal of the token itself: not valid, or it may not do this to the repository. */
     val tokenRefused: Boolean get() = !retryable && status in setOf(401, 403, 404)
 }
@@ -170,53 +171,42 @@ sealed interface TokenCheck {
     }
 }
 
-/** The few GitHub calls feedback makes (core's FeedbackGitHub). */
-class FeedbackGitHub(private val http: OkHttpClient, private val config: GitHubFeedbackConfig, private val token: String) {
+/** The few GitHub calls feedback makes (core's FeedbackGitHub), over shared [GitHubRestClient] (A1738, A1989). */
+class FeedbackGitHub(http: OkHttpClient, private val config: GitHubFeedbackConfig, private val token: String) {
+    private val rest = GitHubRestClient(OkHttpGitHubTransport(http), api = config.api, userAgent = "penmoss-feedback")
+
     data class Issue(val number: Long, val url: String)
 
     data class Listed(val number: Long, val url: String, val body: String)
 
-    private fun request(url: String) = Request.Builder().url(url)
-        .header("Authorization", "Bearer $token")
-        .header("Accept", "application/vnd.github+json")
-        .header("X-GitHub-Api-Version", "2022-11-28")
-        // GitHub refuses requests without one.
-        .header("User-Agent", "penmoss-feedback")
-
-    private suspend fun send(what: String, request: Request): JsonElement = withContext(Dispatchers.IO) {
-        val response = try {
-            http.newCall(request).execute()
-        } catch (error: InterruptedIOException) {
-            throw GitHubFeedbackError("$what: GitHub did not answer (timeout)", 0, true)
-        } catch (error: IOException) {
-            // No connection was made (no network, no address): nothing reached GitHub.
-            val unreached = error is java.net.ConnectException || error is java.net.UnknownHostException || error is java.net.NoRouteToHostException
-            throw GitHubFeedbackError("$what: GitHub did not answer (${error::class.java.simpleName})", 0, true, offline = unreached)
+    private suspend fun send(what: String, call: suspend () -> GitHubRestReply): JsonElement {
+        val reply = try {
+            call()
+        } catch (error: GitHubRestException.Timeout) {
+            throw GitHubFeedbackError("$what: GitHub did not answer (timeout)", 0, true, cause = error)
+        } catch (error: GitHubRestException.Network) {
+            throw GitHubFeedbackError(
+                "$what: GitHub did not answer (${error.cause?.javaClass?.simpleName ?: "IOException"})",
+                0,
+                true,
+                offline = error.offline,
+                cause = error,
+            )
+        } catch (error: GitHubRestException) {
+            throw GitHubFeedbackError("$what: ${error.message.orEmpty()}", 0, false, cause = error)
         }
-        response.use {
-            val text = runCatching { it.body.string() }.getOrDefault("")
-            if (it.code !in 200..299) {
-                val detail = reasonOf(text)
-                val retryAfter = it.header("Retry-After")?.trim()?.toDoubleOrNull()?.takeIf { s -> s > 0 }?.let { s -> kotlin.math.ceil(s).toLong() }
-                // A primary limit (remaining 0), or a secondary one: a 403 or 429 with Retry-After,
-                // or GitHub's "secondary rate limit" message.
-                val limited = it.code == 429 ||
-                    (it.code == 403 && (it.header("x-ratelimit-remaining") == "0" || retryAfter != null || SECONDARY.containsMatchIn(detail)))
-                val retryable = it.code >= 500 || limited
-                val hint = if (!retryable && it.code in setOf(401, 403, 404)) " (the token cannot write to the repository)" else ""
-                throw GitHubFeedbackError(
-                    "$what: GitHub answered ${it.code}${if (detail.isNotEmpty()) " ($detail)" else ""}$hint",
-                    it.code,
-                    retryable,
-                    retryAfter,
-                )
-            }
-            try {
-                Json.parseToJsonElement(text)
-            } catch (error: Exception) {
-                throw GitHubFeedbackError("$what: GitHub's answer was not JSON", it.code, true)
-            }
+        if (!reply.ok) {
+            val detail = reply.detail
+            val retryable = reply.status >= 500 || reply.rateLimited
+            val hint = if (!retryable && reply.status in setOf(401, 403, 404)) " (the token cannot write to the repository)" else ""
+            throw GitHubFeedbackError(
+                "$what: GitHub answered ${reply.status}${if (detail.isNotEmpty()) " ($detail)" else ""}$hint",
+                reply.status,
+                retryable,
+                reply.retryAfterSec,
+            )
         }
+        return reply.json ?: throw GitHubFeedbackError("$what: GitHub's answer was not JSON", reply.status, true)
     }
 
     /** Uploads one image as an issue attachment, streamed from its file; answers its address (A1011). */
@@ -225,9 +215,9 @@ class FeedbackGitHub(private val http: OkHttpClient, private val config: GitHubF
             .addQueryParameter("repository_id", config.repoId)
             .addQueryParameter("name", name)
             .build()
-        // The file's own type and length (OkHttp sends its Content-Length).
-        val body = file.asRequestBody(contentType.toMediaType())
-        val answer = send("Uploading $name", request(url.toString()).post(body).build()) as? JsonObject
+        val answer = send("Uploading $name") {
+            rest.uploadFile(url.toString(), token, file, contentType, allowedBase = config.uploads)
+        } as? JsonObject
         val address = answer?.get("url").stringOrNull.orEmpty()
         if (!ADDRESS.matches(address)) throw GitHubFeedbackError("Uploading $name: GitHub gave no address", 201, true)
         return address
@@ -240,10 +230,9 @@ class FeedbackGitHub(private val http: OkHttpClient, private val config: GitHubF
             put("body", body)
             putJsonArray("labels") { labels.forEach { add(JsonPrimitive(it)) } }
         }.toString()
-        val answer = send(
-            "Opening the issue",
-            request("${config.api}/repos/${config.owner}/${config.repo}/issues").post(json.toRequestBody(JSON)).build(),
-        ) as? JsonObject
+        val answer = send("Opening the issue") {
+            rest.json("POST", "${config.api}/repos/${config.owner}/${config.repo}/issues", token, json)
+        } as? JsonObject
         val number = (answer?.get("number") as? JsonPrimitive)?.longOrNull
         val url = answer?.get("html_url").stringOrNull
         if (number == null || url == null) throw GitHubFeedbackError("Opening the issue: GitHub gave no number", 201, false)
@@ -264,7 +253,9 @@ class FeedbackGitHub(private val http: OkHttpClient, private val config: GitHubF
             .addQueryParameter("per_page", "100")
             .addQueryParameter("page", page.toString())
             .build()
-        val list = send("Looking for an issue already filed", request(url.toString()).get().build()) as? JsonArray
+        val list = send("Looking for an issue already filed") {
+            rest.json("GET", url.toString(), token)
+        } as? JsonArray
             ?: throw GitHubFeedbackError("Looking for an issue already filed: not a list", 200, true)
         return list.mapNotNull { item ->
             val each = item as? JsonObject ?: return@mapNotNull null
@@ -283,7 +274,7 @@ class FeedbackGitHub(private val http: OkHttpClient, private val config: GitHubF
     suspend fun checkToken(): TokenCheck {
         var login: String? = null
         try {
-            val user = send("Checking the token", request("${config.api}/user").get().build()) as? JsonObject
+            val user = send("Checking the token") { rest.json("GET", "${config.api}/user", token) } as? JsonObject
             login = user?.get("login").stringOrNull
         } catch (error: GitHubFeedbackError) {
             if (error.status == 401) return TokenCheck.Problem(null, TokenCheck.INVALID, GitHubTokenMessages.INVALID)
@@ -291,7 +282,9 @@ class FeedbackGitHub(private val http: OkHttpClient, private val config: GitHubF
             // A fine-grained token with no account permissions may not read /user: carry on.
         }
         return try {
-            val found = send("Checking the repository", request("${config.api}/repos/${config.owner}/${config.repo}").get().build()) as? JsonObject
+            val found = send("Checking the repository") {
+                rest.json("GET", "${config.api}/repos/${config.owner}/${config.repo}", token)
+            } as? JsonObject
             val permissions = found?.get("permissions") as? JsonObject
             fun flag(key: String) = (permissions?.get(key) as? JsonPrimitive)?.booleanOrNull
             // The account's permissions: in a private repository, an account that cannot write cannot
@@ -323,23 +316,13 @@ class FeedbackGitHub(private val http: OkHttpClient, private val config: GitHubF
     }
 
     companion object {
-        private val JSON = "application/json".toMediaType()
         private val ADDRESS = Regex("^https?://\\S+$")
-        private val SECONDARY = Regex("secondary rate limit|abuse", RegexOption.IGNORE_CASE)
 
         /** How many pages of the label's newest issues [findIssue] reads. */
         const val FIND_PAGES = 3
 
         /** GitHub's own words for a refusal (`message`, and the first error's), cut short. */
-        internal fun reasonOf(text: String): String = runCatching {
-            val body = Json.parseToJsonElement(text) as JsonObject
-            val first = (body["errors"] as? JsonArray)?.firstOrNull() as? JsonObject
-            listOf(
-                body["message"].stringOrNull.orEmpty(),
-                first?.get("message").stringOrNull
-                    ?: first?.get("code").stringOrNull.orEmpty(),
-            ).filter { it.isNotEmpty() }.joinToString(": ").take(200)
-        }.getOrDefault("")
+        internal fun reasonOf(text: String): String = GitHubRestClient.errorDetail(text)
     }
 }
 
@@ -515,7 +498,7 @@ class GitHubFeedbackApi(
             }
             val createdAt = existing?.createdAt ?: at
             fun record(status: String, issue: FeedbackGitHub.Issue? = null, settleUntil: Long? = null) {
-                runCatching { ledger.set(id, FeedbackLedgerEntry(createdAt, status, issue?.number, issue?.url, settleUntil, now())) }
+                attempt { ledger.set(id, FeedbackLedgerEntry(createdAt, status, issue?.number, issue?.url, settleUntil, now())) }
             }
             record(FeedbackLedgerEntry.PENDING)
             val github = FeedbackGitHub(client20s, config, held)

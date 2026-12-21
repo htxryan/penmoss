@@ -6,6 +6,7 @@
  * text (no markdown syntax). With nothing selected, the explicit commands
  * copy the whole note.
  */
+import { bestEffort } from '@penmoss/core/best-effort';
 import { DOMSerializer, Fragment, Slice, type Node as PMNode, type Schema } from '@tiptap/pm/model';
 import type { EditorState } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
@@ -190,9 +191,9 @@ async function writeClipboard(doc: Document, payload: ClipboardPayload): Promise
   doc.addEventListener('copy', onCopy, true);
   doc.addEventListener('beforecopy', allow, true);
   try {
-    if (typeof doc.execCommand === 'function') doc.execCommand('copy');
-  } catch {
-    // Not supported: the async API below.
+    bestEffort(() => {
+      if (typeof doc.execCommand === 'function') doc.execCommand('copy');
+    });
   } finally {
     doc.removeEventListener('copy', onCopy, true);
     doc.removeEventListener('beforecopy', allow, true);
@@ -226,30 +227,19 @@ export interface NativeClipboardPayload extends ClipboardPayload {
 
 export type NativeClipboardWriter = (payload: NativeClipboardPayload) => Promise<boolean>;
 
-let nativeWriter: NativeClipboardWriter | null = null;
-
-/**
- * Lets an app shell write the explicit copies itself (the Mac app's
- * clipboard bridge, T29): one write with HTML, plain text and markdown, which
- * a page's copy event cannot do. Null restores the browser's clipboard.
- */
-export function setNativeClipboard(writer: NativeClipboardWriter | null): void {
-  nativeWriter = writer;
-}
-
 /**
  * Puts plain text on the clipboard (a code block's Copy button): through the
- * app shell's clipboard when there is one (the Android app's, T40 P8, ED7,
+ * app shell's clipboard when provided (the Android app's, T40 P8, ED7,
  * where the WebView's `navigator.clipboard` is not to be relied on; the Mac
  * app's), otherwise the async Clipboard API. Resolves with whether it was written.
  */
-export async function copyText(doc: Document, text: string): Promise<boolean> {
-  if (nativeWriter) {
-    try {
-      if (await nativeWriter({ text })) return true;
-    } catch {
-      // The shell could not write it: the page's own clipboard below.
-    }
+export async function copyText(
+  doc: Document,
+  text: string,
+  nativeClipboard?: NativeClipboardWriter,
+): Promise<boolean> {
+  if (nativeClipboard) {
+    if (await bestEffort(() => nativeClipboard({ text }))) return true;
   }
   const clipboard = doc.defaultView?.navigator.clipboard;
   if (!clipboard) return false;
@@ -277,10 +267,8 @@ async function copyNative(
       : codec
         ? clipboardPayload(view, slice, 'markdown', codec, note).text
         : undefined;
-  try {
-    if (await writer(markdown === undefined ? payload : { ...payload, markdown })) return true;
-  } catch {
-    // The shell could not write it: the page's own clipboard below.
+  if (await bestEffort(() => writer(markdown === undefined ? payload : { ...payload, markdown }))) {
+    return true;
   }
   return writeClipboard(view.dom.ownerDocument, payload);
 }
@@ -294,9 +282,10 @@ export async function copyAs(
   format: 'markdown' | 'rich',
   note: NoteFields | null = null,
   whole = false,
+  nativeClipboard?: NativeClipboardWriter,
 ): Promise<boolean> {
   const slice = whole || view.state.selection.empty ? null : selectionSlice(view.state);
-  if (nativeWriter) return copyNative(nativeWriter, view, slice, format, note);
+  if (nativeClipboard) return copyNative(nativeClipboard, view, slice, format, note);
   const codec = readyCodec();
   const doc = view.dom.ownerDocument;
   if (codec || format === 'rich') {

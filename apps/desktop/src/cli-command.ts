@@ -4,6 +4,9 @@
  */
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { shellWord } from '@penmoss/core/words';
+
+export { shellWord };
 
 /** The switch that makes this binary the CLI (A992). */
 export const CLI_FLAG = '--penmoss-cli';
@@ -61,11 +64,6 @@ export interface AgentServerLines {
   readonly claudeLaunch: string;
   /** The lines for Codex's `~/.codex/config.toml`. */
   readonly codex: string;
-}
-
-/** A word for a shell: as is when it is plain, in single quotes otherwise. */
-export function shellWord(word: string): string {
-  return /^[A-Za-z0-9_./:=@%+-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`;
 }
 
 /** A TOML basic string. */

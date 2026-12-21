@@ -17,7 +17,7 @@ import {
   type WorkspaceTree,
 } from '@penmoss/core/workspace';
 import type { WorkspaceSnapshot } from '@penmoss/model/workspace';
-import { displayTitle, type NoteListEntry } from '../notes/list';
+import { displayTitle, type NoteListEntry } from '../notes';
 
 /**
  * Order key for notes the registry does not know yet. It is not a valid key
@@ -590,4 +590,9 @@ function placeIn(
     respace.push({ kind: others[i]!.kind, id: others[i]!.id, position: key });
   }
   return { type: 'move', item, parentId, position: keys[index - lower - 1]!, respace };
+}
+
+/** Every note in a folder and its subfolders. */
+export function notesIn(folder: FolderNode): string[] {
+  return [...folder.notes.map((note) => note.id), ...folder.folders.flatMap(notesIn)];
 }

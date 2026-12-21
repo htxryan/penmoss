@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { bestEffort } from '../../packages/core/src/best-effort.ts';
 
 export const root = join(import.meta.dirname, '../..');
 /** @typedef {{ name: string, value: string | Record<string, string | null>, usage: string }} Token */
@@ -17,11 +18,8 @@ export const read = (path) => readFileSync(join(root, path), 'utf8');
 registerHooks({
   resolve(specifier, context, next) {
     if (/^\.\.?\//.test(specifier) && !/\.[cm]?[jt]s$/.test(specifier)) {
-      try {
-        return next(`${specifier}.ts`, context);
-      } catch {
-        /* not a .ts file: resolve as written */
-      }
+      const resolved = bestEffort(() => next(`${specifier}.ts`, context));
+      if (resolved !== undefined) return resolved;
     }
     return next(specifier, context);
   },
@@ -35,13 +33,23 @@ export const { COLOUR_TOKENS, FONT_STACKS, COLOUR_GROUPS } = await import(
 export const { mix } = await import(pathToFileURL(join(themeDir, 'colour.ts')).href);
 export const { themeVariables } = await import(pathToFileURL(join(themeDir, 'css.ts')).href);
 
+export const SITE_BROCHURE_STYLES = [
+  'site/src/styles/site.css',
+  'site/src/styles/site-home.css',
+  'site/src/styles/site-pages.css',
+];
+
 /** The sources, relative to the repository, for meta.paths and the test. */
 export const SOURCES = {
   appBase: 'packages/ui/src/app/shell/base.css',
   appType: 'packages/ui/src/app/shell/type.css',
   appEntry: 'apps/web/src/main.tsx',
   siteTokens: 'site/src/styles/tokens.css',
-  siteStyles: ['site/src/styles/site.css', 'site/src/styles/docs.css'],
+  siteStyles: [
+    ...SITE_BROCHURE_STYLES,
+    'site/src/styles/docs.css',
+    'site/src/styles/docs-content.css',
+  ],
   brand: 'scripts/brand-assets.mjs',
   themes: 'packages/ui/src/theme/builtins.ts',
 };

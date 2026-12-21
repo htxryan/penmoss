@@ -44,7 +44,7 @@ The Penmoss browser extension brings your notes directly into Chrome, Edge, Brav
 - **Firefox Add-ons (AMO) Gecko ID:** `extension@penmoss.app` (`FIREFOX_EXTENSION_ID` in `apps/extension/src/extension-id.ts`)
 - Both IDs are pinned in:
   - Mac native host manifests (`apps/desktop/src/native-host-install.ts`)
-  - Relay `ALLOWED_EXTENSION_IDS` default (`packages/core/src/extension.ts`)
+  - Relay `ALLOWED_EXTENSION_IDS` default (`packages/core/src/extension/index.ts`)
 
 ## CI Release Secrets (Never Committed)
 

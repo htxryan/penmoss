@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.input.ImeAction
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
+import app.penmoss.engine.attempt
 import app.penmoss.ui.common.IconButton
 import app.penmoss.ui.common.BackButton
 
@@ -68,7 +69,7 @@ fun matchingZones(zones: List<String>, query: String): List<String> {
 fun TimeZonePicker(current: String, phoneZone: String, zones: List<String>, onPick: (String) -> Unit, onBack: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) { attempt { focus.requestFocus() } }
     val shown = remember(query, zones, current) { matchingZones(listOf(current) + (zones - current), query) }
     // The web's time-zone picker is a dialog; here it is a screen, counted by the same name.
     val tracked = rememberTrackedDialog("timeZone")

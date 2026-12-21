@@ -1,5 +1,6 @@
 package app.penmoss.ui.plugins
 
+import app.penmoss.engine.Contracts
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -23,11 +24,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.penmoss.DeviceGraph
 import app.penmoss.NotebookGraph
 import app.penmoss.TestGraphs
+import app.penmoss.data.DeviceDatabase
 import app.penmoss.data.PenmossDatabase
 import app.penmoss.engine.api.ChangedNote
 import app.penmoss.engine.api.ChangesPage
-import app.penmoss.engine.api.HttpPenmossApi
-import app.penmoss.engine.api.NotebookApi
+import app.penmoss.engine.api.FakeNotebookApi
 import app.penmoss.engine.api.PluginInstalled
 import app.penmoss.engine.api.PluginOriginSummary
 import app.penmoss.engine.api.PluginPreview
@@ -39,7 +40,6 @@ import app.penmoss.ui.common.NoteRowView
 import app.penmoss.ui.common.PenmossTheme
 import app.penmoss.ui.common.PluginKinds
 import app.penmoss.ui.settings.SettingsHost
-import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -52,7 +52,6 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
-import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -73,7 +72,7 @@ class PluginScreensTest {
     val compose = createComposeRule()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val contractFile = System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("plugins-v1.json") } ?: File("../contract/plugins-v1.json")
+    private val contractFile = Contracts.file("plugins-v1.json")
 
     /** The page's answer, decoded as strictly as can be: a key Kotlin doesn't know fails here. */
     private val contract = Json { ignoreUnknownKeys = false }.decodeFromString(PluginsSummary.serializer(), contractFile.readText())
@@ -104,7 +103,7 @@ class PluginScreensTest {
     }
     private fun installedOrigin() = installs.lastOrNull()?.let { Json.parseToJsonElement(it).jsonObject["release"]?.jsonPrimitive?.content }
 
-    private val api = object : NotebookApi by HttpPenmossApi("http://127.0.0.1:9/", OkHttpClient()) {
+    private val api = object : FakeNotebookApi() {
         /** The contract's answer, with each plugin as this phone's states say (the web's rules). */
         override suspend fun plugins(states: String): PluginsSummary {
             asked += states
@@ -173,7 +172,7 @@ class PluginScreensTest {
     private val fromPage = mutableListOf<(String) -> Unit>()
     private val device = DeviceGraph(
         context,
-        database = PenmossDatabase.inMemory(context),
+        database = DeviceDatabase.inMemory(context),
         box = TestGraphs.box,
         githubApi = github.url("/").toString(),
         pluginPages = app.penmoss.editor.PluginPages { made, channel, _, onMessage, _, _, _ ->
@@ -249,7 +248,7 @@ class PluginScreensTest {
         val comments = app.penmoss.editor.NoteComments(page, {}, showing = { true }, notify = {})
         val ryan = app.penmoss.engine.bridge.CommentAuthor(agent = false, label = "Ryan")
         val claude = app.penmoss.engine.bridge.CommentAuthor(agent = true, label = "Claude Code · garden")
-        val session = app.penmoss.engine.bridge.CommentTarget(writer = "w", session = "s", label = "Claude Code · garden")
+        val session = app.penmoss.engine.api.CommentTarget(writer = "w", session = "s", label = "Claude Code · garden")
         val thread = app.penmoss.engine.bridge.CommentThread(
             "T1", app.penmoss.engine.bridge.ThreadStatus.OPEN, quote = "", orphaned = false, range = false, created = 1, author = ryan,
             comments = listOf(
@@ -507,7 +506,7 @@ class PluginScreensTest {
             active = true,
             offered = true,
         )
-        val api = object : app.penmoss.engine.api.PenmossCommentsApi {
+        val api = object : app.penmoss.engine.api.FakeNotebookApi() {
             override suspend fun agentSessions() = app.penmoss.engine.api.AgentSessionList(sessions = listOf(session))
         }
         val page = app.penmoss.engine.api.PluginKindSummary(
@@ -530,7 +529,7 @@ class PluginScreensTest {
         )
         compose.onNodeWithTag("newItemCreate").performClick()
         assertEquals(
-            listOf(NewItemChoice("Weather", "A five-day forecast for Austin.", app.penmoss.engine.bridge.CommentTarget("w1", "a".repeat(24), "Claude Code · notes"))),
+            listOf(NewItemChoice("Weather", "A five-day forecast for Austin.", app.penmoss.engine.api.CommentTarget("w1", "a".repeat(24), "Claude Code · notes"))),
             made,
         )
         kind = page.copy(kind = "com.example.cards/card", name = "Card", describable = false)

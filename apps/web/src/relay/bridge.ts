@@ -4,41 +4,31 @@
  * the GitHub accounts of Manage GitHub Accounts), each a call to the relay
  * (`apps/relay/src/add-bridge.ts`). The flow and its screens are the app's, unchanged.
  */
-import type {
-  DesktopGit,
-  DesktopGitHubBrowse,
-  DesktopGitHubToken,
-  DesktopGitHubTokenStatus,
-  GitAddResult,
-  GitAnswer,
-  GitHubAnswer,
-  GitHubOwner,
-  GitHubPluginAnswer,
-  GitHubRepo,
-  GitNotebookInfo,
-  PenmossDesktop,
-  PluginOrigin,
-  RepoFolders,
-  RepoList,
-} from '../desktop/bridge';
+import {
+  RELAY_HOST,
+  type DesktopGitHubBrowse,
+  type DesktopGitHubToken,
+  type DesktopGitHubTokenStatus,
+  type GitAddResult,
+  type GitAnswer,
+  type GitHubAnswer,
+  type GitHubOwner,
+  type GitHubPluginAnswer,
+  type GitHubRepo,
+  type GitNotebookInfo,
+  type HostGitManage,
+  type HostNotebookList,
+  type PenmossDesktop,
+  type PluginOrigin,
+  type RelayNotebookInfo,
+  type RepoFolders,
+  type RepoList,
+} from '@penmoss/host-api';
 import { pluginFromWire, type WirePlugin } from '@penmoss/git-notebook/github-browse';
-import type { GitSyncStatus } from '../sources/engine-host';
-import type { GitSource } from '../sources/git-source';
+import type { GitSource, GitSyncStatus } from '../sources';
 
 /** A served notebook as the relay lists it. */
-export interface RelayNotebook {
-  readonly notebookId: string;
-  readonly name: string;
-  readonly remote: string;
-  readonly repository: string;
-  readonly branch: string;
-  readonly dir: string;
-  readonly hasToken: boolean;
-  /** When it last synced (ms), or null for not yet. */
-  readonly syncedAt: number | null;
-  /** What went wrong with its last sync, in a sentence. */
-  readonly problem: string | null;
-}
+export type RelayNotebook = RelayNotebookInfo;
 
 /** One bridge call to the relay, with the page's form token; null when it fails. */
 export type RelayCall = <T>(name: string, args: readonly unknown[]) => Promise<T | null>;
@@ -90,16 +80,12 @@ function notebookInfo(each: RelayNotebook): GitNotebookInfo {
 /** `account` as the bridge passes it: left out for the App, else named. */
 const as = (account: string | null | undefined) => (account === undefined ? [] : [account]);
 
-const refused = <T>(): Promise<GitAnswer<T> | null> =>
-  Promise.resolve({
-    ok: false,
-    error: { code: 'relay', message: 'A relay can’t do this.' },
-  });
-
 /** `window.penmossDesktop` on the relay's Add Notebook page. */
 export function relayDesktop(call: RelayCall): {
   readonly desktop: PenmossDesktop;
-  readonly git: DesktopGit;
+  readonly git: HostNotebookList;
+  readonly gitManage: HostGitManage;
+  readonly github: DesktopGitHubBrowse;
   /** The relay's notebooks with their sync state. */
   readonly notebooks: () => Promise<readonly RelayNotebook[]>;
 } {
@@ -129,17 +115,15 @@ export function relayDesktop(call: RelayCall): {
       const answer = await call<GitHubPluginAnswer<WirePlugin>>('plugin', [repo, ...as(account)]);
       return answer?.ok ? { ok: true, value: pluginFromWire(answer.value) } : answer;
     },
-    // The relay signs in with its own GitHub App: no device sign-in of Penmoss's here.
-    signIn: {
-      status: () =>
-        Promise.resolve({ available: false, state: { state: 'idle' as const }, login: null }),
-      start: () => Promise.resolve(null),
-      cancel: () => Promise.resolve(null),
-      onChange: () => () => undefined,
+  };
+  const git: HostNotebookList = {
+    list: async () => (await notebooks()).map(notebookInfo),
+    onChange: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
     },
   };
-  const git = {
-    list: async () => (await notebooks()).map(notebookInfo),
+  const gitManage: HostGitManage = {
     add: async (input) => {
       const answer = await call<
         | GitAnswer<{ kind: 'needs-name' }>
@@ -156,27 +140,7 @@ export function relayDesktop(call: RelayCall): {
       }
       return answer as GitAnswer<GitAddResult> | null;
     },
-    onChange: (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    github,
-    remove: refused,
-    update: refused,
-    setToken: refused,
-    purgeCheck: refused,
-    restoreCheck: refused,
-    purgesToConfirm: refused,
-    writerSecret: refused,
-    op: refused,
-    cancel: () => Promise.resolve(null),
-    identity: () => Promise.resolve(null),
-    agents: refused,
-    disconnectAgent: refused,
-    cli: () => Promise.resolve(null),
-    installCli: refused,
-    removeCli: refused,
-  } satisfies DesktopGit;
+  };
   const githubToken: DesktopGitHubToken = {
     status: () => call<DesktopGitHubTokenStatus>('status', []),
     save: async (token) => {
@@ -201,8 +165,18 @@ export function relayDesktop(call: RelayCall): {
     },
   };
   return {
-    desktop: { git, githubToken } as unknown as PenmossDesktop,
+    desktop: {
+      host: RELAY_HOST,
+      version: '',
+      window: 'main',
+      git,
+      gitManage,
+      github,
+      githubToken,
+    },
     git,
+    gitManage,
+    github,
     notebooks,
   };
 }

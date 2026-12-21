@@ -1,11 +1,18 @@
-import { buildTree } from '@penmoss/core/workspace';
-import { useSettingsInStep } from '../sources/settings-in-step';
-import { useSamePlugins } from '../plugins/same-plugins';
-import { openLightboxNow, setLightboxHooks } from '@penmoss/editor';
-import { TrashedToast } from '../trash/TrashedToast';
-import { showToast } from '../toasts/toasts';
+import {
+  JournalScope,
+  NoteSourceScopeOr,
+  SourceContext,
+  SourceScopeOr,
+  useEveryOpenNoteList,
+  useGitNotebookCommands,
+  useNoteSource,
+  useSourcesState,
+} from '../sources';
+import { FeatureCommands, NewItemDialog, PluginActionCommands } from '../plugins';
+import { openLightboxNow } from '@penmoss/editor';
+import { TrashedToast } from '../trash';
+import { showToast } from '../toasts';
 import { chooseTheme, resolveThemeSettings, toggleDarkMode } from '@penmoss/ui/theme';
-import { WorkspaceError } from '@penmoss/model/workspace';
 import {
   useContext,
   useEffect,
@@ -15,25 +22,24 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { CaptureDialog } from '../capture/CaptureDialog';
-import { FeedbackDialog, type FeedbackSnapshot } from '../feedback/FeedbackDialog';
-import { NewBaseDialog } from '../bases/NewBaseDialog';
-import { type NewBaseAsk, newBaseRequest } from '../bases/new-base-request';
-import { type NewItemAsk, newItemRequest } from '../plugins/new-item-request';
-import { NewItemDialog } from '../plugins/NewItemDialog';
+import { CaptureDialog } from '../capture';
+import {
+  captureWindow,
+  FeedbackDialog,
+  FeedbackToasts,
+  openedFromLabel,
+  openingFacts,
+  useFeedback,
+} from '../feedback';
+import { NewBaseDialog } from '../bases';
 import { EXTRACT_EVENT, extractTarget } from '@penmoss/editor';
-import { ExtractDialog } from '../composer/ExtractDialog';
-import { MergeOverlay } from '../composer/MergeOverlay';
-import { templateRequest, type TemplateAsk } from '../templates/template-request';
-import { TemplateOverlay } from '../templates/TemplateOverlay';
-import { FeedbackToasts } from '../feedback/FeedbackToasts';
-import { captureWindow, openedFromLabel, openingFacts } from '../feedback/open';
-import { useFeedback } from '../feedback/service';
-import { useNoteList, useNotes } from '../notes/hooks';
-import { openedNotes, recentNotes } from '../notes/recent';
-import { NoScrollRecording } from '../analytics/scroll';
-import { desktop } from '../desktop/bridge';
-import { useSourcesSearch } from '../search/use-sources-search';
+import { ExtractDialog, MergeOverlay } from '../composer';
+import { TemplateOverlay } from '../templates';
+import { displayTitle, moveNotes, useNoteList, useNotes, useSymbolCommandTitles } from '../notes';
+import { openedNotes, recentNotes } from '../sidebar';
+import { NoScrollRecording } from '../analytics';
+import { desktop } from '@penmoss/host-api';
+import { SearchOverlay, useSourcesSearch } from '../search';
 import {
   REVEAL,
   hasTabs,
@@ -44,36 +50,31 @@ import {
   useLocation,
   type SettingsSection,
 } from '../router';
-import { SettingsCommands } from '../pages/SettingsCommands';
-import { ItemIconPicker } from '../plugins/ItemIcons';
-import { FeatureCommands } from '../plugins/FeatureCommands';
-import { PluginActionCommands } from '../plugins/PluginActionCommands';
-import { SearchOverlay } from '../search/SearchOverlay';
-import { tagSearch, type TagSearch } from '../search/show-tag';
-import { NoteSourceScopeOr } from '../sources/NoteSourceScope';
-import { SourceScopeOr } from '../sources/context';
-import { useNoteSource, useSourcesState } from '../sources/hooks';
-import { JournalScope } from '../sources/JournalScope';
-import { useGitNotebookCommands } from '../sources/git-commands';
-import { useEveryOpenNoteList } from '../sources/lists';
-import { displayTitle } from '../notes/list';
-import { useSymbolCommandTitles } from '../notes/symbols';
-import { FolderPicker } from '../workspace/FolderPicker';
-import { moveRequest } from '../workspace/move-request';
-import { moveSummary } from '../workspace/selection';
-import { folderTreeOf, useFolderTree } from '../workspace/tree';
-import { useWorkspace, WorkspaceContext } from '../workspace/hooks';
-import { folderChoices, planMoveTo } from '../workspace/model';
-import { useThemeController } from '../theme/hooks';
-import { ThemePicker } from '../theme/ThemePicker';
+import { SettingsCommands } from '../settings';
+import { ItemIconPicker } from '../icons';
+import {
+  folderChoices,
+  FolderPicker,
+  ImportObsidianDialog,
+  useFolderTree,
+  useWorkspace,
+} from '../workspace';
+import { ThemePicker, useThemeController } from '../theme';
 import { settingsBindings } from './bindings';
 import { CommandCenter, memoryBindings } from './center';
 import { Cheatsheet } from './Cheatsheet';
-import { ImportObsidianDialog } from '../workspace/ImportObsidianDialog';
-import { revealNote } from '../shell/reveal-notebooks';
+import { revealNote } from '../shell';
 import { COMMANDS } from './definitions';
 import { CommandsContext, useCommand, useCommands } from './hooks';
-import { Palette, type PaletteMode } from './Palette';
+import {
+  getOverlayReturnFocus,
+  openOverlay,
+  setOverlayReturnFocus,
+  takeOverlayClose,
+  updateOverlay,
+  useOverlay,
+} from './overlays';
+import { Palette } from './Palette';
 import type { TabIntent } from './tab-intent';
 import { RecentSwitcher } from './RecentSwitcher';
 
@@ -100,15 +101,19 @@ export function CommandsProvider({ children }: { children: ReactNode }) {
   // and Alt+N pressed at the Mac app's launch then made no note (2 launches in 40).
   useLayoutEffect(() => {
     center.start();
-    window.addEventListener('keydown', center.handleKeyDown, true);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (openLightboxNow()) return;
+      center.handleKeyDown(event);
+    };
+    window.addEventListener('keydown', onKeyDown, true);
     return () => {
-      window.removeEventListener('keydown', center.handleKeyDown, true);
+      window.removeEventListener('keydown', onKeyDown, true);
       center.dispose();
     };
   }, [center]);
   return (
     <CommandsContext.Provider value={center}>
-      <LightboxHost center={center} />
+      <LightboxHost />
       {children}
     </CommandsContext.Provider>
   );
@@ -122,7 +127,7 @@ export function CommandsProvider({ children }: { children: ReactNode }) {
  */
 export function PreviewCommands({ children }: { children: ReactNode }) {
   // The settings around it (the Primary Notebook's); none in a view drawn alone: the defaults.
-  const workspace = useContext(WorkspaceContext);
+  const workspace = useContext(SourceContext)?.workspace ?? null;
   const center = useMemo(
     () =>
       new CommandCenter(
@@ -151,12 +156,10 @@ export function PreviewCommands({ children }: { children: ReactNode }) {
 }
 
 /**
- * The image lightbox is modal to the app (T51 review, A948): while it is open the keyboard
- * shortcuts wait (⌘K, ⌘[ and the rest acted behind it, and its focus trap then fought the
- * palette for focus), and a change of page closes it rather than leaving it over another page.
+ * The image lightbox is modal to the app (T51 review, A948): a change of page closes it rather
+ * than leaving it over another page. (Shortcuts are suspended by each editor's `lightbox.onOpen`.)
  */
-function LightboxHost({ center }: { center: CommandCenter }) {
-  useEffect(() => setLightboxHooks({ onOpen: () => center.suspend() }), [center]);
+function LightboxHost() {
   const location = useLocation();
   useEffect(() => {
     openLightboxNow()?.close();
@@ -164,29 +167,7 @@ function LightboxHost({ center }: { center: CommandCenter }) {
   return null;
 }
 
-type Overlay =
-  | { readonly kind: 'palette'; readonly mode: PaletteMode }
-  | { readonly kind: 'recent'; readonly index: number; readonly held: boolean }
-  | { readonly kind: 'cheatsheet' }
-  /** With a tag's notes listed, from choosing the tag (finding 9 of Ryan's review of #192). */
-  | { readonly kind: 'search'; readonly tag?: TagSearch }
-  | { readonly kind: 'themes' }
-  | { readonly kind: 'capture' }
-  /** File → Import Obsidian Vault… (PEN-208 T5). */
-  | { readonly kind: 'importObsidian' }
-  | { readonly kind: 'move'; readonly noteIds: readonly string[] }
-  | { readonly kind: 'feedback'; readonly snapshot: FeedbackSnapshot }
-  /** Guided New Base's steps (PEN-274), in the notebook and folder New Base was chosen in. */
-  | { readonly kind: 'newBase'; readonly ask: NewBaseAsk }
-  | { readonly kind: 'newItem'; readonly ask: NewItemAsk }
-  /** New Note from Template… and Insert Template… (PEN-363). */
-  | { readonly kind: 'template'; readonly ask: TemplateAsk }
-  /** Note Composer (PEN-373): Extract to New Note… and Merge into Note…. */
-  | { readonly kind: 'extract'; readonly noteId: string }
-  | { readonly kind: 'merge'; readonly noteId: string }
-  | null;
-
-/** How long "Moved to …" shows. */
+/** How long "Moved to …" / git status notices show. */
 const MOVED_MS = 3000;
 
 const RECENT_LIMIT = 9;
@@ -207,20 +188,12 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
   // The theme and the other settings are the app's own (the Journal notebook's, A827), whatever
   // source the open note is in.
   const settingsWorkspace = sourcesState.journal.workspace;
-  // The other notebooks' settings in step with the primary's, when this Mac chose so (A1137).
-  useSettingsInStep(sourcesState);
-  // Their plugins the primary's, when this Mac chose so (PEN-338).
-  useSamePlugins(sourcesState);
   // "Toggle Symbol ★": the symbol commands are titled by the person's glyphs (A940).
   useSymbolCommandTitles(commands, settingsWorkspace);
   const search = useSourcesSearch(sourcesState);
-  const [overlay, setOverlay] = useState<Overlay>(null);
-  /** Where focus was before an overlay opened, to give it back. */
-  const returnFocus = useRef<HTMLElement | null>(null);
+  const overlay = useOverlay();
   /** The switcher's notes, fixed while it is open (the list re-sorts as notes change). */
   const [recent, setRecent] = useState<ReturnType<typeof recentNotes>>([]);
-  /** What the last "Move to folder…" did, shown for a moment (T39); `ok` when it moved. */
-  // In the window's toast stack (PEN-63): a check when it moved, a warning when it did not.
   const setMoved = (moved: { readonly text: string; readonly ok: boolean }) =>
     showToast({
       text: moved.text,
@@ -231,24 +204,11 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
 
   const mru = () => recentNotes(openList, openedNotes.read(), currentNoteId, RECENT_LIMIT);
 
-  const open = (next: Exclude<Overlay, null>) => {
-    // Recorded unless an overlay already holds where focus was. A command the palette ran
-    // opens its overlay before the palette's close has rendered, and an opener that has gone
-    // (a menu item) counts as nothing (T39 review).
-    const held = returnFocus.current;
-    if (!held || !held.isConnected) {
-      const focused = document.activeElement;
-      returnFocus.current =
-        focused instanceof HTMLElement && focused !== document.body ? focused : null;
-    }
-    setOverlay(next);
-  };
+  const open = openOverlay;
 
   /** Focus back where it was; if that has gone (a menu, the phone's note sheet), the note. */
   const close = (restore = true) => {
-    setOverlay(null);
-    const target = returnFocus.current;
-    returnFocus.current = null;
+    const target = takeOverlayClose();
     if (!restore) return;
     if (target?.isConnected) target.focus();
     else if (commands.editor) commands.editor.editor.view.focus();
@@ -273,11 +233,11 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
    * focus goes back where it was, and from + to the tab on screen (A1594).
    */
   const leaveNewTab = () => {
-    if (returnFocus.current?.dataset['testid'] === 'tab-new') {
+    if (getOverlayReturnFocus()?.dataset['testid'] === 'tab-new') {
       const tab = document.querySelector<HTMLElement>(
         '.tab-strip [role="tab"][aria-selected="true"]',
       );
-      if (tab) returnFocus.current = tab;
+      if (tab) setOverlayReturnFocus(tab);
     }
     close();
   };
@@ -314,7 +274,7 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
     if (overlay?.kind === 'recent') {
       const count = Math.max(1, recent.length);
       const step = event?.shiftKey ? -1 : 1;
-      setOverlay({ ...overlay, index: (overlay.index + step + count) % count });
+      updateOverlay({ ...overlay, index: (overlay.index + step + count) % count });
       return;
     }
     const notesNow = mru();
@@ -384,17 +344,12 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
     },
     () => currentNoteId !== null,
   );
-  // T42 (A570): the tree's context menu moves its selection with the same picker.
-  const latestOpen = useRef(open);
-  useLayoutEffect(() => {
-    latestOpen.current = open;
-  });
   // T49 (A797): the context is read, and the Mac window captured, before the form is drawn.
   const feedback = useFeedback();
   useEffect(() => feedback?.presence.show(currentNoteId), [feedback, currentNoteId]);
   // A git notebook's note (A889): the context names it by kind only, and no window is captured.
   const currentSource = useNoteSource(currentNoteId ?? '');
-  const gitNote = currentNoteId !== null && currentSource?.kind === 'git';
+  const gitNote = currentNoteId !== null && currentSource !== null;
   const opening = useRef(false);
   useCommand(
     'app.sendFeedback',
@@ -408,54 +363,20 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
         editorDoc: currentNoteId ? (commands.editor?.editor.state.doc ?? null) : null,
         openedFrom: openedFromLabel(source),
         gitNote,
-        gitNames: sourcesState.all
-          .filter((each) => each.kind === 'git')
-          .flatMap((each) => [
-            each.name,
-            ...each.notes.list().map((entry) => entry.title),
-            ...each.workspace.getState().snapshot.folders.map((folder) => folder.name),
-          ]),
+        gitNames: sourcesState.all.flatMap((each) => [
+          each.name,
+          ...each.notes.list().map((entry) => entry.title),
+          ...each.workspace.getState().snapshot.folders.map((folder) => folder.name),
+        ]),
       });
       opening.current = true;
       void (gitNote ? Promise.resolve(null) : captureWindow())
-        .then((capture) => latestOpen.current({ kind: 'feedback', snapshot: { facts, capture } }))
+        .then((capture) => openOverlay({ kind: 'feedback', snapshot: { facts, capture } }))
         .finally(() => {
           opening.current = false;
         });
     },
     () => feedback !== null,
-  );
-  useEffect(
-    () =>
-      moveRequest.subscribe(() => {
-        const noteIds = moveRequest.get();
-        if (!noteIds) return;
-        moveRequest.set(null);
-        latestOpen.current({ kind: 'move', noteIds });
-      }),
-    [],
-  );
-  // New Base, chosen anywhere with Guided New Base on (PEN-274): its steps.
-  useEffect(
-    () =>
-      newBaseRequest.subscribe(() => {
-        const ask = newBaseRequest.get();
-        if (!ask) return;
-        newBaseRequest.set(null);
-        latestOpen.current({ kind: 'newBase', ask });
-      }),
-    [],
-  );
-  // New Note from Template… and Insert Template… (PEN-363), chosen anywhere: the picker.
-  useEffect(
-    () =>
-      templateRequest.subscribe(() => {
-        const ask = templateRequest.get();
-        if (!ask) return;
-        templateRequest.set(null);
-        latestOpen.current({ kind: 'template', ask });
-      }),
-    [],
   );
   // Insert Template… at the open note's caret; Extract and Merge on the open note (PEN-363,
   // PEN-373). Only while a note's editor is open (not a base or a page).
@@ -463,7 +384,8 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
   useCommand(
     'note.insertTemplate',
     () => {
-      if (currentNoteId) templateRequest.set({ mode: 'insert', noteId: currentNoteId });
+      if (currentNoteId)
+        openOverlay({ kind: 'template', ask: { mode: 'insert', noteId: currentNoteId } });
     },
     editing,
   );
@@ -495,29 +417,6 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
       if (currentNoteId) open({ kind: 'merge', noteId: currentNoteId });
     },
     editing,
-  );
-  // New Page… (PEN-297 T6), chosen anywhere: its name and start.
-  useEffect(
-    () =>
-      newItemRequest.subscribe(() => {
-        const ask = newItemRequest.get();
-        if (!ask) return;
-        newItemRequest.set(null);
-        latestOpen.current({ kind: 'newItem', ask });
-      }),
-    [],
-  );
-  // A tag chosen anywhere (the sidebar, a note's chips, ⌘-click on #tag, the Tags page): Search
-  // lists its notes (finding 9 of Ryan's review of #192).
-  useEffect(
-    () =>
-      tagSearch.subscribe(() => {
-        const tag = tagSearch.get();
-        if (!tag) return;
-        tagSearch.set(null);
-        latestOpen.current({ kind: 'search', tag });
-      }),
-    [],
   );
 
   return (
@@ -565,7 +464,7 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
             index={overlay.index}
             held={overlay.held}
             combo={commands.keysOf('app.recent')[0]}
-            onIndexChange={(index) => setOverlay({ ...overlay, index })}
+            onIndexChange={(index) => updateOverlay({ ...overlay, index })}
             onChoose={openNote}
             onClose={() => close()}
           />
@@ -670,11 +569,7 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
         // In the notes' own source (A826): a tree's selection may be another section's.
         return (
           <NoteSourceScopeOr noteId={overlay.noteIds[0] ?? null}>
-            <MoveOverlay
-              noteIds={overlay.noteIds}
-              onClose={() => close()}
-              onMoved={(summary) => setMoved(summary)}
-            />
+            <MoveOverlay noteIds={overlay.noteIds} onClose={() => close()} />
           </NoteSourceScopeOr>
         );
       case 'cheatsheet':
@@ -691,57 +586,12 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
   }
 }
 
-/** "Move to folder…" (T39, A570): the picker, and the moves, in the notes' source. */
-function MoveOverlay({
-  noteIds,
-  onClose,
-  onMoved,
-}: {
-  noteIds: readonly string[];
-  onClose: () => void;
-  onMoved: (summary: ReturnType<typeof moveSummary>) => void;
-}) {
+/** "Move to folder…" (T39, A570, A1980): the picker, and the moves, in the notes' source. */
+function MoveOverlay({ noteIds, onClose }: { noteIds: readonly string[]; onClose: () => void }) {
   const workspace = useWorkspace();
   const list = useNoteList();
   /** The folder tree, built only while the folder picker is open (not on every edit). */
   const tree = useFolderTree(true)?.tree ?? null;
-  const close = onClose;
-  const setMoved = onMoved;
-  /** Moves every note to the end of one folder, in order; says what happened. */
-  const moveNotes = (
-    tree: ReturnType<typeof buildTree>,
-    noteIds: readonly string[],
-    folderId: string | null,
-  ) => {
-    close();
-    const where = folderChoices(tree).find((choice) => choice.id === folderId)?.path ?? 'Top level';
-    let moved = 0;
-    let refused = 0;
-    let problem: string | null = null;
-    for (const noteId of noteIds) {
-      // Each move from the tree as the last one left it, so they keep their order.
-      const plan = planMoveTo(
-        folderTreeOf(workspace.getState().snapshot, list).tree,
-        noteId,
-        folderId,
-      );
-      if (plan.type === 'refused') {
-        problem = plan.reason;
-        refused++;
-        continue;
-      }
-      if (plan.type === 'noop') continue;
-      try {
-        workspace.apply(plan);
-        moved++;
-      } catch (error) {
-        if (!(error instanceof WorkspaceError)) throw error;
-        problem = `${error.message}.`;
-        refused++;
-      }
-    }
-    setMoved(moveSummary({ asked: noteIds.length, moved, refused, problem, where }));
-  };
 
   if (!tree) return null;
   const folderOf = (noteId: string) =>
@@ -751,15 +601,20 @@ function MoveOverlay({
   const titles = noteIds.map((noteId) =>
     displayTitle(list.find((note) => note.id === noteId)?.title ?? ''),
   );
+  const choices = folderChoices(tree);
   return (
     <FolderPicker
       title={titles.length === 1 ? titles[0]! : `${titles.length} notes`}
       count={titles.length}
-      choices={folderChoices(tree)}
+      choices={choices}
       // Several notes in different folders: none of them is "here".
       currentId={places.size === 1 ? [...places][0]! : undefined}
-      onChoose={(folderId) => moveNotes(tree, noteIds, folderId)}
-      onClose={() => close()}
+      onChoose={(folderId) => {
+        onClose();
+        const where = choices.find((choice) => choice.id === folderId)?.path ?? 'Top level';
+        moveNotes(workspace, list, noteIds, folderId, { where });
+      }}
+      onClose={() => onClose()}
     />
   );
 }

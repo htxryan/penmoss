@@ -22,7 +22,7 @@ type ContextTarget =
   /** Folders and notes picked together (T68, #230): what goes to another notebook at once. */
   | { readonly kind: 'items'; readonly items: readonly ItemRef[] };
 
-interface MenuState {
+export interface MenuState {
   readonly x: number;
   readonly y: number;
   readonly target: ContextTarget;

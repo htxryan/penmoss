@@ -6,9 +6,10 @@
  * person finishes them (Remove still says what would be lost first). Sync now, Sign commits and
  * Forget token act at once, as their Settings controls do.
  */
-import { useCommand } from '../commands/hooks';
-import { desktop } from '../desktop/bridge';
+import { useCommand } from '../commands';
+import { desktop } from '@penmoss/host-api';
 import { gitNotebookPath, navigate } from '../router';
+import { createEmitter } from '../store';
 import type { GitSource } from './git-source';
 import { useSourcesRegistry, useSourcesState } from './hooks';
 
@@ -36,12 +37,12 @@ export type GitControl =
 
 type Request = { readonly notebookId: string; readonly control: GitControl };
 let request: Request | null = null;
-const listeners = new Set<() => void>();
+const listeners = createEmitter();
 
 /** Asks Settings → Notebooks to show and focus `control` in that notebook's card. */
 export function requestGitControl(notebookId: string, control: GitControl): void {
   request = { notebookId, control };
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
 /** The card's side: takes the request meant for its notebook, once. */
@@ -53,21 +54,16 @@ export function takeGitControl(notebookId: string): GitControl | null {
 }
 
 export function onGitControl(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+  return listeners.subscribe(listener);
 }
 
 /**
  * Which git notebook a command acts on: the open note's, when it is in one; otherwise the only
  * git notebook on this Mac; otherwise none (the command is greyed out, and Settings chooses).
  */
-function gitTarget(
-  sources: readonly { readonly kind: string }[],
-  noteSource: { readonly kind: string } | null,
-): GitSource | null {
-  if (noteSource?.kind === 'git') return noteSource as GitSource;
-  const git = sources.filter((source) => source.kind === 'git');
-  return git.length === 1 ? (git[0] as GitSource) : null;
+function gitTarget(sources: readonly GitSource[], noteSource: GitSource | null): GitSource | null {
+  if (noteSource) return noteSource;
+  return sources.length === 1 ? (sources[0] ?? null) : null;
 }
 
 /** Registers the git notebook commands (in the command overlays, beside the app's own). */
@@ -77,7 +73,9 @@ export function useGitNotebookCommands(
 ): void {
   const registry = useSourcesRegistry();
   const state = useSourcesState();
-  const git = desktop()?.git ?? null;
+  const bridge = desktop();
+  const git = bridge?.git ?? null;
+  const gitManage = bridge?.gitManage ?? null;
   const target = (): GitSource | null => {
     if (!git) return null;
     const noteSource = currentNoteId ? registry.sourceOfNote(currentNoteId) : null;
@@ -113,9 +111,9 @@ export function useGitNotebookCommands(
     GIT_COMMANDS.signCommits,
     () => {
       const source = target();
-      if (!source || !git) return;
+      if (!source || !gitManage?.update) return;
       const sign = !source.info.sign;
-      void git
+      void gitManage
         .update(source.info.localId, { sign })
         .then((result) =>
           answered(
@@ -126,7 +124,7 @@ export function useGitNotebookCommands(
           ),
         );
     },
-    () => target() !== null,
+    () => Boolean(target() && gitManage),
   );
   useCommand(
     GIT_COMMANDS.pushAfter,
@@ -147,14 +145,14 @@ export function useGitNotebookCommands(
     GIT_COMMANDS.forgetToken,
     () => {
       const source = target();
-      if (!source || !git) return;
-      void git
+      if (!source || !gitManage?.setToken) return;
+      void gitManage
         .setToken(source.info.localId, null)
         .then((result) =>
           answered(result, `Forgot “${source.info.name}”’s token: git’s own credentials are used.`),
         );
     },
-    () => target()?.info.hasToken === true,
+    () => Boolean(target()?.info.hasToken && gitManage?.setToken !== undefined),
   );
   useCommand(
     GIT_COMMANDS.identity,

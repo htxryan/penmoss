@@ -1,19 +1,15 @@
 import { Icon } from '@penmoss/ui/icons';
 import { useEffect, useId, useRef, useState, type DragEvent, type MouseEvent } from 'react';
 import { gitNotebookPath, linkHandler, navigate, useLocation } from '../router';
-import { ContextMenu } from '../shell/ContextMenu';
-import { MenuItem } from '../shell/Menu';
-import { devicePref, useDevicePref } from '../shell/device-pref';
-import { getDragSession } from '../workspace/drag-session';
-import { FolderTree } from '../workspace/FolderTree';
-import { TreeActions } from '../workspace/TreeActions';
+import { ContextMenu, InlineNameField, MenuItem } from '../shell';
+import { devicePref, useDevicePref } from '../device-pref';
+import { FolderTree, getDragSession, TreeActions } from '../workspace';
 import type { GitSyncStatus } from './engine-host';
 import { NotebookBadge } from './NotebookBadge';
 import type { GitSource } from './git-source';
 import { useShownGitStatus } from './hooks';
 import { NameClash } from './NameClash';
 import { useNotebookRename } from './notebook-names';
-import type { Source } from './registry';
 import './sources.css';
 import { addressOf } from '../address';
 
@@ -116,7 +112,7 @@ export function SourceSection({
   shown,
   headOnly = false,
 }: {
-  source: Source;
+  source: GitSource;
   activeId: string | null;
   currentFolder: string | null;
   onCurrentFolderChange: (folderId: string | null) => void;
@@ -208,7 +204,6 @@ export function SourceSection({
       aria-labelledby={`${id}-name`}
       data-testid="source-section"
       data-source={source.id}
-      data-kind={source.kind}
       data-collapsed={collapsed ? 'true' : undefined}
       onPointerDownCapture={onActivate}
       onFocusCapture={onActivate}
@@ -227,10 +222,15 @@ export function SourceSection({
           <div className="sb-section-rename">
             <Icon name={collapsed ? 'chevR' : 'chevD'} size={12} />
             <NotebookBadge source={source} size={18} decorative className="sb-source-badge" />
-            <NotebookNameInput
+            <InlineNameField
+              className="tree-input"
               label={`Rename Notebook ${source.name}`}
+              testId="notebook-rename-input"
               initial={source.name}
-              onDone={finish}
+              maxLength={80}
+              allowEmpty
+              onCommit={(name) => finish(name)}
+              onCancel={() => finish(null)}
             />
           </div>
         ) : (
@@ -327,49 +327,5 @@ export function SourceSection({
         </div>
       )}
     </section>
-  );
-}
-
-/**
- * The notebook's name, edited in place on its row (Rename Notebook): Enter or leaving it renames,
- * Escape keeps the name. As a folder's Rename in the tree (FolderTree's NameInput).
- */
-function NotebookNameInput({
-  label,
-  initial,
-  onDone,
-}: {
-  label: string;
-  initial: string;
-  /** The name typed, or null for Escape. */
-  onDone: (name: string | null) => void;
-}) {
-  const done = useRef(false);
-  const finish = (name: string | null) => {
-    if (done.current) return;
-    done.current = true;
-    onDone(name);
-  };
-  return (
-    <input
-      className="tree-input"
-      aria-label={label}
-      data-testid="notebook-rename-input"
-      defaultValue={initial}
-      autoFocus
-      maxLength={80}
-      onFocus={(event) => event.currentTarget.select()}
-      onKeyDown={(event) => {
-        event.stopPropagation();
-        if (event.key === 'Enter') {
-          event.preventDefault();
-          finish(event.currentTarget.value);
-        } else if (event.key === 'Escape') {
-          event.preventDefault();
-          finish(null);
-        }
-      }}
-      onBlur={(event) => finish(event.currentTarget.value)}
-    />
   );
 }

@@ -8,9 +8,9 @@ import { Extension } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, TextSelection, type EditorState } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import { LIST_ITEM_TYPES, LIST_TYPES } from './editor-utils';
 
-const ITEM_TYPES = new Set(['listItem', 'taskItem']);
-const LIST_TYPES = new Set(['bulletList', 'orderedList', 'taskList']);
+const ITEM_TYPES = LIST_ITEM_TYPES;
 
 interface ZoomState {
   /** The zoomed item's position, mapped through every change; null when not zoomed. */

@@ -26,6 +26,7 @@
  * matches case. The rest of the query (words, phrases, `prefix*`, `-word`, `title:`) is left in
  * `words` for the index, unchanged.
  */
+import { foldText } from '../fold';
 import { tagMatches } from '../tags';
 import { MATCH_END, MATCH_START } from './snippet';
 
@@ -98,10 +99,7 @@ const REGEX_FLAGS = /^[imsu]*$/;
 /** The longest a regular expression may be (a pathological one could stall a search). */
 const MAX_REGEX_LENGTH = 200;
 
-/** `text` folded for comparison: lower case, without accents (as the index folds words). */
-export function foldText(text: string): string {
-  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-}
+export { foldText };
 
 /** Where the value that starts at `at` ends: a `(group)`, a `"phrase"` or a word. */
 function valueEnd(input: string, at: number): number {

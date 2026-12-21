@@ -8,7 +8,6 @@ export * from './mcp';
 export * from './router';
 export * from './freshness';
 export * from './slot-queue';
-export * from './comment-tools';
 export * from './channel';
 export * from './session';
 export {
@@ -17,5 +16,6 @@ export {
   type ItemPreviewer,
   type ItemPreviewInput,
 } from './tools';
+export { refusalHints } from './tools/refusals';
 export * from './transfer';
 export { withoutUndo } from './property-changes';

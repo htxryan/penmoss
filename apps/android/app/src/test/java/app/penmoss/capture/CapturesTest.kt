@@ -165,7 +165,7 @@ class CapturesTest {
         captures.save("The view", listOf(png, png2), CaptureRequest.DAILY)
         val names = db.captures().all().single().pictures.split(' ')
         // The server turns the first picture away for good.
-        api.onUpload = { sha -> if (sha == names[0].substringBefore('.')) throw ApiException(415, "unsupported_type", "No") }
+        api.onUpload = { sha -> if (sha == names[0].substringBefore('.')) throw ApiException("unsupported_type", "No") }
         pictures.uploadDue()
         // Never sent with a picture cut out of it unasked (A348): kept, with the reason, in Home's list.
         assertEquals(0, captures.sendDue())
@@ -185,7 +185,7 @@ class CapturesTest {
         captures.save("The view", listOf(png), CaptureRequest.DAILY)
         val name = db.captures().all().single().pictures
         // A long outage: every try answers 503 until the picture's tries run out.
-        api.onUpload = { throw ApiException(503, "unavailable", "Busy") }
+        api.onUpload = { throw ApiException("unavailable", "Busy") }
         repeat(Attachments.MAX_ATTEMPTS + 1) {
             clock += 2 * Captures.MAX_BACKOFF_MS
             pictures.uploadDue()
@@ -207,7 +207,7 @@ class CapturesTest {
     @Test
     fun aRefusedCaptureCanBeDiscardedAndRefusedOnesDoNotKeepTheCacheAtSignOut() = runBlocking {
         captures.save("Too much", emptyList(), CaptureRequest.DAILY)
-        api.onCapture = { throw ApiException(413, "too_large", "text is larger than 256 KB") }
+        api.onCapture = { throw ApiException("too_large", "text is larger than 256 KB") }
         assertEquals(0, captures.sendDue())
         val listed = captures.observeRefusedList().first().single()
         assertEquals("text is larger than 256 KB", listed.reason)
@@ -223,13 +223,13 @@ class CapturesTest {
         captures.save("Second", emptyList(), CaptureRequest.DAILY)
         // Today's note is being purged (409 gone, S4); the second times out on a slow link (N7).
         api.onCapture = {
-            if (it.id == "c1") throw ApiException(409, "gone", "This note is being deleted for good") else throw java.net.SocketTimeoutException("timeout")
+            if (it.id == "c1") throw ApiException("gone", "This note is being deleted for good") else throw java.net.SocketTimeoutException("timeout")
         }
         assertEquals(0, captures.sendDue())
         val rows = db.captures().all()
         assertEquals(listOf(null, null), rows.map { it.refused })
         assertEquals(listOf(1, 1), rows.map { it.attempts })
-        assertEquals(409, rows[0].lastStatus)
+        assertNull(rows[0].lastStatus)
         // Both were tried: the timeout did not stop the pass at the first.
         assertEquals(listOf("c1", "c2"), api.captures.map { it.id })
         api.onCapture = { app.penmoss.engine.api.CaptureReply(it.id, "n", it.destination, true) }
@@ -330,7 +330,7 @@ class CapturesTest {
         assertEquals(0, captures.sendDue())
         // Offline is not the server's answer: no wait is added.
         assertEquals(0, db.captures().all().single().attempts)
-        api.onCapture = { throw ApiException(503, "unavailable", "Busy") }
+        api.onCapture = { throw ApiException("unavailable", "Busy") }
         assertEquals(0, captures.sendDue())
         assertEquals(1, db.captures().all().single().attempts)
         // Not again before its wait is over.
@@ -347,7 +347,7 @@ class CapturesTest {
         captures.save("Buy stamps", emptyList(), CaptureRequest.DAILY)
         captures.save("Call Sam", emptyList(), CaptureRequest.DAILY)
         api.onCapture = {
-            if (it.id == "c1") throw ApiException(400, "invalid_request", "Invalid capture") else app.penmoss.engine.api.CaptureReply(it.id, "n", it.destination, true)
+            if (it.id == "c1") throw ApiException("invalid_request", "Invalid capture") else app.penmoss.engine.api.CaptureReply(it.id, "n", it.destination, true)
         }
         // One refused capture does not hold the next back.
         assertEquals(1, captures.sendDue())
@@ -367,7 +367,7 @@ class CapturesTest {
     fun aServerWithoutCapturesYetKeepsThemWaitingNotRefused() = runBlocking {
         captures.save("Buy stamps", emptyList(), CaptureRequest.DAILY)
         // The APK is installed before the server half is deployed (A342).
-        api.onCapture = { throw ApiException(404, "not_found", "Not found") }
+        api.onCapture = { throw ApiException("not_found", "Not found") }
         assertEquals(0, captures.sendDue())
         assertNull(db.captures().all().single().refused)
         assertEquals(1, captures.observeWaiting().first())
@@ -380,7 +380,7 @@ class CapturesTest {
     @Test
     fun aRefusedTokenStopsSendingAndSignsTheUserOut() = runBlocking {
         captures.save("Buy stamps", emptyList(), CaptureRequest.DAILY)
-        api.onCapture = { throw ApiException(401, "unauthorized", "Signed out") }
+        api.onCapture = { throw ApiException("unauthorized", "Signed out") }
         val error = runCatching { captures.sendDue() }.exceptionOrNull() as ApiException
         assertTrue(error.unauthorized)
         assertNull(db.captures().all().single().refused)

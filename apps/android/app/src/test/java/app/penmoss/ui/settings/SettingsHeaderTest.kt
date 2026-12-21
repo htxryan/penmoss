@@ -91,4 +91,23 @@ class SettingsHeaderTest {
         screen(info = false)
         compose.onNodeWithContentDescription("About Settings").assertDoesNotExist()
     }
+
+    /** PEN-64: the Settings heading keeps the top bar's 16 dp start padding, never flush left. */
+    @Test
+    fun settingsHeadingKeepsItsPaddingAtPhoneWidth() {
+        val groups = listOf(
+            SettingsGroup(
+                "Look and Feel",
+                listOf(
+                    SettingsSection("appearance", "Appearance", "Theme and fonts", SettingsIcons.Gear),
+                    SettingsSection("home", "Home", "Shortcuts and sections", SettingsIcons.Gear),
+                ),
+            ),
+        )
+        compose.setContent {
+            PenmossTheme { SettingsHome(groups, onOpen = {}, onBack = {}) }
+        }
+        val bounds = compose.onNodeWithText("Settings").getUnclippedBoundsInRoot()
+        assertTrue("heading at x=${bounds.left}, under 16.dp", bounds.left >= 15.dp)
+    }
 }

@@ -6,20 +6,20 @@
 import pages from '@penmoss/plugin-pages/manifest' with { type: 'json' };
 import excalidraw from '@penmoss/plugin-excalidraw/manifest' with { type: 'json' };
 import dates from '@penmoss/plugin-dates/manifest' with { type: 'json' };
-import icons from '@penmoss/plugin-icons/manifest' with { type: 'json' };
+import icons from '../../../plugins/icons/penmoss-plugin.json' with { type: 'json' };
 import tables from '@penmoss/plugin-tables/manifest' with { type: 'json' };
 import outliner from '@penmoss/plugin-outliner/manifest' with { type: 'json' };
 import maps from '@penmoss/plugin-maps/manifest' with { type: 'json' };
 import templater from '@penmoss/plugin-templater/manifest' with { type: 'json' };
 import mermaid from '@penmoss/plugin-mermaid/manifest' with { type: 'json' };
 import tokenCount from '@penmoss/plugin-token-count/manifest' with { type: 'json' };
-import lineSymbols from '@penmoss/plugin-line-symbols/manifest' with { type: 'json' };
-import dadJokes from '@penmoss/plugin-dad-jokes/manifest' with { type: 'json' };
-import hoverPreviews from '@penmoss/plugin-hover-previews/manifest' with { type: 'json' };
-import workspaces from '@penmoss/plugin-workspaces/manifest' with { type: 'json' };
-import homepage from '@penmoss/plugin-homepage/manifest' with { type: 'json' };
-import footnotesTab from '@penmoss/plugin-footnotes-tab/manifest' with { type: 'json' };
-import noteKeys from '@penmoss/plugin-note-keys/manifest' with { type: 'json' };
+import lineSymbols from '../../../plugins/line-symbols/penmoss-plugin.json' with { type: 'json' };
+import dadJokes from '../../../plugins/dad-jokes/penmoss-plugin.json' with { type: 'json' };
+import hoverPreviews from '../../../plugins/hover-previews/penmoss-plugin.json' with { type: 'json' };
+import workspaces from '../../../plugins/workspaces/penmoss-plugin.json' with { type: 'json' };
+import homepage from '../../../plugins/homepage/penmoss-plugin.json' with { type: 'json' };
+import footnotesTab from '../../../plugins/footnotes-tab/penmoss-plugin.json' with { type: 'json' };
+import noteKeys from '../../../plugins/note-keys/penmoss-plugin.json' with { type: 'json' };
 import { PAGE_TEMPLATES } from '@penmoss/plugin-pages/templates';
 import { parseManifest, describeProblems, type Manifest } from './manifest';
 

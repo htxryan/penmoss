@@ -39,10 +39,10 @@ sealed interface SyncStatus {
     data class Synced(val at: Long) : SyncStatus
 
     /**
-     * The last pass could not reach the notebook's notes server, or ([serverError]) it answered
+     * The last pass could not reach the notebook engine, or ([engineError]) it answered
      * with a failure or a reply this version cannot read (T39); the cache is still readable.
      */
-    data class Offline(val at: Long, val serverError: Boolean = false) : SyncStatus
+    data class Offline(val at: Long, val engineError: Boolean = false) : SyncStatus
 }
 
 /**
@@ -84,7 +84,7 @@ enum class PassOutcome {
     /** The app is in front: its own loop syncs, and was asked to now. */
     FOREGROUND,
 
-    /** The notes server could not be reached, or answered with a failure: try again later. */
+    /** The notebook engine could not be reached, or answered with a failure: try again later. */
     FAILED,
 }
 
@@ -337,7 +337,7 @@ class SyncCoordinator(
     }
 
     /**
-     * Why the last pass or exchange failed when the notes server answered (an error, or a reply
+     * Why the last pass or exchange failed when the notebook engine answered (an error, or a reply
      * this version cannot read); null when it succeeded, or failed for being offline. Feedback's
      * Sync group names its kind (T49).
      */
@@ -353,15 +353,15 @@ class SyncCoordinator(
     } catch (error: ApiException) {
         lastFailure = error
         onFailure(error)
-        _status.value = SyncStatus.Offline(now(), serverError = true)
+        _status.value = SyncStatus.Offline(now(), engineError = true)
         null
     } catch (error: SQLiteException) {
-        // The phone's storage, not the notes server: retried every pass, said in Settings (A651).
+        // The phone's storage, not the notebook engine: retried every pass, said in Settings (A651).
         if (!isStorageFailure(error)) throw error
         lastFailure = error
         onFailure(error)
         setBlocked(SyncStop.Storage(error.message.orEmpty()))
-        _status.value = SyncStatus.Offline(now(), serverError = true)
+        _status.value = SyncStatus.Offline(now(), engineError = true)
         null
     } catch (error: IOException) {
         lastFailure = null
@@ -371,7 +371,7 @@ class SyncCoordinator(
         // A reply this version cannot read (a proxy page, a newer server): retried next pass.
         lastFailure = error
         onFailure(error)
-        _status.value = SyncStatus.Offline(now(), serverError = true)
+        _status.value = SyncStatus.Offline(now(), engineError = true)
         null
     }
 

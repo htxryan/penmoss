@@ -101,7 +101,7 @@ class TagScreensTest {
         assertEquals(TagRenameCheck.Invalid("#soup cannot move inside itself."), checkTagRename("soup", "soup/hot", known))
         assertEquals("Renamed #soup to #stew in 1 note", tagRenamedMessage("soup", "stew", merge = false, notes = 1))
         assertEquals("Merged #soup into #area/cooking in 3 notes", tagRenamedMessage("soup", "area/cooking", merge = true, notes = 3))
-        assertEquals("A tag cannot move inside itself", tagRenameError(ApiException(400, "invalid_request", "A tag cannot move inside itself")))
+        assertEquals("A tag cannot move inside itself", tagRenameError(ApiException("invalid_request", "A tag cannot move inside itself")))
         assertEquals("The notebook didn’t answer. Try renaming again.", tagRenameError(IOException("offline")))
     }
 

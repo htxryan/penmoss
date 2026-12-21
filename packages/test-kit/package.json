@@ -1,0 +1,28 @@
+{
+  "name": "@penmoss/test-kit",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Private shared test helpers, contract writer, fakes and canary fixtures",
+  "exports": {
+    "./contracts": "./src/contracts.ts",
+    "./fake-github-feedback": "./src/fake-github-feedback.ts",
+    "./agent-markdown": "./src/agent-markdown.ts",
+    "./search-vault": "./src/search-vault.ts",
+    "./search-eval": "./src/search-eval.ts",
+    "./search-ranking": "./src/search-ranking.ts",
+    "./synthetic-vault": "./src/synthetic-vault.ts",
+    "./canaries": "./src/canaries.ts",
+    "./intersection": "./src/intersection.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "fast-check": "4.10.2"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2"
+  }
+}

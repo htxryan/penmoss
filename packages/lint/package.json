@@ -1,0 +1,25 @@
+{
+  "name": "@penmoss/lint",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Penmoss custom ESLint rules (no-literal-colours, tracked-control, command-coverage, confirm-title-case)",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@penmoss/analytics": "workspace:*",
+    "@penmoss/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "eslint": "10.13.0",
+    "typescript-eslint": "8.72.0",
+    "vitest": "5.0.5"
+  }
+}

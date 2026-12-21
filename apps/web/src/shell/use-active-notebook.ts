@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNoteSource, useSourcesState } from '../sources/hooks';
+import { useNoteSource, useSourcesState } from '../sources';
 import type { SidebarNotebooks } from './SidebarBody';
 
 /**

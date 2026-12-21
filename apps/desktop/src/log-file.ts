@@ -31,8 +31,9 @@ import {
   type Limits,
   type ScrubKnown,
   type Scrubber,
-} from '@penmoss/core/analytics';
+} from '@penmoss/analytics';
 import { dropHead, lineAfter, linesBackwards, offsetFrom, sizeOf } from './log-lines';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export { linesBackwards, offsetFrom } from './log-lines';
 export { LineBudget } from './line-budget';
@@ -94,7 +95,7 @@ export class LogFile {
     this.now = options.now ?? Date.now;
     const every = options.ageEveryMs ?? 3_600_000;
     if (every > 0) {
-      this.ageTimer = setInterval(() => void this.enforceAge().catch(() => undefined), every);
+      this.ageTimer = setInterval(() => void bestEffort(this.enforceAge()), every);
       this.ageTimer.unref?.();
     }
   }
@@ -126,18 +127,16 @@ export class LogFile {
   /** Appends one line, scrubbed; never throws and never waits. */
   write(level: LogLevel, source: string, message: string): void {
     if (this.closed) return;
-    try {
+    bestEffort(() => {
       const text = message.length > MAX_MESSAGE ? `${message.slice(0, MAX_MESSAGE)}…` : message;
       const tag = source.replace(/[^a-z0-9-]/gi, '').slice(0, 20) || 'main';
       const line = `${new Date(this.now()).toISOString()} ${level} ${tag} ${this.scrub(text)}\n`;
       this.queue.push(line);
       if (!this.draining) {
         this.draining = true;
-        void this.run(() => this.drain()).catch(() => undefined);
+        void bestEffort(this.run(() => this.drain()));
       }
-    } catch {
-      // Logging never breaks the app.
-    }
+    });
   }
 
   /** Runs `job` after every write and change queued before it. */
@@ -166,7 +165,7 @@ export class LogFile {
   private async closeCurrent(): Promise<void> {
     const handle = this.handle;
     this.handle = null;
-    await handle?.close().catch(() => undefined);
+    await bestEffort(handle?.close());
   }
 
   private async drain(): Promise<void> {
@@ -197,7 +196,7 @@ export class LogFile {
       this.draining = false;
       if (this.queue.length > 0 && !this.closed) {
         this.draining = true;
-        void this.run(() => this.drain()).catch(() => undefined);
+        void bestEffort(this.run(() => this.drain()));
       }
     }
   }
@@ -240,10 +239,10 @@ export class LogFile {
     } else {
       for (const index of (await this.present()).reverse()) {
         if (index === 0) continue;
-        if (index >= files - 1) await unlink(this.file(index)).catch(() => undefined);
-        else await rename(this.file(index), this.file(index + 1)).catch(() => undefined);
+        if (index >= files - 1) await bestEffort(unlink(this.file(index)));
+        else await bestEffort(rename(this.file(index), this.file(index + 1)));
       }
-      await rename(this.path, this.file(1)).catch(() => undefined);
+      await bestEffort(rename(this.path, this.file(1)));
     }
     await this.openCurrent();
   }
@@ -307,7 +306,7 @@ export class LogFile {
         const path = this.file(index);
         if (index >= limits['logs.files']) {
           if (index === 0) await this.closeCurrent();
-          await unlink(path).catch(() => undefined);
+          await bestEffort(unlink(path));
           continue;
         }
         const size = await sizeOf(path);
@@ -337,14 +336,14 @@ export class LogFile {
       if (info.size === 0) return;
       if (info.mtimeMs < cutoff) {
         if (index === 0) await this.closeCurrent();
-        await unlink(path).catch(() => undefined);
+        await bestEffort(unlink(path));
         continue;
       }
       // The oldest file left: only its head can be older than the cutoff.
       const offset = await offsetFrom(path, cutoff);
       if (offset >= info.size) {
         if (index === 0) await this.closeCurrent();
-        await unlink(path).catch(() => undefined);
+        await bestEffort(unlink(path));
         continue;
       }
       if (offset > 0) {

@@ -14,6 +14,7 @@ import androidx.paging.cachedIn
 import androidx.paging.compose.collectAsLazyPagingItems
 import app.penmoss.BuildConfig
 import app.penmoss.DeviceGraph
+import app.penmoss.analytics.Analytics
 import app.penmoss.analytics.AnalyticsCopy
 import app.penmoss.analytics.AnalyticsService
 import app.penmoss.analytics.AnalyticsStore
@@ -24,8 +25,10 @@ import app.penmoss.analytics.Limits
 import app.penmoss.git.firstrun.PRIVACY_POLICY_URL
 import app.penmoss.ui.common.copyText
 import app.penmoss.ui.common.openUrl
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonArray
 
 /** The Settings row's line for Privacy (AC47), as it changes; null while there is no analytics. */
 @Composable
@@ -42,7 +45,7 @@ internal fun PrivacyRoute(device: DeviceGraph, onViewData: () -> Unit, onBack: (
     val analytics = device.analytics
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val state by (analytics?.state ?: remember { kotlinx.coroutines.flow.MutableStateFlow(null) }).collectAsStateWithLifecycle()
+    val state by (analytics?.state ?: remember { MutableStateFlow(null) }).collectAsStateWithLifecycle()
     val counts by remember(analytics) { analytics?.store?.observeCounts() ?: flowOf(emptyMap()) }.collectAsStateWithLifecycle(emptyMap())
     var notice by remember { mutableStateOf<String?>(null) }
     var forgetting by remember { mutableStateOf(false) }
@@ -60,14 +63,14 @@ internal fun PrivacyRoute(device: DeviceGraph, onViewData: () -> Unit, onBack: (
         PrivacyActions(
             onShare = { on ->
                 notice = null
-                app.penmoss.analytics.Analytics.setting("privacy.share", on)
+                Analytics.setting("privacy.share", on)
                 scope.launch { analytics?.answer(if (on) ConsentAnswer.YES else ConsentAnswer.NO, BuildConfig.VERSION_NAME) }
             },
             onViewData = onViewData,
             onResetId = {
                 scope.launch {
                     analytics ?: return@launch
-                    app.penmoss.analytics.Analytics.record("setting", "privacy.reset", mapOf("changed" to true))
+                    Analytics.record("setting", "privacy.reset", mapOf("changed" to true))
                     analytics.resetId()
                     notice = AnalyticsCopy.text("privacy.resetId.done")
                 }
@@ -78,7 +81,7 @@ internal fun PrivacyRoute(device: DeviceGraph, onViewData: () -> Unit, onBack: (
                     forgetting = true
                     notice = when (analytics.forget()) {
                         ForgetOutcome.OK -> {
-                            app.penmoss.analytics.Analytics.record("setting", "privacy.forget", mapOf("changed" to true))
+                            Analytics.record("setting", "privacy.forget", mapOf("changed" to true))
                             AnalyticsCopy.text("forget.done")
                         }
                         ForgetOutcome.OFFLINE -> AnalyticsCopy.text("forget.offline")
@@ -133,7 +136,7 @@ internal fun AnalyticsDataRoute(device: DeviceGraph, onBack: () -> Unit) {
             scope.launch {
                 // The exact body of the last batch sent, or the events on the screen.
                 val text = analytics.store.meta(AnalyticsStore.LAST_BATCH)
-                    ?: kotlinx.serialization.json.JsonArray(events.itemSnapshotList.items.map { it.event().wire() }).toString()
+                    ?: JsonArray(events.itemSnapshotList.items.map { it.event().wire() }).toString()
                 context.copyText(AnalyticsCopy.text("viewer.title"), text)
             }
         },

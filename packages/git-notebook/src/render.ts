@@ -39,7 +39,7 @@ export const UNSUPPORTED_RENDER =
  * One note's markdown, as the mirror writes it, or a base's `.base` YAML (B3); null when this build cannot read its body
  * (content from a newer Penmoss, A1493): its file is then never rewritten from what it can read.
  */
-export function renderNoteFile(
+function renderNoteFile(
   doc: Y.Doc,
   noteId: string,
   path: string,
@@ -60,7 +60,7 @@ export function renderNoteFile(
 }
 
 /** One file of a plugin item's directory (PEN-296): its text, or the attachment it copies. */
-export type ItemRenderFile =
+type ItemRenderFile =
   | { readonly rel: string; readonly text: string }
   | { readonly rel: string; readonly attachment: string };
 
@@ -68,7 +68,7 @@ export type ItemRenderFile =
  * A plugin item's files as its directory holds them (PEN-296, P2), or null when the document is
  * no item with a directory of its own. Deterministic: sorted by path.
  */
-export function renderItemFiles(doc: Y.Doc): ItemRenderFile[] | null {
+function renderItemFiles(doc: Y.Doc): ItemRenderFile[] | null {
   if (itemExt(doc) === null) return null;
   const serializedData = serializePageData(doc);
   const out: ItemRenderFile[] = readItemFiles(doc)
@@ -83,6 +83,31 @@ export function renderItemFiles(doc: Y.Doc): ItemRenderFile[] | null {
     out.sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0));
   }
   return out;
+}
+
+/** What one document renders to in the git tree (PEN-296, A1493). */
+export type RenderedDoc =
+  | { readonly kind: 'item'; readonly files: readonly ItemRenderFile[] }
+  | { readonly kind: 'note'; readonly markdown: string }
+  | { readonly kind: 'unsupported' };
+
+/** Renders one document as its item directory files, note/base markdown, or unsupported sentinel. */
+export function renderDocEntry(
+  doc: Y.Doc,
+  noteId: string,
+  path: string,
+  named: Named,
+  root: string,
+): RenderedDoc {
+  const files = renderItemFiles(doc);
+  if (files) return { kind: 'item', files };
+  const markdown = renderNoteFile(doc, noteId, path, named, root);
+  return markdown === null ? { kind: 'unsupported' } : { kind: 'note', markdown };
+}
+
+/** Extracts the file basename from an item's attachment path (`attachments/<sha>.<ext>`). */
+export function attachmentNameOf(attachment: string): string {
+  return attachment.slice(attachment.lastIndexOf('/') + 1);
 }
 
 /**

@@ -20,7 +20,7 @@ class WordingTest {
         assertEquals("Offline: showing what’s on this phone", statusText(SyncStatus.Offline(1)))
         assertEquals(
             "Penmoss couldn’t sync just now and will try again. Showing what’s on this phone.",
-            statusText(SyncStatus.Offline(1, serverError = true)),
+            statusText(SyncStatus.Offline(1, engineError = true)),
         )
     }
 
@@ -41,7 +41,7 @@ class WordingTest {
     fun noneOfThemHasAStraightApostrophe() {
         val said = listOf(
             statusText(SyncStatus.Offline(1)),
-            statusText(SyncStatus.Offline(1, serverError = true)),
+            statusText(SyncStatus.Offline(1, engineError = true)),
             FeedbackFormModel.queuedMessage(FeedbackOutbox.OFFLINE),
             FeedbackFormModel.queuedMessage("Timed out"),
             FeedbackFormModel.failedMessage(null, "Refused"),

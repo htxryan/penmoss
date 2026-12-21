@@ -34,7 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.NotebookGraph
 import app.penmoss.analytics.trackedClick
 import app.penmoss.editor.NoteComments
-import app.penmoss.engine.bridge.CommentTarget
+import app.penmoss.engine.api.CommentTarget
 import app.penmoss.engine.bridge.CommentThread
 import app.penmoss.engine.bridge.DraftSource
 import app.penmoss.engine.bridge.ThreadStatus
@@ -71,7 +71,7 @@ internal fun PageChatSheet(
     val draft by comments.draft.collectAsStateWithLifecycle()
     val chat = chatThread(state.threads)
     val scope = rememberCoroutineScope()
-    val sendTo = remember(pageId) { SendToModel(graph.comments, scope) }
+    val sendTo = remember(pageId) { SendToModel(graph.api, scope) }
     val sendToUi by sendTo.ui.collectAsStateWithLifecycle()
     var target by remember { mutableStateOf<CommentTarget?>(null) }
     var picking by remember { mutableStateOf(false) }

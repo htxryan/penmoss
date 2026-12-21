@@ -1,5 +1,6 @@
 package app.penmoss.analytics
 
+import app.penmoss.engine.Contracts
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -7,7 +8,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
 /**
  * The phone's `app window` event (PEN-174): its size in dp rounded to 10 and full screen, once as
@@ -18,7 +18,7 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class WindowEventsTest {
     private val catalogue = AnalyticsCatalogue.parse(
-        (System.getProperty("penmoss.contract")?.let { File(it).resolveSibling("analytics-v1.json") } ?: File("../contract/analytics-v1.json")).readText(),
+        Contracts.read("analytics-catalogue-v1.json"),
     )
     private val session = AnalyticsFormat.newSessionId()
     private val recorded = mutableListOf<Map<String, Any?>>()

@@ -18,16 +18,8 @@ import type { PropertySchema } from '@penmoss/core/properties';
 import { readBase, setFilters, setView } from '@penmoss/model/base';
 import { readTitle } from '@penmoss/model/note';
 import type * as Y from '@y/y';
-import {
-  type CSSProperties,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
-import { useNotes } from '../notes/hooks';
-import type { OpenNote } from '../notes/open-note';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { type OpenNote, useNotes } from '../notes';
 
 /** The base's document, open while the page shows, and its title and definition as they are. */
 export function useOpenBase(id: string): {
@@ -98,30 +90,4 @@ export interface BuilderContext {
 /** The kind of condition a property takes here. */
 export function kindOf(context: BuilderContext, property: string): ConditionKind {
   return propertyConditionKind(context.properties, property);
-}
-
-/**
- * A menu placed in the window rather than under its button (`.bx-winmenu`): above or below,
- * whichever has more room. For a menu inside something that scrolls or clips, such as the view
- * tabs' strip or the summary row at the table's foot.
- */
-export function useWindowMenu(width = 176) {
-  const anchor = useRef<HTMLDivElement>(null);
-  const [style, setStyle] = useState<CSSProperties>({});
-  const onOpenChange = (open: boolean) => {
-    const box = anchor.current?.getBoundingClientRect();
-    if (!open || !box) return;
-    const below = window.innerHeight - box.bottom - 8;
-    const above = box.top - 8;
-    const px = (n: number) => `${Math.round(n)}px`;
-    setStyle({
-      ...(box.left + width > window.innerWidth
-        ? { '--bx-mr': px(window.innerWidth - box.right) }
-        : { '--bx-ml': px(box.left) }),
-      ...(below >= above
-        ? { '--bx-mt': px(box.bottom + 4), '--bx-mh': px(below) }
-        : { '--bx-mb': px(window.innerHeight - box.top + 4), '--bx-mh': px(above) }),
-    } as CSSProperties);
-  };
-  return { anchor, style, onOpenChange };
 }

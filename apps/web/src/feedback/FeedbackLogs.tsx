@@ -1,5 +1,5 @@
 /** A bug report's Attach Anonymised Logs in Send Feedback (PEN-137; FeedbackDialog.tsx). */
-import { analyticsCopy, formatReportSize, reportHours, textBytes } from '@penmoss/core/analytics';
+import { analyticsCopy, formatReportSize, reportHours, textBytes } from '@penmoss/analytics';
 import type { ShownLogs } from './report-logs';
 
 /**

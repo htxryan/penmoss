@@ -5,10 +5,27 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.work.Configuration
+import app.penmoss.analytics.Analytics
+import app.penmoss.analytics.AnalyticsCatalogue
+import app.penmoss.analytics.AnalyticsFormat
+import app.penmoss.analytics.AnalyticsWork
+import app.penmoss.capture.ClipRenderService
+import app.penmoss.editor.NotePages
+import app.penmoss.engine.attempt
+import app.penmoss.engine.settings.ThemeCatalogue
+import app.penmoss.git.GitNotebookHub
+import app.penmoss.git.GitWorkerFactory
+import app.penmoss.log.PenmossLog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
@@ -18,7 +35,7 @@ class PenmossApp : Application(), Configuration.Provider {
         private set
 
     /** Robolectric tests of the activities run against a graph of their own (an in-memory database, a fake API). */
-    @androidx.annotation.VisibleForTesting
+    @VisibleForTesting
     fun useGraph(replacement: DeviceGraph) {
         graph = replacement
     }
@@ -26,13 +43,13 @@ class PenmossApp : Application(), Configuration.Provider {
     /** WorkManager starts on demand with git notebooks' worker factory (T50 G8, A881); its default start-up is off in the manifest. */
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
-            .setWorkerFactory(app.penmoss.git.GitWorkerFactory { graph.git })
+            .setWorkerFactory(GitWorkerFactory { graph.git })
             .build()
 
     /** Short of memory with the app out of sight: the editor's page kept for the next note goes (PEN-294). */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) app.penmoss.editor.NotePages.Warm.drop()
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) NotePages.Warm.drop()
     }
 
     override fun onCreate() {
@@ -41,7 +58,7 @@ class PenmossApp : Application(), Configuration.Provider {
         if (BuildConfig.DEBUG) DebugStrictMode.install()
         // The web clip renderer's own process (PEN-213): a web view that may draw a whole page,
         // with its own web data, and nothing of the app's start-up.
-        if (getProcessName().endsWith(app.penmoss.capture.ClipRenderService.PROCESS)) {
+        if (getProcessName().endsWith(ClipRenderService.PROCESS)) {
             android.webkit.WebView.setDataDirectorySuffix("clip")
             android.webkit.WebView.enableSlowWholeDocumentDraw()
             return
@@ -49,28 +66,28 @@ class PenmossApp : Application(), Configuration.Provider {
         // The catalogues the app ships, read and parsed off the main thread while it starts (PEN-298):
         // the first event and the theme wait for them.
         Thread({
-            runCatching { app.penmoss.analytics.AnalyticsCatalogue.bundled }
-            runCatching { app.penmoss.engine.settings.ThemeCatalogue.bundled }
+            runCatching { AnalyticsCatalogue.bundled }
+            runCatching { ThemeCatalogue.bundled }
         }, "penmoss-catalogues").start()
         // The app's own log (PEN-137): scrubbed, rotated and aged on this phone, whatever the answer below.
-        app.penmoss.log.PenmossLog.install(this)
+        PenmossLog.install(this)
         // Usage analytics (PEN-137): recorded on this phone whatever the answer, sent only with it.
         val http = newHttp()
         val analytics = runCatching {
-            app.penmoss.analytics.AnalyticsWork.create(
+            AnalyticsWork.create(
                 this,
                 http,
-                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default),
-                onLimits = app.penmoss.log.PenmossLog::applyLimits,
+                CoroutineScope(SupervisorJob() + Dispatchers.Default),
+                onLimits = PenmossLog::applyLimits,
             )
         }.getOrNull()
-        app.penmoss.analytics.Analytics.install(analytics)
+        Analytics.install(analytics)
         graph = DeviceGraph(this, analytics = analytics, http = http)
         analytics?.let { service ->
-            app.penmoss.analytics.Analytics.record("app", "launch")
-            graph.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching { service.followLimits() }
-                runCatching { service.prune() }
+            Analytics.record("app", "launch")
+            graph.scope.launch(Dispatchers.IO) {
+                attempt { service.followLimits() }
+                attempt { service.prune() }
             }
         }
         // What scrub #1 knows: the GitHub login, the notebooks' names, repositories and branches.
@@ -81,17 +98,17 @@ class PenmossApp : Application(), Configuration.Provider {
         registerActivityLifecycleCallbacks(graph.activities)
         // Git notebooks' background runs follow the notebooks on this phone (G8); a phone that
         // never had one loads nothing of them.
-        if (app.penmoss.git.GitNotebookHub.anyEver(this)) graph.git.scheduleWork()
+        if (GitNotebookHub.anyEver(this)) graph.git.scheduleWork()
         val connectivity = getSystemService(ConnectivityManager::class.java)
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             object : DefaultLifecycleObserver {
-                private var inFront: kotlinx.coroutines.Job? = null
+                private var inFront: Job? = null
                 private var since = 0L
 
                 override fun onStart(owner: LifecycleOwner) {
                     graph.cameToFront()
                     since = System.currentTimeMillis()
-                    app.penmoss.analytics.Analytics.record("app", "foreground")
+                    Analytics.record("app", "foreground")
                     inFront?.cancel()
                     inFront = graph.analytics?.whileInFront()
                     runCatching {
@@ -109,10 +126,10 @@ class PenmossApp : Application(), Configuration.Provider {
                     graph.leftScreen()
                     inFront?.cancel()
                     inFront = null
-                    app.penmoss.analytics.Analytics.record(
+                    Analytics.record(
                         "app",
                         "background",
-                        mapOf("active" to app.penmoss.analytics.AnalyticsFormat.durationBucket(System.currentTimeMillis() - since)),
+                        mapOf("active" to AnalyticsFormat.durationBucket(System.currentTimeMillis() - since)),
                     )
                     graph.analytics?.leftScreen()
                 }
@@ -133,13 +150,13 @@ class OnlineAgain(private val onBack: () -> Unit) : ConnectivityManager.NetworkC
     @Volatile
     private var current: Network? = null
 
-    private val up = kotlinx.coroutines.flow.MutableStateFlow(true)
+    private val up = MutableStateFlow(true)
 
     /**
      * Whether a validated network is up, as far as the app has seen while in front (true until
      * it knows).
      */
-    val online: kotlinx.coroutines.flow.StateFlow<Boolean> = up
+    val online: StateFlow<Boolean> = up
 
     /** Called before registering: the network already up, if validated, is not news. */
     fun registered(active: Network?, validated: Boolean) {

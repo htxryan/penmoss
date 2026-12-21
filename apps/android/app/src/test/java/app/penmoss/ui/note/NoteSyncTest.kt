@@ -96,8 +96,8 @@ class NoteSyncTest {
 
     @Test
     fun theNotesSyncState() {
-        val offline = SyncStatus.Offline(1, serverError = false)
-        val failing = SyncStatus.Offline(1, serverError = true)
+        val offline = SyncStatus.Offline(1, engineError = false)
+        val failing = SyncStatus.Offline(1, engineError = true)
         fun state(status: SyncStatus, unsent: Int = 0, waiting: Int = 0, failed: Int = 0) = noteSyncState(status, unsent, waiting, failed).state
         assertEquals(NoteSyncState.SYNCED, state(SyncStatus.Synced(1)))
         assertEquals(NoteSyncState.SYNCED, state(SyncStatus.Syncing))

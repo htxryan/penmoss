@@ -7,7 +7,7 @@
  * shape. A typing burst is recorded at the end of the second it covers (TypingGate), so a frame
  * looks one second ahead and spreads the burst over it.
  */
-import { TYPING_GAP_MS, tokenLength, withLength } from '@penmoss/core/analytics';
+import { TYPING_GAP_MS, tokenLength, withLength } from '@penmoss/analytics';
 
 /** A prop's value, as recorded. */
 type PropValue = string | number | boolean | readonly string[];

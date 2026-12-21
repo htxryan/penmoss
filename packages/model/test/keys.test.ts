@@ -6,7 +6,7 @@ import { noteFields } from '../src/note-fields';
 import { createYjs14Replica } from '../src/yjs14';
 import { copyNote, fillRecord, recordFromDoc, toMeta } from '../src/records';
 import { createFolder, raiseFolderKeyFloor, readWorkspace, setFolderKeys } from '../src/workspace';
-import { deleteFolder, restoreFolder } from '../src/workspace-trash';
+import { deleteFolder, restoreFolder } from '../src/workspace/trash';
 
 describe('model note keys and folder counters', () => {
   it('stores, reads, renders, and backfills note keys while omitting keys on copy', () => {

@@ -11,7 +11,7 @@
 import { readTitle } from '@penmoss/model/note';
 import { readWorkspace } from '@penmoss/model/workspace';
 import * as Y from '@y/y';
-import { toBase64 } from '../base64';
+import { toBase64 } from '@penmoss/core/base64';
 import { racedCopies, recoveredFromOf, unregisterCopy } from '../purge';
 import type { NotebookReplica, WithheldCopy } from '../replica';
 import type { CopyToWithhold, EngineOptions } from './options';

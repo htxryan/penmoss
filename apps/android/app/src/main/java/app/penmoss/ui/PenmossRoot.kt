@@ -1,6 +1,7 @@
 package app.penmoss.ui
 
 import android.net.Uri
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
@@ -26,10 +27,19 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.penmoss.NotebookGraph
+import app.penmoss.analytics.TrackLayout
+import app.penmoss.capture.CaptureTileService
 import app.penmoss.editor.NewNoteRequest
 import app.penmoss.engine.bridge.PeriodKind
 import app.penmoss.engine.notes.Ulid
+import app.penmoss.engine.settings.PluginFeatures
+import app.penmoss.engine.settings.SettingKeys
+import app.penmoss.git.LastPlace
 import app.penmoss.sync.SyncStatus
+import app.penmoss.ui.bases.LocalGuidedNewBase
+import app.penmoss.ui.common.ItemIconsHost
+import app.penmoss.ui.common.LocalKeyConflicts
+import app.penmoss.ui.common.LocalNoteKeys
 import app.penmoss.ui.common.LocalNoteSelection
 import app.penmoss.ui.common.NoteSelection
 import app.penmoss.ui.common.PenmossSnackbar
@@ -43,15 +53,24 @@ import app.penmoss.ui.home.stoppedLine
 import app.penmoss.ui.journal.journalRoutes
 import app.penmoss.ui.keys.RootCommands
 import app.penmoss.ui.keys.rootActions
+import app.penmoss.ui.note.NoteInserts
 import app.penmoss.ui.note.noteRoutes
+import app.penmoss.ui.plugins.rememberFeatureOn
 import app.penmoss.ui.properties.propertyRoutes
 import app.penmoss.ui.search.ActionTargets
 import app.penmoss.ui.search.searchRoutes
+import app.penmoss.ui.settings.LocalPrimaryNotebookName
+import app.penmoss.ui.settings.SettingsHost
+import app.penmoss.ui.settings.SettingsRoutes
 import app.penmoss.ui.settings.feedbackRoutes
+import app.penmoss.ui.settings.rememberPrimaryName
 import app.penmoss.ui.settings.settingsRoutes
 import app.penmoss.ui.tags.tagRoutes
 import app.penmoss.ui.tasks.taskRoutes
 import app.penmoss.ui.trash.trashRoutes
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonPrimitive
 
 /** The note in front, when a note's screen is: feedback's context describes it (T49). */
 private fun noteOpen(nav: NavController): String? =
@@ -71,19 +90,19 @@ fun PenmossRoot(graph: NotebookGraph, deepLinks: DeepLinkInbox = DeepLinkInbox()
     // The lists' selection mode (T42 on Android, NT26, A652), which their rows join.
     val selection = remember { NoteSelection() }
     // The screens' layout, for usage analytics (PEN-174): the drawer, the note's panel and the settings they show.
-    app.penmoss.analytics.TrackLayout(graph) {
+    TrackLayout(graph) {
         // New Base's menu items end in "…" while Guided New Base asks first (PEN-274).
         val settings by graph.device.settings.collectAsStateWithLifecycle()
         val conflictingKeys by remember(graph) { graph.database.notes().observeConflictingKeys() }.collectAsStateWithLifecycle(emptyList())
-        val keysOn = app.penmoss.ui.plugins.rememberFeatureOn(graph, app.penmoss.engine.settings.PluginFeatures.NOTE_KEYS)
+        val keysOn = rememberFeatureOn(graph, PluginFeatures.NOTE_KEYS)
         CompositionLocalProvider(
             LocalNoteSelection provides selection,
-            app.penmoss.ui.common.LocalNoteKeys provides keysOn,
-            app.penmoss.ui.common.LocalKeyConflicts provides if (keysOn) conflictingKeys.toSet() else emptySet(),
-            app.penmoss.ui.bases.LocalGuidedNewBase provides settings.settings.guidedNewBase,
+            LocalNoteKeys provides keysOn,
+            LocalKeyConflicts provides if (keysOn) conflictingKeys.toSet() else emptySet(),
+            LocalGuidedNewBase provides settings.settings.guidedNewBase,
         ) {
             // Icons on notes, folders and tags while the Icons plugin is on (PEN-371).
-            app.penmoss.ui.common.ItemIconsHost(graph) { Screens(graph, deepLinks) }
+            ItemIconsHost(graph) { Screens(graph, deepLinks) }
         }
     }
 }
@@ -141,23 +160,23 @@ private fun Screens(graph: NotebookGraph, deepLinks: DeepLinkInbox) {
     LaunchedEffect(restore) {
         val place = restore ?: return@LaunchedEffect
         when (place.kind) {
-            app.penmoss.git.LastPlace.Kind.NOTE -> place.id?.let { nav.navigate("note/$it") }
-            app.penmoss.git.LastPlace.Kind.FOLDER -> place.id?.let { nav.navigate("folder/$it") }
-            app.penmoss.git.LastPlace.Kind.SETTINGS -> nav.navigate(app.penmoss.ui.settings.SettingsRoutes.HOME)
-            app.penmoss.git.LastPlace.Kind.NOTES -> Unit
+            LastPlace.Kind.NOTE -> place.id?.let { nav.navigate("note/$it") }
+            LastPlace.Kind.FOLDER -> place.id?.let { nav.navigate("folder/$it") }
+            LastPlace.Kind.SETTINGS -> nav.navigate(SettingsRoutes.HOME)
+            LastPlace.Kind.NOTES -> Unit
         }
         deepLinks.restored(place)
     }
     LaunchedEffect(front?.id) {
         val entry = front ?: return@LaunchedEffect
-        val place = app.penmoss.git.LastPlace.of(graph.localId, entry.destination.route, entry.arguments)
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.penmoss.git.LastPlace.write(root.context.applicationContext, place) }
+        val place = LastPlace.of(graph.localId, entry.destination.route, entry.arguments)
+        withContext(Dispatchers.IO) { LastPlace.write(root.context.applicationContext, place) }
     }
 
     // Screens slide sideways like the rest of Android (A351, PenmossNavHost).
     Box(Modifier.fillMaxSize()) {
         // Settings' (i) names the primary notebook on every Settings screen (A1560).
-        CompositionLocalProvider(app.penmoss.ui.settings.LocalPrimaryNotebookName provides app.penmoss.ui.settings.rememberPrimaryName(graph.device)) {
+        CompositionLocalProvider(LocalPrimaryNotebookName provides rememberPrimaryName(graph.device)) {
             PenmossNavHost(nav, startDestination = "home") {
                 homeRoutes(root, sync)
                 folderRoutes(root)
@@ -171,7 +190,7 @@ private fun Screens(graph: NotebookGraph, deepLinks: DeepLinkInbox) {
                 journalRoutes(root)
                 // Settings over this notebook's screens (PEN-146): the same screens as the app's first screen's.
                 settingsRoutes(
-                    app.penmoss.ui.settings.SettingsHost(
+                    SettingsHost(
                         graph.device,
                         nav,
                         root.context,
@@ -179,7 +198,7 @@ private fun Screens(graph: NotebookGraph, deepLinks: DeepLinkInbox) {
                         openFeedback = { from -> root.openFeedback(from, null, null, from, 0) },
                         syncPass = sync.pass,
                         openNotebook = { id ->
-                            if (id == graph.localId) nav.popBackStack("home", false) else app.penmoss.ui.MainActivity.openNotebook(root.context, id)
+                            if (id == graph.localId) nav.popBackStack("home", false) else MainActivity.openNotebook(root.context, id)
                         },
                     ),
                 )
@@ -224,7 +243,7 @@ private fun rememberActionTargets(root: RootUi): ActionTargets {
     val nav = root.nav
     val context = root.context
     val appearance by root.graph.device.appearance.collectAsStateWithLifecycle()
-    val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+    val systemDark = isSystemInDarkTheme()
     return ActionTargets(
         open = { route -> nav.navigate(route) { popUpTo(SEARCH_ROUTE) { inclusive = true } } },
         home = { nav.popBackStack("home", false) },
@@ -246,12 +265,12 @@ private fun rememberActionTargets(root: RootUi): ActionTargets {
         },
         capture = {
             nav.popBackStack(SEARCH_ROUTE, true)
-            context.startActivity(app.penmoss.capture.CaptureTileService.captureIntent(context))
+            context.startActivity(CaptureTileService.captureIntent(context))
         },
         periodic = { kind -> nav.navigate(periodicNoteRoute(kind.wire, null)) { popUpTo(SEARCH_ROUTE) { inclusive = true } } },
         toggleDark = {
             nav.popBackStack(SEARCH_ROUTE, true)
-            root.graph.device.changeSetting(app.penmoss.engine.settings.SettingKeys.MODE, kotlinx.serialization.json.JsonPrimitive(if (appearance.isDark(systemDark)) "light" else "dark"))
+            root.graph.device.changeSetting(SettingKeys.MODE, JsonPrimitive(if (appearance.isDark(systemDark)) "light" else "dark"))
         },
         // The screen behind Search, once Search has closed, is what is captured (A801).
         feedback = {
@@ -261,7 +280,7 @@ private fun rememberActionTargets(root: RootUi): ActionTargets {
         // The note it opened over inserts the block once it shows again (PEN-296 T5).
         insertBlock = { noteId, item ->
             nav.popBackStack(SEARCH_ROUTE, true)
-            app.penmoss.ui.note.NoteInserts.ask(noteId, item)
+            NoteInserts.ask(noteId, item)
         },
     )
 }
@@ -394,6 +413,6 @@ internal fun statusText(status: SyncStatus, now: Long = System.currentTimeMillis
     SyncStatus.Syncing -> "Syncing…"
     is SyncStatus.Synced -> "Synced ${timeAgo(status.at, now)}"
     is SyncStatus.Offline ->
-        if (status.serverError) "Penmoss couldn’t sync just now and will try again. Showing what’s on this phone."
+        if (status.engineError) "Penmoss couldn’t sync just now and will try again. Showing what’s on this phone."
         else "Offline: showing what’s on this phone"
 }

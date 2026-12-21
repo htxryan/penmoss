@@ -8,19 +8,16 @@
  */
 import { Icon } from '@penmoss/ui/icons';
 import { useId, useState } from 'react';
-import type { DesktopUpdateChannel } from '../desktop/bridge';
+import type { DesktopUpdateChannel } from '@penmoss/host-api';
 import { navigate } from '../router';
-import { SettingRow, Switch } from '../pages/settings-rows';
+import { SettingRow, SettingsHeader, Switch } from '../settings/kit';
 import { UPDATES_PATH, type UpdateNoticeModel } from './notice';
 import { versionLabel } from './notes';
 import { OpenSourceNotices } from './OpenSourceNotices';
 import { WhatsNew } from './ReleaseNotes';
 import { checkedLine, updateChip, updateStatus, useUpdates } from './updates';
-import { ActionToast } from '../toasts/ActionToast';
-import { ToastSlot } from '../toasts/ToastSlot';
-import { SettingsHeader } from '../pages/SettingsHeader';
-import { Segmented } from '../shell/Segmented';
-import { useNow } from '../shell/use-now';
+import { ActionToast, ToastSlot } from '../toasts';
+import { Segmented, useNow } from '../shell';
 
 const CHANNELS: ReadonlyArray<{ value: DesktopUpdateChannel; label: string }> = [
   { value: 'stable', label: 'Stable' },

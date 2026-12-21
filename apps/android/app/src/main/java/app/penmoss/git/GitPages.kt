@@ -8,6 +8,7 @@ import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
+import androidx.annotation.VisibleForTesting
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewClientCompat
@@ -37,7 +38,7 @@ object GitPages {
 
     /** The commit check's own origin, apart from every engine page's. */
     const val GUARD_HOST = "git-guard.penmoss.invalid"
-    @androidx.annotation.VisibleForTesting
+    @VisibleForTesting
     const val GUARD_ORIGIN = "https://$GUARD_HOST"
 
     /** The host a page of [role] is served from. */

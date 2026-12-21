@@ -1,3 +1,4 @@
+import { bestEffort } from '@penmoss/core/best-effort';
 /**
  * The tracked clicks (PEN-137, PEN-175): one capture-phase listener for every page that records
  * its controls, the Mac's and the web's (apps/web/src/analytics/track.ts) and Android's editor
@@ -57,21 +58,17 @@ function tracked(target: EventTarget | null): { control: Element; id: string } |
 /** Listens in `doc` for each use of a tracked control and calls `send`; returns its removal. */
 export function installClickListener(doc: Document, send: SendClick): () => void {
   const onClick = (event: MouseEvent) => {
-    try {
+    bestEffort(() => {
       const found = tracked(event.target);
       if (!found || changesOnly(found.control)) return;
       send(found.id, clickState(found.control));
-    } catch {
-      // Recording never breaks a click.
-    }
+    });
   };
   const onChange = (event: Event) => {
-    try {
+    bestEffort(() => {
       const found = tracked(event.target);
       if (found && changesOnly(found.control)) send(found.id, undefined);
-    } catch {
-      // Recording never breaks a change.
-    }
+    });
   };
   doc.addEventListener('click', onClick, true);
   doc.addEventListener('change', onChange, true);

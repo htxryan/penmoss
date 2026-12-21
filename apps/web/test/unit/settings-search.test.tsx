@@ -3,8 +3,8 @@ import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SETTINGS_SECTIONS, type SettingsSection } from '../../src/router';
-import { SettingsSearch, SettingsSearchResults } from '../../src/pages/SettingsSearch';
-import { revealSetting, useSettingsSearch } from '../../src/pages/settings-search';
+import { SettingsSearch, SettingsSearchResults } from '../../src/settings/SettingsSearch';
+import { revealSetting, useSettingsSearch } from '../../src/settings/settings-search';
 import { isTitleCase, titleCaseProblem } from '@penmoss/core/title-case';
 import {
   searchSettings,
@@ -13,7 +13,7 @@ import {
   SETTINGS_PAGES,
   settingId,
   type SettingEntry,
-} from '../../src/pages/settings-index';
+} from '../../src/settings/settings-index';
 
 // PEN-146: Search Settings finds a setting by its label, its help or another name for it, on the
 // pages this build shows, and opens it on its page.

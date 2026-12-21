@@ -9,20 +9,12 @@
  * after a rename (`contextText`).
  */
 
+import { docInlineText, isInlineContainer, walkDoc, type DocJson } from './doc-json';
 import { findHeading } from './line-symbols';
 import { stringOrNull } from './guards';
 import { keyMentionRanges } from './keys';
 
-/** The part of ProseMirror's JSON form that link extraction reads. */
-export interface DocJson {
-  readonly type?: string;
-  readonly attrs?: Readonly<Record<string, unknown>> | undefined;
-  readonly content?: readonly DocJson[] | undefined;
-  readonly text?: string | undefined;
-  readonly marks?:
-    | readonly { readonly type: string; readonly attrs?: Readonly<Record<string, unknown>> }[]
-    | undefined;
-}
+export type { DocJson };
 
 /** A wikilink or embed as stored: `noteId` is null while the link is unresolved. */
 export interface LinkRef {
@@ -72,20 +64,18 @@ export function linkRefOf(attrs: Readonly<Record<string, unknown>> | undefined):
 /** Every wikilink and embed in a document, in document order. */
 export function extractLinks(doc: DocJson): NoteLink[] {
   const links: NoteLink[] = [];
-  const visit = (node: DocJson) => {
+  walkDoc(doc, (node) => {
     if (node.type === 'embed') {
       const ref = linkRefOf(node.attrs);
       links.push({ ...ref, embed: true, context: [ref] });
-      return;
+      return false;
     }
-    const children = node.content ?? [];
-    if (children.some((child) => child.type === 'text' || child.type === 'wikilink')) {
-      textblockLinks(children, links);
-      return;
+    if (isInlineContainer(node)) {
+      textblockLinks(node.content ?? [], links);
+      return false;
     }
-    for (const child of children) visit(child);
-  };
-  visit(doc);
+    return undefined;
+  });
   return links;
 }
 
@@ -95,16 +85,16 @@ export function extractLinks(doc: DocJson): NoteLink[] {
  */
 export function extractKeyRefs(doc: DocJson): KeyRef[] {
   const refs: KeyRef[] = [];
-  const visit = (node: DocJson) => {
-    if (node.type === 'codeBlock' || node.type === 'rawMarkdown' || node.type === 'embed') return;
-    const children = node.content ?? [];
-    if (children.some((child) => child.type === 'text' || child.type === 'wikilink')) {
-      textblockKeyRefs(children, refs);
-      return;
+  walkDoc(doc, (node) => {
+    if (node.type === 'codeBlock' || node.type === 'rawMarkdown' || node.type === 'embed') {
+      return false;
     }
-    for (const child of children) visit(child);
-  };
-  visit(doc);
+    if (isInlineContainer(node)) {
+      textblockKeyRefs(node.content ?? [], refs);
+      return false;
+    }
+    return undefined;
+  });
   return refs;
 }
 
@@ -290,12 +280,7 @@ export function headingsOf(doc: DocJson): { level: number; text: string }[] {
 }
 
 function inlineText(node: DocJson): string {
-  return (node.content ?? [])
-    .map(
-      (child) =>
-        child.text ?? (child.type === 'wikilink' ? linkLabel(linkRefOf(child.attrs), null) : ''),
-    )
-    .join('');
+  return docInlineText(node, { wikilink: (child) => linkLabel(linkRefOf(child.attrs), null) });
 }
 
 /**
@@ -339,7 +324,7 @@ export interface NoteAttachment {
  */
 export function extractAttachments(doc: DocJson): NoteAttachment[] {
   const out = new Map<string, NoteAttachment>();
-  const walk = (node: DocJson) => {
+  walkDoc(doc, (node) => {
     const attrs = (node.attrs ?? {}) as {
       src?: unknown;
       href?: unknown;
@@ -356,9 +341,7 @@ export function extractAttachments(doc: DocJson): NoteAttachment[] {
             : '';
       out.set(path, { path, name });
     }
-    for (const child of node.content ?? []) walk(child);
-  };
-  walk(doc);
+  });
   return [...out.values()];
 }
 

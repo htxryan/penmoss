@@ -1,0 +1,64 @@
+/*
+ * Drag handle and drop line (T14), positioned against the note body. The editor's own
+ * element holds them: it moves between note views with the editor (T31).
+ */
+.note-body,
+.note-editor {
+  position: relative;
+}
+
+.pm-drag-handle {
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-lg);
+  line-height: var(--pm-leading-none);
+  cursor: grab;
+  touch-action: none;
+}
+
+.pm-drag-handle[hidden] {
+  display: none;
+}
+
+.pm-drag-handle:hover,
+.pm-drag-handle.is-dragging {
+  background: var(--pm-hover);
+  color: var(--pm-fg);
+}
+
+.pm-drag-handle.is-dragging {
+  cursor: grabbing;
+}
+
+.pm-drop-indicator {
+  position: absolute;
+  z-index: 5;
+  height: 2px;
+  border-radius: 0;
+  background: var(--pm-accent);
+  pointer-events: none;
+}
+
+.pm-drop-indicator[hidden] {
+  display: none;
+}
+
+.note-body .pm-block-dragging {
+  opacity: 0.45;
+}
+
+/* No hover on touch screens: the keyboard shortcut and the menu cover moving blocks there. */
+@media (hover: none) {
+  .pm-drag-handle {
+    display: none;
+  }
+}

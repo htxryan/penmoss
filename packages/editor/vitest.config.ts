@@ -5,6 +5,6 @@ export default defineConfig({
   test: {
     ...sharedTest({ include: ['test/**/*.test.ts'] }),
     environment: 'happy-dom',
-    setupFiles: ['test/support/intersection.ts'],
+    setupFiles: ['@penmoss/test-kit/intersection'],
   },
 });

@@ -1,17 +1,15 @@
 /**
- * Plugin kinds' icons on Android (PEN-296): `KindIconsCore.kt` is each of `KIND_ICONS` drawn by
- * the web's Icon (`packages/ui/src/icons/Icon.tsx`) as path data, its circles and rectangles made
- * paths, so the phone shows a kind with the Mac's icon and nothing is copied by hand.
+ * Shared app, editor, base, settings, and plugin kind icons on Android (PEN-296, T8 of PEN-401):
+ * `KindIconsCore.kt` is generated straight from `@penmoss/core/icon-paths` (`UI_ICON_SHAPES`), so
+ * the phone draws the exact same 24 × 24 paths as the web and nothing is copied by hand.
  *
  * After changing an icon or `KIND_ICONS`, write the file again:
  * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/web exec vitest run test/unit/android-kind-icons.test.ts`.
  */
 import { fileURLToPath } from 'node:url';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { UI_ICON_SHAPES, type IconName, type IconShape } from '@penmoss/core/icon-paths';
 import { generated, kotlinFile, kotlinString } from '@penmoss/core/node/kotlin-source';
 import { KIND_ICONS, SHIPPED, TURN_ON_ROW_ICONS } from '@penmoss/plugins';
-import { Icon } from '@penmoss/ui/icons';
 import { describe, expect, it } from 'vitest';
 
 const KOTLIN = fileURLToPath(
@@ -21,69 +19,105 @@ const KOTLIN = fileURLToPath(
   ),
 );
 
-const attr = (tag: string, name: string): string | null =>
-  new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1] ?? null;
-const num = (tag: string, name: string): number => Number(attr(tag, name) ?? 0);
-
-/** One drawn shape as path data, and whether it is filled (a dot) rather than stroked. */
-function shapes(markup: string): { d: string; filled: boolean }[] {
-  const out: { d: string; filled: boolean }[] = [];
-  for (const [tag] of markup.matchAll(/<(path|rect|circle)\b[^>]*>/g)) {
-    const filled = attr(tag, 'fill') === 'currentColor';
-    if (tag.startsWith('<path')) {
-      out.push({ d: attr(tag, 'd')!, filled });
-    } else if (tag.startsWith('<circle')) {
-      const [cx, cy, r] = [num(tag, 'cx'), num(tag, 'cy'), num(tag, 'r')];
-      out.push({
-        d: `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`,
-        filled,
-      });
-    } else {
-      const [x, y, w, h, rx] = [
-        num(tag, 'x'),
-        num(tag, 'y'),
-        num(tag, 'width'),
-        num(tag, 'height'),
-        num(tag, 'rx'),
-      ];
-      const r = Math.min(rx, w / 2, h / 2);
-      out.push({
-        d:
-          r > 0
-            ? `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${-(w - 2 * r)}a${r} ${r} 0 0 1 ${-r} ${-r}v${-(h - 2 * r)}a${r} ${r} 0 0 1 ${r} ${-r}z`
-            : `M${x} ${y}h${w}v${h}h${-w}z`,
-        filled,
-      });
-    }
-  }
-  return out;
-}
+/** App icons drawn on Android (`BaseIcons.kt`, `EditorIcons.kt`, `SettingsIcons.kt`, `BaseIcon`). */
+const ANDROID_APP_ICONS: readonly IconName[] = [
+  'base',
+  'board',
+  'cards',
+  'filter',
+  'eyeOff',
+  'sort',
+  'group',
+  'sliders',
+  'more',
+  'list',
+  'bold',
+  'italic',
+  'code',
+  'link',
+  'heading',
+  'footnote',
+  'numberedList',
+  'checklist',
+  'indent',
+  'outdent',
+  'picture',
+  'undo',
+  'redo',
+  'plus',
+  'star',
+  'check',
+  'grip',
+  'nextCell',
+  'previousCell',
+  'addRow',
+  'addColumn',
+  'attach',
+  'palette',
+  'journal',
+  'inbox',
+  'refresh',
+  'panelL',
+  'file',
+  'sun',
+  'moon',
+  'monitor',
+  'folder',
+  'folderPlus',
+  'notebook',
+  'globe',
+  'sparkle',
+  'terminal',
+  'key',
+  'info',
+  'laptop',
+  'keyboard',
+  'widthFull',
+  'search',
+  'today',
+  'week',
+  'graph',
+  'command',
+  'gear',
+  'comment',
+  'history',
+  'trash',
+  'pin',
+  'shield',
+  'copy',
+];
 
 const round = (d: string) =>
   d.replace(/-?\d+\.\d{4,}/g, (n) => String(Math.round(Number(n) * 1000) / 1000));
 
+function formatShape(shape: IconShape): string {
+  const filled = Boolean(shape.filled);
+  const stroke = shape.strokeWidth !== undefined ? `, strokeWidth = ${shape.strokeWidth}f` : '';
+  return `KindShape(${kotlinString(round(shape.d))}, filled = ${filled}${stroke})`;
+}
+
 function kotlin(): string {
-  // Settings → Plugins' own icon too (`plugin`), which the phone's Settings draws, and Turn On…'s
-  // rows' icons (PEN-331).
-  const names = [...new Set([...KIND_ICONS, 'plugin' as const, ...TURN_ON_ROW_ICONS])];
+  // Plugin kind icons (`KIND_ICONS`), Settings → Plugins (`plugin`), Turn On… rows (PEN-331),
+  // and all shared web/Android UI icons (`ANDROID_APP_ICONS`).
+  const names = [
+    ...new Set<IconName>([...KIND_ICONS, 'plugin', ...TURN_ON_ROW_ICONS, ...ANDROID_APP_ICONS]),
+  ];
   const entries = names.map((name) => {
-    const drawn = shapes(renderToStaticMarkup(createElement(Icon, { name })));
-    const parts = drawn.map(
-      (shape) => `KindShape(${kotlinString(round(shape.d))}, filled = ${shape.filled})`,
-    );
+    const parts = UI_ICON_SHAPES[name].map(formatShape);
     return `    ${kotlinString(name)} to listOf(\n${parts.map((p) => `        ${p},`).join('\n')}\n    ),`;
   });
   return kotlinFile({
     pkg: 'app.penmoss.ui.common',
     writer: { package: '@penmoss/web', test: 'test/unit/android-kind-icons.test.ts' },
     about: [
-      'The icons a plugin’s kind may show (`KIND_ICONS`, PEN-296), drawn as the web’s Icon draws',
-      'them: 24 × 24, a 1.5 stroke, round caps and joins; a filled shape is a dot.',
+      'The shared icons the phone draws (`KIND_ICONS` and the app’s line icons, PEN-296 / PEN-401),',
+      'from `@penmoss/core/icon-paths`: 24 × 24, a 1.5 stroke (unless overridden), round caps and',
+      'joins; a filled shape is a dot.',
     ],
     declarations: [
       [
-        '/** One shape of a kind’s icon: its path data, and whether it is filled rather than stroked. */',
-        'internal data class KindShape(val path: String, val filled: Boolean)',
+        '/** One shape of an icon: its path data, whether it is filled, and its stroke width. */',
+        'internal data class KindShape(val path: String, val filled: Boolean, val strokeWidth: Float = 1.5f)',
       ].join('\n'),
       [
         '/** A kind of a plugin shipped with the app, as lists and screens name it. */',
@@ -116,7 +150,7 @@ function kotlin(): string {
         ')',
       ].join('\n'),
       [
-        '/** Each kind icon’s shapes, by its name. */',
+        '/** Each shared icon’s shapes, by its name in `@penmoss/core/icon-paths`. */',
         'internal val KIND_ICON_SHAPES: Map<String, List<KindShape>> = linkedMapOf(',
         ...entries,
         ')',
@@ -126,7 +160,7 @@ function kotlin(): string {
 }
 
 describe('KindIconsCore.kt', () => {
-  it('is each kind icon as the web draws it', () => {
+  it('is each shared icon as @penmoss/core/icon-paths defines it', () => {
     const text = kotlin();
     expect(text).toContain('"page" to listOf(');
     expect(generated(KOTLIN, text)).toBe(text);

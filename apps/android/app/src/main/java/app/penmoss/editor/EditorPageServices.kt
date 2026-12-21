@@ -9,13 +9,14 @@ import app.penmoss.engine.bridge.PageNote
 import app.penmoss.engine.bridge.ToEditor
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -137,7 +138,7 @@ class EditorPageServices(
             // runs the query again after every write to notes, a sync's too.
             // Bases go with them, for `![[` (PEN-375 B7).
             combine(store.periodic.observeDirectory(), store.periodic.observeBaseDirectory(), ToEditor::Directory)
-                .distinctUntilChanged().flowOn(kotlinx.coroutines.Dispatchers.Default).conflate().collect { directory ->
+                .distinctUntilChanged().flowOn(Dispatchers.Default).conflate().collect { directory ->
                 send(BridgeProtocol.encode(directory))
                 delay(directoryEveryMs)
             }
