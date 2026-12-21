@@ -1,0 +1,322 @@
+/*
+ * Line symbols (T44, A745): a line's leading glyphs are text, hidden in the line and drawn by a
+ * widget in the note's symbol gutter, beside the drag handle, coloured. The widget sits against
+ * the note's text column (the editor's element holds it), whatever the nesting, level with the
+ * line's first line of text.
+ *
+ * The gutter (A1680): the editor marks how many slots its widest stack needs, up to three
+ * (`data-symbol-slots`), and keeps that much room left of its text, so every line's text starts
+ * at the same place, symbols or not. A note without symbols keeps none. The glyphs are one size
+ * on every line, a heading's too, so three always fit; at every width, on the phone too.
+ */
+.note-body .ProseMirror[data-symbol-slots] {
+  margin-inline-start: calc(
+    var(--pm-symbol-slots) * var(--pm-note-symbol-slot) + var(--pm-note-symbol-gutter-gap)
+  );
+}
+
+.pm-symbol-run {
+  display: none;
+}
+
+.pm-symbols {
+  position: absolute;
+  left: 0;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.05em;
+  padding: 0;
+  border-radius: 0;
+  font-size: var(--pm-note-symbol-size);
+  font-weight: var(--pm-weight-regular);
+  font-style: normal;
+  /* The line's own line height, so a glyph sits level with its text on a heading too. */
+  line-height: var(--pm-note-symbol-leading);
+  text-decoration: none;
+  white-space: nowrap;
+  transform: translateX(calc(-100% - 0.15em));
+  cursor: pointer;
+  user-select: none;
+}
+
+/* Strikethrough (A1679): the line's text, not its symbols. */
+.pm-symbol-struck {
+  text-decoration: line-through;
+}
+
+.pm-symbols:hover {
+  background: var(--pm-hover);
+}
+
+.pm-symbol {
+  display: inline-block;
+  min-width: 1.1em;
+  text-align: center;
+}
+
+/*
+ * Stacked Checkbox symbol (A1678): drawn identically to a bare checklist item's checkbox
+ * (note.css) at --pm-note-checkbox-size so bare lines and bulleted/numbered lines match and
+ * the box matches ★ and ? in size; the text glyph stays in the DOM for tests and copy.
+ */
+.pm-symbol[data-box],
+.pm-symbols-popover-glyph[data-box] {
+  position: relative;
+  color: transparent;
+}
+
+.pm-symbol[data-box]::before,
+.pm-symbols-popover-glyph[data-box]::before {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  box-sizing: border-box;
+  width: var(--pm-note-checkbox-size);
+  height: var(--pm-note-checkbox-size);
+  transform: translate(-50%, -50%);
+  border-radius: 0;
+  background: var(--pm-bg);
+  box-shadow: inset 0 0 0 1.5px var(--pm-muted);
+  content: '';
+}
+
+.pm-symbol[data-box='ticked']::before,
+.pm-symbols-popover-glyph[data-box='ticked']::before {
+  background: var(--pm-accent);
+  box-shadow: none;
+}
+
+.pm-symbol[data-box='ticked']::after,
+.pm-symbols-popover-glyph[data-box='ticked']::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(var(--pm-note-checkbox-size) * 0.62);
+  height: calc(var(--pm-note-checkbox-size) * 0.62);
+  transform: translate(-50%, -50%);
+  box-shadow: inset 1rem 1rem var(--pm-on-accent);
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+  content: '';
+}
+
+/* Their glyphs, read once before the line by screen readers (`.pm-symbols-label`): `.sr-only`'s rule (shell/sr-only.css). */
+
+/*
+ * More symbols than the gutter holds (T52 item 3): the editor draws as many as fit, at least one,
+ * then a "+N" chip, or with room for one only, a count badge on its corner; the margin never
+ * spills past the gutter. Hovering it, or tapping the chip, shows them all in a popover below.
+ */
+.pm-symbol[hidden] {
+  display: none;
+}
+
+.pm-symbols-more {
+  align-self: center;
+  min-width: 1.6em;
+  padding: 0 0.3em;
+  box-sizing: border-box;
+  border-radius: 0;
+  background: var(--pm-hover);
+  color: var(--pm-muted);
+  font-size: var(--pm-note-symbol-more-size);
+  font-weight: var(--pm-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--pm-leading-relaxed);
+  text-align: center;
+}
+
+/* On the glyph's top corner, clear of its stroke (T52: the one slot left beside the drag handle). */
+.pm-symbols.is-badge > .pm-symbols-more {
+  position: absolute;
+  top: -0.75em;
+  right: -0.45em;
+  min-width: 0;
+  padding: 0 0.35em;
+  border: 1px solid var(--pm-border);
+  background: var(--pm-raised);
+  font-size: var(--pm-note-symbol-badge-size);
+  line-height: var(--pm-leading-snug);
+}
+
+.pm-symbols-popover {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 6;
+  display: none;
+  gap: 0.15em;
+  padding: 0.15em 0.35em;
+  border: 1px solid var(--pm-border);
+  border-radius: 0;
+  background: var(--pm-raised);
+  box-shadow: var(--pm-popover-shadow);
+  white-space: nowrap;
+}
+
+.pm-symbols.is-overflowing:hover > .pm-symbols-popover,
+.pm-symbols.is-open > .pm-symbols-popover {
+  display: inline-flex;
+}
+
+/* Above the next line's symbols while it shows. */
+.pm-symbols.is-overflowing:hover,
+.pm-symbols.is-open {
+  z-index: 6;
+}
+
+.pm-symbols-popover-glyph {
+  display: inline-block;
+  min-width: 1.1em;
+  text-align: center;
+}
+
+/*
+ * In a table cell (T52 item 2) the page's margin is out of reach: the symbols sit at the start
+ * of the cell's text, at any width. The widget stays in the flow (static), so its popover is
+ * placed against the table's frame and is not clipped by the grid's sideways scrolling.
+ */
+.note-body .pm-table .pm-symbols {
+  position: static;
+  margin-inline-end: 0.15em;
+  line-height: inherit;
+  transform: none;
+}
+
+.note-body .pm-table .pm-symbols-popover {
+  top: auto;
+  left: auto;
+  margin-top: 1.7em;
+}
+
+/* The picker (A746): the slash menu's look, ticks for the symbols the line has. */
+.pm-symbol-picker {
+  z-index: 40;
+  box-sizing: border-box;
+  min-width: 13rem;
+  max-width: calc(100vw - 1rem);
+  padding: 0.25rem;
+  border: 1px solid var(--pm-border);
+  border-radius: 0;
+  background: var(--pm-raised);
+  box-shadow: var(--pm-popover-shadow);
+  color: var(--pm-fg);
+  font-family: var(--pm-font);
+  font-size: var(--pm-text-item);
+  font-weight: var(--pm-weight-regular);
+  line-height: var(--pm-leading-tight);
+}
+
+.pm-symbol-picker[hidden] {
+  display: none;
+}
+
+.pm-symbol-item {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0 0.5rem;
+  border-radius: 0;
+  outline: none;
+  cursor: pointer;
+}
+
+.pm-symbol-item:hover {
+  background: var(--pm-hover);
+}
+
+.pm-symbol-item:focus-visible,
+.pm-symbol-item:focus {
+  background: var(--pm-option-active);
+}
+
+.pm-symbol-item-tick {
+  flex: none;
+  width: 1rem;
+  color: var(--pm-accent);
+  text-align: center;
+}
+
+/* The glyph names the item (T51 item 12, A940); the shortcut sits at the end. */
+.pm-symbol-item-glyph {
+  flex: 1;
+  min-width: 1.4rem;
+  font-size: var(--pm-text-lg);
+}
+
+.pm-symbol-item-keys {
+  color: var(--pm-muted);
+  font-family: var(--pm-mono);
+  font-size: var(--pm-text-meta);
+  font-weight: var(--pm-weight-regular);
+  line-height: normal;
+}
+
+.pm-symbol-separator {
+  height: 1px;
+  margin: 0.25rem 0.25rem;
+  background: var(--pm-border);
+}
+
+.pm-symbol-edit {
+  padding-left: 2rem;
+  color: var(--pm-muted);
+}
+
+.pm-symbol-empty {
+  margin: 0;
+  padding: 0.5rem;
+  color: var(--pm-muted);
+}
+
+/*
+ * Hidden comments (PEN-366): `%%…%%`, muted between faint markers while editing, never shown
+ * in an embed or a link's preview. A block comment edits like code under its label.
+ */
+.pm-hidden-comment-face {
+  color: var(--pm-muted);
+  font-style: italic;
+  cursor: text;
+  white-space: pre-wrap;
+}
+
+.pm-hidden-comment-face::before,
+.pm-hidden-comment-face::after {
+  content: '%%';
+  padding: 0 0.1em;
+  font-family: var(--pm-mono);
+  font-size: var(--pm-note-comment-marker-size);
+  font-style: normal;
+  opacity: 0.6;
+}
+
+.pm-hidden-comment.ProseMirror-selectednode .pm-hidden-comment-face,
+.pm-hidden-comment-face:hover {
+  background: var(--pm-hover);
+}
+
+.pm-hidden-comment.ProseMirror-selectednode {
+  outline: 2px solid var(--pm-focus);
+}
+
+.note-body pre.pm-comment-block {
+  border-left: 2px solid var(--pm-border);
+  background: transparent;
+  color: var(--pm-muted);
+  white-space: pre-wrap;
+}
+
+.note-body pre.pm-comment-block::before {
+  content: 'Hidden Comment';
+  display: block;
+  margin-bottom: 0.3rem;
+  font-family: var(--pm-font);
+  font-size: var(--pm-text-meta);
+  user-select: none;
+}
+
+.pm-embed-content [data-hidden-comment],
+.pm-embed-content [data-comment-block] {
+  display: none;
+}

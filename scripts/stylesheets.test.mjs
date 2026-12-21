@@ -60,18 +60,15 @@ const MAX_STYLESHEET_LINES = 600;
  * PR 3 of T14 splits every file here and removes this list.
  */
 const OVER_LIMIT_ALLOWLIST = new Map([
-  ['packages/ui/src/app/blocks.css', 1800],
   ['apps/web/src/sources/sources.css', 1694],
   ['site/src/styles/site.css', 1465],
   ['apps/web/src/bases/base.css', 1263],
   ['apps/telemetry-dashboard/src/client/styles.css', 1239],
-  ['packages/ui/src/app/links.css', 1120],
   ['packages/ui/src/app/history/history.css', 880],
   ['packages/ui/src/app/tabs/tabs.css', 878],
   ['apps/web/src/theme/look-settings.css', 874],
-  ['packages/ui/src/app/pages/settings.css', 731],
   ['packages/ui/src/app/workspace/tree.css', 723],
-  ['packages/ui/src/app/notes/note.css', 713],
+  ['packages/ui/src/app/pages/settings.css', 632],
   ['site/src/styles/docs.css', 604],
 ]);
 
@@ -266,19 +263,10 @@ function classesInSelector(selector) {
  * PR 2 and PR 3 of T14 eliminate these and empty this set.
  */
 const DUPLICATE_SELECTOR_ALLOWLIST = new Set([
-  '.doc-meta-description',
-  '.note-body .pm-image img',
-  '.note-body .pm-image-resize',
-  '.note-body .pm-toolbar',
-  '.plugin-frame',
-  '.pm-lightbox-stage',
-  '.pm-toolbar',
   '.sb-section-toggle',
   '.settings-sidebar-preview > .sidebar',
   '.settings-tabs',
   '.sidebar',
-  'html',
-  'body',
 ]);
 
 /**

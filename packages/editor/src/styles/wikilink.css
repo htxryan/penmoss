@@ -1,0 +1,114 @@
+/* Wikilinks in the editor. */
+.note-body a.pm-wikilink {
+  color: var(--pm-link);
+  font-weight: var(--pm-weight-medium);
+  text-decoration: none;
+  border-bottom: 1px solid var(--pm-link-line);
+  border-radius: 0;
+  cursor: pointer;
+}
+
+/* Link text on the accent tint falls below 4.5:1 in some light themes: the line darkens instead. */
+.note-body a.pm-wikilink:hover {
+  border-bottom-color: currentcolor;
+}
+
+.note-body a.pm-wikilink[data-state='unresolved'] {
+  color: var(--pm-muted);
+  border-bottom-style: dashed;
+  border-bottom-color: var(--pm-border);
+}
+
+.note-body a.pm-wikilink[data-state='broken'] {
+  color: var(--pm-muted);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in oklab, var(--pm-danger) 60%, transparent);
+  border-bottom-style: dashed;
+  border-bottom-color: var(--pm-danger);
+}
+
+.note-body a.pm-wikilink.ProseMirror-selectednode {
+  outline: 2px solid var(--pm-focus);
+  outline-offset: 1px;
+}
+
+.note-body .pm-link-query {
+  border-radius: 0;
+  background: var(--pm-link-soft);
+}
+
+/* Sequential note keys (chips, editor auto-links, conflict banners, dialogs). */
+.pm-key-chip {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  font-family: var(--pm-mono);
+  font-size: var(--pm-text-meta);
+  font-weight: var(--pm-weight-medium);
+  line-height: var(--pm-leading-tight);
+  letter-spacing: 0.01em;
+  color: var(--pm-muted);
+  background: var(--pm-hover);
+  border: 1px solid var(--pm-border-soft);
+  padding: 0.05rem 0.35rem;
+  white-space: nowrap;
+}
+
+button.pm-key-chip {
+  cursor: pointer;
+}
+
+button.pm-key-chip:hover {
+  color: var(--pm-fg);
+  border-color: var(--pm-border-strong);
+}
+
+button.pm-key-chip:focus-visible {
+  outline: 2px solid var(--pm-focus);
+  outline-offset: 1px;
+}
+
+.pm-key-chip-conflict {
+  color: var(--pm-danger);
+  background: var(--pm-danger-soft);
+  border-color: color-mix(in oklab, var(--pm-danger) 45%, transparent);
+}
+
+.note-body .pm-key-link {
+  color: var(--pm-link);
+  font-family: var(--pm-mono);
+  font-size: var(--pm-note-code-size);
+  font-weight: var(--pm-weight-medium);
+  border-bottom: 1px solid var(--pm-link-line);
+  cursor: pointer;
+}
+
+.note-body .pm-key-link:hover {
+  border-bottom-color: currentcolor;
+}
+
+.note-body .pm-key-link-conflict {
+  color: var(--pm-danger);
+  border-bottom-style: dashed;
+  border-bottom-color: var(--pm-danger);
+}
+
+.pm-link-menu .pm-link-detail {
+  max-width: 10rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-body .pm-heading-target {
+  animation: pm-heading-target 2s ease-out;
+}
+
+@keyframes pm-heading-target {
+  from {
+    background: var(--pm-link-soft);
+  }
+  to {
+    background: transparent;
+  }
+}

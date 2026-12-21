@@ -4,17 +4,19 @@
  * notes/note.css and notes/marks.css, which Android's editor imports too (A1511).
  */
 @import './shell/base.css'; /* the tokens, the page and the shared text styles */
+@import './shell/editor-tokens.css'; /* derived editor, popover and link tokens */
 @import './shell/type.css'; /* the type scale, its roles and their classes (A1561) */
 @import './shell/shell.css'; /* the notes shell and the sidebar */
 @import './workspace/tree.css'; /* the folder tree */
 @import './shell/controls.css'; /* the note's header, buttons, menus, toasts and tooltips */
-@import './notes/note.css'; /* the note body */
+@import './shell/select.css'; /* the shared select control (A941) */
+@import './shell/plugin-frame.css'; /* sealed plugin iframe fill (PEN-296 T3) */
+@import './notes/note.css'; /* the note frame and title */
 @import './notes/find.css'; /* Find and Replace's bar (PEN-360) */
 @import './shell/sr-only.css'; /* read only by a screen reader (the graph's stylesheet loads it too) */
 @import './commands/overlays.css'; /* the palette, quick open, the switcher and the pickers' lists */
 @import './pages/settings.css'; /* Settings */
 @import './tags/tags.css'; /* tags in the sidebar, under a note and in suggestions */
-@import './notes/marks.css'; /* comment marks and agent edits in the note */
 @import './journal/journal.css'; /* the journal and the calendar */
 @import './history/history.css'; /* History */
 @import './trash/trash.css'; /* Trash */

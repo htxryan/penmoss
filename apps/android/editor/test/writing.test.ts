@@ -936,10 +936,16 @@ describe('the title against a first heading (T39 pass 3, A554)', () => {
   const css = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
   /** The app's stylesheet as the page gets it: `styles.css` lists its files in cascade order. */
   const APP = '../../../../packages/ui/src/app/';
+  const EDITOR = '../../../../packages/editor/src/styles/';
   const webCss = () =>
-    [...css(`${APP}styles.css`).matchAll(/^@import '\.\/([^']+)';/gm)]
-      .map((match) => css(`${APP}${match[1]!}`))
-      .join('\n');
+    [
+      ...[...css(`${APP}styles.css`).matchAll(/^@import '\.\/([^']+)';/gm)].map((match) =>
+        css(`${APP}${match[1]!}`),
+      ),
+      ...[...css(`${EDITOR}index.css`).matchAll(/^@import '\.\/([^']+)';/gm)].map((match) =>
+        css(`${EDITOR}${match[1]!}`),
+      ),
+    ].join('\n');
   const size = (sheet: string, rule: RegExp) => Number(rule.exec(sheet)?.[1] ?? Number.NaN);
 
   it('sets the title a step above a first heading on the phone and on a narrow web page', () => {
@@ -969,7 +975,7 @@ describe('the title against a first heading (T39 pass 3, A554)', () => {
     // node inline, its frame (the picture) an inline grid its own size, so ProseMirror's cursor
     // helpers after it share its line rather than making an empty one.
     const main = css('../src/main.ts');
-    expect(main).toContain("import '@penmoss/ui/app/styles.css';");
+    expect(main).toContain("import '@penmoss/editor/styles.css';");
     expect(web).toMatch(/\n\.note-body \.pm-image-frame \{[^}]*display: inline-grid;/);
     // Not positioned (only while its fields show): beside a positioned box in the node, Chromium
     // and the WebView draw no caret after the picture (AC5).
@@ -1019,7 +1025,7 @@ describe('a picture on the phone (A1627)', () => {
 
   it('has no handle or Width field, so the phone never changes a width it does not use', () => {
     expect(phone).toMatch(
-      /\.note-body \.pm-image-resize,\s*\.note-body \.pm-image-tools label:has\(> \.pm-image-width\) \{\s*display: none;\s*\}/,
+      /\.android-note \.note-body \.pm-image-resize,\s*\.android-note \.note-body \.pm-image-tools label:has\(> \.pm-image-width\) \{\s*display: none;\s*\}/,
     );
   });
 });

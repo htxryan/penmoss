@@ -1,14 +1,16 @@
 /**
- * The Android editor page (T32): the shared editor, the web app's styles
- * (all of them: which of `styles.css`'s feature files the page uses is not
- * told apart yet, A1511) and theme tokens, and the bridge to the app. Loaded from the APK
- * through WebViewAssetLoader; the `penmossNative` listener exists only there.
+ * The Android editor page (T32): the shared editor, its stylesheets and shared
+ * tokens, and the bridge to the app. Loaded from the APK through
+ * WebViewAssetLoader; the `penmossNative` listener exists only there.
  */
 import { encodePlugin, type FromPlugin } from './plugin-protocol';
 import '@penmoss/ui/app/theme/defaults.css';
-import '@penmoss/ui/app/styles.css';
-import '@penmoss/ui/app/blocks.css';
-import '@penmoss/ui/app/links.css';
+import '@penmoss/ui/app/shell/base.css';
+import '@penmoss/ui/app/shell/editor-tokens.css';
+import '@penmoss/ui/app/shell/type.css';
+import '@penmoss/ui/app/shell/sr-only.css';
+import '@penmoss/ui/app/shell/select.css';
+import '@penmoss/editor/styles.css';
 import './android.css';
 import { EditorHost, type HostElements } from './host';
 import { encodeFromEditor, type FromEditor } from './protocol';

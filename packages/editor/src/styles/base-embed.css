@@ -1,0 +1,202 @@
+/* Bases in notes (PEN-375): the view, read-only, as a note embed is set off. */
+.note-body .pm-bembed {
+  margin: 0.75rem 0;
+  padding: 0.5rem 0.9rem 0.6rem;
+  border: 1px solid var(--pm-border);
+  border-left: 3px solid var(--pm-link-line);
+  background: color-mix(in oklab, var(--pm-raised) 60%, var(--pm-bg));
+  font-size: var(--pm-text-item);
+}
+
+.note-body .pm-code-block .pm-bembed {
+  margin: 0;
+  border: none;
+  border-top: 1px dashed var(--pm-border);
+}
+
+.note-body .pm-bembed-stats {
+  margin-left: auto;
+  color: var(--pm-muted);
+}
+
+.note-body .pm-bembed-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0.15rem 0 0.4rem;
+}
+
+.note-body .pm-bembed-tabs:empty {
+  display: none;
+}
+
+.note-body .pm-bembed-tab {
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--pm-border);
+  border-radius: 0;
+  background: var(--pm-bg);
+  color: var(--pm-muted);
+  font: inherit;
+  font-size: var(--pm-text-meta);
+  cursor: pointer;
+}
+
+.note-body .pm-bembed-tab[aria-selected='true'] {
+  border-color: var(--pm-accent);
+  color: var(--pm-fg);
+  font-weight: var(--pm-weight-medium);
+}
+
+.note-body .pm-bembed-scroll {
+  overflow-x: auto;
+}
+
+.note-body .pm-bembed-table {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+}
+
+.note-body .pm-bembed-table th,
+.note-body .pm-bembed-table td {
+  padding: 0.25rem 0.5rem;
+  border: none;
+  border-bottom: 1px solid var(--pm-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.note-body .pm-bembed-table th {
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+  font-weight: var(--pm-weight-medium);
+  white-space: nowrap;
+}
+
+.note-body .pm-bembed-note {
+  color: var(--pm-link);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.note-body .pm-bembed-note:hover {
+  text-decoration: underline;
+}
+
+.note-body .pm-bembed-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.note-body .pm-bembed-chip {
+  padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, var(--opt) 45%, transparent);
+  background: color-mix(in srgb, var(--opt) 16%, var(--pm-raised));
+  color: var(--pm-fg);
+  font-size: var(--pm-text-badge);
+  font-weight: var(--pm-weight-medium);
+  line-height: var(--pm-leading-badge);
+  white-space: nowrap;
+}
+
+.note-body .pm-bembed-group {
+  margin: 0.5rem 0 0.25rem;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+  font-weight: var(--pm-weight-semibold);
+}
+
+.note-body .pm-bembed-board {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+}
+
+.note-body .pm-bembed-lane {
+  display: flex;
+  flex: 0 0 13rem;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.note-body .pm-bembed-lane > .pm-bembed-group {
+  margin: 0;
+}
+
+.note-body .pm-bembed-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 0.5rem;
+}
+
+.note-body .pm-bembed-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--pm-border);
+  background: var(--pm-bg);
+}
+
+.note-body .pm-bembed-picture {
+  aspect-ratio: 16 / 9;
+  margin: -0.4rem -0.5rem 0.2rem;
+  overflow: hidden;
+  background: var(--pm-raised);
+}
+
+.note-body .pm-bembed-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.note-body .pm-bembed-meta {
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+}
+
+.note-body .pm-bembed-list {
+  margin: 0.25rem 0;
+}
+
+.note-body .pm-bembed-list-none {
+  padding-left: 0;
+  list-style: none;
+}
+
+.note-body .pm-bembed-props {
+  margin: 0.1rem 0;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+}
+
+.note-body .pm-bembed-layout {
+  position: relative;
+  min-height: 120px;
+}
+
+.note-body .pm-bembed-layout > iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+
+.note-body .pm-bembed-foot {
+  margin-top: 0.35rem;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+}
+
+.note-body .pm-bembed-foot:empty {
+  display: none;
+}
+
+.note-body .pm-bembed[data-state='missing'],
+.note-body .pm-bembed[data-state='invalid'],
+.note-body .pm-bembed[data-state='no-view'] {
+  border-left-color: var(--pm-border);
+  border-style: dashed;
+}

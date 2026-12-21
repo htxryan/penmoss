@@ -46,10 +46,12 @@ const APP_DIST = join(here, 'app-dist');
 /** The app stylesheets shared by the relay's pages, concatenated into app-dist/relay/app.css. */
 const RELAY_CSS_SOURCES = [
   'packages/ui/src/app/shell/base.css',
+  'packages/ui/src/app/shell/editor-tokens.css',
   'packages/ui/src/app/shell/sr-only.css',
   'packages/ui/src/app/shell/type.css',
   'packages/ui/src/app/shell/shell.css',
   'packages/ui/src/app/shell/controls.css',
+  'packages/ui/src/app/shell/select.css',
   'apps/web/src/theme/look-settings.css',
   'packages/ui/src/app/pages/settings.css',
   // Add Notebook's screens are the app's (A1701).
