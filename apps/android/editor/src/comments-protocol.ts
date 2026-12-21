@@ -30,28 +30,17 @@
  * passage, listed first and never orphaned.
  */
 
-import { MAX_COMMENT_CHARS } from '@penmoss/model/comments';
-import { isRecord, isString } from './guards';
+import { REGEX } from './bridge-schema/patterns';
 
 /** A thread's or comment's id, as the server checks them (`COMMENT_ID`). */
-export const COMMENT_ID = /^[0-9A-Za-z_-]{1,40}$/;
-/** An agent clone's writer id (T54; a ULID), as a thread's target names it (A1060). */
-const WRITER_ID = /^[A-Za-z0-9_-]{1,80}$/;
-/** A channel session's key: 24 hex digits of `sessionKey(writer, name)` (A1060). */
-const SESSION_KEY = /^[0-9a-f]{24}$/;
-/** The longest target label kept: what Send to… showed for the session. */
-const MAX_TARGET_LABEL = 300;
-/** At most this many sessions in one `commentSessions`. */
-const MAX_SESSIONS = 500;
+export const COMMENT_ID = REGEX.COMMENT_ID;
 
-const DRAFT_SOURCES = ['selection', 'caret', 'note'] as const;
-export type DraftSource = (typeof DRAFT_SOURCES)[number];
+export type DraftSource = 'selection' | 'caret' | 'note';
 
 /** Where a thread is: on a passage, at a point, or on the note as a whole (T52 item 5). */
 type ThreadKind = 'range' | 'point' | 'note';
 
-const THREAD_STATUSES = ['open', 'resolved'] as const;
-type ThreadStatusWire = (typeof THREAD_STATUSES)[number];
+type ThreadStatusWire = 'open' | 'resolved';
 
 type DeliveryStateWire = 'waiting' | 'sent' | 'seen' | 'replied' | 'failed';
 
@@ -225,111 +214,3 @@ export type CommentFromEditor =
       readonly noteId: string;
       readonly threadId: string;
     };
-
-export const COMMENT_TO_EDITOR_TYPES: ReadonlySet<string> = new Set([
-  'commentDraft',
-  'commentCreate',
-  'commentReply',
-  'commentEdit',
-  'commentDelete',
-  'commentDeleteThread',
-  'commentStatus',
-  'commentTarget',
-  'commentActive',
-  'commentSessions',
-]);
-
-const id = (value: unknown): value is string => isString(value) && COMMENT_ID.test(value);
-
-/** A comment's text: something besides spaces, at most MAX_COMMENT_CHARS. */
-const body = (value: unknown): value is string =>
-  isString(value) && value.trim().length > 0 && value.length <= MAX_COMMENT_CHARS;
-
-/** A target, null (no target), or undefined when malformed. */
-function target(value: unknown): TargetWire | null | undefined {
-  if (value === null) return null;
-  if (!isRecord(value)) return undefined;
-  const { writer, session, label } = value;
-  if (!isString(writer) || !WRITER_ID.test(writer)) return undefined;
-  if (!isString(session) || !SESSION_KEY.test(session)) return undefined;
-  if (!isString(label) || !label.trim() || label.length > MAX_TARGET_LABEL) return undefined;
-  return { writer, session, label };
-}
-
-/** The sessions of `commentSessions`, or null when any is malformed. */
-function sessions(value: unknown): SessionSeenWire[] | null {
-  if (!Array.isArray(value) || value.length > MAX_SESSIONS) return null;
-  const out: SessionSeenWire[] = [];
-  for (const each of value as unknown[]) {
-    if (!isRecord(each)) return null;
-    const { key, lastSeen } = each;
-    if (!isString(key) || !SESSION_KEY.test(key)) return null;
-    if (typeof lastSeen !== 'number' || !Number.isFinite(lastSeen) || lastSeen < 0) return null;
-    out.push({ key, lastSeen });
-  }
-  return out;
-}
-
-/**
- * Reads a comment message from the app (its type is one of COMMENT_TO_EDITOR_TYPES and its
- * `noteId` already checked); null for anything malformed.
- */
-export function parseCommentMessage(
-  value: Record<string, unknown>,
-  noteId: string,
-): CommentToEditor | null {
-  switch (value['type']) {
-    case 'commentDraft': {
-      const from = value['from'];
-      if (!DRAFT_SOURCES.includes(from as DraftSource)) return null;
-      return { v: 1, type: 'commentDraft', noteId, from: from as DraftSource };
-    }
-    case 'commentCreate': {
-      const to = target(value['target']);
-      if (!body(value['body']) || to === undefined) return null;
-      return { v: 1, type: 'commentCreate', noteId, body: value['body'], target: to };
-    }
-    case 'commentReply': {
-      const { threadId } = value;
-      if (!id(threadId) || !body(value['body'])) return null;
-      return { v: 1, type: 'commentReply', noteId, threadId, body: value['body'] };
-    }
-    case 'commentEdit': {
-      const { threadId, commentId } = value;
-      if (!id(threadId) || !id(commentId) || !body(value['body'])) return null;
-      return { v: 1, type: 'commentEdit', noteId, threadId, commentId, body: value['body'] };
-    }
-    case 'commentDelete': {
-      const { threadId, commentId } = value;
-      if (!id(threadId) || !id(commentId)) return null;
-      return { v: 1, type: 'commentDelete', noteId, threadId, commentId };
-    }
-    case 'commentDeleteThread': {
-      const { threadId } = value;
-      return id(threadId) ? { v: 1, type: 'commentDeleteThread', noteId, threadId } : null;
-    }
-    case 'commentStatus': {
-      const { threadId, status } = value;
-      if (!id(threadId) || !THREAD_STATUSES.includes(status as ThreadStatusWire)) return null;
-      return { v: 1, type: 'commentStatus', noteId, threadId, status: status as ThreadStatusWire };
-    }
-    case 'commentTarget': {
-      const { threadId } = value;
-      const to = target(value['target']);
-      if (!id(threadId) || to === undefined) return null;
-      return { v: 1, type: 'commentTarget', noteId, threadId, target: to };
-    }
-    case 'commentActive': {
-      const { threadId, reveal } = value;
-      if (threadId !== null && !id(threadId)) return null;
-      if (typeof reveal !== 'boolean') return null;
-      return { v: 1, type: 'commentActive', noteId, threadId, reveal };
-    }
-    case 'commentSessions': {
-      const listed = sessions(value['sessions']);
-      return listed ? { v: 1, type: 'commentSessions', noteId, sessions: listed } : null;
-    }
-    default:
-      return null;
-  }
-}

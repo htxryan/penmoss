@@ -4,13 +4,7 @@
  * before it fills one, a folder's template, Extract to New Note… and the Links tab's Outgoing
  * Links. Kotlin's side is `ComposerBridge.kt`; `bridge-v1.json` holds an example of each.
  */
-import { isRecord, isString } from './guards';
 import type { NewNote } from './protocol-basics';
-
-const NOTE_ID = /^[A-Za-z0-9_-]{1,80}$/;
-const MAX_TEMPLATE_CHARS = 200_000;
-const MAX_TEXT = 2_000;
-const MAX_TITLE = 500;
 
 /** A template as the engine's `templateContent` gives it. */
 export interface TemplatePayload {
@@ -112,86 +106,3 @@ export type ComposerFromEditor =
         readonly count: number;
       }[];
     };
-
-export const COMPOSER_TO_EDITOR_TYPES: ReadonlySet<string> = new Set([
-  'insertTemplate',
-  'templateAnswers',
-  'extract',
-  'extractTo',
-  'outgoing',
-  'linkMention',
-  'createLinked',
-]);
-
-const whole = (value: unknown): number | null =>
-  typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null;
-
-const text = (value: unknown, most: number): string | null =>
-  isString(value) && value.length <= most ? value : null;
-
-function template(value: unknown): TemplatePayload | null {
-  if (!isRecord(value)) return null;
-  const title = text(value['title'], MAX_TITLE);
-  const markdown = text(value['markdown'], MAX_TEMPLATE_CHARS);
-  const tags = value['tags'];
-  const properties = value['properties'];
-  if (title === null || markdown === null || !isRecord(properties)) return null;
-  if (!Array.isArray(tags) || !tags.every((tag) => isString(tag) && tag.length <= MAX_TITLE)) {
-    return null;
-  }
-  return { title, markdown, tags: tags as string[], properties };
-}
-
-/** Reads one of these messages from the app (its type is one of COMPOSER_TO_EDITOR_TYPES). */
-export function parseComposerMessage(
-  value: Readonly<Record<string, unknown>>,
-  noteId: string,
-): ComposerToEditor | null {
-  switch (value['type']) {
-    case 'insertTemplate': {
-      const read = template(value['template']);
-      if (!read || typeof value['fresh'] !== 'boolean') return null;
-      return { v: 1, type: 'insertTemplate', noteId, template: read, fresh: value['fresh'] };
-    }
-    case 'templateAnswers': {
-      const request = whole(value['request']);
-      const raw = value['answers'];
-      if (request === null) return null;
-      if (raw === null) return { v: 1, type: 'templateAnswers', noteId, request, answers: null };
-      if (!isRecord(raw)) return null;
-      const answers: Record<string, string> = {};
-      for (const [name, answer] of Object.entries(raw)) {
-        const read = text(answer, MAX_TEXT);
-        if (read === null) return null;
-        answers[name] = read;
-      }
-      return { v: 1, type: 'templateAnswers', noteId, request, answers };
-    }
-    case 'extract':
-      return { v: 1, type: 'extract', noteId };
-    case 'extractTo': {
-      const request = whole(value['request']);
-      const title = text(value['title'], MAX_TITLE);
-      const folderId = value['folderId'];
-      const leave = value['leave'];
-      if (request === null || title === null) return null;
-      if (folderId !== null && !(isString(folderId) && folderId.length > 0)) return null;
-      if (leave !== 'link' && leave !== 'embed' && leave !== 'nothing') return null;
-      return { v: 1, type: 'extractTo', noteId, request, title, folderId, leave };
-    }
-    case 'outgoing':
-      return { v: 1, type: 'outgoing', noteId };
-    case 'linkMention': {
-      const target = value['target'];
-      if (!isString(target) || !NOTE_ID.test(target)) return null;
-      return { v: 1, type: 'linkMention', noteId, target };
-    }
-    case 'createLinked': {
-      const title = text(value['title'], MAX_TITLE);
-      if (title === null || !title.trim()) return null;
-      return { v: 1, type: 'createLinked', noteId, title };
-    }
-    default:
-      return null;
-  }
-}

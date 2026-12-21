@@ -21,7 +21,7 @@ import { type ContentState, type CopyInto } from './from-editor';
 import { type PROPERTY_TYPES } from '@penmoss/core/properties';
 
 /** A type the Metadata sheet sets (PEN-208): core's, Other never. */
-export type PropertySetType = (typeof PROPERTY_TYPES)[number];
+type PropertySetType = (typeof PROPERTY_TYPES)[number];
 
 /** Messages from the app to the editor. */
 export type ToEditor =
