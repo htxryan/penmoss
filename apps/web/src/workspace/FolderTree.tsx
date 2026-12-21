@@ -1363,20 +1363,30 @@ export function FolderTree({
         <MigrateKeysDialog
           folderName={migratingKeys.name}
           defaultPrefix={workspace.effectiveKeyConfig(migratingKeys.id)?.config.prefix ?? null}
-          preview={(prefix) => notes.migrateFolderKeys(notesIn(migratingKeys), prefix, false)}
+          preview={(prefix) =>
+            notes.migrateFolderKeys(
+              migratingKeys.id,
+              tree.byId,
+              notesIn(migratingKeys),
+              prefix,
+              false,
+            )
+          }
           onApply={async (prefix) => {
-            const result = await notes.migrateFolderKeys(notesIn(migratingKeys), prefix, true);
-            if (result.prefix && result.items.length > 0) {
-              const existing = workspace.effectiveKeyConfig(migratingKeys.id);
-              if (existing && existing.config.prefix === result.prefix) {
-                workspace.raiseFolderKeyFloor(existing.folderId, result.floor);
-              } else {
-                workspace.setFolderKeys(migratingKeys.id, {
-                  prefix: result.prefix,
-                  floor: result.floor,
-                  inherit: true,
-                });
-              }
+            const result = await notes.migrateFolderKeys(
+              migratingKeys.id,
+              tree.byId,
+              notesIn(migratingKeys),
+              prefix,
+              true,
+            );
+            if (result.counterAction?.kind === 'raiseFloor') {
+              workspace.raiseFolderKeyFloor(
+                result.counterAction.folderId,
+                result.counterAction.floor,
+              );
+            } else if (result.counterAction?.kind === 'setFolderKeys') {
+              workspace.setFolderKeys(result.counterAction.folderId, result.counterAction.config);
             }
             setMigratingKeys(null);
           }}

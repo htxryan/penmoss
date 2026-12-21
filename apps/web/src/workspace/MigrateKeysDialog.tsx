@@ -17,6 +17,7 @@ export interface MigrateKeysDialogProps {
   readonly preview: (prefix: string | null) => Promise<{
     readonly prefix: string | null;
     readonly floor: number;
+    readonly nextNumber?: number;
     readonly items: readonly MigrationPreviewItem[];
   }>;
   readonly onApply: (prefix: string | null) => Promise<void>;
@@ -35,6 +36,7 @@ export function MigrateKeysDialog({
   const [plan, setPlan] = useState<{
     readonly prefix: string | null;
     readonly floor: number;
+    readonly nextNumber?: number;
     readonly items: readonly MigrationPreviewItem[];
   } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -108,7 +110,7 @@ export function MigrateKeysDialog({
                 {counted(items.length, 'note')} will receive keys under{' '}
                 <code>{activePlan.prefix}</code> (next key:{' '}
                 <span className="pm-key-chip">
-                  {activePlan.prefix}-{activePlan.floor + 1}
+                  {activePlan.prefix}-{activePlan.nextNumber ?? activePlan.floor + 1}
                 </span>
                 ).
               </p>

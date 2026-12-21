@@ -6,16 +6,11 @@ import {
   findKeyConflicts,
   nextKeyForPrefix,
   parseNoteKey,
-  parseTitleKeyPrefix,
+  planKeyMigration,
+  type KeyMigrationPlan,
 } from '@penmoss/core/keys';
-import {
-  isNoteKind,
-  readKey,
-  readTitle,
-  setKey,
-  setTitle,
-  type NoteKind,
-} from '@penmoss/model/note';
+import type { FolderRecord } from '@penmoss/core/workspace';
+import { readKey, readTitle, setKey, setTitle, type NoteKind } from '@penmoss/model/note';
 import type { NoteMeta } from '@penmoss/model/record';
 import { changeRecord } from '@penmoss/model/records';
 import type { LiveNote, NoteListEntry } from './list';
@@ -27,6 +22,8 @@ export interface NoteKeysHost {
   readonly live: () => ReadonlyMap<string, LiveNote>;
   readonly entries: () => readonly NoteListEntry[];
   readonly entry: (id: string) => NoteListEntry | undefined;
+  readonly isPurged: (id: string) => boolean;
+  readonly clearLive: (id: string) => void;
   readonly openLoaded: (id: string) => OpenNote | undefined;
   readonly localStore: () => Promise<LocalNotes>;
   readonly refreshLocal: () => Promise<void>;
@@ -111,6 +108,7 @@ export class NoteKeys {
       await store.update(id, (current) =>
         current ? changeRecord(current, (doc) => setKey(doc, canonical)) : null,
       );
+      this.host.clearLive(id);
       await this.host.refreshLocal();
     }
     if (canonical) {
@@ -143,70 +141,41 @@ export class NoteKeys {
 
   /** Preview or apply opt-in legacy `<PREFIX>-<n>: <title>` extraction for notes in a folder subtree. */
   async migrateFolderKeys(
+    folderId: string,
+    folders: ReadonlyMap<
+      string,
+      Pick<FolderRecord, 'id' | 'parentId' | 'keyPrefix' | 'keyFloor' | 'keyInherit'>
+    >,
     noteIds: readonly string[],
     prefix: string | null,
     apply: boolean,
-  ): Promise<{
-    readonly prefix: string | null;
-    readonly floor: number;
-    readonly items: ReadonlyArray<{
-      readonly id: string;
-      readonly key: string;
-      readonly oldTitle: string;
-      readonly newTitle: string;
-    }>;
-  }> {
-    const candidates: Array<{
-      readonly id: string;
-      readonly key: string;
-      readonly prefix: string;
-      readonly number: number;
-      readonly oldTitle: string;
-      readonly newTitle: string;
-    }> = [];
-    for (const id of noteIds) {
+  ): Promise<KeyMigrationPlan> {
+    const subtreeNotes = noteIds.flatMap((id) => {
       const entry = this.host.entry(id);
-      if (!entry || entry.key || !isNoteKind(entry.kind)) continue;
-      const parsed = parseTitleKeyPrefix(entry.title, prefix);
-      if (!parsed) continue;
-      candidates.push({
-        id,
-        key: parsed.key,
-        prefix: parsed.prefix,
-        number: parsed.number,
-        oldTitle: entry.title,
-        newTitle: parsed.trimmedTitle,
-      });
+      if (!entry) return [];
+      return [
+        {
+          id: entry.id,
+          title: entry.title,
+          key: entry.key ?? null,
+          kind: entry.kind,
+        },
+      ];
+    });
+    const existingKeys: Array<string | null | undefined> = [];
+    for (const meta of this.host.local().values()) {
+      if (this.host.isPurged(meta.noteId) || isReserved(meta.noteId)) continue;
+      existingKeys.push(meta.key);
     }
-    const counts = new Map<string, number>();
-    for (const c of candidates) counts.set(c.prefix, (counts.get(c.prefix) ?? 0) + 1);
-    let chosen = prefix;
-    if (!chosen && counts.size > 0) {
-      chosen = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]![0];
-    }
-    const filtered = chosen
-      ? candidates
-          .filter((c) => c.prefix === chosen)
-          .sort((a, b) => a.number - b.number || a.id.localeCompare(b.id))
-      : [];
-    let maxNum = filtered.reduce((m, item) => Math.max(m, item.number), 0);
-    if (chosen) {
-      for (const entry of this.host.entries()) {
-        if (!entry.key) continue;
-        const parsed = parseNoteKey(entry.key);
-        if (parsed && parsed.prefix === chosen) maxNum = Math.max(maxNum, parsed.number);
-      }
-      const firstId = noteIds[0];
-      const counter =
-        firstId !== undefined && this.host.registry?.folderOf
-          ? this.host.registry.keyCounterFor?.(this.host.registry.folderOf(firstId))
-          : null;
-      if (counter && counter.prefix === chosen) {
-        maxNum = Math.max(maxNum, counter.floor);
-      }
-    }
-    if (apply && filtered.length > 0) {
-      for (const item of filtered) {
+    const plan = planKeyMigration({
+      folderId,
+      folders,
+      notes: subtreeNotes,
+      existingKeys,
+      prefix,
+    });
+    if (apply && plan.items.length > 0) {
+      for (const item of plan.items) {
         const open = this.host.openLoaded(item.id);
         if (open) {
           open.replica.doc.transact(() => {
@@ -228,14 +197,11 @@ export class NoteKeys {
                 })
               : null,
           );
+          this.host.clearLive(item.id);
         }
       }
       await this.host.refreshLocal();
     }
-    return {
-      prefix: chosen,
-      floor: maxNum,
-      items: filtered.map(({ id, key, oldTitle, newTitle }) => ({ id, key, oldTitle, newTitle })),
-    };
+    return plan;
   }
 }

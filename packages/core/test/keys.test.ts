@@ -12,6 +12,7 @@ import {
   noteKeyProblem,
   parseNoteKey,
   parseTitleKeyPrefix,
+  planKeyMigration,
   prefixedTitle,
 } from '../src/keys';
 import { extractKeyRefs } from '../src/links';
@@ -216,5 +217,155 @@ describe('note keys', () => {
       files,
     });
     expect(queryJson(board!).rows.map((r) => r.key)).toEqual(['PEN-2', 'PEN-10']);
+  });
+});
+
+describe('planKeyMigration (A1979)', () => {
+  const folder = (
+    id: string,
+    parentId: string | null = null,
+    keyPrefix?: string,
+    keyFloor?: number,
+    keyInherit?: boolean,
+  ) =>
+    [
+      id,
+      {
+        id,
+        parentId,
+        ...(keyPrefix !== undefined ? { keyPrefix } : {}),
+        ...(keyFloor !== undefined ? { keyFloor } : {}),
+        ...(keyInherit !== undefined ? { keyInherit } : {}),
+      },
+    ] as const;
+
+  it('prefers explicit normalised prefix over folder counter and inferred prefix', () => {
+    const folders = new Map([folder('f1', null, 'PEN', 5, true)]);
+    const plan = planKeyMigration({
+      folderId: 'f1',
+      folders,
+      notes: [
+        { id: 'n1', title: 'PEN-10: One' },
+        { id: 'n2', title: 'BUG-3: Two' },
+        { id: 'n3', title: 'BUG-1: Three' },
+      ],
+      existingKeys: [],
+      prefix: ' bug ',
+    });
+    expect(plan.prefix).toBe('BUG');
+    expect(plan.items.map((i) => [i.id, i.key, i.newTitle])).toEqual([
+      ['n3', 'BUG-1', 'Three'],
+      ['n2', 'BUG-3', 'Two'],
+    ]);
+    expect(plan.floor).toBe(3);
+    expect(plan.nextNumber).toBe(4);
+    expect(plan.counterAction).toEqual({
+      kind: 'setFolderKeys',
+      folderId: 'f1',
+      config: { prefix: 'BUG', floor: 3, inherit: true },
+    });
+  });
+
+  it('uses inherited ancestor folder prefix and raises ancestor floor instead of shadowing', () => {
+    const folders = new Map([folder('parent', null, 'PEN', 20, true), folder('child', 'parent')]);
+    const plan = planKeyMigration({
+      folderId: 'child',
+      folders,
+      notes: [
+        { id: 'n1', title: 'PEN-25: Newer' },
+        { id: 'n2', title: 'BUG-1: Ignored' },
+        { id: 'n3', title: 'BUG-2: Ignored' },
+      ],
+      existingKeys: [],
+    });
+    expect(plan.prefix).toBe('PEN');
+    expect(plan.floor).toBe(25);
+    expect(plan.nextNumber).toBe(26);
+    expect(plan.items.map((i) => i.key)).toEqual(['PEN-25']);
+    expect(plan.counterAction).toEqual({ kind: 'raiseFloor', folderId: 'parent', floor: 25 });
+  });
+
+  it('infers dominant prefix with ASCII tie-break and sorts duplicate numbers by note id', () => {
+    const folders = new Map([folder('f1', null, undefined, undefined, false)]);
+    const plan = planKeyMigration({
+      folderId: 'f1',
+      folders,
+      notes: [
+        { id: 'z-id', title: 'ALPHA-2: Second id' },
+        { id: 'a-id', title: 'ALPHA-2: First id' },
+        { id: 'b-id', title: 'BETA-1: Tied count 1' },
+        { id: 'c-id', title: 'BETA-3: Tied count 2' },
+      ],
+      existingKeys: [],
+    });
+    expect(plan.prefix).toBe('ALPHA');
+    expect(plan.items.map((i) => i.id)).toEqual(['a-id', 'z-id']);
+    // Preserves target folder's keyInherit: false!
+    expect(plan.counterAction).toEqual({
+      kind: 'setFolderKeys',
+      folderId: 'f1',
+      config: { prefix: 'ALPHA', floor: 2, inherit: false },
+    });
+  });
+
+  it('excludes bases, plugin items, deleted notes, and already-keyed notes', () => {
+    const folders = new Map([folder('f1')]);
+    const plan = planKeyMigration({
+      folderId: 'f1',
+      folders,
+      notes: [
+        { id: 'n1', title: 'PEN-1: Real note', kind: 'note' },
+        { id: 'n2', title: 'PEN-2: Daily', kind: 'daily' },
+        { id: 'b1', title: 'PEN-3: Board', kind: 'base' },
+        { id: 'p1', title: 'PEN-4: Page', kind: 'app.penmoss.pages/page' },
+        { id: 'd1', title: 'PEN-5: Deleted', deleted: true },
+        { id: 'k1', title: 'PEN-6: Already keyed', key: 'PEN-99' },
+      ],
+      existingKeys: ['PEN-99'],
+    });
+    expect(plan.items.map((i) => i.id)).toEqual(['n1', 'n2']);
+    expect(plan.floor).toBe(99);
+    expect(plan.nextNumber).toBe(100);
+  });
+
+  it('includes trashed/existing notebook keys and ancestor floor when computing floor', () => {
+    const folders = new Map([folder('f1', null, 'PEN', 50, true)]);
+    const plan = planKeyMigration({
+      folderId: 'f1',
+      folders,
+      notes: [{ id: 'n1', title: 'PEN-10: Legacy' }],
+      existingKeys: ['PEN-72', 'OTHER-999'],
+    });
+    expect(plan.floor).toBe(72);
+    expect(plan.nextNumber).toBe(73);
+  });
+
+  it('returns null counterAction on empty folder or invalid explicit prefix', () => {
+    const folders = new Map([folder('f1', null, 'PEN', 10, true)]);
+    const empty = planKeyMigration({
+      folderId: 'f1',
+      folders,
+      notes: [],
+      existingKeys: [],
+    });
+    expect(empty.prefix).toBe('PEN');
+    expect(empty.floor).toBe(10);
+    expect(empty.items).toEqual([]);
+    expect(empty.counterAction).toBeNull();
+
+    const invalid = planKeyMigration({
+      folderId: 'f1',
+      folders,
+      notes: [{ id: 'n1', title: 'PEN-1: Note' }],
+      existingKeys: [],
+      prefix: '123-BAD',
+    });
+    expect(invalid).toEqual({
+      prefix: null,
+      floor: 0,
+      nextNumber: 1,
+      items: [],
+      counterAction: null,
+    });
   });
 });

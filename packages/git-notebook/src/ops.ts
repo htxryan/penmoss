@@ -27,7 +27,7 @@ import {
   normaliseKeyPrefix,
   noteKeyProblem,
   parseNoteKey,
-  parseTitleKeyPrefix,
+  planKeyMigration,
 } from '@penmoss/core/keys';
 import { keyBetween } from '@penmoss/core/workspace';
 import { periodicNote } from '@penmoss/model/periodic';
@@ -358,55 +358,42 @@ export class NotebookOps {
         }
       }
     }
-    const items: Array<{
+    const folders = new Map(snapshot.folders.map((f) => [f.id, f]));
+    const subtreeNotes: Array<{
       readonly id: string;
-      readonly key: string;
-      readonly prefix: string;
-      readonly number: number;
-      readonly oldTitle: string;
-      readonly newTitle: string;
+      readonly title: string;
+      readonly key: string | null;
+      readonly kind: string | undefined;
+      readonly deleted: boolean;
     }> = [];
     for (const entry of snapshot.notes) {
       if (!entry.folderId || !inSubtree.has(entry.folderId)) continue;
       if (isPurged(this.workspace, entry.id)) continue;
       const doc = this.note(entry.id);
-      if (!doc || isDeleted(doc) || readKey(doc) !== null) continue;
-      const oldTitle = readTitle(doc);
-      const parsed = parseTitleKeyPrefix(oldTitle, wantedPrefix);
-      if (!parsed) continue;
-      items.push({
+      if (!doc) continue;
+      subtreeNotes.push({
         id: entry.id,
-        key: parsed.key,
-        prefix: parsed.prefix,
-        number: parsed.number,
-        oldTitle,
-        newTitle: parsed.trimmedTitle,
+        title: readTitle(doc),
+        key: readKey(doc),
+        kind: this.engine.replica.summary(entry.id)?.kind,
+        deleted: isDeleted(doc),
       });
     }
-    items.sort((a, b) =>
-      a.prefix === b.prefix ? a.number - b.number : a.prefix < b.prefix ? -1 : 1,
-    );
-    // Choose the target prefix (explicit, or the folder's existing prefix, or the dominant migrated prefix).
-    const folder = snapshot.folders.find((f) => f.id === folderId);
-    const prefixCounts = new Map<string, number>();
-    for (const item of items)
-      prefixCounts.set(item.prefix, (prefixCounts.get(item.prefix) ?? 0) + 1);
-    const inferredPrefix = [...prefixCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-    const prefix = wantedPrefix ?? folder?.keyPrefix ?? inferredPrefix;
-    const filtered = prefix ? items.filter((item) => item.prefix === prefix) : items;
-    let maxNum = folder?.keyPrefix === prefix ? (folder?.keyFloor ?? 0) : 0;
+    const existingKeys: Array<string | null | undefined> = [];
     for (const noteId of this.engine.replica.noteIds()) {
       if (isPurged(this.workspace, noteId)) continue;
-      const existing = parseNoteKey(this.engine.replica.summary(noteId)?.key);
-      if (existing && existing.prefix === prefix && existing.number > maxNum)
-        maxNum = existing.number;
+      existingKeys.push(this.engine.replica.summary(noteId)?.key);
     }
-    for (const item of filtered) {
-      if (item.number > maxNum) maxNum = item.number;
-    }
+    const plan = planKeyMigration({
+      folderId,
+      folders,
+      notes: subtreeNotes,
+      existingKeys,
+      prefix: wantedPrefix,
+    });
     const applied = options.apply === true;
     if (applied) {
-      for (const item of filtered) {
+      for (const item of plan.items) {
         const doc = this.note(item.id);
         if (!doc) continue;
         doc.transact(() => {
@@ -414,21 +401,23 @@ export class NotebookOps {
           setTitle(doc, item.newTitle);
         });
       }
-      if (prefix) {
-        setWorkspaceFolderKeys(this.workspace, folderId, {
-          prefix,
-          floor: maxNum,
-          inherit: folder?.keyInherit !== false,
-        });
+      if (plan.counterAction?.kind === 'raiseFloor') {
+        raiseFolderKeyFloor(this.workspace, plan.counterAction.folderId, plan.counterAction.floor);
+      } else if (plan.counterAction?.kind === 'setFolderKeys') {
+        setWorkspaceFolderKeys(
+          this.workspace,
+          plan.counterAction.folderId,
+          plan.counterAction.config,
+        );
       }
     }
     return {
       folderId,
-      prefix,
-      floor: maxNum,
-      nextNumber: maxNum + 1,
+      prefix: plan.prefix,
+      floor: plan.floor,
+      nextNumber: plan.nextNumber,
       applied,
-      items: filtered.map(({ id, key, oldTitle, newTitle }) => ({ id, key, oldTitle, newTitle })),
+      items: plan.items,
     };
   }
 

@@ -13,6 +13,8 @@
  * Images (T10) live in the same store: `attachments` adds them and shows them from local bytes.
  */
 import { ulid } from '@penmoss/core/ids';
+import type { KeyMigrationPlan } from '@penmoss/core/keys';
+import type { FolderRecord } from '@penmoss/core/workspace';
 import type { DocJson, KeyRef, NoteLink } from '@penmoss/core/links';
 import type { ExtractedTask } from '@penmoss/core/tasks';
 import {
@@ -143,6 +145,10 @@ export class Notes {
       live: () => this.listState.live,
       entries: () => this.listState.entries,
       entry: (id) => this.listState.entry(id),
+      isPurged: (id) => this.isPurged(id),
+      clearLive: (id) => {
+        this.listState.live.delete(id);
+      },
       openLoaded: (id) =>
         [...this.open].find((note) => note.id === id && !note.isClosed && note.isLoaded),
       localStore: () => this.localStore(),
@@ -447,8 +453,17 @@ export class Notes {
   /** Reassigns a note to the next unused key from its folder's (or current key's) counter. */
   reassignNoteKey = (id: string): Promise<string> => this.keys.reassignNoteKey(id);
   /** Preview or apply opt-in legacy `<PREFIX>-<n>: <title>` extraction for notes in a folder subtree. */
-  migrateFolderKeys = (noteIds: readonly string[], prefix: string | null, apply: boolean) =>
-    this.keys.migrateFolderKeys(noteIds, prefix, apply);
+  migrateFolderKeys = (
+    folderId: string,
+    folders: ReadonlyMap<
+      string,
+      Pick<FolderRecord, 'id' | 'parentId' | 'keyPrefix' | 'keyFloor' | 'keyInherit'>
+    >,
+    noteIds: readonly string[],
+    prefix: string | null,
+    apply: boolean,
+  ): Promise<KeyMigrationPlan> =>
+    this.keys.migrateFolderKeys(folderId, folders, noteIds, prefix, apply);
 
   /** Each listed note's outgoing links, from this device's replica (T16). */
   localLinks = (): LocalLinks[] => this.linksIndex.localLinks();
