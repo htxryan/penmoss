@@ -6,6 +6,7 @@
  */
 export * from './actors';
 export * from './agent-activity';
+export * from './cadence';
 export * from './engine';
 export * from './history';
 export * from './layout';
