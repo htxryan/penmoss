@@ -3,11 +3,18 @@
  * never another window's, and the outbox's entry filed with the person's GitHub token.
  */
 import { screenshotsOf } from '../feedback-screenshots';
+import type { DesktopFeedbackAnswer } from '@penmoss/host-api';
 import type { IpcHandlers } from '../ipc';
-import { log } from '../app-state';
-import { githubToken } from '../services';
 
-export function registerFeedbackIpc(ipc: IpcHandlers): void {
+export interface FeedbackIpcDeps {
+  readonly fileFeedback: (
+    payload: unknown,
+    screenshots: NonNullable<ReturnType<typeof screenshotsOf>>,
+  ) => Promise<DesktopFeedbackAnswer>;
+  readonly log: (message: string) => void;
+}
+
+export function registerFeedbackIpc(ipc: IpcHandlers, deps: FeedbackIpcDeps): void {
   ipc.handle('feedbackFile', (_call, payload, screenshots) => {
     const shots = screenshotsOf(screenshots);
     if (!shots) {
@@ -17,8 +24,8 @@ export function registerFeedbackIpc(ipc: IpcHandlers): void {
       };
     }
     // The outbox's result, by its status only (PEN-137): never the report's text.
-    return githubToken.file(payload, shots).then((answer) => {
-      log(`feedback filed: ${answer.status}`);
+    return deps.fileFeedback(payload, shots).then((answer) => {
+      deps.log(`feedback filed: ${answer.status}`);
       return answer;
     });
   });

@@ -2,17 +2,43 @@
  * A page's folder's IPC (PEN-334, PEN-333): the window that opens a page's folder keeps it in
  * step; Open In… and Launch Claude Code need a click (the contract's gesture rule).
  */
-import {
-  closePageFolder,
-  launchClaudeCode,
-  openPageFolder,
-  openPageFolderIn,
-  pageFolderApps,
-  TERMINALS,
-  writePageFolder,
-  type PageFolderChange,
-} from '../page-folders';
+import type { WebContents } from 'electron';
+import type {
+  PageFolderApp,
+  PageFolderApps,
+  PageFolderChange,
+  PageFolderOpened,
+} from '@penmoss/host-api';
 import type { IpcHandlers } from '../ipc';
+import { TERMINALS, type TerminalId } from '../page-folder-sync';
+
+export interface PageFolderIpcDeps {
+  readonly openPageFolder: (
+    owner: WebContents,
+    key: string,
+    title: string,
+    files: readonly PageFolderChange[],
+  ) => Promise<PageFolderOpened | null>;
+  readonly writePageFolder: (
+    owner: WebContents,
+    key: string,
+    files: readonly PageFolderChange[],
+  ) => Promise<boolean>;
+  readonly closePageFolder: (owner: WebContents, key: string) => void;
+  readonly pageFolderApps: () => PageFolderApps;
+  readonly openPageFolderIn: (
+    owner: WebContents,
+    key: string,
+    using: PageFolderApp,
+    entry: string,
+  ) => Promise<boolean>;
+  readonly launchClaudeCode: (
+    owner: WebContents,
+    key: string,
+    terminal: TerminalId,
+    context: string,
+  ) => Promise<boolean>;
+}
 
 /** The biggest page sent: its files' bytes together. */
 const MAX_BYTES = 100 * 1024 * 1024;
@@ -35,25 +61,27 @@ function changes(value: unknown): PageFolderChange[] {
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
-export function registerPageFolderIpc(ipc: IpcHandlers): void {
+export function registerPageFolderIpc(ipc: IpcHandlers, deps: PageFolderIpcDeps): void {
   ipc.handle('pageFolderOpen', (call, key, title, files) =>
-    openPageFolder(call.event.sender, text(key), text(title).slice(0, 200), changes(files)),
+    deps.openPageFolder(call.event.sender, text(key), text(title).slice(0, 200), changes(files)),
   );
   ipc.handle('pageFolderWrite', (call, key, files) =>
-    writePageFolder(call.event.sender, text(key), changes(files)),
+    deps.writePageFolder(call.event.sender, text(key), changes(files)),
   );
   ipc.handle('pageFolderClose', (call, key) => {
-    closePageFolder(call.event.sender, text(key));
+    deps.closePageFolder(call.event.sender, text(key));
     return true;
   });
-  ipc.handle('pageFolderApps', () => pageFolderApps());
+  ipc.handle('pageFolderApps', () => deps.pageFolderApps());
   ipc.handle('pageFolderOpenIn', (call, key, using, entry) =>
     using === 'finder' || using === 'vscode' || using === 'textedit'
-      ? openPageFolderIn(call.event.sender, text(key), using, text(entry))
+      ? deps.openPageFolderIn(call.event.sender, text(key), using, text(entry))
       : false,
   );
   ipc.handle('pageFolderLaunch', (call, key, terminal, context) => {
     const known = TERMINALS.find((each) => each.id === terminal)?.id;
-    return known ? launchClaudeCode(call.event.sender, text(key), known, text(context)) : false;
+    return known
+      ? deps.launchClaudeCode(call.event.sender, text(key), known, text(context))
+      : false;
   });
 }

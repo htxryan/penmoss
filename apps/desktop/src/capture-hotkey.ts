@@ -1,7 +1,5 @@
 /** The capture hotkey (T30, A226): registered for the whole system, kept in preferences. */
-import { globalShortcut } from 'electron';
-import { KEYS_PATTERN } from '@penmoss/analytics';
-import { log, preferencesFile, state } from './app-state';
+import { KEYS_PATTERN, type Props } from '@penmoss/analytics';
 import {
   defaultCaptureHotkey,
   HotkeyChangeGate,
@@ -9,84 +7,106 @@ import {
   normaliseHotkey,
   registrationCertain,
 } from './hotkey';
-import { savePreferences } from './preferences';
-import { analytics } from './services';
-import { recordSetting } from './setting-events';
-import { refreshTray } from './tray-control';
-import { showCapture } from './windows/capture-window';
+import type { Preferences } from './preferences';
+import type { SettingRecorder } from './setting-events';
 
-interface HotkeyState {
+export interface HotkeyState {
   readonly accelerator: string;
   readonly registered: boolean;
   /** False on a Mac: registered may still mean another app takes the keys first. */
   readonly certain: boolean;
 }
 
-const certain = registrationCertain(process.platform);
-
-let hotkey: HotkeyState = {
-  accelerator: defaultCaptureHotkey(process.platform),
-  registered: false,
-  certain,
-};
-
-/** Only Settings → Quick Capture may change it, just after a key press or click. */
-export const hotkeyGate = new HotkeyChangeGate();
-
-/** The hotkey as it is now. */
-export const currentHotkey = (): HotkeyState => hotkey;
-
-/**
- * The hotkey was pressed (PEN-137): recorded as the command it runs, Quick Capture, from the
- * hotkey, with its normalised keys and whether they are this Mac's own choice (O8).
- */
-function captureFromHotkey(accelerator: string): void {
-  const keys = hotkeyCombo(accelerator, process.platform);
-  analytics.record('command', 'app.capture', {
-    source: 'hotkey',
-    ...(keys && KEYS_PATTERN.test(keys) ? { keys } : {}),
-    custom: accelerator !== defaultCaptureHotkey(process.platform),
-  });
-  showCapture();
+export interface CaptureHotkeyDeps {
+  readonly platform: NodeJS.Platform;
+  readonly globalShortcut: {
+    register(accelerator: string, callback: () => void): boolean;
+    isRegistered(accelerator: string): boolean;
+    unregister(accelerator: string): void;
+  };
+  readonly state: { preferences: Preferences };
+  readonly preferencesFile: () => string;
+  readonly savePreferences: (file: string, preferences: Preferences) => void;
+  readonly recordSetting: SettingRecorder;
+  readonly recordCommand: (name: string, props: Props) => void;
+  readonly showCapture: () => void;
+  readonly onChanged: () => void;
+  readonly log: (message: string) => void;
 }
 
-/** Registers the hotkey, and checks it took where the system can say so. */
-function registerHotkey(accelerator: string): boolean {
-  try {
-    return (
-      globalShortcut.register(accelerator, () => captureFromHotkey(accelerator)) &&
-      globalShortcut.isRegistered(accelerator)
-    );
-  } catch {
-    return false;
+export interface CaptureHotkeyController {
+  /** Only Settings → Quick Capture may change it, just after a key press or click. */
+  readonly gate: HotkeyChangeGate;
+  /** The hotkey as it is now. */
+  current(): HotkeyState;
+  set(input: string): HotkeyState & { error?: string };
+  /** Registers this Mac's stored choice, or the default, as the app starts. */
+  start(): void;
+}
+
+export function createCaptureHotkey(deps: CaptureHotkeyDeps): CaptureHotkeyController {
+  const certain = registrationCertain(deps.platform);
+  let hotkey: HotkeyState = {
+    accelerator: defaultCaptureHotkey(deps.platform),
+    registered: false,
+    certain,
+  };
+  const gate = new HotkeyChangeGate();
+
+  /**
+   * The hotkey was pressed (PEN-137): recorded as the command it runs, Quick Capture, from the
+   * hotkey, with its normalised keys and whether they are this Mac's own choice (O8).
+   */
+  function captureFromHotkey(accelerator: string): void {
+    const keys = hotkeyCombo(accelerator, deps.platform);
+    deps.recordCommand('app.capture', {
+      source: 'hotkey',
+      ...(keys && KEYS_PATTERN.test(keys) ? { keys } : {}),
+      custom: accelerator !== defaultCaptureHotkey(deps.platform),
+    });
+    deps.showCapture();
   }
-}
 
-export function setHotkey(input: string): HotkeyState & { error?: string } {
-  const parsed = normaliseHotkey(input, process.platform);
-  if ('error' in parsed) return { ...hotkey, error: parsed.error };
-  if (parsed.accelerator === hotkey.accelerator && hotkey.registered) return hotkey;
-  if (hotkey.registered) globalShortcut.unregister(hotkey.accelerator);
-  if (!registerHotkey(parsed.accelerator)) {
-    hotkey = { ...hotkey, registered: hotkey.registered && registerHotkey(hotkey.accelerator) };
-    return { ...hotkey, error: `${parsed.accelerator} is taken by another app` };
+  /** Registers the hotkey, and checks it took where the system can say so. */
+  function registerHotkey(accelerator: string): boolean {
+    try {
+      return (
+        deps.globalShortcut.register(accelerator, () => captureFromHotkey(accelerator)) &&
+        deps.globalShortcut.isRegistered(accelerator)
+      );
+    } catch {
+      return false;
+    }
   }
-  hotkey = { accelerator: parsed.accelerator, registered: true, certain };
-  state.preferences = { ...state.preferences, captureHotkey: parsed.accelerator };
-  savePreferences(preferencesFile(), state.preferences);
-  // Once saved (PEN-175): only that the keys changed (`changed: true`), never which keys.
-  recordSetting('capture.hotkey', null);
-  // Quick Capture in the menu bar icon's menu shows the new keys.
-  refreshTray();
-  return hotkey;
-}
 
-/** Registers this Mac's stored choice, or the default, as the app starts. */
-export function startHotkey(): void {
-  // A stored choice is checked again (the file is only this Mac's, but it is still input).
-  const stored = normaliseHotkey(state.preferences.captureHotkey ?? '', process.platform);
-  const wanted =
-    'accelerator' in stored ? stored.accelerator : defaultCaptureHotkey(process.platform);
-  hotkey = { accelerator: wanted, registered: registerHotkey(wanted), certain };
-  if (!hotkey.registered) log(`the capture hotkey ${wanted} is taken by another app`);
+  return {
+    gate,
+    current: () => hotkey,
+    set(input: string): HotkeyState & { error?: string } {
+      const parsed = normaliseHotkey(input, deps.platform);
+      if ('error' in parsed) return { ...hotkey, error: parsed.error };
+      if (parsed.accelerator === hotkey.accelerator && hotkey.registered) return hotkey;
+      if (hotkey.registered) deps.globalShortcut.unregister(hotkey.accelerator);
+      if (!registerHotkey(parsed.accelerator)) {
+        hotkey = { ...hotkey, registered: hotkey.registered && registerHotkey(hotkey.accelerator) };
+        return { ...hotkey, error: `${parsed.accelerator} is taken by another app` };
+      }
+      hotkey = { accelerator: parsed.accelerator, registered: true, certain };
+      deps.state.preferences = { ...deps.state.preferences, captureHotkey: parsed.accelerator };
+      deps.savePreferences(deps.preferencesFile(), deps.state.preferences);
+      // Once saved (PEN-175): only that the keys changed (`changed: true`), never which keys.
+      deps.recordSetting('capture.hotkey', null);
+      // Quick Capture in the menu bar icon's menu shows the new keys.
+      deps.onChanged();
+      return hotkey;
+    },
+    start(): void {
+      // A stored choice is checked again (the file is only this Mac's, but it is still input).
+      const stored = normaliseHotkey(deps.state.preferences.captureHotkey ?? '', deps.platform);
+      const wanted =
+        'accelerator' in stored ? stored.accelerator : defaultCaptureHotkey(deps.platform);
+      hotkey = { accelerator: wanted, registered: registerHotkey(wanted), certain };
+      if (!hotkey.registered) deps.log(`the capture hotkey ${wanted} is taken by another app`);
+    },
+  };
 }

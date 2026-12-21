@@ -32,7 +32,7 @@ import { GitHubToken } from './github-token';
 import { cliCommand, keptLoginPath, LocalAgents, loginShellPath } from './local-agents';
 import { NativeHostInstaller } from './native-host-install';
 import { ReleaseNotes } from './release-notes';
-import { recordSetting } from './setting-events';
+import { createSettingRecorder, type SettingRecorder } from './setting-events';
 import { encryptionUsable } from './sealing';
 import { sshHostResolver } from './ssh-host';
 import { Updates, updateMode } from './updater';
@@ -116,7 +116,7 @@ export const updates = new Updates({
     broadcast('updatesChanged', state);
   },
   // Settings → Updates (PEN-175), once saved, by main's one recorder for the settings it writes.
-  recordSetting,
+  recordSetting: (name, value) => recordSetting(name, value),
 });
 /** The CLI's `~/.penmoss` (A992): agents' clones, and search by meaning's model and vectors. */
 const penmossHome = resolvePenmossHome();
@@ -325,6 +325,11 @@ export const analytics = new Analytics({
   onChange: (status) => broadcast('analyticsChanged', status),
   log: (message) => logAt('info', message, 'analytics'),
   fetch: chromiumFetch,
+});
+
+/** Main's one recorder for the settings it writes itself (PEN-175). */
+export const recordSetting: SettingRecorder = createSettingRecorder((kind, name, props) => {
+  analytics.record(kind, name, props);
 });
 
 /** The CLI's `penmoss analytics on|off|reset|limits` show in Settings → Privacy at once. */

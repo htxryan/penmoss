@@ -1,93 +1,48 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { eventProblem, type Props } from '@penmoss/analytics';
+import type { BrowserWindow } from 'electron';
+import { eventProblem, settingValueProps, type Props } from '@penmoss/analytics';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createCaptureHotkey } from '../../src/capture-hotkey';
+import { registerGitIpc } from '../../src/ipc/git';
+import { registerMeaningIpc } from '../../src/ipc/meaning';
+import { createTitleBarController } from '../../src/mac-window-control';
+import type { Preferences } from '../../src/preferences';
+import { createSettingRecorder } from '../../src/setting-events';
+import { createTrayControl } from '../../src/tray-control';
+import { Updates } from '../../src/updater';
+import { createIpcHarness } from './ipc-test-kit';
 
 // PEN-175 ac13: the nine settings the Mac's main process writes itself are recorded by main,
 // `setting <name>` with what the value may say, once the write succeeds, and never when it fails.
-// Electron, the app's state and its services are stand-ins here; the code that writes and records
-// each setting is the app's own.
+// Every dependency is injected directly — zero module mocks.
 
-const mocks = vi.hoisted(() => ({
-  record: vi.fn<(kind: string, name: string, props: Props) => boolean>(() => true),
-  savePreferences: vi.fn<(file: string, preferences: unknown) => void>(),
-  gitUpdate: vi.fn<(localId: unknown, patch: unknown) => Promise<unknown>>(),
-  meaningSetEnabled: vi.fn<(on: boolean) => Promise<unknown>>(),
-  register: vi.fn<(accelerator: string, run: () => void) => boolean>(() => true),
-  showMessageBox: vi.fn(() => Promise.resolve({ response: 0 })),
-  state: {
-    preferences: {},
-    holdingInput: false,
-    reopening: false,
-    quitting: false,
-  },
-}));
+const record = vi.fn<(kind: string, name: string, props: Props) => void>();
+const recordSetting = createSettingRecorder(record);
+const savePreferences = vi.fn<(file: string, preferences: Preferences) => void>();
+const gitUpdate = vi.fn();
+const meaningSetEnabled = vi.fn();
+const registerShortcut = vi.fn<(accelerator: string, run: () => void) => boolean>(() => true);
+const showMessageBox = vi.fn(() => Promise.resolve({ response: 0 }));
 
-vi.mock('electron', () => ({
-  BrowserWindow: class {},
-  dialog: { showMessageBox: mocks.showMessageBox },
-  globalShortcut: {
-    register: mocks.register,
-    isRegistered: () => true,
-    unregister: () => undefined,
-  },
-  Menu: { buildFromTemplate: () => ({}) },
-  nativeImage: { createFromPath: () => ({ setTemplateImage: () => undefined }) },
-  Tray: class {},
-}));
-vi.mock('../../src/app-state', () => ({
-  state: mocks.state,
-  log: () => undefined,
-  preferencesFile: () => '/nowhere/preferences.json',
-  mac: false,
-  macWindows: false,
-  fullScreens: new Set(),
-  windows: { all: () => [], active: null, kindOf: () => 'main', remove: () => undefined },
-}));
-vi.mock('../../src/services', () => ({
-  analytics: { record: mocks.record },
-  gitNotebooks: { update: mocks.gitUpdate },
-  githubToken: {},
-  meaning: { setEnabled: mocks.meaningSetEnabled },
-}));
-vi.mock('../../src/preferences', () => ({ savePreferences: mocks.savePreferences }));
-vi.mock('../../src/ipc', () => ({ sendEvent: () => undefined }));
-vi.mock('../../src/windows/main-window', () => ({
-  createMainWindow: () => ({ once: () => undefined }),
-  deliverToMain: () => undefined,
-  openInMain: () => null,
-}));
-vi.mock('../../src/windows/note-window', () => ({
-  createNoteWindow: () => ({ once: () => undefined }),
-}));
-vi.mock('../../src/windows/capture-window', () => ({ showCapture: () => undefined }));
-vi.mock('../../src/windows/window-common', () => ({ storeNow: () => Promise.resolve('saved') }));
-
-const { setMenuBarIcon } = await import('../../src/tray-control');
-const { setCompactTitleBar } = await import('../../src/mac-window-control');
-const { setHotkey } = await import('../../src/capture-hotkey');
-const { registerGitIpc } = await import('../../src/ipc/git');
-const { registerMeaningIpc } = await import('../../src/ipc/meaning');
-const { Updates } = await import('../../src/updater');
-const { settingValueProps } = await import('@penmoss/analytics');
-
-type Handler = (call: { event: unknown; gesture: boolean }, ...args: unknown[]) => unknown;
-
-/** The handlers a register function gives, by name. */
-function handlers(register: (ipc: never, ...rest: never[]) => void): Map<string, Handler> {
-  const found = new Map<string, Handler>();
-  const ipc = {
-    handle: (name: string, fn: Handler) => found.set(name, fn),
-    on: () => undefined,
-  };
-  (register as (ipc: unknown, ...rest: unknown[]) => void)(ipc, () => true);
-  return found;
-}
+const state: {
+  preferences: Preferences;
+  holdingInput: boolean;
+  reopening: boolean;
+  quitting: boolean;
+  saveMainState: (() => void) | null;
+} = {
+  preferences: {},
+  holdingInput: false,
+  reopening: false,
+  quitting: false,
+  saveMainState: null,
+};
 
 /** The settings main recorded, as `name` and props. */
 const settings = () =>
-  mocks.record.mock.calls
+  record.mock.calls
     .filter(([kind]) => kind === 'setting')
     .map(([, name, props]) => ({ name, props }));
 
@@ -113,19 +68,23 @@ function expectValid(): void {
 }
 
 const failSave = () =>
-  mocks.savePreferences.mockImplementationOnce(() => {
+  savePreferences.mockImplementationOnce(() => {
     throw new Error('disk full');
   });
 
 beforeEach(() => {
-  mocks.record.mockClear();
-  mocks.savePreferences.mockReset();
-  mocks.gitUpdate.mockReset();
-  mocks.meaningSetEnabled.mockReset();
-  mocks.showMessageBox.mockClear();
-  mocks.state.preferences = {};
-  mocks.state.reopening = false;
-  mocks.state.quitting = false;
+  record.mockClear();
+  savePreferences.mockReset();
+  gitUpdate.mockReset();
+  meaningSetEnabled.mockReset();
+  registerShortcut.mockReset();
+  registerShortcut.mockReturnValue(true);
+  showMessageBox.mockClear();
+  state.preferences = {};
+  state.holdingInput = false;
+  state.reopening = false;
+  state.quitting = false;
+  state.saveMainState = null;
 });
 afterEach(() => expectValid());
 
@@ -141,76 +100,167 @@ describe('settingValueProps (core, shared with the page)', () => {
 });
 
 describe('menuBar.icon (tray-control.ts)', () => {
+  const makeTray = () =>
+    createTrayControl({
+      mac: false,
+      macWindows: false,
+      state,
+      preferencesFile: () => '/nowhere/preferences.json',
+      savePreferences,
+      currentHotkey: () => ({
+        accelerator: 'Control+Alt+Space',
+        registered: false,
+        certain: false,
+      }),
+      recordSetting,
+      recordMenu: () => undefined,
+      showCapture: () => undefined,
+      openInMain: () => ({}) as BrowserWindow,
+      deliverToMain: () => undefined,
+      createTray: () => ({ setContextMenu: () => undefined, destroy: () => undefined }),
+      log: () => undefined,
+    });
+
   it('is recorded once Show in the Menu Bar is saved', () => {
-    expect(setMenuBarIcon(false)).toBe(false);
-    expect(mocks.savePreferences).toHaveBeenCalledOnce();
+    const tray = makeTray();
+    expect(tray.setMenuBarIcon(false)).toBe(false);
+    expect(savePreferences).toHaveBeenCalledOnce();
     expect(settings()).toEqual([{ name: 'menuBar.icon', props: { value: false } }]);
-    expect(setMenuBarIcon(true)).toBe(true);
+    expect(tray.setMenuBarIcon(true)).toBe(true);
     expect(settings().at(-1)).toEqual({ name: 'menuBar.icon', props: { value: true } });
   });
 
   it('records nothing when the save fails, or nothing changes', () => {
+    const tray = makeTray();
     failSave();
-    expect(setMenuBarIcon(false)).toBe(true);
-    expect(setMenuBarIcon(true)).toBe(true);
+    expect(tray.setMenuBarIcon(false)).toBe(true);
+    expect(tray.setMenuBarIcon(true)).toBe(true);
     expect(settings()).toEqual([]);
   });
 });
 
 describe('titleBar.compact (mac-window-control.ts)', () => {
-  const from = { isDestroyed: () => false } as never;
+  const from = { isDestroyed: () => false } as unknown as BrowserWindow;
+  const makeTitleBar = () =>
+    createTitleBarController({
+      state,
+      windows: {
+        all: () => [],
+        active: null,
+        kindOf: () => 'main',
+        remove: () => undefined,
+      },
+      showMessageBox,
+      preferencesFile: () => '/nowhere/preferences.json',
+      savePreferences,
+      storeNow: () => Promise.resolve('saved'),
+      windowState: () => ({ keepOnTop: false, fullScreen: false }),
+      createMainWindow: () => ({ once: () => undefined }) as unknown as BrowserWindow,
+      createNoteWindow: () => ({ once: () => undefined }) as unknown as BrowserWindow,
+      recordSetting,
+      log: () => undefined,
+    });
 
   it('is recorded once saved, before the windows reopen', async () => {
-    await expect(setCompactTitleBar(from, false)).resolves.toEqual({
+    const titleBar = makeTitleBar();
+    await expect(titleBar.setCompactTitleBar(from, false)).resolves.toEqual({
       compact: false,
       reopened: true,
     });
     expect(settings()).toEqual([{ name: 'titleBar.compact', props: { value: false } }]);
     // The windows reopen after the page has its answer, and the setting was recorded by then.
-    expect(mocks.state.reopening).toBe(true);
+    expect(state.reopening).toBe(true);
     await new Promise((resolve) => setImmediate(resolve));
-    expect(mocks.state.reopening).toBe(false);
+    expect(state.reopening).toBe(false);
   });
 
   it('records nothing when the save fails, or the person cancels', async () => {
+    const titleBar = makeTitleBar();
     failSave();
-    await expect(setCompactTitleBar(from, false)).resolves.toEqual({
+    await expect(titleBar.setCompactTitleBar(from, false)).resolves.toEqual({
       compact: true,
       reopened: false,
     });
-    mocks.showMessageBox.mockResolvedValueOnce({ response: 1 });
-    await setCompactTitleBar(from, false);
+    showMessageBox.mockResolvedValueOnce({ response: 1 });
+    await titleBar.setCompactTitleBar(from, false);
     expect(settings()).toEqual([]);
   });
 });
 
 describe('capture.hotkey (capture-hotkey.ts)', () => {
+  const makeHotkey = () =>
+    createCaptureHotkey({
+      platform: 'darwin',
+      globalShortcut: {
+        register: registerShortcut,
+        isRegistered: () => true,
+        unregister: () => undefined,
+      },
+      state,
+      preferencesFile: () => '/nowhere/preferences.json',
+      savePreferences,
+      recordSetting,
+      recordCommand: () => undefined,
+      showCapture: () => undefined,
+      onChanged: () => undefined,
+      log: () => undefined,
+    });
+
   it('is recorded once saved, only as changed', () => {
-    expect(setHotkey('Control+Shift+F7')).not.toHaveProperty('error');
-    expect(mocks.savePreferences).toHaveBeenCalledOnce();
+    const hotkey = makeHotkey();
+    expect(hotkey.set('Control+Shift+F7')).not.toHaveProperty('error');
+    expect(savePreferences).toHaveBeenCalledOnce();
     expect(settings()).toEqual([{ name: 'capture.hotkey', props: { changed: true } }]);
   });
 
   it('records nothing when the keys are refused, taken or not saved', () => {
-    expect(setHotkey('not keys')).toHaveProperty('error');
-    mocks.register.mockReturnValueOnce(false).mockReturnValueOnce(true);
-    expect(setHotkey('Control+Shift+F8')).toHaveProperty('error');
+    const hotkey = makeHotkey();
+    expect(hotkey.set('not keys')).toHaveProperty('error');
+    registerShortcut.mockReturnValueOnce(false).mockReturnValueOnce(true);
+    expect(hotkey.set('Control+Shift+F8')).toHaveProperty('error');
     failSave();
-    expect(() => setHotkey('Control+Shift+F9')).toThrow('disk full');
+    expect(() => hotkey.set('Control+Shift+F9')).toThrow('disk full');
     expect(settings()).toEqual([]);
   });
 });
 
 describe('git.pushAfter, git.pullEvery and git.signCommits (ipc/git.ts)', () => {
-  const update = handlers(registerGitIpc).get('gitUpdate')!;
-  const call = { event: {}, gesture: true };
   const view = { localId: 'n1', pushDelayS: 30, pullEveryMin: 5, sign: false };
+  const makeHarness = () => {
+    const harness = createIpcHarness();
+    registerGitIpc(harness.ipc, {
+      gitNotebooks: {
+        list: () => Promise.resolve([]),
+        add: vi.fn(),
+        remove: vi.fn(),
+        update: gitUpdate,
+        setToken: vi.fn(),
+        purgeCheck: vi.fn(),
+        restoreCheck: vi.fn(),
+        purgesToConfirm: vi.fn(),
+        writerSecret: vi.fn(),
+        op: vi.fn(),
+        cancel: vi.fn(),
+        identity: vi.fn(),
+        forAgents: () => Promise.resolve([]),
+      },
+      githubToken: { logins: () => Promise.resolve([]), token: () => Promise.resolve(null) },
+      fromMainWindow: () => true,
+      recordSetting,
+    });
+    return harness;
+  };
 
   it('records each of the three once the notebook is written, as it now has it', async () => {
-    mocks.gitUpdate.mockResolvedValue({ ok: true, value: view });
-    await update(call, 'n1', { pushDelayS: 30 });
-    await update(call, 'n1', { pullEveryMin: 5 });
-    await update(call, 'n1', { sign: false });
+    const harness = makeHarness();
+    gitUpdate.mockResolvedValue({ ok: true, value: view });
+    await harness.invoke('gitUpdate', { caller: 'window', gesture: true }, 'n1', {
+      pushDelayS: 30,
+    });
+    await harness.invoke('gitUpdate', { caller: 'window', gesture: true }, 'n1', {
+      pullEveryMin: 5,
+    });
+    await harness.invoke('gitUpdate', { caller: 'window', gesture: true }, 'n1', { sign: false });
     expect(settings()).toEqual([
       { name: 'git.pushAfter', props: { value: 30 } },
       { name: 'git.pullEvery', props: { value: 5 } },
@@ -219,30 +269,55 @@ describe('git.pushAfter, git.pullEvery and git.signCommits (ipc/git.ts)', () => 
   });
 
   it('records nothing when the write is refused, or for a rename, a branch or an identity', async () => {
-    mocks.gitUpdate.mockResolvedValueOnce({ ok: false, error: { code: 'invalid_request' } });
-    await update(call, 'n1', { pushDelayS: 2 });
-    mocks.gitUpdate.mockResolvedValue({ ok: true, value: view });
-    await update(call, 'n1', { name: 'Work' });
-    await update(call, 'n1', { branchName: 'Work' });
-    await update(call, 'n1', { author: null });
+    const harness = makeHarness();
+    gitUpdate.mockResolvedValueOnce({ ok: false, error: { code: 'invalid_request' } });
+    await harness.invoke('gitUpdate', { caller: 'window', gesture: true }, 'n1', { pushDelayS: 2 });
+    gitUpdate.mockResolvedValue({ ok: true, value: view });
+    await harness.invoke('gitUpdate', { caller: 'window', gesture: true }, 'n1', { name: 'Work' });
+    await harness.invoke('gitUpdate', { caller: 'window', gesture: true }, 'n1', {
+      branchName: 'Work',
+    });
+    await harness.invoke('gitUpdate', { caller: 'window', gesture: true }, 'n1', { author: null });
     expect(settings()).toEqual([]);
   });
 });
 
 describe('meaning.enabled (ipc/meaning.ts)', () => {
-  const setEnabled = handlers(registerMeaningIpc).get('meaningSetEnabled')!;
-  const call = { event: {}, gesture: true };
+  const makeHarness = () => {
+    const harness = createIpcHarness();
+    registerMeaningIpc(harness.ipc, {
+      meaning: {
+        status: vi.fn(),
+        update: vi.fn(),
+        close: vi.fn(),
+        search: vi.fn(),
+        setEnabled: meaningSetEnabled,
+        removeModel: vi.fn(),
+        removeIndex: vi.fn(),
+      },
+      recordSetting,
+    });
+    return harness;
+  };
 
   it('is recorded once the service has the switch', async () => {
-    mocks.meaningSetEnabled.mockResolvedValue({ state: 'off', enabled: false });
-    await expect(setEnabled(call, false)).resolves.toEqual({ state: 'off', enabled: false });
+    const harness = makeHarness();
+    meaningSetEnabled.mockResolvedValue({ state: 'off', enabled: false });
+    await expect(
+      harness.invoke('meaningSetEnabled', { caller: 'main', gesture: true }, false),
+    ).resolves.toEqual({ state: 'off', enabled: false });
     expect(settings()).toEqual([{ name: 'meaning.enabled', props: { value: false } }]);
   });
 
   it('records nothing when the write fails, or the value is not a switch', async () => {
-    mocks.meaningSetEnabled.mockRejectedValueOnce(new Error('service gone'));
-    await expect(setEnabled(call, true)).rejects.toThrow('service gone');
-    await expect(setEnabled(call, 'yes')).resolves.toBeNull();
+    const harness = makeHarness();
+    meaningSetEnabled.mockRejectedValueOnce(new Error('service gone'));
+    await expect(
+      harness.invoke('meaningSetEnabled', { caller: 'main', gesture: true }, true),
+    ).rejects.toThrow('service gone');
+    await expect(
+      harness.invoke('meaningSetEnabled', { caller: 'main', gesture: true }, 'yes'),
+    ).resolves.toBeNull();
     expect(settings()).toEqual([]);
   });
 });
@@ -261,7 +336,7 @@ describe('updates.auto and updates.channel (updater.ts)', () => {
       mode: () => 'development',
       dir: at,
       log: () => undefined,
-      recordSetting: (name, value) => mocks.record('setting', name, settingValueProps(name, value)),
+      recordSetting,
     });
 
   it('records the switch and the channel once updates.json is written', async () => {
