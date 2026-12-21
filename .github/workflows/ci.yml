@@ -219,16 +219,19 @@ jobs:
     if: always() && needs.pick.outputs.check == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions: {}
+    permissions:
+      contents: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions/all-passed
+          sparse-checkout-cone-mode: false
       - name: Every part passed
-        env:
-          RESULT: ${{ needs.check-part.result }}
-        run: |
-          if [ "$RESULT" != success ]; then
-            echo "::error::Check's parts ended $RESULT: see the failed Check (…) job."
-            exit 1
-          fi
+        uses: ./.github/actions/all-passed
+        with:
+          result: ${{ needs.check-part.result }}
+          message: "Check's parts ended ${{ needs.check-part.result }}: see the failed Check (…) job."
 
   site:
     name: Site (penmoss.app and its docs)
@@ -347,16 +350,19 @@ jobs:
     if: always() && needs.pick.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions: {}
+    permissions:
+      contents: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions/all-passed
+          sparse-checkout-cone-mode: false
       - name: Every shard passed
-        env:
-          RESULT: ${{ needs.e2e-shard.result }}
-        run: |
-          if [ "$RESULT" != success ]; then
-            echo "::error::E2E smoke's shards ended $RESULT: each failed shard's report is its playwright-report-<n> artifact."
-            exit 1
-          fi
+        uses: ./.github/actions/all-passed
+        with:
+          result: ${{ needs.e2e-shard.result }}
+          message: "E2E smoke's shards ended ${{ needs.e2e-shard.result }}: each failed shard's report is its playwright-report-<n> artifact."
 
   budgets:
     name: Performance budgets
@@ -523,16 +529,19 @@ jobs:
     if: always() && needs.pick.outputs.desktop == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions: {}
+    permissions:
+      contents: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions/all-passed
+          sparse-checkout-cone-mode: false
       - name: Every shard passed
-        env:
-          RESULT: ${{ needs.desktop-shard.result }}
-        run: |
-          if [ "$RESULT" != success ]; then
-            echo "::error::The Mac app's shards ended $RESULT: each failed shard's report is its desktop-playwright-report-<n> artifact."
-            exit 1
-          fi
+        uses: ./.github/actions/all-passed
+        with:
+          result: ${{ needs.desktop-shard.result }}
+          message: "The Mac app's shards ended ${{ needs.desktop-shard.result }}: each failed shard's report is its desktop-playwright-report-<n> artifact."
 
   android-part:
     name: Android app (${{ matrix.part }})
@@ -639,16 +648,19 @@ jobs:
     if: always() && needs.pick.outputs.android-app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions: {}
+    permissions:
+      contents: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions/all-passed
+          sparse-checkout-cone-mode: false
       - name: Both parts passed
-        env:
-          RESULT: ${{ needs.android-part.result }}
-        run: |
-          if [ "$RESULT" != success ]; then
-            echo "::error::The Android app's parts ended $RESULT: each failed part's reports are its android-test-reports-<part> artifact."
-            exit 1
-          fi
+        uses: ./.github/actions/all-passed
+        with:
+          result: ${{ needs.android-part.result }}
+          message: "The Android app's parts ended ${{ needs.android-part.result }}: each failed part's reports are its android-test-reports-<part> artifact."
 
   android-sideload:
     name: Public APK (release-signed with the sideload key)
@@ -763,16 +775,19 @@ jobs:
     if: always() && needs.pick.outputs.android-app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions: {}
+    permissions:
+      contents: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions/all-passed
+          sparse-checkout-cone-mode: false
       - name: Every shard passed
-        env:
-          RESULT: ${{ needs.android-emulator-shard.result }}
-        run: |
-          if [ "$RESULT" != success ]; then
-            echo "::error::The instrumented tests' shards ended $RESULT: each failed shard's reports are its android-emulator-reports-<n> artifact."
-            exit 1
-          fi
+        uses: ./.github/actions/all-passed
+        with:
+          result: ${{ needs.android-emulator-shard.result }}
+          message: "The instrumented tests' shards ended ${{ needs.android-emulator-shard.result }}: each failed shard's reports are its android-emulator-reports-<n> artifact."
 
   android-release:
     name: Publish the build's release (APK now, Mac app when the Mac has built it)

@@ -26,7 +26,7 @@ function walk(dir, found = []) {
 }
 
 const self = fileURLToPath(import.meta.url);
-const tests = ['apps', 'packages', 'scripts']
+const tests = ['apps', 'packages', 'plugins', 'scripts']
   .flatMap((top) => walk(join(root, top)))
   .filter((file) => file !== self);
 
@@ -67,7 +67,7 @@ test('every package with a budget runs it in `budgets` and leaves it out of `tes
 
 test('a package runs `budgets` only when it has a budget to run', () => {
   const withBudgets = new Set(tests.filter((file) => BUDGET.test(file)).map(packageOf));
-  const idle = ['apps', 'packages']
+  const idle = ['apps', 'packages', 'plugins']
     .flatMap((top) =>
       readdirSync(join(root, top), { withFileTypes: true })
         .filter((entry) => entry.isDirectory())
