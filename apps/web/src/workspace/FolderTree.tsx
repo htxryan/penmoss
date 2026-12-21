@@ -20,7 +20,14 @@ import {
 import { ariaKeyShortcuts, isApplePlatform } from '@penmoss/editor/keys';
 import { openOverlay, useKeys } from '../commands';
 import { setTitle } from '@penmoss/model/note';
-import { COPIED_AGENT_REFERENCE, useCopyAgentReference, useNoteList, useNotes } from '../notes';
+import {
+  COPIED_AGENT_REFERENCE,
+  tagNotes as runTagNotes,
+  trashNotes as runTrashNotes,
+  useCopyAgentReference,
+  useNoteList,
+  useNotes,
+} from '../notes';
 import { oneLineTitle } from '@penmoss/editor/title';
 import { REVEAL, hasTabs, navigate, notePath, openPath } from '../router';
 import { closeTabsOfTrashed } from '../tabs';
@@ -50,10 +57,9 @@ import {
 } from '../shell';
 import { DescribeAllDialog } from '../ai-descriptions';
 import { IconMenuItems } from '../icons';
-import { trashAll, trashedNote } from '../trash';
+import { trashAll } from '../trash';
 import { counted } from '@penmoss/core/words';
 import { findKeyConflicts } from '@penmoss/core/keys';
-import { changeTagInDoc, setFrontmatterTag } from '@penmoss/model/tags';
 import { TagNotesDialog, type TagNotesTarget } from '../tags';
 import { FolderClashDialog, type ClashChoice } from './FolderClashDialog';
 import { FolderKeysDialog } from './FolderKeysDialog';
@@ -528,15 +534,12 @@ export function FolderTree({
     return folderId !== null && tree.byId.has(folderId) ? folderId : null;
   };
 
-  /** To Trash, with Undo (A524): the open note closes first, as its own Move to Trash does. */
+  /** To Trash, with Undo (A524, A1980): the open note closes first, as its own Move to Trash does. */
   const trashNotes = (ids: readonly string[]) => {
     const moved = ids.map((id) => ({ id, title: titleOf(id) }));
     setMenu(null);
     setSelection([]);
-    // Their tabs close (PEN-140, A1501); with no tabs here, the open one goes home.
-    if (!closeTabsOfTrashed(ids) && activeId !== null && ids.includes(activeId)) navigate('/');
-    const done = trashAll(ids, (id) => notes.deleteNote(id));
-    trashedNote.set({ notes: moved, done, from: notes });
+    void runTrashNotes(notes, moved, { activeId });
   };
 
   /**
@@ -576,27 +579,15 @@ export function FolderTree({
       name: folder !== null ? folder.name : ids.length === 1 ? titleOf(ids[0]!) : null,
     });
   };
-  /** Adds or removes `tag` on each note that needs it; says how many changed. */
+  /** Adds or removes `tag` on each note that needs it; says how many changed (A1980). */
   const applyTag = async (target: TagNotesTarget, tag: string) => {
     const tagsOf = (id: string) => noteList.find((entry) => entry.id === id)?.tags ?? [];
-    const changing = target.ids.filter(
-      (id) => tagsOf(id).includes(tag) !== (target.mode === 'add'),
-    );
-    await Promise.all(
-      changing.map((id) =>
-        notes.editNote(id, (doc) => {
-          if (target.mode === 'add') setFrontmatterTag(doc, tag, true);
-          else changeTagInDoc(doc, { from: tag, to: null, nested: false });
-        }),
-      ),
-    );
     setTagging(null);
     setSelection([]);
-    say(
-      target.mode === 'add'
-        ? `Added #${tag} to ${counted(changing.length, 'note')}.`
-        : `Removed #${tag} from ${counted(changing.length, 'note')}.`,
-    );
+    await runTagNotes(notes, target.mode, target.ids, tag, tagsOf, {
+      testId: 'tree-message',
+      ms: MESSAGE_MS,
+    });
   };
 
   /** Every note's title in this notebook, for Duplicate's "(copy N)" (T68, #227). */

@@ -40,7 +40,7 @@ import { noteSymbolSource, symbolSource } from './symbols';
 import { NoteKeyChip, NoteKeyConflictBanner } from './NoteKeyBanner';
 import { useNoteComments } from './use-note-comments';
 import { useTitleField } from './use-title-field';
-import { useNotePanel } from './use-note-panel';
+import { useSidePanel } from './use-note-panel';
 import { useMarkdownSource } from './use-markdown-source';
 import { useNoteJumps } from './use-note-jumps';
 import { useNoteCommands } from './use-note-commands';
@@ -101,7 +101,6 @@ export function NoteView({
   const articleRef = useRef<HTMLElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const columnsRef = useRef<HTMLDivElement>(null);
-  const panel = useNotePanel({ id, articleRef, preview });
 
   const showTag = useShowTag();
   const [fullWidth] = useFullWidth();
@@ -148,11 +147,13 @@ export function NoteView({
     dontKeep,
   } = useNoteEditor({ id, links, bases, symbols, onNotice: setNotice, onCopied: showCopied });
 
+  const panel = useSidePanel({ id, replica, measureRef: articleRef, preview });
+
   const comments = useNoteComments({
     id,
     ready,
-    replica,
-    workspace: noteSource?.workspace ?? null,
+    hasReplica: replica !== null,
+    threads: panel.threads,
     editorRef,
     slotRef,
     showPanel: panel.showPanel,
@@ -178,7 +179,6 @@ export function NoteView({
   const commands = useNoteCommands({
     id,
     title,
-    notes,
     editor,
     ready,
     replica,
