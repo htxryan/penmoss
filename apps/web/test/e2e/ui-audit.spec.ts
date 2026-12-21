@@ -109,6 +109,9 @@ test('finds undersized phone touch targets, non-flush bar controls, and off-scal
         <p style="font-size:14px">On-scale body text.</p>
         <button class="btn" style="width:28px;height:28px;font-size:13px">Tiny</button>
       </main>
+      <aside inert style="position:fixed;top:0;left:0;width:200px;height:100vh">
+        <button class="icon-btn" style="width:28px;height:28px;font-size:13px">Inert Close</button>
+      </aside>
     </body></html>`);
   const { findings } = await audit(page);
   const kinds = (k: string) => findings.filter((f) => f.kind === k);
@@ -118,6 +121,11 @@ test('finds undersized phone touch targets, non-flush bar controls, and off-scal
       expect.objectContaining({ where: expect.stringContaining('Tiny') }),
     ]),
   );
+  expect(
+    kinds('touch-target')
+      .map((f) => f.where)
+      .join(' '),
+  ).not.toContain('Inert Close');
   expect(kinds('bar-control')).toEqual([
     expect.objectContaining({ where: expect.stringContaining('Menu') }),
   ]);

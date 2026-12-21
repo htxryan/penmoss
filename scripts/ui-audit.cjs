@@ -219,9 +219,20 @@ function collect(selector) {
       '.pm-select-sm',
       '[data-dense-target]',
     ].join(', ');
-    for (const el of document.querySelectorAll(TOUCH_SELECTOR)) {
-      if (!visible(el) || el.closest(DENSE_SELECTOR)) continue;
+    // When a modal dialog is open, only inspect controls inside the topmost visible dialog (elements
+    // beneath the dialog backdrop are inert). Also skip off-viewport controls (e.g. closed drawers).
+    const openDialogs = [...document.querySelectorAll('[role="dialog"]')].filter(visible);
+    const touchRoot = openDialogs.at(-1) ?? document;
+    for (const el of touchRoot.querySelectorAll(TOUCH_SELECTOR)) {
+      if (!visible(el) || el.closest('[inert]') || el.closest(DENSE_SELECTOR)) continue;
       const r = el.getBoundingClientRect();
+      if (
+        r.right <= 0 ||
+        r.left >= window.innerWidth ||
+        r.bottom <= 0 ||
+        r.top >= window.innerHeight
+      )
+        continue;
       const square = el.matches('.icon-btn, .app-bar button, [data-touch-target]');
       const minW = square ? 43.5 : 32;
       if (r.width < minW || r.height < 43.5) {
