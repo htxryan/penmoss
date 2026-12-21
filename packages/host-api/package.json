@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./broadcast": "./src/broadcast.ts",
     "./csp": "./src/csp.ts",
+    "./extension-messages": "./src/extension-messages.ts",
     "./no-drag": "./src/no-drag.ts",
     "./ipc-transport": "./src/ipc-transport.ts",
     "./relay-client": "./src/relay-client.ts"

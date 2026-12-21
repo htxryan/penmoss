@@ -8,16 +8,16 @@
  * detach immediately. Firefox uses `tabs.captureTab` for the full-page rectangle with a visible
  * viewport fallback if a page cannot be captured beyond the viewport.
  */
-import { CLIP_LIMITS, type ClipReason } from '@penmoss/core/clip';
+import { CLIP_LIMITS } from '@penmoss/core/clip';
 import { bestEffort } from '@penmoss/core/best-effort';
+import type {
+  ContextMenuActionId,
+  PendingClipAction,
+  ReadTabAnswer,
+  ScreenshotAnswer,
+} from '@penmoss/host-api/extension-messages';
 
-export type ContextMenuActionId =
-  | 'penmoss.save-selection'
-  | 'penmoss.add-selection-today'
-  | 'penmoss.save-link'
-  | 'penmoss.clip-linked-page'
-  | 'penmoss.save-picture'
-  | 'penmoss.clip-page';
+export type { ContextMenuActionId, PendingClipAction, ReadTabAnswer, ScreenshotAnswer };
 
 export interface ContextMenuSpec {
   readonly id: ContextMenuActionId;
@@ -37,32 +37,6 @@ export const CONTEXT_MENU_ITEMS: readonly ContextMenuSpec[] = [
   { id: 'penmoss.save-picture', title: 'Save Picture to Penmoss', contexts: ['image'] },
   { id: 'penmoss.clip-page', title: 'Clip This Page', contexts: ['page'] },
 ];
-
-interface TabSnapshot {
-  readonly tabId: number;
-  readonly url: string;
-  readonly title: string;
-  readonly html: string;
-  readonly selection: string;
-  readonly width: number;
-  readonly height: number;
-  readonly cut: boolean;
-}
-
-export interface PendingClipAction {
-  readonly kind: ContextMenuActionId;
-  readonly tabId?: number;
-  readonly url: string;
-  readonly title: string;
-  readonly html?: string;
-  readonly selection?: string;
-  readonly linkUrl?: string;
-  readonly srcUrl?: string;
-  readonly width?: number;
-  readonly height?: number;
-  readonly cut?: boolean;
-  readonly autoSave?: boolean;
-}
 
 export interface ClipBrowserApi {
   readonly scripting?: {
@@ -150,10 +124,6 @@ function extractRenderedTabDom(): {
   };
 }
 
-export type ReadTabAnswer =
-  | { readonly ok: true; readonly snapshot: TabSnapshot }
-  | { readonly ok: false; readonly reason: ClipReason };
-
 /** Reads the rendered DOM, URL, title and selection from `tabId` on explicit user action. */
 export async function readTabSnapshot(
   api: ClipBrowserApi,
@@ -195,10 +165,6 @@ export async function readTabSnapshot(
     return { ok: false, reason: knownUrl && !isHttpUrl(knownUrl) ? 'scheme' : 'network' };
   }
 }
-
-export type ScreenshotAnswer =
-  | { readonly ok: true; readonly base64: string; readonly cut: boolean }
-  | { readonly ok: false; readonly reason: 'screenshot'; readonly needsPermission?: boolean };
 
 function stripDataUrlPrefix(dataUrl: string): string {
   const comma = dataUrl.indexOf(',');

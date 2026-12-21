@@ -6,6 +6,10 @@
  * `options.html` updates an open side panel immediately.
  */
 import { useCallback, useEffect, useState } from 'react';
+import {
+  sendExtensionMessage,
+  type ExtensionRuntimeLike,
+} from '@penmoss/host-api/extension-messages';
 import type { ExtensionBackend } from './backend';
 import { extensionBroadcastHub } from './hub';
 import { bestEffort } from '@penmoss/core/best-effort';
@@ -162,11 +166,14 @@ export function openExtensionPage(path: string): void {
 /** Asks the background worker to open the browser side panel / sidebar. */
 export async function openExtensionSidePanel(): Promise<void> {
   const g = globalThis as {
-    chrome?: { runtime?: { sendMessage?(msg: unknown): Promise<unknown> } };
-    browser?: { runtime?: { sendMessage?(msg: unknown): Promise<unknown> } };
+    chrome?: { runtime?: Partial<ExtensionRuntimeLike> };
+    browser?: { runtime?: Partial<ExtensionRuntimeLike> };
   };
   const runtime = g.browser?.runtime ?? g.chrome?.runtime;
-  await runtime?.sendMessage?.({ type: 'penmoss:openPanel' }).catch(() => null);
+  if (!runtime?.sendMessage) return;
+  await sendExtensionMessage(runtime as ExtensionRuntimeLike, 'penmoss:openPanel').catch(
+    () => null,
+  );
 }
 
 export interface OpenNoteResult {

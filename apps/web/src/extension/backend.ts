@@ -8,19 +8,12 @@
 import type { ClipHost } from '@penmoss/core/clip';
 import type { WriterRecord } from '@penmoss/git-notebook';
 import type { DesktopAnalytics, GitAnswer, GitNotebookInfo } from '@penmoss/host-api';
+import type {
+  ExtensionBackendKind,
+  ExtensionStatusSnapshot,
+} from '@penmoss/host-api/extension-messages';
 
-export type ExtensionBackendKind = 'mac' | 'relay' | 'fake' | 'none';
-
-export interface ExtensionStatusSnapshot {
-  readonly kind: ExtensionBackendKind;
-  readonly label: string;
-  readonly writerLabel: string;
-  readonly relayUrl: string | null;
-  readonly login: string | null;
-  readonly macVersion: string | null;
-  readonly macAppRunning: boolean;
-  readonly version: string;
-}
+export type { ExtensionBackendKind, ExtensionStatusSnapshot };
 
 export interface ExtensionBackend {
   readonly kind: ExtensionBackendKind;

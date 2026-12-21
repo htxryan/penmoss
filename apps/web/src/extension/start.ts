@@ -6,8 +6,12 @@
  */
 import { fromBase64 as base64ToBytes, toBase64 as bytesToBase64 } from '@penmoss/core/base64';
 import { isClipReason, type ClipHost, type ClipPictureAnswer } from '@penmoss/core/clip';
-import { decodeWire, encodeWire, type WriterRecord } from '@penmoss/git-notebook';
+import { decodeWire, encodeWire } from '@penmoss/git-notebook';
 import type { DesktopAnalyticsStatus, GitAnswer, GitNotebookInfo } from '@penmoss/host-api';
+import {
+  sendExtensionMessage,
+  type ExtensionRuntimeLike,
+} from '@penmoss/host-api/extension-messages';
 import { browserAnalytics } from '../relay';
 import {
   emptyExtensionBackend,
@@ -29,8 +33,7 @@ export function extensionPageKind(): ExtensionPageKind | null {
   return raw && PAGE_KINDS.has(raw as ExtensionPageKind) ? (raw as ExtensionPageKind) : null;
 }
 
-interface ExtensionRuntime {
-  sendMessage(message: unknown): Promise<unknown>;
+interface ExtensionRuntime extends ExtensionRuntimeLike {
   getManifest?(): { readonly version?: string };
 }
 
@@ -73,9 +76,7 @@ function normalizeStatus(
 async function runtimeBackend(runtime: ExtensionRuntime): Promise<ExtensionBackend> {
   const fallbackVersion = runtime.getManifest?.().version ?? '0.0.0';
   const fetchStatus = async (): Promise<ExtensionStatusSnapshot> => {
-    const raw = (await runtime
-      .sendMessage({ type: 'penmoss:status' })
-      .catch(() => null)) as RuntimeStatus | null;
+    const raw = await sendExtensionMessage(runtime, 'penmoss:status').catch(() => null);
     return normalizeStatus(raw, fallbackVersion);
   };
 
@@ -101,12 +102,9 @@ async function runtimeBackend(runtime: ExtensionRuntime): Promise<ExtensionBacke
   const clip: ClipHost = {
     page: () => Promise.resolve({ ok: false, reason: 'network' }),
     picture: async (url): Promise<ClipPictureAnswer> => {
-      const answer = (await runtime
-        .sendMessage({ type: 'penmoss:clipPicture', url })
-        .catch(() => null)) as
-        | { readonly ok: true; readonly base64: string }
-        | { readonly ok: false; readonly reason?: unknown; readonly status?: unknown }
-        | null;
+      const answer = await sendExtensionMessage(runtime, 'penmoss:clipPicture', { url }).catch(
+        () => null,
+      );
       if (answer?.ok === true) {
         return { ok: true, bytes: base64ToBytes(answer.base64) };
       }
@@ -121,7 +119,7 @@ async function runtimeBackend(runtime: ExtensionRuntime): Promise<ExtensionBacke
 
   const analytics = browserAnalytics({
     call: async <T>(request: Record<string, unknown>) => {
-      const value = await runtime.sendMessage({ type: 'penmoss:analytics', call: request });
+      const value = await sendExtensionMessage(runtime, 'penmoss:analytics', { call: request });
       if (value === null || value === undefined) {
         throw new Error('Analytics unavailable.');
       }
@@ -168,12 +166,9 @@ async function runtimeBackend(runtime: ExtensionRuntime): Promise<ExtensionBacke
       return snapshot;
     },
     signInRelay: async (relayUrl) => {
-      const answer = (await runtime
-        .sendMessage({ type: 'penmoss:relay:signIn', relayUrl })
-        .catch(() => null)) as
-        | { readonly ok: true; readonly status: RuntimeStatus }
-        | { readonly ok: false; readonly error?: string }
-        | null;
+      const answer = await sendExtensionMessage(runtime, 'penmoss:relay:signIn', {
+        relayUrl,
+      }).catch(() => null);
       if (answer?.ok === true) {
         snapshot = normalizeStatus(answer.status, fallbackVersion);
         tabs.post({ kind: 'backend' });
@@ -184,36 +179,38 @@ async function runtimeBackend(runtime: ExtensionRuntime): Promise<ExtensionBacke
       return { ok: false, error: answer?.error ?? 'Could not sign in to your relay.' };
     },
     signOutRelay: async () => {
-      await runtime.sendMessage({ type: 'penmoss:relay:signOut' }).catch(() => null);
+      await sendExtensionMessage(runtime, 'penmoss:relay:signOut').catch(() => null);
       snapshot = await fetchStatus();
       tabs.post({ kind: 'backend' });
       tabs.post({ kind: 'list' });
       notifyChanged();
     },
     openInMac: async (target) => {
-      const answer = (await runtime
-        .sendMessage({ type: 'penmoss:open', target })
-        .catch(() => null)) as { readonly opened?: boolean } | null;
+      const answer = await sendExtensionMessage(runtime, 'penmoss:open', { target }).catch(
+        () => null,
+      );
       return answer?.opened === true;
     },
     listNotebooks: async () => {
-      const answer: unknown = await runtime.sendMessage({ type: 'penmoss:list' }).catch(() => null);
+      const answer: unknown = await sendExtensionMessage(runtime, 'penmoss:list').catch(() => null);
       return Array.isArray(answer) ? (answer as readonly GitNotebookInfo[]) : [];
     },
     gitOp: async (localId, name, args) => {
       const wire = bytesToBase64(encodeWire({ op: name, args }));
-      const answer = (await runtime
-        .sendMessage({ type: 'penmoss:gitOp', localId, wire })
-        .catch(() => null)) as { readonly wire?: string } | null;
+      const answer = await sendExtensionMessage(runtime, 'penmoss:gitOp', {
+        localId,
+        wire,
+      }).catch(() => null);
       if (!answer?.wire) {
         return { ok: false, error: { code: 'offline', message: 'Extension backend unavailable.' } };
       }
       return decodeWire(base64ToBytes(answer.wire)) as GitAnswer<unknown>;
     },
     writerSecret: async (localId, value) => {
-      const answer = (await runtime
-        .sendMessage({ type: 'penmoss:writerSecret', localId, value })
-        .catch(() => null)) as GitAnswer<string | null> | null;
+      const answer = await sendExtensionMessage(runtime, 'penmoss:writerSecret', {
+        localId,
+        value,
+      }).catch(() => null);
       return (
         answer ?? {
           ok: false,
@@ -222,13 +219,15 @@ async function runtimeBackend(runtime: ExtensionRuntime): Promise<ExtensionBacke
       );
     },
     resumeWriter: async (localId) => {
-      const answer = (await runtime
-        .sendMessage({ type: 'penmoss:resumeWriter', localId })
-        .catch(() => null)) as WriterRecord | null;
+      const answer = await sendExtensionMessage(runtime, 'penmoss:resumeWriter', {
+        localId,
+      }).catch(() => null);
       return answer ?? null;
     },
     keepWriter: async (localId, record) => {
-      await runtime.sendMessage({ type: 'penmoss:keepWriter', localId, record }).catch(() => null);
+      await sendExtensionMessage(runtime, 'penmoss:keepWriter', { localId, record }).catch(
+        () => null,
+      );
     },
   };
 }
