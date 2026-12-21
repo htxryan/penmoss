@@ -1,6 +1,7 @@
 package app.penmoss.github
 
 import app.penmoss.engine.api.string
+import app.penmoss.engine.attempt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -110,7 +111,7 @@ class GitHubDeviceSignIn(
             val expiresAt = now() + (body.number("expires_in")?.takeIf { it > 0 } ?: 900) * 1000
             var interval = body.number("interval")?.takeIf { it > 0 } ?: 5
             _state.value = SignInState.Waiting(userCode, uri, expiresAt)
-            runCatching { open(uri) }
+            attempt { open(uri) }
             while (true) {
                 sleep(interval * 1000)
                 if (now() >= expiresAt) {

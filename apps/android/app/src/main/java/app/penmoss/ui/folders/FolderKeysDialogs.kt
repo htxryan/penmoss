@@ -29,6 +29,7 @@ import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedToggle
 import app.penmoss.analytics.typedLength
 import app.penmoss.engine.api.MigrateFolderKeysReply
+import app.penmoss.engine.attempt
 import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.KeyChip
 import app.penmoss.ui.common.OutlinedTextField
@@ -184,7 +185,7 @@ fun MigrateKeysDialog(
             return@LaunchedEffect
         }
         error = null
-        runCatching { preview(filterPrefix) }
+        attempt { preview(filterPrefix) }
             .onSuccess { plan = it }
             .onFailure { error = it.message ?: "Could not preview migration." }
     }

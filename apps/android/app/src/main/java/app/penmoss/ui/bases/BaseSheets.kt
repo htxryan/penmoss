@@ -11,7 +11,6 @@ import app.penmoss.engine.api.BaseScreenReply
 import app.penmoss.ui.common.ConfirmDialog
 import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.Said
-import app.penmoss.ui.common.SnackbarTone
 import app.penmoss.ui.common.counted
 import app.penmoss.ui.common.moveNotesAndSay
 import app.penmoss.ui.common.noteCount
@@ -19,8 +18,6 @@ import app.penmoss.ui.folders.FolderPickerFor
 import app.penmoss.ui.folders.moveNoteAndSay
 import app.penmoss.ui.tags.TagNotesDialog
 import app.penmoss.ui.tags.TagNotesTarget
-import app.penmoss.ui.tags.TagNotesWords
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 
 /** Every sheet and dialog of a base's screen, the one [sheet] names open. */
@@ -107,20 +104,7 @@ internal fun BaseSheets(
                 target = target,
                 carried = carried,
                 inUse = inUse,
-                onApply = { tag ->
-                    try {
-                        val changed = graph.api.tagNotes(target.ids, tag, target.add)
-                        close()
-                        state.refresh()
-                        graph.sync.requestSync()
-                        say(Said(TagNotesWords.said(target.add, tag, changed.size), SnackbarTone.Done))
-                        null
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (error: Exception) {
-                        error.message ?: "Couldn’t change the tags. Try again."
-                    }
-                },
+                onApply = { tag -> state.tagNotes(target, tag, close) },
                 onDismiss = close,
             )
         }

@@ -249,8 +249,7 @@ fun PluginItemRoute(
         )
         ItemSheet.Rename -> ItemRenameDialog("Rename ${look.name}", title, onDismiss = { sheet = null }) { name ->
             scope.launch {
-                runCatching { graph.api.renameItem(id, name) }
-                    .onSuccess { graph.sync.requestSync() }
+                page.rename(name)
                     .onFailure { say(Said("Couldn’t rename it: ${it.message?.trimEnd('.') ?: "the notebook didn’t answer"}.", SnackbarTone.Error)) }
             }
         }

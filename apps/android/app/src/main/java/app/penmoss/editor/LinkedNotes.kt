@@ -1,6 +1,7 @@
 package app.penmoss.editor
 
 import app.penmoss.data.NoteStore
+import app.penmoss.engine.attempt
 import app.penmoss.engine.bridge.BridgeProtocol
 import app.penmoss.engine.bridge.ContentState
 import app.penmoss.engine.bridge.FromEditor
@@ -72,7 +73,7 @@ class LinkedNotes(
 
     private suspend fun answer(noteId: String) {
         // Not on the phone: fetched as opening it would be (if its notebook doesn't answer, it stays missing).
-        if (!store.editor.holds(noteId)) runCatching { sync.syncNote(noteId) }
+        if (!store.editor.holds(noteId)) attempt { sync.syncNote(noteId) }
         // Read before the content: a change from here on shows as another stamp to the watch.
         store.editor.observeContentStamp(noteId).first().let { stamp -> synchronized(answeredAt) { answeredAt[noteId] = stamp } }
         val message = if (!store.editor.holds(noteId)) {
@@ -117,7 +118,7 @@ class LinkedNotes(
                     if (note == null || note.gone || note.contentClock < 0) return@collect
                     if (note.clock > note.contentClock && note.clock != fetchedAt && sync.foreground.value) {
                         fetchedAt = note.clock
-                        runCatching { sync.syncNote(noteId) }
+                        attempt { sync.syncNote(noteId) }
                     }
                 }
             }

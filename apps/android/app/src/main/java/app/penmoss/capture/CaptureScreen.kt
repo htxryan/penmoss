@@ -59,6 +59,7 @@ import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.trackedToggle
 import app.penmoss.engine.api.CaptureRequest
+import app.penmoss.engine.attempt
 import app.penmoss.ui.common.Button
 import app.penmoss.ui.common.ConfirmDialog
 import app.penmoss.ui.common.OutlinedTextField
@@ -241,7 +242,7 @@ fun CaptureScreen(
         )
     }
     // The keyboard comes up at once: a capture from the tile is typed straight away.
-    LaunchedEffect(ui.hasNotebook) { if (ui.hasNotebook) runCatching { focus.requestFocus() } }
+    LaunchedEffect(ui.hasNotebook) { if (ui.hasNotebook) attempt { focus.requestFocus() } }
 }
 
 /** A screen less tall than this and at least [ROW_SCREEN_DP] wide (a phone on its side) has the sheet in one row (A529). */

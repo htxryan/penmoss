@@ -23,6 +23,7 @@ import app.penmoss.NotebookGraph
 import app.penmoss.capture.Captures
 import app.penmoss.engine.api.NewBaseChoice
 import app.penmoss.engine.api.PluginKindSummary
+import app.penmoss.engine.attempt
 import app.penmoss.engine.bridge.PeriodKind
 import app.penmoss.engine.git.GitNotebookView
 import app.penmoss.engine.search.SearchNavCore
@@ -338,7 +339,7 @@ internal fun RootNotices(root: RootUi) {
         graph.feedbackOutbox.sent.collect { filed ->
             val result = root.snackbar.say("Sent as #${filed.number}", SnackbarTone.Info, actionLabel = "Open", dismissEvent = "toast.feedback.dismiss", duration = SnackbarDuration.Long)
             if (result == SnackbarResult.ActionPerformed) {
-                runCatching { CustomTabsIntent.Builder().build().launchUrl(context, Uri.parse(filed.url)) }
+                attempt { CustomTabsIntent.Builder().build().launchUrl(context, Uri.parse(filed.url)) }
             }
         }
     }

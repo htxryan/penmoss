@@ -3,7 +3,12 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { runConventions, scanTrackedControls } from './lint-conventions.mjs';
+import {
+  findComposableApiCalls,
+  findSuspendingRunCatching,
+  runConventions,
+  scanTrackedControls,
+} from './lint-conventions.mjs';
 
 describe('lint-conventions', () => {
   it('detects untracked controls, dialogs, fields, short reasons, and dynamic ids', () => {
@@ -140,6 +145,39 @@ describe('lint-conventions', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('flags runCatching inside suspend functions and coroutine builders, ignoring plain sync parsing', () => {
+    const sample = [
+      'fun syncParse(raw: String) = runCatching { raw.toInt() }.getOrNull()',
+      'suspend fun fetch() {',
+      '    runCatching { api.get() }',
+      '}',
+      'suspend fun exprFetch() = runCatching { api.get() }.getOrNull()',
+      'fun launchWork(scope: CoroutineScope) {',
+      '    scope.launch {',
+      '        runCatching { api.post() }',
+      '    }',
+      '    // runCatching { ignored in comment }',
+      '}',
+      '@Composable fun Ui() {',
+      '    LaunchedEffect(Unit) { runCatching { api.ping() } }',
+      '}',
+    ].join('\n');
+    assert.deepEqual(findSuspendingRunCatching(sample), [3, 5, 8, 13]);
+  });
+
+  it('flags graph.api.* inside @Composable functions while allowing state holders', () => {
+    const sample = [
+      'class GoodModel(private val graph: NotebookGraph) {',
+      '    suspend fun load() = graph.api.listTasks()',
+      '}',
+      '@Composable',
+      'internal fun BadScreen(graph: NotebookGraph) {',
+      '    LaunchedEffect(Unit) { graph.api.listTasks() }',
+      '}',
+    ].join('\n');
+    assert.deepEqual(findComposableApiCalls(sample), [6]);
   });
 
   it('passes against the live Android sources', () => {

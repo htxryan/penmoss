@@ -110,7 +110,7 @@ internal fun rememberGitNotebooks(
         needsName = needsName,
         // Read from the Keystore off the main thread (PEN-292), the last read shown meanwhile.
         signingKey = produceState(hub.signingKeyKnown, tick, views) {
-            value = runCatching { hub.signingKey() }.getOrNull()
+            value = attempt { hub.signingKey() }.getOrNull()
         }.value,
         copyTags = copyTags,
         backgroundEveryMin = remember(tick) { hub.backgroundEveryMin() },

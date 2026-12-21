@@ -2,6 +2,7 @@ package app.penmoss.data
 
 import androidx.sqlite.db.SimpleSQLiteQuery
 import app.penmoss.engine.api.SearchFilters
+import app.penmoss.engine.attempt
 import app.penmoss.engine.search.NoteAliases
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -193,7 +194,7 @@ class OfflineSearch(
      * (FTS4's `fts4aux` over [NoteWordFts], one row per word for all columns), made here the
      * first time. None if this SQLite cannot make it: the prefix's stem still matches, as before.
      */
-    private suspend fun wordsStarting(prefix: String, limit: Int): List<String> = runCatching {
+    private suspend fun wordsStarting(prefix: String, limit: Int): List<String> = attempt {
         if (!termsMade) {
             db.openHelper.writableDatabase.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS note_word_terms USING fts4aux(note_word_fts)")
             termsMade = true

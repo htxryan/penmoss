@@ -35,6 +35,7 @@ import app.penmoss.ai.AiKeyState
 import app.penmoss.ai.AiKeys
 import app.penmoss.ai.AiResult
 import app.penmoss.analytics.trackedClick
+import app.penmoss.engine.attempt
 import app.penmoss.engine.settings.LocalSettings
 import app.penmoss.git.GitNotebookHub
 import app.penmoss.ui.common.FilledTonalButton
@@ -120,7 +121,7 @@ internal fun AiDescriptionsRoute(host: SettingsHost, onBack: () -> Unit) {
  */
 internal suspend fun describeAllNotes(hub: GitNotebookHub?): Int? {
     hub ?: return null
-    val counts = hub.list.value.map { view -> runCatching { hub.graph(view.localId).api.describeAll(null) }.getOrNull() }
+    val counts = hub.list.value.map { view -> attempt { hub.graph(view.localId).api.describeAll(null) }.getOrNull() }
     return if (counts.isNotEmpty() && counts.all { it == null }) null else counts.sumOf { it ?: 0 }
 }
 

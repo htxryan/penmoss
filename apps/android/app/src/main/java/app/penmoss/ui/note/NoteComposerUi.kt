@@ -58,7 +58,7 @@ import app.penmoss.ui.common.SheetTitle
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.folders.FolderPickerFor
-import kotlinx.coroutines.CancellationException
+import app.penmoss.engine.attempt
 import kotlinx.coroutines.flow.map
 
 /*
@@ -84,12 +84,10 @@ sealed interface TemplatesLoad {
 }
 
 /** The notebook's templates, from its engine after this phone's edits are sent. */
-internal suspend fun loadTemplates(graph: NotebookGraph): TemplatesLoad = try {
-    TemplatesLoad.Loaded(graph.api.templates())
-} catch (error: Exception) {
-    if (error is CancellationException) throw error
-    TemplatesLoad.Failed("Couldn’t read the templates: ${error.message?.trimEnd('.') ?: "the notebook didn’t answer"}.")
-}
+internal suspend fun loadTemplates(graph: NotebookGraph): TemplatesLoad =
+    attempt { TemplatesLoad.Loaded(graph.api.templates()) }.getOrElse { error ->
+        TemplatesLoad.Failed("Couldn’t read the templates: ${error.message?.trimEnd('.') ?: "the notebook didn’t answer"}.")
+    }
 
 /**
  * The notebook's templates to choose from (PEN-363), found as you type. Without a Templates

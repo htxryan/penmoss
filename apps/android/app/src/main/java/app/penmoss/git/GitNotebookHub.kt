@@ -512,7 +512,7 @@ class GitNotebookHub(
             val entries = notebooks.entries()
             // A phone that never had a git notebook never touches WorkManager for them.
             if (entries.isEmpty() && !prefs.getBoolean(SCHEDULED, false)) return@launch
-            runCatching { scheduler.schedule(entries, Duration.ofMinutes(backgroundEveryMin().toLong())) }
+            attempt { scheduler.schedule(entries, Duration.ofMinutes(backgroundEveryMin().toLong())) }
             prefs.edit { putBoolean(SCHEDULED, entries.isNotEmpty()) }
         }
     }

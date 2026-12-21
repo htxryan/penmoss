@@ -87,6 +87,7 @@ import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.typedLength
 import app.penmoss.engine.api.SearchFilters
+import app.penmoss.engine.attempt
 import app.penmoss.engine.search.SearchNavCore
 import app.penmoss.engine.settings.Bookmark
 import app.penmoss.engine.settings.Bookmarks
@@ -263,7 +264,7 @@ fun SearchScreen(
     val focus = remember { FocusRequester() }
     val lucide = rememberLucideIcons()
     val keyboard = LocalSoftwareKeyboardController.current
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) { attempt { focus.requestFocus() } }
     var picking by remember { mutableStateOf<String?>(null) }
     Scaffold(
         snackbarHost = {
@@ -621,7 +622,7 @@ internal fun SearchRoute(
     val graphs by produceState(mapOf(graph.localId to graph), listed) {
         value = withContext(Dispatchers.IO) {
             listed.mapNotNull { (id, _) ->
-                val each = if (id == graph.localId) graph else runCatching { hub?.graph(id) }.getOrNull()
+                val each = if (id == graph.localId) graph else attempt { hub?.graph(id) }.getOrNull()
                 each?.let { id to it }
             }.toMap()
         }
@@ -659,7 +660,7 @@ internal fun SearchRoute(
         }
         value = value.copy(searching = true)
         delay(SearchService.TYPING_MS)
-        val answer = runCatching {
+        val answer = attempt {
             searchNotebooks(searches, SearchRequest(query, filters.filters(), matchCase = matchCase), filters.notebookId)
         }.getOrElse { if (it is CancellationException) throw it else SearchAnswer(emptyList(), it.message) }
         value = SearchView(answer.results, searching = false, answered = true, notice = answer.notice)

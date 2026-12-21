@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.R
 import app.penmoss.ai.AiKeys
 import app.penmoss.analytics.ConsentAnswer
+import app.penmoss.engine.attempt
 import app.penmoss.engine.git.AddResult
 import app.penmoss.engine.git.GitEngineStatus
 import app.penmoss.engine.git.GitRefusal
@@ -435,7 +436,7 @@ fun NotebookSteps(
                     onAnswer = { answer ->
                         answering = true
                         scope.launch {
-                            runCatching { deps.answerConsent(answer) }
+                            attempt { deps.answerConsent(answer) }
                             onHold(false)
                             onDone(screen.localId, guide)
                         }
@@ -493,7 +494,7 @@ private fun SettingUp(
                     // A notebook made here starts with the sample notes, its guide opened at the end
                     // (PEN-211). Without them the notebook is still made: they are a start, not a step.
                     if (sampleNotes && result.created) {
-                        runCatching { deps.sampleNotes(localId) }
+                        attempt { deps.sampleNotes(localId) }
                             .onSuccess { id -> if (id != null) onGuide(id) }
                             .onFailure { error ->
                                 if (error is CancellationException) throw error
@@ -552,7 +553,7 @@ private fun SettingUp(
                 Plain("Open Anyway", "first-run-open-anyway", "folder-open", event = "firstrun.setup.open-anyway") { onDone(now.localId) }
                 Primary("Retry", "first-run-retry", "refresh-cw", event = "firstrun.setup.retry") {
                     phase = Phase.Syncing(now.localId)
-                    scope.launch { runCatching { deps.syncNow(now.localId) } }
+                    scope.launch { attempt { deps.syncNow(now.localId) } }
                 }
             }
             is Phase.Syncing -> Plain("Open Now", "first-run-open-now", "folder-open", event = "firstrun.setup.open-now") { onDone(now.localId) }

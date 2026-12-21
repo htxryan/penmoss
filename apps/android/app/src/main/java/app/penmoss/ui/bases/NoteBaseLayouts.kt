@@ -12,6 +12,7 @@ import app.penmoss.NotebookGraph
 import app.penmoss.editor.EditorWebView
 import app.penmoss.editor.PluginPage
 import app.penmoss.engine.bridge.BridgeProtocol
+import app.penmoss.engine.attempt
 import app.penmoss.engine.bridge.FromEditor
 import app.penmoss.engine.bridge.FromPlugin
 import app.penmoss.engine.bridge.LayoutBox
@@ -70,7 +71,7 @@ internal class NoteBaseLayouts(
 
     private suspend fun loaded(): Map<String, PluginLayoutChoice> =
         // Kept once read; a failed read (the notebook still opening) is tried again next time.
-        choices ?: runCatching { pluginLayouts(PluginsModel(graph).summary().plugins) }.getOrNull()?.also { choices = it } ?: emptyMap()
+        choices ?: attempt { pluginLayouts(PluginsModel(graph).summary().plugins) }.getOrNull()?.also { choices = it } ?: emptyMap()
 
     /** A message from the note's page; only `baseLayout` and `baseLayoutGone` are this class's. */
     fun onPageMessage(raw: String) {
@@ -102,7 +103,7 @@ internal class NoteBaseLayouts(
             failed(id, "This layout shows in the base. Open Base to see it.")
             return
         }
-        val files = if (choice.plugin.shipped) null else choice.plugin.folder?.let { runCatching { graph.api.pluginBundle(it) }.getOrNull() }
+        val files = if (choice.plugin.shipped) null else choice.plugin.folder?.let { attempt { graph.api.pluginBundle(it) }.getOrNull() }
         val now = latest[id] ?: return
         val parent = webView() as? ViewGroup
         val state = now.state

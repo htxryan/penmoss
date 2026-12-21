@@ -1,6 +1,7 @@
 package app.penmoss.engine.git
 
 import app.penmoss.engine.api.ApiException
+import app.penmoss.engine.attempt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -399,7 +400,7 @@ class GitEngine(
                 },
             )
         }
-        return runCatching { json.decodeFromJsonElement(GitEngineStatus.serializer(), answer.value) }.getOrNull()?.also { state.value = it } ?: state.value
+        return attempt { json.decodeFromJsonElement(GitEngineStatus.serializer(), answer.value) }.getOrNull()?.also { state.value = it } ?: state.value
     }
 
     suspend fun setFront(front: Boolean) {
@@ -434,7 +435,7 @@ class GitEngine(
 
     /** Stops its timers: the page is about to go. */
     suspend fun stop() {
-        runCatching { channel.call("stop", CALL_MS) }
+        attempt { channel.call("stop", CALL_MS) }
     }
 
     /** Deletes the notebook's store in the page (Remove). */

@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.penmoss.engine.attempt
 import app.penmoss.engine.settings.BadgeGlyph
 import app.penmoss.engine.settings.LucideIcon
 import app.penmoss.engine.settings.LucideIcons
@@ -82,7 +83,7 @@ object LucideAssets {
 fun rememberLucideIcons(): LucideIcons? {
     val context = LocalContext.current.applicationContext
     val icons by produceState(LucideAssets.now(), context) {
-        if (value == null) value = withContext(Dispatchers.IO) { runCatching { LucideAssets.icons(context) }.getOrNull() }
+        if (value == null) value = withContext(Dispatchers.IO) { attempt { LucideAssets.icons(context) }.getOrNull() }
     }
     return icons
 }
