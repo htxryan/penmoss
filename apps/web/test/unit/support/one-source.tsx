@@ -5,7 +5,7 @@
  * notebook's scope). The views then take the paths users get, not a single-source stand-in.
  */
 import type { ReactNode } from 'react';
-import type { DesktopGit, GitNotebookInfo } from '@penmoss/host-api';
+import type { GitNotebookInfo, HostNotebookList } from '@penmoss/host-api';
 import { NoteDirectory } from '../../../src/notes/directory';
 import type { LocalNotes } from '../../../src/notes/service-types';
 import type { Notes } from '../../../src/notes/service';
@@ -40,11 +40,11 @@ function notebookInfo(overrides: Partial<GitNotebookInfo> = {}): GitNotebookInfo
 }
 
 /** Main's git bridge with one notebook listed; nothing else answers. */
-function oneNotebookGit(info: GitNotebookInfo): DesktopGit {
+function oneNotebookGit(info: GitNotebookInfo): HostNotebookList {
   return {
     list: () => Promise.resolve([info]),
     onChange: () => () => undefined,
-  } as unknown as DesktopGit;
+  };
 }
 
 export interface OneSource {

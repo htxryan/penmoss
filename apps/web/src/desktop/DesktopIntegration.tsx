@@ -38,9 +38,10 @@ export function DesktopIntegration() {
   const macWindow = macWindowStore(bridge);
   const { keepOnTop } = useMacWindowState();
   useEffect(() => {
-    if (!bridge) return;
+    const menu = bridge?.menu;
+    if (!menu) return;
     const timer = setTimeout(() =>
-      bridge.menu.set(
+      menu.set(
         menuModel(commands.definitions.values(), (id) => commands.keysOf(id), {
           available: (id) => commands.available(id),
           checked: (id) => (id === 'window.keepOnTop' && macWindow ? keepOnTop : undefined),
@@ -60,8 +61,9 @@ export function DesktopIntegration() {
   );
 
   useEffect(() => {
-    if (!bridge) return;
-    const stop = bridge.menu.onCommand(({ id, accelerator }) => {
+    const menu = bridge?.menu;
+    if (!menu) return;
+    const stop = menu.onCommand(({ id, accelerator }) => {
       const combo = commands.keysOf(id)[0];
       if (accelerator && combo) {
         if (openLightboxNow()) return;
@@ -74,7 +76,7 @@ export function DesktopIntegration() {
       }
     });
     // Listening now: what main held while this window loaded runs or opens (T51, A945).
-    void bridge.menu.takePending().then((held) => {
+    void menu.takePending().then((held) => {
       if (typeof held === 'string') commands.run(held, { source: 'menu' });
       else if (held && typeof held.path === 'string') openFromOutside(held.path);
     });
@@ -82,10 +84,10 @@ export function DesktopIntegration() {
   }, [bridge, commands]);
 
   // A Quick Access note from the menu bar icon, a deep link: its tab, or a new one (A1498).
-  useEffect(() => bridge?.onOpenPath(openFromOutside), [bridge]);
+  useEffect(() => bridge?.onOpenPath?.(openFromOutside), [bridge]);
 
   // The windows behind the page take the theme's background (T28, A249).
-  useEffect(() => bridge?.theme.set({ light, dark, mode }), [bridge, light, dark, mode]);
+  useEffect(() => bridge?.theme?.set({ light, dark, mode }), [bridge, light, dark, mode]);
 
   // The menu bar icon's Quick Access notes (T51, A945): sent from the main window only.
   return <QuickAccessMenuBar />;

@@ -1,13 +1,7 @@
 /** What git notebooks answer the page (A824): a value, or a refusal it shows as it is. */
-/** A refusal the page shows as it is. */
-export interface GitRefusal {
-  readonly code: string;
-  readonly message: string;
-  readonly hostMessage?: string;
-}
+import type { GitAnswer, GitRefusal } from '@penmoss/host-api';
 
-export type GitAnswer<T> =
-  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: GitRefusal };
+export type { GitAnswer, GitRefusal };
 
 export interface OwnerCheck {
   /** Asks the Mac's owner (Touch ID, or the password) with these words (main's own). */

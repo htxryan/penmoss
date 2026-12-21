@@ -73,7 +73,9 @@ export function useGitNotebookCommands(
 ): void {
   const registry = useSourcesRegistry();
   const state = useSourcesState();
-  const git = desktop()?.git ?? null;
+  const bridge = desktop();
+  const git = bridge?.git ?? null;
+  const gitManage = bridge?.gitManage ?? null;
   const target = (): GitSource | null => {
     if (!git) return null;
     const noteSource = currentNoteId ? registry.sourceOfNote(currentNoteId) : null;
@@ -109,9 +111,9 @@ export function useGitNotebookCommands(
     GIT_COMMANDS.signCommits,
     () => {
       const source = target();
-      if (!source || !git) return;
+      if (!source || !gitManage?.update) return;
       const sign = !source.info.sign;
-      void git
+      void gitManage
         .update(source.info.localId, { sign })
         .then((result) =>
           answered(
@@ -122,7 +124,7 @@ export function useGitNotebookCommands(
           ),
         );
     },
-    () => target() !== null,
+    () => Boolean(target() && gitManage),
   );
   useCommand(
     GIT_COMMANDS.pushAfter,
@@ -143,14 +145,14 @@ export function useGitNotebookCommands(
     GIT_COMMANDS.forgetToken,
     () => {
       const source = target();
-      if (!source || !git) return;
-      void git
+      if (!source || !gitManage?.setToken) return;
+      void gitManage
         .setToken(source.info.localId, null)
         .then((result) =>
           answered(result, `Forgot “${source.info.name}”’s token: git’s own credentials are used.`),
         );
     },
-    () => target()?.info.hasToken === true,
+    () => Boolean(target()?.info.hasToken && gitManage?.setToken !== undefined),
   );
   useCommand(
     GIT_COMMANDS.identity,

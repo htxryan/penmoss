@@ -504,7 +504,7 @@ test('the capture hotkey changes only from Settings, and only to one A90 allows'
   // Nor can the capture window, gesture or not.
   const capture = await openCapture(app);
   expect(
-    await capture.evaluate(() => window.penmossDesktop!.capture.setHotkey('Control+Shift+F11')),
+    await capture.evaluate(() => window.penmossDesktop!.capture!.setHotkey('Control+Shift+F11')),
   ).toBeNull();
   expect((await hooks(app)).accelerator).toBe('Control+Shift+J');
   expect(launched.errors).toEqual([]);

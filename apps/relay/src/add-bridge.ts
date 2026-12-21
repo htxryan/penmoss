@@ -26,6 +26,12 @@ import {
   type RepoFolders,
   type RepoList,
 } from '@penmoss/git-notebook/github-browse';
+import type {
+  DesktopGitHubTokenStatus,
+  GitAnswer,
+  GitHubAnswer,
+  RelayNotebookInfo,
+} from '@penmoss/host-api';
 import { remoteParts } from '@penmoss/git-notebook/remote';
 import { parseRepo, type PluginOrigin } from '@penmoss/plugins/origin';
 import { checkPlace, placeKey, type Place } from './config';
@@ -34,31 +40,9 @@ import { readNotebookList, writeNotebookList, type StoredNotebook } from './note
 import type { NotebookRow } from './notebooks';
 import type { Blobs } from './storage';
 
-/** Which sign-in a browse call used: the relay's App (the Mac's `git`), or an account. */
-type Via = 'git' | 'penmoss';
-
-export type GitHubAnswer<T> =
-  | { readonly ok: true; readonly value: T; readonly via: Via }
-  | { readonly ok: false; readonly error: BrowseError };
-
-export type GitAnswer<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly error: { readonly code: string; readonly message: string } };
-
-/** A served notebook as the bridge lists it; the page fills the Mac's other fields. */
-export interface BridgeNotebook {
-  readonly notebookId: string;
-  readonly name: string;
-  readonly remote: string;
-  readonly repository: string;
-  readonly branch: string;
-  readonly dir: string;
-  readonly hasToken: boolean;
-  /** When it last synced (ms), or null for not yet. */
-  readonly syncedAt: number | null;
-  /** What went wrong with its last sync, in a sentence. */
-  readonly problem: string | null;
-}
+export type { GitAnswer, GitHubAnswer };
+export type BridgeNotebook = RelayNotebookInfo;
+export type AccountsStatus = DesktopGitHubTokenStatus;
 
 export type AddResult =
   | { readonly kind: 'added'; readonly notebook: BridgeNotebook; readonly created: boolean }
@@ -71,21 +55,6 @@ export interface AddInput {
   readonly name?: string;
   readonly githubSignIn?: boolean;
   readonly githubAccount?: string | null;
-}
-
-/** Penmoss's GitHub accounts, as Settings → GitHub lists them (`DesktopGitHubTokenStatus`). */
-export interface AccountsStatus {
-  readonly accounts: readonly {
-    readonly login: string | null;
-    readonly primary: boolean;
-    readonly signedIn: boolean;
-    readonly problem: string | null;
-  }[];
-  readonly saved: boolean;
-  readonly login: string | null;
-  readonly problem: string | null;
-  readonly keychain: boolean;
-  readonly signedIn: boolean;
 }
 
 /** A pasted token, kept as an account. */

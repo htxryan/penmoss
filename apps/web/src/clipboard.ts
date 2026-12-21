@@ -3,8 +3,8 @@ import { desktop } from '@penmoss/host-api';
 
 /** The Mac app shell's clipboard writer, or undefined on the web. */
 export function nativeClipboard(): NativeClipboardWriter | undefined {
-  const bridge = desktop();
-  return bridge ? (payload) => bridge.clipboard.write(payload) : undefined;
+  const clipboard = desktop()?.clipboard;
+  return clipboard ? (payload) => clipboard.write(payload) : undefined;
 }
 
 /** Copies plain text through the Mac app shell's clipboard when present, else `navigator.clipboard`. */

@@ -2,7 +2,13 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { CliInfo, DesktopGit, GitAnswer, LocalAgentInfo } from '@penmoss/host-api';
+import type {
+  CliInfo,
+  DesktopAgents,
+  DesktopCli,
+  GitAnswer,
+  LocalAgentInfo,
+} from '@penmoss/host-api';
 import { AgentServer, CommandLine, GitLocalAgents } from '../../src/sources/settings/LocalAgents';
 
 // T54 (A992, A993; PEN-155): Settings → Agents gives every agent the one local MCP server, lists
@@ -47,32 +53,34 @@ function bridge(
   } = {},
 ) {
   const calls: unknown[][] = [];
-  let agents = [...(options.agents ?? [])];
-  let cli = options.cli ?? cliInfo('missing');
-  const git = {
-    agents: (localId: string) => {
+  let agentList = [...(options.agents ?? [])];
+  let cliInfoNow = options.cli ?? cliInfo('missing');
+  const agents: DesktopAgents = {
+    list: (localId: string) => {
       calls.push(['agents', localId]);
-      return Promise.resolve({ ok: true, value: agents });
+      return Promise.resolve({ ok: true, value: agentList });
     },
-    disconnectAgent: (name: string, force: boolean) => {
+    disconnect: (name: string, force: boolean) => {
       calls.push(['disconnect', name, force]);
       const answer = options.disconnect?.(name, force) ?? { ok: true, value: null };
-      if (answer.ok) agents = agents.filter((each) => each.name !== name);
+      if (answer.ok) agentList = agentList.filter((each) => each.name !== name);
       return Promise.resolve(answer);
     },
-    cli: () => Promise.resolve(cli),
-    installCli: () => {
+  };
+  const cli: DesktopCli = {
+    status: () => Promise.resolve(cliInfoNow),
+    install: () => {
       calls.push(['install']);
-      cli = cliInfo('installed', false);
-      return Promise.resolve({ ok: true, value: cli });
+      cliInfoNow = cliInfo('installed', false);
+      return Promise.resolve({ ok: true, value: cliInfoNow });
     },
-    removeCli: () => {
+    remove: () => {
       calls.push(['remove']);
-      cli = cliInfo('missing');
-      return Promise.resolve({ ok: true, value: cli });
+      cliInfoNow = cliInfo('missing');
+      return Promise.resolve({ ok: true, value: cliInfoNow });
     },
-  } as unknown as DesktopGit;
-  return { git, calls };
+  };
+  return { agents, cli, calls };
 }
 
 let host: HTMLElement | null = null;
@@ -105,8 +113,8 @@ const click = async (element: HTMLElement | null) => {
 
 describe('The MCP Server (PEN-155)', () => {
   it('gives Claude Code and Codex the one server, with the channel when asked, and asks no name', async () => {
-    const { git } = bridge();
-    const root = await mount(<AgentServer git={git} />);
+    const { cli } = bridge();
+    const root = await mount(<AgentServer cli={cli} />);
     const command = () => find(root, 'agents-server-claude')?.querySelector('code')?.textContent;
     expect(command()).toBe(`claude mcp add penmoss -- ${EXE} --penmoss-cli mcp`);
     expect(find(root, 'agents-server-codex')?.textContent).toContain('[mcp_servers."penmoss"]');
@@ -126,8 +134,8 @@ describe('The MCP Server (PEN-155)', () => {
 
   it('shows nothing when main gives no server lines', async () => {
     const { path, state, onPath, pathLine, profile, direct } = cliInfo('missing');
-    const { git } = bridge({ cli: { path, state, onPath, pathLine, profile, direct } });
-    const root = await mount(<AgentServer git={git} />);
+    const { cli } = bridge({ cli: { path, state, onPath, pathLine, profile, direct } });
+    const root = await mount(<AgentServer cli={cli} />);
     expect(find(root, 'agents-server')).toBeNull();
   });
 });
@@ -135,8 +143,8 @@ describe('The MCP Server (PEN-155)', () => {
 describe('Agent copies on this Mac (A993, PEN-155)', () => {
   it('lists the copy Penmoss made, with no Remove, and an older named copy with Remove', async () => {
     const automatic = { ...agent('Agent', 'notes-agent'), automatic: true };
-    const { git } = bridge({ agents: [automatic, agent('Codex', 'notes-codex')] });
-    const root = await mount(<GitLocalAgents git={git} localId="nb1" />);
+    const { agents } = bridge({ agents: [automatic, agent('Codex', 'notes-codex')] });
+    const root = await mount(<GitLocalAgents agents={agents} localId="nb1" />);
     const rows = root.querySelectorAll<HTMLElement>('[data-testid="git-local-agent"]');
     expect(rows).toHaveLength(2);
     expect(rows[0]!.querySelector('[data-testid="git-local-agent-automatic"]')).not.toBeNull();
@@ -149,14 +157,14 @@ describe('Agent copies on this Mac (A993, PEN-155)', () => {
   });
 
   it('asks before losing changes an older copy has not pushed', async () => {
-    const { git, calls } = bridge({
+    const { agents, calls } = bridge({
       agents: [agent('Codex', 'notes-codex')],
       disconnect: (_name, force) =>
         force
           ? { ok: true, value: null }
           : { ok: false, error: { code: 'unsynced_changes', message: 'Not pushed.' } },
     });
-    const root = await mount(<GitLocalAgents git={git} localId="nb1" />);
+    const root = await mount(<GitLocalAgents agents={agents} localId="nb1" />);
     await settle();
     await click(find(root, 'git-local-agent-remove'));
     expect(find(root, 'git-local-agent-unsynced')?.textContent).toContain(
@@ -176,8 +184,8 @@ describe('Agent copies on this Mac (A993, PEN-155)', () => {
 
 describe('The penmoss Command (A992)', () => {
   it('installs the command and gives the PATH line when its folder is not on PATH', async () => {
-    const { git, calls } = bridge();
-    const root = await mount(<CommandLine git={git} />);
+    const { cli, calls } = bridge();
+    const root = await mount(<CommandLine cli={cli} />);
     await settle();
     expect(find(root, 'git-cli')?.dataset['state']).toBe('missing');
     expect(find(root, 'git-cli-install')?.textContent).toBe('Install Command');
@@ -194,14 +202,14 @@ describe('The penmoss Command (A992)', () => {
 
   it('offers to update a script for another copy of the app, and leaves another program’s', async () => {
     const stale = bridge({ cli: cliInfo('stale', true) });
-    const root = await mount(<CommandLine git={stale.git} />);
+    const root = await mount(<CommandLine cli={stale.cli} />);
     await settle();
     expect(find(root, 'git-cli-install')?.textContent).toBe('Update Command');
     expect(find(root, 'git-cli-path')).toBeNull();
     act(() => unmount!());
     unmount = null;
     const other = bridge({ cli: cliInfo('other') });
-    const again = await mount(<CommandLine git={other.git} />);
+    const again = await mount(<CommandLine cli={other.cli} />);
     await settle();
     expect(find(again, 'git-cli-install')).toBeNull();
     expect(find(again, 'git-cli-remove')).toBeNull();

@@ -22,13 +22,13 @@ export function CaptureHotkeySetting() {
   );
 
   useEffect(() => {
-    void bridge?.capture.hotkey().then((hotkey) => {
+    void bridge?.capture?.hotkey().then((hotkey) => {
       if (hotkey) setCurrent(hotkey);
     });
   }, [bridge]);
 
   const save = async (accelerator: string) => {
-    if (!bridge || !current) return;
+    if (!bridge?.capture || !current) return;
     const result = await bridge.capture.setHotkey(accelerator);
     const shown = (hotkey: CaptureHotkey) => formatCombo(acceleratorToCombo(hotkey.accelerator));
     // Refused outright (a shortcut too long to be one): the old one stays, and the row says so.

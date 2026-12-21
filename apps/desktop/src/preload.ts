@@ -11,7 +11,18 @@
  * where a page script cannot change it; the main process decides with it.
  */
 import { contextBridge, ipcRenderer } from 'electron';
-import type { DesktopGit, MenuBarPin, PenmossDesktop } from '@penmoss/host-api';
+import type {
+  DesktopAgents,
+  DesktopCli,
+  DesktopGitHubBrowse,
+  DesktopGitHubSignIn,
+  HostGit,
+  HostGitManage,
+  HostGitOwnerChecks,
+  HostNotebookList,
+  MenuBarPin,
+  PenmossDesktop,
+} from '@penmoss/host-api';
 import {
   EVENT,
   INVOKE,
@@ -72,25 +83,35 @@ const titleBar = ((style) => (style === 'compact' || style === 'native' ? style 
   arg(TITLE_BAR_ARG),
 );
 
-type CaptureGit = Pick<DesktopGit, 'list' | 'onChange'>;
-
 /** An account named by the page (A1617): a login, null for one GitHub never named, else none. */
 const accountArg = (value: unknown): string | null | undefined =>
   value === null ? null : typeof value === 'string' ? value : undefined;
 
 /**
- * Git notebooks (T50 G3, G5; A853–A857): main runs git and keeps each notebook's token; the
- * page's engine calls git through `op`. The owner checks (Remove, Delete for good) carry the
- * gesture: main refuses without one, then asks Touch ID. Main and note windows only.
+ * Portable git notebooks transport (T50 G3, G5; A853–A857): main runs git and keeps each
+ * notebook's token; the page's engine calls git through `op`. Main and note windows only.
  */
 const git = {
   list: () => invoke('gitList'),
+  writerSecret: (localId, value) => invoke('gitSecret', String(localId), value),
+  op: (localId, op, args) => invoke('gitOp', String(localId), String(op), args),
+  cancel: (localId) => invoke('gitCancel', String(localId)),
+  onChange: (listener) => on('gitChanged', () => listener()),
+} satisfies HostGit;
+
+/** Notebook lifecycle operations (add/remove/update/setToken/identity): main and note windows. */
+const gitManage = {
   add: (input) => invoke('gitAdd', input),
   remove: (localId, unpushed) =>
     invoke('gitRemove', String(localId), typeof unpushed === 'number' ? unpushed : null),
   update: (localId, patch) => invoke('gitUpdate', String(localId), patch),
   setToken: (localId, token) =>
     invoke('gitToken', String(localId), token === null ? null : String(token)),
+  identity: () => invoke('gitIdentity'),
+} satisfies HostGitManage;
+
+/** Owner confirmation checks (Touch ID / OS password) for purge and history restore. */
+const gitOwnerChecks = {
   restoreCheck: (localId, noteId, revert) =>
     invoke('gitRestoreCheck', String(localId), String(noteId), revert === true),
   purgeCheck: (localId, noteId) =>
@@ -101,53 +122,57 @@ const git = {
     ),
   purgesToConfirm: (localId, also) =>
     invoke('gitPurgesToConfirm', String(localId), Array.isArray(also) ? also.map(String) : []),
-  writerSecret: (localId, value) => invoke('gitSecret', String(localId), value),
-  op: (localId, op, args) => invoke('gitOp', String(localId), String(op), args),
-  cancel: (localId) => invoke('gitCancel', String(localId)),
-  identity: () => invoke('gitIdentity'),
-  onChange: (listener) => on('gitChanged', () => listener()),
-  // Browsing GitHub in Add a Git Notebook (T81, A1165): main answers the main window only.
-  github: {
-    // `account`: one of Penmoss's accounts (A1617); left out, git's sign-in, else the first.
-    repos: (account) => invoke('gitGithubRepos', accountArg(account)),
-    folders: (fullName, branch, account) =>
-      invoke('gitGithubFolders', String(fullName), String(branch), accountArg(account)),
-    branches: (fullName, defaultBranch, account) =>
-      invoke('gitGithubBranches', String(fullName), String(defaultBranch), accountArg(account)),
-    owners: (account) => invoke('gitGithubOwners', accountArg(account)),
-    create: (owner, name, account) =>
-      invoke(
-        'gitGithubCreate',
-        { login: String(owner?.login), kind: String(owner?.kind) },
-        String(name),
-        accountArg(account),
-      ),
-    gitLogin: () => invoke('gitGithubGitLogin'),
-    // Install from GitHub and Check for Updates (PEN-296 T9).
-    pluginLatest: (repo, account) =>
-      invoke('gitGithubPluginLatest', String(repo), accountArg(account)),
-    plugin: (repo, account) => invoke('gitGithubPlugin', String(repo), accountArg(account)),
-    // Sign in with GitHub (T82, A1170): the code to enter and the outcome, never the token.
-    signIn: {
-      status: () => invoke('githubSignInStatus'),
-      start: () => invoke('githubSignInStart'),
-      cancel: () => invoke('githubSignInCancel'),
-      onChange: (listener) => on('githubSignInChanged', (state) => listener(state)),
-    },
-  },
-  // Agents on this Mac (T54, A992, A993): main refuses them outside the main window.
-  agents: (localId) => invoke('agentsList', String(localId)),
-  disconnectAgent: (name, force) => invoke('agentsDisconnect', String(name), force === true),
-  cli: () => invoke('cliStatus'),
-  installCli: () => invoke('cliInstall'),
-  removeCli: () => invoke('cliRemove'),
-} satisfies DesktopGit;
+} satisfies HostGitOwnerChecks;
+
+/** Browsing GitHub in Add a Git Notebook (T81, A1165): main answers the main window only. */
+const github = {
+  // `account`: one of Penmoss's accounts (A1617); left out, git's sign-in, else the first.
+  repos: (account) => invoke('gitGithubRepos', accountArg(account)),
+  folders: (fullName, branch, account) =>
+    invoke('gitGithubFolders', String(fullName), String(branch), accountArg(account)),
+  branches: (fullName, defaultBranch, account) =>
+    invoke('gitGithubBranches', String(fullName), String(defaultBranch), accountArg(account)),
+  owners: (account) => invoke('gitGithubOwners', accountArg(account)),
+  create: (owner, name, account) =>
+    invoke(
+      'gitGithubCreate',
+      { login: String(owner?.login), kind: String(owner?.kind) },
+      String(name),
+      accountArg(account),
+    ),
+  gitLogin: () => invoke('gitGithubGitLogin'),
+  // Install from GitHub and Check for Updates (PEN-296 T9).
+  pluginLatest: (repo, account) =>
+    invoke('gitGithubPluginLatest', String(repo), accountArg(account)),
+  plugin: (repo, account) => invoke('gitGithubPlugin', String(repo), accountArg(account)),
+} satisfies DesktopGitHubBrowse;
+
+/** Sign in with GitHub (T82, A1170): the code to enter and the outcome, never the token. */
+const githubSignIn = {
+  status: () => invoke('githubSignInStatus'),
+  start: () => invoke('githubSignInStart'),
+  cancel: () => invoke('githubSignInCancel'),
+  onChange: (listener) => on('githubSignInChanged', (state) => listener(state)),
+} satisfies DesktopGitHubSignIn;
+
+/** Agents on this Mac (T54, A993): main refuses them outside the main window. */
+const agents = {
+  list: (localId) => invoke('agentsList', String(localId)),
+  disconnect: (name, force) => invoke('agentsDisconnect', String(name), force === true),
+} satisfies DesktopAgents;
+
+/** The `penmoss` command on this Mac (A992). */
+const cli = {
+  status: () => invoke('cliStatus'),
+  install: () => invoke('cliInstall'),
+  remove: () => invoke('cliRemove'),
+} satisfies DesktopCli;
 
 /** The capture window lists git notebooks only, to file captures in the Journal notebook (A827). */
 const captureGit = {
   list: git.list,
   onChange: git.onChange,
-} satisfies CaptureGit;
+} satisfies HostNotebookList;
 
 /** A call main refuses this window (it answers null): the page's promise rejects. */
 const required = <T>(value: T | null): T | Promise<never> =>
@@ -179,6 +204,12 @@ const analytics = {
 /** Main and note windows' own members: the capture window has none of them. */
 const appWindow = {
   analytics,
+  gitManage,
+  gitOwnerChecks,
+  github,
+  githubSignIn,
+  agents,
+  cli,
   // AI Descriptions (PEN-161): the key is saved after a gesture and never read back.
   frames: {
     sign: (request) => invoke('framesSign', request),
@@ -244,12 +275,18 @@ const appWindow = {
   },
 } satisfies Pick<
   PenmossDesktop,
+  | 'agents'
   | 'ai'
   | 'analytics'
+  | 'cli'
   | 'extensionHost'
   | 'feedback'
   | 'frames'
+  | 'github'
+  | 'githubSignIn'
   | 'githubToken'
+  | 'gitManage'
+  | 'gitOwnerChecks'
   | 'meaning'
   | 'updates'
 >;
@@ -344,6 +381,6 @@ const api = {
     hotkey: () => invoke('captureHotkey'),
     setHotkey: (accelerator) => invoke('captureSetHotkey', String(accelerator)),
   },
-} satisfies Omit<PenmossDesktop, 'git'> & { readonly git: DesktopGit | CaptureGit };
+} satisfies PenmossDesktop;
 
 contextBridge.exposeInMainWorld('penmossDesktop', api);

@@ -47,7 +47,13 @@ import {
   FakeGitHubBrowse,
   type FakeBrowseRepo,
 } from '@penmoss/git-notebook/testing/fake-github-browse';
-import type { DesktopGit, DesktopReleaseNotes, GitNotebookInfo } from '@penmoss/host-api';
+import type {
+  DesktopReleaseNotes,
+  GitNotebookInfo,
+  HostGit,
+  HostGitManage,
+  HostGitOwnerChecks,
+} from '@penmoss/host-api';
 import { IpcGitTransport } from '@penmoss/host-api/ipc-transport';
 import { MeaningHost } from './meaning-host';
 
@@ -63,7 +69,7 @@ const GIT_CONFIG = [
   '',
 ].join('\n');
 
-/** The DesktopGit calls that go to `GitNotebooks` (the rest the fake bridge answers itself). */
+/** The git host calls that go to `GitNotebooks` (the rest the fake bridge answers itself). */
 export const HOST_CALLS = [
   'list',
   'add',
@@ -77,7 +83,7 @@ export const HOST_CALLS = [
   'op',
   'cancel',
   'identity',
-] as const satisfies ReadonlyArray<keyof DesktopGit>;
+] as const satisfies ReadonlyArray<keyof HostGit | keyof HostGitManage | keyof HostGitOwnerChecks>;
 /** Send feedback's calls (`feedback.file`, `githubToken.*`), which go to `GitHubToken`. */
 export const FEEDBACK_CALLS = [
   'feedbackFile',
@@ -705,7 +711,7 @@ export class GitHost {
       op: (localId: string, op: string, args: readonly unknown[]) =>
         this.notebooks.op(localId, op, args),
       cancel: (localId: string) => Promise.resolve(this.notebooks.cancel(localId)),
-    } as unknown as DesktopGit;
+    } as unknown as HostGit;
     const engine = await GitNotebookEngine.open({
       transport: new IpcGitTransport(git, info.localId, info.dir ? `${info.dir}/` : ''),
       storage: new MemoryStorage(),

@@ -11,7 +11,13 @@
  *   removed one falls back to that default. The app's own services (settings, the palette, the
  *   theme) are the Journal notebook's too.
  */
-import type { DesktopGit, GitNotebookInfo } from '@penmoss/host-api';
+import type {
+  GitNotebookInfo,
+  HostGit,
+  HostGitManage,
+  HostGitOwnerChecks,
+  HostNotebookList,
+} from '@penmoss/host-api';
 import { createEmitter } from '../store';
 import type { ChangedRecords, StoreSync } from '../window';
 import { GitSource, type GitSourceDeps } from './git-source';
@@ -45,9 +51,11 @@ export function isOpen(state: SourcesState): state is OpenSourcesState {
 export const JOURNAL_KEY = 'penmoss.journalNotebook';
 
 export interface SourcesOptions {
-  /** The Mac app's git bridge; absent outside it (no notebook there, D48). */
-  readonly git: DesktopGit | null;
-  readonly gitDeps?: Omit<GitSourceDeps, 'git'>;
+  /** The host's git bridge; absent outside a host (no notebook there, D48). */
+  readonly git: HostGit | HostNotebookList | null;
+  readonly gitManage?: HostGitManage | null;
+  readonly gitOwnerChecks?: HostGitOwnerChecks | null;
+  readonly gitDeps?: Omit<GitSourceDeps, 'git' | 'manage' | 'ownerChecks'>;
   /** The windows' store announcements: each source hears its own records' (A711). */
   readonly sync?: StoreSync;
   readonly storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null;
@@ -88,8 +96,8 @@ export class Sources {
     this.state = this.compute();
   }
 
-  /** The Mac app's git bridge (null outside it). */
-  get bridge(): DesktopGit | null {
+  /** The host's git bridge (null outside it). */
+  get bridge(): HostGit | HostNotebookList | null {
     return this.options.git;
   }
 
@@ -143,7 +151,13 @@ export class Sources {
     for (const info of listed) {
       if (kept.some((source) => source.id === info.notebookId)) continue;
       const source =
-        this.options.makeGit?.(info) ?? new GitSource(info, { ...this.options.gitDeps!, git });
+        this.options.makeGit?.(info) ??
+        new GitSource(info, {
+          ...this.options.gitDeps!,
+          git,
+          ...(this.options.gitManage ? { manage: this.options.gitManage } : {}),
+          ...(this.options.gitOwnerChecks ? { ownerChecks: this.options.gitOwnerChecks } : {}),
+        });
       // Its stored records reach the other windows, prefixed with the notebook (A711).
       this.announcing.set(source, source.notes.onStored(this.announceFor(source)));
       source.start();

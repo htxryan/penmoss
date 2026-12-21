@@ -9,11 +9,14 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
-  DesktopGit,
   DesktopGitHubBrowse,
+  GitAddResult,
+  GitAnswer,
   GitHubAnswer,
   GitHubRepo,
   GitNotebookInfo,
+  HostGitManage,
+  HostNotebookList,
   PenmossDesktop,
   RepoFolders,
   RepoList,
@@ -123,13 +126,6 @@ function github(
           : { ok: true, via: 'git', value: repo(name, { empty: true }) },
       );
     },
-    // No sign-in here: its status is null, as from a window that may not sign in.
-    signIn: {
-      status: () => Promise.resolve(null),
-      start: () => Promise.resolve(null),
-      cancel: () => Promise.resolve(null),
-      onChange: () => () => undefined,
-    },
   };
   return { browse, calls };
 }
@@ -139,7 +135,11 @@ function macGit(browse: DesktopGitHubBrowse = github().browse) {
   const listed: GitNotebookInfo[] = [];
   const listeners = new Set<() => void>();
   const add = vi.fn(
-    (input: { readonly remote: string; readonly dir: string; readonly name?: string }) => {
+    (input: {
+      readonly remote: string;
+      readonly dir: string;
+      readonly name?: string;
+    }): Promise<GitAnswer<GitAddResult> | null> => {
       if (input.remote.includes('kept')) {
         const notebook = { ...info('NB1'), name: 'Kept', dir: input.dir };
         listed.push(notebook);
@@ -152,16 +152,15 @@ function macGit(browse: DesktopGitHubBrowse = github().browse) {
       return Promise.resolve({ ok: true, value: { kind: 'added', notebook, created: true } });
     },
   );
-  const git = {
+  const git: HostNotebookList = {
     list: vi.fn(() => Promise.resolve([...listed])),
     onChange: (listener: () => void) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    add,
-    github: browse,
-  } as unknown as DesktopGit;
-  return { git, add };
+  };
+  const gitManage: HostGitManage = { add };
+  return { git, gitManage, github: browse, add };
 }
 
 /** A sync feed the test drives: the notebook's first sync, as its engine would tell it. */
@@ -322,7 +321,13 @@ async function choose(testId: string) {
 
 async function start(browse?: DesktopGitHubBrowse, sync?: ReturnType<typeof feed>) {
   const made = macGit(browse);
-  Object.assign(window, { penmossDesktop: { git: made.git } as unknown as PenmossDesktop });
+  Object.assign(window, {
+    penmossDesktop: {
+      git: made.git,
+      gitManage: made.gitManage,
+      github: made.github,
+    } as unknown as PenmossDesktop,
+  });
   const sources = new Sources({ git: made.git, makeGit: fakeSource(sync) });
   await sources.load();
   render(sources);
@@ -979,7 +984,13 @@ describe('the first run (A1030, First Run C)', () => {
     const sync = feed();
     const syncNow = vi.fn();
     const made = macGit();
-    Object.assign(window, { penmossDesktop: { git: made.git } as unknown as PenmossDesktop });
+    Object.assign(window, {
+      penmossDesktop: {
+        git: made.git,
+        gitManage: made.gitManage,
+        github: made.github,
+      } as unknown as PenmossDesktop,
+    });
     const sources = new Sources({ git: made.git, makeGit: fakeSource(sync, syncNow) });
     await sources.load();
     render(sources);
@@ -1043,14 +1054,25 @@ describe('Add Notebook from Settings: the same screens (A1562)', () => {
     const made = macGit(browse);
     await made.add({ remote: 'x', dir: '', name: 'Work' });
     made.add.mockClear();
-    Object.assign(window, { penmossDesktop: { git: made.git } as unknown as PenmossDesktop });
+    Object.assign(window, {
+      penmossDesktop: {
+        git: made.git,
+        gitManage: made.gitManage,
+        github: made.github,
+      } as unknown as PenmossDesktop,
+    });
     const sources = new Sources({ git: made.git, makeGit: fakeSource() });
     await sources.load();
     const onClose = vi.fn();
     act(() =>
       root.render(
         <SourcesProvider sources={sources}>
-          <AddNotebook git={made.git} onClose={onClose} />
+          <AddNotebook
+            git={made.git}
+            gitManage={made.gitManage}
+            github={made.github}
+            onClose={onClose}
+          />
         </SourcesProvider>,
       ),
     );

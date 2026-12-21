@@ -21,8 +21,8 @@ const HOTKEY: CaptureHotkey = {
 let root: Root;
 let host: HTMLElement;
 
-function install(setHotkey: PenmossDesktop['capture']['setHotkey']) {
-  const capture: Partial<PenmossDesktop['capture']> = {
+function install(setHotkey: NonNullable<PenmossDesktop['capture']>['setHotkey']) {
+  const capture: Partial<NonNullable<PenmossDesktop['capture']>> = {
     hotkey: () => Promise.resolve(HOTKEY),
     setHotkey,
   };

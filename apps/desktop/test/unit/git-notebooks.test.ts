@@ -32,7 +32,7 @@ import {
   NotebookOps,
   unmarkPurged,
 } from '@penmoss/git-notebook';
-import type { DesktopGit } from '@penmoss/host-api';
+import type { HostGit } from '@penmoss/host-api';
 import { IpcGitTransport } from '@penmoss/host-api/ipc-transport';
 
 const GIT_ENV = { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
@@ -546,7 +546,7 @@ describe.concurrent(
     async function pageEngine(notebooks: GitNotebooks, localId: string, create?: string) {
       const bridge = {
         op: (id: string, op: string, args: readonly unknown[]) => notebooks.op(id, op, args),
-      } as unknown as DesktopGit;
+      } as unknown as HostGit;
       const storage = new MemoryStorage();
       const engine = await GitNotebookEngine.open({
         transport: new IpcGitTransport(bridge, localId, ''),
@@ -830,7 +830,7 @@ describe.concurrent('a Delete for good confirmation runs out (A855)', { timeout:
     const { localId, notebookId } = result.value.notebook;
     const bridge = {
       op: (id: string, op: string, args: readonly unknown[]) => notebooks.op(id, op, args),
-    } as unknown as DesktopGit;
+    } as unknown as HostGit;
     const engine = await GitNotebookEngine.open({
       transport: new IpcGitTransport(bridge, localId, ''),
       storage: new MemoryStorage(),
@@ -902,7 +902,7 @@ describe.concurrent('a Delete for good confirmation runs out (A855)', { timeout:
     const { localId, notebookId } = result.value.notebook;
     const bridge = {
       op: (id: string, op: string, args: readonly unknown[]) => notebooks.op(id, op, args),
-    } as unknown as DesktopGit;
+    } as unknown as HostGit;
     const engine = await GitNotebookEngine.open({
       transport: new IpcGitTransport(bridge, localId, ''),
       storage: new MemoryStorage(),
@@ -940,7 +940,7 @@ describe.concurrent('an agent writer never marks a change undone (#174 delta rev
     const { localId, notebookId } = result.value.notebook;
     const bridge = {
       op: (id: string, op: string, args: readonly unknown[]) => notebooks.op(id, op, args),
-    } as unknown as DesktopGit;
+    } as unknown as HostGit;
     const mac = await GitNotebookEngine.open({
       transport: new IpcGitTransport(bridge, localId, ''),
       storage: new MemoryStorage(),

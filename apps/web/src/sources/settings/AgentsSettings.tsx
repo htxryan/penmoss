@@ -14,7 +14,7 @@
  */
 import { Icon } from '@penmoss/ui/icons';
 import { useEffect, useId, useState } from 'react';
-import { desktop, type DesktopGit, type LocalAgentInfo } from '@penmoss/host-api';
+import { desktop, type DesktopAgents, type LocalAgentInfo } from '@penmoss/host-api';
 import { linkHandler, notebookAgentsPath, settingsPath } from '../../router';
 import { GroupHead, SettingsHeader } from '../../settings/kit';
 import { AgentServer, CommandLine, GitLocalAgents } from './LocalAgents';
@@ -27,7 +27,9 @@ import { addressOf } from '../../address';
 const ACTIVITY_PATH = settingsPath('agent-activity');
 
 export function AgentsSettings({ item }: { item?: string | undefined }) {
-  const git = desktop()?.git;
+  const bridge = desktop();
+  const agents = bridge?.agents;
+  const cli = bridge?.cli;
   const state = useAllSources();
   const id = useId();
   /** The notebooks unfolded: the one the address names, then whichever the person opens. */
@@ -38,7 +40,7 @@ export function AgentsSettings({ item }: { item?: string | undefined }) {
     setNamed(item);
     if (item && !open.has(item)) setOpen(new Set([...open, item]));
   }
-  if (!git) return null;
+  if (!agents || !cli) return null;
   const sources = state.all;
   const missing = item !== undefined && !sources.some((each) => each.id === item);
   const fold = (sourceId: string, unfolded: boolean) =>
@@ -55,8 +57,8 @@ export function AgentsSettings({ item }: { item?: string | undefined }) {
       data-testid="agents-settings"
     >
       <SettingsHeader id={`${id}-h`} title="Agents" />
-      <CommandLine git={git} />
-      <AgentServer git={git} />
+      <CommandLine cli={cli} />
+      <AgentServer cli={cli} />
       <GroupHead scope>Agent Copies on This Mac</GroupHead>
       {missing ? (
         <p className="muted" data-testid="agents-notebook-missing">
@@ -85,7 +87,7 @@ export function AgentsSettings({ item }: { item?: string | undefined }) {
             <NotebookAgentsRow
               key={source.id}
               source={source}
-              git={git}
+              agents={agents}
               open={open.has(source.id)}
               onFold={(unfolded) => fold(source.id, unfolded)}
             />
@@ -111,13 +113,13 @@ export function AgentsSettings({ item }: { item?: string | undefined }) {
 
 /** How many agent copies a notebook has, once main has said (null until then). */
 function useAgentCount(
-  git: DesktopGit,
+  agents: DesktopAgents,
   localId: string,
 ): readonly [number | null, (n: number) => void] {
   const [count, setCount] = useState<number | null>(null);
   useEffect(() => {
     let cancelled = false;
-    void git.agents(localId).then(
+    void agents.list(localId).then(
       (result) => {
         if (!cancelled) setCount(result?.ok ? result.value.length : 0);
       },
@@ -126,7 +128,7 @@ function useAgentCount(
     return () => {
       cancelled = true;
     };
-  }, [git, localId]);
+  }, [agents, localId]);
   return [count, setCount];
 }
 
@@ -139,17 +141,17 @@ const countWords = (agents: readonly LocalAgentInfo[] | null, count: number | nu
 /** A notebook's row: its name and its agent copies' names, folding open in place to them. */
 function NotebookAgentsRow({
   source,
-  git,
+  agents: agentsBridge,
   open,
   onFold,
 }: {
   source: GitSource;
-  git: DesktopGit;
+  agents: DesktopAgents;
   open: boolean;
   onFold: (unfolded: boolean) => void;
 }) {
   const info = useGitInfo(source);
-  const [count, setCount] = useAgentCount(git, info.localId);
+  const [count, setCount] = useAgentCount(agentsBridge, info.localId);
   const [agents, setAgents] = useState<readonly LocalAgentInfo[] | null>(null);
   const id = useId();
   return (
@@ -189,7 +191,7 @@ function NotebookAgentsRow({
           data-notebook-id={source.id}
         >
           <GitLocalAgents
-            git={git}
+            agents={agentsBridge}
             localId={info.localId}
             onAgents={(list) => {
               setAgents(list);

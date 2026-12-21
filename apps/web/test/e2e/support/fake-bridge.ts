@@ -467,7 +467,7 @@ export function installFakeBridge(config: {
     };
   };
 
-  const bridge: Omit<PenmossDesktop, 'session' | 'openInBrowser' | 'admin'> = {
+  const bridge: PenmossDesktop = {
     platform: config.platform,
     version: '0.0.0-e2e',
     window: kind,
@@ -479,43 +479,51 @@ export function installFakeBridge(config: {
     theme: { set: (theme) => void (state.theme = theme) },
     git: {
       list: () => host('list'),
-      add: (input) => host('add', input),
-      remove: (localId, unpushed) => host('remove', localId, unpushed),
-      update: (localId, patch) => host('update', localId, patch),
-      setToken: (localId, token) => host('setToken', localId, token),
-      purgeCheck: (localId, noteId) => host('purgeCheck', localId, noteId),
-      restoreCheck: (localId, noteId, revert) => host('restoreCheck', localId, noteId, revert),
-      purgesToConfirm: (localId, also) => host('purgesToConfirm', localId, also ?? []),
       writerSecret: (localId, value) =>
         value === undefined ? host('writerSecret', localId) : host('writerSecret', localId, value),
       op: (localId, op, args) => host('op', localId, op, args),
       cancel: (localId) => host('cancel', localId),
-      identity: () => host('identity'),
       onChange: (listener) => listen(gitListeners, listener),
-      agents: () => Promise.resolve({ ok: true, value: [] }),
-      disconnectAgent: () => Promise.resolve(none),
-      cli: () => host('cliStatus'),
-      // Browsing GitHub in Add a Git Notebook (T81): main's GitHubBrowseHost on the stand-in Mac.
-      github: {
-        repos: (account) => host('githubRepos', account),
-        folders: (fullName, branch, account) => host('githubFolders', fullName, branch, account),
-        branches: (fullName, defaultBranch, account) =>
-          host('githubBranches', fullName, defaultBranch, account),
-        owners: (account) => host('githubOwners', account),
-        create: (owner, name, account) => host('githubCreate', owner, name, account),
-        gitLogin: () => host('githubGitLogin'),
-        pluginLatest: (repo, account) => host('githubPluginLatest', repo, account),
-        plugin: (repo, account) => host('githubPlugin', repo, account),
-        // Sign in with GitHub (T82): main's DeviceSignIn on the stand-in Mac.
-        signIn: {
-          status: () => host('githubSignInStatus'),
-          start: () => host('githubSignInStart'),
-          cancel: () => host('githubSignInCancel'),
-          onChange: (listener) => listen(signInListeners, listener as (state: unknown) => void),
-        },
-      },
-      installCli: () => Promise.resolve(none),
-      removeCli: () => Promise.resolve(none),
+    },
+    gitManage: {
+      add: (input) => host('add', input),
+      remove: (localId, unpushed) => host('remove', localId, unpushed),
+      update: (localId, patch) => host('update', localId, patch),
+      setToken: (localId, token) => host('setToken', localId, token),
+      identity: () => host('identity'),
+    },
+    gitOwnerChecks: {
+      purgeCheck: (localId, noteId) => host('purgeCheck', localId, noteId),
+      restoreCheck: (localId, noteId, revert) => host('restoreCheck', localId, noteId, revert),
+      purgesToConfirm: (localId, also) => host('purgesToConfirm', localId, also ?? []),
+    },
+    // Browsing GitHub in Add a Git Notebook (T81): main's GitHubBrowseHost on the stand-in Mac.
+    github: {
+      repos: (account) => host('githubRepos', account),
+      folders: (fullName, branch, account) => host('githubFolders', fullName, branch, account),
+      branches: (fullName, defaultBranch, account) =>
+        host('githubBranches', fullName, defaultBranch, account),
+      owners: (account) => host('githubOwners', account),
+      create: (owner, name, account) => host('githubCreate', owner, name, account),
+      gitLogin: () => host('githubGitLogin'),
+      pluginLatest: (repo, account) => host('githubPluginLatest', repo, account),
+      plugin: (repo, account) => host('githubPlugin', repo, account),
+    },
+    // Sign in with GitHub (T82): main's DeviceSignIn on the stand-in Mac.
+    githubSignIn: {
+      status: () => host('githubSignInStatus'),
+      start: () => host('githubSignInStart'),
+      cancel: () => host('githubSignInCancel'),
+      onChange: (listener) => listen(signInListeners, listener as (state: unknown) => void),
+    },
+    agents: {
+      list: () => Promise.resolve({ ok: true, value: [] }),
+      disconnect: () => Promise.resolve(none),
+    },
+    cli: {
+      status: () => host('cliStatus'),
+      install: () => Promise.resolve(none),
+      remove: () => Promise.resolve(none),
     },
     feedback: {
       capture: () => Promise.resolve(null),

@@ -36,9 +36,7 @@ export function GitHubSettings({ embedded = false }: { embedded?: boolean } = {}
   const bridge = desktop();
   const token = bridge?.githubToken;
   if (!token) return null;
-  return (
-    <GitHubSection token={token} signIn={bridge.git?.github?.signIn ?? null} embedded={embedded} />
-  );
+  return <GitHubSection token={token} signIn={bridge.githubSignIn ?? null} embedded={embedded} />;
 }
 
 function GitHubSection({

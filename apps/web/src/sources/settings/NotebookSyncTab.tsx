@@ -1,7 +1,7 @@
 /** A notebook page's Sync tab (GitNotebooksSettings.tsx). */
 import { Select } from '@penmoss/ui/controls/Select';
 import { useId } from 'react';
-import { type DesktopGit } from '@penmoss/host-api';
+import { type HostGitManage } from '@penmoss/host-api';
 import { type GitSource, hostWords, useGitInfo, useGitStatus } from '..';
 import { SettingRow } from '../../settings/kit';
 import {
@@ -18,12 +18,12 @@ import { type Answer, when } from './notebook-settings-shared';
 /** Sync: the cadence as menus in words, the sync's state, and the diagnostics under Details. */
 export function SyncTab({
   source,
-  git,
+  manage,
   answer,
   now,
 }: {
   source: GitSource;
-  git: DesktopGit;
+  manage: HostGitManage | undefined;
   answer: Answer;
   now: number;
 }) {
@@ -54,7 +54,10 @@ export function SyncTab({
               const value = Number(event.currentTarget.value);
               if (value !== info.pushDelayS) {
                 void answer(
-                  () => git.update(info.localId, { pushDelayS: value }),
+                  () =>
+                    manage?.update
+                      ? manage.update(info.localId, { pushDelayS: value })
+                      : Promise.resolve(null),
                   () => `Pushes ${pushWords(value).toLowerCase()} your edits settle.`,
                 );
               }
@@ -82,7 +85,10 @@ export function SyncTab({
               const value = Number(event.currentTarget.value);
               if (value !== info.pullEveryMin) {
                 void answer(
-                  () => git.update(info.localId, { pullEveryMin: value }),
+                  () =>
+                    manage?.update
+                      ? manage.update(info.localId, { pullEveryMin: value })
+                      : Promise.resolve(null),
                   () =>
                     `Pulls ${pullWords(value).toLowerCase()}, and when Penmoss comes to the front.`,
                 );

@@ -26,7 +26,13 @@
  */
 import { Icon } from '@penmoss/ui/icons';
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { desktop, onRelay, type DesktopGit } from '@penmoss/host-api';
+import {
+  desktop,
+  onRelay,
+  type HostGit,
+  type HostGitManage,
+  type HostNotebookList,
+} from '@penmoss/host-api';
 import { AddNotebook } from '../../first-run';
 import { gitNotebookPath, linkHandler, navigate, settingsPath, useLocation } from '../../router';
 import {
@@ -68,11 +74,14 @@ import { addressOf } from '../../address';
  * notebook changes (#170 F3): a `git config --global user.email` made meanwhile shows here, and
  * commits use it next.
  */
-function useGitIdentity(git: DesktopGit | undefined) {
+function useGitIdentity(
+  git: HostGit | HostNotebookList | undefined,
+  manage: HostGitManage | undefined,
+) {
   const [identity, setIdentity] = useState<{ name: string; email: string } | null>(null);
   useEffect(() => {
-    if (!git) return;
-    const read = () => void git.identity().then(setIdentity, () => undefined);
+    if (!git || !manage?.identity) return;
+    const read = () => void manage.identity?.().then(setIdentity, () => undefined);
     read();
     window.addEventListener('focus', read);
     const off = git.onChange(read);
@@ -80,15 +89,17 @@ function useGitIdentity(git: DesktopGit | undefined) {
       window.removeEventListener('focus', read);
       off();
     };
-  }, [git]);
+  }, [git, manage]);
   return identity;
 }
 
 export function GitNotebooksSettings({ item }: { item?: string | undefined }) {
-  const git = desktop()?.git;
+  const bridge = desktop();
+  const git = bridge?.git;
+  const manage = bridge?.gitManage;
   const state = useAllSources();
   const id = useId();
-  const identity = useGitIdentity(git);
+  const identity = useGitIdentity(git, manage);
   if (!git) return null;
   const sources = state.all;
   if (item !== undefined) {
@@ -103,7 +114,7 @@ export function GitNotebooksSettings({ item }: { item?: string | undefined }) {
           <GitNotebookCard
             key={source.id}
             source={source}
-            git={git}
+            manage={manage}
             identity={identity}
             headingId={`${id}-h`}
           />
@@ -125,16 +136,18 @@ export function GitNotebooksSettings({ item }: { item?: string | undefined }) {
       </section>
     );
   }
-  return <AllNotebooks git={git} identity={identity} headingId={`${id}-h`} />;
+  return <AllNotebooks git={git} manage={manage} identity={identity} headingId={`${id}-h`} />;
 }
 
 /** All Notebooks: the list, Add Notebook…, Between Notebooks (Primary first), git's identity. */
 function AllNotebooks({
   git,
+  manage,
   identity,
   headingId,
 }: {
-  git: DesktopGit;
+  git: HostGit | HostNotebookList;
+  manage: HostGitManage | undefined;
   identity: { name: string; email: string } | null;
   headingId: string;
 }) {
@@ -142,6 +155,7 @@ function AllNotebooks({
   const sources = state.all;
   const [adding, setAdding] = useState(false);
   const close = useCallback(() => setAdding(false), []);
+  const canAdd = Boolean(manage && desktop()?.github);
   return (
     <section
       className="settings-section nset-page"
@@ -152,18 +166,20 @@ function AllNotebooks({
         id={headingId}
         title="All Notebooks"
         actions={
-          <button
-            data-event="settings.git-notebooks.add"
-            data-ui="item"
-            type="button"
-            className="btn primary"
-            data-testid="git-add-open"
-            data-setting="add-notebook"
-            onClick={() => setAdding(true)}
-          >
-            <Icon name="plus" size={14} />
-            Add Notebook…
-          </button>
+          canAdd ? (
+            <button
+              data-event="settings.git-notebooks.add"
+              data-ui="item"
+              type="button"
+              className="btn primary"
+              data-testid="git-add-open"
+              data-setting="add-notebook"
+              onClick={() => setAdding(true)}
+            >
+              <Icon name="plus" size={14} />
+              Add Notebook…
+            </button>
+          ) : undefined
         }
       />
       {sources.length === 0 ? (
@@ -176,7 +192,7 @@ function AllNotebooks({
         </ul>
       )}
       {/* The first run's own screens, in a sheet over Settings (A1562). */}
-      {adding ? <AddNotebook git={git} onClose={close} /> : null}
+      {adding ? <AddNotebook git={git} gitManage={manage} onClose={close} /> : null}
       {sources.length > 0 ? (
         <>
           <BetweenNotebooks />
@@ -252,12 +268,12 @@ function GitNotebookRow({ source }: { source: GitSource }) {
 
 function GitNotebookCard({
   source,
-  git,
+  manage,
   identity,
   headingId,
 }: {
   source: GitSource;
-  git: DesktopGit;
+  manage: HostGitManage | undefined;
   identity: { name: string; email: string } | null;
   headingId: string;
 }) {
@@ -454,15 +470,15 @@ function GitNotebookCard({
         {tab === 'overview' ? (
           <OverviewTab
             source={source}
-            git={git}
+            manage={manage}
             answer={answer}
             busy={busy}
             onMessage={setMessage}
           />
         ) : tab === 'sync' ? (
-          <SyncTab source={source} git={git} answer={answer} now={now} />
+          <SyncTab source={source} manage={manage} answer={answer} now={now} />
         ) : (
-          <GitTab source={source} git={git} identity={identity} answer={answer} busy={busy} />
+          <GitTab source={source} manage={manage} identity={identity} answer={answer} busy={busy} />
         )}
       </div>
     </article>

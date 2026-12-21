@@ -78,8 +78,6 @@ export interface DesktopGitHubBrowse {
     repo: string,
     account?: GitHubAccountChoice,
   ): Promise<GitHubPluginAnswer<FetchedPlugin> | null>;
-  /** Sign in with GitHub (T82, A1170). */
-  readonly signIn: DesktopGitHubSignIn;
 }
 
 /** What the page may know of a sign-in (A1170): never the device code or the token. */

@@ -125,7 +125,7 @@ function NotebookPlugins({
   /** Check for Updates' answer: each plugin from GitHub with a newer release, by id. */
   const [updates, setUpdates] = useState<ReadonlyMap<string, PluginOrigin> | null>(null);
   const [checking, setChecking] = useState(false);
-  const github = desktop()?.git?.github;
+  const github = desktop()?.github;
   const fromGitHub = registry.plugins.filter((plugin) => plugin.origin);
   const checkForUpdates = async () => {
     if (!github?.pluginLatest) return;

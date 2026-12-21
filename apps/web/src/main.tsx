@@ -136,6 +136,8 @@ const makeDirectory = (notes: Notes, workspace: Workspace, notebookId: string) =
 // window through the store, A822).
 const sources = new Sources({
   git: bridge?.git ?? null,
+  gitManage: bridge?.gitManage ?? null,
+  gitOwnerChecks: bridge?.gitOwnerChecks ?? null,
   gitDeps: {
     directory: makeDirectory,
     bareKeys: (notebookId) => featureOnIn('noteKeys', notebookId),
@@ -169,7 +171,7 @@ window.addEventListener('pagehide', () => windows.flush());
 // The Mac app closes a window only once its notes and folders are stored (T29), and each git
 // notebook has synced once if it can (A825). Main asks for `flush` before the capture window
 // reads the store or a title bar change: then nothing syncs (#174 review).
-bridge?.onBeforeClose(async (reason) => {
+bridge?.onBeforeClose?.(async (reason) => {
   // The tabs as they are, for the next launch (A228, A626). As the window closes, the last
   // time: a main window opened while this one still pushes keeps its own (A1577).
   if (reason === 'close') tabs?.closeWindow();

@@ -620,6 +620,9 @@ importers:
       '@penmoss/git-notebook':
         specifier: workspace:*
         version: link:../git-notebook
+      '@penmoss/host-api':
+        specifier: workspace:*
+        version: link:../host-api
       '@penmoss/plugin-pages':
         specifier: workspace:*
         version: link:../../plugins/pages

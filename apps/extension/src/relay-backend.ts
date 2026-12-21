@@ -8,6 +8,7 @@
  */
 import { analyticsOs, browserLabel, type BrowserAnalyticsOs } from '@penmoss/core/browser-label';
 import { placeKey } from '@penmoss/git-notebook';
+import type { GitAnswer, GitNotebookInfo, RelayNotebookInfo } from '@penmoss/host-api';
 
 const RELAY_AUTH_STORAGE_KEY = 'penmoss.relayAuth';
 const BROWSER_ID_STORAGE_KEY = 'penmoss.extensionBrowserId';
@@ -32,34 +33,6 @@ export interface ExtensionIdentityApi {
     readonly url: string;
     readonly interactive?: boolean;
   }): Promise<string | undefined>;
-}
-
-interface RelayBridgeNotebook {
-  readonly notebookId: string;
-  readonly name: string;
-  readonly remote: string;
-  readonly repository: string;
-  readonly branch: string;
-  readonly dir: string;
-  readonly hasToken: boolean;
-}
-
-export interface ExtensionGitNotebookInfo {
-  readonly localId: string;
-  readonly notebookId: string;
-  readonly name: string;
-  readonly create: boolean;
-  readonly remote: string;
-  readonly repository: string;
-  readonly host: string;
-  readonly branch: string;
-  readonly dir: string;
-  readonly pushDelayS: number;
-  readonly pullEveryMin: number;
-  readonly sign: boolean;
-  readonly author: null;
-  readonly hasToken: boolean;
-  readonly filterIgnored: boolean;
 }
 
 /** Normalises and validates a user-entered relay URL (https required except localhost/127.0.0.1). */
@@ -268,7 +241,7 @@ export async function listRelayNotebooks(
   auth: StoredRelayAuth,
   http: typeof fetch = fetch,
 ): Promise<{
-  readonly notebooks: readonly ExtensionGitNotebookInfo[];
+  readonly notebooks: readonly GitNotebookInfo[];
   readonly signedOut: boolean;
 }> {
   try {
@@ -280,11 +253,11 @@ export async function listRelayNotebooks(
     if (!response.ok) return { notebooks: [], signedOut: false };
     const body = (await response.json().catch(() => null)) as {
       readonly ok?: boolean;
-      readonly value?: readonly RelayBridgeNotebook[];
+      readonly value?: readonly RelayNotebookInfo[];
     } | null;
     if (!body?.ok || !Array.isArray(body.value)) return { notebooks: [], signedOut: false };
-    const list: readonly RelayBridgeNotebook[] = body.value;
-    const notebooks: ExtensionGitNotebookInfo[] = list.map((each) => {
+    const list: readonly RelayNotebookInfo[] = body.value;
+    const notebooks: GitNotebookInfo[] = list.map((each) => {
       const localId = placeKey({
         repository: each.repository.replace(/^github\.com\//, ''),
         branch: each.branch,
@@ -342,11 +315,7 @@ export async function relayWriterCall(
   localId: string,
   call: Record<string, unknown>,
   http: typeof fetch = fetch,
-): Promise<{
-  readonly ok: boolean;
-  readonly value?: unknown;
-  readonly error?: { readonly code: string; readonly message: string };
-}> {
+): Promise<GitAnswer<unknown>> {
   try {
     const response = await http(`${auth.relayUrl}/app/writer`, {
       method: 'POST',
@@ -356,11 +325,7 @@ export async function relayWriterCall(
       },
       body: JSON.stringify({ notebook: localId, browser: auth.browserId, call }),
     });
-    return (await response.json()) as {
-      ok: boolean;
-      value?: unknown;
-      error?: { code: string; message: string };
-    };
+    return (await response.json()) as GitAnswer<unknown>;
   } catch {
     return {
       ok: false,
