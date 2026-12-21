@@ -17,6 +17,7 @@ import {
   isFirefoxExtensionId,
   isFirefoxOrigin,
 } from '@penmoss/core/extension';
+import type { ExtensionTokenSummary } from '@penmoss/host-api';
 import { sameLogin, type RelayBasics } from './config';
 import { randomId } from './session';
 
@@ -45,14 +46,7 @@ interface ExtensionIndexEntry extends ExtensionTokenRecord {
   readonly tokenHash: string;
 }
 
-/** Public summary returned to Settings → This Browser (never exposes token or hash). */
-export interface ExtensionTokenSummary {
-  readonly id: string;
-  readonly extensionId: string;
-  readonly label: string;
-  readonly createdAt: number;
-  readonly lastUsedAt: number;
-}
+export type { ExtensionTokenSummary };
 
 export type ExtensionAuthResult =
   | { readonly kind: 'none' }

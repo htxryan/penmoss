@@ -254,11 +254,11 @@ describe('extension relay backend (PEN-255 T2)', () => {
     });
 
     const picRejected = vi.fn(() =>
-      Promise.resolve(Response.json({ reason: 'too-large', status: 413 }, { status: 413 })),
+      Promise.resolve(Response.json({ reason: 'size', status: 413 }, { status: 413 })),
     );
     expect(await relayClipPicture(auth, 'https://example.com/b.png', picRejected)).toEqual({
       ok: false,
-      reason: 'too-large',
+      reason: 'size',
       status: 413,
     });
 

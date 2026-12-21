@@ -5,58 +5,45 @@
  * with a pluggable `ExtensionBackend` (git ops, writers, clip, analytics) and coordinates changes
  * across extension pages (panel, popup, new tab, options, note) via a `BroadcastChannel`.
  */
+import { EXTENSION_HOST, type HostGit, type PenmossDesktop } from '@penmoss/host-api';
 import {
-  EXTENSION_HOST,
-  type DesktopAnalyticsStatus,
-  type HostGit,
-  type PenmossDesktop,
-} from '@penmoss/host-api';
+  createTabBroadcastHub,
+  EXTENSION_BROADCAST_CHANNEL,
+  type BroadcastChannelLike,
+} from '@penmoss/host-api/broadcast';
 import type { ExtensionBackend } from './backend';
-
-const CHANNEL_NAME = 'penmoss-extension';
+import { extensionBroadcastHub } from './hub';
 
 interface ExtensionDesktopOptions {
   readonly backend: ExtensionBackend;
-  readonly channel?: BroadcastChannel | null;
+  readonly channel?: BroadcastChannelLike | null;
 }
 
 /** Builds `window.penmossDesktop` (`host: EXTENSION_HOST`) over a pluggable backend. */
 export function extensionDesktop(options: ExtensionDesktopOptions): PenmossDesktop {
   const { backend } = options;
-  const tabs =
+  const hub =
     options.channel !== undefined
-      ? options.channel
-      : typeof BroadcastChannel === 'undefined'
-        ? null
-        : new BroadcastChannel(CHANNEL_NAME);
+      ? createTabBroadcastHub(EXTENSION_BROADCAST_CHANNEL, options.channel)
+      : extensionBroadcastHub();
 
   const changed = new Set<() => void>();
   const storeListeners = new Set<(ids?: readonly string[]) => void>();
-  const analyticsListeners = new Set<(status: DesktopAnalyticsStatus) => void>();
 
   const notifyListChanged = () => {
     for (const listener of [...changed]) listener();
   };
 
-  if (tabs) {
-    tabs.onmessage = (
-      event: MessageEvent<{ kind?: string; ids?: readonly string[] | null; status?: unknown }>,
-    ) => {
-      if (event.data?.kind === 'stored') {
-        for (const listener of [...storeListeners]) listener(event.data.ids ?? undefined);
-      } else if (event.data?.kind === 'list') {
-        notifyListChanged();
-      } else if (event.data?.kind === 'analytics' && event.data.status) {
-        for (const listener of [...analyticsListeners]) {
-          listener(event.data.status as DesktopAnalyticsStatus);
-        }
-      }
-    };
-  }
+  hub.subscribe('stored', (msg) => {
+    for (const listener of [...storeListeners]) listener(msg.ids ?? undefined);
+  });
+  hub.subscribe('list', () => {
+    notifyListChanged();
+  });
 
   const offBackend = backend.onChange?.(() => {
     notifyListChanged();
-    tabs?.postMessage({ kind: 'list' });
+    hub.post({ kind: 'list' });
   });
 
   const git: HostGit = {
@@ -128,7 +115,7 @@ export function extensionDesktop(options: ExtensionDesktopOptions): PenmossDeskt
       };
     },
     stored: (ids) => {
-      tabs?.postMessage({ kind: 'stored', ids });
+      hub.post({ kind: 'stored', ids });
     },
   };
 }

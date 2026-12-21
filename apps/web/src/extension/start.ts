@@ -16,6 +16,7 @@ import {
   type ExtensionStatusSnapshot,
 } from './backend';
 import { extensionDesktop } from './bridge';
+import { extensionBroadcastHub } from './hub';
 
 export type ExtensionPageKind = 'panel' | 'popup' | 'options' | 'newtab' | 'note';
 
@@ -81,22 +82,20 @@ async function runtimeBackend(runtime: ExtensionRuntime): Promise<ExtensionBacke
   let snapshot = await fetchStatus();
   const listeners = new Set<() => void>();
   const analyticsListeners = new Set<(status: DesktopAnalyticsStatus) => void>();
-  const tabs = new BroadcastChannel('penmoss-extension');
+  const tabs = extensionBroadcastHub();
 
   const notifyChanged = () => {
     for (const listener of [...listeners]) listener();
   };
 
-  tabs.addEventListener('message', (event: MessageEvent<unknown>) => {
-    const data = event.data as { kind?: unknown; status?: DesktopAnalyticsStatus } | null;
-    if (data?.kind === 'analytics' && data.status) {
-      for (const listener of [...analyticsListeners]) listener(data.status);
-    } else if (data?.kind === 'backend') {
-      void fetchStatus().then((next) => {
-        snapshot = next;
-        notifyChanged();
-      });
-    }
+  tabs.subscribe('analytics', (msg) => {
+    for (const listener of [...analyticsListeners]) listener(msg.status);
+  });
+  tabs.subscribe('backend', () => {
+    void fetchStatus().then((next) => {
+      snapshot = next;
+      notifyChanged();
+    });
   });
 
   const clip: ClipHost = {
@@ -177,8 +176,8 @@ async function runtimeBackend(runtime: ExtensionRuntime): Promise<ExtensionBacke
         | null;
       if (answer?.ok === true) {
         snapshot = normalizeStatus(answer.status, fallbackVersion);
-        tabs.postMessage({ kind: 'backend' });
-        tabs.postMessage({ kind: 'list' });
+        tabs.post({ kind: 'backend' });
+        tabs.post({ kind: 'list' });
         notifyChanged();
         return { ok: true, status: snapshot };
       }
@@ -187,8 +186,8 @@ async function runtimeBackend(runtime: ExtensionRuntime): Promise<ExtensionBacke
     signOutRelay: async () => {
       await runtime.sendMessage({ type: 'penmoss:relay:signOut' }).catch(() => null);
       snapshot = await fetchStatus();
-      tabs.postMessage({ kind: 'backend' });
-      tabs.postMessage({ kind: 'list' });
+      tabs.post({ kind: 'backend' });
+      tabs.post({ kind: 'list' });
       notifyChanged();
     },
     openInMac: async (target) => {

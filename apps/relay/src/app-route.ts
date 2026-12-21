@@ -12,6 +12,7 @@
  */
 import { appJson, appRefusal, refusal } from './answers';
 import { encodeWire } from '@penmoss/git-notebook';
+import type { AppSession, ExtensionAppSession } from '@penmoss/host-api';
 import { contentSecurityPolicy } from '@penmoss/host-api/csp';
 import { FRAME_PATH, frameGrant, frameRoute, GRANT_PATH } from './frames';
 import { analyticsCall, osNamed } from './browser-analytics';
@@ -116,6 +117,37 @@ export async function appFiles(
   });
 }
 
+/** Builds the shared `/app/session` response body for browser cookie or extension bearer sessions. */
+function buildSessionBody(
+  origin: string,
+  screenshots: boolean,
+  caller:
+    | { readonly kind: 'cookie'; readonly session: Session }
+    | { readonly kind: 'extension'; readonly record: ExtensionTokenRecord },
+): AppSession | ExtensionAppSession {
+  const base = {
+    relay: origin,
+    version: relayVersion,
+    app: appBuild,
+    // Whether the relay can draw a clip's page (Browser Rendering, PEN-213): Save Screenshot.
+    screenshots,
+  };
+  if (caller.kind === 'extension') {
+    return {
+      ...base,
+      login: caller.record.login,
+      mode: 'kept',
+      extensionId: caller.record.extensionId,
+    };
+  }
+  return {
+    ...base,
+    login: caller.session.login,
+    csrf: caller.session.csrf,
+    mode: caller.session.mode ?? null,
+  };
+}
+
 /** `/app/session`: who is signed in, and the session's call token, for the page's calls. */
 function sessionAnswer(
   session: Session,
@@ -123,25 +155,13 @@ function sessionAnswer(
   screenshots: boolean,
   cookie: string | null = null,
 ): Response {
-  return Response.json(
-    {
-      login: session.login,
-      csrf: session.csrf,
-      mode: session.mode ?? null,
-      relay: origin,
-      version: relayVersion,
-      app: appBuild,
-      // Whether the relay can draw a clip's page (Browser Rendering, PEN-213): Save Screenshot.
-      screenshots,
+  return Response.json(buildSessionBody(origin, screenshots, { kind: 'cookie', session }), {
+    headers: {
+      'cache-control': 'no-store',
+      ...HEADERS,
+      ...(cookie ? { 'set-cookie': cookie } : {}),
     },
-    {
-      headers: {
-        'cache-control': 'no-store',
-        ...HEADERS,
-        ...(cookie ? { 'set-cookie': cookie } : {}),
-      },
-    },
-  );
+  });
 }
 
 /** A body for the app's git calls: the refusal in the wire's shape, so the page reads it alike. */
@@ -571,15 +591,10 @@ export async function appRoute(
     if (!auth.ok) return appRefusal(auth.status, auth.code, auth.message, auth.headers);
     if (auth.caller.kind === 'extension') {
       return Response.json(
-        {
-          login: auth.caller.record.login,
-          mode: 'kept',
-          relay: url.origin,
-          version: relayVersion,
-          app: appBuild,
-          screenshots: Boolean(env.BROWSER),
-          extensionId: auth.caller.record.extensionId,
-        },
+        buildSessionBody(url.origin, Boolean(env.BROWSER), {
+          kind: 'extension',
+          record: auth.caller.record,
+        }),
         {
           headers: {
             'cache-control': 'no-store',

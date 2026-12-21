@@ -131,31 +131,21 @@ export interface DesktopGitHubTokenStatus {
   readonly signedIn: boolean;
 }
 
+export type DesktopGitHubTokenSaveResult =
+  | { readonly ok: true; readonly status: DesktopGitHubTokenStatus; readonly note: string | null }
+  | { readonly ok: false; readonly message: string };
+
+export type DesktopGitHubTokenRemoveResult =
+  | { readonly ok: true; readonly status: DesktopGitHubTokenStatus }
+  | { readonly ok: false; readonly message: string };
+
 export interface DesktopGitHubToken {
   status(): Promise<DesktopGitHubTokenStatus | null>;
   /** After a key press or click only. */
-  save(
-    token: string,
-  ): Promise<
-    | { readonly ok: true; readonly status: DesktopGitHubTokenStatus; readonly note: string | null }
-    | { readonly ok: false; readonly message: string }
-    | null
-  >;
+  save(token: string): Promise<DesktopGitHubTokenSaveResult | null>;
   /** Forgets one account (A1617); the first with no `login`. */
-  remove(
-    login?: string | null,
-  ): Promise<
-    | { readonly ok: true; readonly status: DesktopGitHubTokenStatus }
-    | { readonly ok: false; readonly message: string }
-    | null
-  >;
+  remove(login?: string | null): Promise<DesktopGitHubTokenRemoveResult | null>;
   /** Makes an account the first, Send Feedback's (A1617). */
-  makePrimary?(
-    login: string,
-  ): Promise<
-    | { readonly ok: true; readonly status: DesktopGitHubTokenStatus }
-    | { readonly ok: false; readonly message: string }
-    | null
-  >;
+  makePrimary?(login: string): Promise<DesktopGitHubTokenRemoveResult | null>;
   onChange(listener: () => void): () => void;
 }

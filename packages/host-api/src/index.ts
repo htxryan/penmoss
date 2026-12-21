@@ -38,6 +38,7 @@ import {
   type CliInfo,
   type DesktopAgents,
   type DesktopCli,
+  type GitAddInput,
   type GitAddResult,
   type GitAnswer,
   type GitNotebookInfo,
@@ -56,6 +57,8 @@ import type {
   DesktopGitHubBrowse,
   DesktopGitHubSignIn,
   DesktopGitHubToken,
+  DesktopGitHubTokenRemoveResult,
+  DesktopGitHubTokenSaveResult,
   DesktopGitHubTokenStatus,
   FetchedPlugin,
   GitHubAccountChoice,
@@ -70,6 +73,12 @@ import type {
   RepoFolders,
   RepoList,
 } from './github';
+import type {
+  AppSession,
+  ExtensionAppSession,
+  ExtensionTokenSummary,
+  RelayAddBridge,
+} from './relay-bridge';
 import type {
   DesktopMeaning,
   DesktopMeaningHit,
@@ -101,6 +110,7 @@ import type {
 export { EXTENSION_HOST, isHostGit, MAC_HOST, RELAY_HOST, WEB_HOST };
 export type {
   AgentServerInfo,
+  AppSession,
   BrowseError,
   CaptureHotkey,
   CliInfo,
@@ -118,6 +128,8 @@ export type {
   DesktopGitHubBrowse,
   DesktopGitHubSignIn,
   DesktopGitHubToken,
+  DesktopGitHubTokenRemoveResult,
+  DesktopGitHubTokenSaveResult,
   DesktopGitHubTokenStatus,
   DesktopMeaning,
   DesktopMeaningHit,
@@ -133,8 +145,11 @@ export type {
   DesktopUpdatePhase,
   DesktopUpdates,
   DesktopUpdateState,
+  ExtensionAppSession,
   ExtensionHostStatus,
+  ExtensionTokenSummary,
   FetchedPlugin,
+  GitAddInput,
   GitAddResult,
   GitAnswer,
   GitHubAccountChoice,
@@ -167,6 +182,7 @@ export type {
   PageFolderChange,
   PageFolderOpened,
   PluginOrigin,
+  RelayAddBridge,
   RelayNotebookInfo,
   RepoFolder,
   RepoFolders,

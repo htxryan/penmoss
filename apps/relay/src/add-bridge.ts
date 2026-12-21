@@ -28,9 +28,14 @@ import {
   type RepoList,
 } from '@penmoss/git-notebook/github-browse';
 import type {
+  DesktopGitHubTokenRemoveResult,
+  DesktopGitHubTokenSaveResult,
   DesktopGitHubTokenStatus,
+  GitAddInput,
+  GitAddResult,
   GitAnswer,
   GitHubAnswer,
+  RelayAddBridge,
   RelayNotebookInfo,
 } from '@penmoss/host-api';
 import { remoteParts } from '@penmoss/git-notebook/remote';
@@ -44,19 +49,8 @@ import type { Blobs } from './storage';
 export type { GitAnswer, GitHubAnswer };
 export type BridgeNotebook = RelayNotebookInfo;
 export type AccountsStatus = DesktopGitHubTokenStatus;
-
-export type AddResult =
-  | { readonly kind: 'added'; readonly notebook: BridgeNotebook; readonly created: boolean }
-  | { readonly kind: 'needs-name' };
-
-export interface AddInput {
-  readonly remote: string;
-  readonly branch: string;
-  readonly dir: string;
-  readonly name?: string;
-  readonly githubSignIn?: boolean;
-  readonly githubAccount?: string | null;
-}
+export type AddResult = GitAddResult<RelayNotebookInfo>;
+export type AddInput = GitAddInput;
 
 /** A pasted token, kept as an account. */
 interface Account {
@@ -116,7 +110,7 @@ export interface AddBridgeOptions {
   readonly clock?: () => number;
 }
 
-export class AddBridge {
+export class AddBridge implements RelayAddBridge {
   private readonly clock: () => number;
 
   constructor(private readonly options: AddBridgeOptions) {
@@ -151,12 +145,7 @@ export class AddBridge {
     };
   }
 
-  async save(
-    token: string,
-  ): Promise<
-    | { readonly ok: true; readonly status: AccountsStatus; readonly note: string | null }
-    | { readonly ok: false; readonly message: string }
-  > {
+  async save(token: string): Promise<DesktopGitHubTokenSaveResult> {
     const pasted = token.trim();
     if (!tokenIsWhole(pasted)) return { ok: false, message: TOKEN_MESSAGES.shape };
     const owners = await this.options.browse.owners(pasted);
@@ -178,7 +167,7 @@ export class AddBridge {
     return { ok: true, status: this.status(), note: null };
   }
 
-  remove(login?: string | null): { readonly ok: true; readonly status: AccountsStatus } {
+  remove(login?: string | null): DesktopGitHubTokenRemoveResult {
     const kept = this.accounts();
     const gone = login ? kept.filter((each) => each.login !== login) : kept.slice(1);
     this.keepAccounts(gone);
