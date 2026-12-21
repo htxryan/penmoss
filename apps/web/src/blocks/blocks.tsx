@@ -10,7 +10,7 @@ import { blockTypes } from '@penmoss/plugins';
 import { createRoot } from 'react-dom/client';
 import { drawingMissing, DRAWING_EDITOR_UNLOADED } from '@penmoss/core/drawing';
 import type { GitSource } from '../sources';
-import { frameHost, frameTheme, pluginFiles, plugins, signFrame } from '../plugins';
+import { pluginFiles, plugins, webFramePlatform } from '../plugins';
 import { renderBlockInPage } from '@penmoss/plugins/frame';
 import { trackBlockSave } from './saves';
 import { BlockEditor, type BlockStep } from './BlockEditor';
@@ -54,12 +54,7 @@ export function blockServices(
         const bytes = await store.bytes(sourcePath);
         if (!bytes) return null;
         const picture = await renderBlockInPage(document, {
-          platform: {
-            host: frameHost,
-            sign: signFrame,
-            theme: frameTheme,
-            attachment: () => Promise.resolve(null),
-          },
+          platform: webFramePlatform(),
           plugin: { id: type.plugin.id, name: type.plugin.manifest.name },
           grant,
           entry: type.block.editor,
