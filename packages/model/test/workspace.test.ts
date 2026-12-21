@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createFolder,
   deleteFolder,
+  mergeFolder,
   moveFolder,
   moveNote,
   readSettings,
@@ -355,5 +356,80 @@ describe('workspace document', () => {
     expect(readSettings(a, 'u1')).toEqual(expected);
     expect(readSettings(b, 'u1')).toEqual(expected);
     expect(readSettings(a, 'u')).toEqual({});
+  });
+
+  describe('mergeFolder', () => {
+    it('moves notes and subfolders in manual order, merges twin subfolders, and removes source atomically', () => {
+      const doc = new Y.Doc();
+      createFolder(doc, { id: 'src', name: 'Source', parentId: null, position: 'a0' });
+      createFolder(doc, { id: 'dst', name: 'Target', parentId: null, position: 'a1' });
+      createFolder(doc, { id: 'src-twin', name: ' Notes ', parentId: 'src', position: 'a0' });
+      createFolder(doc, { id: 'src-unique', name: 'Archive', parentId: 'src', position: 'a1' });
+      createFolder(doc, { id: 'dst-twin', name: 'notes', parentId: 'dst', position: 'a0' });
+      registerNote(doc, { id: 'd1', folderId: 'dst', position: 'a0' });
+      registerNote(doc, { id: 's2', folderId: 'src', position: 'a2' });
+      registerNote(doc, { id: 's1', folderId: 'src', position: 'a1' });
+      registerNote(doc, { id: 'st1', folderId: 'src-twin', position: 'a0' });
+      registerNote(doc, { id: 'dt1', folderId: 'dst-twin', position: 'a0' });
+
+      let updates = 0;
+      doc.on('update', () => {
+        updates += 1;
+      });
+
+      expect(mergeFolder(doc, 'src', 'dst')).toBe(true);
+      expect(updates).toBe(1);
+
+      const snap = readWorkspace(doc);
+      expect(snap.folders.map((f) => f.id).sort()).toEqual(['dst', 'dst-twin', 'src-unique']);
+      expect(snap.folders.find((f) => f.id === 'src-unique')?.parentId).toBe('dst');
+
+      const dstNotes = snap.notes
+        .filter((n) => n.folderId === 'dst')
+        .sort((a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : 0))
+        .map((n) => n.id);
+      expect(dstNotes).toEqual(['d1', 's1', 's2']);
+
+      const twinNotes = snap.notes
+        .filter((n) => n.folderId === 'dst-twin')
+        .sort((a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : 0))
+        .map((n) => n.id);
+      expect(twinNotes).toEqual(['dt1', 'st1']);
+    });
+
+    it('appends notes and subfolders after all children when target has together=true', () => {
+      const doc = new Y.Doc();
+      createFolder(doc, { id: 'src', name: 'Source', parentId: null, position: 'a0' });
+      createFolder(doc, { id: 'dst', name: 'Target', parentId: null, position: 'a1' });
+      setTogether(doc, 'dst', true);
+      createFolder(doc, { id: 'dst-sub', name: 'Alpha', parentId: 'dst', position: 'a0' });
+      registerNote(doc, { id: 'd1', folderId: 'dst', position: 'a5' });
+      registerNote(doc, { id: 's1', folderId: 'src', position: 'a0' });
+      createFolder(doc, { id: 'src-sub', name: 'Beta', parentId: 'src', position: 'a0' });
+
+      expect(mergeFolder(doc, 'src', 'dst')).toBe(true);
+      const snap = readWorkspace(doc);
+      const d1Pos = snap.notes.find((n) => n.id === 'd1')!.position;
+      const s1Pos = snap.notes.find((n) => n.id === 's1')!.position;
+      const subPos = snap.folders.find((f) => f.id === 'src-sub')!.position;
+      expect(s1Pos > d1Pos).toBe(true);
+      expect(subPos > s1Pos).toBe(true);
+    });
+
+    it('refuses self-merge, missing folders, and merging into a descendant without mutating', () => {
+      const doc = new Y.Doc();
+      createFolder(doc, { id: 'parent', name: 'Parent', parentId: null, position: 'a0' });
+      createFolder(doc, { id: 'child', name: 'Child', parentId: 'parent', position: 'a0' });
+      registerNote(doc, { id: 'n1', folderId: 'parent', position: 'a0' });
+
+      expect(mergeFolder(doc, 'parent', 'parent')).toBe(false);
+      expect(mergeFolder(doc, 'missing', 'parent')).toBe(false);
+      expect(mergeFolder(doc, 'parent', 'missing')).toBe(false);
+      expect(mergeFolder(doc, 'parent', 'child')).toBe(false);
+
+      const snap = readWorkspace(doc);
+      expect(snap.folders.map((f) => f.id).sort()).toEqual(['child', 'parent']);
+      expect(snap.notes.find((n) => n.id === 'n1')?.folderId).toBe('parent');
+    });
   });
 });

@@ -21,13 +21,13 @@ import {
   addPropertyOptions,
   fileJournalNote,
   inboxFolder,
+  mergeFolder,
   moveFolder,
   moveNote,
   readFolderTrash,
   mergedSettings,
   readWorkspace,
   registerNote,
-  removeEmptyFolder,
   renameFolder,
   raiseFolderKeyFloor,
   restoreFolder,
@@ -244,9 +244,9 @@ export class Workspace {
     renameFolder(this.doc, id, name);
   }
 
-  /** Removes an emptied folder, as a merge leaves it (PEN-311 item 10); not to Trash. */
-  removeEmptyFolder(id: string): void {
-    removeEmptyFolder(this.doc, id);
+  /** Merges `sourceId` into `targetId` in one atomic transaction (PEN-311 item 10, PEN-409). */
+  mergeFolder(sourceId: string, targetId: string): boolean {
+    return mergeFolder(this.doc, sourceId, targetId);
   }
 
   /**
