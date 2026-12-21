@@ -20,6 +20,7 @@ import {
 } from '@penmoss/core/properties';
 import { counted } from '@penmoss/core/words';
 import { isNoteKind } from '@penmoss/model/note';
+import { Select } from '@penmoss/ui/controls/Select';
 import { Icon } from '@penmoss/ui/icons';
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { EditOptionsDialog } from './EditOptions';
@@ -270,8 +271,9 @@ function NotebookProperties({ name, query }: { readonly name: string; readonly q
                 )}
               </span>
               <span role="cell">
-                <select
-                  className="pm-select pm-select-sm pm-select-quiet"
+                <Select
+                  size="small"
+                  variant="quiet"
                   aria-label={`${row.name}: Type`}
                   data-event="properties.type"
                   data-testid="property-type"
@@ -284,7 +286,7 @@ function NotebookProperties({ name, query }: { readonly name: string; readonly q
                       {PROPERTY_TYPE_NAMES[type]}
                     </option>
                   ))}
-                </select>
+                </Select>
               </span>
               <span role="cell" className="tags-count-cell">
                 <button
