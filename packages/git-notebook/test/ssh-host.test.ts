@@ -1,10 +1,10 @@
 /**
- * An SSH remote's host as SSH resolves it (A1565): `ssh -G <host>` prints the configuration it
- * would use, `hostname` among it. A fake `ssh -G` here: no ssh runs, and no config is read.
+ * An SSH remote's host as SSH resolves it (A1565, PEN-415): `ssh -G <host>` prints the
+ * configuration it would use, `hostname` among it. A fake `ssh -G` here: no ssh runs, and no
+ * config is read.
  */
 import { describe, expect, it } from 'vitest';
-import type { BoundedResult } from '../../src/bounded-exec';
-import { sshHostName, sshHostResolver, type RunSsh } from '../../src/ssh-host';
+import { sshHostName, sshHostResolver, type RunSsh, type SshResult } from '../src/node/ssh-host';
 
 /** What `ssh -G github-quanta` prints with `Host github-quanta` / `HostName github.com`. */
 const QUANTA = [
@@ -17,14 +17,13 @@ const QUANTA = [
   '',
 ].join('\n');
 
-const exit = (stdout: string, code = 0): BoundedResult => ({
+const exit = (stdout: string, code = 0): SshResult => ({
   kind: 'exit',
   code,
   stdout,
-  stderr: '',
 });
 
-function fakeSsh(answers: Record<string, BoundedResult>) {
+function fakeSsh(answers: Record<string, SshResult>) {
   const calls: (readonly string[])[] = [];
   const run: RunSsh = (args) => {
     calls.push(args);
@@ -67,13 +66,12 @@ describe('sshHostResolver', () => {
     const ssh = fakeSsh({
       failed: exit('', 255),
       quiet: exit('user git\n'),
-      slow: { kind: 'timeout', stdout: '', stderr: '' },
+      slow: { kind: 'timeout', stdout: '' },
     });
     const resolve = sshHostResolver(ssh.run);
     expect(await resolve('failed')).toBe('failed');
     expect(await resolve('quiet')).toBe('quiet');
     expect(await resolve('slow')).toBe('slow');
-    // No ssh at all.
     expect(await resolve('missing')).toBe('missing');
   });
 

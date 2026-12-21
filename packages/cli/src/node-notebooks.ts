@@ -88,6 +88,8 @@ export interface NodeNotebooksOptions {
   readonly previewPage?: ItemPreviewer;
   /** The GitHub account a token belongs to (PEN-399); default `GET /user` on GitHub's API. */
   readonly githubAccount?: ClonesOptions['githubAccount'];
+  /** Resolves an SSH host alias (`ssh -G`, A1565); default `sshHostResolver()`. */
+  readonly resolveSshHost?: ClonesOptions['resolveSshHost'];
 }
 
 /** How long a command waits for its stopped sync to end once its time is up (A852). */
@@ -440,11 +442,8 @@ export function nodeNotebooks(options: NodeNotebooksOptions): NotebookIo {
           engine.engine,
           new PluginStatesFile(home),
           entry.notebookId ?? entry.localId,
-          // Only a github.com notebook's token goes to GitHub's API: another host's never does.
-          async () =>
-            remoteParts(entry.remote)?.host.toLowerCase() === 'github.com'
-              ? clones.tokenOf(entry)
-              : null,
+          // Only a github.com notebook's token goes to GitHub's API (SSH aliases resolved, A1565).
+          async () => ((await clones.isGitHub(entry)) ? clones.tokenOf(entry) : null),
         ),
         // Every change is on disk before the command goes on (B1 of #165): a command killed
         // during the sync that follows loses nothing; the next sync sends it.

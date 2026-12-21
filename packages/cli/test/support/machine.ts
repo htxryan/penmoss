@@ -103,6 +103,8 @@ export interface MachineOptions {
   readonly hosts?: MemoryHosts;
   /** The GitHub account a token belongs to (PEN-399); default none, so no test asks GitHub. */
   readonly githubAccount?: (token: string) => Promise<GitHubAccount | null>;
+  /** SSH alias resolver; default passthrough so tests never spawn real `ssh -G`. */
+  readonly resolveSshHost?: (host: string) => Promise<string>;
 }
 
 /** `penmoss mcp`'s own push delay (node-notebooks.ts): longer than any test runs. */
@@ -151,6 +153,7 @@ export function machine(
     ...(extra.channelCheckMs !== undefined ? { channelCheckMs: extra.channelCheckMs } : {}),
     ...(extra.hosts ? { transport: extra.hosts.transport } : {}),
     githubAccount: extra.githubAccount ?? (() => Promise.resolve(null)),
+    resolveSshHost: extra.resolveSshHost ?? ((host) => Promise.resolve(host)),
   });
   return async (argv, input = {}) => {
     let stop: (signal: string) => void = () => undefined;
