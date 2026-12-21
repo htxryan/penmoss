@@ -163,12 +163,16 @@ test('![[Books.base]] shows the base in a note: tabs switch views, rows and the 
   expect(errors).toEqual([]);
 });
 
-test('typing ![[ offers bases as well as notes', async ({ page, notebook }) => {
+test('typing ![[ offers bases and /Base inserts an embedded base block', async ({
+  page,
+  notebook,
+}) => {
   test.setTimeout(120_000);
   const errors = collectErrors(page);
   const { noteIds } = seeded(notebook);
   await open(page, noteIds[3]!);
-  const books = body(page).getByTestId('base-embed').first();
+  const embeds = body(page).getByTestId('base-embed');
+  const books = embeds.first();
   await expect(books.getByTestId('base-embed-row')).toHaveCount(2, { timeout: 30_000 });
   await body(page).locator('p').first().click();
   await page.keyboard.press('End');
@@ -176,5 +180,10 @@ test('typing ![[ offers bases as well as notes', async ({ page, notebook }) => {
   await page.keyboard.type('![[Boo');
   await expect(page.getByRole('option', { name: /Books/ })).toBeVisible();
   await page.keyboard.press('Escape');
+  await page.keyboard.press('ControlOrMeta+ArrowDown');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('/Base');
+  await page.keyboard.press('Enter');
+  await expect(embeds).toHaveCount(3, { timeout: 30_000 });
   expect(errors).toEqual([]);
 });

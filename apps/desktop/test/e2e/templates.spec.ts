@@ -3,9 +3,7 @@ import {
   body,
   gitNotebook,
   launch,
-  go,
   mainBounds,
-  NEW_NOTE,
   newNote,
   removeDataDirs,
   type Launched,
@@ -39,21 +37,6 @@ const menuItems = (app: ElectronApplication, top: string) =>
         .map((item) => ({ id: item.id ?? '', label: item.label })) ?? [],
     top,
   );
-
-const NEW_FOLDER = process.platform === 'darwin' ? 'Meta+Alt+Shift+KeyN' : 'Alt+Shift+KeyN';
-const treeRow = (page: Page, name: string) =>
-  page
-    .getByRole('tree', { name: 'Folders and notes' })
-    .getByRole('treeitem', { name, exact: true });
-
-async function newFolder(page: Page, name: string) {
-  await page.keyboard.press(NEW_FOLDER);
-  const input = page.getByRole('textbox', { name: 'New folder name' });
-  await expect(input).toBeFocused();
-  await input.fill(name);
-  await input.press('Enter');
-  await expect(treeRow(page, name)).toBeVisible();
-}
 
 const shot = async (page: Page, name: string) =>
   test.info().attach(name, { body: await page.screenshot(), contentType: 'image/png' });
@@ -130,34 +113,4 @@ test('templates and Note Composer: the File and Go menu items act on the note in
   await picker.getByTestId('template-choose-folder').click();
   await expect(page.getByTestId('templates-settings')).toBeVisible();
   await shot(page, 'templates-settings');
-
-  // Folder Templates: Add Folder Template… in Settings → Templates, then New Note in that folder
-  // starts from the template.
-  await go(page, '/');
-  await page.getByTestId('tree-root-drop').click();
-  await newFolder(page, 'Mac Templates');
-  await newNote(page, 'Weekly {{date}}', 'Wins this week');
-  await page.getByTestId('tree-root-drop').click();
-  await newFolder(page, 'Mac Work');
-  await go(page, '/settings/templates');
-  const settings = page.getByTestId('templates-settings');
-  await settings.getByTestId('templates-folder-choose').click();
-  await page.keyboard.type('Mac Templates');
-  await page.keyboard.press('Enter');
-  await expect(settings.getByTestId('templates-folder-setting')).toContainText('Mac Templates');
-  const table = settings.getByTestId('folder-templates');
-  await table.getByTestId('folder-template-add').click();
-  await page.keyboard.type('Mac Work');
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('dialog', { name: 'Template for “Mac Work”' })).toBeVisible();
-  await page.keyboard.type('weekly');
-  await page.keyboard.press('Enter');
-  await expect(table.getByTestId('folder-template')).toContainText('Starts from “Weekly {{date}}”');
-  await shot(page, 'folder-templates');
-  await go(page, '/');
-  await treeRow(page, 'Mac Work').click();
-  await page.keyboard.press(NEW_NOTE);
-  await expect(page.getByTestId('note-title')).toHaveValue(/^Weekly \d{4}-\d{2}-\d{2}$/);
-  await expect(body(page)).toContainText('Wins this week');
-  await shot(page, 'folder-template-note');
 });

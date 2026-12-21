@@ -56,7 +56,7 @@ describe('what ships', () => {
   it("a merge of tests alone tests the apps, and ships nothing (build-1278's #159)", () => {
     const tests = [
       'apps/web/test/unit/engine-host.test.ts',
-      'apps/desktop/test/e2e/mac-window.spec.ts',
+      'apps/desktop/test/e2e/mac-keep-on-top.spec.ts',
       'apps/android/editor/test/git-page.test.ts',
       'packages/cli/test/notebook.test.ts',
       'packages/editor/src/lists.test.ts',
