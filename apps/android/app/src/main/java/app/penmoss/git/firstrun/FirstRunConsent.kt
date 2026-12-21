@@ -30,6 +30,7 @@ import app.penmoss.analytics.AnalyticsService
 import app.penmoss.analytics.ConsentAnswer
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.trackedId
+import app.penmoss.engine.attempt
 import app.penmoss.ui.common.OutlinedButton
 import app.penmoss.ui.common.roles
 import kotlinx.coroutines.launch
@@ -116,7 +117,7 @@ fun ConsentGate(analytics: AnalyticsService?, openUrl: (String) -> Unit, content
             onAnswer = { answer ->
                 answering = true
                 scope.launch {
-                    runCatching { analytics.answer(answer, app.penmoss.BuildConfig.VERSION_NAME) }
+                    attempt { analytics.answer(answer, app.penmoss.BuildConfig.VERSION_NAME) }
                     answering = false
                 }
             },

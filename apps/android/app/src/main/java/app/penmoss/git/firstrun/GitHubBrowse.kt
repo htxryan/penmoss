@@ -1,6 +1,7 @@
 package app.penmoss.git.firstrun
 
 import app.penmoss.engine.api.string
+import app.penmoss.engine.attempt
 import app.penmoss.engine.git.GitHubAccount
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -147,7 +148,7 @@ class GitHubBrowse(private val http: BrowseHttp, api: String = GITHUB_API) {
         val notebooks = linkedMapOf<String, FolderNotebook>()
         for ((folder, sha) in notebookBlobs.entries.take(MAX_NOTEBOOKS)) {
             val blob = call("$base/git/blobs/$sha", token) as? Call.Ok ?: continue
-            runCatching {
+            attempt {
                 val content = (parse(blob.response.body) as JsonObject).string("content").orEmpty()
                 val decoded = String(java.util.Base64.getMimeDecoder().decode(content), Charsets.UTF_8)
                 val parsed = parse(decoded) as JsonObject

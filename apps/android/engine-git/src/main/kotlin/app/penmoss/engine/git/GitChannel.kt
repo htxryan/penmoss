@@ -1,5 +1,6 @@
 package app.penmoss.engine.git
 
+import app.penmoss.engine.attempt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -125,7 +126,7 @@ class GitChannel(
             }
             "ev" -> {
                 val name = header["n"].text() ?: return
-                for (listener in listeners) runCatching { listener(name, header["v"] ?: JsonNull) }
+                for (listener in listeners) attempt { listener(name, header["v"] ?: JsonNull) }
             }
         }
     }

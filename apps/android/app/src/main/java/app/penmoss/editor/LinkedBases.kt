@@ -2,6 +2,7 @@ package app.penmoss.editor
 
 import app.penmoss.data.NoteStore
 import app.penmoss.engine.api.PenmossApi
+import app.penmoss.engine.attempt
 import app.penmoss.engine.bridge.BridgeProtocol
 import app.penmoss.engine.bridge.FromEditor
 import app.penmoss.engine.bridge.ToEditor
@@ -46,7 +47,7 @@ class LinkedBases(
             watchNotes()
         }
         scope.launch {
-            val embed = runCatching {
+            val embed = attempt {
                 api().baseEmbed(message.target, message.yaml, message.view, message.noteId.ifEmpty { noteId }, layouts())
             }.getOrElse { problem ->
                 JsonObject(

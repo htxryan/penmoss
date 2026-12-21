@@ -419,7 +419,7 @@ class DeviceGraph(
             hub.list.collect { views ->
                 PenmossLog.known(
                     ErrorScrub.Known(
-                        login = runCatching { githubToken.login() }.getOrNull(),
+                        login = attempt { githubToken.login() }.getOrNull(),
                         notebooks = views.map { it.name },
                         repositories = views.flatMap { listOf(it.remote, it.repository) },
                         branches = views.map { it.branch },

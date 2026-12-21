@@ -2,6 +2,7 @@ package app.penmoss.ui.plugins
 
 import app.penmoss.engine.api.PenmossJson
 import app.penmoss.engine.api.PluginOriginSummary
+import app.penmoss.engine.attempt
 import app.penmoss.git.firstrun.GitHubBrowse
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.CancellationException
@@ -93,7 +94,7 @@ class GitHubPlugins(http: OkHttpClient, api: String = GitHubBrowse.GITHUB_API) {
         val got = get(request(url, token))
         if (got.status !in ok) throw Refused(got.status, refusal(got))
         val text = got.body.decodeToString()
-        return got.status to runCatching { PenmossJson.parseToJsonElement(text).jsonObject }.getOrNull()
+        return got.status to attempt { PenmossJson.parseToJsonElement(text).jsonObject }.getOrNull()
     }
 
     private class Refused(val status: Int, override val message: String) : Exception(message)
@@ -172,7 +173,7 @@ class GitHubPlugins(http: OkHttpClient, api: String = GitHubBrowse.GITHUB_API) {
         val accept = if (offer.kind == "zip") "application/octet-stream" else "application/vnd.github+json"
         var got = get(request(offer.url, if (offer.anonymous) null else token, accept), MAX_BYTES)
         if (got.status in 301..308) {
-            val to = got.location?.let { runCatching { java.net.URI(offer.url).resolve(it) }.getOrNull() }
+            val to = got.location?.let { attempt { java.net.URI(offer.url).resolve(it) }.getOrNull() }
             val scheme = java.net.URI(api).scheme
             if (to == null || (to.scheme != "https" && to.scheme != scheme)) return@answer Answer.Failed("GitHub gave no download.")
             got = get(Request.Builder().url(to.toString()).header("User-Agent", "Penmoss").build(), MAX_BYTES)

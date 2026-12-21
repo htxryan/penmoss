@@ -30,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.DeviceGraph
 import app.penmoss.analytics.TrackScroll
 import app.penmoss.analytics.trackedClick
+import app.penmoss.engine.attempt
 import app.penmoss.engine.settings.LocalSettings
 import app.penmoss.engine.settings.PluginFeatures
 import app.penmoss.engine.settings.SettingKeys
@@ -97,7 +98,7 @@ internal fun NoteSettingsRoute(graph: DeviceGraph, onBack: () -> Unit) {
             value = HomepageTitle("", false)
             return@produceState
         }
-        val notes = withContext(Dispatchers.IO) { runCatching { graph.git.source(home.localId).graph.database.notes() }.getOrNull() }
+        val notes = withContext(Dispatchers.IO) { attempt { graph.git.source(home.localId).graph.database.notes() }.getOrNull() }
             ?: return@produceState
         notes.observe(home.noteId).collect { note -> value = HomepageTitle(note?.title.orEmpty(), listedNote(note)) }
     }

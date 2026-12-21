@@ -7,6 +7,7 @@ import app.penmoss.engine.api.PenmossJson
 import app.penmoss.engine.api.PropertySchemaEntry
 import app.penmoss.engine.api.SyncTree
 import app.penmoss.engine.api.stringOrNull
+import app.penmoss.engine.attempt
 import app.penmoss.engine.bridge.PropertiesCore
 import app.penmoss.engine.settings.SettingDefaults
 import app.penmoss.engine.settings.SettingKeys
@@ -183,7 +184,7 @@ class SettingsStore(private val db: PenmossDatabase) {
     suspend fun pageGrant(pageId: String): String? = objectOf(settings.get(PAGE_GRANTS))[pageId]?.toString()
 
     suspend fun keepPageGrant(pageId: String, grant: String) = db.withTransaction {
-        val parsed = runCatching { PenmossJson.parseToJsonElement(grant) }.getOrNull() as? JsonObject ?: return@withTransaction
+        val parsed = attempt { PenmossJson.parseToJsonElement(grant) }.getOrNull() as? JsonObject ?: return@withTransaction
         val now = objectOf(settings.get(PAGE_GRANTS)).toMutableMap()
         now[pageId] = parsed
         settings.put(SettingEntity(PAGE_GRANTS, JsonObject(now).toString()))

@@ -1,5 +1,6 @@
 package app.penmoss.analytics
 
+import app.penmoss.engine.attempt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -67,7 +68,7 @@ class AnalyticsSender(
                     val status = response.code
                     when {
                         status == 200 || status == 202 -> {
-                            val refusedIndexes = runCatching {
+                            val refusedIndexes = attempt {
                                 ((Json.parseToJsonElement(response.body.string()) as JsonObject)["refused"] as? JsonArray)
                                     ?.mapNotNull { (it as? JsonPrimitive)?.intOrNull }
                             }.getOrNull().orEmpty().toSet()

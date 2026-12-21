@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.core.content.FileProvider
 import app.penmoss.analytics.AnalyticsCopy
+import app.penmoss.engine.attempt
 import app.penmoss.feedback.ErrorScrub
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -51,6 +52,6 @@ object LogShare {
         val file = withContext(Dispatchers.IO) { PenmossLog.shareableCopy(known) } ?: return false
         val intent = intent(context, file)
         if (context !is android.app.Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return runCatching { context.startActivity(intent) }.isSuccess
+        return attempt { context.startActivity(intent) }.isSuccess
     }
 }

@@ -1,5 +1,6 @@
 package app.penmoss.engine.git
 
+import app.penmoss.engine.attempt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -429,7 +430,7 @@ class GitNotebooks(
             val notebookName: String
             var create = false
             if (info != null) {
-                val parsed = runCatching { Json.parseToJsonElement(info.toString(Charsets.UTF_8)) as JsonObject }.getOrNull()
+                val parsed = attempt { Json.parseToJsonElement(info.toString(Charsets.UTF_8)) as JsonObject }.getOrNull()
                     ?: throw GitRefusal("git", "The target holds a notebook.json Penmoss cannot read.")
                 val id = parsed["id"].text()
                 if (id == null || !NOTEBOOK_ID.matches(id)) throw GitRefusal("git", "The target holds a notebook.json Penmoss cannot read.")
@@ -592,7 +593,7 @@ class GitNotebooks(
         val learn = githubAccount ?: return null
         val missed = accountMisses[localId]
         if (!force && missed != null && now() - missed < ACCOUNT_RETRY_MS) return null
-        val account = runCatching { learn(entry.remote, token(entry)) }.getOrNull()
+        val account = attempt { learn(entry.remote, token(entry)) }.getOrNull()
         if (account == null) {
             accountMisses[localId] = now()
             return null
@@ -971,7 +972,7 @@ class GitNotebooks(
         val outcome = try {
             transport.push(commit)
         } catch (error: GitException) {
-            if (runCatching { privateEmailRefused(entry, error) }.getOrDefault(false)) return JsonPrimitive(PushOutcome.REJECTED.wire)
+            if (attempt { privateEmailRefused(entry, error) }.getOrDefault(false)) return JsonPrimitive(PushOutcome.REJECTED.wire)
             throw error
         }
         val landed = commitPurges[commit]

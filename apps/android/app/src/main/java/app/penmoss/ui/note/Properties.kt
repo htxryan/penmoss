@@ -60,6 +60,7 @@ import app.penmoss.analytics.trackedToggle
 import app.penmoss.analytics.typedLength
 import app.penmoss.engine.api.PropertyName
 import app.penmoss.engine.api.PropertySchemaEntry
+import app.penmoss.engine.attempt
 import app.penmoss.engine.bridge.InfoProperty
 import app.penmoss.engine.bridge.PropertiesCore
 import app.penmoss.engine.bridge.PropertyNames
@@ -258,7 +259,7 @@ internal fun PropertiesSection(ui: PropertiesUi) {
             return@let
         }
         var uses by remember(name) { mutableStateOf<Map<String, Int>>(emptyMap()) }
-        LaunchedEffect(name) { uses = runCatching { ui.uses(name) }.getOrDefault(emptyMap()) }
+        LaunchedEffect(name) { uses = attempt { ui.uses(name) }.getOrDefault(emptyMap()) }
         EditOptionsSheet(
             name = name,
             notebook = ui.notebook,
@@ -270,7 +271,7 @@ internal fun PropertiesSection(ui: PropertiesUi) {
     }
     if (adding) {
         var known by remember { mutableStateOf(emptyList<PropertyName>()) }
-        LaunchedEffect(Unit) { known = runCatching { ui.known() }.getOrDefault(emptyList()) }
+        LaunchedEffect(Unit) { known = attempt { ui.known() }.getOrDefault(emptyList()) }
         val own = properties.map { it.name }
         PropertyNameDialog(
             dialog = "propertyAdd",

@@ -16,6 +16,7 @@ import app.penmoss.analytics.AnalyticsFormat
 import app.penmoss.analytics.AnalyticsWork
 import app.penmoss.capture.ClipRenderService
 import app.penmoss.editor.NotePages
+import app.penmoss.engine.attempt
 import app.penmoss.engine.settings.ThemeCatalogue
 import app.penmoss.git.GitNotebookHub
 import app.penmoss.git.GitWorkerFactory
@@ -85,8 +86,8 @@ class PenmossApp : Application(), Configuration.Provider {
         analytics?.let { service ->
             Analytics.record("app", "launch")
             graph.scope.launch(Dispatchers.IO) {
-                runCatching { service.followLimits() }
-                runCatching { service.prune() }
+                attempt { service.followLimits() }
+                attempt { service.prune() }
             }
         }
         // What scrub #1 knows: the GitHub login, the notebooks' names, repositories and branches.

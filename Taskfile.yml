@@ -221,12 +221,12 @@ tasks:
       - task: lint:conventions
 
   lint:kotlin:
-    desc: "The Android app's Kotlin: detekt fails on an unused import, an unused private function, property or class, or an import of a Material button the app wraps square, and nothing else (apps/android/detekt.yml, PEN-187). Needs Java 17+"
+    desc: "The Android app's Kotlin: detekt checks dead code, square/dialog wrappers, size limits, and generic/swallowed exceptions against a shrinking baseline (apps/android/detekt.yml, PEN-187, PEN-412). Needs Java 17+"
     cmds:
-      - bash scripts/pinned-tool.sh detekt --input apps/android --excludes '**/build/**' --config apps/android/detekt.yml
+      - bash scripts/pinned-tool.sh detekt --input apps/android --excludes '**/build/**' --config apps/android/detekt.yml --baseline apps/android/detekt-baseline.xml
 
   lint:conventions:
-    desc: 'Android Kotlin source conventions (PEN-412): tracked controls & analytics catalogue, dialog Title Case, TextRoles-only sizing, OutlinedTextField & PenmossDialog wrappers, no Yjs in Kotlin'
+    desc: 'Android Kotlin source conventions (PEN-412): tracked controls & analytics catalogue, dialog Title Case, TextRoles-only sizing, OutlinedTextField & PenmossDialog wrappers, no Yjs in Kotlin, no suspending runCatching, no composable graph.api calls'
     cmds:
       - node scripts/lint-conventions.mjs
       - node --test scripts/lint-conventions.test.mjs

@@ -46,6 +46,7 @@ import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.typedLength
 import app.penmoss.engine.api.PluginPreview
+import app.penmoss.engine.attempt
 import app.penmoss.git.firstrun.BrowseResult
 import app.penmoss.git.firstrun.GitHubBrowse
 import app.penmoss.git.firstrun.GitHubRepo
@@ -107,7 +108,7 @@ internal fun InstallFromGitHub(
             is GitHubPlugins.Answer.Failed -> Stage.Failed(current.repo, offer.message)
             is GitHubPlugins.Answer.Ok -> when (val got = installer.plugins.download(token, offer.value)) {
                 is GitHubPlugins.Answer.Failed -> Stage.Failed(current.repo, got.message)
-                is GitHubPlugins.Answer.Ok -> runCatching { installer.preview(got.value) }.fold(
+                is GitHubPlugins.Answer.Ok -> attempt { installer.preview(got.value) }.fold(
                     onSuccess = { preview ->
                         // Update… found the repository holds another plugin now: never an update.
                         if (updating != null && preview.id != updating.id) {
@@ -227,7 +228,7 @@ private fun RepoPicker(installer: PluginInstaller, onPick: (String) -> Unit, onD
     var note by remember { mutableStateOf<String?>(null) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
-        runCatching { focus.requestFocus() }
+        attempt { focus.requestFocus() }
         val token = installer.token()
         if (token == null) {
             repos = emptyList()

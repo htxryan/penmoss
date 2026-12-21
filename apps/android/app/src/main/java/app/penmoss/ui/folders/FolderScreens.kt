@@ -711,12 +711,7 @@ internal fun NavGraphBuilder.folderRoutes(root: RootUi) {
                 onSave = { prefix, floor, inherit ->
                     keyBusy = true
                     scope.launch {
-                        runCatching {
-                            graph.api.setFolderKeys(folderId, prefix, floor, inherit)
-                            graph.sync.syncNow()
-                        }.onFailure { err ->
-                            root.snackbar.showSnackbar(err.message ?: "Could not update key counter.")
-                        }
+                        root.sheets.saveFolderKeys(folderId, prefix, floor, inherit)
                         keyBusy = false
                         showKeyCounter = false
                     }
@@ -728,17 +723,12 @@ internal fun NavGraphBuilder.folderRoutes(root: RootUi) {
             MigrateKeysDialog(
                 folderName = contents.name,
                 defaultPrefix = contents.keyPrefix,
-                preview = { prefix -> graph.api.migrateFolderKeys(folderId, prefix, apply = false) },
+                preview = { prefix -> root.sheets.previewMigrateKeys(folderId, prefix) },
                 busy = keyBusy,
                 onApply = { prefix ->
                     keyBusy = true
                     scope.launch {
-                        runCatching {
-                            graph.api.migrateFolderKeys(folderId, prefix, apply = true)
-                            graph.sync.syncNow()
-                        }.onFailure { err ->
-                            root.snackbar.showSnackbar(err.message ?: "Could not migrate keys.")
-                        }
+                        root.sheets.applyMigrateKeys(folderId, prefix)
                         keyBusy = false
                         showMigrateKeys = false
                     }

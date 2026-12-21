@@ -30,6 +30,7 @@ import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.trackedToggle
 import app.penmoss.engine.api.BrokenPluginSummary
 import app.penmoss.engine.api.PluginSummary
+import app.penmoss.engine.attempt
 import app.penmoss.ui.common.KindIcons
 import app.penmoss.ui.common.Said
 import app.penmoss.ui.common.SnackbarTone
@@ -125,19 +126,7 @@ private fun NotebookPlugins(
     var picking by remember { mutableStateOf(false) }
     var updates by remember { mutableStateOf<Map<String, GitHubPlugins.Origin>>(emptyMap()) }
     var checking by remember { mutableStateOf(false) }
-    val installer = remember(graph, device) {
-        PluginInstaller(
-            browse = device.githubBrowse,
-            plugins = device.githubPlugins,
-            token = device.githubToken::token,
-            preview = { archive -> graph.api.pluginPreview(archive.bytes, archive.kind, archive.origin.json, graph.store.settings.pluginStatesNow()) },
-            install = { archive, preview ->
-                graph.api.installPlugin(archive.bytes, archive.kind, archive.origin.json, graph.store.settings.pluginStatesNow(), preview.staged)
-                // Sent by the next pass; the list shows it at once, never waiting on the network.
-                graph.sync.requestSync()
-            },
-        )
-    }
+    val installer = remember(state.model, device) { state.model.installer(device) }
     GroupTitle(if (every) "Every Notebook" else if (named) graph.name else "In This Notebook", deviceOnly = true)
     val summary = state.summary
     LaunchedEffect(summary, justInstalled) {
@@ -237,7 +226,7 @@ private fun NotebookPlugins(
             updating = installing,
             onInstall = { archive, p, done ->
                 scope.launch {
-                    runCatching { installer.install(archive, p) }
+                    attempt { installer.install(archive, p) }
                         .onSuccess {
                             updates = updates - p.id
                             state.again++
@@ -265,7 +254,7 @@ private fun NotebookPlugins(
             folder,
             onRemove = {
                 scope.launch {
-                    runCatching { state.model.remove(folder, id) }
+                    attempt { state.model.remove(folder, id) }
                         .onSuccess {
                             state.again++
                             say(Said("Removed $removingName", SnackbarTone.Done))

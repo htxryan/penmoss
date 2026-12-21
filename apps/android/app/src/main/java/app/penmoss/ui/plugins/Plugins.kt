@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.penmoss.DeviceGraph
 import app.penmoss.NotebookGraph
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.engine.api.PenmossJson
@@ -32,6 +33,7 @@ import app.penmoss.engine.api.PluginKindSummary
 import app.penmoss.engine.api.PluginSummary
 import app.penmoss.engine.api.PluginsSummary
 import app.penmoss.engine.api.TurnOnRow
+import app.penmoss.engine.attempt
 import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.KindIcons
 import app.penmoss.ui.common.PenmossDialog
@@ -78,9 +80,21 @@ internal class PluginsModel(private val graph: NotebookGraph) {
         graph.sync.requestSync()
     }
 
+    /** Builds a GitHub [PluginInstaller] wired to this notebook's engine page. */
+    fun installer(device: DeviceGraph): PluginInstaller = PluginInstaller(
+        browse = device.githubBrowse,
+        plugins = device.githubPlugins,
+        token = device.githubToken::token,
+        preview = { archive -> graph.api.pluginPreview(archive.bytes, archive.kind, archive.origin.json, settings.pluginStatesNow()) },
+        install = { archive, preview ->
+            graph.api.installPlugin(archive.bytes, archive.kind, archive.origin.json, settings.pluginStatesNow(), preview.staged)
+            graph.sync.requestSync()
+        },
+    )
+
     private suspend fun edit(change: (Map<String, JsonObject>) -> Map<String, JsonObject>) {
-        val now = runCatching { PenmossJson.parseToJsonElement(settings.pluginStatesNow()).jsonObject }.getOrNull()
-            ?.mapValues { (_, value) -> runCatching { value.jsonObject }.getOrDefault(JsonObject(emptyMap())) }
+        val now = attempt { PenmossJson.parseToJsonElement(settings.pluginStatesNow()).jsonObject }.getOrNull()
+            ?.mapValues { (_, value) -> attempt { value.jsonObject }.getOrDefault(JsonObject(emptyMap())) }
             .orEmpty()
         settings.keepPluginStates(JsonObject(change(now)).toString())
     }
@@ -110,7 +124,7 @@ internal fun rememberPlugins(graph: NotebookGraph): PluginsState {
     val states by remember(graph) { graph.store.settings.observePluginStates() }.collectAsStateWithLifecycle(initialValue = null)
     LaunchedEffect(graph, states, state.again) {
         if (states == null) return@LaunchedEffect
-        runCatching { state.model.summary() }
+        attempt { state.model.summary() }
             .onSuccess {
                 state.summary = it
                 state.problem = null

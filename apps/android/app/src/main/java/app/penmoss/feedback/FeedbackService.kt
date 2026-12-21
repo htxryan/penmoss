@@ -13,6 +13,7 @@ import androidx.webkit.WebViewCompat
 import app.penmoss.analytics.Analytics
 import app.penmoss.analytics.Limits
 import app.penmoss.data.PenmossDatabase
+import app.penmoss.engine.attempt
 import app.penmoss.log.PenmossLog
 import app.penmoss.ui.common.Items
 import java.io.File
@@ -61,7 +62,7 @@ class FeedbackCollector(
         val dao = db.feedback()
         val note = noteId?.let { db.notes().note(it) }
         // Read only to count it and to drop errors quoting it; never sent.
-        val text = note?.let { runCatching { dao.text(it.id) }.getOrNull() }.orEmpty()
+        val text = note?.let { attempt { dao.text(it.id) }.getOrNull() }.orEmpty()
         val facts = note?.let {
             NoteFacts(
                 id = it.id,
@@ -81,7 +82,7 @@ class FeedbackCollector(
                 outgoingLinks = extras?.outgoingLinks ?: dao.outgoingLinks(it.id),
             )
         }
-        val known = runCatching { names() }.getOrNull()
+        val known = attempt { names() }.getOrNull()
         FeedbackContextBuilder.build(app(), where, sync(), facts, recent.all(), text, known)
     }
 
@@ -94,8 +95,8 @@ class FeedbackCollector(
         now: Long = System.currentTimeMillis(),
     ): List<String> = withContext(Dispatchers.IO) {
         val known = PenmossLog.files?.known ?: ErrorScrub.Known()
-        val more = runCatching { names() }.getOrNull().orEmpty()
-        runCatching { PenmossLog.reportLines(limits, now, known.withNames(more)) }.getOrDefault(emptyList())
+        val more = attempt { names() }.getOrNull().orEmpty()
+        attempt { PenmossLog.reportLines(limits, now, known.withNames(more)) }.getOrDefault(emptyList())
     }
 
     /** The folder's path, top first, as Info shows it; null at the top level. */
@@ -186,8 +187,8 @@ class FeedbackService(
                 // First the window, as it is: nothing of the form is drawn yet.
                 // Never a git notebook's screen (A889): it shows the notebook's notes.
                 val shot = window?.takeUnless { collector.gitNotebook }?.let { withTimeoutOrNull(CAPTURE_TIMEOUT_MS) { pixelCopy(it) } }
-                val context = runCatching { collector.collect(where, noteId, extras) }.getOrElse { FeedbackContextData() }
-                val logs = runCatching { collector.logs() }.getOrDefault(emptyList())
+                val context = attempt { collector.collect(where, noteId, extras) }.getOrElse { FeedbackContextData() }
+                val logs = attempt { collector.logs() }.getOrDefault(emptyList())
                 _opening.value = Opening(context, capturing = shot != null, logs = logs)
                 show()
                 if (shot != null) {
@@ -204,8 +205,8 @@ class FeedbackService(
     suspend fun reopen(where: WhereFacts) {
         if (_opening.value != null) return
         _opening.value = Opening(
-            runCatching { collector.collect(where, null) }.getOrElse { FeedbackContextData() },
-            logs = runCatching { collector.logs() }.getOrDefault(emptyList()),
+            attempt { collector.collect(where, null) }.getOrElse { FeedbackContextData() },
+            logs = attempt { collector.logs() }.getOrDefault(emptyList()),
         )
     }
 

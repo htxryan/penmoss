@@ -3,6 +3,7 @@ package app.penmoss.ui.settings
 import android.content.Context
 import app.penmoss.DeviceGraph
 import app.penmoss.analytics.Limits
+import app.penmoss.engine.attempt
 import app.penmoss.feedback.ErrorScrub
 import app.penmoss.log.LogShare
 import app.penmoss.log.PenmossLog
@@ -17,7 +18,7 @@ internal object PrivacyLogs {
      */
     suspend fun share(context: Context, device: DeviceGraph): Boolean {
         val names = withContext(Dispatchers.IO) {
-            device.gitIfAny?.madeGraphs().orEmpty().flatMap { graph -> runCatching { graph.store.editor.names() }.getOrDefault(emptyList()) }
+            device.gitIfAny?.madeGraphs().orEmpty().flatMap { graph -> attempt { graph.store.editor.names() }.getOrDefault(emptyList()) }
         }
         val known = (PenmossLog.files?.known ?: ErrorScrub.Known()).withNames(names)
         return LogShare.share(context, known)

@@ -87,6 +87,12 @@ const NO_YJS_PATTERNS = [
   /readVarUint|readVarInt|decodeStateVector|encodeStateVector|readUpdate|mergeUpdates/,
   /\by[-_]?crdt\b|\byrs\b|\bYDoc\b/i,
 ];
+const SUSPEND_FUN = /\bsuspend\s+fun\b/g;
+const COROUTINE_BLOCK =
+  /\b(launch|launchReporting|async|withContext|withTimeout|withTimeoutOrNull|runBlocking|LaunchedEffect|produceState|coroutineScope|supervisorScope)\b/g;
+const RUN_CATCHING = /\brunCatching\s*\{/g;
+const COMPOSABLE_ANNOTATION = /@Composable\b/g;
+const GRAPH_API_CALL = /\bgraph\.api\./g;
 const CLICK_ID_PATTERN = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+){1,4}$/;
 const SETTING_LITERAL = /"([a-zA-Z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9]+)*)"/g;
 const SETTING_TEMPLATE =
@@ -863,7 +869,199 @@ export function runConventions(repoRoot) {
     }
   }
 
+  // 7. No `runCatching` inside suspending functions or coroutine builders (use `attempt {}`, A11, PEN-412).
+  const mainKotlinFiles = [
+    ...appFiles,
+    ...walkFiles(engineSources, new Set(['kt'])),
+    ...walkFiles(join(androidRoot, 'engine-git/src/main/kotlin'), new Set(['kt'])),
+  ];
+  for (const file of mainKotlinFiles) {
+    const rel = relative(androidRoot, file).replace(/\\/g, '/');
+    const text = readFileSync(file, 'utf8');
+    for (const line of findSuspendingRunCatching(text)) {
+      errors.push(
+        `[suspending-run-catching] ${rel}:${line}: use app.penmoss.engine.attempt {} instead of runCatching {} in suspending/coroutine code`,
+      );
+    }
+  }
+
+  // 8. No direct `graph.api.*` calls inside `@Composable` functions in `ui/` (PEN-412).
+  for (const { rel, text } of appTexts) {
+    if (!rel.startsWith('app/penmoss/ui/')) continue;
+    for (const line of findComposableApiCalls(text)) {
+      errors.push(
+        `[no-composable-api] ${rel}:${line}: move graph.api.* call into a screen state holder / model`,
+      );
+    }
+  }
+
   return errors;
+}
+
+/**
+ * Finds the body range `[start, end]` of a `fun` declaration starting at `funPos`.
+ * Handles both block bodies `{ ... }` and expression bodies `= ...`.
+ * @param {KotlinSource} source
+ * @param {number} funPos
+ * @returns {[number, number] | null}
+ */
+function functionBodyRange(source, funPos) {
+  const text = source.text;
+  let i = funPos;
+  let parenDepth = 0;
+  let angleDepth = 0;
+  while (i < text.length) {
+    if (source.kinds[i] !== CODE) {
+      i++;
+      continue;
+    }
+    const c = text[i];
+    if (c === '(') parenDepth++;
+    else if (c === ')') parenDepth = Math.max(0, parenDepth - 1);
+    else if (c === '<' && parenDepth === 0) angleDepth++;
+    else if (c === '>' && parenDepth === 0) angleDepth = Math.max(0, angleDepth - 1);
+    else if (parenDepth === 0 && angleDepth === 0) {
+      if (c === '{') {
+        const close = source.close(i);
+        return close !== null ? [i, close] : null;
+      }
+      if (c === '=') {
+        // Expression body: scan until a balanced newline followed by another declaration or `}`.
+        let depth = 0;
+        let j = i + 1;
+        while (j < text.length) {
+          if (source.kinds[j] === CODE) {
+            const ch = text[j];
+            if (ch === '(' || ch === '{' || ch === '[') depth++;
+            else if (ch === ')' || ch === '}' || ch === ']') {
+              if (depth === 0) return [i, j];
+              depth--;
+            } else if (depth === 0 && ch === '\n') {
+              const next = source.skipSpace(j + 1);
+              if (
+                next >= text.length ||
+                text[next] === '}' ||
+                /^(?:@\w+|(?:private|internal|public|protected|override|suspend|inline|fun|val|var|class|object|interface|data|sealed|enum)\b)/.test(
+                  text.slice(next),
+                )
+              ) {
+                return [i, j];
+              }
+            }
+          }
+          j++;
+        }
+        return [i, text.length];
+      }
+    }
+    i++;
+  }
+  return null;
+}
+
+/**
+ * Returns 1-based line numbers of `runCatching {` calls inside `suspend fun` bodies or
+ * coroutine builder blocks (`launch`, `async`, `withContext`, `LaunchedEffect`, `produceState`, etc.).
+ * @param {string} text
+ * @returns {number[]}
+ */
+export function findSuspendingRunCatching(text) {
+  const source = new KotlinSource(text);
+  /** @type {Array<[number, number]>} */
+  const ranges = [];
+
+  SUSPEND_FUN.lastIndex = 0;
+  for (let m; (m = SUSPEND_FUN.exec(text)) !== null;) {
+    if (!source.code(m.index)) continue;
+    const range = functionBodyRange(source, m.index);
+    if (range) ranges.push(range);
+  }
+
+  COROUTINE_BLOCK.lastIndex = 0;
+  for (let m; (m = COROUTINE_BLOCK.exec(text)) !== null;) {
+    if (!source.code(m.index)) continue;
+    let pos = source.skipSpace(m.index + m[0].length);
+    if (text[pos] === '<') {
+      while (pos < text.length && !(source.kinds[pos] === CODE && text[pos] === '>')) pos++;
+      pos = source.skipSpace(pos + 1);
+    }
+    if (text[pos] === '(') {
+      const close = source.close(pos);
+      if (close === null) continue;
+      pos = source.skipSpace(close + 1);
+    }
+    if (text[pos] === '{') {
+      const close = source.close(pos);
+      if (close !== null) ranges.push([pos, close]);
+    }
+  }
+
+  if (ranges.length === 0) return [];
+  /** @type {number[]} */
+  const lines = [];
+  RUN_CATCHING.lastIndex = 0;
+  for (let m; (m = RUN_CATCHING.exec(text)) !== null;) {
+    if (!source.code(m.index)) continue;
+    if (ranges.some(([start, end]) => m.index >= start && m.index <= end)) {
+      lines.push(source.line(m.index));
+    }
+  }
+  return lines;
+}
+
+/**
+ * Returns 1-based line numbers of `graph.api.*` calls inside `@Composable` function bodies.
+ * @param {string} text
+ * @returns {number[]}
+ */
+export function findComposableApiCalls(text) {
+  const source = new KotlinSource(text);
+  /** @type {Array<[number, number]>} */
+  const ranges = [];
+
+  COMPOSABLE_ANNOTATION.lastIndex = 0;
+  for (let m; (m = COMPOSABLE_ANNOTATION.exec(text)) !== null;) {
+    if (!source.code(m.index)) continue;
+    // Only top-level/member @Composable function declarations (skip lambda/type annotations like `(@Composable () -> Unit)`).
+    let pos = source.skipSpace(m.index + m[0].length);
+    // Skip any other annotations or modifiers before `fun`.
+    while (pos < text.length) {
+      if (text[pos] === '@') {
+        while (pos < text.length && /[@A-Za-z0-9_.]/.test(text[pos] ?? '')) pos++;
+        if (text[pos] === '(') {
+          const close = source.close(pos);
+          if (close === null) break;
+          pos = close + 1;
+        }
+        pos = source.skipSpace(pos);
+        continue;
+      }
+      const mod =
+        /^(?:private|internal|public|protected|override|inline|noinline|crossinline)\b/.exec(
+          text.slice(pos),
+        );
+      if (mod) {
+        pos = source.skipSpace(pos + mod[0].length);
+        continue;
+      }
+      break;
+    }
+    if (!/^fun\b/.test(text.slice(pos))) continue;
+    const range = functionBodyRange(source, pos);
+    if (range) ranges.push(range);
+  }
+
+  if (ranges.length === 0) return [];
+  /** @type {number[]} */
+  const lines = [];
+  GRAPH_API_CALL.lastIndex = 0;
+  for (let m; (m = GRAPH_API_CALL.exec(text)) !== null;) {
+    if (!source.code(m.index)) continue;
+    if (ranges.some(([start, end]) => m.index >= start && m.index <= end)) {
+      lines.push(source.line(m.index));
+    }
+  }
+  return lines;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

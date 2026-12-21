@@ -23,11 +23,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -50,14 +47,11 @@ import app.penmoss.ui.common.KeyChip
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.SQUARE
 import app.penmoss.ui.common.Said
-import app.penmoss.ui.common.SnackbarTone
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.leave
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.launch
 
 private val STATUS_OPTIONS = listOf(
     "open" to "Open",
@@ -89,39 +83,23 @@ internal fun TasksRoute(
 ) {
     TrackedScreen("tasks")
     val scope = rememberCoroutineScope()
-    var status by remember { mutableStateOf("open") }
-    var query by remember { mutableStateOf("") }
-    var tasks by remember { mutableStateOf<List<TaskItem>>(emptyList()) }
-    var loaded by remember { mutableStateOf(false) }
+    val model = remember(graph) { TasksModel(graph, scope, say) }
 
-    suspend fun reload() {
-        try {
-            tasks = graph.api.listTasks(status = status, query = query.trim().ifEmpty { null }).tasks
-            loaded = true
-        } catch (cancelled: CancellationException) {
-            // A newer filter replaced this one (a letter typed): not a failure to say.
-            throw cancelled
-        } catch (error: Exception) {
-            loaded = true
-            say(Said(error.message ?: "Couldn’t load tasks.", SnackbarTone.Error))
-        }
-    }
-
-    LaunchedEffect(status, query) {
+    LaunchedEffect(model.status, model.query) {
         // Typing asks once it pauses, not for every letter.
-        if (query.isNotEmpty()) delay(TYPING_PAUSE_MS)
-        reload()
+        if (model.query.isNotEmpty()) delay(TYPING_PAUSE_MS)
+        model.reload()
     }
 
     LaunchedEffect(graph) {
         graph.store.editor.observeList().debounce(150).collect {
-            reload()
+            model.reload()
         }
     }
 
-    val grouped = remember(tasks) {
+    val grouped = remember(model.tasks) {
         val map = LinkedHashMap<String, MutableList<TaskItem>>()
-        for (task in tasks) {
+        for (task in model.tasks) {
             map.getOrPut(task.noteId) { mutableListOf() }.add(task)
         }
         map.values.toList()
@@ -142,8 +120,8 @@ internal fun TasksRoute(
             ) {
                 STATUS_OPTIONS.forEachIndexed { index, (value, label) ->
                     SegmentedButton(
-                        selected = status == value,
-                        onClick = trackedClick("tasks.filter.status") { status = value },
+                        selected = model.status == value,
+                        onClick = trackedClick("tasks.filter.status") { model.status = value },
                         shape = SegmentedButtonDefaults.itemShape(index, STATUS_OPTIONS.size, SQUARE),
                         icon = {},
                         modifier = Modifier.testTag("tasksStatus-$value"),
@@ -151,20 +129,20 @@ internal fun TasksRoute(
                 }
             }
             OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
+                value = model.query,
+                onValueChange = { model.query = it },
                 singleLine = true,
                 placeholder = { Text("Filter tasks") },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag("tasksFilter"),
             )
             HorizontalDivider(Modifier.padding(top = 8.dp))
             when {
-                !loaded -> Spacer(Modifier.fillMaxSize())
+                !model.loaded -> Spacer(Modifier.fillMaxSize())
                 grouped.isEmpty() -> EmptyMessage(
                     when {
-                        query.isNotBlank() -> "No tasks match “${query.trim()}”."
-                        status == "open" -> "Every task here is complete."
-                        status == "completed" -> "Completed tasks appear here once ticked."
+                        model.query.isNotBlank() -> "No tasks match “${model.query.trim()}”."
+                        model.status == "open" -> "Every task here is complete."
+                        model.status == "completed" -> "Completed tasks appear here once ticked."
                         else -> "Checklist items and checkbox symbols in your notes show up here."
                     },
                 )
@@ -207,18 +185,7 @@ internal fun TasksRoute(
                             ) {
                                 Checkbox(
                                     checked = task.checked,
-                                    onCheckedChange = trackedToggle("tasks.toggle") { checked ->
-                                        scope.launch {
-                                            runCatching {
-                                                graph.api.toggleTask(task.noteId, task.index, checked, task.text)
-                                            }.onSuccess {
-                                                graph.sync.requestSync()
-                                                reload()
-                                            }.onFailure { error ->
-                                                say(Said(error.message ?: "Couldn’t update task.", SnackbarTone.Error))
-                                            }
-                                        }
-                                    },
+                                    onCheckedChange = trackedToggle("tasks.toggle") { checked -> model.toggle(task, checked) },
                                     modifier = Modifier.testTag("taskCheck-${task.noteId}-${task.index}"),
                                 )
                                 Spacer(Modifier.width(4.dp))

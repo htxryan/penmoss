@@ -1,6 +1,7 @@
 package app.penmoss.git
 
 import app.penmoss.data.SettingsStore
+import app.penmoss.engine.attempt
 import app.penmoss.engine.settings.LocalSettings
 import app.penmoss.engine.settings.SettingKeys
 import java.util.concurrent.atomic.AtomicInteger
@@ -77,7 +78,7 @@ class JournalDeviceSettings(
             val (local, synced) = changes.entries.partition { LocalSettings.isLocal(it.key) }
             if (local.isNotEmpty()) device.keepLocally(local.associate { it.key to it.value })
             if (synced.isEmpty()) return true
-            val answer = runCatching { write(JsonObject(synced.associate { (key, value) -> key to (value ?: JsonNull) })) }
+            val answer = attempt { write(JsonObject(synced.associate { (key, value) -> key to (value ?: JsonNull) })) }
             answer.exceptionOrNull()?.let { if (it is CancellationException) throw it }
             answer.getOrNull()?.let { journal.putDeviceMap(it) }
             return answer.isSuccess

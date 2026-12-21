@@ -8,6 +8,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.NotebookGraph
 import app.penmoss.editor.NoteComments
+import app.penmoss.engine.attempt
 import app.penmoss.engine.bridge.BridgeProtocol
 import app.penmoss.engine.bridge.CommentFromEditor
 import app.penmoss.engine.bridge.CommentToEditor
@@ -59,7 +60,7 @@ private fun baseComments(graph: NotebookGraph, baseId: String, scope: CoroutineS
         Unit
     }
     val change = { body: JsonObject ->
-        scope.launch { runCatching { graph.api.changeBaseComments(baseId, body) }.onSuccess(show) }
+        scope.launch { attempt { graph.api.changeBaseComments(baseId, body) }.onSuccess(show) }
     }
     sheet = NoteComments(
         noteId = baseId,
@@ -107,7 +108,7 @@ private fun baseComments(graph: NotebookGraph, baseId: String, scope: CoroutineS
                 )
                 is CommentToEditor.Active -> {
                     active = message.threadId
-                    scope.launch { runCatching { graph.api.baseThreads(baseId) }.onSuccess(show) }
+                    scope.launch { attempt { graph.api.baseThreads(baseId) }.onSuccess(show) }
                 }
                 // Sessions gone a week fail their deliveries in the editor page, which a base has not.
                 is CommentToEditor.Sessions, null -> Unit
@@ -116,7 +117,7 @@ private fun baseComments(graph: NotebookGraph, baseId: String, scope: CoroutineS
         showing = { true },
         notify = {},
     )
-    return BaseComments(sheet) { runCatching { graph.api.baseThreads(baseId) }.onSuccess(show) }
+    return BaseComments(sheet) { attempt { graph.api.baseThreads(baseId) }.onSuccess(show) }
 }
 
 /** A base's Metadata (PEN-311 item 11): its folder, when it was edited, and its id. */

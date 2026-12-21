@@ -11,6 +11,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.penmoss.BuildConfig
+import app.penmoss.engine.attempt
 import kotlinx.coroutines.CoroutineScope
 import okhttp3.OkHttpClient
 import java.io.File
@@ -26,7 +27,7 @@ class AnalyticsSendWorker(context: Context, params: WorkerParameters) : Coroutin
     override suspend fun doWork(): Result {
         val service = Analytics.service ?: return Result.success()
         // A failed send has asked for its own later run, with its backoff.
-        runCatching { service.sendDue() }
+        attempt { service.sendDue() }
         return Result.success()
     }
 }

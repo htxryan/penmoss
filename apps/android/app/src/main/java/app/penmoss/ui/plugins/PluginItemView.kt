@@ -30,6 +30,7 @@ import app.penmoss.editor.EditorWebView
 import app.penmoss.editor.NoteEditorController
 import app.penmoss.editor.PluginPage
 import app.penmoss.engine.api.PluginSummary
+import app.penmoss.engine.attempt
 import app.penmoss.engine.bridge.BridgeProtocol
 import app.penmoss.engine.bridge.DraftSource
 import app.penmoss.engine.bridge.FromPlugin
@@ -42,11 +43,11 @@ import app.penmoss.ui.common.ConfirmDialog
 import app.penmoss.ui.common.Said
 import app.penmoss.ui.common.SnackbarTone
 import app.penmoss.ui.common.readableTheme
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonArray
 
 /**
  * The plugin page for one item (PEN-296 T4, P6): its WebView, the controller that syncs the item
@@ -106,6 +107,27 @@ internal class PluginItemPage(val graph: NotebookGraph, val id: String) {
         panel = next
         channel.send(PluginProtocol.encode(ToPlugin.Panel(id, next)))
     }
+
+    /** Reads a notebook plugin's bundle files; null for shipped plugins. */
+    suspend fun loadPluginBundle(plugin: PluginSummary): JsonArray? =
+        if (plugin.shipped) null else plugin.folder?.let { graph.api.pluginBundle(it) }
+
+    /** Answers a page's data call from the notebook engine. */
+    suspend fun answerPageData(request: FromPlugin.Data) {
+        val reply = attempt {
+            ToPlugin.DataReply(request.id, graph.api.pageData(request.method, request.params), null)
+        }.getOrElse { error ->
+            ToPlugin.DataReply(request.id, null, error.message?.take(500) ?: "This phone couldn’t answer")
+        }
+        channel.send(PluginProtocol.encode(reply))
+    }
+
+    /** Renames this plugin item through the notebook engine. */
+    suspend fun rename(name: String): Result<Unit> =
+        attempt {
+            graph.api.renameItem(id, name)
+            graph.sync.requestSync()
+        }
 }
 
 @Composable
@@ -121,7 +143,7 @@ internal fun PluginItemView(
 ) {
     // Which plugin shows it, with a notebook plugin's files as the engine page read them.
     LaunchedEffect(page, plugin.id, plugin.folder) {
-        val files = if (plugin.shipped) null else plugin.folder?.let { graph.api.pluginBundle(it) }
+        val files = page.loadPluginBundle(plugin)
         // What a page may reach on this phone (PEN-297 T7), before its frames open.
         page.channel.send(PluginProtocol.encode(ToPlugin.PageGrant(page.id, graph.store.settings.pageGrant(page.id))))
         page.channel.send(PluginProtocol.encode(ToPlugin.Plugin(page.id, kind, plugin.id, files)))
@@ -210,16 +232,7 @@ internal fun PluginItemView(
                         is FromPlugin.PageData -> page.pageData = own
                         is FromPlugin.SavePageGrant -> scope.launch { graph.store.settings.keepPageGrant(own.noteId, own.grant) }
                         // A data call the page was allowed: the engine page answers it.
-                        is FromPlugin.Data -> scope.launch {
-                            val reply = try {
-                                ToPlugin.DataReply(own.id, graph.api.pageData(own.method, own.params), null)
-                            } catch (error: CancellationException) {
-                                throw error
-                            } catch (error: Exception) {
-                                ToPlugin.DataReply(own.id, null, error.message?.take(500) ?: "This phone couldn’t answer")
-                            }
-                            page.channel.send(PluginProtocol.encode(reply))
-                        }
+                        is FromPlugin.Data -> scope.launch { page.answerPageData(own) }
                     }
                 },
                 onRendererGone = { page.shown = false },

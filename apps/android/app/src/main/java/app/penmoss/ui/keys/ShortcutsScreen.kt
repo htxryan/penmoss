@@ -55,6 +55,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.analytics.TrackScroll
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
+import app.penmoss.engine.attempt
 import app.penmoss.engine.keys.Bindings
 import app.penmoss.engine.keys.Combos
 import app.penmoss.engine.keys.ShortcutCommand
@@ -519,7 +520,7 @@ private fun RecordDialog(title: String, chars: KeyChars, onCombo: (combo: String
     // recorder would stay unfocused and miss the keys.
     val window = LocalWindowInfo.current
     LaunchedEffect(window) {
-        runCatching { focus.requestFocus() }
+        attempt { focus.requestFocus() }
         snapshotFlow { window.isWindowFocused }.first { it }
         focus.requestFocus()
     }

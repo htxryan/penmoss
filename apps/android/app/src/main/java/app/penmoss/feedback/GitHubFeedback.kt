@@ -6,6 +6,7 @@ import app.penmoss.engine.api.FeedbackAnswer
 import app.penmoss.engine.api.FeedbackImage
 import app.penmoss.engine.api.PenmossFeedbackApi
 import app.penmoss.engine.api.stringOrNull
+import app.penmoss.engine.attempt
 import app.penmoss.github.GitHubTokenMessages
 import java.io.IOException
 import java.io.InterruptedIOException
@@ -194,7 +195,7 @@ class FeedbackGitHub(private val http: OkHttpClient, private val config: GitHubF
             throw GitHubFeedbackError("$what: GitHub did not answer (${error::class.java.simpleName})", 0, true, offline = unreached)
         }
         response.use {
-            val text = runCatching { it.body.string() }.getOrDefault("")
+            val text = attempt { it.body.string() }.getOrDefault("")
             if (it.code !in 200..299) {
                 val detail = reasonOf(text)
                 val retryAfter = it.header("Retry-After")?.trim()?.toDoubleOrNull()?.takeIf { s -> s > 0 }?.let { s -> kotlin.math.ceil(s).toLong() }
@@ -515,7 +516,7 @@ class GitHubFeedbackApi(
             }
             val createdAt = existing?.createdAt ?: at
             fun record(status: String, issue: FeedbackGitHub.Issue? = null, settleUntil: Long? = null) {
-                runCatching { ledger.set(id, FeedbackLedgerEntry(createdAt, status, issue?.number, issue?.url, settleUntil, now())) }
+                attempt { ledger.set(id, FeedbackLedgerEntry(createdAt, status, issue?.number, issue?.url, settleUntil, now())) }
             }
             record(FeedbackLedgerEntry.PENDING)
             val github = FeedbackGitHub(client20s, config, held)

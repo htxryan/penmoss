@@ -32,7 +32,6 @@ import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.typedLength
 import app.penmoss.engine.api.BaseScreenReply
-import app.penmoss.engine.attempt
 import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.PenmossDialog
@@ -321,9 +320,7 @@ internal fun BaseCellSheet(graph: NotebookGraph, state: BaseScreenState, reply: 
         if (editing) {
             var uses by remember(name) { mutableStateOf<Map<String, Int>>(emptyMap()) }
             LaunchedEffect(name) {
-                uses = attempt {
-                    graph.api.propertySchema().firstOrNull { it.name == name }?.options.orEmpty().associate { it.value to it.notes }
-                }.getOrDefault(emptyMap())
+                uses = state.propertyUses(name)
             }
             EditOptionsSheet(
                 name = name,
@@ -331,10 +328,7 @@ internal fun BaseCellSheet(graph: NotebookGraph, state: BaseScreenState, reply: 
                 options = entry?.options.orEmpty(),
                 uses = uses,
                 onSave = { edit ->
-                    state.launch {
-                        attempt { graph.api.setPropertySchema(name, type, edit.options, edit.renames) }
-                        state.load()
-                    }
+                    state.savePropertyOptions(name, type, edit.options, edit.renames)
                 },
                 onDismiss = onDismiss,
             )

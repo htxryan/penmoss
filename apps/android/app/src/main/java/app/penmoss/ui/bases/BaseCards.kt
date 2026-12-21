@@ -50,6 +50,7 @@ import app.penmoss.engine.api.BasePicture
 import app.penmoss.engine.api.BaseQueryRow
 import app.penmoss.engine.api.BaseScreenReply
 import app.penmoss.engine.api.BaseViewSpec
+import app.penmoss.engine.attempt
 import app.penmoss.ui.common.EmptyMessage
 import app.penmoss.ui.common.KeyChip
 import app.penmoss.ui.common.roles
@@ -231,7 +232,7 @@ private fun CardPicture(graph: NotebookGraph, picture: BasePicture?, title: Stri
 
 /** A picture's pixels: from the notebook's attachments, or a public web address (https only, at most 8 MB). */
 private suspend fun loadPicture(graph: NotebookGraph, src: String): ImageBitmap? = withContext(Dispatchers.IO) {
-    runCatching {
+    attempt {
         val bytes = when {
             src.startsWith("https://", ignoreCase = true) -> {
                 val connection = URL(src).openConnection() as HttpURLConnection
@@ -240,7 +241,7 @@ private suspend fun loadPicture(graph: NotebookGraph, src: String): ImageBitmap?
                 connection.inputStream.use { input -> input.readNBytes(8 * 1024 * 1024) }
             }
             else -> graph.attachments.document(src.removePrefix("/"))?.readBytes()
-        } ?: return@runCatching null
+        } ?: return@attempt null
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
     }.getOrNull()
 }

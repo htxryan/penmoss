@@ -260,7 +260,7 @@ class BacklinksModel(
             if (server == null) {
                 val cached = attempt { store.index.cachedBacklinks(noteId) }.getOrNull()
                 val reply = cached?.let { row ->
-                    runCatching { PenmossJson.decodeFromString(BacklinksReply.serializer(), row.json) }.getOrNull()
+                    attempt { PenmossJson.decodeFromString(BacklinksReply.serializer(), row.json) }.getOrNull()
                 }
                 if (reply != null) {
                     server = Backlinks.lists(reply) to BacklinksSource.SERVER
@@ -278,7 +278,7 @@ class BacklinksModel(
                 if (error !is IOException && error !is ApiException) throw error
                 val cached = attempt { store.index.cachedBacklinks(noteId) }.getOrNull()
                 val reply = cached?.let { row ->
-                    runCatching { PenmossJson.decodeFromString(BacklinksReply.serializer(), row.json) }.getOrNull()
+                    attempt { PenmossJson.decodeFromString(BacklinksReply.serializer(), row.json) }.getOrNull()
                 }
                 if (reply != null) {
                     server = Backlinks.lists(reply) to BacklinksSource.CACHED

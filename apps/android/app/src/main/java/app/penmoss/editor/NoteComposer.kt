@@ -3,6 +3,7 @@ package app.penmoss.editor
 import app.penmoss.data.NoteStore
 import app.penmoss.engine.api.PenmossApi
 import app.penmoss.engine.api.TemplateContent
+import app.penmoss.engine.attempt
 import app.penmoss.engine.bridge.BridgeProtocol
 import app.penmoss.engine.bridge.ComposerBridge
 import app.penmoss.engine.bridge.ComposerFromEditor
@@ -106,7 +107,7 @@ class NoteComposer(
      */
     fun insertTemplate(templateId: String, fresh: Boolean) {
         scope.launch {
-            val content = runCatching {
+            val content = attempt {
                 sync.syncNote(templateId)
                 api().templateContent(templateId)
             }.getOrElse { problem ->
