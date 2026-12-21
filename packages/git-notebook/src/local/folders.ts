@@ -11,7 +11,7 @@ import {
   type FolderRecord,
   type SortMode,
 } from '@penmoss/core/workspace';
-import { readWorkspace, setSortMode } from '@penmoss/model/workspace';
+import { readFolderTrash, readWorkspace, setSortMode } from '@penmoss/model/workspace';
 import { LocalError, type NoteCatalog } from './catalog';
 
 /** The most notes one folder listing returns. */
@@ -59,7 +59,10 @@ function checkName(name: string): void {
 }
 
 export class LocalFolders {
-  constructor(private readonly notes: NoteCatalog) {}
+  constructor(
+    private readonly notes: NoteCatalog,
+    private readonly clock: () => number = Date.now,
+  ) {}
 
   private get workspace() {
     return this.notes.workspace;
@@ -244,5 +247,31 @@ export class LocalFolders {
     if (!this.notes.folder(id)) return { id, deleted: false, inTrash: false };
     this.notes.ops.deleteFolder(id, trashNotes);
     return { id, deleted: true, inTrash: true };
+  }
+
+  /** Folders currently in Trash (PEN-311 item 5). */
+  folderTrash() {
+    return readFolderTrash(this.workspace, this.clock()).map((folder) => ({
+      id: folder.id,
+      name: folder.name,
+      parentId: folder.parentId,
+      deletedAt: folder.deletedAt,
+      ...(folder.deletedBy ? { deletedBy: folder.deletedBy } : {}),
+      folders: folder.folders,
+      notes: folder.notes,
+    }));
+  }
+
+  /** Restores a trashed folder and its still-trashed notes. */
+  restoreFolder(id: string) {
+    const done = this.notes.ops.restoreFolder(id);
+    return {
+      id,
+      restored: done.restored,
+      parentGone: done.parentGone,
+      notes: done.notes,
+      skipped: done.skipped,
+      parentId: done.parentId ?? null,
+    };
   }
 }

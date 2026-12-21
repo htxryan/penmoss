@@ -17,7 +17,11 @@ import {
   type SettablePropertyType,
 } from '@penmoss/core/properties';
 import { remapPropertyOptions } from '@penmoss/model/properties';
-import { readPropertySchema, setPropertySchemaEntry } from '@penmoss/model/workspace';
+import {
+  addPropertyOptions,
+  readPropertySchema,
+  setPropertySchemaEntry,
+} from '@penmoss/model/workspace';
 import type { NotebookOps } from '../ops';
 import { LocalError, type NoteCatalog } from './catalog';
 import { readOptions, readRenames } from './tool-args';
@@ -202,5 +206,12 @@ export class LocalPropertySchema {
       .map((note) => ({ id: note.id, title: note.title }));
     notes.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
     return { notes };
+  }
+
+  /** Adds option values to a Select or Multi-select property schema entry if not present. */
+  addPropertyOptions(name: string, values: readonly string[]) {
+    const workspace = this.ops.workspace;
+    const added = addPropertyOptions(workspace, name, values);
+    return { added, schema: readPropertySchema(workspace)[name] ?? null };
   }
 }

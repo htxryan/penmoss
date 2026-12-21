@@ -9,6 +9,7 @@ import { MAX_NOTE_MARKDOWN_BYTES } from '@penmoss/core/obsidian';
 import type { PeriodKind } from '@penmoss/core/periodic';
 import { optionValuesOf } from '@penmoss/core/properties';
 import { formatBytes } from '@penmoss/core/words';
+import { compareOrder, keyBetween } from '@penmoss/core/workspace';
 import {
   applyPlan,
   baseConflict,
@@ -19,13 +20,20 @@ import {
 } from '@penmoss/model/edit-engine';
 import { setBody } from '@penmoss/model/history';
 import { bodyDelta, versionMarkdown } from '@penmoss/model/markdown';
-import { readKey } from '@penmoss/model/note';
+import { isDeleted, readKey, readTrashInfo } from '@penmoss/model/note';
 import { mergeNoteInto, retargetLinks, type MergePlace } from '@penmoss/model/note-composer';
 import { replaceProperties } from '@penmoss/model/properties';
 import { setFrontmatterTag } from '@penmoss/model/tags';
-import { addPropertyOptions, readWorkspace } from '@penmoss/model/workspace';
+import {
+  addPropertyOptions,
+  fallbackFolder,
+  moveNote as moveWorkspaceNote,
+  readWorkspace,
+  registerNote,
+} from '@penmoss/model/workspace';
 import * as Y from '@y/y';
 import type { NotebookOps } from '../ops';
+import { isPurged } from '../purge';
 import { fail, LocalError, type NoteCatalog } from './catalog';
 import type { LocalNoteReader } from './note-content';
 
@@ -46,6 +54,20 @@ export const CREATE_RETRY_WINDOW_MS = 10 * 60_000;
 
 const encoder = new TextEncoder();
 const utf8 = (text: string) => encoder.encode(text).byteLength;
+
+/** An order key immediately before or after an anchor among siblings, else at the end (NT7). */
+function orderKey(
+  siblings: ReadonlyArray<{ readonly id: string; readonly position: string }>,
+  place: { readonly before?: string; readonly after?: string } | undefined,
+): string {
+  const anchor = place?.before ?? place?.after ?? null;
+  const at = anchor === null ? -1 : siblings.findIndex((sibling) => sibling.id === anchor);
+  if (at < 0) return keyBetween(siblings.at(-1)?.position ?? null, null);
+  if (place?.before !== undefined) {
+    return keyBetween(at > 0 ? siblings[at - 1]!.position : null, siblings[at]!.position);
+  }
+  return keyBetween(siblings[at]!.position, siblings[at + 1]?.position ?? null);
+}
 
 export interface CreateNoteInput {
   readonly title?: string | undefined;
@@ -285,6 +307,58 @@ export class LocalNoteWrites {
     return { id, folderId };
   }
 
+  /**
+   * Moves a note with optional precondition (`fromFolderId`), sibling placement (`place`), and
+   * fallback-folder filing for notes not yet registered in the workspace (A359, NT7).
+   */
+  moveNote(
+    id: string,
+    options: {
+      readonly folderId: string | null;
+      readonly fromFolderId?: string | null;
+      readonly place?: { readonly before?: string; readonly after?: string };
+      readonly fallback?: boolean;
+    },
+  ): { id: string; folderId: string | null } {
+    const doc = this.ops.note(id);
+    if (!doc || isPurged(this.workspace, id)) {
+      throw new LocalError(404, 'note_not_found', 'No such note');
+    }
+    if (isDeleted(doc)) throw new LocalError(409, 'in_trash', 'The note is in Trash');
+    const snapshot = readWorkspace(this.workspace);
+    const entry = snapshot.notes.find((note) => note.id === id) ?? null;
+    let folderId = options.folderId;
+    if (folderId !== null && !snapshot.folders.some((each) => each.id === folderId)) {
+      if (!options.fallback || entry) {
+        throw new LocalError(422, 'folder_not_found', 'No such folder');
+      }
+      const place = fallbackFolder(this.workspace, folderId);
+      if (!('folderId' in place)) {
+        throw new LocalError(422, 'folder_not_found', 'No such folder');
+      }
+      folderId = place.folderId;
+    }
+    if ('fromFolderId' in options && entry) {
+      const from = options.fromFolderId ?? null;
+      if (entry.folderId !== folderId && entry.folderId !== from) {
+        throw new LocalError(
+          409,
+          'note_moved',
+          'The note was moved since; read where it is now before moving it',
+        );
+      }
+    }
+    const siblings = snapshot.notes
+      .filter((note) => note.folderId === folderId && note.id !== id)
+      .sort(compareOrder);
+    const position = orderKey(siblings, options.place);
+    if (!entry) registerNote(this.workspace, { id, folderId, position });
+    else if (entry.folderId !== folderId || options.place !== undefined) {
+      moveWorkspaceNote(this.workspace, id, folderId, position);
+    }
+    return { id, folderId };
+  }
+
   /** `POST /api/notes/:id/trash` (T42, A566). */
   trash(id: string) {
     this.notes.require(id);
@@ -298,11 +372,49 @@ export class LocalNoteWrites {
     };
   }
 
-  /** `POST /api/notes/:id/restore`. */
-  restore(id: string) {
+  /** `POST /api/notes/:id/restore`, back where it was or into `folderId` (T40 P3a). */
+  restore(id: string, folderId?: string | null) {
     this.notes.require(id);
     const result = this.ops.restore(id);
-    return { id, restored: result.restored, folderId: result.folderId };
+    let placed = result.folderId;
+    if (folderId !== undefined) {
+      const known = folderId === null || this.notes.folder(folderId) !== undefined;
+      if (known) {
+        this.ops.move(id, folderId);
+        placed = folderId;
+      }
+    }
+    return { id, restored: result.restored, folderId: placed };
+  }
+
+  /** Notes in Trash, newest first, skipping non-trashed notes by summary without decoding (A1792). */
+  listTrash(): Array<{ id: string; title: string; deletedAt: number; updatedAt: number }> {
+    const out: Array<{ id: string; title: string; deletedAt: number; updatedAt: number }> = [];
+    for (const entry of readWorkspace(this.workspace).notes) {
+      if (!this.engine.replica.summary(entry.id)?.deleted) continue;
+      const doc = this.ops.note(entry.id);
+      if (!doc || !isDeleted(doc) || isPurged(this.workspace, entry.id)) continue;
+      const info = this.notes.describe(entry.id, entry.folderId);
+      const trash = readTrashInfo(doc);
+      out.push({
+        id: entry.id,
+        title: info?.title ?? '',
+        deletedAt: trash.at ?? 0,
+        updatedAt: info?.updatedAt ?? 0,
+      });
+    }
+    return out.sort((a, b) => b.deletedAt - a.deletedAt);
+  }
+
+  /**
+   * Delete for good (A828, A855): idempotent once marked; callers that require owner confirmation
+   * (Android) confirm before calling this. Never exposed as an MCP tool.
+   */
+  purge(id: string): { id: string; purged: boolean } {
+    if (isPurged(this.workspace, id)) return { id, purged: false };
+    if (!this.ops.note(id)) throw new LocalError(404, 'note_not_found', 'No such note');
+    this.ops.purge(id);
+    return { id, purged: true };
   }
 
   /** `POST /api/daily` (A76, A820, A827): the notebook's own daily or weekly note. */

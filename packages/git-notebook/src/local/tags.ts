@@ -233,6 +233,15 @@ export class LocalTags {
     return { notes, descriptions: { ...done.descriptions } };
   }
 
+  /** Sets or clears (when blank) a tag's description in WorkspaceDoc (PEN-68, A1677). */
+  setTagDescription(tag: string, description: string): { tag: string; description: string | null } {
+    const norm = normaliseTag(tag);
+    if (!norm) throw new LocalError(400, 'invalid_request', 'Not a valid tag');
+    const workspace = this.notes.workspace;
+    setTagDescription(workspace, norm, description);
+    return { tag: norm, description: readTagDescriptions(workspace)[norm] ?? null };
+  }
+
   /** A note's document, or null when it is gone (deleted for good since). */
   private notesDoc(id: string) {
     try {
