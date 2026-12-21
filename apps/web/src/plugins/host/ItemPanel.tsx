@@ -1,12 +1,12 @@
 /**
  * A plugin item's columns (PEN-296 T3): its viewer, and the note's side panel beside it with the
- * same tabs a note has (Metadata, Comments, History, Local Graph) and then its plugin's panels,
- * each a frame of the plugin's. The panel opens, closes and remembers itself as a note's does.
+ * same tabs a note has (Metadata, Backlinks, Comments, History, Local Graph) and then its plugin's
+ * panels, each a frame of the plugin's. Uses the unified `useSidePanel` hook (A1980) so sizing,
+ * commands, and gone comment deliveries stay in step with Notes and Bases.
  */
 import type { RegisteredPlugin } from '@penmoss/plugins';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { useCommand } from '../../commands';
-import { record, useLayoutPart } from '../../analytics';
+import { record } from '../../analytics';
 import {
   type CommentsDraft,
   deviceAuthor,
@@ -16,18 +16,14 @@ import {
   NoteStats,
   type OpenNote,
   PANEL_TABS,
-  panelTabPref,
   reply,
   type SidePanelTab,
   useAgentSent,
-  useNotePanelInTab,
-  usePaneWidth,
-  useThreads,
+  useSidePanel,
 } from '../../notes';
 import { isNoteThread } from '@penmoss/model/comments';
 import type { PageChatStatus } from '@penmoss/plugins/frame';
 import { showToast } from '../../toasts';
-import { usePaneSize } from '../../shell';
 import { useNoteFolders } from '../../workspace';
 import { PluginFrame } from '../frame/PluginFrame';
 import { PageChat } from '../pages/PageChat';
@@ -75,29 +71,31 @@ export function ItemColumns({
   readonly chat?: boolean;
 }) {
   const columnsRef = useRef<HTMLDivElement>(null);
-  const [panelWidth, setPanelWidth] = usePaneSize('panel');
-  const pane = usePaneWidth(columnsRef, panelWidth);
-  const inTab = useNotePanelInTab(id, pane.wide);
-  const { panelMode, setPanelMode } = inTab;
-  const [tab, setTab] = useState<SidePanelTab>(
-    itemTabs().includes(inTab.panelTab) ? inTab.panelTab : 'info',
-  );
-  const [tabFocus, setTabFocus] = useState(0);
   const [activeThread, setActiveThread] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState<CommentsDraft>(false);
   const [showers] = useState(() => new Set<(thread: string) => void>());
   const [addingTag, setAddingTag] = useState(false);
   const [stats] = useState(() => new NoteStats());
-  const threads = useThreads(open.replica);
   const [chatDraft, setChatDraft] = useState<string | null>(null);
   const agentSent = useAgentSent(id);
-  const threadsRef = useRef(threads);
-  useLayoutEffect(() => {
-    threadsRef.current = threads;
-  });
   const folder = useNoteFolders(id);
-  const showPanel = panelMode === 'open';
-  useLayoutPart('panel', panelMode);
+
+  const panel = useSidePanel<SidePanelTab>({
+    id,
+    replica: open.replica,
+    measureRef: columnsRef,
+    allowedTabs: itemTabs(),
+    allowExtraTabs: true,
+    onAddNoteComment: () => setNoteDraft(true),
+  });
+
+  const threadsRef = useRef(panel.threads);
+  const openTabRef = useRef(panel.openTab);
+  useLayoutEffect(() => {
+    threadsRef.current = panel.threads;
+    openTabRef.current = panel.openTab;
+  });
+
   // Only the item's own plugin's panels, for its kind: a panel's frame gets this item, so no
   // other plugin's may (PEN-296 T3).
   const chatTab: ExtraPanelTab[] = chat
@@ -111,7 +109,7 @@ export function ItemColumns({
             <PageChat
               id={id}
               open={open}
-              threads={threads}
+              threads={panel.threads}
               draftMessage={chatDraft}
               onDraftUsed={() => setChatDraft(null)}
             />
@@ -122,69 +120,35 @@ export function ItemColumns({
   const pluginPanels: ExtraPanelTab[] =
     plugin?.status === 'on'
       ? plugin.manifest.panels
-          .filter((panel) => !panel.when || kind === `${plugin.id}/${panel.when.slice(5)}`)
-          .map((panel) => ({
-            tab: `panel:${plugin.id}/${panel.id}`,
-            label: panel.title,
+          .filter((entry) => !entry.when || kind === `${plugin.id}/${entry.when.slice(5)}`)
+          .map((entry) => ({
+            tab: `panel:${plugin.id}/${entry.id}`,
+            label: entry.title,
             icon: 'plugin',
             render: () => (
               <PluginFrame
                 plugin={plugin}
-                entry={panel.view}
+                entry={entry.view}
                 item={{ id, kind, title, doc: open.replica.doc }}
-                title={panel.title}
+                title={entry.title}
                 {...(controlRef ? { panel: controlRef } : {})}
                 testId="plugin-panel-frame"
               />
             ),
           }))
       : [];
-
   const panels = [...chatTab, ...pluginPanels];
-  const openTab = (next: SidePanelTab) => {
-    setTab(next);
-    if (!next.startsWith('panel:')) {
-      inTab.setPanelTab(next as Exclude<SidePanelTab, `panel:${string}`>);
-      panelTabPref.write(next as Exclude<SidePanelTab, `panel:${string}`>);
-    }
-    if (!showPanel) setPanelMode('open');
-  };
-  const toggleTab = (next: SidePanelTab) => {
-    if (showPanel && tab === next) {
-      setPanelMode('closed');
-      return;
-    }
-    openTab(next);
-    setTabFocus((count) => count + 1);
-  };
-  const toggleRef = useRef(toggleTab);
-  const openRef = useRef(openTab);
-  useLayoutEffect(() => {
-    toggleRef.current = toggleTab;
-    openRef.current = openTab;
-  });
-  useCommand('note.togglePanel', () => {
-    if (showPanel) setPanelMode('closed');
-    else openRef.current(tab);
-  });
-  useCommand('note.backlinks', () => toggleRef.current('info'));
-  useCommand('note.comments', () => toggleRef.current('comments'));
-  useCommand('note.history', () => toggleRef.current('history'));
-  useCommand('note.localGraph', () => toggleRef.current('graph'));
-  useCommand('note.addNoteComment', () => {
-    setNoteDraft(true);
-    openRef.current('comments');
-  });
+
   useLayoutEffect(() => {
     if (!controlRef) return;
     controlRef.current = {
       openComments: (draft) => {
         if (draft) setNoteDraft(draft);
-        openRef.current('comments');
+        openTabRef.current('comments');
       },
       revealThread: (thread) => {
         setActiveThread(thread);
-        openRef.current('comments');
+        openTabRef.current('comments');
       },
       onShowThread: (listener) => {
         showers.add(listener);
@@ -219,7 +183,7 @@ export function ItemColumns({
           return Promise.resolve({ sent: true });
         }
         setChatDraft(message);
-        openRef.current('panel:chat');
+        openTabRef.current('panel:chat');
         return Promise.resolve({ sent: false });
       },
     };
@@ -227,35 +191,35 @@ export function ItemColumns({
       controlRef.current = null;
     };
   }, [agentSent, controlRef, open.replica, showers]);
-  const shownTab = showPanel ? tab : null;
+
   return (
     <div
       ref={columnsRef}
       className="note-columns plugin-item-columns"
-      data-panel={showPanel ? 'open' : 'closed'}
-      data-over={showPanel && !pane.wide ? '' : undefined}
-      data-tab={shownTab ?? undefined}
-      style={{ '--pm-panel-width': `${panelWidth}rem` } as CSSProperties}
+      data-panel={panel.showPanel ? 'open' : 'closed'}
+      data-over={panel.panelOver ? '' : undefined}
+      data-tab={panel.shownTab ?? undefined}
+      style={{ '--pm-panel-width': `${panel.panelWidth}rem` } as CSSProperties}
     >
       {children}
       <NoteSidePanel<SidePanelTab>
         id={id}
-        tab={tab}
-        open={showPanel}
-        over={showPanel && !pane.wide}
-        width={panelWidth}
-        onWidth={setPanelWidth}
+        tab={panel.panelTab}
+        open={panel.showPanel}
+        over={panel.panelOver}
+        width={panel.panelWidth}
+        onWidth={panel.setPanelWidth}
         columnsRef={columnsRef}
-        tabFocus={tabFocus}
-        onOpenTab={openTab}
-        onToggleTab={toggleTab}
-        onClose={() => setPanelMode('closed')}
+        tabFocus={panel.tabFocus}
+        onOpenTab={panel.openTab}
+        onToggleTab={panel.togglePanel}
+        onClose={panel.closePanel}
         replica={open.replica}
         folder={folder}
         stats={stats}
         addingTag={addingTag}
         onAddingTag={setAddingTag}
-        threads={threads}
+        threads={panel.threads}
         activeThread={activeThread}
         onActiveThread={(thread, reveal) => {
           setActiveThread(thread);

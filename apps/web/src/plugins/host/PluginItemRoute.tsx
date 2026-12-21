@@ -4,7 +4,6 @@
  * plugin's viewer. While its plugin is off here, or isn't in this notebook, it says so and
  * offers to turn it on (T1).
  */
-import { MAX_BOOKMARKS } from '@penmoss/core/quick-access';
 import { displayTitle } from '@penmoss/core/titles';
 import { readTitle, setTitle } from '@penmoss/model/note';
 import {
@@ -29,23 +28,12 @@ import {
   type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { useCommand, useCommands, useCommandShown } from '../../commands';
-import {
-  COPIED_AGENT_REFERENCE,
-  type OpenNote,
-  useCopyAgentReference,
-  useNotes,
-  useOpenInBrowser,
-} from '../../notes';
+import { useCommands, useCommandShown } from '../../commands';
+import { type OpenNote, useItemNoteCommands, useNotes } from '../../notes';
 import { OpenInAppButton } from '../../relay';
-import { useQuickAccess } from '../../sidebar';
-import { navigate } from '../../router';
 import { useSource } from '../../sources';
 import { AppBar, InlineNameField, Menu, MenuItem, Segmented } from '../../shell';
-import { closeTabsOfTrashed, useStripEnd } from '../../tabs';
-import { showToast } from '../../toasts';
-import { trashedNote } from '../../trash';
-import { openNoteWindow } from '../../window';
+import { useStripEnd } from '../../tabs';
 import { PluginFrame } from '../frame/PluginFrame';
 import { PageFolderMenu } from '../pages/PageFolderMenu';
 import { ItemColumns, type ItemPanelControl } from './ItemPanel';
@@ -300,10 +288,7 @@ function ItemPage({
   readonly children: ReactNode;
 }) {
   const viewsName = useId();
-  const notes = useNotes();
   const registry = usePluginRegistry();
-  const quickAccess = useQuickAccess();
-  const copyAgentReference = useCopyAgentReference();
   const [renaming, setRenaming] = useState(false);
   const [permissions, setPermissions] = useState(false);
   const [pageDataOpen, setPageDataOpen] = useState(false);
@@ -312,40 +297,16 @@ function ItemPage({
   const pagesPlugin = registry.get(info.pluginId);
   // A page's Page Permissions… (PEN-297 T7): what its page.json asks, allowed here or not.
   const isPage = info.pluginId === PAGES_ID && notebook !== undefined;
-  useCommand('note.delete', () => {
-    const done = notes.deleteNote(id);
-    if (!closeTabsOfTrashed([id])) navigate('/');
-    trashedNote.set({ notes: [{ id, title }], done, from: notes });
+  const { pinned, canOpenInBrowser } = useItemNoteCommands({
+    id,
+    getTitle: () => title,
+    noun: info.name.toLowerCase(),
   });
-  useCommand('note.copyAgentReference', () => {
-    void copyAgentReference(id).then((done) =>
-      showToast({
-        text: done ? COPIED_AGENT_REFERENCE : 'Could not copy the agent reference',
-        tone: done ? 'done' : 'error',
-        testId: 'copy-status',
-      }),
-    );
-  });
-  useCommand(
-    'note.pinQuickAccess',
-    () => {
-      if (!quickAccess.toggle(id)) {
-        showToast({
-          text: `Quick Access is full: it holds ${MAX_BOOKMARKS} bookmarks. Remove one to pin this ${info.name.toLowerCase()}.`,
-          tone: 'error',
-        });
-      }
-    },
-    () => quickAccess.canChange,
-  );
-  useCommand('note.openInNewWindow', () => openNoteWindow(id));
-  const canOpenInBrowser = useOpenInBrowser(id);
   const commands = useCommands();
   const run = (command: string) => commands.run(command);
   // Set as Homepage while the Homepage plugin is on (PEN-389).
   const homepageShown = useCommandShown('note.setHomepage');
   const stripEnd = useStripEnd();
-  const pinned = quickAccess.ids.includes(id);
   const actions = (
     <div className="note-actions" data-testid="plugin-item-actions">
       <OpenInAppButton id={id} />

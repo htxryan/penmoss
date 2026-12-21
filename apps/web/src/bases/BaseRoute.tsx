@@ -23,7 +23,6 @@ import {
   laneValue,
   propertyLabel,
 } from '@penmoss/core/bases';
-import { MAX_BOOKMARKS } from '@penmoss/core/quick-access';
 import {
   type PropertyType,
   type PropertyValue,
@@ -43,34 +42,22 @@ import {
 } from '@penmoss/model/base-edit';
 import { setTitle } from '@penmoss/model/note';
 import { removeProperty, setProperty } from '@penmoss/model/properties';
-import { WorkspaceError } from '@penmoss/model/workspace';
 import { Icon } from '@penmoss/ui/icons';
 import type * as Y from '@y/y';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useCommand, useCommands, useCommandShown } from '../commands';
+import { useCommands, useCommandShown } from '../commands';
 import { EditOptionsDialog } from '../properties';
-import {
-  COPIED_AGENT_REFERENCE,
-  useCopyAgentReference,
-  useNoteList,
-  useNotes,
-  useOpenInBrowser,
-} from '../notes';
+import { moveNotes, useItemNoteCommands, useNoteList, useNotes } from '../notes';
 import { OpenInAppButton } from '../relay';
-import { useQuickAccess } from '../sidebar';
 import { navigate, notePath } from '../router';
 import { AppBar, InlineNameField, Menu, MenuItem, useNarrowWindow } from '../shell';
 import { useSource } from '../sources';
-import { closeTabsOfTrashed, usePaneGroup, useStripEnd, useTabs } from '../tabs';
+import { usePaneGroup, useStripEnd, useTabs } from '../tabs';
 import { showToast } from '../toasts';
-import { trashedNote } from '../trash';
-import { openNoteWindow } from '../window';
 import {
   folderChoices,
   FolderPicker,
-  folderTreeOf,
-  planMoveTo,
   useFolderTree,
   useWorkspace,
   useWorkspaceState,
@@ -289,21 +276,7 @@ function BasePage({
       const path = lane.key === null ? '' : String(lane.label);
       const folderId = path === '' ? null : (folderByPath(snapshot, path) ?? undefined);
       if (folderId === undefined) return;
-      const plan = planMoveTo(
-        folderTreeOf(workspace.getState().snapshot, list).tree,
-        fileId,
-        folderId,
-      );
-      if (plan.type !== 'move') {
-        if (plan.type === 'refused') showToast({ text: plan.reason, tone: 'error' });
-        return;
-      }
-      try {
-        workspace.apply(plan);
-      } catch (error) {
-        if (!(error instanceof WorkspaceError)) throw error;
-        showToast({ text: `${error.message}.`, tone: 'error' });
-      }
+      moveNotes(workspace, list, [fileId], folderId, { silentSuccess: true });
       return;
     }
     if (kind !== 'property') return;
@@ -317,6 +290,14 @@ function BasePage({
   };
 
   const moveCards = (fileIds: readonly string[], lane: Lane) => {
+    const by = view?.groupBy?.property;
+    if (by && laneKind(by) === 'folder') {
+      const path = lane.key === null ? '' : String(lane.label);
+      const folderId = path === '' ? null : (folderByPath(snapshot, path) ?? undefined);
+      if (folderId === undefined) return;
+      moveNotes(workspace, list, fileIds, folderId, { silentSuccess: true });
+      return;
+    }
     for (const fileId of fileIds) moveCard(fileId, lane);
   };
 
@@ -337,36 +318,11 @@ function BasePage({
   };
 
   // What a note's actions do, for a base (the same commands as the palette's).
-  const quickAccess = useQuickAccess();
-  const copyAgentReference = useCopyAgentReference();
-  useCommand('note.delete', () => {
-    const done = notes.deleteNote(id);
-    if (!closeTabsOfTrashed([id])) navigate('/');
-    trashedNote.set({ notes: [{ id, title }], done, from: notes });
+  const { pinned, canOpenInBrowser } = useItemNoteCommands({
+    id,
+    getTitle: () => title,
+    noun: 'base',
   });
-  useCommand('note.copyAgentReference', () => {
-    void copyAgentReference(id).then((done) =>
-      showToast({
-        text: done ? COPIED_AGENT_REFERENCE : 'Could not copy the agent reference',
-        tone: done ? 'done' : 'error',
-        testId: 'copy-status',
-      }),
-    );
-  });
-  useCommand(
-    'note.pinQuickAccess',
-    () => {
-      if (!quickAccess.toggle(id)) {
-        showToast({
-          text: `Quick Access is full: it holds ${MAX_BOOKMARKS} bookmarks. Remove one to pin this base.`,
-          tone: 'error',
-        });
-      }
-    },
-    () => quickAccess.canChange,
-  );
-  useCommand('note.openInNewWindow', () => openNoteWindow(id));
-  const canOpenInBrowser = useOpenInBrowser(id);
 
   const commands = useCommands();
   const runCommand = (command: string) => commands.run(command);
@@ -374,7 +330,6 @@ function BasePage({
   const homepageShown = useCommandShown('note.setHomepage');
   const stripEnd = useStripEnd();
   const phone = useNarrowWindow();
-  const pinned = quickAccess.ids.includes(id);
   const actions = (
     <div className="note-actions" data-testid="base-actions">
       <OpenInAppButton id={id} />
@@ -694,6 +649,7 @@ function BasePage({
           />
         ) : null}
         <BulkBar
+          activeId={id}
           selectedIds={selection.ids}
           properties={properties}
           schema={schema}

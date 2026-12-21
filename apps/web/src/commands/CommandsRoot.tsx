@@ -1,4 +1,3 @@
-import { buildTree } from '@penmoss/core/workspace';
 import {
   JournalScope,
   NoteSourceScopeOr,
@@ -14,7 +13,6 @@ import { openLightboxNow } from '@penmoss/editor';
 import { TrashedToast } from '../trash';
 import { showToast } from '../toasts';
 import { chooseTheme, resolveThemeSettings, toggleDarkMode } from '@penmoss/ui/theme';
-import { WorkspaceError } from '@penmoss/model/workspace';
 import {
   useContext,
   useEffect,
@@ -37,7 +35,7 @@ import { NewBaseDialog } from '../bases';
 import { EXTRACT_EVENT, extractTarget } from '@penmoss/editor';
 import { ExtractDialog, MergeOverlay } from '../composer';
 import { TemplateOverlay } from '../templates';
-import { displayTitle, useNoteList, useNotes, useSymbolCommandTitles } from '../notes';
+import { displayTitle, moveNotes, useNoteList, useNotes, useSymbolCommandTitles } from '../notes';
 import { openedNotes, recentNotes } from '../sidebar';
 import { NoScrollRecording } from '../analytics';
 import { desktop } from '@penmoss/host-api';
@@ -57,10 +55,7 @@ import { ItemIconPicker } from '../icons';
 import {
   folderChoices,
   FolderPicker,
-  folderTreeOf,
   ImportObsidianDialog,
-  moveSummary,
-  planMoveTo,
   useFolderTree,
   useWorkspace,
 } from '../workspace';
@@ -172,7 +167,7 @@ function LightboxHost() {
   return null;
 }
 
-/** How long "Moved to …" shows. */
+/** How long "Moved to …" / git status notices show. */
 const MOVED_MS = 3000;
 
 const RECENT_LIMIT = 9;
@@ -199,8 +194,6 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
   const overlay = useOverlay();
   /** The switcher's notes, fixed while it is open (the list re-sorts as notes change). */
   const [recent, setRecent] = useState<ReturnType<typeof recentNotes>>([]);
-  /** What the last "Move to folder…" did, shown for a moment (T39); `ok` when it moved. */
-  // In the window's toast stack (PEN-63): a check when it moved, a warning when it did not.
   const setMoved = (moved: { readonly text: string; readonly ok: boolean }) =>
     showToast({
       text: moved.text,
@@ -576,11 +569,7 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
         // In the notes' own source (A826): a tree's selection may be another section's.
         return (
           <NoteSourceScopeOr noteId={overlay.noteIds[0] ?? null}>
-            <MoveOverlay
-              noteIds={overlay.noteIds}
-              onClose={() => close()}
-              onMoved={(summary) => setMoved(summary)}
-            />
+            <MoveOverlay noteIds={overlay.noteIds} onClose={() => close()} />
           </NoteSourceScopeOr>
         );
       case 'cheatsheet':
@@ -597,57 +586,12 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
   }
 }
 
-/** "Move to folder…" (T39, A570): the picker, and the moves, in the notes' source. */
-function MoveOverlay({
-  noteIds,
-  onClose,
-  onMoved,
-}: {
-  noteIds: readonly string[];
-  onClose: () => void;
-  onMoved: (summary: ReturnType<typeof moveSummary>) => void;
-}) {
+/** "Move to folder…" (T39, A570, A1980): the picker, and the moves, in the notes' source. */
+function MoveOverlay({ noteIds, onClose }: { noteIds: readonly string[]; onClose: () => void }) {
   const workspace = useWorkspace();
   const list = useNoteList();
   /** The folder tree, built only while the folder picker is open (not on every edit). */
   const tree = useFolderTree(true)?.tree ?? null;
-  const close = onClose;
-  const setMoved = onMoved;
-  /** Moves every note to the end of one folder, in order; says what happened. */
-  const moveNotes = (
-    tree: ReturnType<typeof buildTree>,
-    noteIds: readonly string[],
-    folderId: string | null,
-  ) => {
-    close();
-    const where = folderChoices(tree).find((choice) => choice.id === folderId)?.path ?? 'Top level';
-    let moved = 0;
-    let refused = 0;
-    let problem: string | null = null;
-    for (const noteId of noteIds) {
-      // Each move from the tree as the last one left it, so they keep their order.
-      const plan = planMoveTo(
-        folderTreeOf(workspace.getState().snapshot, list).tree,
-        noteId,
-        folderId,
-      );
-      if (plan.type === 'refused') {
-        problem = plan.reason;
-        refused++;
-        continue;
-      }
-      if (plan.type === 'noop') continue;
-      try {
-        workspace.apply(plan);
-        moved++;
-      } catch (error) {
-        if (!(error instanceof WorkspaceError)) throw error;
-        problem = `${error.message}.`;
-        refused++;
-      }
-    }
-    setMoved(moveSummary({ asked: noteIds.length, moved, refused, problem, where }));
-  };
 
   if (!tree) return null;
   const folderOf = (noteId: string) =>
@@ -657,15 +601,20 @@ function MoveOverlay({
   const titles = noteIds.map((noteId) =>
     displayTitle(list.find((note) => note.id === noteId)?.title ?? ''),
   );
+  const choices = folderChoices(tree);
   return (
     <FolderPicker
       title={titles.length === 1 ? titles[0]! : `${titles.length} notes`}
       count={titles.length}
-      choices={folderChoices(tree)}
+      choices={choices}
       // Several notes in different folders: none of them is "here".
       currentId={places.size === 1 ? [...places][0]! : undefined}
-      onChoose={(folderId) => moveNotes(tree, noteIds, folderId)}
-      onClose={() => close()}
+      onChoose={(folderId) => {
+        onClose();
+        const where = choices.find((choice) => choice.id === folderId)?.path ?? 'Top level';
+        moveNotes(workspace, list, noteIds, folderId, { where });
+      }}
+      onClose={() => onClose()}
     />
   );
 }

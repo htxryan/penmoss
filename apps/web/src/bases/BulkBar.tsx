@@ -15,25 +15,14 @@ import {
 } from '@penmoss/core/properties';
 import { counted } from '@penmoss/core/words';
 import { readProperty, removeProperty, setProperty } from '@penmoss/model/properties';
-import { changeTagInDoc, setFrontmatterTag } from '@penmoss/model/tags';
-import { WorkspaceError } from '@penmoss/model/workspace';
 import { Select } from '@penmoss/ui/controls/Select';
 import { Icon } from '@penmoss/ui/icons';
 import { useMemo, useState } from 'react';
-import { useNoteList, useNotes } from '../notes';
+import { moveNotes, tagNotes, trashNotes, useNoteList, useNotes } from '../notes';
 import { ConfirmDialog, Menu, MenuItem } from '../shell';
 import { TagNotesDialog, type TagNotesTarget } from '../tags';
-import { closeTabsOfTrashed } from '../tabs';
 import { ActionToast, showToast, ToastSlot, useHeldTimeout } from '../toasts';
-import { trashAll, trashedNote } from '../trash';
-import {
-  folderChoices,
-  FolderPicker,
-  folderTreeOf,
-  planMoveTo,
-  useFolderTree,
-  useWorkspace,
-} from '../workspace';
+import { folderChoices, FolderPicker, useFolderTree, useWorkspace } from '../workspace';
 import { type BulkPropertyOp, computeBulkPropertyValue } from './selection';
 
 interface BulkUndoRecord {
@@ -49,12 +38,14 @@ interface BulkUndoRecord {
 const UNDO_MS = 8000;
 
 export function BulkBar({
+  activeId,
   selectedIds,
   properties,
   schema,
   titleOf,
   onClear,
 }: {
+  readonly activeId?: string | null;
   readonly selectedIds: readonly string[];
   readonly properties: readonly BaseProperty[];
   readonly schema: PropertySchema;
@@ -134,61 +125,19 @@ export function BulkBar({
   const applyTag = async (tag: string) => {
     if (!tagTarget) return;
     const { mode, ids } = tagTarget;
-    const changing = ids.filter((id) => {
-      const has = (noteTagsById.get(id) ?? []).includes(tag);
-      return mode === 'add' ? !has : has;
-    });
-    await Promise.all(
-      changing.map((noteId) =>
-        notes.editNote(noteId, (doc) => {
-          if (mode === 'add') setFrontmatterTag(doc, tag, true);
-          else changeTagInDoc(doc, { from: tag, to: null, nested: false });
-        }),
-      ),
-    );
     setTagTarget(null);
-    showToast({
-      text:
-        mode === 'add'
-          ? `Added #${tag} to ${counted(changing.length, 'note')}`
-          : `Removed #${tag} from ${counted(changing.length, 'note')}`,
-      tone: 'done',
-      testId: 'base-bulk-toast',
-    });
+    await tagNotes(notes, mode, ids, tag, (id) => noteTagsById.get(id) ?? []);
   };
 
   const moveSelected = (folderId: string | null) => {
     setMoving(false);
-    let moved = 0;
-    for (const noteId of selectedIds) {
-      const fresh = folderTreeOf(workspace.getState().snapshot, list).tree;
-      const plan = planMoveTo(fresh, noteId, folderId);
-      if (plan.type !== 'move') continue;
-      try {
-        workspace.apply(plan);
-        moved++;
-      } catch (error) {
-        if (!(error instanceof WorkspaceError)) throw error;
-        showToast({ text: `${error.message}.`, tone: 'error' });
-        break;
-      }
-    }
-    if (moved > 0) {
-      showToast({
-        text: `Moved ${counted(moved, 'note')}.`,
-        tone: 'done',
-        testId: 'base-bulk-toast',
-      });
-    }
+    moveNotes(workspace, list, selectedIds, folderId);
   };
 
   const trashSelected = () => {
     setTrashing(false);
-    const ids = [...selectedIds];
-    const records = ids.map((noteId) => ({ id: noteId, title: titleOf(noteId) }));
-    const done = trashAll(ids, (noteId) => notes.deleteNote(noteId));
-    closeTabsOfTrashed(ids);
-    trashedNote.set({ notes: records, done, from: notes });
+    const records = selectedIds.map((noteId) => ({ id: noteId, title: titleOf(noteId) }));
+    void trashNotes(notes, records, { activeId: activeId ?? null });
     onClear();
   };
 

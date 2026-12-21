@@ -11,19 +11,17 @@ import {
   showPendingComment,
   type CollabEditor,
 } from '@penmoss/editor';
-import { shownInNote } from '@penmoss/model/comments';
-import type { Yjs14Replica } from '@penmoss/model/yjs14';
+import { shownInNote, type PlacedThread } from '@penmoss/model/comments';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useCommand } from '../commands';
-import type { Workspace } from '../workspace';
 import type { FloatingComment } from './CommentPopover';
-import { floats, useGoneDeliveries, useThreads } from './comments';
+import { floats } from './comments';
 
 export function useNoteComments({
   id,
   ready,
-  replica,
-  workspace,
+  hasReplica,
+  threads,
   editorRef,
   slotRef,
   showPanel,
@@ -31,16 +29,13 @@ export function useNoteComments({
 }: {
   readonly id: string;
   readonly ready: boolean;
-  readonly replica: Yjs14Replica | null;
-  readonly workspace: Workspace | null;
+  readonly hasReplica: boolean;
+  readonly threads: readonly PlacedThread[];
   readonly editorRef: RefObject<CollabEditor | null>;
   readonly slotRef: RefObject<HTMLDivElement | null>;
   readonly showPanel: boolean;
   readonly showComments: () => void;
 }) {
-  const threads = useThreads(replica);
-  useGoneDeliveries(replica, workspace);
-
   /** The thread picked in the panel or the note (T48). */
   const [activeThread, setActiveThread] = useState<string | null>(null);
   /**
@@ -128,7 +123,7 @@ export function useNoteComments({
       setNoteDraft(true);
       showComments();
     },
-    () => replica !== null,
+    () => hasReplica,
   );
 
   /** A thread picked in the Comments tab; one with a passage floats there (T52 item 5). */
