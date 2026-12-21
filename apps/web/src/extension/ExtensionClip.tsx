@@ -26,48 +26,28 @@ import {
   type SavedCapture,
 } from '../capture';
 import { desktop } from '@penmoss/host-api';
+import {
+  sendExtensionMessage,
+  type ExtensionRuntimeLike,
+  type PendingClipAction,
+} from '@penmoss/host-api/extension-messages';
 import { openPeriodic, today } from '../journal';
 import { useNotes } from '../notes';
 import { useSourcesRegistry, useSourcesState } from '../sources';
 import { useWorkspace } from '../workspace';
 import { currentExtensionBackend } from './start';
 
-type ClipActionKind =
-  | 'penmoss.save-selection'
-  | 'penmoss.add-selection-today'
-  | 'penmoss.save-link'
-  | 'penmoss.clip-linked-page'
-  | 'penmoss.save-picture'
-  | 'penmoss.clip-page';
-
-export interface PendingClipPayload {
-  readonly kind: ClipActionKind;
-  readonly tabId?: number;
-  readonly url: string;
-  readonly title: string;
-  readonly html?: string;
-  readonly selection?: string;
-  readonly linkUrl?: string;
-  readonly srcUrl?: string;
-  readonly width?: number;
-  readonly height?: number;
-  readonly cut?: boolean;
-  readonly autoSave?: boolean;
-}
-
-interface ExtensionClipRuntime {
-  sendMessage(message: unknown): Promise<unknown>;
-}
+export type PendingClipPayload = PendingClipAction;
 
 interface ExtensionPermissionsApi {
   contains(perms: { readonly permissions: readonly string[] }): Promise<boolean>;
   request(perms: { readonly permissions: readonly string[] }): Promise<boolean>;
 }
 
-function getRuntime(): ExtensionClipRuntime | null {
+function getRuntime(): ExtensionRuntimeLike | null {
   const g = globalThis as {
-    chrome?: { runtime?: ExtensionClipRuntime };
-    browser?: { runtime?: ExtensionClipRuntime };
+    chrome?: { runtime?: ExtensionRuntimeLike };
+    browser?: { runtime?: ExtensionRuntimeLike };
   };
   return g.browser?.runtime ?? g.chrome?.runtime ?? null;
 }
@@ -142,26 +122,9 @@ export function ExtensionClip({
     const runtime = getRuntime();
     if (!runtime) return;
     let alive = true;
-    void runtime
-      .sendMessage({ type: 'penmoss:clip:readActiveTab' })
-      .then((raw) => {
+    void sendExtensionMessage(runtime, 'penmoss:clip:readActiveTab')
+      .then((answer) => {
         if (!alive) return;
-        const answer = raw as
-          | {
-              readonly ok: true;
-              readonly snapshot: {
-                readonly tabId: number;
-                readonly url: string;
-                readonly title: string;
-                readonly html: string;
-                readonly selection: string;
-                readonly width: number;
-                readonly height: number;
-                readonly cut: boolean;
-              };
-            }
-          | { readonly ok: false; readonly reason?: unknown }
-          | null;
         if (answer?.ok === true) {
           setPending({
             kind: 'penmoss.clip-page',
@@ -199,9 +162,11 @@ export function ExtensionClip({
   const handleToggleScreenshot = async (checked: boolean) => {
     if (checked && isChromeHost()) {
       const runtime = getRuntime();
-      const check = (await runtime
-        ?.sendMessage({ type: 'penmoss:clip:hasScreenshotPermission' })
-        .catch(() => null)) as { readonly granted?: boolean } | null;
+      const check = runtime
+        ? await sendExtensionMessage(runtime, 'penmoss:clip:hasScreenshotPermission').catch(
+            () => null,
+          )
+        : null;
       if (!check?.granted) {
         const perms = getPermissions();
         if (perms) {
@@ -384,17 +349,9 @@ export function ExtensionClip({
               };
             }
             if (!runtime) return { ok: false, reason: 'network' };
-            const raw = (await runtime
-              .sendMessage({ type: 'penmoss:clipLinkedPage', url })
-              .catch(() => null)) as
-              | {
-                  readonly ok: true;
-                  readonly url: string;
-                  readonly contentType: string | null;
-                  readonly base64: string;
-                }
-              | { readonly ok: false; readonly reason?: unknown; readonly status?: unknown }
-              | null;
+            const raw = await sendExtensionMessage(runtime, 'penmoss:clipLinkedPage', {
+              url,
+            }).catch(() => null);
             if (raw?.ok === true) {
               return {
                 ok: true,
@@ -418,18 +375,12 @@ export function ExtensionClip({
               };
             }
             if (!runtime) return { ok: false, reason: 'screenshot' };
-            const shot = (await runtime
-              .sendMessage({
-                type: 'penmoss:clip:screenshot',
-                ...(action.tabId !== undefined ? { tabId: action.tabId } : {}),
-                ...(action.width !== undefined ? { width: action.width } : {}),
-                ...(action.height !== undefined ? { height: action.height } : {}),
-                ...(action.cut !== undefined ? { cut: action.cut } : {}),
-              })
-              .catch(() => null)) as
-              | { readonly ok: true; readonly base64: string; readonly cut: boolean }
-              | { readonly ok: false; readonly reason?: unknown }
-              | null;
+            const shot = await sendExtensionMessage(runtime, 'penmoss:clip:screenshot', {
+              ...(action.tabId !== undefined ? { tabId: action.tabId } : {}),
+              ...(action.width !== undefined ? { width: action.width } : {}),
+              ...(action.height !== undefined ? { height: action.height } : {}),
+              ...(action.cut !== undefined ? { cut: action.cut } : {}),
+            }).catch(() => null);
             if (shot?.ok === true) {
               return {
                 ok: true,
