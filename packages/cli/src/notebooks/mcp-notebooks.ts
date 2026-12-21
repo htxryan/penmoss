@@ -24,13 +24,18 @@ import {
   LocalMcpServer,
   LocalNotebook,
   NotebookBusy,
-  SlotQueue,
   type Freshness,
   type LocalMeaning,
   type LocalServerPresentation,
   type NotebookSet,
   type ServedNotebook,
 } from '@penmoss/git-notebook/local';
+import {
+  collectPluginSpecs,
+  disambiguateNames,
+  ServedSlot,
+  timeoutPushScheduler,
+} from '@penmoss/git-notebook/served';
 import { FileStorage } from '@penmoss/git-notebook/node';
 import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -50,12 +55,6 @@ import {
   serveLines,
 } from './mcp-shared';
 import type { NotebookRegistry, StoredNotebook } from './registry';
-import {
-  mergeAgentBlocks,
-  mergeAgentKinds,
-  type AgentBlock,
-  type AgentKind,
-} from '@penmoss/plugins/agent';
 import { notebookPlugins, PluginStatesFile, type NotebookAgentSpecs } from '../plugins';
 
 /** Pages' kind (Penmoss's own plugin), whose items the Mac app can preview (PEN-335). */
@@ -92,13 +91,11 @@ function servedClones(all: readonly StoredNotebook[]): ServedClone[] {
       .sort((a, b) => rank(a) - rank(b) || a.added.localeCompare(b.added));
     return agents.length > 0 ? [agents[0]!] : [];
   });
-  const nameOf = (entry: StoredNotebook) => entry.notebookName ?? entry.name;
-  const count = new Map<string, number>();
-  for (const entry of chosen) count.set(nameOf(entry), (count.get(nameOf(entry)) ?? 0) + 1);
-  return chosen.map((entry) => ({
-    name: count.get(nameOf(entry))! > 1 ? `${nameOf(entry)} (${entry.name})` : nameOf(entry),
-    entry,
-  }));
+  return disambiguateNames(
+    chosen,
+    (entry) => entry.notebookName ?? entry.name,
+    (entry) => entry.name,
+  ).map(({ name, item }) => ({ name, entry: item }));
 }
 
 /** The clone as a slot holds it: re-opened whenever another process changed it on disk. */
@@ -115,12 +112,6 @@ interface SlotHost {
   readonly now: () => number;
 }
 
-const late = (ms: number) =>
-  new Promise<'late'>((resolve) => {
-    const timer = setTimeout(() => resolve('late'), ms);
-    timer.unref?.();
-  });
-
 /** One notebook of the server: its clone, queue, pending edits and timers. */
 class Slot implements MeaningTarget {
   private held: Held | null = null;
@@ -128,9 +119,8 @@ class Slot implements MeaningTarget {
   private meaning: LocalMeaning | null = null;
   /** Edits not pushed yet: this server's, or a stopped one's left on disk. */
   pending = false;
-  private readonly queue = new SlotQueue();
+  private readonly slot: ServedSlot<Held>;
   private started: Promise<void> | null = null;
-  private push: ReturnType<typeof setTimeout> | null = null;
   /** When an agent's call last used it. */
   lastUsed = 0;
   /** A sync went through: only then is the remote asked for its head (the channel). */
@@ -144,7 +134,26 @@ class Slot implements MeaningTarget {
     private readonly host: SlotHost,
     /** Its logs name it: there are several (`penmoss mcp`), not one (`--notebook`). */
     private readonly named = true,
-  ) {}
+  ) {
+    this.slot = new ServedSlot<Held>({
+      runWithOpen: (purpose, work, waitMs) => this.runWithOpen(purpose, work, waitMs),
+      usePurpose: 'penmoss mcp',
+      ensureReady: () => this.start(),
+      isFresh: () => this.syncedRecently(),
+      pullBeforeUse: async () => {
+        await this.syncUnlocked('fresh');
+      },
+      afterUse: (_open, write) => {
+        if (write) this.pending = true;
+        return write;
+      },
+      onPush: async () => {
+        await this.syncUnlocked('push');
+        return false;
+      },
+      push: timeoutPushScheduler(host.pushDelayMs, () => this.slot.pushNow()),
+    });
+  }
 
   /** What its log lines start with after `penmoss: `. */
   private get prefix(): string {
@@ -166,14 +175,14 @@ class Slot implements MeaningTarget {
     shippedPlugins: string | undefined,
   ): Promise<NotebookAgentSpecs> {
     const id = this.entry.notebookId ?? this.entry.localId;
-    return this.exclusive('penmoss mcp (plugins)', async (current) =>
+    return this.slot.withOpen('penmoss mcp (plugins)', async (current) =>
       notebookPlugins(current.engine, await file.read(id), notebooks, shippedPlugins),
     );
   }
 
   /** Reads under the clone's lock for indexing: not an agent's use, so no pull follows. */
   read<T>(run: (notebook: LocalNotebook) => T | Promise<T>): Promise<T> {
-    return this.exclusive('penmoss mcp (meaning)', async (current) => run(current.notebook));
+    return this.slot.withOpen('penmoss mcp (meaning)', async (current) => run(current.notebook));
   }
 
   give(meaning: LocalMeaning | null): void {
@@ -221,92 +230,67 @@ class Slot implements MeaningTarget {
   }
 
   /** Runs a tool's work on the notebook, under the clone's lock. */
-  async use<T>(
+  use<T>(
     write: boolean,
     run: (notebook: LocalNotebook) => Promise<T> | T,
     waitMs?: number,
   ): Promise<T> {
     this.lastUsed = this.host.now();
-    const starting = this.start();
-    if (waitMs === undefined) await starting;
-    else if ((await Promise.race([starting.then(() => 'ready' as const), late(waitMs)])) === 'late')
-      throw new NotebookBusy(this.name);
-    // Nobody synced it within a pull's interval: the copy may be old, so pull before answering.
-    if (!(await this.syncedRecently())) await this.sync('fresh');
-    return this.exclusive(
-      'penmoss mcp',
-      async (current) => {
-        const out = await run(current.notebook);
-        if (write) {
-          this.pending = true;
-          this.schedulePush();
-        }
-        return out;
-      },
-      waitMs,
+    return this.slot.use(
+      write,
+      (current) => run(current.notebook),
+      waitMs === undefined ? undefined : { waitMs, name: this.name },
     );
   }
 
-  private schedulePush(): void {
-    if (this.push) clearTimeout(this.push);
-    this.push = setTimeout(() => {
-      this.push = null;
-      void this.sync('push');
-    }, this.host.pushDelayMs);
-  }
-
-  /** One thing at a time, under the clone's lock, on the latest state on disk. */
-  private exclusive<T>(
+  /** Runs `run` under the clone's file lock on the latest state on disk (caller holds the queue). */
+  private runWithOpen<T>(
     what: string,
     run: (current: Held) => Promise<T>,
     waitMs?: number,
   ): Promise<T> {
     const { clones } = this.host;
     const entry = this.entry;
-    return this.queue.run(
-      () =>
-        clones
-          .withLock(
-            entry,
-            what,
-            async () => {
-              const storage = new FileStorage(clones.dir(entry));
-              const generation = await storage.generation();
-              if (!this.held || this.held.generation !== generation) {
-                const opened = await clones.open(entry);
-                this.held = {
-                  ...opened,
-                  // save_version commits now (G6), through the same checks as any sync (A841).
-                  notebook: new LocalNotebook(
-                    new NotebookOps(opened.engine),
-                    Date.now,
-                    async () => {
-                      await clones.sync(entry, opened);
-                    },
-                    { side: 'mcp' },
-                  ),
-                  generation,
-                };
-                if (this.meaning) this.held.notebook.useMeaning(this.meaning);
-              }
-              const current = this.held;
-              try {
-                return await run(current);
-              } finally {
-                await current.engine.save();
-                current.generation = await current.storage.generation();
-              }
-            },
-            waitMs ?? LOCK_WAIT_MS,
-          )
-          .catch((error: unknown) => {
-            // Another process holds the clone for longer than a read across notebooks waits.
-            if (waitMs !== undefined && error instanceof CliError && error.code === 'notebook_busy')
-              throw new NotebookBusy(this.name);
-            throw error;
-          }),
-      waitMs === undefined ? undefined : { waitMs, name: this.name },
-    );
+    return clones
+      .withLock(
+        entry,
+        what,
+        async () => {
+          const storage = new FileStorage(clones.dir(entry));
+          const generation = await storage.generation();
+          if (!this.held || this.held.generation !== generation) {
+            const opened = await clones.open(entry);
+            this.held = {
+              ...opened,
+              // save_version commits now (G6), through the same checks as any sync (A841).
+              notebook: new LocalNotebook(
+                new NotebookOps(opened.engine),
+                Date.now,
+                async () => {
+                  await clones.sync(entry, opened);
+                },
+                { side: 'mcp' },
+              ),
+              generation,
+            };
+            if (this.meaning) this.held.notebook.useMeaning(this.meaning);
+          }
+          const current = this.held;
+          try {
+            return await run(current);
+          } finally {
+            await current.engine.save();
+            current.generation = await current.storage.generation();
+          }
+        },
+        waitMs ?? LOCK_WAIT_MS,
+      )
+      .catch((error: unknown) => {
+        // Another process holds the clone for longer than a read across notebooks waits.
+        if (waitMs !== undefined && error instanceof CliError && error.code === 'notebook_busy')
+          throw new NotebookBusy(this.name);
+        throw error;
+      });
   }
 
   /** When any process last synced this clone with its remote (PEN-284). */
@@ -314,10 +298,10 @@ class Slot implements MeaningTarget {
     return this.host.clones.syncedAt(this.entry);
   }
 
-  /** Syncs under the lock and logs what it found; a failure is logged, never thrown. */
-  sync(why: string): Promise<NotebookSyncSummary | undefined> {
+  /** Syncs under the lock (caller holds the slot queue) and logs what it found; never throws. */
+  private syncUnlocked(why: string): Promise<NotebookSyncSummary | undefined> {
     const { io, clones } = this.host;
-    return this.exclusive(`penmoss mcp (${why})`, async (current) => {
+    return this.runWithOpen(`penmoss mcp (${why})`, async (current) => {
       const done = await clones.sync(this.entry, current);
       this.syncedOnce = true;
       const meta = current.engine.replica.state;
@@ -338,6 +322,11 @@ class Slot implements MeaningTarget {
     });
   }
 
+  /** Syncs under the lock and logs what it found; a failure is logged, never thrown. */
+  sync(why: string): Promise<NotebookSyncSummary | undefined> {
+    return this.slot.exclusive(() => this.syncUnlocked(why));
+  }
+
   /** The pull's turn: only while in use, and only when no process synced it just now. */
   async pull(): Promise<void> {
     if (!this.started || this.host.now() - this.lastUsed > IN_USE_MS) return;
@@ -346,15 +335,14 @@ class Slot implements MeaningTarget {
   }
 
   stopTimers(): void {
-    if (this.push) clearTimeout(this.push);
-    this.push = null;
+    void this.slot.stop();
     this.channel?.stop();
   }
 
   /** Waits for its first sync and what is queued: a call, a sync. */
   async idle(): Promise<void> {
     await this.started;
-    await this.queue.idle();
+    await this.slot.idle();
   }
 }
 
@@ -525,29 +513,23 @@ export class McpNotebooks {
       // What the plugins on here add, each notebook's (PEN-296 T5).
       plugins: async () => {
         const slots = this.only ? [this.served[0]!] : await this.refresh();
-        const kinds = new Map<string, readonly AgentKind[]>();
-        const blocks = new Map<string, readonly AgentBlock[]>();
-        for (const slot of slots) {
-          const specs = await slot
-            .plugins(pluginStates, this.only ? null : [slot.name], this.options.shippedPlugins)
-            .catch((error: unknown) => {
-              io.log(`penmoss: ${slot.name}'s plugins: ${String(error)}`);
-              return { kinds: [], blocks: [] };
-            });
-          kinds.set(slot.name, specs.kinds);
-          blocks.set(slot.name, specs.blocks);
-        }
         // Pages, when the host can run one out of sight (PEN-335): preview_page.
         const preview = this.options.previewPage;
-        const previewed = (list: readonly AgentKind[]) =>
-          preview
-            ? list.map((each) => (each.kind === PAGES_KIND ? { ...each, preview } : each))
-            : list;
-        if (this.only) {
-          const name = slots[0]!.name;
-          return { kinds: previewed(kinds.get(name) ?? []), blocks: blocks.get(name) ?? [] };
-        }
-        return { kinds: previewed(mergeAgentKinds(kinds)), blocks: mergeAgentBlocks(blocks) };
+        return collectPluginSpecs(
+          slots.map((slot) => [slot.name, slot] as const),
+          (_name, slot) =>
+            slot.plugins(pluginStates, this.only ? null : [slot.name], this.options.shippedPlugins),
+          (name, error) => io.log(`penmoss: ${name}'s plugins: ${String(error)}`),
+          {
+            single: Boolean(this.only),
+            ...(preview
+              ? {
+                  mapKinds: (list) =>
+                    list.map((each) => (each.kind === PAGES_KIND ? { ...each, preview } : each)),
+                }
+              : {}),
+          },
+        );
       },
       meaning: meaningOn,
       ...(io.onToolCall ? { onToolCall: (call) => io.onToolCall?.(call) } : {}),
