@@ -112,7 +112,7 @@ internal object TagChangeWords {
 
     /** Why a change did not go through: the notebook's own words for a refusal. */
     fun failed(error: Throwable): String = when (error) {
-        is ApiException -> error.message ?: "Could not change the tag (HTTP ${error.status})"
+        is ApiException -> error.message ?: "Could not change the tag (${error.code})"
         else -> "Could not change the tag: ${error.message ?: "the notebook didn’t answer"}"
     }
 

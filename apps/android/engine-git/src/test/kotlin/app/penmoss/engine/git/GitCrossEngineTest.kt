@@ -740,7 +740,7 @@ class GitCrossEngineTest {
             api.purgeNote(noteId)
             fail("purged without the owner")
         } catch (error: ApiException) {
-            assertEquals(403, error.status)
+            assertEquals("not_confirmed", error.code)
         }
         // The words name the note as the branch has it, isolated, its bidi controls taken out.
         val asked = words.single()

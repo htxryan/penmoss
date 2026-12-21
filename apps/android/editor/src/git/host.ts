@@ -2,7 +2,7 @@
  * A git notebook's engine on Android (T50 G7, G8; A822, A825, A859, A872): the TypeScript engine
  * every client runs, in a WebView with no screen of its own, beside the editor's. The app's
  * Kotlin moves bytes (JGit, the Keystore) and keeps Room; this page merges, renders and answers
- * the notes server (`server.ts`) that Room syncs with. Kotlin never reads Yjs (A11).
+ * the notebook RPC table (`rpc/dispatch.ts`) that Room syncs with. Kotlin never reads Yjs (A11).
  *
  * As the Mac's `GitEngineHost`: a push once edits settle (N seconds, at most five delays after the
  * first), a pull on resume and every M minutes while the app is in front, Sync now, and one short
@@ -41,14 +41,14 @@ import { NotebookDescriber, type AiPort } from './describer';
 import { TagDescriber } from './tag-describer';
 import {
   emptyState,
-  LocalServer,
-  SERVER_STATE_KEY,
+  RPC_STATE_KEY,
   type NotebookAnswer,
   type NotebookCall,
-  type RecoverAnswer,
-  type ServerHooks,
-  type ServerState,
-} from './server';
+  type RpcHooks,
+  type RpcState,
+} from './rpc/context';
+import { NotebookRpc } from './rpc/dispatch';
+import type { RecoverAnswer } from './rpc/recovery';
 
 /** What the app shows of a notebook's sync (Settings → Git notebooks, the status line). */
 export interface GitSyncStatus {
@@ -143,7 +143,7 @@ export interface HostOptions {
 
 export class AndroidGitHost {
   private engine: GitNotebookEngine | null = null;
-  private server: LocalServer | null = null;
+  private rpc: NotebookRpc | null = null;
   private current: GitSyncStatus = STARTING;
   private pushTimer: ReturnType<typeof setTimeout> | null = null;
   private firstChangeAt: number | null = null;
@@ -188,8 +188,8 @@ export class AndroidGitHost {
     return this.engine;
   }
 
-  get serverForTests(): LocalServer | null {
-    return this.server;
+  get rpcForTests(): NotebookRpc | null {
+    return this.rpc;
   }
 
   private set(patch: Partial<GitSyncStatus>): void {
@@ -198,7 +198,7 @@ export class AndroidGitHost {
     this.options.onStatus(this.current);
   }
 
-  /** Opens the engine and its server, and starts syncing. Resolves once the server answers. */
+  /** Opens the engine and its RPC dispatcher, and starts syncing. Resolves once ready. */
   async start(): Promise<{ epoch: string; fresh: boolean; persisted: boolean | null }> {
     // Ask that the store be kept under low storage (A886); a WebView may not grant it, and the
     // app keeps what it asked and got.
@@ -218,13 +218,13 @@ export class AndroidGitHost {
     this.engine = engine;
     const ops = new NotebookOps(engine, this.now);
     const notebook = new LocalNotebook(ops, this.now, () => this.syncNow('now'));
-    const saved = (await this.options.kv.get(SERVER_STATE_KEY)) as ServerState | undefined;
-    // A store without the server's bookkeeping is a new one: a new epoch, so the phone's copies
+    const saved = (await this.options.kv.get(RPC_STATE_KEY)) as RpcState | undefined;
+    // A store without the dispatcher's bookkeeping is a new one: a new epoch, so the phone's copies
     // are replaced from git, never merged into nothing (A1735).
     const fresh = !(saved && typeof saved.epoch === 'string');
     const state = saved && typeof saved.epoch === 'string' ? saved : emptyState();
-    if (!saved) await this.options.kv.write([[SERVER_STATE_KEY, state]]);
-    const hooks: ServerHooks = {
+    if (!saved) await this.options.kv.write([[RPC_STATE_KEY, state]]);
+    const hooks: RpcHooks = {
       changed: async () => {
         await engine.save();
         // No network: Offline at once (#170 F9, #174 review), not after the next push fails.
@@ -237,11 +237,11 @@ export class AndroidGitHost {
       now: this.now,
       synced: () => this.fetched,
     };
-    this.server = new LocalServer(engine, ops, notebook, hooks, state, (next) =>
-      this.options.kv.write([[SERVER_STATE_KEY, next]]),
+    this.rpc = new NotebookRpc(engine, ops, notebook, hooks, state, (next) =>
+      this.options.kv.write([[RPC_STATE_KEY, next]]),
     );
     // Before anything is answered, so Room's old copies are never replaced first (A886).
-    this.server.holdOldCopies(this.options.roomEpochs ?? []);
+    this.rpc.holdOldCopies(this.options.roomEpochs ?? []);
     if (this.options.ai) {
       const describer = new NotebookDescriber(
         {
@@ -275,7 +275,7 @@ export class AndroidGitHost {
         this.options.ai,
         this.now,
       );
-      this.server.useDescriber(describer, tags);
+      this.rpc.useDescriber(describer, tags);
       // Every change, typed here or brought by a sync (its description's own write too, which
       // the text hash then skips).
       this.offs.push(engine.replica.onChange((ids) => describer.changed(ids)));
@@ -298,12 +298,11 @@ export class AndroidGitHost {
     return { epoch: state.epoch, fresh, persisted };
   }
 
-  /** One of the app's calls to the notebook (A1753). */
+  /** One of the app's calls to the notebook (A1753, A1984). */
   async call(call: NotebookCall): Promise<NotebookAnswer> {
-    const server = this.server;
-    if (!server)
-      return { ok: false, status: 503, code: 'starting', message: 'The notebook is opening' };
-    return server.call(call);
+    const rpc = this.rpc;
+    if (!rpc) return { ok: false, code: 'starting', message: 'The notebook is opening' };
+    return rpc.call(call);
   }
 
   /**
@@ -316,27 +315,27 @@ export class AndroidGitHost {
     readonly updates: readonly Uint8Array[];
     readonly folderId: string | null;
   }): Promise<RecoverAnswer> {
-    const server = this.server;
-    if (!server) throw new Error('The notebook is opening');
+    const rpc = this.rpc;
+    if (!rpc) throw new Error('The notebook is opening');
     if (!this.fetched) return { status: 'later' };
-    return server.recover(input);
+    return rpc.recover(input);
   }
 
   /** The app kept an old copy it could not bring back (A886): Room's exchange of it goes ahead. */
   releaseOldCopy(noteId: string): void {
-    this.server?.releaseOldCopy(noteId);
+    this.rpc?.releaseOldCopy(noteId);
   }
 
   /** No old copy waits any more (A886). */
   endOldCopies(): void {
-    this.server?.endOldCopies();
+    this.rpc?.endOldCopies();
   }
 
   /** What of an old copy can be read, for the person to save (A886). */
   oldCopyText(noteId: string, updates: readonly Uint8Array[]) {
-    const server = this.server;
-    if (!server) throw new Error('The notebook is opening');
-    return server.oldCopyText(noteId, updates);
+    const rpc = this.rpc;
+    if (!rpc) throw new Error('The notebook is opening');
+    return rpc.oldCopyText(noteId, updates);
   }
 
   /** Keep and sync of a withheld copy (A886): the app asked the person first. */
@@ -346,23 +345,23 @@ export class AndroidGitHost {
     readonly folderId: string | null;
     readonly updates: readonly Uint8Array[];
   }) {
-    const server = this.server;
-    if (!server) throw new Error('The notebook is opening');
-    return server.keepCopy(input);
+    const rpc = this.rpc;
+    if (!rpc) throw new Error('The notebook is opening');
+    return rpc.keepCopy(input);
   }
 
   /** A withheld copy deleted for good on this phone (A886). */
   async forgetCopy(noteId: string): Promise<void> {
-    const server = this.server;
-    if (!server) throw new Error('The notebook is opening');
-    await server.forgetCopy(noteId);
+    const rpc = this.rpc;
+    if (!rpc) throw new Error('The notebook is opening');
+    await rpc.forgetCopy(noteId);
   }
 
   /** Keep note, or its Undo (A855): the app checked that the purge has not landed. */
   async keep(noteId: string, keep: boolean): Promise<void> {
-    const server = this.server;
-    if (!server) throw new Error('The notebook is opening');
-    await server.keep(noteId, keep);
+    const rpc = this.rpc;
+    if (!rpc) throw new Error('The notebook is opening');
+    await rpc.keep(noteId, keep);
   }
 
   setCadence(pushDelayS: number, pullEveryMin: number): void {

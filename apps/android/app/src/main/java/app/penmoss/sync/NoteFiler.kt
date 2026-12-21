@@ -83,11 +83,9 @@ class NoteFiler(private val store: NoteStore, private val api: PenmossApi) {
     } catch (error: ApiException) {
         when {
             error.unauthorized -> throw error
-            // A busy server: next pass.
-            error.status >= 500 || error.status == 429 -> null
-            // Refused for good: dropped. A 404 too: the intent goes only once the content has
-            // uploaded, and the daily route makes the note with this phone's write scope, so a
-            // 404 never turns into a success by waiting (T40 P5 review N1).
+            // Transient failure: next pass.
+            error.isTransient -> null
+            // Refused for good: dropped.
             else -> Outcome.Dropped
         }
     }
@@ -107,9 +105,9 @@ class NoteFiler(private val store: NoteStore, private val api: PenmossApi) {
             error.unauthorized -> throw error
             error.code == "in_trash" || error.code == "note_moved" -> Outcome.Dropped
             // Filed already, and the folder it was going to is gone with no safe place: it stays.
-            error.code == "folder_not_found" -> Outcome.Dropped
-            // Not on the server yet (its upload is still to come), or a busy server: next pass.
-            error.status == 404 || error.status >= 500 || error.status == 429 -> null
+            error.code == ApiException.FOLDER_NOT_FOUND || error.code == ApiException.PARENT_NOT_FOUND -> Outcome.Dropped
+            // Not in the notebook yet (its upload is still to come), or transient: next pass.
+            error.code == ApiException.NOTE_NOT_FOUND || error.code == ApiException.NOT_FOUND || error.isTransient -> null
             // Refused for good: nothing more to try.
             else -> Outcome.Filed(folderId)
         }

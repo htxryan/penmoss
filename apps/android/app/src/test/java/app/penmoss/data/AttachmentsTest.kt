@@ -170,8 +170,8 @@ class AttachmentsTest {
         attachments.add(jpg, "n")
         val jpgSha = Attachments.sha256(jpg)
         api.onUpload = { sha ->
-            if (sha == pngSha) throw ApiException(413, "too_large", "Too large")
-            else throw ApiException(429, "rate_limited", "Slow down")
+            if (sha == pngSha) throw ApiException("too_large", "Too large")
+            else throw ApiException("rate_limited", "Slow down")
         }
         assertEquals(0, attachments.uploadDue())
         assertTrue(db.attachments().get(pngSha)!!.failed)
@@ -190,7 +190,7 @@ class AttachmentsTest {
     fun aNotFoundIsForGoodSinceTheUploadNeedsNoNoteOnTheServer() = runTest {
         // A device token never gets 404 from PUT /api/attachments (A313): it means the wrong server.
         attachments.add(png, "n")
-        api.onUpload = { throw ApiException(404, "not_found", "Not found") }
+        api.onUpload = { throw ApiException("not_found", "Not found") }
         assertEquals(0, attachments.uploadDue())
         assertTrue(db.attachments().get(pngSha)!!.failed)
         clock += 86_400_000
@@ -201,7 +201,7 @@ class AttachmentsTest {
     @Test
     fun aPictureTheServerKeepsTurningAwayIsGivenUpAfterSomeTries() = runTest {
         attachments.add(png, "n")
-        api.onUpload = { throw ApiException(503, "unavailable", "Down") }
+        api.onUpload = { throw ApiException("unavailable", "Down") }
         repeat(Attachments.MAX_ATTEMPTS + 5) {
             attachments.uploadDue()
             clock += 3_600_000
@@ -215,7 +215,7 @@ class AttachmentsTest {
         attachments.add(png, "n")
         assertEquals(1, attachments.observeWaiting().first())
         assertEquals(1, attachments.observeWaiting("n").first())
-        api.onUpload = { throw ApiException(503, "unavailable", "Down") }
+        api.onUpload = { throw ApiException("unavailable", "Down") }
         repeat(Attachments.MAX_ATTEMPTS + 1) {
             attachments.uploadDue()
             clock += 3_600_000
@@ -257,7 +257,7 @@ class AttachmentsTest {
         cache.writeText("not a folder")
         assertNull(attachments.fileFor(Attachments.sha256(jpg), "jpg"))
         // And a server that answers with an error.
-        api.pictures = { throw ApiException(500, "internal", "Broken") }
+        api.pictures = { throw ApiException("internal", "Broken") }
         assertNull(attachments.fileFor("3".repeat(64), "png"))
     }
 
@@ -297,7 +297,7 @@ class AttachmentsTest {
         assertEquals(0, attachments.uploadDue())
         assertEquals(1, api.uploads.size)
         clock += 3_600_000
-        api.onUpload = { throw ApiException(401, "unauthorized", "Signed out") }
+        api.onUpload = { throw ApiException("unauthorized", "Signed out") }
         try {
             attachments.uploadDue()
             fail("A revoked token must reach the sync coordinator")

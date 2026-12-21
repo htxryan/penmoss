@@ -150,12 +150,14 @@ class SyncEngine(
         } catch (error: ApiException) {
             val uploads = entries.singleOrNull()?.update?.size ?: 0
             return when {
-                error.status == 413 && notes.size > 1 ->
+                error.code == ApiException.TOO_LARGE && notes.size > 1 ->
                     send(notes.subList(0, notes.size / 2), maxUpdates, withText) +
                         send(notes.subList(notes.size / 2, notes.size), maxUpdates, withText)
-                error.status == 413 && uploads > 1 -> send(notes, uploads / 2, withText)
-                error.status == 400 && notes.size > 1 -> notes.flatMap { send(listOf(it), maxUpdates, withText) }
-                error.status == 400 || error.status == 413 -> notes.map { retry(it.noteId) }
+                error.code == ApiException.TOO_LARGE && uploads > 1 -> send(notes, uploads / 2, withText)
+                error.code == ApiException.INVALID_REQUEST && notes.size > 1 ->
+                    notes.flatMap { send(listOf(it), maxUpdates, withText) }
+                error.code == ApiException.INVALID_REQUEST || error.code == ApiException.TOO_LARGE ->
+                    notes.map { retry(it.noteId) }
                 else -> throw error
             }
         }

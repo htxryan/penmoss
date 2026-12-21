@@ -14,7 +14,6 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -364,8 +363,8 @@ class GitEngine(
     }
 
     /**
-     * One of the app's calls to the notebook (A1753): [op] is the `PenmossApi` method, [args] its
-     * arguments. A refusal is an [ApiException] with the notebook's status and code.
+     * One of the app's calls to the notebook (A1753, A1984): [op] is a [NotebookOps] constant, [args] its
+     * arguments. A refusal is an [ApiException] with the notebook's code and message.
      */
     suspend fun notebook(op: String, args: JsonObject, bytes: ByteArray? = null, timeoutMs: Long? = NOTEBOOK_MS): NotebookReply {
         val answer = channel.call("notebook", timeoutMs) { frame ->
@@ -382,8 +381,7 @@ class GitEngine(
             return NotebookReply(value["value"] ?: JsonNull, answer.bytes(value["bytes"]))
         }
         throw ApiException(
-            status = (value["status"] as? JsonPrimitive)?.intOrNull ?: 500,
-            code = value["code"].text(),
+            code = value["code"].text() ?: "error",
             message = value["message"].text() ?: "The notebook refused",
             keys = (value["keys"] as? JsonArray)?.mapNotNull { it.text() }.orEmpty(),
             settings = value["settings"] as? JsonObject,

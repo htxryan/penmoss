@@ -242,7 +242,7 @@ class NotebookGraph(
             // The kind and the API's code only: a message can quote anything.
             lastError = when (failure) {
                 null -> "none"
-                is ApiException -> listOfNotNull("HTTP ${failure.status}", failure.code).joinToString(" ")
+                is ApiException -> failure.code
                 else -> failure::class.java.simpleName.ifEmpty { "error" }
             },
         )

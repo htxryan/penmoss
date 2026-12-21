@@ -47,7 +47,8 @@ import {
   describeAndroidFailure as describeFailure,
   type GitSyncStatus,
 } from '../src/git/host';
-import { captureNoteId, type NotebookAnswer } from '../src/git/server';
+import { captureNoteId } from '../src/git/rpc/handlers/capture';
+import type { NotebookAnswer } from '../src/git/rpc/context';
 import contract from '../../contract/git-engine-v1.json';
 import settingsContract from '../../contract/settings-v1.json';
 import baseScreenContract from '../../contract/base-screen-v1.json';
@@ -203,13 +204,19 @@ function fakeApp(options: {
   app.on('changed', () => changed.count++);
   const kv = memoryEngineKv();
   serveEngine(pagePort, { open: () => Promise.resolve(kv), forget: () => Promise.resolve() });
-  /** One of the app's calls to the notebook (A1753), as `{ status, json }`: 200 when it's done. */
+  /** One of the app's calls to the notebook (A1753, A1984), as `{ ok, code, json }`. */
   const call = async (op: string, args: Record<string, unknown> = {}, bytes?: Uint8Array) => {
     const answer = (await app.call('notebook', { op, args, bytes })) as NotebookAnswer;
-    if (answer.ok) return { status: 200, json: answer.value as Record<string, unknown> | null };
+    if (answer.ok)
+      return {
+        ok: true,
+        code: null as string | null,
+        json: answer.value as Record<string, unknown> | null,
+      };
     const { code, message, keys, settings } = answer;
     return {
-      status: answer.status,
+      ok: false,
+      code,
       json: { error: { code, message, keys, settings } } as Record<string, unknown>,
     };
   };
@@ -306,7 +313,7 @@ describe('the notes server (A874)', () => {
     vi.mocked(readWorkspace).mockClear();
     // A pass with nothing new: the same hash, and nothing listed to work it out.
     expect((await phone.call('tree', { since: hash })).json).toEqual({ hash, unchanged: true });
-    expect((await phone.call('changes', { since: Number.MAX_SAFE_INTEGER })).status).toBe(200);
+    expect((await phone.call('changes', { since: Number.MAX_SAFE_INTEGER })).ok).toBe(true);
     expect(vi.mocked(readWorkspace)).not.toHaveBeenCalled();
     // A change: the next pass gets the whole tree, with it.
     await phone.call('createFolder', { id: FOLDER, name: 'Plans', parentId: null });
@@ -332,14 +339,14 @@ describe('the notes server (A874)', () => {
     const first = await settle(phone.app);
     expect(first.phase).toBe('synced');
     const tree = await phone.call('tree');
-    expect(tree.status).toBe(200);
+    expect(tree.ok).toBe(true);
     expect(tree.json?.['folders']).toEqual([]);
     const made = await phone.call('createFolder', {
       id: FOLDER,
       name: 'Plans',
       parentId: null,
     });
-    expect(made.status).toBe(200);
+    expect(made.ok).toBe(true);
     const doc = editorNote('Plan');
     const batch = await phone.call('batch', {
       notes: [
@@ -461,7 +468,7 @@ describe('the notes server (A874)', () => {
     broken = true;
     const again = await get(names[0]!);
     expect(again.ok && new TextDecoder().decode(again.bytes)).toBe('png one');
-    expect(await get(names[1]!)).toMatchObject({ ok: false, status: 404 });
+    expect(await get(names[1]!)).toMatchObject({ ok: false, code: 'not_found' });
     // Back, the other is read and kept too.
     broken = false;
     expect((await get(names[1]!)).ok).toBe(true);
@@ -509,11 +516,11 @@ describe('the notes server (A874)', () => {
     });
     await settle(phone.app);
     const refused = await phone.call('purgeNote', { id: NOTE });
-    expect(refused.status).toBe(403);
-    expect((refused.json?.['error'] as { code: string }).code).toBe('not_confirmed');
+    expect(refused.ok).toBe(false);
+    expect(refused.code).toBe('not_confirmed');
     allow = true;
     const done = await phone.call('purgeNote', { id: NOTE });
-    expect(done.status).toBe(200);
+    expect(done.ok).toBe(true);
     expect(phone.purges).toEqual([NOTE]);
     const changes = await phone.call('changes', { since: 0 });
     const row = (changes.json?.['notes'] as Array<Record<string, unknown>>).find(
@@ -537,7 +544,7 @@ describe('the notes server (A874)', () => {
       ],
     });
     await settle(phone.app);
-    expect((await phone.call('purgeNote', { id: NOTE })).status).toBe(200);
+    expect((await phone.call('purgeNote', { id: NOTE })).ok).toBe(true);
     const purged = async () => {
       const changes = await phone.call('changes', { since: 0 });
       return (
@@ -603,12 +610,12 @@ describe('the notes server (A874)', () => {
       id: uuid,
       text: 'A link\nhttps://example.com',
     });
-    expect(shared.status).toBe(200);
+    expect(shared.ok).toBe(true);
     const noteId = String(shared.json?.['noteId']);
     expect(noteId).toMatch(/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/);
     expect(await captureNoteId(uuid)).toBe(noteId);
     expect(await captureNoteId('01JBN0000000000000000000P1')).toBe('01JBN0000000000000000000P1');
-    expect((await phone.call('capture', { ...capture, id: '../x' })).status).toBe(400);
+    expect((await phone.call('capture', { ...capture, id: '../x' })).code).toBe('invalid_request');
   });
 
   it('a web clip: the page read and composed here, then a new Inbox note with its source (PEN-213)', async () => {
@@ -673,7 +680,7 @@ describe('the notes server (A874)', () => {
       capturedAt: Date.UTC(2026, 11, 2, 15),
       clip: { title: 'X', source: 'file:///etc/passwd' },
     });
-    expect(bad.status).toBe(400);
+    expect(bad.code).toBe('invalid_request');
   });
 
   it('the first run’s sample notes: the guide and the garden note, its drawing, pushed; once (PEN-211)', async () => {
@@ -682,7 +689,7 @@ describe('the notes server (A874)', () => {
     await phone.app.call('open', { notebookId: NOTEBOOK, name: 'Work', create: true });
     await settle(phone.app);
     const wrote = await phone.call('sampleNotes', {});
-    expect(wrote.status).toBe(200);
+    expect(wrote.ok).toBe(true);
     const guide = String(wrote.json?.['id']);
     expect(guide).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
     // Room gets them by sync, as any note.
@@ -846,8 +853,12 @@ describe('AI Descriptions on the phone (PEN-161)', () => {
     expect((await phone.call('aiNote', { id: NOTE })).json).toMatchObject({
       effective: { on: false, source: { level: 'folder', id: FOLDER, name: 'Plans' } },
     });
-    expect((await phone.call('setAiSetting', { folderId: 'nope', value: 'on' })).status).toBe(400);
-    expect((await phone.call('setAiSetting', { folderId: FOLDER, value: 'yes' })).status).toBe(400);
+    expect((await phone.call('setAiSetting', { folderId: 'nope', value: 'on' })).code).toBe(
+      'invalid_request',
+    );
+    expect((await phone.call('setAiSetting', { folderId: FOLDER, value: 'yes' })).code).toBe(
+      'invalid_request',
+    );
     // Off: Describe Now sends nothing.
     expect((await phone.call('describeNow', { id: NOTE })).json).toMatchObject({
       ok: false,
@@ -901,7 +912,7 @@ describe('tag descriptions on the phone (A1677)', () => {
       tag: 'summer',
       description: 'Hot months.',
     });
-    expect((await put('not a tag', 'x')).status).toBe(400);
+    expect((await put('not a tag', 'x')).code).toBe('invalid_request');
     expect((await phone.call('tree')).json?.['tagDescriptions']).toEqual({
       summer: 'Hot months.',
     });
@@ -982,7 +993,7 @@ describe('deleting and merging tags on the phone (PEN-216)', () => {
     const deleted = await phone.call('changeTags', {
       changes: [{ from: 'garden' }],
     });
-    expect(deleted.status).toBe(200);
+    expect(deleted.ok).toBe(true);
     expect((deleted.json?.['notes'] as string[]).sort()).toEqual([NOTE, SECOND_NOTE].sort());
     expect(deleted.json?.['descriptions']).toEqual({ garden: '' });
     expect((await tree())?.['tagDescriptions']).toEqual({});
@@ -991,21 +1002,23 @@ describe('deleting and merging tags on the phone (PEN-216)', () => {
     expect((undone.json?.['notes'] as string[]).sort()).toEqual([NOTE, SECOND_NOTE].sort());
     expect(undone.json?.['descriptions']).toEqual({ garden: 'The plot.' });
     expect((await tree())?.['tagDescriptions']).toEqual({ garden: 'The plot.' });
-    expect((await phone.call('undoTagChange', { undo: deleted.json?.['undo'] })).status).toBe(404);
+    expect((await phone.call('undoTagChange', { undo: deleted.json?.['undo'] })).code).toBe(
+      'not_found',
+    );
 
     const merged = await phone.call('changeTags', {
       changes: [{ from: 'garden', to: 'summer' }],
     });
     expect((merged.json?.['notes'] as string[]).sort()).toEqual([NOTE, SECOND_NOTE].sort());
     expect(merged.json?.['descriptions']).toEqual({ garden: '', summer: 'The plot.' });
-    expect((await phone.call('changeTags', { changes: [] })).status).toBe(400);
+    expect((await phone.call('changeTags', { changes: [] })).code).toBe('invalid_request');
     expect(
       (
         await phone.call('changeTags', {
           changes: [{ from: 'summer', to: 'summer/x' }],
         })
-      ).status,
-    ).toBe(400);
+      ).code,
+    ).toBe('invalid_request');
   });
 });
 
@@ -1037,13 +1050,13 @@ describe('duplicate, and moving or copying between notebooks on the phone (PEN-2
 
     // Duplicate: just after it, "(copy)".
     const duplicated = await work.call('duplicateNote', { id: NOTE });
-    expect(duplicated.status).toBe(200);
+    expect(duplicated.ok).toBe(true);
     expect(duplicated.json).toMatchObject({ title: 'Beds (copy)', folderId: null });
 
     // Copy the folder to Home, its notes' tags left behind.
-    expect((await work.call('transferBundle', {})).status).toBe(400);
+    expect((await work.call('transferBundle', {})).code).toBe('invalid_request');
     const bundled = await work.call('transferBundle', { folders: [FOLDER] });
-    expect(bundled.status).toBe(200);
+    expect(bundled.ok).toBe(true);
     const bundle = bundled.json!['bundle'] as { notes: Array<{ id: string }> };
     expect(bundle.notes.map((each) => each.id)).toEqual([SECOND_NOTE]);
     const taken = await home.call('transferTake', {
@@ -1051,7 +1064,7 @@ describe('duplicate, and moving or copying between notebooks on the phone (PEN-2
       folderId: null,
       tags: false,
     });
-    expect(taken.status).toBe(200);
+    expect(taken.ok).toBe(true);
     const made = taken.json as { notes: Record<string, string>; folders: Record<string, string> };
     const copyId = made.notes[SECOND_NOTE]!;
     expect(copyId).not.toBe(SECOND_NOTE);
@@ -1079,9 +1092,9 @@ describe('bases on the phone (PEN-27)', () => {
     await phone.app.call('open', { notebookId: NOTEBOOK, name: 'Work', create: true });
     await settle(phone.app);
     await phone.call('createFolder', { id: FOLDER, name: 'Plans', parentId: null });
-    expect((await phone.call('createBase', { folderId: 7 })).status).toBe(400);
+    expect((await phone.call('createBase', { folderId: 7 })).code).toBe('invalid_request');
     const made = await phone.call('createBase', { folderId: FOLDER });
-    expect(made.status).toBe(200);
+    expect(made.ok).toBe(true);
     const id = made.json!['id'] as string;
     const tree = (await phone.call('tree')).json as {
       notes: Array<{ id: string; folderId: string | null; kind?: string; period?: string }>;
@@ -1124,7 +1137,7 @@ describe('properties, embedded bases and plugin layouts on the phone (PEN-375–
     };
     expect(notes.notes.map((each) => each.title)).toEqual(['Lyon', 'Paris']);
     const renamed = await phone.call('renameProperty', { from: 'stage', to: 'status' });
-    expect(renamed.status).toBe(200);
+    expect(renamed.ok).toBe(true);
     expect((renamed.json!['notes'] as string[]).sort()).toEqual([NOTE, SECOND_NOTE].sort());
 
     const base = (await phone.call('createBase', { folderId: null, title: 'Places' })).json![
@@ -1171,8 +1184,8 @@ describe('properties, embedded bases and plugin layouts on the phone (PEN-375–
     // The snackbar's Undo (B3): the value back, while this page is open.
     const undone = await phone.call('undoPropertyChange', { undo: deleted.json!['undo'] });
     expect(undone.json!['notes']).toEqual([NOTE]);
-    expect((await phone.call('undoPropertyChange', { undo: deleted.json!['undo'] })).status).toBe(
-      404,
+    expect((await phone.call('undoPropertyChange', { undo: deleted.json!['undo'] })).code).toBe(
+      'not_found',
     );
   });
 });
@@ -1268,14 +1281,16 @@ describe('plugins and their items (PEN-296)', () => {
 
     // New Page… in a folder: Pages' Blank, a page in the tree and the changes.
     await phone.call('createFolder', { id: FOLDER, name: 'Plans', parentId: null });
-    expect((await phone.call('createItem', { folderId: FOLDER, kind: 7 })).status).toBe(400);
+    expect((await phone.call('createItem', { folderId: FOLDER, kind: 7 })).code).toBe(
+      'invalid_request',
+    );
     const made = await phone.call('createItem', {
       folderId: FOLDER,
       kind: 'app.penmoss.pages/page',
       ext: 'page',
       title: 'Launch Plan',
     });
-    expect(made.status).toBe(200);
+    expect(made.ok).toBe(true);
     const id = made.json!['id'] as string;
     const tree = (await phone.call('tree')).json as {
       notes: Array<{ id: string; folderId: string | null; kind?: string }>;
@@ -1283,8 +1298,8 @@ describe('plugins and their items (PEN-296)', () => {
     expect(tree.notes).toEqual([
       expect.objectContaining({ id, folderId: FOLDER, kind: 'app.penmoss.pages/page' }),
     ]);
-    expect((await phone.call('renameItem', { id, title: 7 })).status).toBe(400);
-    expect((await phone.call('renameItem', { id, title: 'Launch Plan 2027' })).status).toBe(200);
+    expect((await phone.call('renameItem', { id, title: 7 })).code).toBe('invalid_request');
+    expect((await phone.call('renameItem', { id, title: 'Launch Plan 2027' })).ok).toBe(true);
     const changes = (await phone.call('changes', { since: 0 })).json as {
       notes: Array<{ id: string; kind?: string; title: string }>;
     };
@@ -1310,8 +1325,8 @@ describe('plugins and their items (PEN-296)', () => {
           ext: 'page',
           target: 3,
         })
-      ).status,
-    ).toBe(400);
+      ).code,
+    ).toBe('invalid_request');
     const described = await phone.call('createItem', {
       folderId: FOLDER,
       kind: 'app.penmoss.pages/page',
@@ -1331,8 +1346,8 @@ describe('plugins and their items (PEN-296)', () => {
     ]);
     await settle(phone.app);
     // Remove… takes the folder out for every device, and a bad name is refused.
-    expect((await phone.call('removePlugin', { folder: 3 })).status).toBe(400);
-    expect((await phone.call('removePlugin', { folder: 'timeline' })).status).toBe(200);
+    expect((await phone.call('removePlugin', { folder: 3 })).code).toBe('invalid_request');
+    expect((await phone.call('removePlugin', { folder: 'timeline' })).ok).toBe(true);
     await settle(phone.app); // as PluginsModel.remove does: the sync takes the removal in
     const after = (await phone.call('plugins', { states: '{}' })).json as {
       plugins: Array<{ id: string }>;
@@ -1371,12 +1386,13 @@ describe('plugins and their items (PEN-296)', () => {
       JSON.stringify({ repo: 'jo/timeline', release, branch: null, commit: null });
     const first = { kind: 'zip', origin: origin('v0.1.0'), states: '{}' };
     const firstZip = zip(timeline);
-    expect((await phone.call('pluginPreview', { ...first, origin: 'nope' }, firstZip)).status).toBe(
-      400,
+    expect((await phone.call('pluginPreview', { ...first, origin: 'nope' }, firstZip)).code).toBe(
+      'invalid_request',
     );
-    expect((await phone.call('pluginPreview', first)).status).toBe(400);
+    expect((await phone.call('pluginPreview', first)).code).toBe('invalid_request');
     const empty = await phone.call('pluginPreview', first, zipOf({ 'README.md': 'hi' }));
-    expect(empty.status).toBe(422);
+    expect(empty.ok).toBe(false);
+    expect(empty.code).toBeTruthy();
     const preview = await phone.call('pluginPreview', first, firstZip);
     const { bytes, staged, ...shown } = preview.json as Record<string, unknown>;
     expect(typeof bytes).toBe('number');
@@ -1400,8 +1416,8 @@ describe('plugins and their items (PEN-296)', () => {
     });
     // A preview installs once; then, or after the page reloads, the app sends the archive again.
     const gone = await phone.call('installPlugin', { staged, states: '{}' });
-    expect(gone.status).toBe(410);
-    expect(JSON.stringify(gone.json)).toContain('plugin_preview_gone');
+    expect(gone.ok).toBe(false);
+    expect(gone.code).toBe('plugin_preview_gone');
     await settle(phone.app);
     const listed = (await phone.call('plugins', { states: '{}' })).json as {
       plugins: Array<{
@@ -1423,7 +1439,7 @@ describe('plugins and their items (PEN-296)', () => {
       version: 'v0.2.0',
       more: ['Read Your Notes'],
     });
-    expect((await phone.call('installPlugin', next, nextZip)).status).toBe(200);
+    expect((await phone.call('installPlugin', next, nextZip)).ok).toBe(true);
 
     // Another repository's plugin with the same id is refused, never put over it (A1877),
     // whether the app names its preview or sends it again.
@@ -1437,11 +1453,11 @@ describe('plugins and their items (PEN-296)', () => {
       }),
     };
     const refused = await phone.call('pluginPreview', impostor, firstZip);
-    expect(refused.status).toBe(409);
+    expect(refused.code).toBe('plugin_clash');
     expect(JSON.stringify(refused.json)).toContain(
       'The notebook has Timeline from github.com/jo/timeline with the same id.',
     );
-    expect((await phone.call('installPlugin', impostor, firstZip)).status).toBe(409);
+    expect((await phone.call('installPlugin', impostor, firstZip)).code).toBe('plugin_clash');
     const mac = new MemoryTransport({
       remote,
       branch: 'main',
@@ -1553,8 +1569,8 @@ describe('templates, Merge into Note and Open Random Note on the phone (PEN-363,
           set: { 'template.folder': FOLDER },
           base: { 'template.folder': null },
         })
-      ).status,
-    ).toBe(200);
+      ).ok,
+    ).toBe(true);
     const listed = await phone.call('templates', {});
     expect(listed.json).toMatchObject({
       folderId: FOLDER,
@@ -1562,7 +1578,9 @@ describe('templates, Merge into Note and Open Random Note on the phone (PEN-363,
     });
     const content = await phone.call('templateContent', { id: NOTE });
     expect(content.json).toMatchObject({ title: 'Meeting', markdown: '# {{title}}\n\nAgenda\n' });
-    expect((await phone.call('templateContent', { id: SECOND_NOTE })).status).toBe(404);
+    expect((await phone.call('templateContent', { id: SECOND_NOTE })).code).toBe(
+      'template_not_found',
+    );
 
     // Random: another note than the open one; in a folder, its note.
     expect((await phone.call('randomNote', { except: NOTE })).json).toEqual({ id: SECOND_NOTE });
@@ -1570,10 +1588,10 @@ describe('templates, Merge into Note and Open Random Note on the phone (PEN-363,
 
     // Merge the kitchen into the meeting: at its start, and the kitchen in Trash.
     const merged = await phone.call('mergeNotes', { id: SECOND_NOTE, into: NOTE, place: 'start' });
-    expect(merged.status).toBe(200);
+    expect(merged.ok).toBe(true);
     expect(merged.json).toMatchObject({ id: NOTE, mergedFromId: SECOND_NOTE });
     expect((await phone.call('randomNote', {})).json).toEqual({ id: NOTE });
-    expect((await phone.call('mergeNotes', { id: NOTE, into: NOTE })).status).toBe(400);
+    expect((await phone.call('mergeNotes', { id: NOTE, into: NOTE })).code).toBe('invalid_request');
   });
 });
 
@@ -1763,7 +1781,7 @@ describe('bringing back Room’s old copies (A886)', () => {
     expect(copy).toMatchObject({ status: 'recovered', title: 'Passwords NEWEDIT (recovered)' });
     expect((await typeInto(phone, copy.id, 'hunter2\n\nTYPEDLATER'))['error']).toBeNull();
     // The person deletes the stale original for good; the owner check names only the original.
-    expect((await phone.call('purgeNote', { id: id })).status).toBe(200);
+    expect((await phone.call('purgeNote', { id: id })).ok).toBe(true);
     expect(phone.purges).toEqual([id]);
     expect((await settle(phone.app)).phase).toBe('synced');
     // The copy and what was typed on it are pushed: the person chose to delete only the original.
@@ -1995,7 +2013,7 @@ async function typed(phone: ReturnType<typeof fakeApp>, id: string, title: strin
   const sent = await phone.call('batch', {
     notes: [{ id, update: [toBase64(Y.encodeStateAsUpdate(doc))], folderId: null, text: true }],
   });
-  expect(sent.status).toBe(200);
+  expect(sent.ok).toBe(true);
 }
 
 async function onBranch(phone: ReturnType<typeof fakeApp>): Promise<string[]> {
@@ -2280,7 +2298,7 @@ describe('the device settings in the Journal notebook (A1014)', () => {
     const changed = await phone.call('changeDeviceSettings', {
       set: { 'capture.destination': 'inbox', 'quickAccess.notes': pins, 'editor.fontSize': 17 },
     });
-    expect(changed.status).toBe(200);
+    expect(changed.ok).toBe(true);
     expect(changed.json?.['device']).toEqual({
       'capture.destination': 'inbox',
       'quickAccess.notes': pins,
@@ -2422,12 +2440,13 @@ describe('the device settings in the Journal notebook (A1014)', () => {
       set: { 'template.daily': request.base['template.daily'] },
       base: { 'template.daily': null },
     });
-    expect(before.status).toBe(200);
+    expect(before.ok).toBe(true);
     const taken = await phone.call('putSettings', request);
-    expect(taken.status).toBe(200);
+    expect(taken.ok).toBe(true);
     expect(taken.json).toMatchObject({ changed: true });
     const refused = await phone.call('putSettings', request);
-    expect({ status: refused.status, body: refused.json }).toEqual(conflict);
+    expect(refused.ok).toBe(false);
+    expect(refused.json).toEqual(conflict.body);
   });
 
   it('keeps a badge chosen on the phone, and sends it back in the tree (PEN-311 item 4)', async () => {
@@ -2443,7 +2462,7 @@ describe('the device settings in the Journal notebook (A1014)', () => {
       set: { 'badge.glyph': 'icon:book' },
       base: { 'badge.glyph': null },
     });
-    expect(set.status).toBe(200);
+    expect(set.ok).toBe(true);
     const tree = (await phone.call('tree')).json as { settings: Record<string, unknown> };
     expect(tree.settings['badge.glyph']).toBe('icon:book');
   });
@@ -2462,17 +2481,18 @@ describe('the device settings in the Journal notebook (A1014)', () => {
     const own = await phone.call('changeDeviceSettings', {
       set: { timeZone: 'Europe/Paris' },
     });
-    expect(own.status).toBe(403);
+    expect(own.code).toBe('setting_not_allowed');
     expect(await phone.call('changeDeviceSettings', { set: {} })).toMatchObject({
-      status: 400,
+      ok: false,
+      code: 'invalid_request',
     });
     // The CLI's local notes API (what agents use) never writes a device setting.
     const agents = await phone.call('putSettings', {
       set: { 'theme.mode': 'dark' },
       base: { 'theme.mode': null },
     });
-    expect(agents.status).toBe(403);
-    expect((agents.json?.['error'] as { code: string }).code).toBe('setting_not_allowed');
+    expect(agents.ok).toBe(false);
+    expect(agents.code).toBe('setting_not_allowed');
   });
 });
 
@@ -2519,7 +2539,7 @@ describe('Send to…’s sessions from the WorkspaceDoc (T60, A1060, A1076)', ()
     await settle(phone.app);
 
     const listed = await phone.call('agentSessions');
-    expect(listed.status).toBe(200);
+    expect(listed.ok).toBe(true);
     expect(listed.json?.['synced']).toBe(true);
     const sessions = listed.json?.['sessions'] as Array<Record<string, unknown>>;
     expect(sessions.map((each) => [each['key'], each['active'], each['offered']])).toEqual([
@@ -2545,7 +2565,7 @@ describe('Send to…’s sessions from the WorkspaceDoc (T60, A1060, A1076)', ()
     });
     await cold.app.call('open', { notebookId: NOTEBOOK, name: 'Work', host: 'github.com' });
     const early = await cold.call('agentSessions');
-    expect(early.status).toBe(200);
+    expect(early.ok).toBe(true);
     expect(early.json).toMatchObject({ synced: false, sessions: [] });
     await cold.app.call('stop');
     await phone.app.call('stop');
@@ -2569,7 +2589,7 @@ describe('a base’s rows on the engine page (PEN-268)', () => {
     const made = await phone.call('createBase', { folderId: null });
     const baseId = made.json?.['id'] as string;
     const rows = await phone.call('queryBase', { id: baseId, offset: 1, limit: 1 });
-    expect(rows.status).toBe(200);
+    expect(rows.ok).toBe(true);
     expect(rows.json).toMatchObject({
       view: { name: 'Table', type: 'table' },
       columns: [{ id: 'file.name', label: 'Name' }],
@@ -2601,8 +2621,8 @@ describe('a base’s rows on the engine page (PEN-268)', () => {
     }>;
     expect(found.map((hit) => hit.id)).toEqual([notes[2]!.id]);
     expect(Array.isArray((await page('tags.list', {})).json)).toBe(true);
-    expect((await page('notes.write', {})).status).toBe(400);
-    expect((await page('bases.query', {})).status).toBe(400);
+    expect((await page('notes.write', {})).code).toBe('invalid_request');
+    expect((await page('bases.query', {})).code).toBe('invalid_request');
   });
 });
 
@@ -2635,9 +2655,11 @@ describe('Guided New Base on the engine page (PEN-274)', () => {
     });
     await phone.call('batch', { notes });
 
-    expect((await phone.call('guideNewBase', { source: { kind: 'tag' } })).status).toBe(400);
+    expect((await phone.call('guideNewBase', { source: { kind: 'tag' } })).code).toBe(
+      'invalid_request',
+    );
     const guide = await phone.call('guideNewBase', { source: { kind: 'folder', path: 'Reading' } });
-    expect(guide.status).toBe(200);
+    expect(guide.ok).toBe(true);
     expect(guide.json).toMatchObject({
       total: 3,
       folders: [{ path: 'Reading', count: 2 }],
@@ -2673,7 +2695,7 @@ describe('Guided New Base on the engine page (PEN-274)', () => {
     expect(guides).toEqual(newBaseContract);
 
     const bad = await phone.call('createBase', { folderId: FOLDER, choice: { layout: 'kanban' } });
-    expect(bad.status).toBe(400);
+    expect(bad.code).toBe('invalid_request');
     const made = await phone.call('createBase', {
       folderId: FOLDER,
       title: 'Reading Board',
@@ -2684,7 +2706,7 @@ describe('Guided New Base on the engine page (PEN-274)', () => {
         lanes: 'status',
       },
     });
-    expect(made.status).toBe(200);
+    expect(made.ok).toBe(true);
     const id = made.json!['id'] as string;
     const rows = await phone.call('queryBase', { id });
     expect(rows.json).toMatchObject({
@@ -2715,7 +2737,7 @@ describe('a base’s screen and its changes on the engine page (PEN-271)', () =>
         { value: 'Finished', colour: 'moss' },
       ],
     });
-    expect(schema.status).toBe(200);
+    expect(schema.ok).toBe(true);
     const books: [string, string, number, string][] = [
       ['Dune', 'Reading', 5, '#b8862b'],
       ['Piranesi', 'Finished', 4, ''],
@@ -2742,7 +2764,7 @@ describe('a base’s screen and its changes on the engine page (PEN-271)', () =>
       id,
       change: { op: 'create', body: 'Add a Rating column' },
     });
-    expect(commented.status).toBe(200);
+    expect(commented.ok).toBe(true);
     const listed = commented.json as { open: number; threads: Array<Record<string, unknown>> };
     expect(listed.open).toBe(1);
     expect(listed.threads[0]).toMatchObject({ kind: 'note', status: 'open', quote: '' });
@@ -2761,8 +2783,8 @@ describe('a base’s screen and its changes on the engine page (PEN-271)', () =>
           key: 'order',
           value: ['file.name', 'status', 'rating'],
         })
-      ).status,
-    ).toBe(200);
+      ).ok,
+    ).toBe(true);
     // A new Board's lanes come from the first Select among the columns.
     const added = await change({ op: 'addView', name: 'By Status', layout: 'kanban' });
     expect(added.json?.['view']).toEqual(expect.any(String));

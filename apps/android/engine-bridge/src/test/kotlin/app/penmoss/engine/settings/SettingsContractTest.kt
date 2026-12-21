@@ -277,7 +277,6 @@ class SettingsContractTest {
             server.enqueue(json(conflict.getValue("body").toString(), conflict.getValue("status").jsonPrimitive.int))
             val refused = runCatching { api.putSettings(SettingsChange(JsonObject(emptyMap()), JsonObject(emptyMap()))) }
                 .exceptionOrNull() as ApiException
-            assertEquals(409, refused.status)
             assertEquals("setting_changed", refused.code)
             assertEquals(listOf(SettingKeys.TIME_ZONE, SettingKeys.DAILY_TEMPLATE), refused.keys)
         }

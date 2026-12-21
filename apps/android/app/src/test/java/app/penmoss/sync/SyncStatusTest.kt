@@ -74,15 +74,15 @@ class SyncStatusTest {
     fun aFailedPassIsReportedButNotBeingOffline() {
         statusAfterAPassWhere(IOException("no route to host"))
         assertEquals(emptyList<Throwable>(), failures)
-        statusAfterAPassWhere(ApiException(500, "internal", "Internal error"))
-        assertEquals(listOf(500), failures.map { (it as ApiException).status })
+        statusAfterAPassWhere(ApiException("internal", "Internal error"))
+        assertEquals(listOf("internal"), failures.map { (it as ApiException).code })
     }
 
     /** Review of #93, N1: what a background run that gave up names: a server failure, never being offline. */
     @Test
     fun theLastFailureIsAServerFailureOnly() {
-        statusAfterAPassWhere(ApiException(500, "internal", "Internal error"))
-        assertEquals(500, (lastFailure as ApiException).status)
+        statusAfterAPassWhere(ApiException("internal", "Internal error"))
+        assertEquals("internal", (lastFailure as ApiException).code)
         statusAfterAPassWhere(IOException("no route to host"))
         assertEquals(null, lastFailure)
         statusAfterAPassWhere(kotlinx.serialization.SerializationException("Unexpected JSON token"))
@@ -96,15 +96,15 @@ class SyncStatusTest {
 
     @Test
     fun aServerFailureIsNotCalledOffline() {
-        assertEquals(SyncStatus.Offline(42L, serverError = true), statusAfterAPassWhere(ApiException(500, "internal", "Internal error")))
+        assertEquals(SyncStatus.Offline(42L, serverError = true), statusAfterAPassWhere(ApiException("internal", "Internal error")))
     }
 
     /** A 401 is a refusal like any other since T59 (A1040): no sign-in to lose, so the pass failed and says so. */
     @Test
     fun anUnauthorizedAnswerIsAServerFailure() {
-        val status = statusAfterAPassWhere(ApiException(401, "unauthorized", "Unauthorized"))
+        val status = statusAfterAPassWhere(ApiException("unauthorized", "Unauthorized"))
         assertEquals(SyncStatus.Offline(42L, serverError = true), status)
-        assertEquals(401, (lastFailure as ApiException).status)
+        assertEquals("unauthorized", (lastFailure as ApiException).code)
     }
 
     /**

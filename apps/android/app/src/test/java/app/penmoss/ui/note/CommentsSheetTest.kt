@@ -252,7 +252,7 @@ class CommentsSheetTest {
         model.load()
         withTimeout(5_000) { model.ui.first { !it.loading } }
         assertTrue(model.ui.value.problem!!.startsWith("Penmoss couldn’t read the notebook’s agent sessions"))
-        fail = ApiException(503, "starting", "The notebook is opening")
+        fail = ApiException("starting", "The notebook is opening")
         model.load()
         withTimeout(5_000) { model.ui.first { !it.loading } }
         assertEquals("Penmoss couldn’t list the agent sessions: The notebook is opening.", model.ui.value.problem)

@@ -393,11 +393,21 @@ class HttpPenmossApi(
         val status = response.code
         val body = runCatching { PenmossJson.parseToJsonElement(text).jsonObject }.getOrNull()
         val error = runCatching { body?.get("error")?.jsonObject }.getOrNull()
-        val code = error?.get("code")?.jsonPrimitive?.content
+        val rawCode = error?.get("code")?.jsonPrimitive?.content
+        val code = when {
+            status == 422 && rawCode == ApiException.FOLDER_NOT_FOUND -> ApiException.PARENT_NOT_FOUND
+            rawCode != null -> rawCode
+            status == 401 -> ApiException.UNAUTHORIZED
+            status == 413 -> ApiException.TOO_LARGE
+            status == 400 -> ApiException.INVALID_REQUEST
+            status == 404 -> ApiException.NOT_FOUND
+            status >= 500 -> "error"
+            else -> "http_$status"
+        }
         val message = error?.get("message")?.jsonPrimitive?.content ?: "HTTP $status"
         val keys = runCatching { error?.get("keys")?.jsonArray?.map { it.jsonPrimitive.content } }.getOrNull().orEmpty()
         val settings = body?.get("settings") as? JsonObject
-        return ApiException(status, code, message, keys, settings)
+        return ApiException(code, message, keys, settings)
     }
 
     private companion object {
