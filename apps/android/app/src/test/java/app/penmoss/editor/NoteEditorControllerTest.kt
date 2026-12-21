@@ -733,17 +733,18 @@ class NoteEditorControllerTest {
         )
     }
 
-    /** The page's text goes to the offline index; opening marks the note recent (T40 P6, FD4, FD7). */
+    /** The page's tags update Room and its text stays in memory only; opening marks the note recent (T40 P6, FD7, A1997). */
     @Test
-    fun thePagesTextIsIndexedAndOpeningMarksTheNoteRecent() {
+    fun thePagesTextUpdatesTagsInRoomAndStaysInMemoryAndOpeningMarksTheNoteRecent() {
         val controller = openedController()
         waitFor { runBlocking { store.editor.note("n")!!.openedAt > 0 } }
-        page(controller, FromEditor.Text("n", "typed here about otters"))
-        page(controller, FromEditor.Text("other", "not this note"))
-        val search = app.penmoss.data.OfflineSearch(db)
-        waitFor { runBlocking { search.search("otters").isNotEmpty() } }
-        assertEquals(listOf("n"), runBlocking { search.search("otters").map { it.noteId } })
-        assertEquals(emptyList<String>(), runBlocking { search.search("this").map { it.noteId } })
+        page(controller, FromEditor.Text("n", "typed here about otters", headings = "River\nOtters", tags = listOf("river")))
+        page(controller, FromEditor.Text("other", "not this note", tags = listOf("ignored")))
+        waitFor { runBlocking { db.search().tagsOf("n") == listOf("river") } }
+        assertEquals("typed here about otters", controller.latestPlainText)
+        assertEquals("River\nOtters", controller.latestHeadings)
+        assertEquals("typed here about otters", editors.plainText("n"))
+        assertEquals(null, editors.plainText("other"))
     }
 
     @Test

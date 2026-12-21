@@ -376,11 +376,11 @@ class MigrationTest {
     }
 
     /**
-     * A T40 P5 database (schema 12) opens at 15 (T40 P6): held notes are due for their text, never
-     * opened here, and `/sync/changes` is read again from the start for each note's tags.
+     * A T40 P5 database (schema 12) opens at 24: held notes keep their metadata, never opened here
+     * yet, and `/sync/changes` is read again from the start for each note's tags and properties.
      */
     @Test
-    fun aT40P5BuildsSchema12OpensWithTextDueAndChangesReadAgain() = runTest {
+    fun aT40P5BuildsSchema12OpensWithChangesReadAgain() = runTest {
         createVersion(12) { db ->
             db.execSQL(
                 "INSERT INTO notes (id, title, excerpt, updatedAt, clock, deleted, position, contentClock, gone, kind) " +
@@ -392,28 +392,25 @@ class MigrationTest {
         try {
             val store = NoteStore(db)
             val note = store.editor.note("n1")!!
-            assertTrue(note.textDue)
-            assertNull(note.textHash)
+            assertEquals("Held", note.title)
             assertEquals(0L, note.openedAt)
             assertEquals(0L, store.changesClock())
-            // Due for its text on the next pass that may prefetch, not on a metered one.
-            assertEquals(listOf("n1"), store.dueContent(10, prefetch = true, skip = emptySet()).map { it.noteId })
+            // Content is caught up, and search no longer prefetches plain text into Room (A1997).
+            assertTrue(store.dueContent(10, prefetch = true, skip = emptySet()).isEmpty())
             assertTrue(store.dueContent(10, prefetch = false, skip = emptySet()).isEmpty())
-            // Until then its title and first line are found; the new index works.
-            assertEquals(listOf("n1"), OfflineSearch(db).search("first").map { it.noteId })
-            store.index.savePageText("n1", "a body word")
-            assertEquals(listOf("n1"), OfflineSearch(db).search("body").map { it.noteId })
+            store.index.savePageTags("n1", listOf("notes"))
+            assertEquals(listOf("notes"), db.search().tagsOf("n1"))
         } finally {
             db.close()
         }
     }
 
     /**
-     * A T40 P7 database (schema 14) opens at 15 (T40 P6, review R1): its links and toggles stay,
-     * its notes' text is due, and `/sync/changes` is read again from the start for tags.
+     * A T40 P7 database (schema 14) opens at 24: its links and toggles stay, and `/sync/changes`
+     * is read again from the start for tags and properties.
      */
     @Test
-    fun aT40P7BuildsSchema14OpensWithLinksKeptTextDueAndChangesReadAgain() = runTest {
+    fun aT40P7BuildsSchema14OpensWithLinksKeptAndChangesReadAgain() = runTest {
         createVersion(14) { db ->
             db.execSQL(
                 "INSERT INTO notes (id, title, excerpt, updatedAt, clock, deleted, position, contentClock, gone, kind) " +
@@ -426,67 +423,44 @@ class MigrationTest {
         try {
             val store = NoteStore(db)
             assertEquals(listOf("b"), store.index.observeBacklinkSources("a").first().map { it.id })
-            assertTrue(store.editor.note("a")!!.textDue)
             assertEquals(0L, store.changesClock())
             val folds = FoldStore(db.folds())
             folds.save("a", mapOf("note|Details|0" to true))
             assertEquals(mapOf("note|Details|0" to true), folds.folds("a"))
-            store.index.savePageText("a", "a body word")
-            assertEquals(listOf("a"), OfflineSearch(db).search("body").map { it.noteId })
+            store.index.savePageTags("a", listOf("garden"))
+            assertEquals(listOf("garden"), db.search().tagsOf("a"))
         } finally {
             db.close()
         }
     }
 
     /**
-     * A T40 P6 database (schema 15) opens at 16 (#120, A680): the text it already holds lists its
-     * words as written, so a word typed past its stem finds the note at once, with no new pass.
+     * A T40 P6 database (schema 15) with populated FTS4 tables and triggers migrates cleanly to 24
+     * (A1997): its notes survive and the retired Room FTS4 tables and triggers are dropped.
      */
     @Test
-    fun aT40P6BuildsSchema15OpensWithItsNotesWordsListed() = runTest {
+    fun aT40P6BuildsSchema15MigratesCleanlyPastRetiredFtsTables() = runTest {
         createVersion(15) { db ->
             db.execSQL(
                 "INSERT INTO notes (id, title, excerpt, updatedAt, clock, deleted, position, contentClock, gone, kind, textDue) " +
                     "VALUES ('joy', 'Happiness', 'notes on', 10, 4, 0, '', 4, 0, 'note', 0)",
             )
-            // The row and its FTS4 entry as a schema-15 build wrote them (folded and stemmed).
             db.execSQL(
                 "INSERT INTO note_texts (noteId, title, body, tags, headings, ftitle, fbody, ftags, fheadings, tokens) " +
                     "VALUES ('joy', 'Happiness', 'Notes on happiness', '', '', 'happi', 'note on happi', '', '', 4)",
             )
-            // A body past a CursorWindow (2 MB): the migration reads it in slices (review S3).
-            db.execSQL(
-                "INSERT INTO notes (id, title, excerpt, updatedAt, clock, deleted, position, contentClock, gone, kind, textDue) " +
-                    "VALUES ('big', 'Log', '', 10, 5, 0, '', 5, 0, 'note', 0)",
-            )
-            db.execSQL(
-                "INSERT INTO note_texts (noteId, title, body, tags, headings, ftitle, fbody, ftags, fheadings, tokens) " +
-                    "VALUES ('big', 'Log', ?, '', '', 'log', '', '', '', 1)",
-                arrayOf("ab ".repeat(1_100_000) + "zebrafish"),
-            )
             db.execSQL("INSERT INTO note_text_fts (docid, ftitle, fbody, ftags, fheadings) SELECT rowid, ftitle, fbody, ftags, fheadings FROM note_texts")
-            // Room's sync triggers, as a schema-15 build made them.
             for (sql in contentSyncTriggers(15)) db.execSQL(sql)
         }
         val db = Room.databaseBuilder(context, PenmossDatabase::class.java, name).build()
         try {
-            val search = OfflineSearch(db)
-            assertEquals(listOf("joy"), search.search("happin").map { it.noteId })
-            assertEquals("happiness notes on", db.search().text("joy")!!.fwords)
-            // Still found by its stems, and kept current as the text changes.
-            assertEquals(listOf("joy"), search.search("happiness", prefixLast = false).map { it.noteId })
-            NoteStore(db).index.savePageText("joy", "Conditioning")
-            assertEquals(listOf("joy"), search.search("conditio").map { it.noteId })
-            assertEquals("happiness conditioning", db.search().text("joy")!!.fwords)
+            assertEquals("Happiness", NoteStore(db).editor.note("joy")!!.title)
             val raw = db.openHelper.readableDatabase
-            raw.query("SELECT fwords FROM note_texts WHERE noteId = 'big'").use { cursor ->
-                cursor.moveToNext()
-                assertEquals("log ab zebrafish", cursor.getString(0))
-            }
-            // The update triggers set aside during the migration are back, and Room's new ones made.
-            raw.query("SELECT count(*) FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'note_texts' AND name LIKE '%UPDATE'").use { cursor ->
-                cursor.moveToNext()
-                assertEquals(4, cursor.getInt(0))
+            for (table in listOf("note_texts", "note_text_fts", "note_word_fts", "note_word_terms")) {
+                raw.query("SELECT count(*) FROM sqlite_master WHERE name = ?", arrayOf(table)).use { cursor ->
+                    cursor.moveToNext()
+                    assertEquals("$table should be dropped at schema 24", 0, cursor.getInt(0))
+                }
             }
         } finally {
             db.close()
@@ -629,11 +603,7 @@ class MigrationTest {
                 NoteEntity("day", title = "2026-11-15", updatedAt = 60, clock = 2, position = "a2", contentClock = 2, kind = "daily", period = "2026-11-15"),
                 store.editor.note("day"),
             )
-            // Its text, its index and its edits waiting to be sent.
-            val text = db.search().text("trip")!!
-            assertEquals("Trams and tiles", text.body)
-            assertEquals("travel", text.tags)
-            assertEquals(listOf("trip"), OfflineSearch(db).search("lisbon").map { it.noteId })
+            // Its edits waiting to be sent survive; the retired FTS4 tables were dropped at schema 24.
             assertEquals(listOf("PENDING"), db.updates().updates("trip", UpdateEntity.PENDING).map { it.update })
             assertEquals(
                 listOf(FolderEntity("p", "Plans", "w", "a0", "manual"), FolderEntity("w", "Work", null, "a0", "alpha")),

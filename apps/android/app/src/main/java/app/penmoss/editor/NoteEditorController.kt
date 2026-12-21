@@ -111,7 +111,7 @@ class NoteEditorController(
     /** Where pasted and picked pictures are stored (A304); without it, they are refused. */
     private val pictures: PictureStore? = null,
     /** Told which copies of the note this editor may still send edits of (A309). */
-    private val openEditors: OpenEditors? = null,
+    internal val openEditors: OpenEditors? = null,
     /**
      * New note (T38): the page makes the note with this id when the phone does not hold it yet,
      * offline too, and the app stores it to upload and file in the folder asked for.
@@ -243,8 +243,14 @@ class NoteEditorController(
 
     internal val mutableInfo = MutableStateFlow<FromEditor.NoteInfo?>(null)
 
-    /**
-     * The open note's details for the Info sheet as the page reads them (T40 P7, NT23): when it
+    /** The latest plain text and headings reported by the open editor page (in-memory only, A1997). */
+    @Volatile
+    internal var latestPlainText: String? = null
+
+    @Volatile
+    internal var latestHeadings: String? = null
+
+    /** The open note's details for the Info sheet as the page reads them (T40 P7, NT23): when it
      * was made, its kind and period, its frontmatter, and the notes it links to. Null until said.
      */
     val info: StateFlow<FromEditor.NoteInfo?> = mutableInfo.asStateFlow()
@@ -567,6 +573,9 @@ class NoteEditorController(
         }
         opened = false
         pageAlive = false
+        latestPlainText = null
+        latestHeadings = null
+        openEditors?.clearPlainText(this)
         jobs.forEach { it.cancel() }
         publishHeld()
         usage.end()
@@ -578,6 +587,9 @@ class NoteEditorController(
         opened = false
         pageReady = false
         pageAlive = false
+        latestPlainText = null
+        latestHeadings = null
+        openEditors?.clearPlainText(this)
         openEpochs.clear()
         publishHeld()
         mutableState.value = EditorUiState(

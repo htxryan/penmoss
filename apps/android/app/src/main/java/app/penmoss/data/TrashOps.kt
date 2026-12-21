@@ -183,8 +183,7 @@ class TrashOps(
         // Links to it too: the server unresolves them without moving the sources (review N2).
         db.noteLinks().clearTo(noteId)
         db.backlinksCache().delete(noteId)
-        // Out of the offline index, and its tags with it (T40 P6).
-        search.deleteText(noteId)
+        // Its tags and properties go with it (T40 P6, B5).
         search.clearTags(noteId)
         search.clearProperties(noteId)
         if (updates.count(noteId, UpdateEntity.WITHHELD) > 0) {

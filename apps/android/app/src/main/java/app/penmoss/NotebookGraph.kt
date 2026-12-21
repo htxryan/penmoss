@@ -7,11 +7,12 @@ import app.penmoss.capture.Clipper
 import app.penmoss.data.Attachments
 import app.penmoss.data.FoldStore
 import app.penmoss.data.NoteStore
-import app.penmoss.data.OfflineSearch
 import app.penmoss.data.PenmossDatabase
 import app.penmoss.editor.OpenEditors
 import app.penmoss.engine.api.ApiException
+import app.penmoss.engine.api.BatchEntry
 import app.penmoss.engine.api.NotebookApi
+import app.penmoss.engine.attempt
 import app.penmoss.engine.notes.Ulid
 import app.penmoss.engine.settings.PluginFeatures
 import app.penmoss.engine.sync.SyncEngine
@@ -155,9 +156,6 @@ class NotebookGraph(
 
     private val work = PassWork(store, attachments, filer, openEditors, captures, SettingsSender(store, api), FolderSender(store, api), TrashSender(store, api), feedback = feedbackOutbox)
 
-    /** Full-text search on the phone, offline too (T40 P6, FD4). */
-    val offlineSearch = OfflineSearch(database)
-
     val sync: SyncCoordinator = SyncCoordinator(
         scope = device.scope,
         engine = { engine },
@@ -197,6 +195,10 @@ class NotebookGraph(
             },
             sync = { feedbackSync() },
             gitNotebook = true,
+            noteText = { id ->
+                openEditors.plainText(id)
+                    ?: attempt { api.batch(listOf(BatchEntry(id = id, text = true))).notes.firstOrNull()?.text }.getOrNull()
+            },
         ),
         captures = File(cacheRoot, "feedback/capture"),
         version = feedbackVersion,

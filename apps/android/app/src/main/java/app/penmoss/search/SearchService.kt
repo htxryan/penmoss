@@ -1,9 +1,7 @@
 package app.penmoss.search
 
-import app.penmoss.data.OfflineSearch
 import app.penmoss.engine.api.NotebookApi
 import app.penmoss.engine.api.SearchFilters
-import app.penmoss.engine.search.NoteAliases
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -12,7 +10,7 @@ import kotlinx.coroutines.coroutineScope
 data class SearchRequest(
     val input: String,
     val filters: SearchFilters = SearchFilters(),
-    val limit: Int = OfflineSearch.DEFAULT_LIMIT,
+    val limit: Int = SearchService.DEFAULT_LIMIT,
     /** Match Case (PEN-378): words and operator terms match as cased. */
     val matchCase: Boolean = false,
 )
@@ -42,9 +40,9 @@ class NotebookSearch(val localId: String, val name: String, val search: suspend 
 
 /**
  * One search across every notebook on the phone (PEN-218), as the Mac's `SourcesSearch`: each
- * notebook's own index answers, offline, and the results come grouped by notebook in [notebooks]'
- * order, each naming its notebook when more than one was searched. [notebookId], the Notebook
- * filter, searches that one alone.
+ * notebook's own engine answers, offline too (A1997), and the results come grouped by notebook in
+ * [notebooks]' order, each naming its notebook when more than one was searched. [notebookId], the
+ * Notebook filter, searches that one alone.
  */
 suspend fun searchNotebooks(notebooks: List<NotebookSearch>, request: SearchRequest, notebookId: String? = null): SearchAnswer {
     val searched = if (notebookId == null) notebooks else notebooks.filter { it.localId == notebookId }
@@ -58,50 +56,37 @@ suspend fun searchNotebooks(notebooks: List<NotebookSearch>, request: SearchRequ
 }
 
 /**
- * Search on the phone (T40 P6, FD1–FD4): the phone's own index answers every search, offline too,
- * with the filters. It is the same keyword search as the notebook page's, held to the same order
- * (A462), so the page is never asked as well, and nothing is matched by meaning: a git notebook
- * searches words only (A101). A note whose text the phone has not fetched yet is found by its
- * title and first line.
+ * Search on the phone (T40 P6, FD1–FD4, A1997): the notebook's in-process engine page answers
+ * every search, offline too, with filters, operators, Match Case and aliases, using the same
+ * `@penmoss/core` index and ranking as Mac, Web and CLI.
  */
-class SearchService(
-    private val local: OfflineSearch,
-    /** The notebook's engine page, which reads operators and Match Case (PEN-378). */
-    private val page: NotebookApi? = null,
-) {
+class SearchService(private val page: NotebookApi) {
     suspend fun search(request: SearchRequest): List<SearchResult> = answer(request).results
 
-    /**
-     * What a search found, and why it found nothing when the query could not be read. A query
-     * with an operator, or with Match Case, is read by the engine page's search, as every
-     * client's is (PEN-378); words alone by the phone's own index.
-     */
+    /** What a search found, and why it found nothing when the query could not be read. */
     suspend fun answer(request: SearchRequest): SearchAnswer {
-        if (page != null && (request.matchCase || NoteAliases.hasOperator(request.input))) {
-            val reply = page.searchNotes(
-                request.input,
-                matchCase = request.matchCase,
-                folderId = request.filters.folderId,
-                tag = request.filters.tag,
-                after = request.filters.updatedAfter,
-                limit = request.limit,
-            )
-            return SearchAnswer(
-                reply.results.map {
-                    SearchResult(it.id, it.title, it.titleHighlighted, it.snippet, tags = it.tags, updatedAt = it.updatedAt)
-                },
-                reply.notice,
-            )
-        }
+        if (request.input.isBlank()) return SearchAnswer(emptyList())
+        val reply = page.searchNotes(
+            request.input,
+            matchCase = request.matchCase,
+            folderId = request.filters.folderId,
+            tag = request.filters.tag,
+            after = request.filters.updatedAfter,
+            limit = request.limit,
+        )
         return SearchAnswer(
-            local.search(request.input, request.filters, request.limit).map {
-                SearchResult(it.noteId, it.title, it.titleMarked, it.snippet, updatedAt = it.updatedAt, excerpt = it.excerpt)
+            reply.results.map {
+                SearchResult(it.id, it.title, it.titleHighlighted, it.snippet, tags = it.tags, updatedAt = it.updatedAt)
             },
+            reply.notice,
         )
     }
 
     companion object {
         /** A pause in typing this long, and the phone answers (A111): one search per burst of keys. */
         const val TYPING_MS = 60L
+
+        /** Default maximum number of results returned for a single query. */
+        const val DEFAULT_LIMIT = 30
     }
 }

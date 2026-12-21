@@ -4,23 +4,11 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
-import androidx.room.RawQuery
-import androidx.room.Upsert
-import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.flow.Flow
 
-/** The offline index and each note's tags (T40 P6, FD3, FD4). */
+/** Each note's tags, properties and aliases in Room (T40 P6, B5, PEN-365, A1997). */
 @Dao
 interface SearchDao {
-    @Upsert
-    suspend fun putText(text: NoteTextEntity)
-
-    @Query("SELECT * FROM note_texts WHERE noteId = :noteId")
-    suspend fun text(noteId: String): NoteTextEntity?
-
-    @Query("DELETE FROM note_texts WHERE noteId = :noteId")
-    suspend fun deleteText(noteId: String)
-
     @Query("SELECT tag FROM note_tags WHERE noteId = :noteId ORDER BY tag")
     suspend fun tagsOf(noteId: String): List<String>
 
@@ -30,11 +18,7 @@ interface SearchDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun addTags(tags: List<NoteTagEntity>)
 
-    /** Listed notes' `aliases` properties that pass Search's filters (PEN-365). */
-    @RawQuery
-    suspend fun aliasRows(query: SupportSQLiteQuery): List<AliasRow>
-
-    /** The same, as it changes: `[[` completion's aliases (PEN-365). */
+    /** Listed notes' `aliases` properties as they change: `[[` completion's aliases (PEN-365). */
     @Query(
         "SELECT p.noteId AS noteId, p.value AS value, n.title AS title, n.updatedAt AS updatedAt FROM note_properties p " +
             "JOIN notes n ON n.id = p.noteId WHERE p.name = 'aliases' AND n.deleted = 0 AND n.gone = 0 AND n.kind != 'base' " +
@@ -98,32 +82,4 @@ interface SearchDao {
     /** The tags of [noteIds] (an optimistic rename, S5). */
     @Query("SELECT * FROM note_tags WHERE noteId IN (:noteIds)")
     suspend fun tagsOfNotes(noteIds: List<String>): List<NoteTagEntity>
-
-    /** How many live notes the index holds and their words in all (bm25's statistics). */
-    @Query("SELECT COUNT(*) AS notes, TOTAL(t.tokens) AS tokens FROM note_texts t JOIN notes n ON n.id = t.noteId WHERE n.deleted = 0 AND n.gone = 0 AND n.kind != 'base'")
-    suspend fun stats(): FtsStatsRow
-
-    /** A count (the live notes a clause matches, for its idf). */
-    @RawQuery
-    suspend fun count(query: SupportSQLiteQuery): Int
-
-    /** Matches, with `matchinfo` for ranking, under the filters [OfflineSearch] builds. */
-    @RawQuery
-    suspend fun matches(query: SupportSQLiteQuery): List<FtsMatchRow>
-
-    /** Note ids only (exclusions, counts). */
-    @RawQuery
-    suspend fun ids(query: SupportSQLiteQuery): List<String>
-
-    /** The original columns and FTS4's `offsets()` of the notes shown, for their marks. */
-    @RawQuery
-    suspend fun offsets(query: SupportSQLiteQuery): List<FtsOffsetsRow>
-
-    /** Words as written, in order (a prefix's range in `note_word_terms`, A680). */
-    @RawQuery
-    suspend fun words(query: SupportSQLiteQuery): List<String>
-
-    /** Titles and excerpts of notes the index has no text for yet (never fetched), newest first. */
-    @RawQuery
-    suspend fun unindexed(query: SupportSQLiteQuery): List<NoteListRow>
 }

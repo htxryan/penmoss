@@ -388,8 +388,11 @@ internal class NoteScreenModel(
 
     fun startHeadingBookmark() {
         graph.device.scope.launch {
-            val text = graph.database.search().text(noteId)
-            headingChoices = text?.headings?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() }?.distinct().orEmpty()
+            val headings = controller.latestHeadings
+                ?: attempt {
+                    graph.api.batch(listOf(app.penmoss.engine.api.BatchEntry(id = noteId, text = true))).notes.firstOrNull()?.headings
+                }.getOrNull()
+            headingChoices = headings?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() }?.distinct().orEmpty()
         }
     }
 

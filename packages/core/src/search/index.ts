@@ -1,5 +1,4 @@
 export { stemTerm, terms, tokenize } from './tokenize';
-export { FOLD_EXCEPTIONS, SEPARATOR_RANGES } from './unicode-table';
 export { parseQuery, queryMatcher, type QueryClause, type SearchQuery } from './query';
 export {
   COMPLETION_SCAN,

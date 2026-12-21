@@ -129,7 +129,6 @@
     <ID>SwallowedException:NoteFiles.kt$NoteFiles$error: Exception</ID>
     <ID>SwallowedException:NoteFiles.kt$NoteFiles$error: IOException</ID>
     <ID>SwallowedException:NoteFiles.kt$NoteFiles$error: SecurityException</ID>
-    <ID>SwallowedException:OfflineSearch.kt$OfflineSearch$malformed: android.database.sqlite.SQLiteException</ID>
     <ID>SwallowedException:OpenedFiles.kt$OpenedFiles$error: ActivityNotFoundException</ID>
     <ID>SwallowedException:OpenedFiles.kt$OpenedFiles$error: Exception</ID>
     <ID>SwallowedException:OpenedFiles.kt$OpenedFiles$error: IOException</ID>

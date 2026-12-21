@@ -41,6 +41,8 @@ data class NoteExtras(
     val characters: Int? = null,
     val outgoingLinks: Int? = null,
     val tags: List<String>? = null,
+    /** Open note plain text held in memory only for counts and error redaction (never sent, A1997). */
+    val plainText: String? = null,
 )
 
 /**
@@ -57,12 +59,14 @@ class FeedbackCollector(
     private val sync: suspend () -> SyncFacts,
     /** A git notebook's graph (A889): its context is kinds and counts only. */
     val gitNotebook: Boolean = false,
+    /** Open editor's in-memory plain text for [noteId], read only to count and scrub errors (A1997). */
+    private val noteText: suspend (String) -> String? = { null },
 ) {
     suspend fun collect(where: WhereFacts, noteId: String?, extras: NoteExtras? = null): FeedbackContextData = withContext(Dispatchers.IO) {
         val dao = db.feedbackContext()
         val note = noteId?.let { db.notes().note(it) }
         // Read only to count it and to drop errors quoting it; never sent.
-        val text = note?.let { attempt { dao.text(it.id) }.getOrNull() }.orEmpty()
+        val text = extras?.plainText ?: note?.let { attempt { noteText(it.id) }.getOrNull() }.orEmpty()
         val facts = note?.let {
             NoteFacts(
                 id = it.id,
