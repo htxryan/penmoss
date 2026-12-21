@@ -19,7 +19,14 @@ import {
   type EventKind,
 } from '@penmoss/analytics';
 import { CLIP_LIMITS, type ClipReason } from '@penmoss/core/clip';
-import { ClipGuard, Collected, type Resolve } from '@penmoss/core/clip-guard';
+import {
+  CLIP_PICTURE_BYTES,
+  CLIP_USER_AGENT,
+  ClipGuard,
+  fetchClipHop,
+  guardedClipGet,
+  type Resolve,
+} from '@penmoss/core/clip-guard';
 import {
   decodeWire,
   encodeWire,
@@ -38,9 +45,6 @@ import { nodeTokenStore } from './token-store';
 import { VERSION } from './version';
 
 const execFileAsync = promisify(execFile);
-const PICTURE_BYTES = 20 * 1024 * 1024;
-const CLIP_USER_AGENT =
-  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36';
 
 export interface NodeNativeHostOptions {
   readonly home: string;
@@ -68,26 +72,6 @@ async function defaultIsAppRunning(platform: NodeJS.Platform): Promise<boolean> 
     return true;
   } catch {
     return false;
-  }
-}
-
-async function readAtMost(response: Response, limit: number): Promise<Uint8Array | null> {
-  const declared = Number(response.headers.get('content-length') ?? NaN);
-  if (declared > limit) {
-    await response.body?.cancel();
-    return null;
-  }
-  const body = new Collected(limit);
-  const reader = response.body?.getReader() as
-    { read(): Promise<{ done: boolean; value?: Uint8Array }>; cancel(): Promise<void> } | undefined;
-  if (!reader) return body.bytes();
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) return body.bytes();
-    if (value && !body.add(value)) {
-      await reader.cancel();
-      return null;
-    }
   }
 }
 
@@ -261,35 +245,16 @@ export function nodeNativeHostHandler(options: NodeNativeHostOptions): NativeHos
       if (!address || address.length > CLIP_LIMITS.address) {
         return { ok: false, reason: 'scheme' satisfies ClipReason };
       }
-      const signal = AbortSignal.timeout(CLIP_LIMITS.pictureMs);
-      let url = address;
-      try {
-        for (let hop = 0; ; hop += 1) {
-          const early = await guard.check(url);
-          if (early) return { ok: false, reason: early };
-          const response = await http(url, {
-            redirect: 'manual',
-            headers: { accept: 'image/*', 'user-agent': CLIP_USER_AGENT },
-            signal,
-          });
-          const location = response.headers.get('location');
-          if (response.status >= 300 && response.status < 400 && location) {
-            await response.body?.cancel();
-            if (hop >= CLIP_LIMITS.redirects) return { ok: false, reason: 'redirects' };
-            url = new URL(location, url).href;
-            continue;
-          }
-          if (response.status < 200 || response.status >= 300) {
-            await response.body?.cancel();
-            return { ok: false, reason: 'status', status: response.status };
-          }
-          const bytes = await readAtMost(response, PICTURE_BYTES);
-          if (!bytes) return { ok: false, reason: 'size' };
-          return { ok: true, base64: bytesToBase64(bytes) };
-        }
-      } catch {
-        return { ok: false, reason: signal.aborted ? 'timeout' : 'network' };
-      }
+      const got = await guardedClipGet({
+        guard,
+        url: address,
+        limit: CLIP_PICTURE_BYTES,
+        timeoutMs: CLIP_LIMITS.pictureMs,
+        hop: fetchClipHop(http, { accept: 'image/*', 'user-agent': CLIP_USER_AGENT }),
+      });
+      if (!got.ok) return got;
+      if (!got.bytes) return { ok: false, reason: 'size' };
+      return { ok: true, base64: bytesToBase64(got.bytes) };
     },
 
     async open(target) {

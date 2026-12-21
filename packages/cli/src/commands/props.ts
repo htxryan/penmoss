@@ -14,7 +14,7 @@ import { CliError, EXIT } from '../errors';
 import { editJson, editTail, named } from '../format';
 import { resolveNote } from '../refs';
 import { readContent } from './notes-read';
-import { shellWord } from './notes-write';
+import { shellQuote } from '@penmoss/core/words';
 
 const NOTE_HELP =
   'A note is its id or its exact title, ignoring the case of A–Z only; a title several notes share is an error listing their ids.';
@@ -76,7 +76,7 @@ async function getProperty(context: Context): Promise<void> {
       `${named(content.title, content.id)} has no property “${name}”.`,
       'not_found',
       undefined,
-      [`List its properties with penmoss prop get ${shellWord(content.id)}.`],
+      [`List its properties with penmoss prop get ${shellQuote(content.id)}.`],
     );
   }
   context.emit({ id: content.id, name, value: properties[name] ?? null }, () =>

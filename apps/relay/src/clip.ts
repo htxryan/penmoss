@@ -15,7 +15,15 @@
  */
 import { toBase64 } from '@penmoss/core/base64';
 import { CLIP_LIMITS, isPageType, type ClipReason, type ClipRefusal } from '@penmoss/core/clip';
-import { ClipGuard, Collected, type Resolve } from '@penmoss/core/clip-guard';
+import {
+  CLIP_PICTURE_BYTES,
+  CLIP_USER_AGENT,
+  ClipGuard,
+  fetchClipHop,
+  guardedClipGet,
+  type GuardedClipResult,
+  type Resolve,
+} from '@penmoss/core/clip-guard';
 import { appJson, appRefusal } from './answers';
 import { sameLogin, type RelayBasics } from './config';
 import { clipRender, type Launch } from './clip-render';
@@ -28,10 +36,7 @@ export const CLIPS_AN_HOUR = 60;
 /** Pictures an extension bearer token may fetch in an hour without calling `/app/clip/page`. */
 const EXTENSION_PICTURES_AN_HOUR = CLIPS_AN_HOUR * 20;
 /** Pictures larger than this are refused, as on the Mac. */
-const PICTURE_BYTES = 20 * 1024 * 1024;
-/** A browser's user agent: some sites turn away anything else. */
-const CLIP_USER_AGENT =
-  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36';
+const PICTURE_BYTES = CLIP_PICTURE_BYTES;
 const DNS = 'https://cloudflare-dns.com/dns-query';
 
 /** The headers a fetched page's answer carries its address and type in. */
@@ -65,74 +70,21 @@ function guardFor(env: LoginEnv, url: URL, resolve: Resolve = resolveOverHttps):
   return new ClipGuard(resolve, local && env.PENMOSS_TEST_CLIP_LOCAL === '1');
 }
 
-const refused = (reason: ClipReason, status?: number): ClipRefusal =>
-  status === undefined ? { ok: false, reason } : { ok: false, reason, status };
-
-type Got =
-  | {
-      readonly ok: true;
-      readonly url: string;
-      readonly contentType: string | null;
-      readonly bytes: Uint8Array | null;
-    }
-  | ClipRefusal;
-
 /** `address`, its redirects followed here, each new address checked before it is asked for. */
-async function guardedGet(
+function guardedGet(
   guard: ClipGuard,
   address: string,
   accept: string,
   limit: number,
   ms: number,
-): Promise<Got> {
-  const signal = AbortSignal.timeout(ms);
-  let url = address;
-  try {
-    for (let hop = 0; ; hop++) {
-      const early = await guard.check(url);
-      if (early) return refused(early);
-      const response = await fetch(url, {
-        redirect: 'manual',
-        headers: { accept, 'user-agent': CLIP_USER_AGENT },
-        signal,
-      });
-      const location = response.headers.get('location');
-      if (response.status >= 300 && response.status < 400 && location) {
-        await response.body?.cancel();
-        if (hop >= CLIP_LIMITS.redirects) return refused('redirects');
-        url = new URL(location, url).href;
-        continue;
-      }
-      const contentType = response.headers.get('content-type');
-      if (response.status < 200 || response.status >= 300) {
-        await response.body?.cancel();
-        return refused('status', response.status);
-      }
-      return { ok: true, url, contentType, bytes: await readAtMost(response, limit) };
-    }
-  } catch {
-    return refused(signal.aborted ? 'timeout' : 'network');
-  }
-}
-
-/** The body, or null once it is longer than `limit`. */
-async function readAtMost(response: Response, limit: number): Promise<Uint8Array | null> {
-  const declared = Number(response.headers.get('content-length') ?? NaN);
-  if (declared > limit) {
-    await response.body?.cancel();
-    return null;
-  }
-  const body = new Collected(limit);
-  const reader = response.body?.getReader();
-  if (!reader) return body.bytes();
-  for (;;) {
-    const { done, value } = (await reader.read()) as ReadableStreamReadResult<Uint8Array>;
-    if (done) return body.bytes();
-    if (!body.add(value)) {
-      await reader.cancel();
-      return null;
-    }
-  }
+): Promise<GuardedClipResult> {
+  return guardedClipGet({
+    guard,
+    url: address,
+    limit,
+    timeoutMs: ms,
+    hop: fetchClipHop(fetch, { accept, 'user-agent': CLIP_USER_AGENT }),
+  });
 }
 
 /** Counts a page against the caller's hour; false when the hour's clips are used up. */
@@ -166,6 +118,9 @@ async function digest(text: string): Promise<string> {
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
 }
+
+const refused = (reason: ClipReason, status?: number): ClipRefusal =>
+  status === undefined ? { ok: false, reason } : { ok: false, reason, status };
 
 const refusalAnswer = (refusal: ClipRefusal, headers: Record<string, string> = {}) =>
   appJson(200, refusal, headers);

@@ -1,6 +1,12 @@
 /** Web clips (PEN-213): which addresses the Mac's clip session and the relay's calls may reach. */
 import { describe, expect, it } from 'vitest';
-import { ClipGuard, Collected } from '../src/import/clip-guard';
+import {
+  ClipGuard,
+  Collected,
+  fetchClipHop,
+  guardedClipGet,
+  readResponseAtMost,
+} from '../src/import/clip-guard';
 
 const dns: Record<string, readonly string[]> = {
   'example.com': ['93.184.216.34'],
@@ -80,5 +86,79 @@ describe('Collected', () => {
     expect([...body.bytes()]).toEqual([1, 1, 1, 2, 2, 2, 2]);
     expect(body.add(new Uint8Array(1))).toBe(false);
     expect(new Collected(7).bytes().byteLength).toBe(0);
+  });
+});
+
+describe('guardedClipGet and fetchClipHop', () => {
+  it('follows public redirects and checks each hop before fetching', async () => {
+    const guard = new ClipGuard(resolve);
+    const seen: string[] = [];
+    const http = ((url: string) => {
+      seen.push(url);
+      if (url === 'https://example.com/start') {
+        return Promise.resolve(
+          new Response(null, { status: 302, headers: { location: '/final' } }),
+        );
+      }
+      return Promise.resolve(
+        new Response('hello', { status: 200, headers: { 'content-type': 'text/plain' } }),
+      );
+    }) as typeof fetch;
+
+    const got = await guardedClipGet({
+      guard,
+      url: 'https://example.com/start',
+      limit: 100,
+      timeoutMs: 5_000,
+      hop: fetchClipHop(http),
+    });
+    expect(got.ok).toBe(true);
+    if (got.ok) {
+      expect(got.url).toBe('https://example.com/final');
+      expect(got.contentType).toBe('text/plain');
+      expect(got.bytes ? new TextDecoder().decode(got.bytes) : null).toBe('hello');
+    }
+    expect(seen).toEqual(['https://example.com/start', 'https://example.com/final']);
+  });
+
+  it('refuses redirects into private addresses and enforces hop limit', async () => {
+    const guard = new ClipGuard(resolve);
+    const toPrivate = (() =>
+      Promise.resolve(
+        new Response(null, { status: 302, headers: { location: 'https://inside.example/secret' } }),
+      )) as typeof fetch;
+    expect(
+      await guardedClipGet({
+        guard,
+        url: 'https://example.com/start',
+        limit: 100,
+        timeoutMs: 5_000,
+        hop: fetchClipHop(toPrivate),
+      }),
+    ).toEqual({ ok: false, reason: 'address' });
+
+    const loop = ((url: string) =>
+      Promise.resolve(
+        new Response(null, { status: 302, headers: { location: url } }),
+      )) as typeof fetch;
+    expect(
+      await guardedClipGet({
+        guard,
+        url: 'https://example.com/loop',
+        limit: 100,
+        timeoutMs: 5_000,
+        hop: fetchClipHop(loop),
+      }),
+    ).toEqual({ ok: false, reason: 'redirects' });
+  });
+
+  it('returns null from readResponseAtMost when body exceeds limit', async () => {
+    const small = new Response('abc', { headers: { 'content-length': '3' } });
+    const smallBytes = await readResponseAtMost(small, 5);
+    expect(smallBytes ? new TextDecoder().decode(smallBytes) : null).toBe('abc');
+    const declaredBig = new Response('abcdef', { headers: { 'content-length': '6' } });
+    expect(await readResponseAtMost(declaredBig, 5)).toBeNull();
+    const streamedBig = new Response('abcdef');
+    expect(await readResponseAtMost(streamedBig, 5)).toBeNull();
   });
 });

@@ -44,7 +44,9 @@ import { PluginStatesFile, sessionPlugins } from './plugins';
  * `penmoss mcp` has its own budgets (`notebooks/mcp-meaning.ts`).
  */
 const CLI_MEANING_BUDGET_MS = 1_500;
-const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+/** Valid `~/.penmoss` clone name pattern, shared with the Mac app's LocalAgents (PEN-406). */
+export const CLONE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+const NAME = CLONE_NAME_PATTERN;
 
 export interface NodeNotebooksOptions {
   readonly home: string;

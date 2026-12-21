@@ -1,5 +1,6 @@
 /** new, append, edit, rename, mv and trash: changing notes, attributed to the clone’s writer. */
 import { stripInvisible } from '@penmoss/core/invisible';
+import { shellQuote } from '@penmoss/core/words';
 import { LocalError, propertiesOp, type LocalNoteContent } from '@penmoss/git-notebook/local';
 import { UsageError, type FlagSpec } from '../args';
 import type { Command, Context } from '../command';
@@ -7,9 +8,6 @@ import { ApiError, CliError } from '../errors';
 import { editJson, editTail, named } from '../format';
 import { resolveFolder, resolveNote } from '../refs';
 import { readContent } from './notes-read';
-
-/** `text` as one shell word (#174 review): single-quoted, so nothing in it is expanded. */
-export const shellWord = (text: string): string => `'${text.replaceAll("'", `'\\''`)}'`;
 
 const NOTE_HELP =
   'A note is its id or its exact title, ignoring the case of A–Z only; a title several notes share is an error listing their ids.';
@@ -337,7 +335,7 @@ export async function sectionErrors<T>(
       const title = replacing?.title ?? null;
       const hint =
         replacing && title !== null && title.includes(replacing.find)
-          ? `“${replacing.find}” is in the note’s title, which edit does not change. To change the title: penmoss rename ${id} ${shellWord(title.split(replacing.find).join(replacing.replacement))}`
+          ? `“${replacing.find}” is in the note’s title, which edit does not change. To change the title: penmoss rename ${id} ${shellQuote(title.split(replacing.find).join(replacing.replacement))}`
           : `See the exact text with: penmoss cat ${id} --body`;
       throw new ApiError(error.status, error.code, error.message, error.details, [hint]);
     }

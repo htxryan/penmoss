@@ -1,6 +1,14 @@
 /** A login shell's PATH for the Mac app, which the Finder opens with launchd's (A1124). */
 import { boundedExec } from './bounded-exec';
 
+/** Default macOS login shell when `$SHELL` is absent or blank. */
+export const DEFAULT_SHELL = '/bin/zsh';
+
+/** The user's configured login shell, falling back to `DEFAULT_SHELL`. */
+export function userShell(env: NodeJS.ProcessEnv = process.env): string {
+  return env['SHELL'] || DEFAULT_SHELL;
+}
+
 /**
  * The login shell's PATH, asked once and kept (Quanta feedback 2, item 5; A1124): a login shell
  * with a heavy profile took 3–4 seconds to answer, and Settings → Agents waited for it each time
@@ -43,7 +51,7 @@ export function keptLoginPath(
 export async function loginShellPath(shell: string): Promise<string | null> {
   // An interactive login shell may start daemons of its own: out of time, its whole group goes.
   const ran = await boundedExec({
-    command: shell || '/bin/zsh',
+    command: shell || DEFAULT_SHELL,
     args: ['-ilc', 'printf "\\n__PENMOSS_PATH__%s" "$PATH"'],
     timeoutMs: 4000,
     onStderr: () => undefined,
