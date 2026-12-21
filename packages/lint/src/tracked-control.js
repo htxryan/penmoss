@@ -262,7 +262,7 @@ export const trackedControl = {
     }
 
     return {
-      JSXOpeningElement(node) {
+      JSXOpeningElement(/** @type {any} */ node) {
         const reason = attribute(node, 'data-untracked');
         if (reason) {
           const text = literal(reason);

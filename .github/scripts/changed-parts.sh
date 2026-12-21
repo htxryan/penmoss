@@ -71,6 +71,8 @@ else
       # Private shared test helpers used across packages and apps (never ships).
       packages/test-kit/*)
         check=true web=true android=true desktop=true extension=true browser=true dashboard=true ;;
+      # Repository ESLint rules (@penmoss/lint): Check alone (never ships).
+      packages/lint/*) check=true ;;
       # The web app's source is also the Android editor's, the Mac app's and the extension's.
       apps/web/*) check=true web=true android=true desktop=true extension=true ;;
       # Plug-ins (PEN-296): the shipped ones (Pages, Excalidraw), the plug-in system and its

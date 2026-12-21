@@ -1,7 +1,7 @@
 import { RuleTester } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { describe, it } from 'vitest';
-import { noLiteralColours } from '../lint/no-literal-colours.js';
+import { noLiteralColours } from '../src/no-literal-colours.js';
 
 // T28 acceptance: "all UI colours come from tokens (lint rule forbids literal colours)".
 RuleTester.describe = describe;

@@ -1,20 +1,15 @@
-/// <reference types="node" />
 /**
- * The words the Mac and Android both say (ux-conventions, Every platform the same): each sentence,
- * label and message below is typed in the web app's source and in the Android app's Kotlin, and
- * this test finds it, word for word, in both. Change one side's words and the test fails until the
- * other side and this list say the same. Words core keeps for both (its copy, the AI Descriptions
- * copy, the repository name rules) are checked by their own contracts, not here.
+ * Cross-platform wording check (ux-conventions, Every platform the same, PEN-411): every shared
+ * phrase, label, and message below must appear verbatim in both the web app's sources (plus
+ * `@penmoss/core/settings` & `ui-data`) and the Android app's Kotlin sources.
  *
- * `{}` stands for a value filled in: `${…}` or `{…}` on the web, `${…}` or `$name` in Kotlin.
+ * `{}` stands for an interpolated value: `${…}` or `{…}` on the web, `${…}` or `$name` in Kotlin.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = join(import.meta.dirname, '../../../..');
-
-const WORDS: Readonly<Record<string, readonly string[]>> = {
+const WORDS = {
   // A note's properties (PEN-208, A1758): the Metadata section, a name's menu or sheet, a type change.
   Properties: [
     'Add Property…',
@@ -279,14 +274,24 @@ const WORDS: Readonly<Record<string, readonly string[]>> = {
   ],
 };
 
-function filesIn(dir: string, extensions: readonly string[]): string[] {
+/**
+ * @param {string} dir
+ * @param {readonly string[]} extensions
+ * @returns {string[]}
+ */
+function filesIn(dir, extensions) {
   return readdirSync(dir, { recursive: true, encoding: 'utf8' })
     .filter((name) => extensions.some((extension) => name.endsWith(extension)))
     .map((name) => join(dir, name));
 }
 
-/** A source tree's text with its strings' line breaks and JSX spaces closed up. */
-function sourceText(dir: string, extensions: readonly string[]): string {
+/**
+ * A source tree's text with its strings' line breaks and JSX spaces closed up.
+ * @param {string} dir
+ * @param {readonly string[]} extensions
+ * @returns {string}
+ */
+function sourceText(dir, extensions) {
   return filesIn(dir, extensions)
     .map((file) => readFileSync(file, 'utf8'))
     .join('\n')
@@ -295,33 +300,68 @@ function sourceText(dir: string, extensions: readonly string[]): string {
     .replace(/\s+/g, ' ');
 }
 
-const WEB = [
-  sourceText(join(ROOT, 'apps/web/src'), ['.ts', '.tsx']),
-  sourceText(join(ROOT, 'packages/core/src/settings'), ['.ts']),
-  sourceText(join(ROOT, 'packages/core/src/ui-data'), ['.ts']),
-].join('\n');
-const ANDROID = sourceText(join(ROOT, 'apps/android/app/src/main/java'), ['.kt']);
-
-const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/** The words as a pattern, `{}` standing for the side's interpolation. */
-function pattern(words: string, value: string): RegExp {
-  return new RegExp(words.split('{}').map(escape).join(value).replace(/ /g, '\\s+'));
-}
+/** @param {string} text */
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** A filled-in value, with one level of braces inside (`${shortWhen(at?.takeIf { it > 0 })}`). */
 const BRACED = String.raw`\{(?:[^{}]|\{[^{}]*\})*\}`;
 const WEB_VALUE = String.raw`(?:\$?${BRACED})`;
 const KOTLIN_VALUE = String.raw`(?:\$${BRACED}|\$[A-Za-z_][\w.]*)`;
 
-describe('the words the Mac and Android both say', () => {
-  for (const [group, words] of Object.entries(WORDS)) {
-    it(`${group}: each is typed the same on both`, () => {
-      const missing = words.flatMap((each) => [
-        ...(pattern(each, WEB_VALUE).test(WEB) ? [] : [`web: ${each}`]),
-        ...(pattern(each, KOTLIN_VALUE).test(ANDROID) ? [] : [`Android: ${each}`]),
-      ]);
-      expect(missing).toEqual([]);
-    });
+/**
+ * The words as a pattern, `{}` standing for the side's interpolation.
+ * @param {string} words
+ * @param {string} value
+ * @returns {RegExp}
+ */
+function wordPattern(words, value) {
+  return new RegExp(words.split('{}').map(escapeRegex).join(value).replace(/ /g, '\\s+'));
+}
+
+/**
+ * Checks every shared phrase against both `webText` and `androidText`.
+ * @param {string} webText
+ * @param {string} androidText
+ * @param {Record<string, readonly string[]>} [groups]
+ * @returns {string[]}
+ */
+export function findMissingWords(webText, androidText, groups = WORDS) {
+  /** @type {string[]} */
+  const missing = [];
+  for (const [group, words] of Object.entries(groups)) {
+    for (const each of words) {
+      if (!wordPattern(each, WEB_VALUE).test(webText)) {
+        missing.push(`${group} (web): ${each}`);
+      }
+      if (!wordPattern(each, KOTLIN_VALUE).test(androidText)) {
+        missing.push(`${group} (Android): ${each}`);
+      }
+    }
   }
-});
+  return missing;
+}
+
+/**
+ * Runs the cross-platform wording check against the repository rooted at `root`.
+ * @param {string} root
+ * @returns {string[]}
+ */
+export function checkAndroidWords(root) {
+  const web = [
+    sourceText(join(root, 'apps/web/src'), ['.ts', '.tsx']),
+    sourceText(join(root, 'packages/core/src/settings'), ['.ts']),
+    sourceText(join(root, 'packages/core/src/ui-data'), ['.ts']),
+  ].join('\n');
+  const android = sourceText(join(root, 'apps/android/app/src/main/java'), ['.kt']);
+  return findMissingWords(web, android);
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const root = join(import.meta.dirname, '..');
+  const missing = checkAndroidWords(root);
+  if (missing.length > 0) {
+    console.error('android-words: shared Mac/Android phrases missing:');
+    for (const item of missing) console.error(`  - ${item}`);
+    process.exit(1);
+  }
+}

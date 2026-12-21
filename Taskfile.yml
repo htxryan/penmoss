@@ -215,6 +215,9 @@ tasks:
       # The user docs: no history, reassurance or filler, and short paragraphs (docs/user-docs.md, A1725).
       - node scripts/docs-style.mjs
       - node --test scripts/docs-style.test.mjs
+      # Shared Mac and Android wording parity (ux-conventions, A1983).
+      - node scripts/android-words.mjs
+      - node --test scripts/android-words.test.mjs
       # An export nothing outside its own file uses (package.json's knip, PEN-187).
       - pnpm exec knip
       - task: lint:kotlin
