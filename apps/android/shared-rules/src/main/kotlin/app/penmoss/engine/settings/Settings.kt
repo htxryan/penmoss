@@ -13,100 +13,18 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 
 /**
- * The synced settings the phone shows and changes (T40 P1, A410), by the web's names. The
- * server checks every value with the web's rules; the phone only offers valid ones and shows
- * what it is sent. Checked against `apps/android/contract/settings-v1.json`.
+ * What each setting is when it is not set, as the web reads it. Scalar defaults, keys
+ * ([SettingKeys], [DisplayKeys]), limits ([SettingLimits]) and choices ([SettingChoices]) are
+ * generated from `@penmoss/core` into `SettingKeysCore.kt` (A1736, A1989).
  */
-object SettingKeys {
-    const val THEME = "theme.id"
-    const val MODE = "theme.mode"
-    const val TIME_ZONE = "timeZone"
-    const val DAILY_TEMPLATE = "template.daily"
-    const val WEEKLY_TEMPLATE = "template.weekly"
-    const val CAPTURE = "capture.destination"
-    const val FULL_WIDTH = "note.fullWidth"
-
-    /** The person's line symbols (T44, A743): a list, checked with [LineSymbols]. */
-    const val SYMBOLS = "symbols.list"
-
-    /** The interface's and the note text's fonts, and the note text's size (T51, A944): checked with [FontSettings]. */
-    const val INTERFACE_FONT = "font.interface"
-    const val NOTE_FONT = "font.note"
-    const val NOTE_FONT_SIZE = "font.noteSize"
-
-    /** The notes pinned to Quick Access (T51, A946): checked with [QuickAccess]. */
-    const val QUICK_ACCESS = "quickAccess.notes"
-
-    /** The sidebar's sections and Quick Access's notebook names (T53, A983): checked with [SidebarLayout]. */
-    const val SECTION_ORDER = "sidebar.sectionOrder"
-    const val HIDDEN_SECTIONS = "sidebar.hiddenSections"
-    const val RECENT_COUNT = "sidebar.recentCount"
-    const val QUICK_ACCESS_NOTEBOOK = "quickAccess.showNotebook"
-
-    /** Android's drawer lists Quick Access's notes themselves (A1622): the phones' alone. */
-    const val QUICK_ACCESS_IN_DRAWER = "quickAccess.inDrawer"
-
-    /** Whether a capture holding a link starts with Save Page Text and Save Screenshot ticked (PEN-213). */
-    const val CAPTURE_PAGE_TEXT = "capture.pageText"
-    const val CAPTURE_SCREENSHOT = "capture.screenshot"
-
-    /** Whether New Base opens the guided steps (PEN-274): on unless `false`. */
-    const val GUIDED_NEW_BASE = "bases.guided"
-
-    /** A notebook's configured Relay URL origin (`https://app.penmoss.app`, PEN-354). */
-    const val RELAY_URL = "relay.url"
-    /** Quick Access's bookmarks (PEN-370): checked with [Bookmarks]. */
-    const val BOOKMARKS = app.penmoss.engine.search.SearchNavCore.BOOKMARKS_SETTING
-
-    /** A custom theme, validated by the server, is sent under this prefix and its id. */
-    const val CUSTOM_THEME_PREFIX = "theme.custom."
-
-    /** Every setting the phone may change, in the contract's order. */
-    val ALL = listOf(
-        THEME, MODE, TIME_ZONE, DAILY_TEMPLATE, WEEKLY_TEMPLATE, CAPTURE, FULL_WIDTH, SYMBOLS,
-        INTERFACE_FONT, NOTE_FONT, NOTE_FONT_SIZE, QUICK_ACCESS,
-        SECTION_ORDER, HIDDEN_SECTIONS, RECENT_COUNT, QUICK_ACCESS_NOTEBOOK, QUICK_ACCESS_IN_DRAWER,
-        CAPTURE_PAGE_TEXT, CAPTURE_SCREENSHOT, GUIDED_NEW_BASE, BOOKMARKS,
-    )
-}
-
-/**
- * Settings → Display (T42, A576; T40 ST12, A650): the shortcuts Home may hide, by the web's names
- * (core's `display.ts`), in the sidebar's order. Search has none and always shows. Checked
- * against the `display` block of `contract/settings-v1.json`.
- */
-object DisplayKeys {
-    /** The Tags shortcut (A1438), first, as core's `SIDEBAR_ITEMS` lists it. */
-    const val TAGS = "sidebar.tags"
-
-    /** The Properties screen beside it (PEN-377). */
-    const val PROPERTIES = "sidebar.properties"
-
-    /** Tasks across notes (PEN-214). */
-    const val TASKS = "sidebar.tasks"
-    const val TODAY = "sidebar.today"
-    const val THIS_WEEK = "sidebar.thisWeek"
-    const val GRAPH = "sidebar.graph"
-    const val COMMANDS = "sidebar.commands"
-
-    val ALL = listOf(TAGS, PROPERTIES, TASKS, TODAY, THIS_WEEK, GRAPH, COMMANDS)
-
-    /** The phone's own shortcuts on Home's row (A1613), core's `PHONE_SHORTCUT_SETTING_KEYS`. */
-    const val JOURNAL = "sidebar.journal"
-    const val CAPTURE = "sidebar.capture"
-
-    val PHONE = listOf(JOURNAL, CAPTURE)
-}
-
-/** What each setting is when it is not set, as the web reads it. */
 object SettingDefaults {
-    const val THEME = "penmoss"
-    const val MODE = "system"
-    const val TIME_ZONE = "America/Chicago"
-    const val DAILY_TEMPLATE = "## Plan\n\n## Notes\n"
-    const val WEEKLY_TEMPLATE = "## Goals\n\n## Review\n"
-    const val CAPTURE = "daily"
-    const val FULL_WIDTH = false
+    const val THEME = SettingDefaultsCore.THEME
+    const val MODE = SettingDefaultsCore.MODE
+    const val TIME_ZONE = SettingDefaultsCore.TIME_ZONE
+    const val DAILY_TEMPLATE = SettingDefaultsCore.DAILY_TEMPLATE
+    const val WEEKLY_TEMPLATE = SettingDefaultsCore.WEEKLY_TEMPLATE
+    const val CAPTURE = SettingDefaultsCore.CAPTURE
+    const val FULL_WIDTH = SettingDefaultsCore.FULL_WIDTH
 
     val ALL: Map<String, JsonElement> = mapOf(
         SettingKeys.THEME to JsonPrimitive(THEME),
@@ -124,34 +42,19 @@ object SettingDefaults {
         SettingKeys.SECTION_ORDER to SidebarLayout.toJson(SidebarLayout.SECTIONS),
         SettingKeys.HIDDEN_SECTIONS to JsonArray(emptyList()),
         SettingKeys.RECENT_COUNT to JsonPrimitive(SidebarLayout.RECENT_DEFAULT),
-        SettingKeys.QUICK_ACCESS_NOTEBOOK to JsonPrimitive(false),
-        SettingKeys.QUICK_ACCESS_IN_DRAWER to JsonPrimitive(false),
-        SettingKeys.CAPTURE_PAGE_TEXT to JsonPrimitive(true),
-        SettingKeys.CAPTURE_SCREENSHOT to JsonPrimitive(false),
-        SettingKeys.GUIDED_NEW_BASE to JsonPrimitive(true),
+        SettingKeys.QUICK_ACCESS_NOTEBOOK to JsonPrimitive(SettingDefaultsCore.QUICK_ACCESS_NOTEBOOK),
+        SettingKeys.QUICK_ACCESS_IN_DRAWER to JsonPrimitive(SettingDefaultsCore.QUICK_ACCESS_IN_DRAWER),
+        SettingKeys.CAPTURE_PAGE_TEXT to JsonPrimitive(SettingDefaultsCore.CAPTURE_PAGE_TEXT),
+        SettingKeys.CAPTURE_SCREENSHOT to JsonPrimitive(SettingDefaultsCore.CAPTURE_SCREENSHOT),
+        SettingKeys.GUIDED_NEW_BASE to JsonPrimitive(SettingDefaultsCore.GUIDED_NEW_BASE),
         SettingKeys.BOOKMARKS to JsonArray(emptyList()),
     )
-}
-
-/** The notebook's limits on what it takes (A410), as `contract/settings-v1.json` gives them. */
-object SettingLimits {
-    /** A template longer than this is refused by the notebook (core's TEMPLATE_MAX_CHARS); the phone does not offer to save one. */
-    const val TEMPLATE_MAX_CHARS = 10_000
-
-    /** At most this many settings in one `PUT /api/settings`; more go in the next request. */
-    const val PER_REQUEST = 20
 }
 
 /** Each setting's name in Title Case, as Settings' rows say it (a refusal names the settings it dropped). */
 object SettingLabels {
     /** A setting's name as Settings shows it (core's `SETTING_LABELS`), or its key when it has none. */
     fun of(key: String): String = SettingLabelsCore.LABELS[key] ?: key
-}
-
-/** The choices the phone offers for the settings that have a fixed set. */
-object SettingChoices {
-    val MODES = listOf("light", "dark", "system")
-    val DESTINATIONS = listOf("daily", "inbox")
 }
 
 /**

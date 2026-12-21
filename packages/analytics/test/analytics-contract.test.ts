@@ -1,16 +1,17 @@
 /**
- * The event format Android records in (PEN-137): `apps/android/contract/analytics-v1.json` holds
- * the catalogue by kind, each kind's props, the setting words and CLI flags (which the app ships
- * and reads), and the cases of behaviour Kotlin reimplements, all from `@penmoss/core/analytics`.
- * The Kotlin `TrackedControlsTest` checks Android's ids against its catalogue.
+ * The event format Android records in (PEN-137): `apps/android/contract/analytics-catalogue-v1.json`
+ * holds the shipped runtime catalogue (names by kind, setting words, CLI flags, kind clients — A1989),
+ * and `apps/android/contract/analytics-v1.json` holds the test-only prop specs, retired click ids
+ * and behavioural cases Kotlin replays, all from `@penmoss/analytics`.
+ * `scripts/lint-conventions.mjs` checks Android's ids against both files.
  *
  * The format's data (the kinds, the fields' values, the buckets, the states, the patterns, the
  * limits, sending, session detail's numbers, the scroll timings and the agent clients) is
  * generated as Kotlin instead, `AnalyticsCore.kt` (A1736, PEN-222).
  *
- * The catalogue only grows: after adding a name, or changing the data, write both again:
- * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/core exec vitest run test/analytics-contract`,
- * then `pnpm exec prettier --write apps/android/contract/analytics-v1.json`.
+ * The catalogue only grows: after adding a name, or changing the data, write all three again:
+ * `PENMOSS_WRITE_CONTRACTS=1 pnpm --filter @penmoss/analytics exec vitest run test/analytics-contract`,
+ * then `pnpm exec prettier --write apps/android/contract/analytics-catalogue-v1.json apps/android/contract/analytics-v1.json`.
  */
 import { readFileSync } from 'node:fs';
 import { writeContract } from '@penmoss/test-kit/contracts';
@@ -80,6 +81,9 @@ import {
   VERSION_PATTERN,
 } from '../src/validate';
 
+const CATALOGUE_FILE = fileURLToPath(
+  new URL('../../../apps/android/contract/analytics-catalogue-v1.json', import.meta.url),
+);
 const FILE = fileURLToPath(
   new URL('../../../apps/android/contract/analytics-v1.json', import.meta.url),
 );
@@ -90,8 +94,11 @@ const KOTLIN = fileURLToPath(
   ),
 );
 
+const CATALOGUE_COMMENT =
+  'The usage analytics runtime catalogue shipped with the Android app (PEN-137, A1989), written from packages/analytics by packages/analytics/test/analytics-contract.test.ts. Holds only what AnalyticsCatalogue.bundled reads at runtime (`catalogue`, `settingValues`, `cliFlags`, `kindClients`); behavioural test vectors live separately in test-only analytics-v1.json. The catalogue only grows.';
+
 const COMMENT =
-  'The usage analytics event format (PEN-137), written from packages/core/src/analytics by packages/core/test/analytics-contract.test.ts, which also checks it. The app ships this file and reads `catalogue`, `settingValues`, `cliFlags` and `kindClients`; the format\u2019s data (kinds, buckets, states, patterns, limits, sending, session detail\u2019s numbers, scroll timings, agent clients) is generated for it as AnalyticsCore.kt. A name must be in `catalogue` under its kind, and each prop one of `props` for its kind (`enum`: one of `values`; `bool`; `count`: a count bucket; `duration`: a duration bucket; `keys`: matches KEYS_PATTERN; `flags`: at most MAX_FLAGS names, each one of `cliFlags`; `setting`: a boolean, a whole number 0 to MAX_SETTING_NUMBER, a count bucket, or one of the words `settingValues` lists for the event name (a setting not listed takes no word); `screen`: a name in `catalogue.screen`; `length`: a whole number, a multiple of 10, 0 to MAX_LENGTH; `fraction`: a number from 0 to 1 that is a whole number of hundredths). An event whose `kind.name` is a key of `nameProps` takes the props of that entry instead of those of its kind, and no other name of the kind takes them. A kind listed in `kindClients` comes only from those clients. Session detail (PEN-177): `ref` matches REF_PATTERN (16 hex characters, the first of hex(HMAC-SHA256(the key\u2019s 32 bytes, type + ":" + id)), `refVectors` pinning it). `clamp` holds clampUsage\u2019s cases ([type, value, clamped]), `propsLine` the viewers\u2019 line for each props object, and `eventCases` events of the new kinds with the problem eventProblem finds (null: valid). No control records a click id in `retiredClickNames`; they stay catalogued. The catalogue only grows.';
+  'Test-only usage analytics contract fixtures for Android (PEN-137, A1989), written from packages/analytics by packages/analytics/test/analytics-contract.test.ts — never packaged into the APK. The shipped runtime catalogue lives in analytics-catalogue-v1.json, and format constants/patterns live in generated AnalyticsCore.kt. Holds `props`, `nameProps`, `retiredClickNames`, `refVectors`, `clamp`, `propsLine`, and `eventCases`.';
 
 /** A pattern as Kotlin's Regex takes it: the source, no flags. */
 const source = (pattern: RegExp) => {
@@ -99,16 +106,23 @@ const source = (pattern: RegExp) => {
   return pattern.source;
 };
 
+function shippedCatalogue() {
+  return {
+    $comment: CATALOGUE_COMMENT,
+    version: BATCH_VERSION,
+    cliFlags: CLI_FLAGS,
+    settingValues: SETTING_VALUES,
+    kindClients: KIND_CLIENTS,
+    catalogue: CATALOGUE,
+  };
+}
+
 function contract() {
   return {
     $comment: COMMENT,
     version: BATCH_VERSION,
-    cliFlags: CLI_FLAGS,
-    settingValues: SETTING_VALUES,
     props: PROP_SPECS,
     nameProps: NAME_PROP_SPECS,
-    kindClients: KIND_CLIENTS,
-    catalogue: CATALOGUE,
     retiredClickNames: RETIRED_CLICK_NAMES,
     refVectors: REF_VECTORS.map(([key, type, id]) => ({
       key,
@@ -162,26 +176,32 @@ const PROPS_LINE_CASES: ReadonlyArray<Readonly<Record<string, unknown>>> = [
 
 const text = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
 
+writeContract(CATALOGUE_FILE, text(shippedCatalogue()));
 writeContract(FILE, text(contract()));
 
-describe('apps/android/contract/analytics-v1.json', () => {
+describe('apps/android/contract/analytics-catalogue-v1.json and analytics-v1.json', () => {
+  const storedCatalogue = JSON.parse(readFileSync(CATALOGUE_FILE, 'utf8')) as ReturnType<
+    typeof shippedCatalogue
+  >;
   const stored = JSON.parse(readFileSync(FILE, 'utf8')) as ReturnType<typeof contract>;
 
-  it('holds the event format as core has it', () => {
+  it('holds the shipped catalogue and test fixtures as @penmoss/analytics has them', () => {
+    expect(storedCatalogue).toEqual(JSON.parse(text(shippedCatalogue())));
     expect(stored).toEqual(JSON.parse(text(contract())));
   });
 
   it('lists a catalogue for every kind and props for every kind', () => {
-    expect(Object.keys(stored.catalogue).sort()).toEqual([...KINDS].sort());
+    expect(Object.keys(storedCatalogue.catalogue).sort()).toEqual([...KINDS].sort());
     expect(Object.keys(stored.props).sort()).toEqual([...KINDS].sort());
   });
 
   it('ties name props to catalogued names only', () => {
     for (const key of Object.keys(stored.nameProps)) {
       const [kind, ...rest] = key.split('.');
-      expect(stored.catalogue[kind as keyof typeof stored.catalogue], key).toContain(
-        rest.join('.'),
-      );
+      expect(
+        storedCatalogue.catalogue[kind as keyof typeof storedCatalogue.catalogue],
+        key,
+      ).toContain(rest.join('.'));
     }
     expect(Object.keys(stored.nameProps).sort()).toEqual([
       'app.clip',

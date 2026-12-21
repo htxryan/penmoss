@@ -101,6 +101,15 @@ export const TEMPLATE_MAX_CHARS = 10_000;
 /** The theme and its mode (`@penmoss/ui/theme` re-exports them). */
 export const THEME_SETTING = 'theme.id';
 export const MODE_SETTING = 'theme.mode';
+export const CUSTOM_THEME_PREFIX = 'theme.custom.';
+export const DEFAULT_THEME_ID = 'penmoss';
+export const DEFAULT_THEME_MODE = 'system';
+/** The theme mode choices offered on every client. */
+export const THEME_MODE_CHOICES = ['light', 'dark', 'system'] as const;
+/** Quick Capture's starting destinations. */
+export const CAPTURE_DESTINATIONS = ['daily', 'inbox'] as const;
+/** At most this many settings in one settings batch request. */
+export const SETTINGS_PER_REQUEST = 20;
 
 /** The sidebar's (Home's) sections, Recent Notes' length and Quick Access's display. */
 const SIDEBAR_LAYOUT_KEYS: readonly string[] = [

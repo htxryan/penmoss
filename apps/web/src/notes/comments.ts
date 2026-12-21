@@ -28,6 +28,7 @@ import {
 import { failGoneDeliveries, type AgentSession } from '@penmoss/model/agent-sessions';
 import type { Yjs14Replica } from '@penmoss/model/yjs14';
 import type { SelectionAnchor } from '@penmoss/editor';
+import { formatCommentDelivery } from '@penmoss/core/comment-delivery';
 import { ulid } from '@penmoss/core/ids';
 import { useEffect, useState } from 'react';
 
@@ -70,32 +71,12 @@ export function useThreads(replica: Yjs14Replica | null): readonly PlacedThread[
 
 export { deviceAuthor } from './comment-author';
 
-/** What the thread says about where its delivery stands (A1061, A1062). */
+/** What the thread says about where its delivery stands (A1061, A1062, A1989). */
 export function deliveryText(thread: ThreadData): string | null {
   const target = thread.target;
   if (!target) return null;
-  const label = target.label;
-  switch (thread.delivery?.state) {
-    case undefined:
-      return `Sending to ${label}…`;
-    case 'waiting':
-      return `Waiting for ${label}`;
-    case 'sent':
-      return `Sent to ${label}`;
-    case 'seen':
-      return 'Seen';
-    case 'replied':
-      return 'Replied';
-    case 'failed':
-      // `scope` and `revoked` were the server's (A785); they are still read.
-      return thread.delivery.reason === 'gone'
-        ? 'Not sent: the session is gone'
-        : thread.delivery.reason === 'scope'
-          ? `Not sent: ${label} can’t see this note`
-          : thread.delivery.reason === 'revoked'
-            ? `Not sent: ${label}’s token was revoked`
-            : `Not sent to ${label}`;
-  }
+  const delivery = thread.delivery;
+  return formatCommentDelivery(delivery?.state, delivery?.reason, target.label);
 }
 
 /** The target Send to… writes for a session (A1060). */

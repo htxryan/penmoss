@@ -18,7 +18,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class WindowEventsTest {
     private val catalogue = AnalyticsCatalogue.parse(
-        Contracts.read("analytics-v1.json"),
+        Contracts.read("analytics-catalogue-v1.json"),
     )
     private val session = AnalyticsFormat.newSessionId()
     private val recorded = mutableListOf<Map<String, Any?>>()

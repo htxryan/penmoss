@@ -24,7 +24,7 @@ class EditorClicksTest {
     private val phone = AnalyticsHarness()
 
     private val catalogue = AnalyticsCatalogue.parse(
-        Contracts.read("analytics-v1.json"),
+        Contracts.read("analytics-catalogue-v1.json"),
     )
 
     @After

@@ -691,6 +691,7 @@ export function runConventions(repoRoot) {
   const engineModuleSources = ['notebook-api', 'bridge', 'shared-rules'].map((m) =>
     join(androidRoot, `${m}/src/main/kotlin`),
   );
+  const analyticsCataloguePath = join(androidRoot, 'contract/analytics-catalogue-v1.json');
   const analyticsContractPath = join(androidRoot, 'contract/analytics-v1.json');
 
   // 1. Tracked controls + catalogue + retired IDs + Android setting coverage.
@@ -699,10 +700,12 @@ export function runConventions(repoRoot) {
   if (scan.dialogs <= 20) errors.push(`ControlScan sanity: only ${scan.dialogs} dialogs found`);
   for (const problem of scan.problems) errors.push(`[tracked-controls] ${problem}`);
 
-  /** @type {{ catalogue: Record<string, string[]>; retiredClickNames: string[] }} */
+  /** @type {{ catalogue: Record<string, string[]> }} */
+  const analyticsCatalogue = JSON.parse(readFileSync(analyticsCataloguePath, 'utf8'));
+  /** @type {{ retiredClickNames: string[] }} */
   const analyticsContract = JSON.parse(readFileSync(analyticsContractPath, 'utf8'));
   const catalogueSets = new Map(
-    Object.entries(analyticsContract.catalogue).map(([k, v]) => [k, new Set(v)]),
+    Object.entries(analyticsCatalogue.catalogue).map(([k, v]) => [k, new Set(v)]),
   );
   let clickCount = 0;
   for (const use of scan.uses) {
@@ -755,7 +758,7 @@ export function runConventions(repoRoot) {
   const isRecordedSetting = (name) =>
     settingLiterals.has(name) || templateList.some((prefix) => name.startsWith(prefix));
 
-  const catalogueSettings = analyticsContract.catalogue.setting ?? [];
+  const catalogueSettings = analyticsCatalogue.catalogue.setting ?? [];
   for (const name of catalogueSettings) {
     if (!isRecordedSetting(name) && !NOT_ON_ANDROID.has(name)) {
       errors.push(`[settings-recorded] ${name} is neither recorded nor in NOT_ON_ANDROID`);
