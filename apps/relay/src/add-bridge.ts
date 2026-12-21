@@ -10,6 +10,7 @@
  * the relay, which needs the App's Administration permission) or as an account; a new notebook is
  * its `notebook.json`, committed to the repository before it is added.
  */
+import { bestEffort } from '@penmoss/core/best-effort';
 import { refusal } from './answers';
 import { githubInit } from '@penmoss/core/github-rest';
 import { TOKEN_MESSAGES, tokenIsWhole } from '@penmoss/core/feedback-github';
@@ -408,12 +409,11 @@ export class AddBridge {
     }
     const app = this.options.app;
     if (app) {
-      try {
+      const hasToken = await bestEffort(async () => {
         await app.token(place.repository);
-        return { token: () => app.token(place.repository), kept: null };
-      } catch {
-        // Not installed there: an account may reach it.
-      }
+        return true;
+      });
+      if (hasToken) return { token: () => app.token(place.repository), kept: null };
     }
     for (const each of this.accounts()) {
       const read = await this.options.browse.folders(each.token, place.repository, place.branch);

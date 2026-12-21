@@ -39,6 +39,7 @@ import {
   type GraphScopeMessage,
   type GraphViewMessage,
 } from './graph-protocol';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export interface GraphElements {
   readonly root: HTMLElement;
@@ -377,11 +378,9 @@ export class GraphHost {
 
   private down(event: PointerEvent): void {
     this.pointers.set(event.pointerId, this.point(event));
-    try {
+    bestEffort(() => {
       this.elements.canvas.setPointerCapture?.(event.pointerId);
-    } catch {
-      // A pointer the WebView no longer knows: the gesture still works without capture.
-    }
+    });
     const [first, second] = [...this.pointers.values()];
     if (first && second) {
       this.gesture = {

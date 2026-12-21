@@ -1,3 +1,4 @@
+import { bestEffort } from '@penmoss/core/best-effort';
 /**
  * Keeps trying for search by meaning's indexing lease (A1157, A1350). One indexer per Mac holds
  * `~/.penmoss/vectors/indexer.lease`; every other process searches with the vectors it finds. A
@@ -65,7 +66,7 @@ export class LeaseKeeper {
     this.stopped = true;
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
-    await this.checking?.catch(() => undefined);
+    await bestEffort(this.checking);
     const lease = this.lease;
     this.lease = undefined;
     await lease?.release();

@@ -1,3 +1,4 @@
+import { bestEffort } from '@penmoss/core/best-effort';
 /**
  * Sign in with GitHub (T82, #229; D63, A1170): GitHub's device flow for Penmoss's OAuth app, in
  * the main process. GitHub gives a short code; the person enters it at github.com/login/device
@@ -171,7 +172,7 @@ export class DeviceSignIn {
     const interval = typeof body.interval === 'number' && body.interval > 0 ? body.interval : 5;
     const expiresAt = this.now() + expiresIn * 1000;
     this.set({ state: 'waiting', userCode, verificationUri, expiresAt });
-    await this.options.openExternal(verificationUri).catch(() => undefined);
+    await bestEffort(this.options.openExternal(verificationUri));
     void this.poll(clientId, deviceCode, interval, expiresAt, controller);
     return this.current;
   }

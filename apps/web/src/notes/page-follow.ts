@@ -4,6 +4,7 @@
  * last keystrokes kept as it went. `Notes.start` follows them; the function returned stops.
  */
 import type { LocalNotes, LocalSyncBackend } from './service-types';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** What following the page needs from the notes service. */
 export interface PageFollower {
@@ -45,7 +46,7 @@ export function followPage(host: PageFollower): () => void {
       if (keptStopped) return;
       offKept =
         store.watchUnloadWrites?.((ids) => {
-          void host.pullStored(ids).catch(() => undefined);
+          void bestEffort(host.pullStored(ids));
         }) ?? null;
     },
     () => undefined,

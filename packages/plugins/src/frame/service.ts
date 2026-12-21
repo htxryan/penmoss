@@ -9,6 +9,7 @@ import { FrameError } from '@penmoss/plugin-runner/host';
 import type { PluginGrant } from '../state';
 import { FRAME_ALLOW, FRAME_SANDBOX } from './attributes';
 import type { FramePlatform } from './page-frames';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** Where a frame's files come from: a notebook plugin's bundle, or a shipped plugin's folder. */
 type ServiceFiles =
@@ -117,7 +118,7 @@ export async function startServiceFrame(
     void started.then(() => clearTimeout(timer));
   });
   // Nobody may be waiting yet: a failed start mustn't be an unhandled rejection.
-  startTimeout.catch(() => undefined);
+  void bestEffort(startTimeout);
   return {
     url: signed.url,
     async request(name, data, timeoutMs = SERVICE_REQUEST_MS) {

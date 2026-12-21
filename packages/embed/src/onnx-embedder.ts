@@ -10,6 +10,7 @@ import { Tokenizer } from '@huggingface/tokenizers';
 import { normalize, type Embedder } from '@penmoss/core/search';
 import * as ort from 'onnxruntime-web';
 import { modelId, type ModelManifest } from './manifest';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export interface OnnxEmbedderOptions {
   /** The model's folder (`openModel`'s answer). */
@@ -115,7 +116,7 @@ export async function createOnnxEmbedder(options: OnnxEmbedderOptions): Promise<
       }
       return out;
     });
-    queue = next.catch(() => undefined);
+    queue = bestEffort(next);
     return next;
   };
 

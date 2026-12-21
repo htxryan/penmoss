@@ -22,6 +22,7 @@ import { dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { penmossHome } from '@penmoss/core/node/home';
 import { manifestBytes, type ModelFile, type ModelManifest } from './manifest';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** Where Penmoss keeps notebooks, models and vectors (the CLI's PENMOSS_HOME). */
 export type ModelErrorCode = 'absent' | 'corrupt' | 'hash_mismatch' | 'download_failed' | 'aborted';
@@ -62,7 +63,7 @@ export interface ModelStatus {
   readonly dir: string;
 }
 
-const size = async (path: string) => (await stat(path).catch(() => undefined))?.size ?? 0;
+const size = async (path: string) => (await bestEffort(stat(path)))?.size ?? 0;
 
 /** What is on disk, by size alone (cheap; opening the model checks the hashes). */
 export async function modelStatus(
@@ -110,7 +111,7 @@ export async function openModel(
   home: string = penmossHome(),
 ): Promise<string> {
   const { dir } = modelPaths(manifest, home);
-  if ((await stat(dir).catch(() => undefined)) === undefined) {
+  if ((await bestEffort(stat(dir))) === undefined) {
     throw new ModelError('absent', `The model is not downloaded (${manifest.name}).`);
   }
   for (const file of manifest.files) {
@@ -170,8 +171,8 @@ export async function fetchModel(
     try {
       if ((await modelStatus(manifest, home)).state === 'ready') return paths.dir;
       // A folder in place but incomplete: its good files are kept, only the rest downloads.
-      if ((await stat(paths.partial).catch(() => undefined)) === undefined) {
-        await rename(paths.dir, paths.partial).catch(() => undefined);
+      if ((await bestEffort(stat(paths.partial))) === undefined) {
+        await bestEffort(rename(paths.dir, paths.partial));
       }
       await download(manifest, paths, options);
       await rm(paths.dir, { recursive: true, force: true });
@@ -191,18 +192,18 @@ async function tryLock(path: string, staleMs: number): Promise<(() => Promise<vo
     await handle.close();
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-    const held = await stat(path).catch(() => undefined);
-    if (held && Date.now() - held.mtimeMs > staleMs) await unlink(path).catch(() => undefined);
+    const held = await bestEffort(stat(path));
+    if (held && Date.now() - held.mtimeMs > staleMs) await bestEffort(unlink(path));
     return undefined;
   }
   const beat = setInterval(() => {
     const now = new Date();
-    void utimes(path, now, now).catch(() => undefined);
+    void bestEffort(utimes(path, now, now));
   }, HEARTBEAT_MS);
   beat.unref();
   return async () => {
     clearInterval(beat);
-    await unlink(path).catch(() => undefined);
+    await bestEffort(unlink(path));
   };
 }
 

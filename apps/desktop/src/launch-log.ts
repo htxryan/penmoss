@@ -4,6 +4,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { writeFileAtomicSync } from './atomic-file';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** Launches kept in the launch log (A904). */
 const LAUNCHES_KEPT = 20;
@@ -25,10 +26,8 @@ export function launchLog(previous: string, settings: object, at: Date): string 
 /** Adds this launch to the launch log file (A904); a log that cannot be written is skipped. */
 export function writeLaunchLog(file: string, settings: object, at: Date): void {
   let previous = '';
-  try {
+  bestEffort(() => {
     previous = readFileSync(file, 'utf8');
-  } catch {
-    // The first launch with the log.
-  }
+  });
   writeFileAtomicSync(file, launchLog(previous, settings, at));
 }

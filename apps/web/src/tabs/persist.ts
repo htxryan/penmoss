@@ -27,6 +27,7 @@ import {
   type LayoutNode,
   type LayoutState,
 } from './layout';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** The key of the main window's tabs; a second main window would need its own (A1496). */
 export const TABS_KEY = 'penmoss.tabs.main';
@@ -265,11 +266,9 @@ export function loadLayout(storage: KeyValueStore | null): LayoutState | null {
 }
 
 export function saveLayout(storage: KeyValueStore | null, layout: LayoutState): void {
-  try {
+  bestEffort(() => {
     storage?.setItem(TABS_KEY, serialiseLayout(layout));
-  } catch {
-    // Full or private: the tabs are this session's only.
-  }
+  });
 }
 
 /** The focused pane's saved tabs (as version 1 read them). */
@@ -280,9 +279,7 @@ export function load(storage: KeyValueStore | null): TabsState | null {
 
 /** Saves one pane's tabs as the window's (version 1). */
 export function save(storage: KeyValueStore | null, state: TabsState): void {
-  try {
+  bestEffort(() => {
     storage?.setItem(TABS_KEY, serialise(state));
-  } catch {
-    // Full or private: the tabs are this session's only.
-  }
+  });
 }

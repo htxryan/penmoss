@@ -22,6 +22,7 @@ import {
 } from './unload';
 import { toMeta } from '@penmoss/model/records';
 import { WORKSPACE_RECORD_KEY } from '@penmoss/model/workspace';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export type { NoteMeta, NoteRecord, UnloadWrite } from '@penmoss/model/record';
 
@@ -134,9 +135,7 @@ export class NoteStore implements ReplicaStore, AttachmentStore {
     options: NoteStoreOptions,
   ) {
     db.onversionchange = () => {
-      const saved = Promise.resolve()
-        .then(() => options.onVersionChange?.())
-        .catch(() => undefined);
+      const saved = bestEffort(Promise.resolve().then(() => options.onVersionChange?.()));
       const grace = new Promise((resolve) => setTimeout(resolve, VERSION_CHANGE_GRACE_MS));
       void Promise.race([saved, grace]).then(() => this.close());
     };
@@ -281,11 +280,9 @@ export class NoteStore implements ReplicaStore, AttachmentStore {
   }
 
   forgetUnload(noteId: string, source: string): void {
-    try {
+    bestEffort(() => {
       pageStorage()?.removeItem(this.unloadKey(noteId, source));
-    } catch {
-      // Kept: merging it in again on the next open changes nothing.
-    }
+    });
   }
 
   /**

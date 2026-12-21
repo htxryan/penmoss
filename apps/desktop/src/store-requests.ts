@@ -1,3 +1,4 @@
+import { bestEffort } from '@penmoss/core/best-effort';
 /**
  * Main asking a window to store (A724, #170 F8, #174 review): each ask has its own id and its
  * waiter takes only the reply with that id, so a quick store-only `flush` (the capture window
@@ -68,11 +69,9 @@ export class StoreAnswers {
       await this.save(request.reason);
     })();
     if (request.reason === 'close') {
-      const tracked = run
-        .catch(() => undefined)
-        .finally(() => {
-          if (this.closing === tracked) this.closing = null;
-        });
+      const tracked = bestEffort(run).finally(() => {
+        if (this.closing === tracked) this.closing = null;
+      });
       this.closing = tracked;
     }
     return run.then(

@@ -1,3 +1,4 @@
+import { bestEffort } from '../best-effort';
 /**
  * Penmoss's one GitHub REST client (PEN-225): the headers every call sends, the call itself, and
  * what GitHub said when it refused, read the same way for feedback, the git notebooks' transport,
@@ -98,16 +99,14 @@ const MESSAGE_MAX = 500;
 export async function githubRefusal(response: GitHubResponse): Promise<GitHubRefusal> {
   let body: unknown = null;
   let text = '';
-  try {
+  await bestEffort(async () => {
     if (response.text) {
       text = await response.text();
       body = JSON.parse(text);
     } else {
       body = await response.json();
     }
-  } catch {
-    // Not JSON (or no body): the text, if there was one, is what GitHub said.
-  }
+  });
   const parsed = (typeof body === 'object' && body !== null ? body : {}) as {
     message?: unknown;
     errors?: Array<{ message?: unknown; code?: unknown }>;

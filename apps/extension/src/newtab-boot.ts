@@ -1,3 +1,4 @@
+import { bestEffort } from '@penmoss/core/best-effort';
 /**
  * Synchronous early-boot script for `newtab.html` (PEN-261 T6, A1913).
  *
@@ -41,12 +42,11 @@
     // Firefox blocks navigating extensions to privileged `about:newtab`; hand over cleanly.
     const update = g.browser.tabs.update.bind(g.browser.tabs);
     if (g.browser.tabs.getCurrent) {
-      void g.browser.tabs
-        .getCurrent()
-        .then((tab) => update(tab?.id, { url: 'about:blank' }))
-        .catch(() => undefined);
+      void bestEffort(
+        g.browser.tabs.getCurrent().then((tab) => update(tab?.id, { url: 'about:blank' })),
+      );
     } else {
-      void update(undefined, { url: 'about:blank' }).catch(() => undefined);
+      void bestEffort(update(undefined, { url: 'about:blank' }));
     }
     return;
   }
@@ -54,10 +54,10 @@
     const update = g.chrome.tabs.update.bind(g.chrome.tabs);
     if (g.chrome.tabs.getCurrent) {
       g.chrome.tabs.getCurrent((tab) => {
-        void update(tab?.id, { url: 'chrome://new-tab-page' }).catch(() => undefined);
+        void bestEffort(update(tab?.id, { url: 'chrome://new-tab-page' }));
       });
     } else {
-      void update(undefined, { url: 'chrome://new-tab-page' }).catch(() => undefined);
+      void bestEffort(update(undefined, { url: 'chrome://new-tab-page' }));
     }
   }
 })();

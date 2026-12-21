@@ -19,6 +19,7 @@ import { isHostGit } from '@penmoss/host-api';
 import type { Notes } from '../notes';
 import type { GitSource } from '../sources';
 import { IpcGitTransport } from '@penmoss/host-api/ipc-transport';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export interface HistoryAuthor {
   readonly id: string;
@@ -284,7 +285,7 @@ async function pushNoteOf(source: GitSource, notes: Notes, noteId: string): Prom
  * the restore is refused rather than replacing what history would not keep.
  */
 async function saveFirst(source: GitSource, notes: Notes, noteId: string): Promise<void> {
-  await pushNoteOf(source, notes, noteId).catch(() => undefined);
+  await bestEffort(pushNoteOf(source, notes, noteId));
   if (source.feed.status.pending.includes(noteId)) {
     throw new HistoryError(
       'not-saved',

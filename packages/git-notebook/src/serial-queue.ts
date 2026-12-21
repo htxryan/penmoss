@@ -1,3 +1,4 @@
+import { bestEffort } from '@penmoss/core/best-effort';
 /**
  * Runs async work strictly one at a time in FIFO order: a rejection does not wedge later callers,
  * and `idle()` resolves once everything currently queued has settled.
@@ -7,7 +8,7 @@ export class SerialQueue {
 
   run<T>(work: () => Promise<T>): Promise<T> {
     const next = this.tail.then(work, work);
-    this.tail = next.catch(() => undefined);
+    this.tail = bestEffort(next);
     return next;
   }
 

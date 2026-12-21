@@ -13,6 +13,7 @@
 import type { PageQuery } from '@penmoss/analytics';
 import type { EventLimits, Inserted } from '@penmoss/analytics/host';
 import { PRUNE_BATCH, type AnalyticsStore } from '@penmoss/analytics/node';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export type { EventLimits, Inserted } from '@penmoss/analytics/host';
 
@@ -251,10 +252,8 @@ export class StoreHost {
     this.closed = true;
     if (this.flushTimer) clearTimeout(this.flushTimer);
     this.flushTimer = null;
-    try {
+    bestEffort(() => {
       this.store.close();
-    } catch {
-      // Already closed.
-    }
+    });
   }
 }

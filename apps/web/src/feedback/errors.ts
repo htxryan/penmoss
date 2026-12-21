@@ -5,6 +5,7 @@
  * opens, redacts each entry (core `redactText`) and drops any that quotes the open note's text.
  */
 import { FEEDBACK_LIMITS } from '@penmoss/core/feedback';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export interface RecentError {
   readonly at: number;
@@ -92,11 +93,9 @@ export class ErrorRing {
     target.addEventListener('unhandledrejection', onRejection);
     const original = log.error.bind(log);
     const wrapped = (...args: unknown[]) => {
-      try {
+      bestEffort(() => {
         this.push(loggedError(args));
-      } catch {
-        // Recording must never stop the log.
-      }
+      });
       original(...args);
     };
     log.error = wrapped;

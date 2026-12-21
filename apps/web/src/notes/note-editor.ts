@@ -47,6 +47,7 @@ import {
   type QueuedEnter,
 } from './title-field';
 import { symbolShortcutOf } from '@penmoss/editor/commands';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /**
  * Focuses the body at the caret just placed in it (the title's ↓ or Enter, a note opened for its
@@ -194,16 +195,14 @@ export function useNoteEditor({
         const { anchorNode, focusNode } = selection ?? {};
         if (!selection || !anchorNode || !focusNode) return;
         if (!view.dom.contains(anchorNode) || !view.dom.contains(focusNode)) return;
-        try {
+        bestEffort(() => {
           const anchor = view.posAtDOM(anchorNode, selection.anchorOffset);
           const head = view.posAtDOM(focusNode, selection.focusOffset);
           const { from, to } = view.state.selection;
           if (Math.min(anchor, head) !== from || Math.max(anchor, head) !== to) {
             collab.editor.commands.setTextSelection({ from: anchor, to: head });
           }
-        } catch {
-          // Not a text position (a node view's inside): the editor's own selection stays.
-        }
+        });
       };
       view.dom.addEventListener('blur', readCaret);
       shown.shown++;

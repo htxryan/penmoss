@@ -38,6 +38,7 @@ import {
 } from './notebooks/registry';
 import { nodeTokenStore } from './token-store';
 import { PluginStatesFile, sessionPlugins } from './plugins';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /**
  * A one-shot search embeds at most this long of the chunks the cache lacks (A1157, A1160).
@@ -210,8 +211,8 @@ export function nodeNotebooks(options: NodeNotebooksOptions): NotebookIo {
       if (input.token) await secrets.set(clones.tokenKey(entry), input.token, 'auto');
       const cleanUp = async () => {
         await rm(clones.dir(entry), { recursive: true, force: true });
-        await secrets.delete(clones.tokenKey(entry)).catch(() => undefined);
-        await secrets.delete(clones.writerKey(entry)).catch(() => undefined);
+        await bestEffort(secrets.delete(clones.tokenKey(entry)));
+        await bestEffort(secrets.delete(clones.writerKey(entry)));
       };
       try {
         const stored: StoredNotebook = entry;
@@ -290,8 +291,8 @@ export function nodeNotebooks(options: NodeNotebooksOptions): NotebookIo {
         }
       });
       await rm(clones.dir(entry), { recursive: true, force: true });
-      await secrets.delete(clones.tokenKey(entry)).catch(() => undefined);
-      await secrets.delete(clones.writerKey(entry)).catch(() => undefined);
+      await bestEffort(secrets.delete(clones.tokenKey(entry)));
+      await bestEffort(secrets.delete(clones.writerKey(entry)));
       await registry.change((now) => ({
         version: 1,
         notebooks: now.notebooks.filter((each) => each.localId !== entry.localId),

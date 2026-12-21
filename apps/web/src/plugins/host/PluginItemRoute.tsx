@@ -40,6 +40,7 @@ import { ItemColumns, type ItemPanelControl } from './ItemPanel';
 import { TurnOnDialog } from './TurnOnDialog';
 import { usePluginRegistry } from './use-plugins';
 import '../plugins.css';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** Opens the item's document while the page shows; null until it is ready. */
 function useOpenItem(id: string): OpenNote | null {
@@ -107,19 +108,15 @@ function useItemView(
   const shown = shownViews(views, wide);
   if (shown.length === 0) return [undefined, () => undefined];
   let saved: string | null = null;
-  try {
+  bestEffort(() => {
     saved = localStorage.getItem(key);
-  } catch {
-    // Storage off: the default each time.
-  }
+  });
   const fallback = (wide ? shown.find((each) => each.wide) : undefined) ?? shown[0]!;
   const view = shown.some((each) => each.id === saved) ? saved! : fallback.id;
   const set = (next: string) => {
-    try {
+    bestEffort(() => {
       localStorage.setItem(key, next);
-    } catch {
-      // Kept for now only.
-    }
+    });
     rerender((n) => n + 1);
   };
   return [view, set];

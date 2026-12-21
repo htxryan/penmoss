@@ -945,6 +945,9 @@ importers:
 
   packages/plugin-runner:
     dependencies:
+      '@penmoss/core':
+        specifier: workspace:*
+        version: link:../core
       es-module-lexer:
         specifier: 3.0.4
         version: 3.0.4

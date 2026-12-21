@@ -18,6 +18,7 @@ import { versionMarkdown } from '@penmoss/model/markdown';
 import type { NotebookOps } from '../ops';
 import { LocalError, fail, type NoteCatalog } from './catalog';
 import type { LocalNoteWrites } from './note-writes';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** Attachments, for `LocalNotebook`. */
 const ATTACHMENT_EXTS = [
@@ -191,7 +192,7 @@ export class LocalAttachments {
       if (!path.startsWith(folder) || !name.startsWith(`${sha256}.`)) continue;
       const bytes = (await engine.transport.read(lastHead, [path])).get(path) ?? null;
       if (bytes && (await sha256Hex(bytes as Uint8Array<ArrayBuffer>)) === sha256) {
-        await storage.writeAttachment(name, bytes).catch(() => undefined);
+        await bestEffort(storage.writeAttachment(name, bytes));
       }
       return bytes;
     }

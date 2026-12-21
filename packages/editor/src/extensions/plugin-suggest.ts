@@ -25,6 +25,7 @@ import { createTriggerQueryFinder, inCode } from './editor-utils';
 import { MENU_FLOATING_UI } from './slash-menu';
 import { SuggestionListbox } from './suggestion-listbox';
 import type { LinkServices } from './wikilink';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 type EditorSuggestion = PluginSuggestion;
 
@@ -203,7 +204,7 @@ function insertMarkdown(
 ): void {
   const { state } = editor.view;
   const codec = readyCodec();
-  if (!codec) void loadCodec().catch(() => undefined);
+  if (!codec) void bestEffort(loadCodec());
   let content: Fragment = markdown ? Fragment.from(state.schema.text(markdown)) : Fragment.empty;
   if (codec && markdown) {
     const slice = markdownToSlice(markdown, state.schema, codec);

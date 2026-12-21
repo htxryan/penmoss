@@ -7,6 +7,7 @@
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { writeFileAtomic } from './atomic-file';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** What `git-notebooks.json` keeps of each notebook on this Mac. */
 export interface GitNotebookEntry {
@@ -123,7 +124,7 @@ export class GitNotebookStore {
   /** One change to the files at a time (main is one process, but calls interleave). */
   serial<T>(work: () => Promise<T>): Promise<T> {
     const next = this.chain.then(work, work);
-    this.chain = next.catch(() => undefined);
+    this.chain = bestEffort(next);
     return next;
   }
 

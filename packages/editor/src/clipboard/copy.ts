@@ -6,6 +6,7 @@
  * text (no markdown syntax). With nothing selected, the explicit commands
  * copy the whole note.
  */
+import { bestEffort } from '@penmoss/core/best-effort';
 import { DOMSerializer, Fragment, Slice, type Node as PMNode, type Schema } from '@tiptap/pm/model';
 import type { EditorState } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
@@ -190,9 +191,9 @@ async function writeClipboard(doc: Document, payload: ClipboardPayload): Promise
   doc.addEventListener('copy', onCopy, true);
   doc.addEventListener('beforecopy', allow, true);
   try {
-    if (typeof doc.execCommand === 'function') doc.execCommand('copy');
-  } catch {
-    // Not supported: the async API below.
+    bestEffort(() => {
+      if (typeof doc.execCommand === 'function') doc.execCommand('copy');
+    });
   } finally {
     doc.removeEventListener('copy', onCopy, true);
     doc.removeEventListener('beforecopy', allow, true);
@@ -238,11 +239,7 @@ export async function copyText(
   nativeClipboard?: NativeClipboardWriter,
 ): Promise<boolean> {
   if (nativeClipboard) {
-    try {
-      if (await nativeClipboard({ text })) return true;
-    } catch {
-      // The shell could not write it: the page's own clipboard below.
-    }
+    if (await bestEffort(() => nativeClipboard({ text }))) return true;
   }
   const clipboard = doc.defaultView?.navigator.clipboard;
   if (!clipboard) return false;
@@ -270,10 +267,8 @@ async function copyNative(
       : codec
         ? clipboardPayload(view, slice, 'markdown', codec, note).text
         : undefined;
-  try {
-    if (await writer(markdown === undefined ? payload : { ...payload, markdown })) return true;
-  } catch {
-    // The shell could not write it: the page's own clipboard below.
+  if (await bestEffort(() => writer(markdown === undefined ? payload : { ...payload, markdown }))) {
+    return true;
   }
   return writeClipboard(view.dom.ownerDocument, payload);
 }

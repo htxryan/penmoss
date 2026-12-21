@@ -14,6 +14,7 @@ import { ConfirmDialog } from '../../shell';
 import { useSource } from '../../sources';
 import { useWorkspace, useWorkspaceState } from '../../workspace';
 import { newItem } from './new-item';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** The longest description New <Kind>… takes. */
 const MAX_DESCRIPTION = 4000;
@@ -55,7 +56,7 @@ export function NewItemDialog({
     void note.ready
       .then(() => {
         const thread = startNoteThread(note.replica, asked, deviceAuthor(), target);
-        if (target) void source?.agentSent(id, thread).catch(() => undefined);
+        if (target) void bestEffort(source?.agentSent(id, thread));
       })
       .finally(() => note.close());
   };

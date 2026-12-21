@@ -35,6 +35,7 @@ import {
   symlinkSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export const CLI_BUNDLE_ID = 'app.penmoss.mac.cli';
 const CLI_APP_NAME = 'Penmoss CLI.app';
@@ -73,11 +74,9 @@ export function makeCliBundle(appPath) {
   plutil(['-replace', 'CFBundleDisplayName', '-string', 'Penmoss CLI', ownPlist]);
   plutil(['-replace', 'LSBackgroundOnly', '-bool', 'YES', ownPlist]);
   for (const key of DROPPED_KEYS) {
-    try {
+    bestEffort(() => {
       plutil(['-remove', key, ownPlist]);
-    } catch {
-      // Not in the app's plist.
-    }
+    });
   }
 
   copyFileSync(executable, join(own, 'MacOS', 'Penmoss'));

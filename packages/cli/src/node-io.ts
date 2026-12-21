@@ -11,6 +11,7 @@ import { nodeNativeHostHandler, stdinByteChunks, writeStdoutBytes } from './node
 import { nodeNotebooks } from './node-notebooks';
 import { childEnv } from './token-store';
 import { penmossHome } from '@penmoss/core/node/home';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /**
  * `self`: the arguments that run this CLI again after `process.execPath`, for a sync detached to
@@ -188,11 +189,9 @@ function detach(args: readonly string[], log?: string): boolean {
   let fd: number | null = null;
   try {
     if (log) {
-      try {
+      bestEffort(() => {
         if (statSync(log).size > DETACHED_LOG_MAX) renameSync(log, `${log}.1`);
-      } catch {
-        // No log yet.
-      }
+      });
       fd = openSync(log, 'a', 0o600);
       writeSync(fd, `--- ${new Date().toISOString()} penmoss ${args.join(' ')}\n`);
     }

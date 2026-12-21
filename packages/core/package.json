@@ -14,6 +14,7 @@
     "./anchor-match": "./src/anchor-match.ts",
     "./attachments": "./src/attachments.ts",
     "./base64": "./src/base64.ts",
+    "./best-effort": "./src/best-effort.ts",
     "./fuzzy": "./src/fuzzy.ts",
     "./icon-paths": "./src/ui-data/icon-paths.ts",
     "./item-icons": "./src/ui-data/item-icons.ts",

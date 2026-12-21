@@ -41,6 +41,7 @@ import {
   parseFeedbackContext,
   redactSecrets,
 } from './feedback';
+import { bestEffort } from '../best-effort';
 
 /** The repository feedback is filed in (D41), and the id the attachment upload names it by. */
 export const FEEDBACK_REPO = { owner: 'htxryan', repo: 'penmoss', repoId: '1450019106' } as const;
@@ -600,7 +601,7 @@ export async function fileFeedback(input: FileFeedbackInput): Promise<FeedbackAn
     }
     const createdAt = existing?.createdAt ?? at;
     const record = (entry: Omit<FeedbackLedgerEntry, 'createdAt' | 'updatedAt'>) =>
-      input.ledger.set(id, { createdAt, ...entry, updatedAt: now() }).catch(() => undefined);
+      bestEffort(input.ledger.set(id, { createdAt, ...entry, updatedAt: now() }));
     await record({ status: 'pending' });
     let creating = false;
     try {

@@ -2,6 +2,7 @@ import { BOOKMARKS_SETTING, QUICK_ACCESS_SETTING } from '@penmoss/core/quick-acc
 import { GRAPH_VIEW_SETTING, isLocalSetting, PLUGIN_SETTING_PREFIX } from '@penmoss/core/settings';
 import { ICON_SETTING_PREFIX } from '@penmoss/core/item-icons';
 import { BADGE_SETTINGS } from './badge';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /**
  * Settings copied from one notebook to another (Quanta feedback 3, item 10; A1137): the
@@ -68,10 +69,8 @@ export function readInStep(storage: Pick<Storage, 'getItem'> | null): boolean {
 }
 
 export function writeInStep(storage: Pick<Storage, 'setItem' | 'removeItem'> | null, on: boolean) {
-  try {
+  bestEffort(() => {
     if (on) storage?.setItem(IN_STEP_KEY, 'true');
     else storage?.removeItem(IN_STEP_KEY);
-  } catch {
-    // Private mode: the choice lasts this session only.
-  }
+  });
 }

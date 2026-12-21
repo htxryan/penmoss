@@ -59,6 +59,7 @@ import { FeedbackScreenshots } from './FeedbackScreenshots';
 import { useReportLogs } from './report-logs';
 import { useFeedbackService } from './service';
 import type { OutboxEntry } from './store';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 const SEND_KEYS = 'Mod+Enter';
 
@@ -159,7 +160,7 @@ function FeedbackForm({
   useEffect(() => commands.suspend(), [commands]);
   // The markdown codec now, while the connection may still be up (an offline send needs it).
   useEffect(() => {
-    loadFeedbackMarkdown().catch(() => undefined);
+    void bestEffort(loadFeedbackMarkdown());
   }, []);
 
   // The description editor, once the draft is read.

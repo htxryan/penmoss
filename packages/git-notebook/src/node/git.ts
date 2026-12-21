@@ -6,6 +6,7 @@
  */
 import { spawn } from 'node:child_process';
 import { GitTransportError, type GitErrorCode } from '../transport';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export interface GitResult {
   readonly code: number;
@@ -72,11 +73,9 @@ export function killLiveGit(): void {
 
 function killLive(): void {
   for (const pid of live) {
-    try {
+    bestEffort(() => {
       process.kill(-pid, 'SIGKILL');
-    } catch {
-      // Already gone.
-    }
+    });
   }
   live.clear();
 }
@@ -361,14 +360,10 @@ export async function gitUserIdentity(
   const git = gitRunner({ env: { GIT_DIR: undefined, ...env } });
   const read = async (key: string) => {
     for (const scope of ['--global', '--system']) {
-      try {
-        const value = (await git(['config', scope, '--get', key], { ok: [0, 1] })).stdout
-          .toString('utf8')
-          .trim();
-        if (value) return value;
-      } catch {
-        // No such config file: the next scope.
-      }
+      const value = await bestEffort(async () =>
+        (await git(['config', scope, '--get', key], { ok: [0, 1] })).stdout.toString('utf8').trim(),
+      );
+      if (value) return value;
     }
     return '';
   };

@@ -39,6 +39,7 @@ import { readTagDescriptions, setTagDescription } from '@penmoss/model/workspace
 import type { BridgeTransport } from './bridge-transport';
 import { NotebookDescriber, type AiPort } from './describer';
 import { TagDescriber } from './tag-describer';
+import { bestEffort } from '@penmoss/core/best-effort';
 import {
   emptyState,
   RPC_STATE_KEY,
@@ -474,10 +475,9 @@ export class AndroidGitHost {
             // Stopped for good: the engine refuses every git call after this one, and the one
             // running is cancelled in the app before this counts as offline (A859).
             stop.abort();
-            void this.options.transport
-              .cancel()
-              .catch(() => undefined)
-              .then(() => reject(new SyncTimeout(limitMs)));
+            void bestEffort(this.options.transport.cancel()).then(() =>
+              reject(new SyncTimeout(limitMs)),
+            );
           }, limitMs);
         }),
       ]);
@@ -590,7 +590,7 @@ export class AndroidGitHost {
       sleep(this.closingMs()).then(() => false),
     ]);
     if (!finished && this.closingLeaves && pendingOf(engine).length > 0) {
-      await this.options.transport.cancel().catch(() => undefined);
+      await bestEffort(this.options.transport.cancel());
     }
   }
 

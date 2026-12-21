@@ -46,6 +46,7 @@ import { isBase } from '@penmoss/model/base';
 import { isDeleted } from '@penmoss/model/note';
 import { WORKSPACE_RECORD_KEY, type WorkspaceSnapshot } from '@penmoss/model/workspace';
 import type * as Y from '@y/y';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 type Settings = Readonly<Record<string, unknown>>;
 
@@ -178,14 +179,14 @@ export class Describer {
       lead();
       return;
     }
-    void locks
-      .request('penmoss-ai-describer', () => {
+    void bestEffort(
+      locks.request('penmoss-ai-describer', () => {
         lead();
         return new Promise<void>((resolve) => {
           this.releaseLock = resolve;
         });
-      })
-      .catch(() => undefined);
+      }),
+    );
   }
 
   stop(): void {
@@ -410,7 +411,7 @@ export class Describer {
     }
     const before = described();
     source.workspace.setTagDescription(tag, text);
-    await source.workspace.flush().catch(() => undefined);
+    await bestEffort(source.workspace.flush());
     return { ok: true, text, before };
   }
 

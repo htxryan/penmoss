@@ -9,6 +9,7 @@ import { coverageNotice, noteSections, type NoteSection } from '@penmoss/core/se
 import type { NoteRecord } from '@penmoss/model/record';
 import { bodyJson, createYjs14Replica } from '@penmoss/model/yjs14';
 import type { DesktopMeaning, DesktopMeaningHit, DesktopMeaningStatus } from '@penmoss/host-api';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** Notes changed: the service hears of it this long after they settle. */
 const MEANING_SYNC_DELAY_MS = 1_000;
@@ -86,12 +87,11 @@ export class NotebookMeaning {
     private readonly options: NotebookMeaningOptions = {},
   ) {
     this.off = bridge.onChange((status) => this.heard(status));
-    void bridge
-      .status()
-      .then((status) => {
+    void bestEffort(
+      bridge.status().then((status) => {
         if (status && this.status === null) this.heard(status);
-      })
-      .catch(() => undefined);
+      }),
+    );
   }
 
   /** The notebook's notes (its search service), once: the first sync follows. */

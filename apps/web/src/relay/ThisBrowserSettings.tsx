@@ -9,6 +9,7 @@ import { GroupHead, SettingRow, SettingsHeader, Switch } from '../settings/kit';
 import { ConfirmDialog } from '../shell';
 import { browserLabel } from '@penmoss/core/browser-label';
 import { signOut, startKeeping, stopKeeping, thisBrowser } from './this-browser';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 interface SignedInExtension {
   readonly id: string;
@@ -38,12 +39,13 @@ export function ThisBrowserSettings() {
   useEffect(() => {
     if (!browser) return;
     let alive = true;
-    void fetch('/app/extensions', { credentials: 'same-origin' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { ok?: boolean; value?: readonly SignedInExtension[] } | null) => {
-        if (alive && data?.ok && Array.isArray(data.value)) setExtensions(data.value);
-      })
-      .catch(() => undefined);
+    void bestEffort(
+      fetch('/app/extensions', { credentials: 'same-origin' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data: { ok?: boolean; value?: readonly SignedInExtension[] } | null) => {
+          if (alive && data?.ok && Array.isArray(data.value)) setExtensions(data.value);
+        }),
+    );
     return () => {
       alive = false;
     };

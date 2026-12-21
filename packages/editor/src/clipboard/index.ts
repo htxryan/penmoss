@@ -13,6 +13,7 @@ import { CLIPBOARD_COMMANDS, defaultKeys } from './commands';
 import { copyAs, type NativeClipboardWriter } from './copy';
 import { loadCodec, type NoteFields } from './markdown';
 import { clipboardPlugin } from './paste';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export { CLIPBOARD_COMMANDS } from './commands';
 export { type NativeClipboardPayload, type NativeClipboardWriter } from './copy';
@@ -95,6 +96,6 @@ export const Clipboard = Extension.create<ClipboardOptions>({
 
   onFocus() {
     // Markdown on the clipboard needs the codec (a lazy chunk); fetch it before the first copy.
-    void loadCodec().catch(() => undefined);
+    void bestEffort(loadCodec());
   },
 });

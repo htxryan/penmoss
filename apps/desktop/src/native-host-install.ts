@@ -16,6 +16,7 @@ import {
   NATIVE_HOST_NAME,
 } from '@penmoss/core/extension';
 import { shellWord } from './cli-command';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export type BrowserKind = 'chromium' | 'firefox';
 
@@ -275,14 +276,12 @@ export class NativeHostInstaller {
       const manifestPath = this.manifestPathOf(target);
       const raw = await readFile(manifestPath, 'utf8').catch(() => null);
       if (!raw) continue;
-      try {
+      await bestEffort(async () => {
         const parsed = JSON.parse(raw) as { name?: unknown };
         if (parsed.name === NATIVE_HOST_NAME) {
           await rm(manifestPath, { force: true });
         }
-      } catch {
-        // Leave unknown files untouched.
-      }
+      });
     }
     return this.status();
   }

@@ -14,6 +14,7 @@ import {
   type AgentKind,
   type AgentPlugin,
 } from './kinds';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** Where a notebook's own plugins' files are: its engine. */
 export interface PluginBundles {
@@ -29,11 +30,9 @@ const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: false });
 function textFiles(bundle: ReadonlyMap<string, Uint8Array>): Map<string, string> {
   const out = new Map<string, string>();
   for (const [path, bytes] of bundle) {
-    try {
+    bestEffort(() => {
       out.set(path, decoder.decode(bytes));
-    } catch {
-      // Not text.
-    }
+    });
   }
   return out;
 }

@@ -19,6 +19,7 @@ import { DEFAULT_SHELL } from './login-path';
 import { asideName, reconcile, TERMINALS, type TerminalId } from './page-folder-sync';
 
 import type { PageFolderApp, PageFolderApps, PageFolderChange } from '@penmoss/host-api';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export type { PageFolderChange, TerminalId };
 
@@ -177,10 +178,9 @@ async function readRecord(dir: string): Promise<Map<string, string>> {
 }
 
 async function keepRecord(mirror: Mirror): Promise<void> {
-  await writeFile(
-    join(mirror.dir, SYNC_RECORD),
-    JSON.stringify(Object.fromEntries(mirror.known)),
-  ).catch(() => undefined);
+  await bestEffort(
+    writeFile(join(mirror.dir, SYNC_RECORD), JSON.stringify(Object.fromEntries(mirror.known))),
+  );
 }
 
 /**
@@ -224,7 +224,7 @@ export async function openPageFolder(
   const plan = reconcile(page, folder, record);
   const now = new Date();
   for (const path of plan.keepAside) {
-    await rename(join(dir, path), join(dir, asideName(path, now))).catch(() => undefined);
+    await bestEffort(rename(join(dir, path), join(dir, asideName(path, now))));
   }
   for (const path of plan.removeFromFolder) await rm(join(dir, path), { force: true });
   const byPath = new Map(files);

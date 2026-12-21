@@ -9,6 +9,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { deviceStorage } from '../../device-pref';
 import type { OpenSourcesState, GitSource } from '../../sources';
 import { plugins } from '../host/service';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 const listeners = new Set<() => void>();
 let same: boolean | null = null;
@@ -25,12 +26,10 @@ function readChoice(): boolean {
 
 export function setSamePlugins(on: boolean): void {
   same = on;
-  try {
+  bestEffort(() => {
     if (on) deviceStorage()?.setItem(SAME_PLUGINS_KEY, 'true');
     else deviceStorage()?.removeItem(SAME_PLUGINS_KEY);
-  } catch {
-    // Private mode: the choice lasts this session only.
-  }
+  });
   for (const listener of listeners) listener();
 }
 
@@ -59,10 +58,10 @@ async function copyPlugins(from: GitSource, to: GitSource): Promise<string[]> {
     if (copying.has(key)) continue;
     copying.add(key);
     try {
-      await to.setPluginFolder(folder, await from.pluginBundle(folder));
-      copied.push(folder);
-    } catch {
-      // Not synced yet, or offline: the next change tries again.
+      await bestEffort(async () => {
+        await to.setPluginFolder(folder, await from.pluginBundle(folder));
+        copied.push(folder);
+      });
     } finally {
       copying.delete(key);
     }

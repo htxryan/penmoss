@@ -18,6 +18,7 @@ import { chmod, lstat, mkdir, open, rename, rm } from 'node:fs/promises';
 import { delimiter, dirname, join } from 'node:path';
 import { CliError, EXIT } from './errors';
 import type { TokenLocation, TokenStore } from './io';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /**
  * How long a keychain tool may take (A169): a lookup or removal 2 s, so a
@@ -232,13 +233,12 @@ function libsecret(exec: Exec, SERVICE: string, lookupMs: number): Keychain {
 function onPath(command: string, env: NodeTokenStoreOptions['env']): boolean {
   for (const dir of (env['PATH'] ?? '').split(delimiter)) {
     if (!dir) continue;
-    try {
+    const found = bestEffort(() => {
       // Synchronous on purpose: checked once, when the store is made.
       accessSync(join(dir, command), constants.X_OK);
       return true;
-    } catch {
-      // Not here.
-    }
+    });
+    if (found) return true;
   }
   return false;
 }
@@ -307,11 +307,9 @@ function spawnExec(env: NodeTokenStoreOptions['env']): Exec {
         resolve(result);
       };
       const timer = setTimeout(() => {
-        try {
+        bestEffort(() => {
           if (child.pid !== undefined) process.kill(-child.pid, 'SIGKILL');
-        } catch {
-          // Already gone.
-        }
+        });
         finish({ code: 124, stdout, stderr, timedOut: true });
       }, timeoutMs);
       child.stdout.setEncoding('utf8').on('data', (chunk: string) => (stdout += chunk));

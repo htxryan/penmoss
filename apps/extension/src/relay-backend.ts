@@ -9,6 +9,7 @@
 import { analyticsOs, browserLabel, type BrowserAnalyticsOs } from '@penmoss/core/browser-label';
 import { placeKey } from '@penmoss/git-notebook';
 import type { GitAnswer, GitNotebookInfo, RelayNotebookInfo } from '@penmoss/host-api';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 const RELAY_AUTH_STORAGE_KEY = 'penmoss.relayAuth';
 const BROWSER_ID_STORAGE_KEY = 'penmoss.extensionBrowserId';
@@ -226,14 +227,16 @@ export async function signOutOfRelay(
   const auth = await readRelayAuth(storage);
   await clearRelayAuth(storage);
   if (!auth) return;
-  await http(`${auth.relayUrl}/app/sign-out`, {
-    method: 'POST',
-    headers: {
-      authorization: `Bearer ${auth.token}`,
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify({ browser: auth.browserId }),
-  }).catch(() => undefined);
+  await bestEffort(
+    http(`${auth.relayUrl}/app/sign-out`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${auth.token}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ browser: auth.browserId }),
+    }),
+  );
 }
 
 /** Lists notebooks from the owner's relay via `GET /app/notebooks`. */

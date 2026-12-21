@@ -8,6 +8,7 @@
 import type { NoteListEntry } from '../notes';
 import { devicePref } from '../device-pref';
 import type { KeyValueStore } from '../key-value';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 const RECENT_STORAGE_KEY = 'penmoss.recent';
 /** How many opened notes this device remembers. */
@@ -50,14 +51,12 @@ function withOpened(opened: OpenedAt, id: string, at: number): Map<string, numbe
 /** Records that `storage`'s device opened `id` at `at`, keeping the newest MAX_REMEMBERED. */
 export function rememberOpened(storage: KeyValueStore | null, id: string, at: number): void {
   if (!storage) return;
-  try {
+  bestEffort(() => {
     storage.setItem(
       RECENT_STORAGE_KEY,
       JSON.stringify([...withOpened(readOpened(storage), id, at)]),
     );
-  } catch {
-    // Storage full or blocked: the switcher falls back to edit recency.
-  }
+  });
 }
 
 /**

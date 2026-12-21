@@ -26,6 +26,7 @@ import {
 } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { VectorCache } from '@penmoss/core/search';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 const MAGIC = 0x434d5650; // "PVMC", little-endian
 const VERSION = 1;
@@ -143,7 +144,7 @@ export class FileVectorCache implements VectorCache {
       await handle.close();
     }
     await rename(temp, join(this.dir, BASE));
-    for (const name of absorbed) await unlink(join(this.dir, name)).catch(() => undefined);
+    for (const name of absorbed) await bestEffort(unlink(join(this.dir, name)));
     const dropped = this.vectors.size - kept.length;
     this.vectors.clear();
     this.tails.clear();
@@ -174,10 +175,10 @@ export class FileVectorCache implements VectorCache {
     const names = await readdir(dir).catch(() => [] as string[]);
     for (const name of names.filter((n) => CLAIM.test(n))) {
       const path = join(dir, name);
-      const info = await stat(path).catch(() => undefined);
+      const info = await bestEffort(stat(path));
       if (!info) continue;
       if (Date.now() - info.mtimeMs > CLAIM_TTL_MS) {
-        await unlink(path).catch(() => undefined);
+        await bestEffort(unlink(path));
         continue;
       }
       const body = await readFile(path).catch(() => Buffer.alloc(0));
@@ -198,7 +199,7 @@ export class FileVectorCache implements VectorCache {
     const names = await readdir(this.dir).catch(() => [] as string[]);
     const files = names.filter((name) => name === BASE || SEGMENT.test(name));
     const baseInfo = files.includes(BASE)
-      ? await stat(join(this.dir, BASE)).catch(() => undefined)
+      ? await bestEffort(stat(join(this.dir, BASE)))
       : undefined;
     const known = this.tails.get(BASE);
     const replaced =
@@ -256,7 +257,7 @@ export class FileVectorCache implements VectorCache {
    * process could append to it first and lose those records under the header (PEN-206).
    */
   private async create(path: string): Promise<void> {
-    if (await stat(path).catch(() => undefined)) return;
+    if (await bestEffort(stat(path))) return;
     const temp = `${path}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
     await writeFile(temp, this.header(), { flag: 'wx' });
     try {
@@ -264,7 +265,7 @@ export class FileVectorCache implements VectorCache {
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
     } finally {
-      await unlink(temp).catch(() => undefined);
+      await bestEffort(unlink(temp));
     }
   }
 

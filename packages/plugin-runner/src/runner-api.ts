@@ -3,6 +3,7 @@
  */
 import { API_VERSION, type Answer, type Event, type FrameTheme, type Start } from './protocol';
 import { createRequestChannel, type RequestChannel } from './runner-requests';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export interface BridgeHooks {
   readonly themeCss: (theme: FrameTheme) => string;
@@ -132,7 +133,7 @@ export function makeBridge(port: MessagePort, data: Start, hooks: BridgeHooks) {
             };
             const off = on('storage.changed', (payload) => {
               const cols = (payload as { collections?: readonly string[] } | null)?.collections;
-              if (Array.isArray(cols) && cols.includes(name)) void load().catch(() => undefined);
+              if (Array.isArray(cols) && cols.includes(name)) void bestEffort(load());
             });
             await load();
             return () => {
@@ -170,7 +171,7 @@ export function makeBridge(port: MessagePort, data: Start, hooks: BridgeHooks) {
         listener(result);
         return () => {
           off();
-          void call('bases.unwatch', { watch }).catch(() => undefined);
+          void bestEffort(call('bases.unwatch', { watch }));
         };
       },
     }),

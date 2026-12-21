@@ -8,6 +8,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { penmossHome } from '@penmoss/core/node/home';
 import { newConsentFile, parseConsentFile, type ConsentFile } from '../consent';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** Where the files live: `PENMOSS_HOME` (tests) or `~/.penmoss`. */
 export { penmossHome };
@@ -49,11 +50,9 @@ export function readConsentFile(path: string = consentPath()): ConsentFile {
 
 /** Writes `file` in place of a missing or broken one, so the next reader finds its id. */
 function kept(file: ConsentFile, path: string): ConsentFile {
-  try {
+  bestEffort(() => {
     writeConsentFile(file, path);
-  } catch {
-    // A read-only home: the id lives for this process only.
-  }
+  });
   return file;
 }
 

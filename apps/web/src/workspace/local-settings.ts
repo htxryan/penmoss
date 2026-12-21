@@ -1,4 +1,5 @@
 import { isLocalSetting } from '@penmoss/core/settings';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /**
  * The look and layout this device keeps alone (A1626): `localStorage`, shared by the app's windows
@@ -44,11 +45,9 @@ export class LocalSettings {
   /** Keeps one setting on this device (undefined: its default here). */
   set(key: string, value: unknown): void {
     this.values = { ...this.values, [key]: value === undefined ? null : value };
-    try {
+    bestEffort(() => {
       this.storage?.setItem(LOCAL_SETTINGS_KEY, JSON.stringify(this.values));
-    } catch {
-      // Private mode or a full disk: the choice lasts this session only.
-    }
+    });
     this.changed();
   }
 

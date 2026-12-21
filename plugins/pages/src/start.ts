@@ -4,6 +4,7 @@
  */
 import type { PenmossFrame } from '@penmoss/core/plugin-api';
 import { el } from './ui';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 interface Problem {
   readonly kind: 'error' | 'refused';
@@ -202,7 +203,7 @@ export async function startViewer(penmoss: PenmossFrame, doc: Document = documen
     }
   }
   const stopPicking = () => {
-    if (picking) void penmoss.call('frames.unpick').catch(() => undefined);
+    if (picking) void bestEffort(penmoss.call('frames.unpick'));
   };
   pickButton.addEventListener('click', () => (picking ? stopPicking() : void commentOnElement()));
   doc.addEventListener('keydown', (event) => {
@@ -217,18 +218,16 @@ export async function startViewer(penmoss: PenmossFrame, doc: Document = documen
     const selector = (data as { place?: { element?: { selector?: unknown } } }).place?.element
       ?.selector;
     if (typeof selector === 'string') {
-      void penmoss.call('frames.outline', { selector }).catch(() => undefined);
+      void bestEffort(penmoss.call('frames.outline', { selector }));
     }
   });
 
   /** Comment on an Element shows only where the page may be commented on. */
   async function canComment(): Promise<void> {
-    try {
+    await bestEffort(async () => {
       await penmoss.call('comments.list');
       pickButton.hidden = false;
-    } catch {
-      // Not allowed to comment here.
-    }
+    });
   }
   // Its files changed (an agent, the page's folder, another device): it opens again. Its own data
   // (`penmoss.storage`, penmoss-data.json) is the page's to read, not a reason to reload it.

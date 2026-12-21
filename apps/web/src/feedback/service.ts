@@ -17,6 +17,7 @@ import {
   type FeedbackStore,
   type OutboxEntry,
 } from './store';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** What Edit did: the report is back in the form, or why not. */
 export type EditResult = 'ok' | 'draft-open' | 'gone';
@@ -140,7 +141,7 @@ export class FeedbackService {
     }
     // The description's markdown codec, loaded while the app is online: the form may be opened
     // and sent after the connection drops (A796).
-    loadFeedbackMarkdown().catch(() => undefined);
+    void bestEffort(loadFeedbackMarkdown());
     void this.outbox.start().catch((error: unknown) => {
       console.error('[feedback] could not read the outbox', error);
     });

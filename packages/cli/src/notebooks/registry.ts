@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { CliError, EXIT } from '../errors';
 import type { NotebookEntry } from '../io';
 import { cliError } from './errors';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** What `notebooks.json` keeps of each notebook. */
 export interface StoredNotebook extends NotebookEntry {
@@ -74,7 +75,7 @@ export class NotebookRegistry {
 
   private async write(registry: Registry): Promise<void> {
     await mkdir(this.home, { recursive: true, mode: 0o700 });
-    await chmod(this.home, 0o700).catch(() => undefined);
+    await bestEffort(chmod(this.home, 0o700));
     const temporary = `${this.path}.${process.pid}.tmp`;
     await rm(temporary, { force: true });
     const handle = await open(temporary, 'wx', 0o600);

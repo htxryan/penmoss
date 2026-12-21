@@ -20,6 +20,7 @@ import { dirname, join } from 'node:path';
 import { resetId, type ConsentFile } from '../consent';
 import { REF_KEY_PATTERN, refOf } from '../ref';
 import { consentPath, penmossHome, updateConsentFile } from './consent-file';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export { REF_KEY_PATTERN, refOf };
 
@@ -84,14 +85,12 @@ export function readRefKey(path: string = refKeyPath(), options: ReadRefKeyOptio
 /** Replaces the key with a new one (a temporary file renamed over it); the new key. */
 export function renewRefKey(path: string = refKeyPath()): string {
   const key = newRefKey();
-  try {
+  bestEffort(() => {
     mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
     const temporary = `${path}.${process.pid}.${Date.now()}.tmp`;
     writeFileSync(temporary, `${key}\n`, { mode: 0o600 });
     renameSync(temporary, path);
-  } catch {
-    // A read-only home: the key lives for this process only.
-  }
+  });
   return key;
 }
 

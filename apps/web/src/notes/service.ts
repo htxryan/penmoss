@@ -68,6 +68,7 @@ import {
   buildPeriodicRecord,
   type NewItem,
 } from './create-record';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export type { NewItem };
 
@@ -235,7 +236,7 @@ export class Notes {
       ...[...this.watched].map((keeper) => keeper.saveNow()),
       ...this.writeTracker.pending(),
     ];
-    await Promise.all(writes.map((write) => write.catch(() => undefined)));
+    await Promise.all(writes.map((write) => bestEffort(write)));
   }
 
   /**
@@ -422,11 +423,9 @@ export class Notes {
     const texts: string[] = [];
     for (const note of this.open) {
       if (note.isClosed || !note.isLoaded) continue;
-      try {
+      bestEffort(() => {
         texts.push(note.replica.plainText());
-      } catch {
-        // A replica that cannot be read holds nothing to quote.
-      }
+      });
     }
     return texts;
   }

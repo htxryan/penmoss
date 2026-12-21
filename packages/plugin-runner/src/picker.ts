@@ -1,3 +1,4 @@
+import { bestEffort } from '@penmoss/core/best-effort';
 /**
  * Comment on an Element (PEN-297 T8), in a page's frame: the runner's own code, before the
  * page's, picks an element when the viewer asks (`page.pick`): an outline follows the pointer,
@@ -101,7 +102,7 @@ export function installPicker(bridge: Bridge): void {
     const move = (event: PointerEvent) => outline(at(event));
     const answer = (picked: Picked | null) => {
       stop?.();
-      void bridge.call('page.picked', picked).catch(() => undefined);
+      void bestEffort(bridge.call('page.picked', picked));
     };
     const click = (event: MouseEvent) => {
       event.preventDefault();

@@ -4,6 +4,7 @@
  * text and its place among tables with the same header, as folds are known by their text.
  */
 import type { Node as PMNode } from '@tiptap/pm/model';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** Where a note's column widths are kept on this device; in memory by default. */
 export interface TableWidths {
@@ -81,12 +82,10 @@ export function storedTableWidths(noteId: string, storage: WidthStorage | null):
       for (const old of keys.slice(0, Math.max(0, keys.length - MAX_TABLES_PER_NOTE))) {
         delete all[old];
       }
-      try {
+      bestEffort(() => {
         if (Object.keys(all).length === 0) storage?.removeItem(name);
         else storage?.setItem(name, JSON.stringify(all));
-      } catch {
-        // Kept in memory: storage is full or blocked.
-      }
+      });
     },
   };
 }

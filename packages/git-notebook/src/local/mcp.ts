@@ -54,6 +54,7 @@ import {
   type ToolDefinition,
   type ToolSpec,
 } from './tools';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export type { LocalToolOutcome, ToolResult } from './outcome';
 
@@ -566,16 +567,14 @@ export class LocalMcpServer {
   private told(tool: string, ended: ToolResult, tookMs: number): void {
     const onToolCall = this.presentation.onToolCall;
     if (!onToolCall) return;
-    try {
+    bestEffort(() => {
       onToolCall({
         tool,
         agentClient: agentClientOf(this.clientInfo?.name),
         result: ended,
         tookMs,
       });
-    } catch {
-      // Analytics never changes an answer.
-    }
+    });
   }
 
   private async call(

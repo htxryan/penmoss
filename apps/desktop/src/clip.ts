@@ -34,6 +34,7 @@ import {
   type GuardedClipResult,
 } from '@penmoss/core/clip-guard';
 import { reasonOfError } from './clip-guard';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 const PARTITION = 'penmoss-clip';
 /** Pictures larger than this are refused here; the store's own limit may be lower. */
@@ -229,7 +230,7 @@ export async function clipRender(
   const deadline = new Promise<never>((_resolve, reject) =>
     signal.addEventListener('abort', () => reject(new Error('timeout')), { once: true }),
   );
-  deadline.catch(() => undefined);
+  void bestEffort(deadline);
   const within = <T>(work: Promise<T>): Promise<T> => Promise.race([work, deadline]);
   try {
     await within(contents.loadURL(address));

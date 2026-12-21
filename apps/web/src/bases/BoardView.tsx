@@ -28,6 +28,7 @@ import { linkHandler, notePath } from '../router';
 import { Menu, MenuItem } from '../shell';
 import type { BaseSelection } from './selection';
 import { KeyChip } from '../notes';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 type QueryRow = QueryResult['rows'][number];
 
@@ -111,12 +112,10 @@ export function BoardView({
     const rawMulti = event.dataTransfer.getData(CARD_MULTI);
     let ids: string[] = [];
     if (rawMulti) {
-      try {
+      bestEffort(() => {
         const parsed = JSON.parse(rawMulti) as unknown;
         if (Array.isArray(parsed)) ids = parsed.filter((x): x is string => typeof x === 'string');
-      } catch {
-        // Fallback to single card below.
-      }
+      });
     }
     if (ids.length === 0) {
       const single = event.dataTransfer.getData(CARD);

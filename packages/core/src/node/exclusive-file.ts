@@ -8,6 +8,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { link, open, rename, unlink } from 'node:fs/promises';
+import { bestEffort } from '../best-effort';
 
 /** A file as read: its bytes, and the inode and modification time that identify this copy. */
 export interface FileStamp {
@@ -66,11 +67,11 @@ export async function removeIfUnchanged(path: string, seen: FileStamp): Promise<
     return false;
   }
   if (!sameStamp(await readStamp(aside), seen)) {
-    await link(aside, path).catch(() => undefined);
-    await unlink(aside).catch(() => undefined);
+    await bestEffort(link(aside, path));
+    await bestEffort(unlink(aside));
     return false;
   }
-  await unlink(aside).catch(() => undefined);
+  await bestEffort(unlink(aside));
   return true;
 }
 
@@ -103,7 +104,7 @@ export async function withTakeoverGuard<T>(
     return { ran: true, value: await fn() };
   } finally {
     const held = await readStamp(guard);
-    if (held?.text === mine) await unlink(guard).catch(() => undefined);
+    if (held?.text === mine) await bestEffort(unlink(guard));
   }
 }
 

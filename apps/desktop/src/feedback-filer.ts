@@ -17,6 +17,7 @@ import {
   type FeedbackLedgerEntry,
 } from '@penmoss/core/feedback-github';
 import { writeFileAtomic } from './atomic-file';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 type Fetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
@@ -64,7 +65,7 @@ export class FeedbackFiler {
   private async ledgerRows(): Promise<Map<string, FeedbackLedgerEntry>> {
     if (this.ledgerLoaded) return this.ledgerLoaded;
     const rows = new Map<string, FeedbackLedgerEntry>();
-    try {
+    await bestEffort(async () => {
       const parsed = JSON.parse(await readFile(this.ledgerFile, 'utf8')) as Record<
         string,
         FeedbackLedgerEntry
@@ -72,9 +73,7 @@ export class FeedbackFiler {
       for (const [id, entry] of Object.entries(parsed)) {
         if (entry && typeof entry.createdAt === 'number') rows.set(id, entry);
       }
-    } catch {
-      // None yet.
-    }
+    });
     this.ledgerLoaded = rows;
     return rows;
   }

@@ -41,6 +41,7 @@ import {
 import { relayCall, relayDesktop, type RelayCall, type RelayNotebook } from './bridge';
 import { analyticsOs, browserLabel } from '@penmoss/core/browser-label';
 import { keepSaving } from './this-browser';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** What `/app/session` tells the page. */
 export interface AppSession {
@@ -82,13 +83,11 @@ function readCadence(): Record<string, Cadence> {
 }
 
 function keepCadence(localId: string, patch: Cadence): void {
-  try {
+  bestEffort(() => {
     const all = readCadence();
     all[localId] = { ...all[localId], ...patch };
     window.localStorage.setItem(CADENCE_KEY, JSON.stringify(all));
-  } catch {
-    // Private mode: the default stays.
-  }
+  });
 }
 
 /** The relay's notebook as the app's list has one: its local id is its key on the relay. */
@@ -390,7 +389,7 @@ export function browserAnalytics(port: AnalyticsPort): DesktopAnalytics {
     const events = queue;
     queue = [];
     if (events.length === 0 && !background) return;
-    void port.call({ op: 'record', events, background }, background).catch(() => undefined);
+    void bestEffort(port.call({ op: 'record', events, background }, background));
   };
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') flush(true);

@@ -5,6 +5,7 @@
  * takes the line cancels it, and only then does the line leave the note. A first line that is
  * not plain text (a heading, a list, a link to a note) keeps Backspace's usual meaning.
  */
+import { bestEffort } from '@penmoss/core/best-effort';
 import { Extension } from '@tiptap/core';
 import { Selection, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
@@ -68,11 +69,8 @@ function caretHead(view: EditorView): number | null {
   const dom = (view.root as Document).getSelection?.();
   if (dom?.focusNode && view.dom.contains(dom.focusNode)) {
     if (!dom.isCollapsed) return null;
-    try {
-      return view.posAtDOM(dom.focusNode, dom.focusOffset);
-    } catch {
-      // Not a position in the note: the editor's own state says.
-    }
+    const pos = bestEffort(() => view.posAtDOM(dom.focusNode!, dom.focusOffset));
+    if (pos !== undefined) return pos;
   }
   const { selection } = view.state;
   return selection.empty ? selection.head : null;

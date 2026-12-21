@@ -52,6 +52,7 @@ import { fitWords, repositoryName, repositoryWords } from './owner-words';
 import type { GitNotebookInfo } from '@penmoss/host-api';
 import { refuse, type GitAnswer, type GitRefusal, type OwnerCheck } from './git-answers';
 import { GitNotebookConfirms, type PendingPurge } from './git-notebook-confirms';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 // What other modules and the tests take from here, wherever it is kept.
 export { withCadence, type GitNotebookEntry } from './git-notebook-store';
@@ -323,8 +324,7 @@ export class GitNotebooks {
       };
     }
     const forget = async () => {
-      if (token !== null)
-        await this.store.setSecret(`token:${localId}`, null).catch(() => undefined);
+      if (token !== null) await bestEffort(this.store.setSecret(`token:${localId}`, null));
     };
     const transport = this.transportFor(draft);
     try {
@@ -401,7 +401,7 @@ export class GitNotebooks {
         value: { kind: 'added', notebook: this.view(entry, token !== null), created: create },
       };
     } catch (error) {
-      await rm(this.cloneDir(localId), { recursive: true, force: true }).catch(() => undefined);
+      await bestEffort(rm(this.cloneDir(localId), { recursive: true, force: true }));
       this.transports.delete(localId);
       await forget();
       return { ok: false, error: this.refusal(error) };
@@ -630,14 +630,12 @@ export class GitNotebooks {
     const git = gitRunner({ env: { GIT_DIR: undefined, ...this.options.gitEnv } });
     const read = async (key: string) => {
       for (const scope of ['--global', '--system']) {
-        try {
-          const value = (await git(['config', scope, '--get', key], { ok: [0, 1] })).stdout
+        const value = await bestEffort(async () =>
+          (await git(['config', scope, '--get', key], { ok: [0, 1] })).stdout
             .toString('utf8')
-            .trim();
-          if (value) return value;
-        } catch {
-          // No such file: the next scope.
-        }
+            .trim(),
+        );
+        if (value) return value;
       }
       return '';
     };

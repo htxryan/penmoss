@@ -27,6 +27,7 @@ import { useTagChanges } from './tag-changes';
 import { TagDoneToast, type TagDone } from './TagDoneToast';
 import { counted } from '@penmoss/core/words';
 import { Checkbox, TagRowView } from './TagRow';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** What choosing a tag's name does: what choosing it in the sidebar does, in its notebook. */
 export type ShowTag = (sourceId: string | null, tag: string) => void;
@@ -138,7 +139,7 @@ function describedDone(workspace: Workspace, tag: string, text: string, before: 
     undone: `The description of #${tag} is as it was.`,
     undo: async () => {
       workspace.setTagDescription(tag, before);
-      await workspace.flush().catch(() => undefined);
+      await bestEffort(workspace.flush());
       return 0;
     },
   };
@@ -289,7 +290,7 @@ function NotebookTags({
   const clear = (tag: string) => {
     const before = descriptions[tag] ?? '';
     workspace.setTagDescription(tag, '');
-    void workspace.flush().catch(() => undefined);
+    void bestEffort(workspace.flush());
     onDone(describedDone(workspace, tag, `Cleared the description of #${tag}.`, before));
   };
 

@@ -49,6 +49,7 @@ import {
   type SyncOptions,
   type SyncReport,
 } from './options';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 export class GitNotebookEngine {
   readonly replica: NotebookReplica;
@@ -372,7 +373,7 @@ export class GitNotebookEngine {
       );
     } finally {
       await this.save();
-      if (!options.signal?.aborted) await this.git.maintain?.().catch(() => undefined);
+      if (!options.signal?.aborted) await bestEffort(this.git.maintain?.());
     }
   }
 

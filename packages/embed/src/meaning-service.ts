@@ -12,6 +12,7 @@ import { MeaningIndex, type MeaningHit, type MeaningNote } from '@penmoss/core/s
 import type { NoteSection } from '@penmoss/core/search';
 import { LeaseKeeper } from './lease-keeper';
 import type { NodeMeaning, OpenedMeaning } from './node-meaning';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** What the service needs of `NodeMeaning` (tests give it a fake embedder). */
 export type MeaningSource = Pick<
@@ -251,7 +252,7 @@ export class MeaningService {
     try {
       if (this.indexTimer) clearTimeout(this.indexTimer);
       this.indexTimer = null;
-      await this.slice?.catch(() => undefined);
+      await bestEffort(this.slice);
       this.slice = null;
       await this.node.removeIndex();
       this.opened?.cache.forget();
@@ -270,7 +271,7 @@ export class MeaningService {
   private async switchOff(): Promise<void> {
     this.enabled = false;
     this.download?.abort();
-    await this.starting?.catch(() => undefined);
+    await bestEffort(this.starting);
     await this.shut();
     this.notebooks.clear();
     this.state = 'off';
@@ -282,7 +283,7 @@ export class MeaningService {
   async stop(): Promise<void> {
     this.stopped = true;
     this.download?.abort();
-    await this.starting?.catch(() => undefined);
+    await bestEffort(this.starting);
     await this.shut();
   }
 
@@ -464,7 +465,7 @@ export class MeaningService {
     if (this.indexTimer) clearTimeout(this.indexTimer);
     this.indexTimer = null;
     // An indexing run under way finishes its writes first, so Off's removal is the last word.
-    await this.slice?.catch(() => undefined);
+    await bestEffort(this.slice);
     this.slice = null;
     await keeper?.stop();
     for (const notebook of this.notebooks.values()) notebook.index = null;

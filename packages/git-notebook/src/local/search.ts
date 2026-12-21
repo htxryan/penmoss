@@ -24,6 +24,7 @@ import { folderPath, folderSubtree, type FolderRecord } from '@penmoss/core/work
 import { LocalSearchIndex, type LocalSearchDocument } from '@penmoss/model/local-index';
 import { isPluginKind } from '@penmoss/model/plugin-kind';
 import { LocalError, type NoteCatalog, type NoteInfo } from './catalog';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** Search by meaning for this notebook (A1156): its own index, over a shared cache. */
 export interface LocalMeaning {
@@ -316,7 +317,7 @@ export class LocalSearch {
       embed: budgetMs > 0,
     });
     // A claim that fails costs a re-embedding later, never this search.
-    await meaning.claim?.(meaning.index.usedKeys()).catch(() => undefined);
+    await bestEffort(meaning.claim?.(meaning.index.usedKeys()));
     const found = await meaning.index.search(query, {
       limit: HYBRID_DEPTH,
       filter: (id) => {

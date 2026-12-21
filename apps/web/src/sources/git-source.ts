@@ -46,6 +46,7 @@ import {
   type GitSyncStatus,
 } from './engine-host';
 import { IpcGitTransport } from '@penmoss/host-api/ipc-transport';
+import { bestEffort } from '@penmoss/core/best-effort';
 
 /** The notes store of a git notebook (A860). */
 export const gitStoreName = (notebookId: string) => `penmoss-git-${notebookId}`;
@@ -334,11 +335,9 @@ export class GitStatusFeed {
   }
 
   private post(message: StatusMessage): void {
-    try {
+    bestEffort(() => {
       this.channel?.postMessage(message);
-    } catch {
-      // A closed channel: the window is going.
-    }
+    });
   }
 
   private set(status: GitSyncStatus): void {
@@ -840,7 +839,7 @@ export class GitSource {
     this.notes.stop();
     this.workspace.stop();
     this.feed.close();
-    void this.attachmentKv?.then((kv) => kv.close?.()).catch(() => undefined);
+    void bestEffort(this.attachmentKv?.then((kv) => kv.close?.()));
     this.attachmentKv = null;
   }
 }
