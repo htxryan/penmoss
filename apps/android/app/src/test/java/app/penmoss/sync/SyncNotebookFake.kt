@@ -1,6 +1,5 @@
 package app.penmoss.sync
 
-import app.penmoss.data.textHash
 import app.penmoss.engine.api.ApiException
 import app.penmoss.engine.api.BatchEntry
 import app.penmoss.engine.api.BatchFiled
@@ -398,7 +397,7 @@ class SyncNotebookFake : FakeNotebookApi() {
                     var outHeadings: String? = null
                     var outHash: String? = null
                     if (entry.text == true && !textMissing) {
-                        val hash = textHash(note.text, note.headings)
+                        val hash = sha256Text(note.text, note.headings)
                         outHash = hash
                         if (entry.textHash != hash) {
                             outText = note.text
@@ -679,6 +678,11 @@ class SyncNotebookFake : FakeNotebookApi() {
     // --- Internal helpers ---
 
     private fun nearestFolder(id: String?): String? = id?.takeIf { it in folders }
+
+    private fun sha256Text(text: String, headings: String = ""): String =
+        java.security.MessageDigest.getInstance("SHA-256")
+            .digest("$text\u0000$headings".toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
 
     private fun ensureFolder(id: String, name: String, parentId: String?) {
         if (id !in folders) {

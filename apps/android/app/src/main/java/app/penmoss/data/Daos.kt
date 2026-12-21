@@ -136,21 +136,6 @@ interface NoteDao {
     @Query("SELECT id FROM notes WHERE contentClock >= 0 AND clock > contentClock AND gone = 0 ORDER BY updatedAt DESC LIMIT :limit")
     suspend fun staleIds(limit: Int): List<String>
 
-    /** Held live notes whose text the offline index lacks (T40 P6, FD4), newest first. */
-    @Query("SELECT * FROM notes WHERE contentClock >= 0 AND textDue = 1 AND deleted = 0 AND gone = 0 ORDER BY updatedAt DESC LIMIT :limit")
-    suspend fun textMissing(limit: Int): List<NoteEntity>
-
-    /** [textMissing]'s ids only (PEN-299). */
-    @Query("SELECT id FROM notes WHERE contentClock >= 0 AND textDue = 1 AND deleted = 0 AND gone = 0 ORDER BY updatedAt DESC LIMIT :limit")
-    suspend fun textMissingIds(limit: Int): List<String>
-
-    /** The offline index holds this text (by its SHA-256), current or not due ([due]). */
-    @Query("UPDATE notes SET textHash = :hash, textDue = :due WHERE id = :id")
-    suspend fun setText(id: String, hash: String?, due: Boolean)
-
-    @Query("UPDATE notes SET textDue = :due WHERE id = :id")
-    suspend fun setTextDue(id: String, due: Boolean)
-
     /** This phone opened the note (T40 P6, FD7). */
     @Query("UPDATE notes SET openedAt = :at WHERE id = :id AND openedAt < :at")
     suspend fun markOpened(id: String, at: Long)

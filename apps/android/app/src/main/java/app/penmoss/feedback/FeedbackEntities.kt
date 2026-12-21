@@ -110,8 +110,4 @@ interface FeedbackContextDao {
 
     @Query("SELECT COUNT(*) FROM updates WHERE noteId = :noteId AND state = 1")
     suspend fun pendingOf(noteId: String): Int
-
-    /** The note's text as the offline index holds it: read only to count it and to drop errors quoting it. */
-    @Query("SELECT body FROM note_texts WHERE noteId = :noteId")
-    suspend fun text(noteId: String): String?
 }

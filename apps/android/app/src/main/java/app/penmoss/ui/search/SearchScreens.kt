@@ -647,7 +647,7 @@ internal fun SearchRoute(
     val searches = remember(graphs, listed) {
         listed.mapNotNull { (id, name) ->
             graphs[id]?.let { each ->
-                val service = SearchService(each.offlineSearch, each.api)
+                val service = SearchService(each.api)
                 NotebookSearch(id, name) { service.answer(it) }
             }
         }

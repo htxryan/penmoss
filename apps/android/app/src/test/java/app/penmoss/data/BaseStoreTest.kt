@@ -12,9 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -78,8 +76,6 @@ class BaseStoreTest {
         reading()
         assertEquals(1, db.notes().liveCount())
         assertEquals(listOf("dune"), db.notes().observeDirectory().first().map { it.id })
-        assertTrue(OfflineSearch(db).search("Reading").none { it.noteId == "reading" })
-        assertFalse(OfflineSearch(db).search("Dune").none { it.noteId == "dune" })
     }
 
     @Test

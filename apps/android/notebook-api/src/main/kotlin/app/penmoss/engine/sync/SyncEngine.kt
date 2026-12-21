@@ -46,9 +46,8 @@ class SyncEngine(
         while (batches < maxBatches) {
             val due = store.dueIds(BATCH_NOTES, prefetch, skip)
             if (due.isEmpty()) return SyncReport(treeChanged, notesChanged, exchanged, retried, complete = true)
-            // Text for the offline index only when the pass may prefetch: never on a metered
-            // background run (A328, T40 P6).
-            val results = exchange(due, withText = prefetch)
+            // Search runs on the notebook's engine page (A1997), so sync no longer asks for plain text.
+            val results = exchange(due, withText = false)
             for (result in results) {
                 // Each note once a pass (a retried or refused note waits for the next), unless
                 // it sent part of a long run of edits and more wait: it goes again (A289).
@@ -60,19 +59,14 @@ class SyncEngine(
         return SyncReport(treeChanged, notesChanged, exchanged, retried, complete = false)
     }
 
-    /**
-     * Exchanges one note now (opening it, or after an edit), in front. With its text (FD4) only
-     * when it uploads nothing: an exchange carrying this phone's edits would bring back the
-     * whole text for every burst of typing, and the editor page already reports the text it
-     * shows, merged edits from elsewhere included (T40 P6 review B2).
-     */
+    /** Exchanges one note now (opening it, or after an edit), in front. */
     suspend fun syncNote(noteId: String): ExchangeResult? {
         var content = store.content(noteId)
-        var result = exchange(listOf(noteId), content.pending.isEmpty(), mapOf(noteId to content.clock)).firstOrNull()
+        var result = exchange(listOf(noteId), withText = false, mapOf(noteId to content.clock)).firstOrNull()
         // A long run of edits goes in several requests (A289); each one confirms some.
         while (result != null && result.uploadedPart) {
             content = store.content(noteId)
-            result = exchange(listOf(noteId), content.pending.isEmpty(), mapOf(noteId to content.clock)).firstOrNull()
+            result = exchange(listOf(noteId), withText = false, mapOf(noteId to content.clock)).firstOrNull()
         }
         return result
     }

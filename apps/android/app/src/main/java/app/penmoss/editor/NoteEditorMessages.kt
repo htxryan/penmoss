@@ -186,9 +186,13 @@ private fun NoteEditorController.handleDocumentMessage(message: FromEditor) {
                 scope.launch { set.forEach { store.index.rememberTag(it) } }
             }
         }
-        // This phone's own text for the offline index (T40 P6, FD4), found before it uploads.
+        // This phone's own tags and in-memory plain text from the editor page (A1997): tags update
+        // the tag browser at once; plain text stays in memory only for feedback counting/redaction.
         is FromEditor.Text -> if (message.noteId == noteId) {
-            scope.launch { store.index.savePageText(noteId, message.text, message.headings, message.tags) }
+            latestPlainText = message.text
+            latestHeadings = message.headings
+            openEditors?.setPlainText(this, noteId, message.text)
+            scope.launch { store.index.savePageTags(noteId, message.tags) }
         }
         is FromEditor.NoteInfo -> if (message.noteId == noteId) {
             mutableInfo.value = message
