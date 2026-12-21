@@ -168,13 +168,9 @@ internal fun BaseBulkPropertySheet(
     val entry = reply.schema[propName]
     val type = entry?.type ?: reply.property(chosenId)?.type ?: "text"
     val options = if (type == "select" || type == "multiselect") entry?.options.orEmpty() else emptyList()
-    val listLike = type == "multiselect" || type == "list"
-    val ops = if (listLike) {
-        listOf("set" to "Replace", "add" to "Add", "remove" to "Remove", "clear" to "Clear")
-    } else {
-        listOf("set" to "Set Value", "clear" to "Clear")
-    }
-    val effectiveOp = if (!listLike && (op == "add" || op == "remove")) "set" else op
+    val listLike = isBulkListPropertyType(type)
+    val ops = bulkPropertyOps(type)
+    val effectiveOp = effectiveBulkPropertyOp(type, op)
     val rowsById = remember(reply.rows) { reply.rows.associateBy { it.id } }
 
     val canApply = when {
@@ -189,37 +185,24 @@ internal fun BaseBulkPropertySheet(
     val apply = {
         val values = LinkedHashMap<String, JsonElement>()
         val prior = LinkedHashMap<String, JsonElement>()
+        val incomingValue: JsonElement? = when {
+            effectiveOp == "clear" -> null
+            type == "checkbox" -> JsonPrimitive(checked)
+            type == "select" -> JsonPrimitive(chosenOptions.firstOrNull() ?: text.trim())
+            listLike -> {
+                val parsed = text.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                val items = if (type == "multiselect") (chosenOptions + parsed).distinct() else parsed
+                JsonArray(items.map(::JsonPrimitive))
+            }
+            else -> cellValue(type, text)
+        }
         for (noteId in selectedIds) {
             val row = rowsById[noteId]
             val current = row?.values?.get(chosenId) ?: row?.values?.get("note.$propName") ?: row?.values?.get(propName)
             prior[noteId] = current ?: JsonNull
-            val next: JsonElement = when {
-                effectiveOp == "clear" -> JsonNull
-                type == "checkbox" -> JsonPrimitive(checked)
-                type == "select" -> JsonPrimitive(chosenOptions.firstOrNull() ?: text.trim())
-                listLike -> {
-                    val existing = valueTexts(current)
-                    val incoming = if (type == "multiselect") {
-                        (chosenOptions + text.split(",").map { it.trim() }.filter { it.isNotEmpty() }).distinct()
-                    } else {
-                        text.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-                    }
-                    val merged = when (effectiveOp) {
-                        "add" -> (existing + incoming).distinct()
-                        "remove" -> existing.filterNot { it in incoming }
-                        else -> incoming
-                    }
-                    if (merged.isEmpty()) JsonNull else JsonArray(merged.map(::JsonPrimitive))
-                }
-                else -> cellValue(type, text) ?: JsonNull
-            }
-            values[noteId] = next
+            values[noteId] = computeBulkPropertyValue(current, effectiveOp, incomingValue, type)
         }
-        val label = if (effectiveOp == "clear") {
-            "Cleared $propName on ${noteCount(selectedIds.size)}."
-        } else {
-            "Updated $propName on ${noteCount(selectedIds.size)}."
-        }
+        val label = bulkPropertySummary(effectiveOp, propName, selectedIds.size)
         onDismiss()
         state.setCells(selectedIds, propName, values, done = label, prior = prior)
     }

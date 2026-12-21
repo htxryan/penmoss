@@ -1,0 +1,147 @@
+{
+  "$comment": "Search Settings id and 5-tier ranking cases (PEN-146, PEN-409, A1985); written by packages/core/test/settings-index-kotlin.test.ts.",
+  "ids": [
+    {
+      "label": "Mode",
+      "id": "mode"
+    },
+    {
+      "label": "Copy Settings…",
+      "id": "copy-settings"
+    },
+    {
+      "label": "What’s New",
+      "id": "whats-new"
+    },
+    {
+      "label": "Today's Note",
+      "id": "todays-note"
+    },
+    {
+      "label": "Add a Symbol or List Item",
+      "id": "add-a-symbol-or-list-item"
+    },
+    {
+      "label": "  Show in the Menu Bar! ",
+      "id": "show-in-the-menu-bar"
+    },
+    {
+      "label": "Note Font Size",
+      "id": "note-font-size"
+    },
+    {
+      "label": "AI Provider",
+      "id": "ai-provider"
+    }
+  ],
+  "entries": [
+    {
+      "id": "help-match",
+      "label": "Appearance",
+      "section": "Look",
+      "help": "Adjust the theme token here",
+      "aliases": [],
+      "feature": null
+    },
+    {
+      "id": "alias-match",
+      "label": "Personal Key",
+      "section": "GitHub",
+      "help": null,
+      "aliases": ["personal access token"],
+      "feature": null
+    },
+    {
+      "id": "contains-match",
+      "label": "Retokenize Index",
+      "section": "Search",
+      "help": null,
+      "aliases": [],
+      "feature": null
+    },
+    {
+      "id": "word-prefix",
+      "label": "GitHub Token",
+      "section": "GitHub",
+      "help": null,
+      "aliases": [],
+      "feature": null
+    },
+    {
+      "id": "label-prefix",
+      "label": "Token Store",
+      "section": "GitHub",
+      "help": null,
+      "aliases": [],
+      "feature": null
+    },
+    {
+      "id": "apostrophe",
+      "label": "What’s New",
+      "section": "Updates",
+      "help": "Today’s release notes",
+      "aliases": ["changelog"],
+      "feature": null
+    },
+    {
+      "id": "gated",
+      "label": "Token Symbols",
+      "section": "Symbols",
+      "help": null,
+      "aliases": [],
+      "feature": "lineSymbols"
+    }
+  ],
+  "queries": [
+    {
+      "query": "token",
+      "expected": [
+        "label-prefix",
+        "gated",
+        "word-prefix",
+        "contains-match",
+        "alias-match",
+        "help-match"
+      ]
+    },
+    {
+      "query": "  TOKEN  ",
+      "expected": [
+        "label-prefix",
+        "gated",
+        "word-prefix",
+        "contains-match",
+        "alias-match",
+        "help-match"
+      ]
+    },
+    {
+      "query": "   ",
+      "expected": []
+    },
+    {
+      "query": "what's",
+      "expected": ["apostrophe"]
+    },
+    {
+      "query": "what’s",
+      "expected": ["apostrophe"]
+    },
+    {
+      "query": "today’s notes",
+      "expected": ["apostrophe"]
+    },
+    {
+      "query": "personal access token",
+      "expected": ["alias-match"]
+    },
+    {
+      "query": "github token",
+      "expected": ["word-prefix", "alias-match", "label-prefix"]
+    },
+    {
+      "query": "no-such-setting",
+      "expected": []
+    }
+  ]
+}

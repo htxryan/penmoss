@@ -13,6 +13,7 @@
  * Replaces `apps/web/test/unit/confirm-title-case.test.ts`.
  */
 import { ANALYTICS_COPY, analyticsCopy } from '@penmoss/analytics/copy-strings';
+import { TAG_NOTES_COPY } from '@penmoss/core/tag-notes';
 import { isTitleCase, titleCaseProblem } from '@penmoss/core/title-case';
 
 const CONFIRMS = new Set(['ConfirmBlock', 'ConfirmDialog', 'BatchDialog']);
@@ -147,6 +148,31 @@ function texts(node, index, seen = new Set()) {
       return [analyticsCopy(/** @type {any} */ (keyNode.value), 'mac').replace(/\{\w+\}/g, 'X')];
     }
     return null;
+  }
+  if (
+    node.type === 'CallExpression' &&
+    node.callee?.type === 'Identifier' &&
+    node.callee.name === 'tagNotesTitle'
+  ) {
+    return [
+      TAG_NOTES_COPY.titleAdd.replace(/\{\w+\}/g, 'X'),
+      TAG_NOTES_COPY.titleRemove.replace(/\{\w+\}/g, 'X'),
+    ];
+  }
+  if (
+    node.type === 'MemberExpression' &&
+    !node.computed &&
+    node.object?.type === 'Identifier' &&
+    node.object.name === 'TAG_NOTES_COPY' &&
+    node.property?.type === 'Identifier' &&
+    Object.hasOwn(TAG_NOTES_COPY, node.property.name)
+  ) {
+    return [
+      TAG_NOTES_COPY[/** @type {keyof typeof TAG_NOTES_COPY} */ (node.property.name)].replace(
+        /\{\w+\}/g,
+        'X',
+      ),
+    ];
   }
   if (node.type === 'Identifier') {
     const init = index.constants.get(node.name);

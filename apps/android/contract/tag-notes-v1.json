@@ -1,0 +1,136 @@
+{
+  "$comment": "Add/Remove Tag wording cases (PEN-409, A1985); written by packages/core/test/tag-notes-kotlin.test.ts.",
+  "invalid": "A tag is letters, digits, - and _, with / for levels, and no spaces.",
+  "targets": [
+    {
+      "mode": "add",
+      "count": 1,
+      "name": "Garden",
+      "folder": false,
+      "title": "Add a Tag to “Garden”",
+      "leadWithTags": "Pick a tag for “Garden”, or type a new one.",
+      "leadEmpty": "Pick a tag for “Garden”, or type a new one."
+    },
+    {
+      "mode": "remove",
+      "count": 1,
+      "name": "Garden",
+      "folder": false,
+      "title": "Remove a Tag from “Garden”",
+      "leadWithTags": "Pick the tag to remove from “Garden”.",
+      "leadEmpty": "It has no tags."
+    },
+    {
+      "mode": "add",
+      "count": 3,
+      "name": null,
+      "folder": false,
+      "title": "Add a Tag to 3 Notes",
+      "leadWithTags": "Pick a tag for 3 notes, or type a new one.",
+      "leadEmpty": "Pick a tag for 3 notes, or type a new one."
+    },
+    {
+      "mode": "remove",
+      "count": 3,
+      "name": null,
+      "folder": false,
+      "title": "Remove a Tag from 3 Notes",
+      "leadWithTags": "Pick the tag to remove from 3 notes.",
+      "leadEmpty": "They have no tags."
+    },
+    {
+      "mode": "add",
+      "count": 2,
+      "name": "Projects",
+      "folder": true,
+      "title": "Add a Tag to 2 Notes",
+      "leadWithTags": "Pick a tag for the 2 notes in “Projects”, or type a new one.",
+      "leadEmpty": "Pick a tag for the 2 notes in “Projects”, or type a new one."
+    },
+    {
+      "mode": "remove",
+      "count": 1,
+      "name": "Projects",
+      "folder": true,
+      "title": "Remove a Tag from 1 Note",
+      "leadWithTags": "Pick the tag to remove from the 1 note in “Projects”.",
+      "leadEmpty": "They have no tags."
+    }
+  ],
+  "previews": [
+    {
+      "mode": "add",
+      "tag": "garden",
+      "total": 1,
+      "carried": 1,
+      "changes": 0,
+      "preview": "It has #garden already."
+    },
+    {
+      "mode": "add",
+      "tag": "garden",
+      "total": 3,
+      "carried": 3,
+      "changes": 0,
+      "preview": "They all have #garden already."
+    },
+    {
+      "mode": "add",
+      "tag": "garden",
+      "total": 3,
+      "carried": 1,
+      "changes": 2,
+      "preview": "#garden will be added to 2 notes."
+    },
+    {
+      "mode": "remove",
+      "tag": "garden",
+      "total": 3,
+      "carried": 0,
+      "changes": 0,
+      "preview": "None of them has #garden."
+    },
+    {
+      "mode": "remove",
+      "tag": "garden",
+      "total": 3,
+      "carried": 2,
+      "changes": 2,
+      "preview": "#garden will be removed from 2 notes, where it is written too."
+    },
+    {
+      "mode": "remove",
+      "tag": "garden",
+      "total": 1,
+      "carried": 1,
+      "changes": 1,
+      "preview": "#garden will be removed from 1 note, where it is written too."
+    }
+  ],
+  "said": [
+    {
+      "mode": "add",
+      "tag": "garden",
+      "count": 1,
+      "text": "Added #garden to 1 note."
+    },
+    {
+      "mode": "add",
+      "tag": "garden",
+      "count": 4,
+      "text": "Added #garden to 4 notes."
+    },
+    {
+      "mode": "remove",
+      "tag": "garden",
+      "count": 1,
+      "text": "Removed #garden from 1 note."
+    },
+    {
+      "mode": "remove",
+      "tag": "garden",
+      "count": 2,
+      "text": "Removed #garden from 2 notes."
+    }
+  ]
+}

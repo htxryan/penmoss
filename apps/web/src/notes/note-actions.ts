@@ -2,7 +2,7 @@
  * One note-actions service (A1980): trashing, tagging and moving notes work identically from the
  * sidebar tree, Bases bulk bar, Board drag, open notes/bases/items, and the command palette.
  */
-import { counted } from '@penmoss/core/words';
+import { tagNotesOutcomeText } from '@penmoss/core/tags';
 import { changeTagInDoc, setFrontmatterTag } from '@penmoss/model/tags';
 import { WorkspaceError } from '@penmoss/model/workspace';
 import { navigate } from '../router';
@@ -91,15 +91,7 @@ export async function tagNotes(
     if (outcome.status === 'fulfilled') changed++;
     else failed++;
   }
-  const verb = mode === 'add' ? 'Added' : 'Removed';
-  const prep = mode === 'add' ? 'to' : 'from';
-  const failVerb = mode === 'add' ? 'add' : 'remove';
-  const text =
-    failed === 0
-      ? `${verb} #${tag} ${prep} ${counted(changed, 'note')}.`
-      : changed === 0
-        ? `Could not ${failVerb} #${tag} ${prep} ${counted(failed, 'note')}.`
-        : `${verb} #${tag} ${prep} ${changed} of ${changing.length} notes; ${failed} failed.`;
+  const text = tagNotesOutcomeText(mode, tag, changing.length, changed, failed);
   const ok = failed === 0;
   showToast({
     text,

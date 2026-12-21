@@ -2,7 +2,13 @@
  * Bulk property edit dialog opened from `BulkBar` (PEN-352, PEN-409): picks a property, action
  * (Set/Replace, Add, Remove, Clear), and value for all selected notes.
  */
-import { type BaseProperty, noteProperty } from '@penmoss/core/bases';
+import {
+  BULK_PROPERTY_LIST_OPS,
+  BULK_PROPERTY_SCALAR_OPS,
+  type BaseProperty,
+  type BulkPropertyOp,
+  noteProperty,
+} from '@penmoss/core/bases';
 import {
   type PropertySchema,
   type PropertyType,
@@ -15,7 +21,6 @@ import { Select } from '@penmoss/ui/controls/Select';
 import { useMemo, useState } from 'react';
 import { ConfirmDialog } from '../shell';
 import { showToast } from '../toasts';
-import type { BulkPropertyOp } from './selection';
 
 export function BulkPropertyDialog({
   count,
@@ -59,17 +64,7 @@ export function BulkPropertyDialog({
   const options = isChoiceType(propType) ? (schema[propName]?.options ?? []) : [];
   const listLike = propType === 'multiselect' || propType === 'list';
 
-  const opChoices: readonly { readonly value: BulkPropertyOp; readonly label: string }[] = listLike
-    ? [
-        { value: 'set', label: 'Replace' },
-        { value: 'add', label: 'Add' },
-        { value: 'remove', label: 'Remove' },
-        { value: 'clear', label: 'Clear' },
-      ]
-    : [
-        { value: 'set', label: 'Set Value' },
-        { value: 'clear', label: 'Clear' },
-      ];
+  const opChoices = listLike ? BULK_PROPERTY_LIST_OPS : BULK_PROPERTY_SCALAR_OPS;
 
   const effectiveOp: BulkPropertyOp = !listLike && (op === 'add' || op === 'remove') ? 'set' : op;
 

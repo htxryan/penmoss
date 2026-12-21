@@ -565,6 +565,35 @@ export interface SettingMatch {
 const fold = (value: string) => value.toLowerCase().replace(/[’‘]/g, "'");
 
 /**
+ * Shared 5-tier ranker for Search Settings across Mac and Android (PEN-146, PEN-409, A1985):
+ * 0 = label starts with query, 1 = a word in label starts with query, 2 = label contains query
+ * or every query word, 3 = an alias contains query, 4 = match via help/section/group.
+ */
+export function rankSettingMatch(
+  normalizedQuery: string,
+  words: readonly string[],
+  label: string,
+  aliases: readonly string[],
+  extraParts: readonly (string | undefined)[],
+): number | null {
+  const foldedLabel = fold(label);
+  const haystack = [foldedLabel, ...aliases, ...extraParts]
+    .filter(Boolean)
+    .map((part) => fold(part!))
+    .join('\n');
+  if (!words.every((word) => haystack.includes(word))) return null;
+  return foldedLabel.startsWith(normalizedQuery)
+    ? 0
+    : foldedLabel.split(/[^a-z0-9']+/).some((part) => part.startsWith(normalizedQuery))
+      ? 1
+      : foldedLabel.includes(normalizedQuery) || words.every((word) => foldedLabel.includes(word))
+        ? 2
+        : aliases.some((alias) => fold(alias).includes(normalizedQuery))
+          ? 3
+          : 4;
+}
+
+/**
  * The settings a query finds, best first. Every word of the query must be in the setting's
  * label, help, other names, page or group; a label that starts with the query ranks first,
  * then one with a word that starts with it, then a label that has it anywhere, then the rest.
@@ -587,25 +616,16 @@ export function searchSettings(
     if (!shown.has(entry.section)) return;
     if (entry.feature && !featureOn(entry.feature)) return;
     const page = pageLabel(entry.section);
-    const label = fold(entry.label);
-    const haystack = [label, entry.help, ...(entry.aliases ?? []), page, entry.group]
-      .filter(Boolean)
-      .map((part) => fold(part!))
-      .join('\n');
-    if (!words.every((word) => haystack.includes(word))) return;
-    const rank = label.startsWith(q)
-      ? 0
-      : label.split(/[^a-z0-9']+/).some((part) => part.startsWith(q))
-        ? 1
-        : label.includes(q) || words.every((word) => label.includes(word))
-          ? 2
-          : (entry.aliases ?? []).some((alias) => fold(alias).includes(q))
-            ? 3
-            : 4;
+    const rank = rankSettingMatch(q, words, entry.label, entry.aliases ?? [], [
+      entry.help,
+      page,
+      entry.group,
+    ]);
+    if (rank === null) return;
     found.push({
       match: {
         entry,
-        marks: marksOf(label, words),
+        marks: marksOf(fold(entry.label), words),
         place: entry.group ? `${page} › ${entry.group}` : page,
       },
       rank,
@@ -615,6 +635,539 @@ export function searchSettings(
   found.sort((a, b) => a.rank - b.rank || a.order - b.order);
   return found.map((each) => each.match);
 }
+
+/** Phone page id in `settingsPagesOn('phone')` for Android's Search Settings index (A1985). */
+type PhoneSettingsPageId =
+  | 'appearance'
+  | 'home'
+  | 'note'
+  | 'symbols'
+  | 'daily'
+  | 'templates'
+  | 'capture'
+  | 'ai-descriptions'
+  | 'shortcuts'
+  | 'git'
+  | 'plugins'
+  | 'agent-activity'
+  | 'storage'
+  | 'github'
+  | 'whatsnew'
+  | 'privacy';
+
+/** One row in Android's Search Settings index, generated into `SettingsSearchCore.kt` (A1985). */
+export interface PhoneSettingIndexSpec {
+  readonly id: string;
+  readonly label: string;
+  readonly section: string;
+  readonly page: PhoneSettingsPageId;
+  readonly help?: string;
+  /** Analytics copy key resolved via `AnalyticsCopy.text(...)` on Android (keeps core below analytics, A1970). */
+  readonly helpKey?: SettingsPrivacyCopyKey;
+  readonly aliases: readonly string[];
+  readonly feature?: PluginFeature;
+}
+
+const phoneEntry = (
+  label: string,
+  section: string,
+  page: PhoneSettingsPageId,
+  help: string | null,
+  aliases: readonly string[],
+  extra: {
+    readonly id?: string;
+    readonly helpKey?: SettingsPrivacyCopyKey;
+    readonly feature?: PluginFeature;
+  } = {},
+): PhoneSettingIndexSpec => ({
+  id: extra.id ?? settingId(label),
+  label,
+  section,
+  page,
+  ...(help !== null ? { help } : {}),
+  ...(extra.helpKey ? { helpKey: extra.helpKey } : {}),
+  aliases,
+  ...(extra.feature ? { feature: extra.feature } : {}),
+});
+
+const PHONE_PRIVACY = 'Privacy';
+const PHONE_PRIVACY_ADVANCED = 'Privacy › Advanced';
+
+/** Every setting on the phone's Settings, screen by screen in the list's order (PEN-146, A1985). */
+export const PHONE_SETTINGS_INDEX: readonly PhoneSettingIndexSpec[] = [
+  phoneEntry('Mode', 'Appearance', 'appearance', 'Light, dark, or the same as this phone', [
+    'dark',
+    'light',
+    'night',
+    'system',
+  ]),
+  phoneEntry('Theme', 'Appearance', 'appearance', 'Penmoss, Paper, Slate, Nord and your own', [
+    'colours',
+    'colors',
+    'palette',
+  ]),
+  phoneEntry(
+    'Customize Theme',
+    'Appearance',
+    'appearance',
+    'Your own copy of a theme, its colours and fonts',
+    ['theme editor', 'custom theme', 'duplicate'],
+  ),
+  phoneEntry('Interface Font', 'Appearance', 'appearance', 'The app’s own text', ['typeface']),
+  phoneEntry('Note Font', 'Appearance', 'appearance', 'Your notes’ text', ['typeface']),
+  phoneEntry('Note Font Size', 'Appearance', 'appearance', '12 to 28 px', [
+    'text size',
+    'bigger',
+    'smaller',
+  ]),
+  phoneEntry('Shortcuts on Home', 'Home', 'home', 'Tags, Today, This Week, Graph and Commands', [
+    'hide',
+    'sidebar',
+    'buttons',
+  ]),
+  phoneEntry(
+    'Sections',
+    'Home',
+    'home',
+    'Quick Access, Recent Notes and Notebooks, in your order',
+    ['reorder', 'sidebar'],
+  ),
+  phoneEntry('Show Notebook Names', 'Home', 'home', 'In Quick Access', ['quick access']),
+  phoneEntry('Notes in the Sidebar', 'Home', 'home', "Quick Access's notes, one tap each", [
+    'quick access',
+    'drawer',
+    'menu',
+    'pinned',
+  ]),
+  phoneEntry('Recent Notes', 'Home', 'home', 'How many Home lists', ['recent count']),
+  phoneEntry('Note Width', 'Note', 'note', 'The theme’s width or the full width', [
+    'full width',
+    'wide',
+    'layout',
+  ]),
+  phoneEntry(
+    'On Launch',
+    'Note',
+    'note',
+    'Last Session, Today’s Note, Homepage or New Note',
+    ['startup', 'start', 'open at launch', 'restore', 'session', 'default note'],
+    { feature: 'homepage' },
+  ),
+  phoneEntry(
+    'Homepage',
+    'Note',
+    'note',
+    'The note On Launch and Go to Homepage open',
+    ['home page', 'start page', 'default note', 'startup note'],
+    { feature: 'homepage' },
+  ),
+  phoneEntry(
+    'Description Under the Title',
+    'Note',
+    'note',
+    'The note’s description under its title',
+    ['description', 'under the title', 'metadata', 'ai'],
+  ),
+  phoneEntry(
+    'Guided New Base',
+    'Note',
+    'note',
+    'New Base asks for its notes, properties and layout',
+    ['new base', 'base', 'wizard', 'steps', 'blank base', 'database'],
+  ),
+  phoneEntry(
+    'Symbols',
+    'Symbols',
+    'symbols',
+    'Mark a line with a symbol at its start',
+    ['line symbols', 'glyph', 'emoji', 'star'],
+    { feature: 'lineSymbols' },
+  ),
+  phoneEntry(
+    'Add a Symbol or List Item',
+    'Symbols',
+    'symbols',
+    'Up to nine: a symbol, Checkbox, Bulleted or Numbered List Item',
+    [],
+    { feature: 'lineSymbols' },
+  ),
+  phoneEntry('Change Their Shortcuts', 'Symbols', 'symbols', null, ['symbol keys', 'keys'], {
+    feature: 'lineSymbols',
+  }),
+  phoneEntry('Restore Defaults', 'Symbols', 'symbols', null, ['reset symbols', 'default symbols'], {
+    feature: 'lineSymbols',
+  }),
+  phoneEntry('Time Zone', 'Daily Notes', 'daily', 'Which day today is', [
+    'timezone',
+    'zone',
+    'clock',
+  ]),
+  phoneEntry('Daily Template', 'Daily Notes', 'daily', 'What a new daily note starts with', [
+    'journal',
+    'today',
+  ]),
+  phoneEntry('Weekly Template', 'Daily Notes', 'daily', 'What a new weekly note starts with', [
+    'journal',
+    'week',
+  ]),
+  phoneEntry('Templates Folder', 'Templates', 'templates', 'The folder whose notes are templates', [
+    'template',
+    'templater',
+    'placeholders',
+  ]),
+  phoneEntry(
+    'Folder Templates',
+    'Templates',
+    'templates',
+    'The template a new note in a folder starts from',
+    ['template', 'folder template', 'new note'],
+  ),
+  phoneEntry('Saves To', 'Quick Capture', 'capture', 'Today’s note or a new note in Inbox', [
+    'capture',
+    'inbox',
+    'share',
+    'widget',
+    'tile',
+  ]),
+  phoneEntry('Save Page Text', 'Quick Capture', 'capture', 'A link’s page saved in a new note', [
+    'links',
+    'web page',
+    'clip',
+    'article',
+    'url',
+  ]),
+  phoneEntry(
+    'Save Screenshot',
+    'Quick Capture',
+    'capture',
+    'A full-length picture of a link’s page',
+    ['links', 'web page', 'clip', 'screenshot', 'url'],
+  ),
+  phoneEntry(
+    'Describe Notes',
+    'AI Descriptions',
+    'ai-descriptions',
+    'AI writes a short description of each note, for agents',
+    ['ai', 'claude', 'anthropic', 'summary', 'description'],
+  ),
+  phoneEntry(
+    'Describe a Note',
+    'AI Descriptions',
+    'ai-descriptions',
+    'After a pause, or at each sync',
+    ['ai', 'when', 'pause'],
+  ),
+  phoneEntry(
+    'Describe All Notes',
+    'AI Descriptions',
+    'ai-descriptions',
+    'Every notebook’s notes that want a description, now',
+    ['ai', 'describe notes now', 'bulk', 'every note', 'all notebooks'],
+  ),
+  phoneEntry(
+    'AI Provider',
+    'AI Descriptions',
+    'ai-descriptions',
+    'Anthropic with an API key, or Not Set Up',
+    ['ai', 'anthropic', 'api key', 'claude'],
+  ),
+  phoneEntry('Model', 'AI Descriptions', 'ai-descriptions', null, [
+    'ai',
+    'claude',
+    'haiku',
+    'sonnet',
+  ]),
+  phoneEntry(
+    'Note Prompt',
+    'AI Descriptions',
+    'ai-descriptions',
+    'What the AI is asked for each note, with tokens',
+    ['ai', 'prompt', 'tokens', 'template'],
+  ),
+  phoneEntry(
+    'Tag Prompt',
+    'AI Descriptions',
+    'ai-descriptions',
+    'What the AI is asked to generate a tag’s description, with tokens',
+    ['ai', 'prompt', 'tags', 'tag description', 'tokens', 'template'],
+  ),
+  phoneEntry('Keyboard Shortcuts', 'Keyboard Shortcuts', 'shortcuts', 'For a hardware keyboard', [
+    'keys',
+    'hotkey',
+    'keybindings',
+  ]),
+  phoneEntry('All Notebooks', 'All Notebooks', 'git', 'The notebooks on this phone', [
+    'git',
+    'repository',
+    'repo',
+  ]),
+  phoneEntry('Add Notebook', 'All Notebooks', 'git', 'From a private GitHub repository', [
+    'new notebook',
+    'clone',
+    'repository',
+  ]),
+  phoneEntry(
+    'Primary Notebook',
+    'All Notebooks',
+    'git',
+    'Holds your journal, Inbox and these settings',
+    ['journal notebook', 'default notebook'],
+  ),
+  phoneEntry(
+    'Keep Settings in Step',
+    'All Notebooks',
+    'git',
+    'The primary notebook’s changes go to the others',
+    ['between notebooks', 'sync settings', 'same settings'],
+  ),
+  phoneEntry(
+    'Copy Tags When Copying Notes',
+    'All Notebooks',
+    'git',
+    'Copy to Notebook’s starting choice',
+    ['between notebooks'],
+  ),
+  phoneEntry('Copy Settings…', 'All Notebooks', 'git', null, [
+    'between notebooks',
+    'same settings',
+    'duplicate settings',
+  ]),
+  phoneEntry(
+    'Commit Identity',
+    'All Notebooks',
+    'git',
+    'The name and email commits are made with',
+    [
+      'commits from this phone',
+      'author',
+      'commit name',
+      'commit email',
+      'signing',
+      'git config',
+      'git identity',
+      'email',
+      'signing key',
+      'ssh',
+    ],
+  ),
+  phoneEntry('Background Sync', 'All Notebooks', 'git', null, [
+    'battery',
+    'doze',
+    'every',
+    'period',
+  ]),
+  phoneEntry('Relay URL', 'All Notebooks', 'git', null, [
+    'relay',
+    'open in browser',
+    'browser',
+    'app.penmoss.app',
+    'mcp.penmoss.app',
+  ]),
+  phoneEntry(
+    'Pages',
+    'Plugins',
+    'plugins',
+    'Small web apps in your notebook, made with your agents',
+    ['plugins', 'plug-ins', 'extensions', 'web app', 'artifact', 'page', 'turn off'],
+  ),
+  phoneEntry(
+    'Natural Language Dates',
+    'Plugins',
+    'plugins',
+    'Type @ and a day to put that date in a note',
+    ['dates', 'today', 'tomorrow', 'insert dates as', 'date format', 'iso date'],
+  ),
+  phoneEntry('Icons', 'Plugins', 'plugins', 'An icon of their own for notes, folders and tags', [
+    'icon',
+    'emoji',
+    'set icon',
+  ]),
+  phoneEntry(
+    'Advanced Tables',
+    'Plugins',
+    'plugins',
+    'Sort a table by a column, and fill cells from formulas',
+    ['tables', 'sort', 'formulas', 'tblfm'],
+  ),
+  phoneEntry(
+    'Outliner',
+    'Plugins',
+    'plugins',
+    'Move a list item with its children, and zoom into one',
+    ['outline', 'list', 'move item', 'zoom', 'hoist'],
+  ),
+  phoneEntry(
+    'Same Plugins in Every Notebook',
+    'Plugins',
+    'plugins',
+    'Every notebook uses the primary notebook’s plugins',
+    ['sync plugins', 'all notebooks', 'between notebooks', 'primary notebook'],
+  ),
+  phoneEntry(
+    'From GitHub',
+    'Plugins',
+    'plugins',
+    'Copies a plugin’s latest release into this notebook',
+    ['install from github', 'install plugin', 'add plugin', 'plugin', 'github'],
+  ),
+  phoneEntry(
+    'Plugin Updates',
+    'Plugins',
+    'plugins',
+    'Compares each plugin installed from GitHub with its latest release',
+    ['check for updates', 'update plugin', 'plugin update'],
+  ),
+  phoneEntry(
+    'Agent Activity',
+    'Agent Activity',
+    'agent-activity',
+    'What agents changed, in every notebook, with Undo',
+    ['agents', 'undo', 'mcp', 'cli'],
+  ),
+  phoneEntry(
+    'Files and Pictures in Notes',
+    'Storage',
+    'storage',
+    'The space they take on this phone',
+    ['attachments', 'space', 'disk'],
+  ),
+  phoneEntry(
+    'Pictures from the Web',
+    'Storage',
+    'storage',
+    'Kept to show again; Clear empties them',
+    ['cache', 'images'],
+  ),
+  phoneEntry('Load Pictures from the Web', 'Storage', 'storage', 'Always, On Wi-Fi or Never', [
+    'privacy',
+    'images',
+    'mobile data',
+    'wifi',
+  ]),
+  phoneEntry('GitHub', 'GitHub', 'github', 'Your GitHub account on this phone', [
+    'account',
+    'sign in',
+    'sign out',
+    'login',
+  ]),
+  phoneEntry(
+    'GitHub Token',
+    'GitHub',
+    'github',
+    'Use a token instead of signing in, or add an account with one',
+    ['token', 'personal access token', 'pat'],
+  ),
+  phoneEntry(
+    'Send Feedback',
+    'GitHub',
+    'github',
+    'Files an issue in htxryan/penmoss with your GitHub account',
+    ['bug', 'report', 'feature request', 'outbox'],
+  ),
+  phoneEntry('What’s New', 'What’s New', 'whatsnew', 'This version and earlier ones', [
+    'version',
+    'release notes',
+    'changelog',
+    'update',
+  ]),
+  phoneEntry(
+    'Open Source Notices',
+    'What’s New',
+    'whatsnew',
+    'The licences of the open source software Penmoss includes',
+    ['licences', 'licenses', 'third-party notices', 'credits', 'about', 'lucide'],
+  ),
+  // Settings → Privacy (PEN-137): the Mac's data-setting ids and aliases, "Privacy" or "Privacy › Advanced".
+  phoneEntry(
+    'Share Usage Data',
+    PHONE_PRIVACY,
+    'privacy',
+    null,
+    [
+      'analytics',
+      'telemetry',
+      'tracking',
+      'usage',
+      'usage data',
+      'statistics',
+      'opt out',
+      'consent',
+    ],
+    { helpKey: 'privacy.share.hint' },
+  ),
+  phoneEntry(
+    'View Analytics Data',
+    PHONE_PRIVACY,
+    'privacy',
+    null,
+    ['analytics', 'telemetry', 'tracking', 'events', 'what is recorded', 'usage'],
+    { helpKey: 'privacy.lead' },
+  ),
+  phoneEntry('Analytics ID', PHONE_PRIVACY, 'privacy', null, [
+    'analytics',
+    'telemetry',
+    'install id',
+    'identifier',
+  ]),
+  phoneEntry('Reset My Analytics ID', PHONE_PRIVACY, 'privacy', null, [
+    'analytics',
+    'telemetry',
+    'new id',
+    'reset',
+  ]),
+  phoneEntry(
+    'Delete My Shared Data',
+    PHONE_PRIVACY,
+    'privacy',
+    null,
+    ['analytics', 'telemetry', 'tracking', 'forget', 'erase', 'gdpr', 'delete data'],
+    { helpKey: 'forget.title' },
+  ),
+  phoneEntry(
+    'Logs',
+    PHONE_PRIVACY,
+    'privacy',
+    null,
+    ['logs', 'log file', 'diagnostics', 'debug', 'crash', 'share logs'],
+    { helpKey: 'privacy.logs.button' },
+  ),
+  phoneEntry('Advanced', PHONE_PRIVACY, 'privacy', null, [
+    'analytics',
+    'telemetry',
+    'limits',
+    'storage',
+    'retention',
+    'diagnostics',
+  ]),
+  phoneEntry('Keep Events For', PHONE_PRIVACY_ADVANCED, 'privacy', '1–360 days', USAGE),
+  phoneEntry('Keep at Most', PHONE_PRIVACY_ADVANCED, 'privacy', '500–800,000 events', USAGE),
+  phoneEntry('Log File Size', PHONE_PRIVACY_ADVANCED, 'privacy', '250–80,000 KB', LOGS),
+  phoneEntry('Log Files Kept', PHONE_PRIVACY_ADVANCED, 'privacy', '1–5 files', LOGS),
+  phoneEntry('Keep Log Lines For', PHONE_PRIVACY_ADVANCED, 'privacy', '1–360 days', LOGS),
+  phoneEntry(
+    'Attach Logs from the Last',
+    PHONE_PRIVACY_ADVANCED,
+    'privacy',
+    '1–168 hours of logs in a bug report',
+    REPORTS,
+  ),
+  phoneEntry(
+    'At Most',
+    PHONE_PRIVACY_ADVANCED,
+    'privacy',
+    '50–2,000 lines in a bug report',
+    REPORTS,
+    { id: 'report-at-most-lines' },
+  ),
+  phoneEntry(
+    'At Most',
+    PHONE_PRIVACY_ADVANCED,
+    'privacy',
+    '4–40 KB of logs in a bug report',
+    REPORTS,
+    { id: 'report-at-most-kb' },
+  ),
+];
 
 /** Where each word is in the label, merged and in order. */
 function marksOf(label: string, words: readonly string[]): Array<readonly [number, number]> {
