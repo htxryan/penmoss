@@ -242,7 +242,11 @@ class LongNoteTypingInstrumentedTest {
         /** CI's emulator measured a 22 ms median (PEN-402); its software rendering is slow. */
         const val MEDIAN_LIMIT_MS = 100.0
 
-        const val P95_LIMIT_MS = 250.0
+        /**
+         * CI's emulator measured a 50 ms p95 once Enter and Backspace carried their own times
+         * (PEN-419, A1998); three times that, for a slower runner.
+         */
+        const val P95_LIMIT_MS = 150.0
 
         /**
          * Each keystroke from its key or input event (the capture phase, first in) to the editor's
