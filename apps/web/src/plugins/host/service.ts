@@ -24,6 +24,7 @@ import {
 import { DAD_JOKES_SETTING } from '@penmoss/core/settings';
 import { deviceStorage } from '../../device-pref';
 import type { KeyValueStore } from '../../key-value';
+import { createEmitter } from '../../store';
 
 /** Where a notebook's plugin state is kept on this device. */
 export const pluginStateKey = (notebookId: string): string => `penmoss.plugins.${notebookId}`;
@@ -69,7 +70,7 @@ export class PluginService {
   private readonly registries = new Map<string, PluginRegistry>();
   /** What a refusing storage could not keep, for this page. */
   private readonly kept = new Map<string, string>();
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = createEmitter();
   private readonly storage: () => KeyValueStore | null;
 
   constructor(options: PluginServiceOptions = {}) {
@@ -101,8 +102,7 @@ export class PluginService {
   };
 
   subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+    return this.listeners.subscribe(listener);
   };
 
   /** The notebook's plugin folders, read at its head after a sync. */
@@ -220,7 +220,7 @@ export class PluginService {
 
   private changed(): void {
     this.registries.clear();
-    for (const listener of this.listeners) listener();
+    this.listeners.emit();
   }
 }
 

@@ -1,3 +1,4 @@
+export { applyMovePlan } from './apply-plan';
 export { useCopyTagsDefault } from './copy-tags-state';
 export { getDragSession } from './drag-session';
 export { useWorkspace, useWorkspaceState } from './hooks';

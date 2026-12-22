@@ -101,6 +101,10 @@ const NO_APP_TO_APP = [
   },
 ];
 
+/** SQL as it is written, in capitals; the page's own words ("Delete") are not. */
+const SQL_STATEMENT =
+  '\\b(SELECT|INSERT|UPDATE|DELETE|REPLACE|UPSERT|MERGE|CREATE|DROP|ALTER|TRUNCATE|PRAGMA|ATTACH|DETACH|VACUUM|REINDEX|ANALYZE|BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE)\\b';
+
 export default defineConfig(
   globalIgnores([
     // A shipped plug-in's build, copied into each app (A1850).
@@ -543,6 +547,41 @@ export default defineConfig(
             },
           ],
         },
+      ],
+    },
+  },
+  {
+    // Only mac-window.ts changes a window's Spaces, always with skipTransformProcessType: without
+    // it macOS drops the app's Dock icon and its menu bar takes no clicks (A915).
+    files: ['apps/desktop/src/**/*.ts'],
+    ignores: ['apps/desktop/src/mac-window.ts'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        {
+          property: 'setVisibleOnAllWorkspaces',
+          message: 'Use setKeepOnTop or showOnEverySpace from mac-window.ts (A915).',
+        },
+      ],
+    },
+  },
+  {
+    // The dashboard only reads (PEN-137, AC34): no SQL of its own, only runQuery's named queries.
+    files: ['apps/telemetry-dashboard/src/**/*.ts'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        ...['prepare', 'exec', 'batch'].map((property) => ({
+          property,
+          message: 'Run a named query of @penmoss/analytics through runQuery (PEN-137).',
+        })),
+      ],
+      'no-restricted-syntax': [
+        'error',
+        ...['Literal[value=/SQL/]', 'TemplateElement[value.raw=/SQL/]'].map((selector) => ({
+          selector: selector.replace('SQL', SQL_STATEMENT),
+          message: 'Keep SQL in packages/analytics/queries, one SELECT a file (PEN-137).',
+        })),
       ],
     },
   },

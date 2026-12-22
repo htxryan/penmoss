@@ -11,7 +11,7 @@ import app.penmoss.feedback.FeedbackOutbox
  * work (T33): pictures go up before the notes that name them, so no other
  * device shows one missing (A313); base rows no edit needs are dropped, never
  * those of a copy an open editor still holds (A309); notes made on the phone
- * are filed once the server has them (A303); captures saved on the phone go
+ * are filed once the engine has them (A303); captures saved on the phone go
  * up after their pictures and before the pass reads what changed, so the
  * note they land in comes back in the same pass (A338).
  */
@@ -45,7 +45,7 @@ class PassWork(
 
     suspend fun afterPass() {
         // Moves first: a note moved here and then to Trash is filed where this phone had it, so
-        // the server records that folder for a later restore (A430).
+        // the engine records that folder for a later restore (A430).
         filer.fileDue()
         trash?.sendTrashes()
         feedback?.sendDue()

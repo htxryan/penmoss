@@ -14,6 +14,7 @@
  * Nothing is read again for it: the version is the markdown the docked preview read, and now is
  * this window's copy of the note (`HistorySource.current`).
  */
+import { docInlineText } from '@penmoss/core/doc-json';
 import type { DocJson } from '@penmoss/core/links';
 import { renderBlocks, type ImageServices } from '@penmoss/editor';
 import { editorSchema } from '@penmoss/editor/schema';
@@ -123,7 +124,9 @@ const CHANGE_WORDS: Record<Side, string> = { left: 'Not in now: ', right: 'Added
 
 /** A block's text alone: what shows when it does not fit the editor's schema. */
 function textOf(json: DocJson): string {
-  return json.text ?? (json.content ?? []).map(textOf).join(json.type === 'doc' ? '\n' : '');
+  return json.type === 'doc'
+    ? (json.content ?? []).map(textOf).join('\n')
+    : docInlineText(json, { recurse: true });
 }
 
 /** One block as the note shows it, read-only: its checkboxes disabled, its links out of Tab. */

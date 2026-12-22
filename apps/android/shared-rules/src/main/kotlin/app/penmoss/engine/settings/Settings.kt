@@ -58,7 +58,7 @@ object SettingLabels {
 }
 
 /**
- * The user's settings as the phone shows them: what the last `/sync/tree` sent, with the
+ * The user's settings as the phone shows them: what the last `tree` sent, with the
  * changes made here and not sent yet laid over them. A value the phone cannot use reads as
  * the default, as on the web.
  */
@@ -178,7 +178,7 @@ data class ResolvedTheme(val theme: JsonObject, val mode: String) {
  * The eight built-in themes and the colour tokens (T40 P1, A412): `contract/themes-v1.json`,
  * made from `@penmoss/ui` and bundled with the app, so the theme grid shows every built-in
  * offline in the web's colours and Kotlin never makes a colour up. The user's own themes come
- * validated from the server ([Settings.customThemes]).
+ * validated from the engine ([Settings.customThemes]).
  */
 class ThemeCatalogue(
     val builtIns: List<JsonObject>,

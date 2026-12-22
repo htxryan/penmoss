@@ -290,7 +290,7 @@ fun SelectionBar(
 
 /**
  * Moves every note in [ids] to [folderId] (null: the top level), each to the end in order (A570):
- * at once on the phone, each filed on the server with the next pass. A note that cannot move
+ * at once on the phone, each filed on the engine with the next pass. A note that cannot move
  * stops none of the others. Returns what to tell the person, in the web's words (`moveSummary`):
  * notes already there count as neither moved nor refused (review N1), and a folder gone from the
  * phone is named as the reason, not the notes (#137, A658).

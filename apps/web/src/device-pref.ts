@@ -7,6 +7,7 @@
  */
 import { useCallback, useSyncExternalStore } from 'react';
 import type { KeyValueStore } from './key-value';
+import { createEmitter } from './store';
 
 /** This page's `localStorage`, or null where there is none or it cannot be reached. */
 export function deviceStorage(): KeyValueStore | null {
@@ -39,7 +40,7 @@ export interface DevicePref<T> {
  * can be a `useSyncExternalStore` snapshot even when `parse` builds an object.
  */
 export function devicePref<T>(key: string, options: DevicePrefOptions<T>): DevicePref<T> {
-  const listeners = new Set<() => void>();
+  const listeners = createEmitter();
   /** What a refusing storage could not keep, for this page (undefined: none). */
   let kept: string | null | undefined;
   let cache: { readonly stored: string | null; readonly value: T } | null = null;
@@ -55,7 +56,7 @@ export function devicePref<T>(key: string, options: DevicePrefOptions<T>): Devic
   };
 
   const changed = () => {
-    for (const listener of listeners) listener();
+    listeners.emit();
   };
 
   return {
@@ -80,16 +81,16 @@ export function devicePref<T>(key: string, options: DevicePrefOptions<T>): Devic
       changed();
     },
     subscribe: (listener) => {
-      listeners.add(listener);
+      const stop = listeners.subscribe(listener);
       if (!options.crossWindow || typeof window === 'undefined') {
-        return () => listeners.delete(listener);
+        return stop;
       }
       const onStorage = (event: StorageEvent) => {
         if (event.key === null || event.key === key) listener();
       };
       window.addEventListener('storage', onStorage);
       return () => {
-        listeners.delete(listener);
+        stop();
         window.removeEventListener('storage', onStorage);
       };
     },

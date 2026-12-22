@@ -74,7 +74,7 @@ object Tags {
 
     /**
      * Every tag on any note and how many carry it (A577, A656): the phone's own index (Room, from
-     * `/sync/changes` and the page, offline too) first, then any the last `/api/tags` or this phone
+     * `changes` and the page, offline too) first, then any the last `tags` or this phone
      * added that the index does not have yet.
      */
     fun everyTag(indexed: List<Pair<String, Int>>, listed: List<Pair<String, Int>>): List<Pair<String, Int>> {

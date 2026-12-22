@@ -252,7 +252,7 @@ class GitEngine(
         }
     }
 
-    /** Opens the notebook in the page: its engine, its server, its first sync. */
+    /** Opens the notebook in the page: its engine, its engine, its first sync. */
     suspend fun open(entry: GitNotebookEntry, label: String, front: Boolean, roomEpochs: List<String> = emptyList()): String {
         val answer = channel.call("open", OPEN_MS) {
             JsonObject(

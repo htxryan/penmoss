@@ -15,6 +15,7 @@
  */
 import type { FeedbackStore, OutboxEntry, OutboxError } from './store';
 import { bestEffort } from '@penmoss/core/best-effort';
+import { createEmitter } from '../store';
 
 export interface FiledIssue {
   readonly number: number;
@@ -104,8 +105,11 @@ export class FeedbackOutbox {
   /** Codes whose waiting entries the next send takes at once (`flushWaiting`). */
   private readonly dueCodes = new Set<string>();
   private list: OutboxEntry[] = [];
-  private readonly listeners = new Set<() => void>();
-  private readonly sentListeners = new Set<(entry: OutboxEntry, issue: FiledIssue) => void>();
+  private readonly listeners = createEmitter();
+  private readonly sentListeners = createEmitter<{
+    readonly entry: OutboxEntry;
+    readonly issue: FiledIssue;
+  }>();
   private flushing: Promise<void> | null = null;
   private again = false;
   private cancelTimer: (() => void) | null = null;
@@ -141,17 +145,15 @@ export class FeedbackOutbox {
   entries = (): readonly OutboxEntry[] => this.list;
 
   subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+    return this.listeners.subscribe(listener);
   };
 
   onSent(listener: (entry: OutboxEntry, issue: FiledIssue) => void): () => void {
-    this.sentListeners.add(listener);
-    return () => this.sentListeners.delete(listener);
+    return this.sentListeners.subscribe(({ entry, issue }) => listener(entry, issue));
   }
 
   private changed(): void {
-    for (const listener of this.listeners) listener();
+    this.listeners.emit();
   }
 
   /** Reads what waits from the store; then sends what is due. */
@@ -319,7 +321,7 @@ export class FeedbackOutbox {
         this.list = this.list.filter((item) => item.id !== entry.id);
         this.attempts.set(entry.id, { kind: 'sent', issue: result.issue });
         this.changed();
-        for (const listener of this.sentListeners) listener(entry, result.issue);
+        this.sentListeners.emit({ entry, issue: result.issue });
         continue;
       }
       const attempts = entry.attempts + 1;

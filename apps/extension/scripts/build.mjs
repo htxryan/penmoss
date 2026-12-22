@@ -15,6 +15,7 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -32,22 +33,27 @@ const webOut = join(dist, 'web');
 const pkg = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8'));
 const withE2e = process.argv.includes('--e2e');
 
-/** Tokens that must never ship in store background bundles (PEN-407 / T5). */
-const FORBIDDEN_STORE_TOKENS = [
+/**
+ * What only the tests' code says, as strings: minifying renames a class or a function, never a
+ * string, so each of these is in the e2e bundle (checked below) and in no store file (PEN-407).
+ */
+const TEST_ONLY_STRINGS = [
   'penmoss:test:',
   'penmoss:relay:setAuth',
-  'SimulatedNativeHost',
-  'FakeBackgroundBackend',
-  'MemoryRemote',
+  'Test Extension',
+  'Test Backend',
+  'seed fixture notebook',
 ];
 
-function assertNoTestHooksInBundle(bundlePath) {
-  const source = readFileSync(bundlePath, 'utf8');
-  const leaked = FORBIDDEN_STORE_TOKENS.filter((token) => source.includes(token));
-  if (leaked.length > 0) {
-    throw new Error(
-      `Store extension bundle ${bundlePath} unexpectedly contains test-only symbols: ${leaked.join(', ')}`,
-    );
+/** Fails when any script of a store target says something only the tests' code does. */
+function assertNoTestHooks(target) {
+  for (const name of readdirSync(target, { recursive: true })) {
+    if (!/\.(js|mjs|html)$/.test(name)) continue;
+    const source = readFileSync(join(target, name), 'utf8');
+    const leaked = TEST_ONLY_STRINGS.filter((text) => source.includes(text));
+    if (leaked.length > 0) {
+      throw new Error(`${join(target, name)} holds test-only code: ${leaked.join(', ')}`);
+    }
   }
 }
 
@@ -145,7 +151,6 @@ for (const page of EXTENSION_PAGES) {
 // 3. Bundle the MV3 store background script (test hooks stripped) and synchronous new-tab boot script.
 const storeBackground = join(webOut, 'background.js');
 await bundleBackground(storeBackground, false);
-assertNoTestHooksInBundle(storeBackground);
 await esbuild({
   entryPoints: [join(here, 'src/newtab-boot.ts')],
   outfile: join(webOut, 'newtab-boot.js'),
@@ -163,7 +168,7 @@ for (const target of ['chrome', 'firefox']) {
   copyIcons(out);
   const manifest = buildManifest(target, { version: pkg.version });
   writeFileSync(join(out, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
-  assertNoTestHooksInBundle(join(out, 'background.js'));
+  assertNoTestHooks(out);
   const zipPath = join(dist, `penmoss-extension-${target}.zip`);
   zipDir(out, zipPath);
   const kb = Math.round(statSync(zipPath).size / 1024);
@@ -175,6 +180,10 @@ if (withE2e) {
   const e2eOut = join(dist, 'e2e', 'chrome');
   cpSync(webOut, e2eOut, { recursive: true });
   await bundleBackground(join(e2eOut, 'background.js'), true);
+  // The store check looks for these: one the tests' code no longer says would check nothing.
+  const hooks = readFileSync(join(e2eOut, 'background.js'), 'utf8');
+  const gone = TEST_ONLY_STRINGS.filter((text) => !hooks.includes(text));
+  if (gone.length > 0) throw new Error(`Not in the e2e bundle any more: ${gone.join(', ')}`);
   copyIcons(e2eOut);
   const manifest = buildManifest('chrome', { version: pkg.version });
   writeFileSync(join(e2eOut, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);

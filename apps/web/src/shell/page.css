@@ -1,0 +1,74 @@
+/*
+ * What the web app's own pages share, and the relay's pages with them (its build concatenates this
+ * file): the plain page, a Settings section's sub-headings, a row of controls and an error line.
+ * Android's editor page has none of them (A1994).
+ */
+.app-shell {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: max(3rem, env(safe-area-inset-top)) 1rem 3rem;
+}
+
+.app-shell h1 {
+  margin: 0 0 0.5rem;
+  font-size: var(--pm-text-page-title);
+  letter-spacing: -0.01em;
+}
+
+.app-shell p {
+  color: var(--pm-muted);
+  margin: 0;
+}
+
+/* A section's sub-headings, one step below its title in every section (T39 pass 2). */
+.settings h3,
+.settings-section h3 {
+  margin: 2rem 0 0.5rem;
+  font-size: var(--pm-text-group-head);
+  font-weight: var(--pm-weight-group-head);
+}
+
+/*
+ * Devices' too, past its empty status line: its first sub-heading sat 32px under the title,
+ * Status's 20px (A988).
+ */
+.settings h2 + h3,
+.settings h2 + p:empty + h3,
+.settings-section h2 + h3 {
+  margin-top: 1.25rem;
+}
+
+.settings p {
+  margin: 0.25rem 0 0.75rem;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.secret {
+  margin: 1rem 0;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--pm-accent-line);
+  border-radius: 0;
+  background: var(--pm-accent-softer);
+}
+
+.secret code {
+  display: block;
+  margin: 0.5rem 0 0.75rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--pm-border);
+  border-radius: 0;
+  background: var(--pm-raised);
+  font-family: var(--pm-mono);
+  font-size: var(--pm-text-code);
+  overflow-wrap: anywhere;
+}
+
+.error {
+  color: var(--pm-danger);
+}

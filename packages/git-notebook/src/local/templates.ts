@@ -1,6 +1,7 @@
 /**
  * Templates and random-note selection for `LocalNotebook` (PEN-363, PEN-373).
  */
+import type { TemplateQuestion } from '@penmoss/core/plugin-api';
 import { folderAndBelow, pickRandomNote } from '@penmoss/core/random-note';
 import { timeZoneOf } from '@penmoss/core/settings';
 import {
@@ -16,11 +17,7 @@ import {
 import { readProperties } from '@penmoss/model/properties';
 import { mergeTemplateMeta, readTemplate } from '@penmoss/model/templates';
 import { readWorkspace } from '@penmoss/model/workspace';
-import {
-  agentTemplateQuestions,
-  fillForAgent,
-  type AgentTemplateQuestion,
-} from '@penmoss/plugins/template-fills';
+import { agentTemplateQuestions, fillForAgent } from '@penmoss/plugins/template-fills';
 import type { NotebookOps } from '../ops';
 import { LocalError, type NoteCatalog } from './catalog';
 import type { CreateNoteInput, LocalEditReply, LocalNoteWrites } from './note-writes';
@@ -87,7 +84,7 @@ export class LocalTemplates {
   }
 
   /** A template's questions (Templater's `{{prompt:…}}`), which create_note's `answers` answer. */
-  templateQuestions(id: string): AgentTemplateQuestion[] {
+  templateQuestions(id: string): TemplateQuestion[] {
     return agentTemplateQuestions(readTemplate(this.notes.requireNote(id).doc).markdown);
   }
 

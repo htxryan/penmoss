@@ -12,6 +12,7 @@ import type { WorkspaceTree } from '@penmoss/core/workspace';
 import { useSyncExternalStore } from 'react';
 import type { GitSource } from '../sources';
 import type { ItemRef } from './model';
+import { createEmitter } from '../store';
 
 export interface DragSession {
   /** The source notebook where the drag began (empty string when outside a SourceScope). */
@@ -30,11 +31,11 @@ export interface DragSession {
 }
 
 let active: DragSession | null = null;
-const listeners = new Set<() => void>();
+const listeners = createEmitter();
 let cleanupBound = false;
 
 function notify() {
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
 function bindGlobalCleanup() {
@@ -66,8 +67,7 @@ export function endDragSession(): void {
 }
 
 export function subscribeDragSession(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+  return listeners.subscribe(listener);
 }
 
 /** Subscribes a React component to the active tree drag session. */

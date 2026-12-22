@@ -3,6 +3,7 @@
  */
 import { API_VERSION, type Answer, type Event, type FrameTheme, type Start } from './protocol';
 import { createRequestChannel, type RequestChannel } from './runner-requests';
+import { actionRequest, suggestRequest } from '@penmoss/core/plugin-api';
 import { bestEffort } from '@penmoss/core/best-effort';
 
 export interface BridgeHooks {
@@ -189,9 +190,9 @@ export function makeBridge(port: MessagePort, data: Start, hooks: BridgeHooks) {
      */
     editor: Object.freeze({
       onSuggest: (id: string, handler: (data: unknown) => unknown) =>
-        requests.handle(`suggest:${id}`, handler),
+        requests.handle(suggestRequest(id), handler),
       onAction: (id: string, handler: (data: unknown) => unknown) =>
-        requests.handle(`action:${id}`, handler),
+        requests.handle(actionRequest(id), handler),
     }),
     /** The plugin's settings on this device (API 2), each by id: its value or its default. */
     settings: Object.freeze({ get: () => call('settings.get') }),

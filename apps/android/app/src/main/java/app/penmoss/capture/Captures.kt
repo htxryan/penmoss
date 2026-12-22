@@ -28,8 +28,8 @@ import kotlinx.coroutines.sync.withLock
 /**
  * Quick captures on the phone (T34, A335–A338, A343–A349). Saving one only
  * writes Room (and the pictures' files), so it works offline and takes
- * milliseconds; the sync pass sends it with `POST /api/capture` once the
- * pictures it names have uploaded, and the server adds it to the day's note or
+ * milliseconds; the sync pass sends it with `capture` once the
+ * pictures it names have uploaded, and the engine adds it to the day's note or
  * a new Inbox note as the web and Mac apps do. Kotlin never writes Yjs (A11).
  * The same id goes with every try, so a request whose reply was lost adds
  * nothing when it is sent again. Nothing captured is ever dropped without the
@@ -112,7 +112,7 @@ class Captures(
      * one before is stored, so only one is ever held in memory (A348); then the capture naming
      * them, in Room. Null when there is nothing to save. Picking the destination the sheet did not
      * start on affects this capture only: the default is Settings → Quick Capture's (T51, A947).
-     * The text is cut to fit what the server takes, by UTF-8 bytes (A347).
+     * The text is cut to fit what the engine takes, by UTF-8 bytes (A347).
      */
     suspend fun save(
         id: String,
@@ -173,7 +173,7 @@ class Captures(
     /** Captures not sent yet. */
     fun observeWaiting(): Flow<Int> = dao.observeWaiting()
 
-    /** How many wait, since when, and whether the server is waiting for a deploy (A345). */
+    /** How many wait, and since when (A345). */
     fun observeWaitingSummary(): Flow<CapturesWaiting> = dao.observeWaitingSummary()
 
     /** Captures not sent yet, now: leaving the app asks for a run while there are some (A330). */
@@ -391,7 +391,7 @@ class Captures(
         /** How many times a clip's page is tried while its site is down or slow, before it waits in Home's list. */
         const val CLIP_TRIES = 3
 
-        /** UTF-8 bytes a capture may take, pictures' lines included: under the server's 256 KB (A347). */
+        /** UTF-8 bytes a capture may take, pictures' lines included: under the engine's 256 KB (A347). */
         const val MAX_CAPTURE_BYTES = 240 * 1024
 
         /** Why a capture waits when a picture it names could not be uploaded (A348). */

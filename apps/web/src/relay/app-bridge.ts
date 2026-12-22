@@ -47,6 +47,7 @@ import { relayCall, relayDesktop, type RelayCall, type RelayNotebook } from './b
 import { analyticsOs, browserLabel } from '@penmoss/core/browser-label';
 import { keepSaving } from './this-browser';
 import { bestEffort } from '@penmoss/core/best-effort';
+import { createEmitter, type Emitter } from '../store';
 
 export type { AppSession };
 
@@ -126,35 +127,34 @@ export function appDesktop(options: Options): PenmossDesktop {
   const writer = <T>(localId: string, request: Record<string, unknown>) =>
     client.writerCall<T>(localId, browser, request);
 
-  const changed = new Set<() => void>();
+  const changed = createEmitter();
   const tabs = createTabBroadcastHub(RELAY_APP_BROADCAST_CHANNEL);
   const listChanged = () => {
-    for (const listener of [...changed]) listener();
+    changed.emit();
     tabs.post({ kind: 'list' });
   };
 
   // Another tab stored records, or changed the list.
-  const storeListeners = new Set<(ids?: readonly string[]) => void>();
-  const analyticsListeners = new Set<(status: DesktopAnalyticsStatus) => void>();
+  const storeListeners = createEmitter<readonly string[] | undefined>();
+  const analyticsListeners = createEmitter<DesktopAnalyticsStatus>();
   tabs.subscribe('analytics', (msg) => {
-    for (const listener of [...analyticsListeners]) listener(msg.status);
+    analyticsListeners.emit(msg.status);
   });
   tabs.subscribe('stored', (msg) => {
-    for (const listener of [...storeListeners]) listener(msg.ids ?? undefined);
+    storeListeners.emit(msg.ids ?? undefined);
   });
   tabs.subscribe('list', () => {
-    for (const listener of [...changed]) listener();
+    changed.emit();
   });
   // Another browser or the relay's page may have changed the list meanwhile.
   window.addEventListener('focus', () => {
-    for (const listener of [...changed]) listener();
+    changed.emit();
   });
 
   const git: HostGit = {
     list: async () => (await relay.notebooks()).map((each) => appNotebook(each, !browser)),
     onChange: (listener) => {
-      changed.add(listener);
-      return () => changed.delete(listener);
+      return changed.subscribe(listener);
     },
     writerSecret: (localId, value) =>
       value === undefined
@@ -290,8 +290,7 @@ export function appDesktop(options: Options): PenmossDesktop {
       };
     },
     onStoreChanged: (listener) => {
-      storeListeners.add(listener);
-      return () => storeListeners.delete(listener);
+      return storeListeners.subscribe(listener);
     },
     stored: (ids) => tabs.post({ kind: 'stored', ids }),
   };
@@ -304,7 +303,7 @@ const RECORD_AT = 50;
 interface AnalyticsPort {
   call<T>(request: Record<string, unknown>, keepalive?: boolean): Promise<T>;
   readonly tabs: TabBroadcastHub;
-  readonly listeners: Set<(status: DesktopAnalyticsStatus) => void>;
+  readonly listeners: Emitter<DesktopAnalyticsStatus>;
 }
 
 /**
@@ -328,7 +327,7 @@ export function browserAnalytics(port: AnalyticsPort): DesktopAnalytics {
     if (document.visibilityState === 'hidden') flush(true);
   });
   const changed = (status: DesktopAnalyticsStatus) => {
-    for (const listener of [...port.listeners]) listener(status);
+    port.listeners.emit(status);
     port.tabs.post({ kind: 'analytics', status });
     return status;
   };
@@ -343,8 +342,7 @@ export function browserAnalytics(port: AnalyticsPort): DesktopAnalytics {
     log: () => undefined,
     status: () => port.call({ op: 'status' }),
     onChange: (listener) => {
-      port.listeners.add(listener);
-      return () => port.listeners.delete(listener);
+      return port.listeners.subscribe(listener);
     },
     answer: (consent) => status({ op: 'answer', consent }),
     setSharing: (on) => status({ op: 'setSharing', on }),

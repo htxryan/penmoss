@@ -93,7 +93,7 @@ tasks:
       - sh scripts/check-changed.sh {{.CLI_ARGS}}
 
   scripts:test:
-    desc: "All repository tooling scripts' tests (`scripts/*.test.mjs`): ports, decision numbers, Title Case, budgets, vitest-shared, perf, workers-types, coverage, critical register, check-changed, design-system, stylelint, docs-style, android-words, lint-conventions, eslint-split, backlog-intake and secret audit (PEN-411)"
+    desc: "All repository tooling scripts' tests (`scripts/*.test.mjs`): ports, decision numbers, Title Case, budgets, vitest-shared, perf, workers-types, coverage, critical register, check-changed, design-system, stylelint, docs-style, android-words, analytics-names, import-cycles, lint-conventions, eslint-split, backlog-intake and secret audit (PEN-411)"
     cmds:
       - node --test scripts/*.test.mjs
 
@@ -180,6 +180,10 @@ tasks:
       - node scripts/docs-style.mjs
       # Shared Mac and Android wording parity (ux-conventions, A1983).
       - node scripts/android-words.mjs
+      # Every name the page records is in the analytics catalogue (PEN-137, PEN-411).
+      - node scripts/analytics-names.mjs
+      # No import cycles in the Mac app's main process (PEN-411).
+      - node scripts/import-cycles.mjs
       # An export nothing outside its own file uses (package.json's knip, PEN-187).
       - pnpm exec knip
       - task: lint:kotlin

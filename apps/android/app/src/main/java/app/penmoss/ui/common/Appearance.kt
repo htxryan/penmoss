@@ -8,7 +8,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * The theme chosen in Settings → Appearance (T28), as `/sync/tree` resolved it
+ * The theme chosen in Settings → Appearance (T28), as `tree` resolved it
  * for this user (T33, A305): the mode (light, dark or the system's) and the
  * theme's colours by token name. The native screens take a few colours from
  * it; the editor page gets [theme] as it came and shows it with the web's code.
@@ -33,7 +33,7 @@ data class Appearance(
 
     companion object {
         /**
-         * The theme and mode the phone's settings resolve to (T40 P1, A412): what `/sync/tree` sent
+         * The theme and mode the phone's settings resolve to (T40 P1, A412): what `tree` sent
          * with the changes made here laid over it, so a choice shows at once, offline too.
          */
         fun of(resolved: ResolvedTheme): Appearance =

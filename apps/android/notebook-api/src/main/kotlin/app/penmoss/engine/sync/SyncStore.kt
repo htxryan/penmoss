@@ -6,15 +6,15 @@ import app.penmoss.engine.api.SyncTree
 /**
  * One stored Yjs update: opaque base64, by the store's own id for it. A pending
  * edit also carries the epoch of the copy the editor made it on (A291): an edit
- * made on a copy the server has since replaced by a restore is never uploaded.
+ * made on a copy the engine has since replaced by a restore is never uploaded.
  */
 data class StoredUpdate(val id: Long, val update: String, val epoch: String? = null)
 
 /**
  * What the engine needs to exchange one note's content (A280). The note is
- * kept as updates the server has (`syncedIds`) and edits it has not confirmed
- * (`pending`); `cursor` is the state vector the server last sent, which only
- * the server reads.
+ * kept as updates the engine has (`syncedIds`) and edits it has not confirmed
+ * (`pending`); `cursor` is the state vector the engine last sent, which only
+ * the engine reads.
  */
 data class NoteContent(
     val noteId: String,
@@ -30,12 +30,12 @@ data class NoteContent(
     val textHash: String? = null,
     /**
      * Made on this device and never filed nor uploaded (T43, fix c): the folder it was made in
-     * (`folderId` null: the top level), sent with its first upload so the server files it there.
+     * (`folderId` null: the top level), sent with its first upload so the engine files it there.
      * Null when there is nothing to ask.
      */
     val fileOnUpload: app.penmoss.engine.api.InFolder? = null,
 ) {
-    /** Unsent edits, or a change the server indexed after the content last synced. */
+    /** Unsent edits, or a change the engine indexed after the content last synced. */
     val due: Boolean get() = pending.isNotEmpty() || clock > contentClock
 }
 
@@ -45,7 +45,7 @@ data class NoteContent(
  * saved without the update it describes.
  */
 interface SyncStore {
-    /** The workspace clock `/sync/changes` last reached. */
+    /** The workspace clock `changes` last reached. */
     suspend fun changesClock(): Long
 
     /** The hash of the folder tree last stored, or null. */

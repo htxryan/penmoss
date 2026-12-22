@@ -26,6 +26,7 @@ import {
 } from '@penmoss/host-api';
 import { pluginFromWire, type WirePlugin } from '@penmoss/git-notebook/github-browse';
 import type { GitSource, GitSyncStatus } from '../sources';
+import { createEmitter } from '../store';
 
 /** A served notebook as the relay lists it. */
 export type RelayNotebook = RelayNotebookInfo;
@@ -89,13 +90,13 @@ export function relayDesktop(call: RelayCall): {
   /** The relay's notebooks with their sync state. */
   readonly notebooks: () => Promise<readonly RelayNotebook[]>;
 } {
-  const listeners = new Set<() => void>();
+  const listeners = createEmitter();
   const changed = () => {
-    for (const listener of listeners) listener();
+    listeners.emit();
   };
-  const accountListeners = new Set<() => void>();
+  const accountListeners = createEmitter();
   const accountsChanged = () => {
-    for (const listener of accountListeners) listener();
+    accountListeners.emit();
   };
   const notebooks = async () => (await call<RelayNotebook[]>('list', [])) ?? [];
   const github: DesktopGitHubBrowse = {
@@ -119,8 +120,7 @@ export function relayDesktop(call: RelayCall): {
   const git: HostNotebookList = {
     list: async () => (await notebooks()).map(notebookInfo),
     onChange: (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
+      return listeners.subscribe(listener);
     },
   };
   const gitManage: HostGitManage = {
@@ -160,8 +160,7 @@ export function relayDesktop(call: RelayCall): {
       return answer;
     },
     onChange: (listener) => {
-      accountListeners.add(listener);
-      return () => accountListeners.delete(listener);
+      return accountListeners.subscribe(listener);
     },
   };
   return {
@@ -190,7 +189,7 @@ const POLL_MS = 1500;
  */
 export function relaySource(notebooks: () => Promise<readonly RelayNotebook[]>) {
   return (info: GitNotebookInfo): GitSource => {
-    const listeners = new Set<() => void>();
+    const listeners = createEmitter();
     let status = {
       phase: 'syncing',
       detail: null,
@@ -215,7 +214,7 @@ export function relaySource(notebooks: () => Promise<readonly RelayNotebook[]>) 
           detail: found?.problem ?? null,
           lastSyncAt: found?.syncedAt ?? null,
         };
-        for (const listener of listeners) listener();
+        listeners.emit();
       }
       if (phase !== 'synced') timer = setTimeout(() => void ask(), POLL_MS);
     };
@@ -229,8 +228,7 @@ export function relaySource(notebooks: () => Promise<readonly RelayNotebook[]>) 
           return status;
         },
         subscribe: (listener: () => void) => {
-          listeners.add(listener);
-          return () => listeners.delete(listener);
+          return listeners.subscribe(listener);
         },
       },
       syncNow: () => undefined,

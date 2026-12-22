@@ -47,6 +47,7 @@ import { isDeleted } from '@penmoss/model/note';
 import { WORKSPACE_RECORD_KEY, type WorkspaceSnapshot } from '@penmoss/model/workspace';
 import type * as Y from '@y/y';
 import { bestEffort } from '@penmoss/core/best-effort';
+import { createEmitter } from '../store';
 
 type Settings = Readonly<Record<string, unknown>>;
 
@@ -153,7 +154,7 @@ export class Describer {
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly syncDirty = new Map<string, Set<string>>();
   private readonly statuses = new Map<string, DescribeStatus>();
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = createEmitter();
   private readonly running = new Map<string, Promise<AiAnswer | null>>();
   private readonly tagsRunning = new Map<string, Promise<TagAnswer>>();
   private offs: Array<() => void> = [];
@@ -278,13 +279,12 @@ export class Describer {
   }
 
   subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+    return this.listeners.subscribe(listener);
   };
 
   private setStatus(sourceId: string, noteId: string, status: DescribeStatus): void {
     this.statuses.set(this.key(sourceId, noteId), status);
-    for (const listener of this.listeners) listener();
+    this.listeners.emit();
   }
 
   /** The notebook's tags whose description is being generated now. */
@@ -317,10 +317,10 @@ export class Describer {
     if (running) return running;
     const work = this.runTag(source, tag, cache).finally(() => {
       this.tagsRunning.delete(key);
-      for (const listener of this.listeners) listener();
+      this.listeners.emit();
     });
     this.tagsRunning.set(key, work);
-    for (const listener of this.listeners) listener();
+    this.listeners.emit();
     return work;
   }
 

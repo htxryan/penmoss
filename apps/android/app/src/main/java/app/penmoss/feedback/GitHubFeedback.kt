@@ -36,7 +36,7 @@ import okhttp3.OkHttpClient
 /*
  * Send feedback filed from the phone with the person's own GitHub token (T57, D48), a port of
  * core's `fileFeedback` (packages/core/src/feedback-github.ts), answering in the shapes the
- * Worker's `POST /api/feedback` gave so the outbox (A803) sorts each answer as before.
+ * outbox (A803) sorts answers by.
  *
  * - A1010: the device files the issue in htxryan/penmoss with its own token, the same checks,
  *   body, labels and footer as the Worker; a retry looks the issue up by its footer first and

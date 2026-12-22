@@ -4,13 +4,12 @@
  * template's questions in place of Fill in Template. A question left unanswered is its default
  * (empty when it has none). The cursor means nothing to an agent, so it goes.
  */
+import type { TemplateQuestion } from '@penmoss/core/plugin-api';
 import type { TemplateClock } from '@penmoss/core/templates';
-import { CURSOR_MARK, fillTemplater, questionsIn, type Question } from './templater';
-
-export type { Question };
+import { CURSOR_MARK, fillTemplater, questionsIn } from './templater';
 
 /** The template's questions (`{{prompt:Label|default}}`), in order, each label once. */
-export const templaterQuestions = (markdown: string): Question[] => questionsIn(markdown);
+export const templaterQuestions = (markdown: string): TemplateQuestion[] => questionsIn(markdown);
 
 /** The template with Templater's placeholders filled, `answers` by question name. */
 export function fillTemplaterForAgent(

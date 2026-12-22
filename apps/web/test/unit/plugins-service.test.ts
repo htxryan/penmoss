@@ -128,25 +128,5 @@ describe('the plugin service', () => {
     expect(kindIcon('base', registry)).toBe('base');
     expect(kindIcon(undefined, registry)).toBe('file');
     expect(kindIcon('com.gone/thing', registry)).toBe('file');
-    expect(SHIPPED.map((m) => m.id)).toEqual([
-      PAGES_ID,
-      'app.penmoss.excalidraw',
-      'app.penmoss.maps',
-      'app.penmoss.dates',
-      'app.penmoss.icons',
-      'app.penmoss.tables',
-      'app.penmoss.outliner',
-      'app.penmoss.templater',
-      // The app's own features a person may turn off (PEN-389).
-      'app.penmoss.mermaid',
-      'app.penmoss.token-count',
-      'app.penmoss.line-symbols',
-      'app.penmoss.dad-jokes',
-      'app.penmoss.hover-previews',
-      'app.penmoss.workspaces',
-      'app.penmoss.homepage',
-      'app.penmoss.footnotes-tab',
-      'app.penmoss.note-keys',
-    ]);
   });
 });

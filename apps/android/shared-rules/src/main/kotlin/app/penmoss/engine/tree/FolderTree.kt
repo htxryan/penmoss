@@ -28,7 +28,7 @@ data class FolderContents<F, N>(val folders: List<F>, val notes: List<N>)
  * `manual` by fractional position then id; `alpha` by name or title (numbers
  * compared as numbers, case and accents ignored, an empty title as
  * "Untitled"); `modified` newest first. Subfolders sort by name in alpha and
- * modified modes (folders have no modified time). The server resolves the
+ * modified modes (folders have no modified time). The engine resolves the
  * tree's parents, so this only orders siblings.
  */
 object FolderTree {
@@ -84,7 +84,7 @@ object FolderTree {
      * end (so a stale view never writes a stale key); `before` wins when both are given.
      *
      * The bounds are the nearest valid keys around the insertion point: the phone's own
-     * optimistic keys (an end key pasted past the last row) still sort, but the server could
+     * optimistic keys (an end key pasted past the last row) still sort, but the engine could
      * never have made them, so they cannot bound a new key.
      */
     fun reorderKey(siblings: List<ReorderSibling>, exclude: String, before: String?, after: String?): ReorderKey {

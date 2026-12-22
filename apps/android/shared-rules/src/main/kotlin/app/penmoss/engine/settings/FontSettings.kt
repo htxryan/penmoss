@@ -9,7 +9,7 @@ import kotlinx.serialization.json.intOrNull
 
 /**
  * Interface Font, Note Font and Note Font Size (T51, A944), by the web's rules (core `fonts.ts`),
- * so the phone offers only what the server stores: `theme` for the theme's own font, a preset, or
+ * so the phone offers only what the engine stores: `theme` for the theme's own font, a preset, or
  * `custom:<family>`; the size a whole number of CSS pixels from 12 to 28. Checked against the
  * `font.*` values of `contract/settings-v1.json`.
  */

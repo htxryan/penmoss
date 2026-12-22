@@ -17,7 +17,7 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * Feedback waiting to go (T49, A796, A802): a submission is stored in Room with its screenshots
- * ready to upload, then sent with `POST /api/feedback`, at once when the form is sent and by
+ * ready to upload, then filed on GitHub, at once when the form is sent and by
  * each sync pass after that (PassWork). The same `submissionId` goes with every try, so a reply
  * lost on the way and sent again files one issue.
  *

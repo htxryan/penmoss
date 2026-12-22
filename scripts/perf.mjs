@@ -2,8 +2,9 @@
 // The budgets' numbers as one file, and two such files compared (PEN-402).
 //
 //   node scripts/perf.mjs collect <out.jsonl>… [--sizes [<label>=]<dist>] > perf.json
-//       What scripts/budget.mjs appended to $PENMOSS_PERF_OUT, one entry a budget (a budget
-//       reported twice keeps its last number), and with --sizes each built bundle's size: the
+//       What scripts/budget.mjs appended to $PENMOSS_PERF_OUT, or the `[budget]` lines of a log
+//       (Android's instrumented tests), one entry a budget (a budget reported twice keeps its
+//       last number), and with --sizes each built bundle's size: the
 //       JavaScript and CSS under <dist>, raw and gzipped, and the largest script.
 //   node scripts/perf.mjs summary <perf.json>
 //       A Markdown table of it, for a job's step summary.
@@ -20,8 +21,25 @@ import { gzipSync } from 'node:zlib';
 /** @typedef {{ name: string, value: number, limit: number | null, unit: string }} Budget */
 /** @typedef {{ commit: string | null, at: string, runner: string, budgets: Budget[] }} Perf */
 
+/** `[budget] <name>: 230 ms (limit 5000 ms) …`, as an Android instrumented test logs it. */
+const LOGGED =
+  /^\[budget\] (.+?): (\d+(?:\.\d+)?) (\S+?)(?=[\s;,]|$)(?: \((?:limit|ceiling) (\d+(?:\.\d+)?) )?/;
+
 /**
- * The entries of JSON-lines files, the last of each name kept, in first-seen order.
+ * One line's budget: a JSON object, or a logged `[budget]` line.
+ *
+ * @param {string} line
+ * @returns {{ name?: unknown, value?: unknown, limit?: number | null, unit?: string | undefined }}
+ */
+function entryOf(line) {
+  const logged = LOGGED.exec(line);
+  if (!logged) return JSON.parse(line);
+  const [, name, value, unit, limit] = logged;
+  return { name, value: Number(value), limit: limit === undefined ? null : Number(limit), unit };
+}
+
+/**
+ * The entries of JSON-lines files and logs, the last of each name kept, in first-seen order.
  *
  * @param {Iterable<string>} lines
  * @returns {Budget[]}
@@ -31,8 +49,12 @@ export function collect(lines) {
   const byName = new Map();
   for (const line of lines) {
     if (!line.trim()) continue;
-    const entry = JSON.parse(line);
-    if (typeof entry.name !== 'string' || !Number.isFinite(entry.value)) {
+    const entry = entryOf(line);
+    if (
+      typeof entry.name !== 'string' ||
+      typeof entry.value !== 'number' ||
+      !Number.isFinite(entry.value)
+    ) {
       throw new Error(`Not a budget: ${line}`);
     }
     byName.set(entry.name, {

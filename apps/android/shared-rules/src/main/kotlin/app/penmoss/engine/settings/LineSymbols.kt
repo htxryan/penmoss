@@ -27,7 +27,7 @@ data class LineSymbol(val glyph: String, val name: String, val colour: String, v
 
 /**
  * The rules for `symbols.list` (T44, A743, A747), the web's own (core `line-symbols.ts`), so the
- * phone offers only a list the server stores: at most nine, one per shortcut slot, each glyph
+ * phone offers only a list the engine stores: at most nine, one per shortcut slot, each glyph
  * distinct, without letters, digits, spaces or markdown characters. Checked against the
  * `symbols.list` values of `contract/settings-v1.json`.
  */
@@ -203,7 +203,7 @@ object LineSymbols {
         return symbols.map { it.copy(name = it.name.trim()) }
     }
 
-    /** The list as `PUT /api/settings` sends it. */
+    /** The list as `putSettings` sends it. */
     fun toJson(symbols: List<LineSymbol>): JsonArray = JsonArray(symbols.map { it.copy(name = it.name.trim()).toJson() })
 
     /** A glyph for a new symbol: the first suggestion the list does not have. */

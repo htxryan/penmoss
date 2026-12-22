@@ -10,7 +10,7 @@ export { setTabNotes } from './kept-editors';
 export { displayTitle, type NoteListEntry } from './list';
 export { newBase } from './new-base';
 export { isKeyRepeat, isRepeatedNewNote, type LastCreated } from './new-note';
-export { moveNotes, tagNotes, trashNotes } from './note-actions';
+export { moveNotes, sendToTrash, tagNotes, trashNotes } from './note-actions';
 export { NOTES_DRAG_TYPE, NOTE_DRAG_TYPE, draggedNoteIds } from './note-drag';
 export { NoteStats } from './note-stats';
 export type { OpenNote } from './open-note';

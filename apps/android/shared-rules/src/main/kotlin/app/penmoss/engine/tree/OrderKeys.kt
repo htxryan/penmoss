@@ -4,7 +4,7 @@ package app.penmoss.engine.tree
  * Fractional order keys for manual sorting (T40 P4, NT7): a Kotlin port of
  * `packages/core/src/workspace/order.ts` (`keyBetween`), checked against its
  * golden vectors in [OrderKeysTest]. The phone computes optimistic keys for a
- * reorder made here; the server computes the authoritative key from its live
+ * reorder made here; the engine computes the authoritative key from its live
  * document, so a stale view never writes a stale key.
  */
 object OrderKeys {
@@ -13,7 +13,7 @@ object OrderKeys {
     private const val LAST = 'z'
     private const val SMALLEST_INTEGER = "AZZZZZZZZZZZZZZZZZZZZZZZZZZ"
 
-    /** Whether [key] is an order key the server could have made (T40 P4, NT7). */
+    /** Whether [key] is an order key the engine could have made (T40 P4, NT7). */
     fun isValid(key: String): Boolean = runCatching { validateKey(key) }.isSuccess
 
     /** A key strictly between `before` and `after` (null: unbounded on that side). */

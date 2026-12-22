@@ -11,7 +11,7 @@ import kotlinx.serialization.json.intOrNull
 /**
  * The theme editor's changes to a custom theme (T40 P1b, A417), as the web's `schema.ts` and
  * `actions.ts` make them, on the theme's JSON: Kotlin never reads more of a theme than it
- * edits, and keeps every field it does not know. What it sends is checked by the server with
+ * edits, and keeps every field it does not know. What it sends is checked by the engine with
  * `parseTheme`, which decides (A416). `settings-v1.json`'s `customTheme` cases check the
  * duplicates and names against the web's.
  */

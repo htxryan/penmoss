@@ -24,7 +24,7 @@ class ConflictCopies(
 
     /**
      * Edits kept apart from a note ([edits]), made on the copy of [epoch], and everything they
-     * may build on ([base]): what the server had of that copy, and the edits of it a conflict copy
+     * may build on ([base]): what the engine had of that copy, and the edits of it a conflict copy
      * already holds. [into] is that conflict copy, when the phone has it.
      */
     data class ConflictSet(
@@ -57,7 +57,7 @@ class ConflictCopies(
     /**
      * The oldest group of a note's edits kept apart (those made on one copy) and what they may
      * build on: the base rows kept for its epoch, or what the phone holds when it is still the
-     * server's copy (edits it refused for good), with the edits of that copy already copied. Null
+     * engine's copy (edits it refused for good), with the edits of that copy already copied. Null
      * when the note has none. Never made up: with no base for a replaced copy, the base is only
      * the copied edits, and the page refuses a copy whose edits lack what they build on.
      */
@@ -71,7 +71,7 @@ class ConflictCopies(
         val bases = updates.updates(noteId, UpdateEntity.BASE).filter { it.epoch == epoch }
         val base = when {
             bases.isNotEmpty() -> bases
-            // Still the server's copy (edits it refused for good): what the phone holds of it.
+            // Still the engine's copy (edits it refused for good): what the phone holds of it.
             epoch == null || notes.note(noteId)?.epoch == epoch -> updates.updates(noteId, UpdateEntity.SYNCED)
             else -> emptyList()
         } + copied

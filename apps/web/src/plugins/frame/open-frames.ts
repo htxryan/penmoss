@@ -4,6 +4,7 @@
  * tells those frames (`command` event). A plugin has no code running anywhere else.
  */
 import type { StartedFrame } from '@penmoss/plugin-runner/host';
+import { createEmitter } from '../../store';
 
 interface OpenFrame {
   readonly pluginId: string;
@@ -13,12 +14,12 @@ interface OpenFrame {
 }
 
 const open = new Set<OpenFrame>();
-const listeners = new Set<() => void>();
+const listeners = createEmitter();
 let version = 0;
 
 const changed = () => {
   version++;
-  for (const listener of listeners) listener();
+  listeners.emit();
 };
 
 /** A frame that started; the returned function says it went. */
@@ -33,8 +34,7 @@ export function frameOpened(pluginId: string, kind: string, frame: StartedFrame)
 
 export const openFrames = {
   subscribe(listener: () => void): () => void {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
+    return listeners.subscribe(listener);
   },
   version: () => version,
   /** The kinds a plugin's frames are open on now. */

@@ -6,6 +6,7 @@
  */
 import { FEEDBACK_LIMITS } from '@penmoss/core/feedback';
 import { bestEffort } from '@penmoss/core/best-effort';
+import { createEmitter } from '../store';
 
 export interface RecentError {
   readonly at: number;
@@ -51,7 +52,7 @@ function describeClientError(error: unknown): { message: string; detail: string 
 
 export class ErrorRing {
   private readonly entries: RecentError[] = [];
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = createEmitter();
 
   constructor(
     private readonly origin: string = typeof location === 'undefined' ? '' : location.origin,
@@ -63,7 +64,7 @@ export class ErrorRing {
     const { message, detail } = describeClientError(error);
     this.entries.push({ at, message, stack: appFrames(detail, this.origin) });
     while (this.entries.length > this.size) this.entries.shift();
-    for (const listener of this.listeners) listener();
+    this.listeners.emit();
   }
 
   /** The entries, newest first. */
@@ -72,8 +73,7 @@ export class ErrorRing {
   }
 
   subscribe(listener: () => void): () => void {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+    return this.listeners.subscribe(listener);
   }
 
   /**

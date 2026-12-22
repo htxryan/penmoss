@@ -28,7 +28,7 @@ import {
 } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { memoryFoldState, type FoldState } from './callout';
-import { LIST_ITEM_TYPES, LIST_TYPES } from './editor-utils';
+import { LIST_ITEM_TYPES, LIST_TYPES } from '@penmoss/core/doc-json';
 
 /** A heading or list item that can fold: it has something to hide. */
 export interface Foldable {

@@ -4,6 +4,7 @@
  * The model is core's `codeBlock` (`language`, `meta`); `noteExtensions()`
  * aligns it with core (A9).
  */
+import { LIST_ITEM_TYPES } from '@penmoss/core/doc-json';
 import { Extension, InputRule, textblockTypeInputRule } from '@tiptap/core';
 import { CodeBlock, type CodeBlockOptions } from '@tiptap/extension-code-block';
 import type { Node as PMNode, NodeType } from '@tiptap/pm/model';
@@ -25,9 +26,6 @@ const CODE_INDENT = '  ';
 const BACKTICK_FENCE = /^```([\w+#.-]*)[\s\n]$/;
 const TILDE_FENCE = /^~~~([\w+#.-]*)[\s\n]$/;
 
-/** The list items a code block can go inside: a bullet or numbered list's, and a task's. */
-const ITEMS = new Set(['listItem', 'taskItem']);
-
 /**
  * Whether the caret is in a list item's own line (its first paragraph), which a code block can't
  * replace: a list item starts with text (PEN-336).
@@ -37,7 +35,7 @@ export function inListItemLine(state: EditorState): boolean {
   return (
     $from.parent.type.name === 'paragraph' &&
     $from.depth >= 2 &&
-    ITEMS.has($from.node(-1).type.name) &&
+    LIST_ITEM_TYPES.has($from.node(-1).type.name) &&
     $from.index(-1) === 0
   );
 }
@@ -57,7 +55,7 @@ export function codeBlockInListItem(
   if (
     $from.parent.type.name !== 'paragraph' ||
     $from.depth < 2 ||
-    !ITEMS.has($from.node(-1).type.name) ||
+    !LIST_ITEM_TYPES.has($from.node(-1).type.name) ||
     $from.index(-1) !== 0
   ) {
     return false;
@@ -88,7 +86,7 @@ const nextItemAfterCode: Command = (state, dispatch) => {
   if (!empty || $from.parent.type.name !== 'paragraph' || $from.parent.content.size > 0) {
     return false;
   }
-  if ($from.depth < 2 || !ITEMS.has($from.node(-1).type.name)) return false;
+  if ($from.depth < 2 || !LIST_ITEM_TYPES.has($from.node(-1).type.name)) return false;
   const item = $from.node(-1);
   const index = $from.index(-1);
   if (index === 0 || index !== item.childCount - 1) return false;

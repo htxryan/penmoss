@@ -4,7 +4,7 @@ import java.io.File
 
 /**
  * In-app feedback (T49, D41): where the outbox files a submission. Since T57 that is GitHub itself,
- * with the person's own token (A1010; the Penmoss server's `POST /api/feedback` went with T59).
+ * with the person's own token (A1010).
  */
 interface PenmossFeedbackApi {
     /**

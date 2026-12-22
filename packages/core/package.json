@@ -92,6 +92,7 @@
     "./extension": "./src/extension/index.ts",
     "./extension/native": "./src/extension/native.ts",
     "./whole-word": "./src/whole-word.ts",
+    "./testing/key-migration-cases": "./test/support/key-migration-cases.ts",
     "./testing/search-vault-docs": "./test/support/search-vault-docs.ts",
     "./testing/sqlite-fts": "./test/support/sqlite-fts.ts"
   },

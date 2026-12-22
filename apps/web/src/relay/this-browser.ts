@@ -8,6 +8,7 @@
  *   use) and sessionStorage in place of localStorage, so nothing outlives the tab; edits push at
  *   once, the session lasts 5 minutes without the page, and a minute after the tab goes.
  */
+import { createRelayAppClient } from '@penmoss/host-api/relay-client';
 import { addressOf } from '../address';
 import type { AppSession } from './app-bridge';
 import { bestEffort } from '@penmoss/core/best-effort';
@@ -61,14 +62,12 @@ export function answeredMode(session: AppSession): BrowserMode | null {
   }
 }
 
+const relayOf = (session: AppSession) =>
+  createRelayAppClient({ auth: { kind: 'cookie', csrf: session.csrf } });
+
 /** Tells the relay the answer; the session's lifetime follows it. */
 export async function tellRelay(session: AppSession, mode: BrowserMode): Promise<void> {
-  await fetch('/app/session', {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { 'content-type': 'application/json', 'x-penmoss-csrf': session.csrf },
-    body: JSON.stringify({ mode }),
-  }).catch(() => null);
+  await relayOf(session).answerMode(mode);
 }
 
 /**
@@ -91,9 +90,11 @@ export async function startIn(session: AppSession, mode: BrowserMode): Promise<v
   });
   // Each visit renews the session for 5 minutes; a tab that goes leaves it a minute.
   setInterval(() => {
-    void fetch('/app/session', { credentials: 'same-origin' }).then((answer) => {
-      if (answer.status === 401) window.location.assign(addressOf('/'));
-    });
+    void relayOf(session)
+      .session()
+      .then((answer) => {
+        if (answer.status === 'signedOut') window.location.assign(addressOf('/'));
+      });
   }, 60_000);
   window.addEventListener('pagehide', () => {
     navigator.sendBeacon('/app/session/away', session.csrf);
@@ -165,12 +166,7 @@ export async function signOut(): Promise<void> {
   if (!current) return;
   const browser = current.mode === 'kept' ? keptBrowserId() : null;
   await saveEverything();
-  await fetch('/app/sign-out', {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { 'content-type': 'application/json', 'x-penmoss-csrf': current.session.csrf },
-    body: JSON.stringify({ browser }),
-  }).catch(() => null);
+  await relayOf(current.session).signOut(browser);
   await forgetStores();
   forgetChoices();
   window.location.assign('/');

@@ -23,7 +23,7 @@ import kotlinx.serialization.json.JsonObject
  * The device graph's Room keeps showing them where the account's settings were (its synced
  * settings), so every screen reads and changes them unchanged: [follow] lays the Journal's map
  * there whenever it changes (a pass after a pull brings the Mac's), and [change] writes to the
- * Journal notebook through its notes server, shown at once.
+ * Journal notebook through its engine, shown at once.
  *
  * The look and layout ([LocalSettings]: theme, fonts, Home's layout) stay on this phone (A1626):
  * kept in its own database, laid over the Journal's map, and never written to a notebook.

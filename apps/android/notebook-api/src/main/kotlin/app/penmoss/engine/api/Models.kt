@@ -14,7 +14,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/** JSON as the Penmoss API speaks it: unknown fields are ignored, so the server can add some. */
+/** JSON as the Penmoss API speaks it: unknown fields are ignored, so the engine can add some. */
 val PenmossJson: Json = Json {
     ignoreUnknownKeys = true
     explicitNulls = false
@@ -27,7 +27,7 @@ val JsonElement?.stringOrNull: String? get() = (this as? JsonPrimitive)?.takeIf 
 /** A string field, or null when it is missing or not a string. */
 fun JsonObject.string(key: String): String? = this[key].stringOrNull
 
-/** One row of `GET /sync/changes`: a note whose index row changed after the client's clock. */
+/** One row of `changes`: a note whose index row changed after the client's clock. */
 @Serializable
 data class ChangedNote(
     val id: String,
@@ -56,8 +56,8 @@ data class ChangedNote(
 data class ChangesPage(val clock: Long, val hasMore: Boolean = false, val notes: List<ChangedNote> = emptyList())
 
 /**
- * One note of a `/sync/batch` request. Kotlin never computes a state vector: it sends back
- * the one the server last returned (an opaque cursor, A280), or none for the whole note.
+ * One note of a `batch` request. Kotlin never computes a state vector: it sends back
+ * the one the engine last returned (an opaque cursor, A280), or none for the whole note.
  * `update` is the list of this device's unconfirmed edits, applied in order.
  */
 @Serializable
@@ -67,7 +67,7 @@ data class BatchEntry(
     val update: List<String>? = null,
     val epoch: String? = null,
     /**
-     * Ask for the note's plain text (T40 P6, FD4): the server sends it only when it differs from
+     * Ask for the note's plain text (T40 P6, FD4): the engine sends it only when it differs from
      * the copy whose SHA-256 is [textHash]. Never on a metered background pass (A328).
      */
     val text: Boolean? = null,
@@ -75,7 +75,7 @@ data class BatchEntry(
     /**
      * The folder to file the note in on its first upload (T43, fix c): a folder id, or JSON null
      * for the top level; absent (null here) when the phone has filed it or is not asking. The
-     * server files it only while its registry does not have the note, falling back within the
+     * engine files it only while its registry does not have the note, falling back within the
      * notebook (A764) when the folder is gone, and answers [BatchNoteReply.filed].
      */
     val folderId: kotlinx.serialization.json.JsonElement? = null,
@@ -98,20 +98,20 @@ data class BatchNoteReply(
     val text: String? = null,
     /** Its headings, one per line, sent with [text] (the index's headings column). */
     val headings: String? = null,
-    /** The SHA-256 of the server's text and headings: alone, it says the phone's copy is current. */
+    /** The SHA-256 of the engine's text and headings: alone, it says the phone's copy is current. */
     val textHash: String? = null,
     /** Filed by this upload (T43, fix c): where; null when not (filed already). */
     val filed: BatchFiled? = null,
 )
 
-/** Where `/sync/batch` filed a note on its first upload (T43, fix c): null is the top level. */
+/** Where `batch` filed a note on its first upload (T43, fix c): null is the top level. */
 @Serializable
 data class BatchFiled(val folderId: String? = null)
 
 @Serializable
 data class BatchReply(val notes: List<BatchNoteReply>)
 
-/** `GET /sync/tree` (A281): the folder tree and where each note is filed, as plain JSON. */
+/** `tree` (A281): the folder tree and where each note is filed, as plain JSON. */
 @Serializable
 data class SyncTree(
     val hash: String,
@@ -122,7 +122,7 @@ data class SyncTree(
     /** Where the user's captures go, as the web and Mac apps remember it (T34, A336). */
     val capture: CaptureSetting? = null,
     /**
-     * The user's settings the phone shows and changes (T40 P1, A410), as the server reads them:
+     * The user's settings the phone shows and changes (T40 P1, A410), as the engine reads them:
      * each one set and readable by key (`theme.mode`, `timeZone`…), and the custom themes,
      * validated, under `theme.custom.<id>`.
      */
@@ -130,7 +130,7 @@ data class SyncTree(
     /**
      * A git notebook's device map (A1014): every `device/<key>` setting in its WorkspaceDoc, as
      * the Mac writes them. The device's settings when this is the Journal notebook and there is no
-     * account. Never from the Penmoss server.
+     * account. Never from another notebook.
      */
     val device: JsonObject? = null,
     /**
@@ -151,14 +151,14 @@ data class SyncTree(
 data class DeviceSettingsReply(val device: JsonObject = JsonObject(emptyMap()), val changed: Boolean = false)
 
 /**
- * `PUT /api/settings` (T40 P1, A410): the settings to change (a null value removes one, which
+ * `putSettings` (T40 P1, A410): the settings to change (a null value removes one, which
  * brings back its default) and what the phone last saw of each, its base. One changed elsewhere
- * since is refused (409 `setting_changed`, naming it in [ApiException.keys]).
+ * since is refused (`setting_changed`, naming it in [ApiException.keys]).
  */
 @Serializable
 data class SettingsChange(val set: JsonObject, val base: JsonObject)
 
-/** The settings as the server has them after a change, as `/sync/tree` would send them. */
+/** The settings as the engine has them after a change, as `tree` would send them. */
 @Serializable
 data class SettingsReply(val settings: JsonObject = JsonObject(emptyMap()), val changed: Boolean = false)
 
@@ -167,7 +167,7 @@ data class SettingsReply(val settings: JsonObject = JsonObject(emptyMap()), val 
 data class CaptureSetting(val destination: String = CaptureRequest.DAILY, val timeZone: String? = null)
 
 /**
- * `POST /api/capture` (T34, A335): a capture stored on the phone. `id` names it, so a retry
+ * `capture` (T34, A335): a capture stored on the phone. `id` names it, so a retry
  * adds nothing; `capturedAt` (epoch ms) picks the day's note; `remember` makes `destination`
  * the choice every app starts on.
  */
@@ -295,19 +295,19 @@ data class SearchFilters(
     val none: Boolean get() = folderId == null && tag == null && updatedAfter == null
 }
 
-/** The id of a note the server made or found (`POST /api/daily`). */
+/** The id of a note the engine made or found (`dailyNote`). */
 @Serializable
 data class NoteRef(val id: String, val title: String? = null)
 
-/** The sample notes `POST /api/sample-notes` wrote (PEN-211): the guide's id, null for none. */
+/** The sample notes `sampleNotes` wrote (PEN-211): the guide's id, null for none. */
 @Serializable
 data class SampleNotesRef(val id: String? = null)
 
-/** A daily or weekly note `POST /api/daily` filed in the Journal (T40 P5): its id. */
+/** A daily or weekly note `dailyNote` filed in the Journal (T40 P5): its id. */
 @Serializable
 data class DailyNoteRef(val id: String, val created: Boolean = false)
 
-/** One tag of `GET /api/tags` and how many notes carry it (T18). */
+/** One tag of `tags` and how many notes carry it (T18). */
 /** A folder a note is in, null being the top level: a move's precondition (A359). */
 data class InFolder(val folderId: String?)
 
@@ -320,7 +320,7 @@ data class FolderRef(
     val sortMode: String = "manual",
 )
 
-/** Where `POST /api/notes/:id/move` filed the note (A757): the folder the server used. */
+/** Where `moveNote` filed the note (A757): the folder the engine used. */
 data class FiledNote(val folderId: String?)
 
 /** A manual-order anchor among notes or folders (NT7): immediately before or after the sibling. */
@@ -332,7 +332,7 @@ data class FolderPlace(val before: String? = null, val after: String? = null)
 /**
  * Changes to a folder (T40 P4): only set fields are sent. `fromName` and
  * `fromParentId` are preconditions when [checkName] and [checkParent]: the
- * change is refused (409) when the server no longer holds them, so an older
+ * change is refused when the engine no longer holds them, so an older
  * change never undoes a newer one (A359's rule for moves).
  */
 data class FolderPatch(
@@ -360,7 +360,7 @@ data class PropertyName(val name: String, val type: String = "text", val notes: 
 @Serializable
 data class PropertyNameList(val properties: List<PropertyName> = emptyList())
 
-/** `POST /api/notes/:id/duplicate`'s answer (PEN-217): the copy, just after the note in its folder. */
+/** `duplicateNote`'s answer (PEN-217): the copy, just after the note in its folder. */
 @Serializable
 data class DuplicatedNote(val id: String, val title: String = "", val folderId: String? = null)
 
@@ -738,7 +738,7 @@ data class NewBaseGuide(
 }
 
 /**
- * `POST /api/transfer/take`'s answer (PEN-217): each note's and folder's copy by its original's
+ * `transferTake`'s answer (PEN-217): each note's and folder's copy by its original's
  * id, and the files neither notebook had, so not copied.
  */
 @Serializable
@@ -748,15 +748,15 @@ data class TakenBundle(
     val missingFiles: Int = 0,
 )
 
-/** `POST /api/transfer/remove`'s answer (PEN-217): the originals put in Trash after a move. */
+/** `transferRemove`'s answer (PEN-217): the originals put in Trash after a move. */
 @Serializable
 data class RemovedItems(val notes: List<String> = emptyList(), val folders: List<String> = emptyList())
 
-/** `POST /api/transfer/bundle`'s answer (PEN-217): what crosses, passed on to the other notebook as it is. */
+/** `transferBundle`'s answer (PEN-217): what crosses, passed on to the other notebook as it is. */
 @Serializable
 data class TransferBundleReply(val bundle: kotlinx.serialization.json.JsonObject)
 
-/** `POST /api/tags/rename`'s answer (T24; T40 P6, TG3): the rename started, and the notes it covers. */
+/** `renameTag`'s answer (T24; T40 P6, TG3): the rename started, and the notes it covers. */
 @Serializable
 data class TagRenameReply(val from: String, val to: String, val notes: List<String> = emptyList())
 
@@ -764,7 +764,7 @@ data class TagRenameReply(val from: String, val to: String, val notes: List<Stri
 @Serializable
 data class TagChange(val from: String, val to: String?)
 
-/** `POST /api/tags/change`'s body. */
+/** `changeTags`'s body. */
 @Serializable
 data class TagChanges(val changes: List<TagChange>)
 
@@ -808,23 +808,23 @@ data class ToggleTaskReply(
     val text: String = "",
 )
 
-/** What `POST /api/notes/:id/trash` answers (T40 P3a): the folder it was in (null: the top level) and when. */
+/** What `trashNote` answers (T40 P3a): the folder it was in (null: the top level) and when. */
 @Serializable
 data class TrashedNote(
     val folderId: String? = null,
     val deletedAt: Long = 0,
-    /** The index seq the move was made after: `/sync/changes` rows with a higher seq show it. */
+    /** The index seq the move was made after: `changes` rows with a higher seq show it. */
     val seq: Long = 0,
 )
 
 /**
- * What `POST /api/notes/:id/restore` answers: the folder it was deleted from (null: the top
+ * What `restoreNote` answers: the folder it was deleted from (null: the top
  * level, or unknown), whether it was in Trash, and the index seq the restore was made after.
  */
 @Serializable
 data class RestoredNote(val folderId: String? = null, val restored: Boolean = true, val seq: Long = 0)
 
-/** One note `GET /api/trash` lists (T21): deleted on any device, purged 30 days after [deletedAt]. */
+/** One note `trash` lists (T21): deleted on any device, purged 30 days after [deletedAt]. */
 @Serializable
 data class TrashListed(
     val id: String,
@@ -840,7 +840,7 @@ data class TrashListed(
 data class TrashList(val notes: List<TrashListed> = emptyList())
 
 /**
- * Who deleted a folder, or moved a note to Trash, as the server recorded it (T42, A560, A574): a
+ * Who deleted a folder, or moved a note to Trash, as the engine recorded it (T42, A560, A574): a
  * device's or an agent's name. A malformed one names no one ([DeletedBySerializer], `deletedByText`).
  */
 @Serializable
@@ -868,7 +868,7 @@ object DeletedBySerializer : KSerializer<FolderDeleter?> {
 }
 
 /**
- * One deleted folder `GET /api/folders/trash` lists (T42, A560; T40 P9, NT25): where it was,
+ * One deleted folder `folderTrash` lists (T42, A560; T40 P9, NT25): where it was,
  * when and by whom it was deleted, and what it held (its subfolders at any depth, their notes).
  */
 @Serializable
@@ -887,7 +887,7 @@ data class TrashedFolderListed(
 data class FolderTrashList(val folders: List<TrashedFolderListed> = emptyList())
 
 /**
- * `POST /api/folders/:id/restore` (T40 P9, NT25): whether it was in Trash, whether the folder it
+ * `restoreFolder` (T40 P9, NT25): whether it was in Trash, whether the folder it
  * was in is gone (it then comes back in the nearest folder above that still exists, A757,
  * named by [RestoredFolder.parentId]), the notes put back, and those left where they were moved since.
  */
@@ -907,8 +907,8 @@ data class RestoredFolder(
 data class ActivityActor(val id: String, val label: String = "")
 
 /**
- * One change an agent token made to folders, note places, settings or tags (`GET
- * /api/agent-activity`, T42, A561; T40 P9, AC11), newest first, and whether it was undone.
+ * One change an agent token made to folders, note places, settings or tags (`agentActivity`,
+ * T42, A561; T40 P9, AC11), newest first, and whether it was undone.
  */
 @Serializable
 data class AgentActivityEntry(
@@ -924,7 +924,7 @@ data class AgentActivityEntry(
 @Serializable
 data class AgentActivityList(val entries: List<AgentActivityEntry> = emptyList())
 
-/** `POST /api/agent-activity/:id/undo`: undone, or undone before; [notice] says what it could not put back. */
+/** `undoAgentActivity`: undone, or undone before; [notice] says what it could not put back. */
 @Serializable
 data class ActivityUndone(val id: Long = 0, val undone: Boolean = true, val alreadyUndone: Boolean = false, val notice: String? = null)
 
@@ -969,7 +969,7 @@ data class GraphExtrasReply(val notes: List<Note> = emptyList()) {
 data class GraphMatchesReply(val ids: List<List<String>> = emptyList())
 
 /**
- * `GET /api/notes/:id/backlinks` (T16; T40 P7, LK5, LK6): the notes linking to a note, each link
+ * `backlinks` (T16; T40 P7, LK5, LK6): the notes linking to a note, each link
  * with the text around it, and the notes mentioning its title without a link.
  */
 @Serializable

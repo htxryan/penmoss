@@ -2,7 +2,7 @@ package app.penmoss.engine.api
 
 import kotlinx.serialization.Serializable
 
-/** Who made a version: a device or an agent, with the name the phone shows (`GET /api/notes/:id/versions`, T21). */
+/** Who made a version: a device or an agent, with the name the phone shows (`history`, T21). */
 @Serializable
 data class HistoryAuthor(
     val id: String,

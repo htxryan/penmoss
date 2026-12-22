@@ -5,6 +5,7 @@
 import { cleanTitle, isolatedTitle, UNTITLED } from '@penmoss/core/titles';
 import { useSyncExternalStore } from 'react';
 import type { Notes } from '../notes';
+import { createStore } from '../store';
 
 export interface Trashed {
   /** The notes moved, one or several (the tree's context menu, T42, A570). */
@@ -24,25 +25,7 @@ export interface Trashed {
 /** How long the toast stays once it is neither pointed at nor focused. */
 export const TRASHED_MS = 8000;
 
-class TrashedNote {
-  private current: Trashed | null = null;
-  private readonly listeners = new Set<() => void>();
-
-  get = (): Trashed | null => this.current;
-
-  set(next: Trashed | null): void {
-    if (next === this.current) return;
-    this.current = next;
-    for (const listener of this.listeners) listener();
-  }
-
-  subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  };
-}
-
-export const trashedNote = new TrashedNote();
+export const trashedNote = createStore<Trashed | null>(null);
 
 export function useTrashedNote(): Trashed | null {
   return useSyncExternalStore(trashedNote.subscribe, trashedNote.get, trashedNote.get);
