@@ -16,6 +16,7 @@ import { historyPlace } from '../router';
 import { useTrackedDialog } from '../analytics';
 import { showToast } from '../toasts';
 import { useFrameHost } from '../plugins';
+import { keepFrameFocus } from './frame-focus';
 
 /** Where the window goes once the block is kept: the bar's Back or Forward. */
 export type BlockStep = 'back' | 'forward';
@@ -138,6 +139,7 @@ export function BlockEditor({
           </p>
         ) : url ? (
           <iframe
+            ref={keepFrameFocus}
             sandbox="allow-scripts"
             src={url}
             title={title}
