@@ -429,6 +429,59 @@ describe('penmoss notebook over system git', () => {
     );
   });
 
+  it('learns the GitHub account from git’s own sign-in when the notebook has no token (PEN-425)', async () => {
+    const remote = bare('pen425');
+    writeFileSync(
+      join(remote, 'hooks', 'pre-receive'),
+      '#!/bin/sh\nwhile read old new ref; do\n  if git log --format=%ae "$new" | grep -q "^ryan@private.invalid$"; then echo "error: GH007: Your push would publish a private email address." >&2; exit 1; fi\ndone\n',
+      { mode: 0o755 },
+    );
+    const helper = join(root.path, 'helper-425.sh');
+    const seen = join(root.path, 'helper-425.log');
+    writeFileSync(
+      helper,
+      `#!/bin/sh\n[ "$1" = get ] || exit 0\ncat >> "${seen}"\necho username=ryan\necho password=gho_aaaa425\n`,
+      { mode: 0o755 },
+    );
+    const global = join(root.path, 'gitconfig-425');
+    writeFileSync(
+      global,
+      `[user]\n\tname = Ryan\n\temail = ryan@private.invalid\n[credential]\n\thelper = ${helper}\n\tuseHttpPath = true\n[url "file://${remote}"]\n\tinsteadOf = https://github.com/ryan/notes.git\n\tinsteadOf = git@github.com:ryan/notes.git\n`,
+    );
+    const asked: string[] = [];
+    const github = {
+      gitEnv: { GIT_CONFIG_GLOBAL: global },
+      githubAccount: (token: string) => {
+        asked.push(token);
+        return Promise.resolve({ id: 1234, login: 'ryan', name: 'Ryan H' });
+      },
+    };
+    const cli = machine('m', github);
+    const added = await cli([
+      'notebook',
+      'add',
+      'https://github.com/ryan/notes.git',
+      '--name',
+      'nb',
+    ]);
+    expect(added.code, added.stderr).toBe(0);
+    expect(git(remote, ['log', '-1', '--format=%an <%ae>', 'main'])).toBe(
+      'Ryan H <1234+ryan@users.noreply.github.com>',
+    );
+    // Asked for this repository, once, and the account kept.
+    expect((await cli(['new', 'One', '--notebook', 'nb'])).code).toBe(0);
+    expect(asked).toEqual(['gho_aaaa425']);
+    expect(readFileSync(seen, 'utf8')).toContain('path=ryan/notes.git');
+    expect(readFileSync(join(root.path, 'm', 'notebooks.json'), 'utf8')).not.toContain('gho_');
+
+    // Over SSH the key may be another account's, so git's HTTPS sign-in says nothing.
+    const ssh = machine('ssh', github);
+    await ssh(['notebook', 'add', 'git@github.com:ryan/notes.git', '--name', 'nb']);
+    const refused = await ssh(['new', 'Two', '--notebook', 'nb']);
+    expect(refused.stderr).toContain('GH007');
+    expect(asked).toEqual(['gho_aaaa425']);
+  });
+
   it('uses the GitHub no-reply address and recovers from GH007 for an SSH host alias (PEN-415)', async () => {
     const remote = bare('pen415-ssh-alias');
     writeFileSync(

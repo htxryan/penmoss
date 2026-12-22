@@ -42,9 +42,11 @@ export function handleNoteBodyClick(
   if (href) {
     const target = resolveInAppLink(href, sources);
     if (target) {
+      // Read before `preventDefault`: openIntent gives a prevented click no intent.
+      const intent = openIntent(event) ?? 'current';
       event.preventDefault();
       event.stopPropagation();
-      openPath(target, openIntent(event) ?? 'current');
+      openPath(target, intent);
       return;
     }
   }

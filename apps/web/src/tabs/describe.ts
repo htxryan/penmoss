@@ -44,7 +44,8 @@ const PAGE_TITLES: Readonly<Record<Exclude<PageKind, 'note'>, string>> = {
 };
 
 function kindOf(path: string): PageKind {
-  const [pathname = ''] = path.split('?');
+  // A link to a heading keeps it in the path: `/notes/<id>#Watering` is still the note's.
+  const [pathname = ''] = path.split(/[?#]/);
   const route = parseRoute(pathname);
   switch (route.name) {
     case 'note':

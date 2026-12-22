@@ -8,3 +8,4 @@ export * from './storage';
 export * from './transport';
 export * from './remote';
 export * from './ssh-host';
+export * from './git-credential';
