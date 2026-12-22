@@ -72,7 +72,7 @@ type RelayAppAuth =
   | { readonly kind: 'bearer'; readonly token: string; readonly baseUrl: string };
 
 /** `GET /app/session`'s answer; `offline` is any answer but a session or a sign-in to do. */
-export type RelaySessionAnswer =
+type RelaySessionAnswer =
   | { readonly status: 'signedIn'; readonly session: AppSession }
   | { readonly status: 'signedOut' }
   | { readonly status: 'offline' };
