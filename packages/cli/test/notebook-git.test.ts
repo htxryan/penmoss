@@ -440,7 +440,7 @@ describe('penmoss notebook over system git', () => {
     const seen = join(root.path, 'helper-425.log');
     writeFileSync(
       helper,
-      `#!/bin/sh\n[ "$1" = get ] || exit 0\ncat >> "${seen}"\necho username=ryan\necho password=gho_gitsown425\n`,
+      `#!/bin/sh\n[ "$1" = get ] || exit 0\ncat >> "${seen}"\necho username=ryan\necho password=gho_aaaa425\n`,
       { mode: 0o755 },
     );
     const global = join(root.path, 'gitconfig-425');
@@ -470,7 +470,7 @@ describe('penmoss notebook over system git', () => {
     );
     // Asked for this repository, once, and the account kept.
     expect((await cli(['new', 'One', '--notebook', 'nb'])).code).toBe(0);
-    expect(asked).toEqual(['gho_gitsown425']);
+    expect(asked).toEqual(['gho_aaaa425']);
     expect(readFileSync(seen, 'utf8')).toContain('path=ryan/notes.git');
     expect(readFileSync(join(root.path, 'm', 'notebooks.json'), 'utf8')).not.toContain('gho_');
 
@@ -479,7 +479,7 @@ describe('penmoss notebook over system git', () => {
     await ssh(['notebook', 'add', 'git@github.com:ryan/notes.git', '--name', 'nb']);
     const refused = await ssh(['new', 'Two', '--notebook', 'nb']);
     expect(refused.stderr).toContain('GH007');
-    expect(asked).toEqual(['gho_gitsown425']);
+    expect(asked).toEqual(['gho_aaaa425']);
   });
 
   it('uses the GitHub no-reply address and recovers from GH007 for an SSH host alias (PEN-415)', async () => {
