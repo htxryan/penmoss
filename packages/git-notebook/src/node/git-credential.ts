@@ -12,7 +12,7 @@ export type CredentialAnswer =
   | { readonly ok: true; readonly token: string }
   | { readonly ok: false; readonly reason: 'no_credential' | 'timeout' };
 
-export interface CredentialRun {
+interface CredentialRun {
   readonly command: string;
   readonly args: readonly string[];
   readonly env: Readonly<Record<string, string>>;
@@ -20,7 +20,7 @@ export interface CredentialRun {
   readonly timeoutMs: number;
 }
 
-export interface CredentialRan {
+interface CredentialRan {
   readonly kind: string;
   readonly code?: number | null;
   readonly stdout?: string;
