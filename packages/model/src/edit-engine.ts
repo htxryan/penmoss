@@ -19,6 +19,7 @@ import {
   serializeMarkdown,
   type LinkResolver,
 } from '@penmoss/core';
+import { LIST_TYPES } from '@penmoss/core/doc-json';
 import { schema } from '@penmoss/core/schema';
 import { DESCRIPTION_MAX_CHARS } from '@penmoss/core/ai-description';
 import { readDescription, setHandDescription } from './description';
@@ -432,11 +433,9 @@ function planOp(live: Y.Doc, op: EditOp, links: LinkResolver): EditPlan | EditFa
   }
 }
 
-const LISTS = new Set(['bulletList', 'orderedList', 'taskList']);
-
 /** Whether two lists side by side are one list: the same kind (a checklist is its own). */
 function joins(a: PMNode | undefined, b: PMNode | undefined): a is PMNode {
-  return !!a && !!b && a.type === b.type && LISTS.has(a.type.name);
+  return !!a && !!b && a.type === b.type && LIST_TYPES.has(a.type.name);
 }
 
 /**
