@@ -133,9 +133,12 @@ class LongNoteTypingInstrumentedTest {
         val median = sorted[sorted.size / 2]
         // The same line every budget prints (scripts/budget.mjs), so CI's step summary lists it.
         Log.i(TAG, "[budget] android: typing in a 10,000-word note, median of ${ms.size}: ${"%.1f".format(median)} ms (limit $MEDIAN_LIMIT_MS ms), p95 ${"%.1f".format(p95)} ms")
-        Log.i(TAG, "[budget] android: typing in a 10,000-word note, p95 of ${ms.size}: ${"%.1f".format(p95)} ms (ceiling $P95_CEILING_MS ms); slowest [index, kind, ms]: $slowest")
+        Log.i(TAG, "[budget] android: typing in a 10,000-word note, p95 of ${ms.size}: ${"%.1f".format(p95)} ms (limit $P95_LIMIT_MS ms); slowest [index, kind, ms]: $slowest")
+        // A keystroke stamped before the probe was there was not timed from its press (PEN-419).
+        val misstamped = decode(js("JSON.stringify(penmossKeys.keys.filter(k => k.start < penmossKeys.since).map(k => [k.kind, Math.round(k.start), Math.round(k.end)]))"))
+        assertEquals("keystrokes stamped before the probe started, as [kind, stamped, done]", "[]", misstamped)
         assertTrue("typing's median was ${median}ms, over $MEDIAN_LIMIT_MS ms", median < MEDIAN_LIMIT_MS)
-        assertTrue("typing's p95 was ${p95}ms, over $P95_CEILING_MS ms; slowest: $slowest", p95 < P95_CEILING_MS)
+        assertTrue("typing's p95 was ${p95}ms, over $P95_LIMIT_MS ms; slowest: $slowest", p95 < P95_LIMIT_MS)
     }
 
     /**
@@ -162,9 +165,15 @@ class LongNoteTypingInstrumentedTest {
         return out.toString()
     }
 
+    /**
+     * A key press stamped with the time it is made, as a keyboard's is. `KeyEvent(action, code)`
+     * is stamped 0, which the page reads as a key pressed when it loaded: each Enter and Backspace
+     * then counted the page's whole age as its latency (PEN-419).
+     */
     private fun key(ic: InputConnection, code: Int) = onImeThread(ic) {
-        it.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
-        it.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+        val now = SystemClock.uptimeMillis()
+        it.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0))
+        it.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0))
     }
 
     /** The WebView's InputConnection, once Chromium reports a focused editable element. */
@@ -234,10 +243,10 @@ class LongNoteTypingInstrumentedTest {
         const val MEDIAN_LIMIT_MS = 100.0
 
         /**
-         * The p95 is recorded (the plan's ask) under a ceiling only: on CI's emulator one keystroke in
-         * twenty took seconds (3.4 s), which its own issue follows up with the slowest kinds logged here.
+         * CI's emulator measured a 50 ms p95 once Enter and Backspace carried their own times
+         * (PEN-419, A1998); three times that, for a slower runner.
          */
-        const val P95_CEILING_MS = 10_000.0
+        const val P95_LIMIT_MS = 150.0
 
         /**
          * Each keystroke from its key or input event (the capture phase, first in) to the editor's
@@ -261,6 +270,7 @@ class LongNoteTypingInstrumentedTest {
               });
               window.penmossKeys = {
                 keys,
+                since: performance.now(),
                 reset: () => { keys.length = 0; current = null; },
                 pending: () => keys.filter((key) => !key.end).length,
               };
