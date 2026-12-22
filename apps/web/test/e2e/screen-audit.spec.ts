@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import { expect, seeded, test, type Page } from './fixtures';
+import { visit } from './support/app';
 
 // PEN-204: every screen at a phone's size (375 × 812) and a laptop's (1280 × 800), light and dark,
 // through the UI audit (scripts/ui-audit.cjs): no Title Case misses,
@@ -18,6 +19,8 @@ const SIZES = {
 } as const;
 
 test.use({
+  // Settings has Privacy, and its usage data page, only on a Mac with analytics.
+  analytics: { consent: 'yes' },
   seed: {
     name: 'Notes',
     folders: ['Projects'],
@@ -36,13 +39,6 @@ test.use({
     ],
   },
 });
-
-/** A screen, once it has settled. */
-async function visit(page: Page, path: string): Promise<void> {
-  await page.goto(path);
-  await expect(page.locator('#root')).not.toBeEmpty();
-  await page.waitForLoadState('networkidle');
-}
 
 for (const [size, viewport] of Object.entries(SIZES)) {
   for (const colorScheme of ['light', 'dark'] as const) {
@@ -64,6 +60,7 @@ for (const [size, viewport] of Object.entries(SIZES)) {
         ];
         // Every Settings section this host shows, as its nav lists them.
         await visit(page, '/settings');
+        await expect(page.locator('#root')).not.toBeEmpty();
         const sections = await page
           .getByRole('navigation', { name: 'Settings Sections' })
           .getByRole('link')
@@ -74,6 +71,7 @@ for (const [size, viewport] of Object.entries(SIZES)) {
           );
         expect(sections.length).toBeGreaterThanOrEqual(10);
         const found: string[] = [];
+        const shown = new Map<string, string>();
         for (const path of [...screens, ...sections]) {
           await visit(page, path);
           // A seeded note arrives with the first sync, which a slow runner may not have finished.
@@ -82,6 +80,10 @@ for (const [size, viewport] of Object.entries(SIZES)) {
               timeout: 40_000,
             });
           }
+          // Its own screen, not the one before it.
+          const text = await page.getByRole('main').innerText();
+          expect(shown.get(text), `${path} shows its own screen`).toBeUndefined();
+          shown.set(text, path);
           const { findings } = await audit(page);
           found.push(
             ...findings.map((each) => `${path} · ${each.kind}: ${each.where} ${each.detail}`),

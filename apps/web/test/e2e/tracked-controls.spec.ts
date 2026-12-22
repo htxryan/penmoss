@@ -11,7 +11,7 @@
 // proof ends on the fixture note with its widgets in view.
 import { CLICK_NAMES, COMMAND_NAMES, RETIRED_CLICK_NAMES } from '@penmoss/analytics';
 import { connectContext, expect, GitHost, seeded, test, type Page } from './fixtures';
-import { body, holdForProof } from './support/app';
+import { body, holdForProof, visit } from './support/app';
 import { SYMBOL_PICKER } from './keys';
 
 const RUN = `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
@@ -222,12 +222,6 @@ async function audit(
   return { misses: found.misses.map((miss) => ({ screen, ...miss })), checked: found.checked };
 }
 
-/** A page of the app, once it has drawn and the Mac's answers have come. */
-async function open(page: Page, path: string): Promise<void> {
-  await page.goto(path);
-  await page.waitForLoadState('networkidle');
-}
-
 /** Clicks every closed section and folder in the sidebar open, until none is left. */
 async function openSidebar(page: Page): Promise<void> {
   const sidebar = page.locator('#app-sidebar');
@@ -350,7 +344,7 @@ test('every control on screen has its own id or a reason (PEN-175 ac1)', async (
   }
 
   // --- Home, with every sidebar section and folder open.
-  await open(page, '/');
+  await visit(page, '/');
   await expect(page.locator('#app-sidebar')).toBeVisible();
   await openSidebar(page);
   // The audit finds a control with no id: one put there for the purpose, named as a miss.
@@ -368,7 +362,7 @@ test('every control on screen has its own id or a reason (PEN-175 ac1)', async (
 
   // --- Settings: every section its nav lists, a notebook's own page with each tab, its agents,
   // the usage data, and the theme editor.
-  await open(page, '/settings');
+  await visit(page, '/settings');
   const sections = page.getByRole('navigation', { name: 'Settings Sections' }).getByRole('link');
   // Read once the nav is drawn: on a busy machine the page can still be loading here.
   await expect(sections.first()).toBeVisible();
@@ -379,34 +373,34 @@ test('every control on screen has its own id or a reason (PEN-175 ac1)', async (
   );
   expect(paths.length).toBeGreaterThanOrEqual(13);
   for (const path of paths) {
-    await open(page, path);
+    await visit(page, path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await check(page, path.slice(1));
   }
   const id = seeded(notebook).info.notebookId;
-  await open(page, `/settings/git-notebooks/${id}`);
+  await visit(page, `/settings/git-notebooks/${id}`);
   const tabs = page.getByRole('tablist').first().getByRole('tab');
   for (let tab = 0; tab < (await tabs.count()); tab++) {
     await tabs.nth(tab).click();
     await check(page, `settings/git-notebooks/<id> · tab ${tab + 1}`);
   }
-  await open(page, `/settings/agents/${id}`);
+  await visit(page, `/settings/agents/${id}`);
   await check(page, 'settings/agents/<id>');
-  await open(page, '/settings/privacy/data');
+  await visit(page, '/settings/privacy/data');
   await check(page, 'settings/privacy/data');
-  await open(page, '/settings/appearance');
+  await visit(page, '/settings/appearance');
   await page.getByRole('button', { name: /^Customize / }).click();
   await expect(page.getByTestId('custom-theme-editor')).toBeVisible();
   await check(page, 'settings/appearance · theme editor');
 
   // --- Tags, Trash and Graph.
   for (const path of ['/tags', '/trash', '/graph']) {
-    await open(page, path);
+    await visit(page, path);
     await check(page, path.slice(1));
   }
 
   // --- Search and the command palette, over Home.
-  await open(page, '/');
+  await visit(page, '/');
   await page.keyboard.press('ControlOrMeta+Shift+KeyF');
   await expect(page.getByTestId('search')).toBeVisible();
   await page.keyboard.type('fixture');
@@ -421,7 +415,7 @@ test('every control on screen has its own id or a reason (PEN-175 ac1)', async (
   // --- The fixture note: every widget, its menus, the toolbar, the link form, the lightbox and
   // the side panel.
   const noteId = seeded(notebook).noteIds[0]!;
-  await open(page, `/notes/${noteId}`);
+  await visit(page, `/notes/${noteId}`);
   await expect(page.getByTestId('note-view')).toHaveAttribute('data-ready', 'true');
   const editor = body(page);
   for (const widget of [
@@ -523,7 +517,7 @@ test('every control on screen has its own id or a reason (PEN-175 ac1)', async (
   }
 
   // The proof: the fixture note, its widgets in view, once no control was missed.
-  await open(page, `/notes/${noteId}`);
+  await visit(page, `/notes/${noteId}`);
   await expect(page.getByTestId('note-view')).toHaveAttribute('data-ready', 'true');
   await editor.locator('.pm-callout').first().scrollIntoViewIfNeeded();
 

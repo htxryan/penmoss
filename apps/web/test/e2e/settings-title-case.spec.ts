@@ -2,7 +2,7 @@ import { titleCaseProblem } from '@penmoss/core/title-case';
 import { BUILT_IN_THEMES } from '@penmoss/ui/theme';
 import { SETTINGS_PAGES } from '../../src/settings/settings-index';
 import { expect, seeded, test, type Page } from './fixtures';
-import { holdForProof } from './support/app';
+import { holdForProof, visit } from './support/app';
 
 // PEN-137 ac42 (A938 amended): every Settings section names its labels, legends, headings,
 // switches, buttons, tabs and status chips in Title Case. Each page is opened (Privacy's Advanced,
@@ -100,10 +100,9 @@ function problems(found: readonly Name[]): string[] {
 
 /** A page of Settings, once its title is there and its rows have settled. */
 async function open(page: Page, path: string): Promise<void> {
-  await page.goto(path);
+  // Settled: the Mac's answers (the CLI's state, the model, the agent copies) arrive a moment later.
+  await visit(page, path);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  // The Mac's answers (the CLI's state, the model, the agent copies) arrive a moment later.
-  await page.waitForLoadState('networkidle');
 }
 
 test('every Settings section names its controls in Title Case', async ({ page, notebook }) => {
