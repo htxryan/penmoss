@@ -117,12 +117,10 @@ async function drawRectangle(
   await expect(canvas).toBeVisible();
   const box = (await canvas.boundingBox())!;
   const before = Number(await drawn(page).getAttribute('data-shapes'));
-  // The toolbar's Rectangle, not its R: just after the editor opens, a key can reach the page
-  // before the drawing's frame has focus, and the tool never changes (PEN-402: 2 of 79 CI runs).
-  const rectangle = canvasFrame(page).getByRole('radio', { name: /^Rectangle/ });
-  // Its input is see-through and takes no pointer; the label around it is the button.
-  await canvasFrame(page).locator('label', { has: rectangle }).click();
-  await expect(rectangle).toBeChecked();
+  // By its key, with no click in the canvas first: the drawing has the keyboard from the moment it
+  // opens. In 2 of 100 openings the keys went to the page around it (PEN-423).
+  await page.keyboard.press('r');
+  await expect(canvasFrame(page).getByRole('radio', { name: /^Rectangle/ })).toBeChecked();
   await page.mouse.move(box.x + from.x, box.y + from.y);
   await page.mouse.down();
   await page.mouse.move(box.x + to.x, box.y + to.y, { steps: 8 });
