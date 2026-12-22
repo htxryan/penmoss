@@ -4,7 +4,7 @@
  * only where it differs.
  */
 import { createRequire } from 'node:module';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type Request } from '@playwright/test';
 import { NEW_NOTE } from '../keys';
 
 export type LayoutFindingKind =
@@ -64,6 +64,62 @@ export function collectErrors(page: Page, expected?: RegExp): string[] {
  */
 export async function holdForProof(page: Page, ms: number): Promise<void> {
   if (process.env['PENMOSS_PROOF'] === '1') await page.waitForTimeout(ms);
+}
+
+/** How long the page asks for nothing before a screen counts as settled (`networkidle`'s own). */
+const QUIET_MS = 500;
+
+/** Resolves once `page` has had no request under way, of those made from now on, for QUIET_MS. */
+function quiet(page: Page): Promise<void> {
+  return new Promise((resolve) => {
+    const open = new Set<Request>();
+    let timer: NodeJS.Timeout | undefined;
+    const settle = () => {
+      clearTimeout(timer);
+      if (open.size === 0) timer = setTimeout(done, QUIET_MS);
+    };
+    const started = (request: Request) => {
+      open.add(request);
+      settle();
+    };
+    const ended = (request: Request) => {
+      if (open.delete(request)) settle();
+    };
+    const done = () => {
+      page.off('request', started);
+      page.off('requestfinished', ended);
+      page.off('requestfailed', ended);
+      resolve();
+    };
+    page.on('request', started);
+    page.on('requestfinished', ended);
+    page.on('requestfailed', ended);
+    settle();
+  });
+}
+
+/**
+ * Shows `path`, settled: the page's first visit loads the app, and each later one moves inside
+ * it, as a link does. For a test that tours many screens on one page.
+ *
+ * Never `page.goto` in such a tour (PEN-421). The dev server sends the app as about 1,000 modules,
+ * so each load is about 1,000 requests, and after some 22,500 of them Chromium drops everything
+ * the page has under way: the next load stays on "Opening Penmoss…" until the test times out. A
+ * tour of 24 loads is right at that limit, so it fails only sometimes, and a longer timeout
+ * doesn't help.
+ */
+export async function visit(page: Page, path: string): Promise<void> {
+  if (page.url() === 'about:blank') {
+    await page.goto(path);
+    await page.waitForLoadState('networkidle');
+    return;
+  }
+  const settled = quiet(page);
+  await page.evaluate((to) => {
+    window.history.pushState(null, '', to);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }, path);
+  await settled;
 }
 
 /** The open note's editor. */

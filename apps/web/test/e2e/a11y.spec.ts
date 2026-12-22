@@ -13,7 +13,7 @@ import {
 import { LINE_END, NEW_FOLDER, NEW_NOTE, SELECT_TO_LINE_START, VERSION_HISTORY } from './keys';
 import { noteAction } from './note-menu';
 import { pushed } from './support/sync';
-import { body, collectErrors, ULID } from './support/app';
+import { body, collectErrors, ULID, visit } from './support/app';
 
 // T36, extended by T31: no serious or critical axe violations (WCAG 2.0, 2.1 and 2.2 A and AA)
 // on every main screen, light and dark, at desktop and phone widths; every built-in theme on a
@@ -160,9 +160,8 @@ async function settings(page: Page, path: string) {
   const target = path === '/settings' ? '/settings/appearance' : path;
   const nav = page.getByRole('navigation', { name: 'Settings Sections' });
   const link = nav.locator(`a[href="${target}"]`);
-  // Navigate in-app via ⌘, and the section nav instead of full page.goto() reloads: the serial
-  // axe suite visits 34 Settings pages across 4 passes, and cold reloads under 2-worker CI load
-  // collided with concurrent CLI/git tests and stalled >15 s on "Opening Penmoss…" (W11).
+  // In the app, through ⌘, and the section nav, never page.goto(): the serial axe suite visits 34
+  // Settings pages on one page, more loads than Chromium's network lasts for (`visit`, PEN-421).
   if (await link.isVisible()) {
     if ((await link.getAttribute('aria-current')) !== 'page') await link.click();
   } else {
@@ -533,8 +532,10 @@ test.describe.serial('no serious axe violations in every built-in theme', () => 
     await page.keyboard.press('Enter');
     await page.keyboard.type("const beds = 4; // by the fence\nplant('tomato');");
     await expect(page.locator('.hljs-keyword').first()).toBeVisible();
-    // Each check reloads the app: leave only once the notebook is stored and pushed.
+    // The checks leave the note: only once the notebook is stored and pushed, and the sync's toast
+    // is gone, or the first check can read it as it fades.
     await pushed(page);
+    await expect(page.getByTestId('toast-stack')).toBeEmpty({ timeout: 15_000 });
   });
 
   test.afterAll(async () => {
@@ -545,7 +546,8 @@ test.describe.serial('no serious axe violations in every built-in theme', () => 
   for (const theme of BUILT_IN_THEMES) {
     for (const mode of ['Light', 'Dark'] as const) {
       test(`${theme.name}, ${mode.toLowerCase()}`, async () => {
-        await page.goto('/settings/appearance');
+        // In the app: 32 loads of one page are more than Chromium's network lasts for (PEN-421).
+        await visit(page, '/settings/appearance');
         const settings = page.getByTestId('appearance-settings');
         await settings.locator(`label.theme-card[data-theme-id="${theme.id}"]`).click();
         await settings.getByTestId('theme-mode').getByText(mode).click();
@@ -553,7 +555,7 @@ test.describe.serial('no serious axe violations in every built-in theme', () => 
         await expect(page.locator('html')).toHaveAttribute('data-mode', mode.toLowerCase());
         await settled(page);
         expect(await seriousViolations(page), `${theme.id} ${mode} appearance`).toEqual([]);
-        await page.goto(`/notes/${id}`);
+        await visit(page, `/notes/${id}`);
         await expect(page.getByTestId('note-view')).toHaveAttribute('data-ready', 'true');
         await expect(page.locator('.hljs-keyword').first()).toBeVisible();
         await settled(page);
