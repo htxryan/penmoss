@@ -1,7 +1,6 @@
 package app.penmoss.engine.settings
 
 import app.penmoss.engine.Contracts
-import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.int
@@ -55,16 +54,8 @@ class GlyphSearchTest {
     }
 
     @Test
-    fun normalisesEveryKindOfSpaceWithAPatternAndroidCompiles() {
+    fun normalisesEveryKindOfSpace() {
         assertEquals("arrow up", GlyphSearch.normalise("Arrow\u00A0\u3000\u2028 up\uFEFF"))
-        // Android's ICU regex refuses the (?U) flag, which the JVM accepts (b17): no app code has it.
-        val flagged = File("..").walk()
-            .onEnter { it.name != "build" && !it.name.startsWith(".") }
-            .filter { it.isFile && it.extension == "kt" && "${File.separator}main${File.separator}" in it.path }
-            .filter { "(?U)" in it.readText() }
-            .map { it.path }
-            .toList()
-        assertEquals(emptyList<String>(), flagged)
     }
 
     @Test

@@ -1,7 +1,6 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { desktopConfig } from '../../src/config';
 import { loadPreferences, savePreferences } from '../../src/preferences';
@@ -96,20 +95,6 @@ describe('keep on top (T46, A720)', () => {
   it('makes the capture window a panel on a Mac, which can show over full screen (A915)', () => {
     expect(captureWindowOptions('darwin')).toEqual({ type: 'panel' });
     expect(captureWindowOptions('linux')).toEqual({});
-  });
-
-  it('leaves every Space change to this module, which never transforms the app (A915)', () => {
-    const src = fileURLToPath(new URL('../../src', import.meta.url));
-    const callers = readdirSync(src)
-      .filter((file) => file.endsWith('.ts') && file !== 'mac-window.ts')
-      .filter((file) =>
-        readFileSync(join(src, file), 'utf8').includes('setVisibleOnAllWorkspaces('),
-      );
-    expect(callers).toEqual([]);
-    const own = readFileSync(join(src, 'mac-window.ts'), 'utf8');
-    const calls = own.match(/window\.setVisibleOnAllWorkspaces\([^;]*\);/g) ?? [];
-    expect(calls).toHaveLength(2);
-    for (const call of calls) expect(call).toContain('skipTransformProcessType: true');
   });
 
   it('takes only a true or false from a page', () => {

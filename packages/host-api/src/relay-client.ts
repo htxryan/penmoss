@@ -20,7 +20,7 @@ import {
 import { decodeWire, encodeWire, placeKey } from '@penmoss/git-notebook';
 import type { DesktopFrameRequest } from './frames';
 import type { GitAnswer, GitNotebookInfo, RelayNotebookInfo } from './git';
-import type { ExtensionTokenSummary } from './relay-bridge';
+import type { AppSession, ExtensionTokenSummary } from './relay-bridge';
 
 /** Default cadence for a kept browser tab or extension talking to a relay (A1712). */
 export const RELAY_BROWSER_CADENCE = { pushDelayS: 5, pullEveryMin: 1 } as const;
@@ -71,6 +71,12 @@ type RelayAppAuth =
   | { readonly kind: 'cookie'; readonly csrf: string; readonly baseUrl?: string }
   | { readonly kind: 'bearer'; readonly token: string; readonly baseUrl: string };
 
+/** `GET /app/session`'s answer; `offline` is any answer but a session or a sign-in to do. */
+export type RelaySessionAnswer =
+  | { readonly status: 'signedIn'; readonly session: AppSession }
+  | { readonly status: 'signedOut' }
+  | { readonly status: 'offline' };
+
 interface RelayAppClientOptions {
   readonly auth: RelayAppAuth;
   readonly fetch?: typeof fetch;
@@ -114,6 +120,10 @@ function decodeClipHeader(response: Response, name: string): string {
 }
 
 interface RelayAppClient {
+  /** Who is signed in (`GET /app/session`), which also renews the session. */
+  session(): Promise<RelaySessionAnswer>;
+  /** Is This Your Computer?'s answer: the session's lifetime follows it. */
+  answerMode(mode: 'kept' | 'shared'): Promise<boolean>;
   listNotebooks(
     cadence?: (each: RelayNotebookInfo) => RelayNotebookCadence,
   ): Promise<{ readonly notebooks: readonly GitNotebookInfo[]; readonly signedOut: boolean }>;
@@ -206,11 +216,38 @@ export function createRelayAppClient(options: RelayAppClientOptions): RelayAppCl
     }
   };
 
+  // A read needs no call token: a cookie's goes with it, a bearer's is its own.
+  const readHeaders = (): Record<string, string> => (auth.kind === 'bearer' ? authHeaders() : {});
+
   return {
+    session: async () => {
+      try {
+        const response = await http(urlFor('/app/session'), requestInit('GET', readHeaders()));
+        if (response.status === 401) return { status: 'signedOut' };
+        if (!response.ok) return { status: 'offline' };
+        return { status: 'signedIn', session: (await response.json()) as AppSession };
+      } catch {
+        return { status: 'offline' };
+      }
+    },
+
+    answerMode: async (mode) => {
+      try {
+        const response = await http(
+          urlFor('/app/session'),
+          requestInit('POST', authHeaders({ 'content-type': 'application/json' }), {
+            body: JSON.stringify({ mode }),
+          }),
+        );
+        return response.ok;
+      } catch {
+        return false;
+      }
+    },
+
     listNotebooks: async (cadence) => {
       try {
-        const headers = auth.kind === 'bearer' ? { authorization: `Bearer ${auth.token}` } : {};
-        const response = await http(urlFor('/app/notebooks'), requestInit('GET', headers));
+        const response = await http(urlFor('/app/notebooks'), requestInit('GET', readHeaders()));
         if (response.status === 401) return { notebooks: [], signedOut: true };
         if (!response.ok) return { notebooks: [], signedOut: false };
         const body = (await response.json().catch(() => null)) as {
@@ -365,8 +402,7 @@ export function createRelayAppClient(options: RelayAppClientOptions): RelayAppCl
 
     listExtensions: async () => {
       try {
-        const headers = auth.kind === 'bearer' ? { authorization: `Bearer ${auth.token}` } : {};
-        const response = await http(urlFor('/app/extensions'), requestInit('GET', headers));
+        const response = await http(urlFor('/app/extensions'), requestInit('GET', readHeaders()));
         if (!response.ok) return null;
         const body = (await response.json().catch(() => null)) as {
           ok?: boolean;

@@ -3,8 +3,9 @@
  * same seeded synthetic vault as the server benchmark), snippets included.
  */
 import { parseQuery } from '@penmoss/core/search';
-import { expect, it } from 'vitest';
+import { it } from 'vitest';
 import { syntheticVault } from '@penmoss/test-kit/synthetic-vault';
+import { budget } from '../../../scripts/budget.mjs';
 import { LocalSearchIndex } from '../src/local-index';
 
 const NOTES = 5000;
@@ -54,5 +55,5 @@ it(`answers offline queries on a ${NOTES}-note vault within ${TARGET_MS} ms`, ()
   console.info(
     `[t22] offline index on ${NOTES} notes: built in ${fmt(buildMs)}\n${lines.join('\n')}`,
   );
-  expect(worst).toBeLessThan(TARGET_MS);
+  budget(`model: offline search of ${NOTES} notes, slowest`, worst, TARGET_MS);
 });

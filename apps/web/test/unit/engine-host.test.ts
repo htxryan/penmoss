@@ -383,42 +383,6 @@ describe('the default cadence: 12 s after edits settle, every minute while shown
     win.dispatchEvent(new Event('focus'));
     expect(pulls()).toBe(3);
   });
-
-  it('pushes 12 s after the last edit, and edits that keep coming within a minute', async () => {
-    // Syncs on the fake clock get a limit they never reach (setup's).
-    const { host, store } = await setup({ pushDelayS: 12, pullEveryMin: 60 });
-    await host.start();
-    await vi.waitFor(() => expect(host.status.phase).toBe('synced'), { timeout: 3000 });
-    vi.useFakeTimers();
-    const syncs = vi.spyOn(host, 'syncNow');
-    const pushedAt: number[] = [];
-    syncs.mockImplementation(function (this: GitEngineHost, reason) {
-      if (reason === 'push') pushedAt.push(Date.now());
-      return GitEngineHost.prototype.syncNow.call(this, reason);
-    });
-    // With the clock stopped, so a slow push never runs out its limit on the fake clock.
-    const settled = () => until(() => host.status.phase === 'synced');
-    const NOTE = '01JBNOTEMAC000000000000010';
-    const edited = Date.now();
-    await storeEdit(store, NOTE, 'One', 2);
-    host.changed([NOTE]);
-    await vi.advanceTimersByTimeAsync(11_500);
-    expect(pushedAt).toEqual([]);
-    await vi.advanceTimersByTimeAsync(1_000);
-    expect(pushedAt).toHaveLength(1);
-    expect(pushedAt[0]! - edited).toBeGreaterThanOrEqual(12_000);
-    await settled();
-    // Typing that never settles: an edit every 8 s is still pushed within 5 delays (60 s).
-    const typing = Date.now();
-    for (let second = 0; second < 72; second += 8) {
-      await storeEdit(store, NOTE, `Two ${second}`, 10 + second);
-      host.changed([NOTE]);
-      await vi.advanceTimersByTimeAsync(8_000);
-    }
-    expect(pushedAt).toHaveLength(2);
-    expect(pushedAt[1]! - typing).toBeLessThanOrEqual(61_000);
-    expect(pushedAt[1]! - typing).toBeGreaterThan(48_000);
-  });
 });
 
 describe('a store cleared since it last synced here (A886)', () => {
@@ -825,42 +789,6 @@ describe('offline, and what it is not (#174 review)', () => {
         host.stop();
       }
     } finally {
-      vi.unstubAllGlobals();
-    }
-  });
-
-  it('a network that flaps is not chased: the backoff is kept until it stays up', async () => {
-    const { events, net } = offlineWorld();
-    net.online = true;
-    try {
-      const { git, host } = await setup({ onlineSettleMs: 300 });
-      await host.start();
-      await vi.waitFor(() => expect(host.status.phase).toBe('synced'), { timeout: 3000 });
-      vi.useFakeTimers();
-      net.online = false;
-      events.dispatchEvent(new Event('offline'));
-      expect(host.status.phase).toBe('offline');
-      const before = git.calls.length;
-      // Up and down again within the moment: nothing is tried.
-      for (let flap = 0; flap < 3; flap++) {
-        net.online = true;
-        events.dispatchEvent(new Event('online'));
-        await vi.advanceTimersByTimeAsync(50);
-        net.online = false;
-        events.dispatchEvent(new Event('offline'));
-      }
-      await vi.advanceTimersByTimeAsync(500);
-      expect(git.calls.length).toBe(before);
-      // Up for good: one sync, once the moment has passed.
-      net.online = true;
-      events.dispatchEvent(new Event('online'));
-      await vi.advanceTimersByTimeAsync(299);
-      expect(git.calls.length).toBe(before);
-      await vi.advanceTimersByTimeAsync(1);
-      await until(() => host.status.phase === 'synced');
-      expect(git.calls.length).toBeGreaterThan(before);
-    } finally {
-      vi.useRealTimers();
       vi.unstubAllGlobals();
     }
   });

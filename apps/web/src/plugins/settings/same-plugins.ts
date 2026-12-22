@@ -10,8 +10,9 @@ import { deviceStorage } from '../../device-pref';
 import type { OpenSourcesState, GitSource } from '../../sources';
 import { plugins } from '../host/service';
 import { bestEffort } from '@penmoss/core/best-effort';
+import { createEmitter } from '../../store';
 
-const listeners = new Set<() => void>();
+const listeners = createEmitter();
 let same: boolean | null = null;
 
 function readChoice(): boolean {
@@ -30,12 +31,11 @@ export function setSamePlugins(on: boolean): void {
     if (on) deviceStorage()?.setItem(SAME_PLUGINS_KEY, 'true');
     else deviceStorage()?.removeItem(SAME_PLUGINS_KEY);
   });
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
 const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+  return listeners.subscribe(listener);
 };
 
 export function useSamePluginsChoice(): boolean {

@@ -19,6 +19,7 @@ import { fromMarkdownExtensions, micromarkExtensions, toMarkdownOptions } from '
 import { unresolvedLinks, type CodecContext, type LinkResolver } from './context';
 import type { WikiReference } from './mdast-types';
 import { isSafeHref } from './safe-href';
+import { LIST_TYPES } from '../doc-json';
 
 export interface ParsedNote {
   /** Null when the file has no frontmatter block. */
@@ -64,8 +65,6 @@ export interface LinedNote extends ParsedNote {
   readonly lines: ReadonlyArray<BlockLines | null>;
   readonly titleLine: number | null;
 }
-
-const LIST_NODES = new Set(['bulletList', 'orderedList', 'taskList']);
 
 const parseWith = (source: string) =>
   fromMarkdown(source, {
@@ -148,7 +147,7 @@ export function parseMarkdownWithLines(markdown: string, context: CodecContext =
     let items = node.type === 'list' ? node.children : [];
     for (const block of made) {
       blocks.push(block);
-      if (node.type === 'list' && LIST_NODES.has(block.type.name)) {
+      if (node.type === 'list' && LIST_TYPES.has(block.type.name)) {
         const mine = items.slice(0, block.childCount);
         items = items.slice(block.childCount);
         const spans = mine.map(spanOf);

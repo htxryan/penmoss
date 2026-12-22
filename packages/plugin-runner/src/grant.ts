@@ -9,6 +9,7 @@
  * viewer that made the page's frame can't stand in for the page (P5): it sees the URL (the
  * nonce), never the token.
  */
+import { fromBase64Url, toBase64Url } from '@penmoss/core/base64';
 import { validNetworkHost } from './hosts';
 
 /** What a frame is: a plugin's own UI, or a page's content (each with its own grants). */
@@ -56,16 +57,10 @@ function validAssets(url: unknown, kind: FrameKind = 'plugin'): url is string {
 
 const encoder = new TextEncoder();
 
-function base64url(bytes: Uint8Array): string {
-  let text = '';
-  for (const byte of bytes) text += String.fromCharCode(byte);
-  return btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-function fromBase64url(text: string): Uint8Array | null {
+/** Null for text that isn't base64url: a grant from outside may be anything. */
+function bytesOf(text: string): Uint8Array | null {
   try {
-    const plain = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
-    return Uint8Array.from(plain, (char) => char.charCodeAt(0));
+    return fromBase64Url(text);
   } catch {
     return null;
   }
@@ -84,12 +79,12 @@ export function frameKey(raw: Uint8Array): Promise<CryptoKey> {
 }
 
 async function mac(key: CryptoKey, text: string): Promise<string> {
-  return base64url(new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode(text))));
+  return toBase64Url(new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode(text))));
 }
 
 /** A new grant's nonce. */
 export function newNonce(): string {
-  return base64url(crypto.getRandomValues(new Uint8Array(16)));
+  return toBase64Url(crypto.getRandomValues(new Uint8Array(16)));
 }
 
 /** The runner's query for a grant (`g`, `s`) and the token its page will hold. */
@@ -97,7 +92,7 @@ export async function signGrant(
   key: CryptoKey,
   grant: FrameGrant,
 ): Promise<{ readonly query: string; readonly token: string }> {
-  const payload = base64url(encoder.encode(JSON.stringify(grant)));
+  const payload = toBase64Url(encoder.encode(JSON.stringify(grant)));
   const sig = await mac(key, `grant:${payload}`);
   return { query: `g=${payload}&s=${sig}`, token: await frameToken(key, grant.nonce) };
 }
@@ -114,7 +109,7 @@ export async function verifyGrant(
   now: number = Date.now(),
 ): Promise<FrameGrant | null> {
   const payload = params.get('g');
-  const sig = fromBase64url(params.get('s') ?? '');
+  const sig = bytesOf(params.get('s') ?? '');
   if (!payload || !sig) return null;
   const good = await crypto.subtle.verify(
     'HMAC',
@@ -123,7 +118,7 @@ export async function verifyGrant(
     encoder.encode(`grant:${payload}`),
   );
   if (!good) return null;
-  const bytes = fromBase64url(payload);
+  const bytes = bytesOf(payload);
   if (!bytes) return null;
   let grant: unknown;
   try {

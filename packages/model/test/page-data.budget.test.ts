@@ -124,6 +124,7 @@ describe('page data writes on a page of 5,000 records', () => {
     expect(listPageRecords(doc, 'tasks')).toHaveLength(1000);
     budget('model: page data, add 1,000 records one by one', totalMs, 500);
     // Under quadratic scanning, records 700..999 would be ~3.4x slower than records 100..399.
-    expect(lateMs).toBeLessThan(Math.max(earlyMs * 2.5, 25));
+    const linear = Math.max(earlyMs * 2.5, 25);
+    budget('model: page data, records 700 to 999 beside 100 to 399', lateMs, linear);
   }, 60_000);
 });

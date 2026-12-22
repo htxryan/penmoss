@@ -1,10 +1,13 @@
 /**
  * Merge into Note (PEN-373, Note Composer) in the Mac app and the web: the note's text, tags and
  * properties go into another note, every link to it in the notebook points there instead, and the
- * note goes to Trash, where Restore brings it back (its text stays merged too).
+ * note goes to Trash, its tabs giving way to the other note. Restore brings it back from there (its
+ * text stays merged too).
  */
 import type { MergePlace } from '@penmoss/model/note-composer';
 import { createYjs14Replica } from '@penmoss/model/yjs14';
+import { sendToTrash } from '../notes';
+import { notePath } from '../router';
 import type { GitSource } from '../sources';
 
 export async function mergeNotes(
@@ -39,9 +42,7 @@ export async function mergeNotes(
       if (retargetLinks(doc, fromId, toId, title)) relinked += 1;
     });
   }
-  const folderId =
-    source.workspace.getState().snapshot.notes.find((entry) => entry.id === fromId)?.folderId ??
-    null;
-  await source.notes.deleteNote(fromId, { folderId });
+  const trashed = await sendToTrash(source.notes, [fromId], { goTo: notePath(toId) });
+  if (trashed.length === 0) throw new Error('the note couldn’t move to Trash');
   return { relinked };
 }

@@ -23,6 +23,7 @@ import {
 import { toMeta } from '@penmoss/model/records';
 import { WORKSPACE_RECORD_KEY } from '@penmoss/model/workspace';
 import { bestEffort } from '@penmoss/core/best-effort';
+import { createEmitter } from './observable';
 
 export type { NoteMeta, NoteRecord, UnloadWrite } from '@penmoss/model/record';
 
@@ -126,7 +127,7 @@ export class NoteStore implements ReplicaStore, AttachmentStore {
   /** This connection's own key part for `putOnUnload`: two pages going at once never collide. */
   private readonly page = Math.random().toString(36).slice(2, 10);
   /** Told which records each committed write changed (`onWrite`). */
-  private readonly writeListeners = new Set<(noteIds: readonly string[]) => void>();
+  private readonly writes = createEmitter<readonly string[]>();
   /** Records `adoptUnloadWrites` merged before anyone listened (for the first `onWrite`). */
   private adoptedIds: string[] = [];
 
@@ -200,22 +201,22 @@ export class NoteStore implements ReplicaStore, AttachmentStore {
    * opened (`adoptUnloadWrites`), before anyone listened, goes to the first listener.
    */
   onWrite(listener: (noteIds: readonly string[]) => void): () => void {
-    this.writeListeners.add(listener);
-    const adopted = this.adoptedIds;
-    this.adoptedIds = [];
-    if (adopted.length > 0) this.wrote(adopted);
-    return () => this.writeListeners.delete(listener);
-  }
-
-  private wrote(noteIds: readonly string[]): void {
-    if (noteIds.length === 0) return;
-    for (const listener of this.writeListeners) {
+    // One listener's failure must not reach the write, or keep the next from hearing of it.
+    const stop = this.writes.subscribe((noteIds) => {
       try {
         listener(noteIds);
       } catch (error) {
         console.warn('[idb] a write listener failed', error);
       }
-    }
+    });
+    const adopted = this.adoptedIds;
+    this.adoptedIds = [];
+    if (adopted.length > 0) this.wrote(adopted);
+    return stop;
+  }
+
+  private wrote(noteIds: readonly string[]): void {
+    if (noteIds.length > 0) this.writes.emit(noteIds);
   }
 
   async put(record: NoteRecord): Promise<void> {
@@ -438,7 +439,7 @@ export class NoteStore implements ReplicaStore, AttachmentStore {
       adopt(0);
       await finished;
       // Other windows read these now (T45, A711); before any listener, the first one hears them.
-      if (this.writeListeners.size > 0) this.wrote([...written]);
+      if (this.writes.size > 0) this.wrote([...written]);
       else this.adoptedIds.push(...written);
     }
     // Counted before the entries go: a page that closes first counts them again on the next open

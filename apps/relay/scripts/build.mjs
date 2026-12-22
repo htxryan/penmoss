@@ -46,6 +46,7 @@ const APP_DIST = join(here, 'app-dist');
 /** The app stylesheets shared by the relay's pages, concatenated into app-dist/relay/app.css. */
 const RELAY_CSS_SOURCES = [
   'packages/ui/src/app/shell/base.css',
+  'apps/web/src/shell/page.css',
   'packages/ui/src/app/shell/editor-tokens.css',
   'packages/ui/src/app/shell/sr-only.css',
   'packages/ui/src/app/shell/type.css',

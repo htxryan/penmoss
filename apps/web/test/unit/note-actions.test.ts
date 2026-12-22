@@ -5,7 +5,7 @@
  */
 import { WorkspaceError } from '@penmoss/model/workspace';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { moveNotes, tagNotes, trashNotes } from '../../src/notes/note-actions';
+import { moveNotes, sendToTrash, tagNotes, trashNotes } from '../../src/notes/note-actions';
 import { toasts } from '../../src/toasts/toasts';
 import { trashedNote } from '../../src/trash/trashed';
 import { oneSource, type OneSource } from './support/one-source';
@@ -76,6 +76,32 @@ describe('note-actions (A1980)', () => {
         .map((entry) => entry.id)
         .sort(),
     ).toEqual([idA, idB].sort());
+  });
+
+  it('sendToTrash leaves for Home or where it is told, and says which notes went', async () => {
+    const { notes, workspace } = await setup();
+    const [idA, idB] = ['Alpha', 'Beta'].map((title) => {
+      const id = notes.create(new Date(), { title });
+      workspace.registerNote(id, null);
+      return id;
+    }) as [string, string];
+    await Promise.all([notes.settled(idA), notes.settled(idB)]);
+
+    // Trashed from a list while another note shows: that note stays.
+    window.history.replaceState(null, '', '/notes/other');
+    const realDelete = notes.deleteNote.bind(notes);
+    vi.spyOn(notes, 'deleteNote').mockImplementation((id) =>
+      id === idB ? Promise.reject(new Error('disk full')) : realDelete(id),
+    );
+    expect(await sendToTrash(notes, [idA, idB], { activeId: 'other' })).toEqual([idA]);
+    expect(window.location.pathname).toBe('/notes/other');
+    // No Undo toast of its own: a folder's trash and a merge say it their way.
+    expect(trashedNote.get()).toBeNull();
+
+    await sendToTrash(notes, [idB], { activeId: idB });
+    expect(window.location.pathname).toBe('/');
+    await sendToTrash(notes, [idB], { goTo: '/notes/merged' });
+    expect(window.location.pathname).toBe('/notes/merged');
   });
 
   it('tagNotes adds and removes tags with consistent toast copy and continues past failures', async () => {

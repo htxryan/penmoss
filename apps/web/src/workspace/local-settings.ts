@@ -1,5 +1,6 @@
 import { isLocalSetting } from '@penmoss/core/settings';
 import { bestEffort } from '@penmoss/core/best-effort';
+import { createEmitter } from '../store';
 
 /**
  * The look and layout this device keeps alone (A1626): `localStorage`, shared by the app's windows
@@ -12,7 +13,7 @@ type Values = Record<string, unknown>;
 
 export class LocalSettings {
   private cached: Values | null = null;
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = createEmitter();
 
   /**
    * `storage` may be a function, asked on first use rather than now: the app's copy is made as
@@ -58,12 +59,11 @@ export class LocalSettings {
   }
 
   subscribe(listener: () => void): () => void {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+    return this.listeners.subscribe(listener);
   }
 
   private changed(): void {
-    for (const listener of this.listeners) listener();
+    this.listeners.emit();
   }
 
   private read(): Values {

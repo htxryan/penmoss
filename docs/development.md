@@ -82,7 +82,7 @@ Text takes its size, weight and line height from the role it plays, never from a
   heavier than the heading it sits under.
 - On Android, name a role from `TextRoles` (`MaterialTheme.roles.help`), the same roles on
   Material's scale, with `item`, `field`, `code`, `glyph` and `display` beside them;
-  `TextRolesTest` refuses a `fontSize = N.sp` and any `MaterialTheme.typography` outside
+  `task lint:conventions` refuses a `fontSize = N.sp` and any `MaterialTheme.typography` outside
   `TextRoles.kt`.
 - On Android, `task lint` (`task lint:kotlin`, detekt with `apps/android/detekt.yml`) enforces unused code, square/dialog wrappers, size limits and generic/swallowed exceptions against a shrinking baseline, and `task lint:conventions` checks Android Kotlin source conventions (analytics tracking, dialog Title Case, `TextRoles`, wrappers, no Yjs in Kotlin, no suspending `runCatching`, no composable `graph.api` calls; PEN-412).
 
@@ -103,6 +103,11 @@ above its tests, never in a file name (A1527). The helpers most specs need are i
 `app.ts` (errors, a note's id, its editor, a new note) and `sync.ts` (Sync Now, a second Mac, an
 agent's clone). A spec that waits for git presses Sync Now rather than waiting out the push delay
 (A1526), and a pause held only for the proof's video is `holdForProof` (A1528).
+
+To see that a change to the styles changes nothing on screen, record `visual-regression.spec.ts`'s
+ten screens before it with `PENMOSS_VISUAL_BASELINE=<dir> PENMOSS_VISUAL_RECORD=1`, then run it
+after with the folder alone: it compares every picture byte for byte. CI has no pictures to compare
+with, so there it only audits those screens' layout.
 
 How far the tests reach (A1968):
 

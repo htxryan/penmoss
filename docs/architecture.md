@@ -159,7 +159,7 @@ Dependencies point one way: `core` at the bottom, the apps on top.
 | `packages/git-notebook`    | The git-notebook engine, shared `SyncScheduler`, `ServedSlot` and `CommitIdentityPolicy`, History, the local notes API and MCP tools, the transports            |
 | `packages/plugins`         | Plugin manifests, registries, shipped plugin bundles and agent plugin helpers                                                                                   |
 | `packages/plugin-runner`   | Sandboxed iframe runner for plugin views and Pages                                                                                                              |
-| `plugins/*`                | First-party plugins shipped with the app (Pages, Excalidraw, Mermaid, Tables, Dates, Outliner, Templater, …)                                                    |
+| `plugins/*`                | The 17 plugins shipped with the app, listed in order in `packages/plugins/src/shipped.ts`                                                                       |
 | `packages/ui`              | Shared React primitives, themes and shared app/token stylesheets (web-only feature styles live in `apps/web`, A1994)                                            |
 | `packages/embed`           | Search by meaning on the Mac: the model store, the ONNX embedder, the vector cache, the embedding service and the shared lease-guarded `MeaningIndexer` (A1995) |
 | `packages/cli`             | The penmoss CLI                                                                                                                                                 |

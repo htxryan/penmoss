@@ -15,8 +15,9 @@
  *   5. No raw `AlertDialog`/`BasicAlertDialog` outside `PenmossDialog.kt` (`PenmossDialogTest.kt`).
  *   6. Never decode or parse Yjs in Kotlin (`NoYjsInKotlinTest.kt`, A11).
  *
- * And three rules of its own: `attempt {}` over `runCatching` in suspending code, no notebook engine
- * calls in composables (docs/android.md, One model per screen), and no routes of the retired server.
+ * And its own rules: `attempt {}` over `runCatching` in suspending code, no notebook engine
+ * calls in composables (docs/android.md, One model per screen), no routes of the retired server, and
+ * no regex flag Android refuses.
  *
  * Runs on Linux and macOS in ~200 ms with Node alone (no JVM / Android SDK required).
  */
@@ -912,6 +913,10 @@ export function runConventions(repoRoot) {
     lines.forEach((line, i) => {
       if (RETIRED_ROUTE.test(line)) {
         errors.push(`[retired-route] ${rel}:${i + 1}: name the engine's operation (NotebookOps)`);
+      }
+      // 10. Android's ICU regex refuses the (?U) flag, which the JVM's tests accept (b17).
+      if (line.replace(/\/\/.*/, '').includes('(?U)')) {
+        errors.push(`[regex-flag] ${rel}:${i + 1}: Android refuses (?U); write the class out`);
       }
     });
   }

@@ -4,20 +4,19 @@
  * its options name added to the columns, so a Map's coordinates come with each row even when the
  * view doesn't show them as a column.
  */
+import type { BaseViewRow, BaseViewState } from '../plugin-api';
 import type { JsonValue, BaseView } from './definition';
 import type { QueryJson } from './query';
 
 /** One row as a layout's frame gets it: its note, its title, and each column's value. */
-interface LayoutRow {
-  readonly id: string;
-  readonly title: string;
+interface LayoutRow extends BaseViewRow {
   readonly key?: string;
   readonly values: Readonly<Record<string, JsonValue>>;
   readonly types?: Readonly<Record<string, string>>;
 }
 
 /** What a plugin layout's frame draws (`baseView.get`, `baseView.changed`). */
-export interface LayoutState {
+export interface LayoutState extends BaseViewState {
   readonly base: { readonly id: string | null; readonly title: string };
   readonly view: {
     readonly id: string;
@@ -29,8 +28,6 @@ export interface LayoutState {
   readonly rows: readonly LayoutRow[];
   readonly groups: readonly { readonly label: string; readonly rows: readonly string[] }[] | null;
   readonly total: number;
-  readonly embedded: boolean;
-  readonly readOnly: boolean;
 }
 
 /** The properties a layout's Property options name in this view (`note.coordinates` …). */

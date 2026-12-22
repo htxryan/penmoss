@@ -21,6 +21,7 @@ import {
 } from './backend';
 import { extensionDesktop } from './bridge';
 import { extensionBroadcastHub } from './hub';
+import { createEmitter } from '../store';
 
 export type ExtensionPageKind = 'panel' | 'popup' | 'options' | 'newtab' | 'note';
 
@@ -81,16 +82,16 @@ async function runtimeBackend(runtime: ExtensionRuntime): Promise<ExtensionBacke
   };
 
   let snapshot = await fetchStatus();
-  const listeners = new Set<() => void>();
-  const analyticsListeners = new Set<(status: DesktopAnalyticsStatus) => void>();
+  const listeners = createEmitter();
+  const analyticsListeners = createEmitter<DesktopAnalyticsStatus>();
   const tabs = extensionBroadcastHub();
 
   const notifyChanged = () => {
-    for (const listener of [...listeners]) listener();
+    listeners.emit();
   };
 
   tabs.subscribe('analytics', (msg) => {
-    for (const listener of [...analyticsListeners]) listener(msg.status);
+    analyticsListeners.emit(msg.status);
   });
   tabs.subscribe('backend', () => {
     void fetchStatus().then((next) => {
@@ -157,8 +158,7 @@ async function runtimeBackend(runtime: ExtensionRuntime): Promise<ExtensionBacke
     clip,
     analytics,
     onChange: (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
+      return listeners.subscribe(listener);
     },
     refreshStatus: async () => {
       snapshot = await fetchStatus();

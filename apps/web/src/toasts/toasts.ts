@@ -5,6 +5,7 @@
  * through a `ToastSlot`, which takes its place in the same order.
  */
 import { useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react';
+import { createEmitter } from '../store';
 
 /** What a toast reports: a success (a check), a refusal or failure (a warning), or neither. */
 export type ToastTone = 'done' | 'error' | 'info';
@@ -49,7 +50,7 @@ export class Toasts {
   private entries: readonly ToastEntry[] = [];
   private next = 1;
   private readonly timers = new Map<number, ReturnType<typeof setTimeout>>();
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = createEmitter();
 
   /** Every entry, oldest first, those past the cap included (a slot waits its turn). */
   all = (): readonly ToastEntry[] => this.entries;
@@ -117,8 +118,7 @@ export class Toasts {
   }
 
   subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+    return this.listeners.subscribe(listener);
   };
 
   private clearTimer(id: number): void {
@@ -141,7 +141,7 @@ export class Toasts {
     }
     this.entries = kept;
     this.shownCache = kept.slice(-MAX_TOASTS);
-    for (const listener of this.listeners) listener();
+    this.listeners.emit();
   }
 }
 
@@ -160,17 +160,16 @@ export function useShownToasts(): readonly ToastEntry[] {
 /** Where each slot renders: its place in the stack, by id, while it shows. */
 class SlotElements {
   private readonly elements = new Map<number, HTMLElement>();
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = createEmitter();
   get = (id: number): HTMLElement | null => this.elements.get(id) ?? null;
   set(id: number, element: HTMLElement | null): void {
     if ((this.elements.get(id) ?? null) === element) return;
     if (element) this.elements.set(id, element);
     else this.elements.delete(id);
-    for (const listener of this.listeners) listener();
+    this.listeners.emit();
   }
   subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+    return this.listeners.subscribe(listener);
   };
 }
 

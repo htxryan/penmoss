@@ -4,8 +4,8 @@
  * page is counted by name, by its own id. A control either runs a command
  * (`data-command="<command id>"`, counted once by its run) or carries a tracked id
  * (`data-event="<area>.<thing>"`, recorded by the one listener, `apps/web/src/analytics/track.ts`:
- * a click, or a select's or a slider's change). The catalogue test
- * (`apps/web/test/unit/analytics-catalogue.test.ts`) then checks each id is in the catalogue and
+ * a click, or a select's or a slider's change). `task lint`'s
+ * `scripts/analytics-names.mjs` then checks each id is in the catalogue and
  * not one of the retired generic ids. The runtime audit (`apps/web/test/e2e/tracked-controls.spec.ts`)
  * checks the same things in the running page, for what JSX can't show (the editor's widgets).
  *

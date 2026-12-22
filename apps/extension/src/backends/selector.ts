@@ -57,16 +57,7 @@ export class BackendSelector {
     const version = this.options.version;
     const fake = this.fake;
     if (fake) {
-      return {
-        kind: 'fake',
-        label: fake.label,
-        writerLabel: 'Test Extension',
-        relayUrl: null,
-        login: null,
-        macVersion: null,
-        macAppRunning: false,
-        version,
-      };
+      return fake.status(version);
     }
     const [mac, relayAuth] = await Promise.all([
       this.options.native.probe(force),

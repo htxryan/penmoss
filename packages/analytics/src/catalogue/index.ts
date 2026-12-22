@@ -3,11 +3,11 @@
  * only names listed here, and the ingest Worker drops any other, so a name can never be built
  * from data. The catalogue only grows (the Worker deploys before an app that uses new names).
  *
- * Coverage is enforced: `apps/web/test/unit/analytics-catalogue.test.ts` checks every command of
- * the registry, every `data-event` id in the page and every Settings key it records are here;
- * `packages/cli` checks its commands and `packages/git-notebook` its MCP tools; the Kotlin
- * `TrackedControlsTest` checks Android's ids against `apps/android/contract/analytics-v1.json`,
- * which `packages/analytics/test/analytics-contract.test.ts` writes from this folder.
+ * Coverage is enforced: `scripts/analytics-names.mjs` checks every `data-event` id, dialog and
+ * Settings key the page records are here, and `apps/web/test/unit/analytics-catalogue.test.ts`
+ * every command and screen; `packages/cli` checks its commands and `packages/git-notebook` its MCP
+ * tools; `scripts/lint-conventions.mjs` checks Android's ids. Both scripts read
+ * `apps/android/contract/analytics-catalogue-v1.json`, which `packages/analytics/test/analytics-contract.test.ts` writes from this folder.
  */
 import type { EventKind } from '../events';
 import { CLI_FLAGS, CLI_NAMES } from './cli-names.gen';

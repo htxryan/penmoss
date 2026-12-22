@@ -13,6 +13,7 @@ import {
 } from '@penmoss/host-api/broadcast';
 import type { ExtensionBackend } from './backend';
 import { extensionBroadcastHub } from './hub';
+import { createEmitter } from '../store';
 
 interface ExtensionDesktopOptions {
   readonly backend: ExtensionBackend;
@@ -27,15 +28,15 @@ export function extensionDesktop(options: ExtensionDesktopOptions): PenmossDeskt
       ? createTabBroadcastHub(EXTENSION_BROADCAST_CHANNEL, options.channel)
       : extensionBroadcastHub();
 
-  const changed = new Set<() => void>();
-  const storeListeners = new Set<(ids?: readonly string[]) => void>();
+  const changed = createEmitter();
+  const storeListeners = createEmitter<readonly string[] | undefined>();
 
   const notifyListChanged = () => {
-    for (const listener of [...changed]) listener();
+    changed.emit();
   };
 
   hub.subscribe('stored', (msg) => {
-    for (const listener of [...storeListeners]) listener(msg.ids ?? undefined);
+    storeListeners.emit(msg.ids ?? undefined);
   });
   hub.subscribe('list', () => {
     notifyListChanged();
@@ -60,10 +61,7 @@ export function extensionDesktop(options: ExtensionDesktopOptions): PenmossDeskt
       return null;
     },
     onChange: (listener) => {
-      changed.add(listener);
-      return () => {
-        changed.delete(listener);
-      };
+      return changed.subscribe(listener);
     },
   };
 
@@ -109,10 +107,7 @@ export function extensionDesktop(options: ExtensionDesktopOptions): PenmossDeskt
       };
     },
     onStoreChanged: (listener) => {
-      storeListeners.add(listener);
-      return () => {
-        storeListeners.delete(listener);
-      };
+      return storeListeners.subscribe(listener);
     },
     stored: (ids) => {
       hub.post({ kind: 'stored', ids });

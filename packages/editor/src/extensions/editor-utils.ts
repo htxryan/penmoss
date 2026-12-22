@@ -1,16 +1,10 @@
 /**
- * Shared ProseMirror helpers used across editor extensions: code-context checks, list node sets,
- * and a single trigger-query matcher for slash, link, footnote, and plugin suggestion menus.
+ * Shared ProseMirror helpers used across editor extensions: code-context checks and a single
+ * trigger-query matcher for slash, link, footnote, and plugin suggestion menus.
  */
 import type { ResolvedPos } from '@tiptap/pm/model';
 import type { EditorState } from '@tiptap/pm/state';
 import { findSuggestionMatch, type SuggestionMatch, type Trigger } from '@tiptap/suggestion';
-
-/** Node names of every ProseMirror list container in the editor schema. */
-export const LIST_TYPES: ReadonlySet<string> = new Set(['bulletList', 'orderedList', 'taskList']);
-
-/** Node names of every ProseMirror list item in the editor schema. */
-export const LIST_ITEM_TYPES: ReadonlySet<string> = new Set(['listItem', 'taskItem']);
 
 /** Placeholder inserted for non-text leaf nodes when scanning text before the caret. */
 const LEAF = String.fromCharCode(0xfffc);

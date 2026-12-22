@@ -8,6 +8,7 @@ import { WorkspaceError, type WorkspaceSnapshot } from '@penmoss/model/workspace
 import { useStartNewBase } from '../bases';
 import { openOverlay } from '../commands';
 import {
+  sendToTrash,
   tagNotes as runTagNotes,
   trashNotes as runTrashNotes,
   type NoteListEntry,
@@ -16,10 +17,9 @@ import {
 import { REVEAL, navigate, notePath, openPath } from '../router';
 import { revealNotebooks } from '../shell';
 import type { GitSource } from '../sources';
-import { closeTabsOfTrashed } from '../tabs';
 import type { TagNotesTarget } from '../tags';
 import { showToast, type ToastTone } from '../toasts';
-import { trashAll } from '../trash';
+import { applyMovePlan } from './apply-plan';
 import type { DragSession } from './drag-session';
 import type { ClashChoice } from './FolderClashDialog';
 import {
@@ -103,18 +103,9 @@ export function useFolderTreeActions({
 
   /** Applies a move; says why when it is refused. */
   const run = (plan: MovePlan): boolean => {
-    if (plan.type === 'refused') {
-      say(plan.reason, 'error');
-      return false;
-    }
-    if (plan.type === 'noop') return false;
-    try {
-      workspace.apply(plan);
-    } catch (error) {
-      if (!(error instanceof WorkspaceError)) throw error;
-      say(`${error.message}.`, 'error');
-      return false;
-    }
+    const applied = applyMovePlan(workspace, plan);
+    if (applied.type === 'refused') say(applied.reason, 'error');
+    if (applied.type !== 'moved' || plan.type !== 'move') return false;
     if (plan.parentId !== null) {
       setExpanded([...ancestors(tree, { kind: 'folder', id: plan.parentId }), plan.parentId], true);
     }
@@ -292,8 +283,7 @@ export function useFolderTreeActions({
    */
   const trashFolder = async (folder: FolderNode) => {
     const ids = notesIn(folder);
-    if (!closeTabsOfTrashed(ids) && activeId !== null && ids.includes(activeId)) navigate('/');
-    const trashed = await trashAll(ids, (id) => notes.deleteNote(id));
+    const trashed = await sendToTrash(notes, ids, { activeId });
     try {
       workspace.deleteFolder(folder.id, trashed);
     } catch (error) {

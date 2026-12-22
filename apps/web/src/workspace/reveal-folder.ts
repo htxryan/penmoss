@@ -2,13 +2,14 @@
  * A folder asked to be shown in the sidebar's tree (PEN-370: a folder bookmark in Quick Access):
  * the tree that holds it opens it and its parents, scrolls to its row and focuses it.
  */
+import { createEmitter } from '../store';
 let asked: { readonly folderId: string; readonly at: number } | null = null;
-const listeners = new Set<() => void>();
+const listeners = createEmitter();
 
 /** Asks the sidebar to show `folderId`. */
 export function revealFolder(folderId: string): void {
   asked = { folderId, at: Date.now() };
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
 /** The folder last asked for, until a tree takes it. */
@@ -22,6 +23,5 @@ export function tookFolder(folderId: string): void {
 }
 
 export function subscribeRevealFolder(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+  return listeners.subscribe(listener);
 }

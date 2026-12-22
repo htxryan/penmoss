@@ -15,7 +15,10 @@ import {
   type WriterRecord,
 } from '@penmoss/git-notebook';
 import type { GitAnswer, GitNotebookInfo } from '@penmoss/host-api';
-import type { ExtensionClipPictureResponse } from '@penmoss/host-api/extension-messages';
+import type {
+  ExtensionClipPictureResponse,
+  ExtensionStatusSnapshot,
+} from '@penmoss/host-api/extension-messages';
 import { wireError, type BackgroundBackend } from './types';
 
 export interface FakeNotebookState {
@@ -68,6 +71,19 @@ export class FakeBackgroundBackend implements BackgroundBackend {
   ): Promise<void> {
     this.notebooks.set(notebook.localId, await seedFakeNotebook(notebook, files));
     this.customLabel = label ?? 'Test Backend';
+  }
+
+  status(version: string): ExtensionStatusSnapshot {
+    return {
+      kind: 'fake',
+      label: this.label,
+      writerLabel: 'Test Extension',
+      relayUrl: null,
+      login: null,
+      macVersion: null,
+      macAppRunning: false,
+      version,
+    };
   }
 
   reset(): void {

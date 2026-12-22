@@ -178,6 +178,46 @@ describe('createRelayAppClient', () => {
     expect(client.clipHost(false).render).toBeUndefined();
   });
 
+  it('reads the session, and tells signed out from anything else that is not one', async () => {
+    const session = { login: 'octocat', csrf: 'token-1' };
+    const answer = (response: () => Promise<Response>) =>
+      createRelayAppClient({
+        auth: { kind: 'cookie', csrf: '' },
+        fetch: response as unknown as typeof fetch,
+      }).session();
+    expect(await answer(() => Promise.resolve(Response.json(session)))).toEqual({
+      status: 'signedIn',
+      session,
+    });
+    expect(await answer(() => Promise.resolve(new Response(null, { status: 401 })))).toEqual({
+      status: 'signedOut',
+    });
+    for (const failing of [
+      () => Promise.resolve(new Response(null, { status: 503 })),
+      () => Promise.resolve(new Response('not json')),
+      () => Promise.reject(new TypeError('no network')),
+    ]) {
+      expect(await answer(failing)).toEqual({ status: 'offline' });
+    }
+  });
+
+  it('posts whose computer this is with the call token, and says when it was not kept', async () => {
+    const http = vi.fn((_url: RequestInfo | URL, _init?: RequestInit) =>
+      Promise.resolve(Response.json({ ok: true })),
+    );
+    const client = createRelayAppClient({
+      auth: { kind: 'cookie', csrf: 'token-1' },
+      fetch: http,
+    });
+    expect(await client.answerMode('shared')).toBe(true);
+    const [url, init] = http.mock.calls[0]!;
+    expect(urlString(url)).toBe('/app/session');
+    expect(init).toMatchObject({ method: 'POST', body: '{"mode":"shared"}' });
+    expect(new Headers(init?.headers).get('x-penmoss-csrf')).toBe('token-1');
+    http.mockRejectedValueOnce(new TypeError('no network'));
+    expect(await client.answerMode('kept')).toBe(false);
+  });
+
   it('reports signedOut on 401 and cancelled when aborted', async () => {
     const http = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       if (urlString(input).endsWith('/app/notebooks')) {

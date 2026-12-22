@@ -5,6 +5,7 @@
  * the same or one replaced the other, and one side only where a block was removed or added, so
  * the other side keeps the gap open and the two stay level as they scroll together.
  */
+import { LIST_TYPES } from '@penmoss/core/doc-json';
 import type { BlockLines, LineSpan } from '@penmoss/core';
 import { diffLines } from '@penmoss/core/diff';
 import type { DocJson } from '@penmoss/core/links';
@@ -50,7 +51,6 @@ export interface ReadNote {
 }
 
 /** The lists whose items are rows of their own, so one checked item tints alone. */
-const LISTS = new Set(['bulletList', 'orderedList', 'taskList']);
 
 /**
  * The blocks of a note, in order: its title, then each top-level block, a list's items one by one
@@ -73,7 +73,7 @@ export function blocksOf(note: ReadNote): CompareBlock[] {
   (note.body.content ?? []).forEach((block, index) => {
     const type = block.type;
     const lines = note.lines?.[index];
-    if (type && LISTS.has(type)) {
+    if (type && LIST_TYPES.has(type)) {
       const start = typeof block.attrs?.['start'] === 'number' ? block.attrs['start'] : 1;
       (block.content ?? []).forEach((item, i) => {
         const attrs = type === 'orderedList' ? { ...block.attrs, start: start + i } : block.attrs;
