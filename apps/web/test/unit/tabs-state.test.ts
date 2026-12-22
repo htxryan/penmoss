@@ -466,6 +466,11 @@ describe('notes renamed, moved or trashed while open, and notebooks closed', () 
     expect(retarget(state, A, B)).toBe(state);
   });
 
+  it('keeps a link’s #heading when its note moves (PEN-426)', () => {
+    const state = tabsOn([`${note(A)}#Watering`], counter());
+    expect(strip(retarget(state, A, B))).toEqual([`*${note(B)}#Watering`]);
+  });
+
   it('closes every tab showing a trashed note, and Restore puts them back', () => {
     const ids = counter();
     let state = tabsOn([note(A), note(B), note(A), note(C)], ids);

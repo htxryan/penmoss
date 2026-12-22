@@ -61,6 +61,7 @@ describe('a tab’s face', () => {
   it('names a page by its path, as Back and Forward’s tooltips say it', () => {
     const titleOf = (id: string) => titles[id];
     expect(pageTitle(`/notes/${A}?heading=x`, titleOf)).toBe('Meeting Notes');
+    expect(pageTitle(`/notes/${A}#Watering`, titleOf)).toBe('Meeting Notes');
     expect(pageTitle(`/notes/${C}`, titleOf)).toBe('Untitled');
     expect(pageTitle('/', titleOf)).toBe('Home');
     expect(pageTitle('/trash', titleOf)).toBe('Trash');

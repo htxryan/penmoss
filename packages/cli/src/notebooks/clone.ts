@@ -11,6 +11,7 @@ import {
 } from '@penmoss/git-notebook';
 import {
   FileStorage,
+  gitHubCredential,
   gitUserIdentity,
   lockNotebook,
   NodeGitTransport,
@@ -139,7 +140,7 @@ export class Clones {
       ...(options.githubAccount
         ? {
             learnAccount: async (entry) => {
-              const token = await this.tokenOf(entry);
+              const token = (await this.tokenOf(entry)) ?? (await this.gitSignIn(entry));
               return token ? options.githubAccount!(token) : null;
             },
           }
@@ -187,6 +188,20 @@ export class Clones {
     const host = (this.options.env['PENMOSS_GIT_TOKEN_HOST']?.trim() || 'github.com').toLowerCase();
     const remoteHost = await this.identityPolicy.remoteHost(entry.remote);
     return remoteHost === host ? fromEnv : null;
+  }
+
+  /**
+   * git's own GitHub sign-in, for a notebook with no token (PEN-425): what git pushes with, so
+   * the account behind it is the one GitHub checks the commits' email against. HTTPS only: an SSH
+   * key can be another account's.
+   */
+  private async gitSignIn(entry: { remote: string }): Promise<string | null> {
+    if (remoteParts(entry.remote)?.protocol !== 'https') return null;
+    const answer = await gitHubCredential({
+      gitEnv: this.options.gitEnv ?? null,
+      path: new URL(entry.remote).pathname.slice(1),
+    });
+    return answer.ok ? answer.token : null;
   }
 
   /** Whether the notebook's remote points at `github.com`, resolving SSH aliases (A1565). */

@@ -558,7 +558,7 @@ export function updateEntry(
 
 function retargetPath(path: string, from: string, to: string): string {
   if (noteIdOfPath(path) !== from) return path;
-  const at = path.indexOf('?');
+  const at = path.search(/[?#]/);
   return `/notes/${encodeURIComponent(to)}${at < 0 ? '' : path.slice(at)}`;
 }
 
