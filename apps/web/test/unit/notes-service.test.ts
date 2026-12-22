@@ -1,4 +1,5 @@
 import { isUlid } from '@penmoss/core/ids';
+import { KEY_MIGRATION_CASES } from '@penmoss/core/testing/key-migration-cases';
 import { periodicNoteId } from '@penmoss/core/periodic';
 import { readIdentity, readTitle, setTitle } from '@penmoss/model/note';
 import { frontmatterTags, setFrontmatterTag } from '@penmoss/model/tags';
@@ -887,36 +888,51 @@ describe('Notes: offline-first replica (T8)', () => {
     expect(notes.syncState().phase).toBe('offline');
   });
 
-  it('migrateFolderKeys uses planKeyMigration: includes trashed keys in floor, skips bases, and raises ancestor counter (A1979)', async () => {
-    const { notes } = setup();
-    await notes.start();
-    const noteId = notes.create(new Date(), { title: 'PEN-10: Legacy note' });
-    const baseId = notes.create(new Date(), {
-      title: 'PEN-11: Board',
-      base: { properties: {}, formulas: {}, summaries: {}, views: [] },
-    });
-    const trashedId = notes.create(new Date(), { title: 'Old trashed', key: 'PEN-40' });
-    await Promise.all([notes.settled(noteId), notes.settled(baseId), notes.settled(trashedId)]);
-    await notes.deleteNote(trashedId);
-
-    const folders = new Map([
-      ['parent', { id: 'parent', parentId: null, keyPrefix: 'PEN', keyFloor: 5, keyInherit: true }],
-      ['child', { id: 'child', parentId: 'parent' }],
-    ]);
-
-    const preview = await notes.migrateFolderKeys('child', folders, [noteId, baseId], null, false);
-    expect(preview.prefix).toBe('PEN');
-    expect(preview.items.map((item) => item.id)).toEqual([noteId]);
-    expect(preview.floor).toBe(40);
-    expect(preview.nextNumber).toBe(41);
-    expect(preview.counterAction).toEqual({ kind: 'raiseFloor', folderId: 'parent', floor: 40 });
-
-    const applied = await notes.migrateFolderKeys('child', folders, [noteId, baseId], null, true);
-    expect(applied.items).toEqual([
-      { id: noteId, key: 'PEN-10', oldTitle: 'PEN-10: Legacy note', newTitle: 'Legacy note' },
-    ]);
-    const migratedEntry = notes.list().find((entry) => entry.id === noteId);
-    expect(migratedEntry?.key).toBe('PEN-10');
-    expect(migratedEntry?.title).toBe('Legacy note');
-  });
+  it.each(KEY_MIGRATION_CASES)(
+    'Migrate Folder Keys: $name (A1979)',
+    async ({ folders, notes: rows, migrate, expected }) => {
+      const { notes } = setup();
+      await notes.start();
+      const inFolder: string[] = [];
+      for (const row of rows) {
+        const id = notes.create(new Date(), {
+          title: row.title,
+          ...(row.key ? { key: row.key } : {}),
+          ...(row.base ? { base: { properties: {}, formulas: {}, summaries: {}, views: [] } } : {}),
+        });
+        await notes.settled(id);
+        if (row.trashed) await notes.deleteNote(id);
+        if (row.folder === migrate.folder) inFolder.push(id);
+      }
+      const counters = new Map(
+        folders.map(({ name, parent, keys }) => [
+          name,
+          {
+            id: name,
+            parentId: parent ?? null,
+            ...(keys
+              ? { keyPrefix: keys.prefix, keyFloor: keys.floor, keyInherit: keys.inherit }
+              : {}),
+          },
+        ]),
+      );
+      const run = (apply: boolean) =>
+        notes.migrateFolderKeys(migrate.folder, counters, inFolder, migrate.prefix ?? null, apply);
+      const said = (plan: Awaited<ReturnType<typeof run>>) => ({
+        prefix: plan.prefix,
+        floor: plan.floor,
+        nextNumber: plan.nextNumber,
+        items: plan.items.map((item) => [item.oldTitle, item.key, item.newTitle]),
+      });
+      expect(said(await run(false))).toEqual(expected);
+      const applied = await run(true);
+      expect(said(applied)).toEqual(expected);
+      for (const item of applied.items) {
+        expect(notes.list().find((entry) => entry.id === item.id)).toMatchObject({
+          key: item.key,
+          title: item.newTitle,
+        });
+      }
+    },
+  );
 });
