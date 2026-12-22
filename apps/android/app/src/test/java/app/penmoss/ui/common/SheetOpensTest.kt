@@ -12,6 +12,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
+/** A few frames, for the change to be drawn: far less than the sheet's wait. */
+private const val SETTLE_MS = 100L
+
 /** A sheet opens once its list is read, so it never grows while it slides up (PEN-429). */
 @RunWith(AndroidJUnit4::class)
 class SheetOpensTest {
@@ -30,8 +33,8 @@ class SheetOpensTest {
         show()
         compose.mainClock.advanceTimeBy(SHEET_WAIT_MS / 2)
         compose.onNodeWithText("Reading…").assertDoesNotExist()
-        ready = true
-        compose.mainClock.advanceTimeByFrame()
+        compose.runOnUiThread { ready = true }
+        compose.mainClock.advanceTimeBy(SETTLE_MS)
         compose.onNodeWithText("The list").assertIsDisplayed()
     }
 
@@ -40,8 +43,8 @@ class SheetOpensTest {
         show()
         compose.mainClock.advanceTimeBy(SHEET_WAIT_MS + 100)
         compose.onNodeWithText("Reading…").assertIsDisplayed()
-        ready = true
-        compose.mainClock.advanceTimeByFrame()
+        compose.runOnUiThread { ready = true }
+        compose.mainClock.advanceTimeBy(SETTLE_MS)
         compose.onNodeWithText("The list").assertIsDisplayed()
     }
 }
