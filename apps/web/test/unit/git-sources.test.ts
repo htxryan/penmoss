@@ -200,9 +200,9 @@ async function world() {
   const channel = channels();
   const mac = nb.transport('Mac');
   const { git, ownerChecks } = fakeGit(mac);
-  const window = (name: string) => {
+  const window = (name: string, overrides: Partial<GitNotebookInfo> = {}) => {
     const store = connection(shared);
-    const source = new GitSource(info(), {
+    const source = new GitSource(info(overrides), {
       git,
       ownerChecks,
       directory,
@@ -535,6 +535,43 @@ describe('History’s Sync Now pushes the note as this window stored it (T59)', 
     expect(rendered).toContain('History probe');
     expect(rendered).toContain('First words');
   });
+});
+
+describe('Sync Now pushes what was just typed (PEN-422)', () => {
+  it('stores an edit still waiting for its write, here or in the engine’s window, before it syncs', async () => {
+    const { nb, window } = await world();
+    // No push of its own in this test's time: what reaches the remote went with Sync Now.
+    const a = window('A', { pushDelayS: 3_600 });
+    const b = window('B', { pushDelayS: 3_600 });
+    announce(a, b);
+    announce(b, a);
+    a.start();
+    await vi.waitFor(() => expect(a.hostsEngine).toBe(true));
+    b.start();
+    for (const [source, words] of [
+      [a, 'Typed in the engine’s window'],
+      [b, 'Typed in the other window'],
+    ] as const) {
+      await vi.waitFor(() => expect(source.feed.status.phase).toBe('synced'), { timeout: 10_000 });
+      const id = source.notes.create(new Date(), { title: words });
+      source.workspace.registerNote(id, null);
+      const open = source.notes.openNote(id);
+      await open.ready;
+      await open.saveNow();
+      // The keeper stores this edit a moment later (`WRITE_INTERVAL_MS`): Sync Now comes first.
+      expect(appendMarkdown(open.replica.doc, 'To the last letter')).toBe(true);
+      expect(open.savedLocally).toBe(false);
+      source.syncNow();
+      await vi.waitFor(
+        () => {
+          const file = [...nb.rendered().values()].find((text) => text.includes(words));
+          expect(file ?? '').toContain('To the last letter');
+        },
+        { timeout: 15_000 },
+      );
+      open.close();
+    }
+  }, 30_000);
 });
 
 describe('History saves the note as it is before a Restore or a Revert', () => {

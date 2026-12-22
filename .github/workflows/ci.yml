@@ -743,7 +743,8 @@ jobs:
 
       # The `[budget]` lines from the device's log (the launch, the engine page's round trip and
       # long-note typing), as perf-emulator-<shard>.json (kept 90 days) and a table on the run's
-      # page, like every other budget's (PEN-402). Only the shards that ran them have any.
+      # page, like every other budget's (PEN-402), and as they were in the job's log, which
+      # `gh run view --log` reads. Only the shards that ran them have any.
       - name: This shard's budgets
         id: budgets
         if: always()
@@ -753,6 +754,7 @@ jobs:
           lines="$RUNNER_TEMP/emulator-budgets.txt"
           grep -rhoE '\[budget\] .*' apps/android/app/build/outputs/androidTest-results/connected/ 2>/dev/null | sort -u > "$lines" || true
           if [ -s "$lines" ]; then
+            cat "$lines"
             node scripts/perf.mjs collect "$lines" > "perf-emulator-$SHARD.json"
             node scripts/perf.mjs summary "perf-emulator-$SHARD.json" >> "$GITHUB_STEP_SUMMARY"
             echo 'any=true' >> "$GITHUB_OUTPUT"
