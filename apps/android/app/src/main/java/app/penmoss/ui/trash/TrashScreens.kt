@@ -81,7 +81,7 @@ data class TrashEntryUi(
 /** One deleted folder in Trash as the screen shows it (T40 P9, NT25); [spoken] as [TrashEntryUi.spoken]. */
 data class TrashFolderUi(val id: String, val name: String, val detail: String, val spoken: String = detail)
 
-/** Trash's folders: the server's list, a Restore under way, and what the last one said. */
+/** Trash's folders: the engine's list, a Restore under way, and what the last one said. */
 data class TrashFoldersUi(
     val folders: List<TrashFolderUi> = emptyList(),
     val busy: Boolean = false,
@@ -91,7 +91,7 @@ data class TrashFoldersUi(
 data class TrashUi(
     val entries: List<TrashEntryUi> = emptyList(),
     val loading: Boolean = false,
-    /** Offline, or the server's list could not be read: the phone's rows alone. */
+    /** Offline, or the engine's list could not be read: the phone's rows alone. */
     val problem: String? = null,
     val message: Said? = null,
     /** The note a restore just brought back, for the message's Open. */

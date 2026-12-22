@@ -105,7 +105,7 @@ fun recorded(id: String, combo: String, bindings: Bindings, typed: Boolean = fal
     // AltGr, or an Alt the layout types with: this keyboard types a character (review B1).
     if (typed) return Recorded.Refused("$shown types a character on this keyboard: add Ctrl.")
     if (combo in ANDROID_RESERVED) return Recorded.Refused("$shown is kept by Android.")
-    // What the server stores (A490): never offered a combination it would refuse.
+    // What the engine stores (A490): never offered a combination it would refuse.
     if (Combos.storedProblem(JsonArray(listOf(JsonPrimitive(combo)))) != null) {
         return Recorded.Refused("$shown cannot be a shortcut.")
     }

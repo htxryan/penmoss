@@ -179,7 +179,7 @@ internal class GitSettingsInStep(
         private const val IN_STEP = "settingsInStep"
         private const val SAME_PLUGINS = "samePlugins"
 
-        /** At most this many device settings in one change, as the notes server takes them. */
+        /** At most this many device settings in one change, as the engine takes them. */
         private const val DEVICE_PER_CHANGE = 50
 
         /** How long a pass to read or send a notebook's settings may take before Between Notebooks goes on. */

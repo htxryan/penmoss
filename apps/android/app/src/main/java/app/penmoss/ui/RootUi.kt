@@ -297,7 +297,7 @@ internal fun rememberRootUi(graph: NotebookGraph, nav: NavHostController): RootU
 
 /**
  * What the screens hear over every screen (A6): a move to Trash or a folder change a restore or
- * the server overruled, the version having changed, and feedback once sent.
+ * the engine overruled, the version having changed, and feedback once sent.
  */
 @Composable
 internal fun RootNotices(root: RootUi) {
@@ -325,7 +325,7 @@ internal fun RootNotices(root: RootUi) {
         store.acknowledge(version)
         if (result == SnackbarResult.ActionPerformed) root.nav.open(SettingsRoutes.WHATS_NEW)
     }
-    // A folder change the server refused because the folder is gone there (dropped, A443): said
+    // A folder change the engine refused because the folder is gone there (dropped, A443): said
     // once, also when a background pass met it while the app was closed (kept in the database).
     LaunchedEffect(graph.store) {
         graph.store.folders.observeFolderNotices().collect { notices ->

@@ -110,7 +110,7 @@ const val THEME_SAVE_DELAY_MS = 400L
  * the top (the real editor page, A418) and each colour opens in a sheet. Name, the variant to
  * edit, the colour tokens in the web's groups, fonts and note width; Duplicate and Delete in
  * the overflow menu. Contrast warnings sit beside the colours they concern; they only advise
- * (A419): the server's `parseTheme` decides what a theme may hold.
+ * (A419): the engine's `parseTheme` decides what a theme may hold.
  *
  * Edits show at once and are saved once they pause, as the web saves; leaving saves what is
  * left. A newer saved version (another device's edit) replaces the screen's while nothing is

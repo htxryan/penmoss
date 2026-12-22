@@ -15,6 +15,9 @@
  *   5. No raw `AlertDialog`/`BasicAlertDialog` outside `PenmossDialog.kt` (`PenmossDialogTest.kt`).
  *   6. Never decode or parse Yjs in Kotlin (`NoYjsInKotlinTest.kt`, A11).
  *
+ * And three rules of its own: `attempt {}` over `runCatching` in suspending code, no notebook engine
+ * calls in composables (docs/android.md, One model per screen), and no routes of the retired server.
+ *
  * Runs on Linux and macOS in ~200 ms with Node alone (no JVM / Android SDK required).
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -92,7 +95,10 @@ const COROUTINE_BLOCK =
   /\b(launch|launchReporting|async|withContext|withTimeout|withTimeoutOrNull|runBlocking|LaunchedEffect|produceState|coroutineScope|supervisorScope)\b/g;
 const RUN_CATCHING = /\brunCatching\s*\{/g;
 const COMPOSABLE_ANNOTATION = /@Composable\b/g;
-const GRAPH_API_CALL = /\bgraph\.api\./g;
+// A notebook's engine called on any graph: `graph.api.x(`, `hub.graph(id).api.x(`, `root.graph.api.x(`.
+const GRAPH_API_CALL = /[\w)]\??\.api\??\.\w+\s*[({]/g;
+// The in-page server and its routes are gone (A1753, A1984): what a comment means is the engine.
+const RETIRED_ROUTE = /\/api\/[a-z]/;
 const CLICK_ID_PATTERN = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+){1,4}$/;
 const SETTING_LITERAL = /"([a-zA-Z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9]+)*)"/g;
 const SETTING_TEMPLATE =
@@ -890,14 +896,24 @@ export function runConventions(repoRoot) {
     }
   }
 
-  // 8. No direct `graph.api.*` calls inside `@Composable` functions in `ui/` (PEN-412).
+  // 8. No notebook engine calls inside `@Composable` functions, in `ui/` or beside it (PEN-412).
   for (const { rel, text } of appTexts) {
-    if (!rel.startsWith('app/penmoss/ui/')) continue;
     for (const line of findComposableApiCalls(text)) {
       errors.push(
-        `[no-composable-api] ${rel}:${line}: move graph.api.* call into a screen state holder / model`,
+        `[no-composable-api] ${rel}:${line}: move the notebook engine call into a screen state holder / model (docs/android.md, One model per screen)`,
       );
     }
+  }
+
+  // 9. No routes of the retired in-page server (PEN-413).
+  for (const file of mainKotlinFiles) {
+    const rel = relative(androidRoot, file).replace(/\\/g, '/');
+    const lines = readFileSync(file, 'utf8').split('\n');
+    lines.forEach((line, i) => {
+      if (RETIRED_ROUTE.test(line)) {
+        errors.push(`[retired-route] ${rel}:${i + 1}: name the engine's operation (NotebookOps)`);
+      }
+    });
   }
 
   return errors;
@@ -1015,7 +1031,7 @@ export function findSuspendingRunCatching(text) {
 }
 
 /**
- * Returns 1-based line numbers of `graph.api.*` calls inside `@Composable` function bodies.
+ * Returns 1-based line numbers of notebook engine calls (`….api.x(…)`) inside `@Composable` function bodies.
  * @param {string} text
  * @returns {number[]}
  */

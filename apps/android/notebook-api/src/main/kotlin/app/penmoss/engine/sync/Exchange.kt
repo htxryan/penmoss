@@ -5,58 +5,58 @@ import app.penmoss.engine.api.BatchNoteReply
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 
-/** What one note's `/sync/batch` reply means for the device's store (A280). */
+/** What one note's `batch` reply means for the device's store (A280). */
 data class ExchangeResult(
     val noteId: String,
     val kind: Kind,
-    /** An update to store as synced (the server's reply), or null. */
+    /** An update to store as synced (the engine's reply), or null. */
     val append: String? = null,
     /** Drop every synced update first: the reply holds the whole note. */
     val replaceAllSynced: Boolean = false,
-    /** Unconfirmed edits the server now has: drop them (the reply carries them back). */
+    /** Unconfirmed edits the engine now has: drop them (the reply carries them back). */
     val confirmPending: List<Long> = emptyList(),
-    /** Unconfirmed edits the server will never take: kept apart, never uploaded again. */
+    /** Unconfirmed edits the engine will never take: kept apart, never uploaded again. */
     val conflictPending: List<Long> = emptyList(),
-    /** The new cursor (the server's state vector); null leaves it, unless [clearCursor]. */
+    /** The new cursor (the engine's state vector); null leaves it, unless [clearCursor]. */
     val cursor: String? = null,
     val clearCursor: Boolean = false,
     val epoch: String? = null,
     /** The content is current up to this workspace clock; null leaves it. */
     val contentClock: Long? = null,
-    /** The server no longer has the note (deleted for good, or restored to before it). */
+    /** The engine no longer has the note (deleted for good, or restored to before it). */
     val gone: Boolean = false,
     /** Some edits were uploaded and more are waiting: exchange the note again now (A289). */
     val uploadedPart: Boolean = false,
     /** The request asked for the note's text (T40 P6, FD4). */
     val textAsked: Boolean = false,
-    /** The server's text, when it differs from the phone's copy; null otherwise. */
+    /** The engine's text, when it differs from the phone's copy; null otherwise. */
     val text: String? = null,
     /** Its headings, with [text]. */
     val headings: String? = null,
-    /** The SHA-256 of the server's text (alone: the phone's copy is current); null when the text was not asked for. */
+    /** The SHA-256 of the engine's text (alone: the phone's copy is current); null when the text was not asked for. */
     val textHash: String? = null,
     /**
-     * The server's words when it refused edits that stay waiting and no retry will clear
+     * The engine's words when it refused edits that stay waiting and no retry will clear
      * ("Read-only", T42 on Android, A651): sync has stopped for this note, as the web's catch-up
      * says (A582). Null otherwise: no error, a transient one, or edits kept apart for good.
      */
     val refused: String? = null,
     /**
      * The upload filed the note (T43, fix c): [Filed.asked] is the folder the request named,
-     * [Filed.landed] where the server put it. Null when not: the phone's filer files it as before.
+     * [Filed.landed] where the engine put it. Null when not: the phone's filer files it as before.
      */
     val filed: Filed? = null,
 ) {
     data class Filed(val asked: String?, val landed: String?)
 
     enum class Kind {
-        /** Merged: the store now holds what the server has. */
+        /** Merged: the store now holds what the engine has. */
         APPLIED,
 
-        /** The server was restored since (A1735): its whole note replaces the copy here. */
+        /** The engine was restored since (A1735): its whole note replaces the copy here. */
         RESET,
 
-        /** The note is gone from the server. */
+        /** The note is gone from the engine. */
         GONE,
 
         /** Nothing stored; ask again later (deferred, or the note's object was unavailable). */
@@ -65,7 +65,7 @@ data class ExchangeResult(
 }
 
 object Exchange {
-    /** Batch errors the note page's engine sends (`apps/android/editor/src/git/server.ts`). */
+    /** Batch errors the note page's engine sends (`apps/android/editor/src/git/engine.ts`). */
     const val EPOCH_MISMATCH = "Epoch mismatch"
     const val GONE = "Gone"
     const val READ_ONLY = "Read-only"
@@ -74,22 +74,22 @@ object Exchange {
     /** A note's object that failed this time (A268): the next exchange tries again. */
     const val UNAVAILABLE = "Unavailable"
 
-    /** Uploads the server refuses for good: retrying would fail the same way. */
+    /** Uploads the engine refuses for good: retrying would fail the same way. */
     private val REFUSED_FOR_GOOD = setOf("Malformed update", "Client id belongs to another actor")
 
     /** Past this many stored updates, ask for the whole note once and keep just that. */
     const val REBASELINE_AT = 64
 
-    /** Uploads per note in one request: the server refuses a longer list (`BATCH_MAX_UPDATES`). */
+    /** Uploads per note in one request: the engine refuses a longer list (`BATCH_MAX_UPDATES`). */
     const val MAX_UPDATES = 200
 
     /**
      * Base64 characters of uploads per note in one request, so one request stays well
-     * under the server's 16 MB limit. The rest go in the next exchange (A289).
+     * under the engine's 16 MB limit. The rest go in the next exchange (A289).
      */
     const val MAX_UPLOAD_CHARS = 4 * 1024 * 1024
 
-    /** An edit made on a copy the server has since replaced (A1735, A291): never uploaded. */
+    /** An edit made on a copy the engine has since replaced (A1735, A291): never uploaded. */
     fun isStale(edit: StoredUpdate, content: NoteContent): Boolean =
         edit.epoch != null && content.epoch != null && edit.epoch != content.epoch
 
@@ -137,7 +137,7 @@ object Exchange {
     /** Reads one note's reply against what was sent, with its text when the request asked (FD4). */
     fun decide(sent: NoteContent, request: BatchEntry, reply: BatchNoteReply): ExchangeResult {
         val content = decideContent(sent, request, reply)
-        // Filed by this upload (T43, fix c): only when it asked, and the server says where.
+        // Filed by this upload (T43, fix c): only when it asked, and the engine says where.
         val (asked, folder) = askedFolder(request)
         val decided = if (asked && reply.filed != null && content.kind == ExchangeResult.Kind.APPLIED) {
             content.copy(filed = ExchangeResult.Filed(folder, reply.filed.folderId))
@@ -171,7 +171,7 @@ object Exchange {
         return when (val error = reply.error) {
             null -> {
                 if (reply.epoch == null && append == null) {
-                    // The server has no such note and nothing was uploaded: nothing to hold yet.
+                    // The engine has no such note and nothing was uploaded: nothing to hold yet.
                     ExchangeResult(id, ExchangeResult.Kind.APPLIED, contentClock = sent.clock)
                 } else {
                     ExchangeResult(
@@ -224,9 +224,9 @@ object Exchange {
                 append == null && reply.stateVector == null ->
                     // Nothing came back (the note's object failed): try again later.
                     ExchangeResult(id, ExchangeResult.Kind.RETRY)
-                // The server's side came back, but it did not take the upload, or not all of it:
+                // The engine's side came back, but it did not take the upload, or not all of it:
                 // it applied the first `applied` (A289) and refused the next; later ones were
-                // not tried and stay pending. A server that does not say refused them all.
+                // not tried and stay pending. An engine that does not say refused them all.
                 else -> ExchangeResult(
                     id,
                     ExchangeResult.Kind.APPLIED,

@@ -53,7 +53,7 @@ class SettingsStore(private val db: PenmossDatabase) : DeviceSettingsMirror {
             }
         }
         // Where captures go, as the web and Mac apps remember it (T34, A336), unless a capture
-        // that changes it is still waiting to tell the server (A346) or a change made in Settings
+        // that changes it is still waiting to tell the engine (A346) or a change made in Settings
         // here is (A411); and the time zone a capture made now is read in (A344).
         val destination = tree.capture?.destination ?: Settings(tree.settings).captureDestination
         if (destination != null && db.captures().rememberingCount() == 0 && pendingSettings.get(SettingKeys.CAPTURE) == null) {
@@ -115,19 +115,19 @@ class SettingsStore(private val db: PenmossDatabase) : DeviceSettingsMirror {
     // --- synced settings (T40 P1, A410, A411) ---
 
     /**
-     * The settings as the phone shows them: what the last `/sync/tree` sent, with the changes made
-     * here and not sent yet laid over it. [SettingsState.known] is false until a tree from a server
+     * The settings as the phone shows them: what the last `tree` sent, with the changes made
+     * here and not sent yet laid over it. [SettingsState.known] is false until a tree from an engine
      * with the settings channel has come; until then nothing can be changed here.
      */
     data class SettingsState(
         val settings: Settings = Settings(),
         val known: Boolean = false,
         val unsent: Set<String> = emptySet(),
-        /** Changes the server refused for good and the phone dropped, until the person dismisses it. */
+        /** Changes the engine refused for good and the phone dropped, until the person dismisses it. */
         val refused: SettingsRefusal? = null,
     )
 
-    /** Settings changed here that the server would not take (400, 413 or 403), and its reason. */
+    /** Settings changed here that the engine would not take, and its reason. */
     data class SettingsRefusal(val keys: List<String>, val message: String)
 
     override fun observeSettings(): Flow<SettingsState> =
@@ -223,11 +223,11 @@ class SettingsStore(private val db: PenmossDatabase) : DeviceSettingsMirror {
 
     /**
      * Changes a setting on this phone ([value] null: back to its default): it shows at once and is
-     * sent with `PUT /api/settings` by the next pass, offline too (A411). One row per setting: a
+     * sent with `putSettings` by the next pass, offline too (A411). One row per setting: a
      * second change replaces the first and keeps what the phone saw before the first, its base.
      * Changing it back to that removes the row, unless a value was sent for it without an answer
-     * yet: the server may hold that one, so the row stays to put the base back (A411). False until
-     * the server has sent any settings.
+     * yet: the engine may hold that one, so the row stays to put the base back (A411). False until
+     * the engine has sent any settings.
      */
     suspend fun changeSetting(key: String, value: JsonElement?): Boolean = db.withTransaction {
         val synced = settings.get(SYNCED_SETTINGS) ?: return@withTransaction false
@@ -249,9 +249,9 @@ class SettingsStore(private val db: PenmossDatabase) : DeviceSettingsMirror {
     }
 
     /**
-     * The settings to send now, at most [limit] (the notes server takes 20 at once; the rest go in
-     * the next request), each marked as sent with its value until the server answers: if the
-     * answer is lost, a tree or a 409 that shows that value is known for this phone's own. Only a
+     * The settings to send now, at most [limit] (the engine takes 20 at once; the rest go in
+     * the next request), each marked as sent with its value until the engine answers: if the
+     * answer is lost, a tree or a refusal that shows that value is known for this phone's own. Only a
      * notebook's own settings are queued (Daily notes' templates and time zone): the device's,
      * themes among them, are written to the Journal notebook at once (A1014).
      */
@@ -270,7 +270,7 @@ class SettingsStore(private val db: PenmossDatabase) : DeviceSettingsMirror {
         row.sent?.let { runCatching { PenmossJson.parseToJsonElement(it) as? JsonArray }.getOrNull() }.orEmpty()
 
     /**
-     * The server holds [now], a value this phone sent for [row]: that change is done, and a newer
+     * The engine holds [now], a value this phone sent for [row]: that change is done, and a newer
      * choice made since goes next, based on it.
      */
     private suspend fun landed(row: PendingSettingEntity, now: JsonElement) {
@@ -288,8 +288,8 @@ class SettingsStore(private val db: PenmossDatabase) : DeviceSettingsMirror {
     suspend fun pendingSettingsCount(): Int = pendingSettings.count()
 
     /**
-     * `PUT /api/settings` took [sent]: [now] is the settings as the server has them. Each row sent is
-     * done; one changed again meanwhile stays to send, now based on what was sent, which the server
+     * `putSettings` took [sent]: [now] is the settings as the engine has them. Each row sent is
+     * done; one changed again meanwhile stays to send, now based on what was sent, which the engine
      * holds (as a move filed while another was made, A359).
      */
     suspend fun settingsSent(sent: List<PendingSettingEntity>, now: JsonObject) = db.withTransaction {
@@ -304,16 +304,16 @@ class SettingsStore(private val db: PenmossDatabase) : DeviceSettingsMirror {
     }
 
     /**
-     * The server refused [keys] as changed since their base (409); [server] is what it holds. A
+     * The engine refused [keys] as changed since their base (`setting_changed`); [held] is what it has. A
      * setting it shows at a value this phone sent without an answer is this phone's own change,
      * landed: it is done or rebased, and the rest are dropped, a newer choice made elsewhere
      * winning (A410, A411). Returns how many were rebased, to send again.
      */
-    suspend fun settingsOvertaken(keys: Collection<String>, server: JsonObject?): Int = db.withTransaction {
+    suspend fun settingsOvertaken(keys: Collection<String>, held: JsonObject?): Int = db.withTransaction {
         var rebased = 0
         for (key in keys) {
             val row = pendingSettings.get(key) ?: continue
-            val now = server?.let { it[key] ?: JsonNull }
+            val now = held?.let { it[key] ?: JsonNull }
             if (now != null && now in sentOf(row)) {
                 landed(row, now)
                 if (pendingSettings.get(key) != null) rebased++
@@ -325,7 +325,7 @@ class SettingsStore(private val db: PenmossDatabase) : DeviceSettingsMirror {
     }
 
     /**
-     * The server will never take these changes (a 400, 413 or 403): they are dropped, and Settings
+     * The engine will never take these changes (invalid, too large or not allowed): they are dropped, and Settings
      * says which and why until the person dismisses it (A411).
      */
     suspend fun settingsRefused(keys: Collection<String>, message: String) = db.withTransaction {

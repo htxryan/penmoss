@@ -30,7 +30,7 @@ import app.penmoss.feedback.FeedbackOutboxEntity
     // 14: which notes link to which, for offline backlinks and the graph, and the last backlinks
     // read for each note (T40 P7, A473, A474).
     // 15: the offline full-text index, each note's tags, when this phone last opened each note,
-    // and whether its text is due (T40 P6); `/sync/changes` is read again for the tags.
+    // and whether its text is due (T40 P6); `changes` is read again for the tags.
     // 16: each note's words as written, to complete a partly typed word (#120, A680).
     // 17: feedback waiting to be sent, or refused (T49, A796, A802).
     // 18: notebooks (T43): each folder's notebook flag, and notebook changes made here to send;
@@ -39,7 +39,7 @@ import app.penmoss.feedback.FeedbackOutboxEntity
     // (T43, A766). 20: those notebook columns and the settings queue's change time go, unread
     // and unwritten since A1470 (A1536). 21: a capture's web clip, its link and boxes, then
     // the note's title and source once the page is saved (PEN-213). 22: each note's property
-    // 22: each note's property values, for bases (B5); `/sync/changes` is read again for them.
+    // 22: each note's property values, for bases (B5); `changes` is read again for them.
     // 23: each note's sequential key and each folder's key counter.
     // 24: drop the Kotlin Room FTS4 offline search tables (`note_texts`, `note_text_fts`,
     // `note_word_fts`, and the auxiliary `note_word_terms`); Android search now queries the
@@ -72,7 +72,7 @@ import app.penmoss.feedback.FeedbackOutboxEntity
 )
 abstract class PenmossDatabase : RoomDatabase() {
     /**
-     * Schema 8 adds each note's index seq, which only `/sync/changes` rows bring: a note
+     * Schema 8 adds each note's index seq, which only `changes` rows bring: a note
      * unchanged since would keep 0, and its moves to Trash would be refused over any restore the
      * phone saw before (A431). So the next pass reads every row again from the start, filling
      * them (second review of #94). Schema 15 reads them again for each note's tags (T40 P6), and
@@ -80,7 +80,7 @@ abstract class PenmossDatabase : RoomDatabase() {
      */
     class ReadChangesAgain : AutoMigrationSpec {
         override fun onPostMigrate(db: SupportSQLiteDatabase) {
-            // RoomSyncStore's CHANGES_CLOCK: where the next pass reads `/sync/changes` from.
+            // RoomSyncStore's CHANGES_CLOCK: where the next pass reads `changes` from.
             db.execSQL("DELETE FROM settings WHERE `key` = 'changesClock'")
         }
     }
@@ -94,15 +94,15 @@ abstract class PenmossDatabase : RoomDatabase() {
      */
     class ReadTreeAgain : AutoMigrationSpec {
         override fun onPostMigrate(db: SupportSQLiteDatabase) {
-            // RoomSyncStore's TREE_HASH: the `since` the next `/sync/tree` read sends.
+            // RoomSyncStore's TREE_HASH: the `since` the next `tree` read sends.
             db.execSQL("DELETE FROM settings WHERE `key` = 'treeHash'")
         }
     }
 
     /**
      * Schema 23 adds each note's sequential key (`noteKey`) and each folder's key counter
-     * (`keyPrefix`, `keyFloor`, `keyInherit`), so the next sync pass reads both `/sync/tree` and
-     * `/sync/changes` again from the start.
+     * (`keyPrefix`, `keyFloor`, `keyInherit`), so the next sync pass reads both `tree` and
+     * `changes` again from the start.
      */
     class ReadTreeAndChangesAgain : AutoMigrationSpec {
         override fun onPostMigrate(db: SupportSQLiteDatabase) {
@@ -111,7 +111,7 @@ abstract class PenmossDatabase : RoomDatabase() {
     }
 
     /**
-     * Schema 14 adds which notes link to which, which only `/sync/changes` rows bring (T40 P7,
+     * Schema 14 adds which notes link to which, which only `changes` rows bring (T40 P7,
      * A473): a note unchanged since would never link anywhere. So the next pass reads every row
      * again from the start, filling them, as schema 8 did for seqs.
      */

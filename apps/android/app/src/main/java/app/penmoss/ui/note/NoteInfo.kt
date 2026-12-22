@@ -173,8 +173,8 @@ internal fun inlineTagsLine(inline: List<String>): String? =
 
 /** Where the backlinks came from, which the sheet says under its heading. */
 enum class BacklinksSource {
-    /** Read from the server just now. */
-    SERVER,
+    /** Read from the engine just now. */
+    ENGINE,
 
     /** Offline: the last answer read, with this phone's own links laid over it. */
     CACHED,
@@ -193,27 +193,27 @@ data class BacklinksView(
 )
 
 /**
- * The server's lists (fresh or cached) with this phone's own links laid over them: a note linking here that the index has
+ * The engine's lists (fresh or cached) with this phone's own links laid over them: a note linking here that the index has
  * not seen yet (made or edited on this phone, or not indexed) is listed by its title, with no
  * text around it, and drops out of the unlinked mentions. A [recent] note (edited here, its
- * edits not indexed yet) is taken from Room alone: listed by the server but no longer linking
+ * edits not indexed yet) is taken from Room alone: listed by the engine but no longer linking
  * here in Room, it leaves the list (T40 P7 review S3). Most recently edited first.
  */
 internal fun backlinksView(
-    server: BacklinkLists?,
+    answer: BacklinkLists?,
     local: List<BacklinkSource>,
     source: BacklinksSource,
     readAt: Long? = null,
     recent: Set<String> = emptySet(),
 ): BacklinksView {
     val localIds = local.mapTo(HashSet()) { it.id }
-    val listed = server?.linked.orEmpty().filter { it.id !in recent || it.id in localIds }
+    val listed = answer?.linked.orEmpty().filter { it.id !in recent || it.id in localIds }
     val known = listed.mapTo(HashSet()) { it.id }
     val fresh = local.filter { it.id !in known }.map { LinkedNote(it.id, it.title, it.updatedAt, emptyList()) }
     val updatedAt = local.associate { it.id to it.updatedAt }
     val linked = (listed + fresh).sortedByDescending { updatedAt[it.id] ?: it.updatedAt }
     val linkedIds = linked.mapTo(HashSet()) { it.id }
-    val unlinked = server?.unlinked.orEmpty().filter { it.id !in linkedIds }
+    val unlinked = answer?.unlinked.orEmpty().filter { it.id !in linkedIds }
     return BacklinksView(linked, unlinked, source, readAt)
 }
 
@@ -221,8 +221,8 @@ internal fun backlinksView(
 data class BacklinksUi(val loading: Boolean = true, val view: BacklinksView? = null)
 
 /**
- * Loads the open note's backlinks (LK5, LK6): online from `GET /api/notes/:id/backlinks` with the
- * title as the phone has it, cached in Room for offline; offline, the last answer read, else this
+ * Loads the open note's backlinks (LK5, LK6): from the engine with the title as
+ * the phone has it, cached in Room for offline; offline, the last answer read, else this
  * phone's links alone. The phone's own links ([local]) are laid over whichever it is.
  */
 class BacklinksModel(
@@ -232,7 +232,7 @@ class BacklinksModel(
     private val scope: CoroutineScope,
 ) {
     private val state = MutableStateFlow(BacklinksUi())
-    private var server: Pair<BacklinkLists, BacklinksSource>? = null
+    private var read: Pair<BacklinkLists, BacklinksSource>? = null
     private var readAt: Long? = null
     private var local: List<BacklinkSource> = emptyList()
     private var recent: Set<String> = emptySet()
@@ -241,7 +241,7 @@ class BacklinksModel(
     val ui: StateFlow<BacklinksUi> = state
 
     /**
-     * This phone's notes linking here, from Room (offline too): laid over the server's lists.
+     * This phone's notes linking here, from Room (offline too): laid over the engine's lists.
      * [recent] are the notes edited here that the index may not have yet: Room alone says
      * whether they link here.
      */
@@ -257,20 +257,20 @@ class BacklinksModel(
         loading = scope.launch {
             state.update { it.copy(loading = true) }
             // The last answer read shows at once (PEN-337), while the lists are read again.
-            if (server == null) {
+            if (read == null) {
                 val cached = attempt { store.index.cachedBacklinks(noteId) }.getOrNull()
                 val reply = cached?.let { row ->
                     attempt { PenmossJson.decodeFromString(BacklinksReply.serializer(), row.json) }.getOrNull()
                 }
                 if (reply != null) {
-                    server = Backlinks.lists(reply) to BacklinksSource.SERVER
+                    read = Backlinks.lists(reply) to BacklinksSource.ENGINE
                     publish()
                 }
             }
             try {
                 val reply = api.backlinks(noteId, title)
                 attempt { store.index.cacheBacklinks(noteId, PenmossJson.encodeToString(BacklinksReply.serializer(), reply)) }
-                server = Backlinks.lists(reply) to BacklinksSource.SERVER
+                read = Backlinks.lists(reply) to BacklinksSource.ENGINE
                 readAt = null
             } catch (error: CancellationException) {
                 throw error
@@ -281,9 +281,9 @@ class BacklinksModel(
                     attempt { PenmossJson.decodeFromString(BacklinksReply.serializer(), row.json) }.getOrNull()
                 }
                 if (reply != null) {
-                    server = Backlinks.lists(reply) to BacklinksSource.CACHED
+                    read = Backlinks.lists(reply) to BacklinksSource.CACHED
                     readAt = cached.fetchedAt
-                } else if (server == null) {
+                } else if (read == null) {
                     readAt = null
                 }
             }
@@ -293,15 +293,15 @@ class BacklinksModel(
     }
 
     private fun publish() {
-        val current = server
+        val current = read
         val view = backlinksView(current?.first, local, current?.second ?: BacklinksSource.LOCAL, readAt, recent)
         state.update { it.copy(view = if (current == null && it.loading && local.isEmpty()) null else view) }
     }
 }
 
-/** What the sheet says under Backlinks about where they came from; null when they are the server's. */
+/** What the sheet says under Backlinks about where they came from; null when they are the engine's. */
 internal fun backlinksNote(view: BacklinksView?, now: Long = System.currentTimeMillis()): String? = when (view?.source) {
-    null, BacklinksSource.SERVER -> null
+    null, BacklinksSource.ENGINE -> null
     BacklinksSource.CACHED -> "As of ${shortWhen(view.readAt, now)}, with this phone's own links"
     BacklinksSource.LOCAL -> "From this phone only, without the text around each link or unlinked mentions."
 }

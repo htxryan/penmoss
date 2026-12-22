@@ -22,10 +22,10 @@ data class SyncReport(
 
 /**
  * Catch-up sync in Kotlin (T32, A11, A280): the folder tree, then the notes
- * changed since the device's clock (`/sync/changes`), then their content
- * through `/sync/batch` as opaque update bytes. Kotlin never reads Yjs: it
- * stores what the server sends, uploads what the editor produced, and keeps
- * the server's state vector as a cursor. Background scheduling is T35's; the
+ * changed since the device's clock (`changes`), then their content
+ * through `batch` as opaque update bytes. Kotlin never reads Yjs: it
+ * stores what the engine sends, uploads what the editor produced, and keeps
+ * the engine's state vector as a cursor. Background scheduling is T35's; the
  * app runs a pass when it starts, comes to the foreground or saves an edit.
  */
 class SyncEngine(
@@ -72,8 +72,8 @@ class SyncEngine(
     }
 
     /**
-     * The open note's poll: catches up on `/sync/changes` and exchanges the note only
-     * when it changed on the server or has unsent edits. An exchange always carries the
+     * The open note's poll: catches up on `changes` and exchanges the note only
+     * when it changed on the engine or has unsent edits. An exchange always carries the
      * note's whole delete set (Yjs state vectors do not cover deletions), so polling
      * with exchanges would store a new update every time.
      */
@@ -90,7 +90,7 @@ class SyncEngine(
         return true
     }
 
-    /** Pages through `/sync/changes` from the stored clock. Returns how many notes changed. */
+    /** Pages through `changes` from the stored clock. Returns how many notes changed. */
     suspend fun syncChanges(): Int {
         var count = 0
         var since = store.changesClock()
@@ -113,7 +113,7 @@ class SyncEngine(
         clocks: Map<String, Long> = emptyMap(),
     ): List<ExchangeResult> = exchanges.withLock {
         val current = store.contents(due).map { it.copy(clock = maxOf(clocks[it.noteId] ?: 0, it.clock)) }
-        // Requests kept under the server's size limit: notes go in the next one once full.
+        // Requests kept under the engine's size limit: notes go in the next one once full.
         val groups = mutableListOf<MutableList<NoteContent>>()
         var chars = 0L
         for (content in current) {
@@ -131,9 +131,9 @@ class SyncEngine(
     }
 
     /**
-     * One `/sync/batch` request, and what to do when the server refuses it whole
-     * (A289): too large (413), it is halved, down to one note and then fewer of its
-     * edits, as the web client does; malformed (400), each note goes alone, so one
+     * One `batch` request, and what to do when the engine refuses it whole
+     * (A289): too large, it is halved, down to one note and then fewer of its
+     * edits, as the web client does; malformed, each note goes alone, so one
      * bad note never holds the others back. A note refused alone waits for the
      * next pass. Any other failure (offline, 401) stops the exchange.
      */
@@ -179,13 +179,13 @@ class SyncEngine(
         ExchangeResult(noteId, ExchangeResult.Kind.RETRY).also(listener::onExchange)
 
     companion object {
-        /** Notes per `/sync/batch` request (the server's limit). */
+        /** Notes per `batch` request (the engine's limit). */
         const val BATCH_NOTES = 50
 
         /** Batches per pass: 2,000 notes, so a first sync of a large vault spreads over passes. */
         const val MAX_BATCHES = 40
 
-        /** Base64 characters per request: half the server's 16 MB request limit. */
+        /** Base64 characters per request: half the engine's 16 MB request limit. */
         const val MAX_REQUEST_CHARS = 8L * 1024 * 1024
     }
 }

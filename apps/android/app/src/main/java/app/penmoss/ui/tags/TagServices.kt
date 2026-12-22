@@ -12,7 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 
 // What Tags asks of the notebook: renaming and changing tags, and their descriptions.
-/** What Tags' route asks of the server and the sync (TG3): a fake in tests. */
+/** What Tags' route asks of the engine and the sync (TG3): a fake in tests. */
 internal interface TagRenamer {
     /** Renames [from] to [to] in every note; [noteIds] are those this phone holds. The notes renamed. */
     suspend fun rename(from: String, to: String, noteIds: List<String>): List<String>
@@ -20,7 +20,7 @@ internal interface TagRenamer {
     /** Sends this phone's edits now ("Sync now"). */
     fun syncNow()
 
-    /** After a rename: a sync now, and one more a few seconds on, once the server has rewritten the notes (review S5). */
+    /** After a rename: a sync now, and one more a few seconds on, once the engine has rewritten the notes (review S5). */
     fun syncAfterRename()
 
     /** Delete… and Merge Into… (PEN-216): the changes in every note, with an undo id. */
@@ -45,7 +45,7 @@ internal class GraphTagRenamer(private val graph: NotebookGraph) : TagRenamer {
 
     override fun syncAfterRename() {
         graph.sync.requestSync()
-        // Outlives the screen: the rename's second sync, once the server has rewritten the notes.
+        // Outlives the screen: the rename's second sync, once the engine has rewritten the notes.
         graph.device.launchReporting(Dispatchers.Main.immediate) {
             delay(RENAME_RESYNC_MS)
             graph.sync.requestSync()
@@ -53,7 +53,7 @@ internal class GraphTagRenamer(private val graph: NotebookGraph) : TagRenamer {
     }
 }
 
-/** How long after a rename the second sync waits: the server rewrites the notes in the background (202). */
+/** How long after a rename the second sync waits: the engine rewrites the notes in the background. */
 internal const val RENAME_RESYNC_MS = 5_000L
 
 /**

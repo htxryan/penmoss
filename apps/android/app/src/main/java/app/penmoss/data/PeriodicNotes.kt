@@ -77,10 +77,10 @@ class PeriodicNotes(
                     val moveWaiting = existing.toFile && existing.fileKind == null
                     if (!moveWaiting) notes.fileDaily(note.id, fileKind, fileDate)
                 }
-                // Listed: the server has the note, so nothing is stored here, held or not. The
+                // Listed: the engine has the note, so nothing is stored here, held or not. The
                 // note's screen fetches what it does not hold, as the web's `ensurePeriodic`
                 // leaves a listed note to the normal open; offline, it says the note is
-                // unavailable. The page's bytes match the server's only for the same template
+                // unavailable. The page's bytes match the engine's only for the same template
                 // and codec, so storing them could add a second body to the note (A4, review R1).
                 return@withTransaction false
             }

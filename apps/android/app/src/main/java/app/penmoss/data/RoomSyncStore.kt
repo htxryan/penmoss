@@ -32,7 +32,7 @@ class RoomSyncStore(
         if (settings.get(TREE_PLUGIN_KINDS) == null) null else settings.get(TREE_HASH)
 
     override suspend fun saveTree(tree: SyncTree) = db.withTransaction {
-        // A note reordered here keeps its optimistic key until the server files the reorder
+        // A note reordered here keeps its optimistic key until the engine files the reorder
         // (T40 P4): captured before the tree's placements overwrite it (see below).
         val reordered = notes.waitingToFile()
             .filter { it.filePlaceBefore != null || it.filePlaceAfter != null }
@@ -54,24 +54,24 @@ class RoomSyncStore(
         )
         notes.clearPlacements()
         for (placement in tree.notes) {
-            // Filed before it was ever indexed: listed (untitled) until /sync/changes names it.
+            // Filed before it was ever indexed: listed (untitled) until `changes` names it.
             notes.insertIgnore(NoteEntity(placement.id))
             notes.place(placement.id, placement.folderId, placement.position)
             notes.updateNoteKey(placement.id, placement.key)
             // A daily or weekly note's identity from the tree (T40 P5), a base's (PEN-27) or a
             // plugin item's (PEN-296): a tree lists every note, so the calendar's marks and every
-            // item's kind are complete; older servers send none of them.
+            // item's kind are complete; older engines send none of them.
             val kind = noteKind(placement.kind)
             if (kind == BASE_KIND || isPluginKind(kind) || kind != "note" && placement.period != null) {
                 notes.updateKindPeriod(placement.id, kind, placement.period)
             }
         }
         // Notes moved or made on this phone and not filed yet show where they are going (T38),
-        // or at the top level on this phone only while that folder has gone: the server files
+        // or at the top level on this phone only while that folder has gone: the engine files
         // them in a safe place, never the default notebook's top level for another's (A757). A move
         // whose note the tree shows somewhere else than where it was moved from was overtaken
         // by a move made elsewhere: it is dropped and the tree's place stands (A359). A note
-        // reordered here keeps its optimistic key until the server files the reorder (T40 P4):
+        // reordered here keeps its optimistic key until the engine files the reorder (T40 P4):
         // the tree still shows where it was.
         val folderIds = tree.folders.mapTo(HashSet()) { it.id }
         val placed = tree.notes.associate { it.id to it.folderId }
@@ -104,9 +104,9 @@ class RoomSyncStore(
     override suspend fun saveChanges(page: ChangesPage) = db.withTransaction {
         for (changed in page.notes) {
             if (changed.purged) {
-                // Deleted for good everywhere (T21): drop what the server had, but never this
+                // Deleted for good everywhere (T21): drop what the engine had, but never this
                 // device's unsent edits, pending or kept apart as conflicts, nor the note they need.
-                // What the server had stays with them as the base of their conflict copy, pending
+                // What the engine had stays with them as the base of their conflict copy, pending
                 // edits are kept apart at once (they can never upload), and the note leaves every
                 // list (A306, A310).
                 trash.dropPurged(changed.id)
@@ -116,16 +116,16 @@ class RoomSyncStore(
             // Read once a row (PEN-299): nothing below changes its pending edits, and 10,000 rows
             // reading them three times each took seconds of a first sync.
             val pending = updates.count(changed.id, UpdateEntity.PENDING) > 0
-            // A row from a server older than T40 P5 carries no kind: what Room holds stands, as
+            // A row from an engine older than T40 P5 carries no kind: what Room holds stands, as
             // the tree's rule is (review N2). Identity never changes, so a row with one is right.
             val before = if (changed.kind == null || pending) notes.note(changed.id) else null
             val held = if (changed.kind == null) before else null
             val kind = if (held != null) held.kind else noteKind(changed.kind)
             val period = if (held != null) held.period else changed.period?.takeIf { kind != "note" }
-            // The title this phone gave it stands while it has edits the server lacks, as its tags
+            // The title this phone gave it stands while it has edits the engine lacks, as its tags
             // do (PEN-177): the open note's poll asks for changes before it sends the note's edits,
             // so a title typed straight after New Note met the page's older, empty one, and the
-            // lists showed the note as Untitled until the next pass. The server's comes once they
+            // lists showed the note as Untitled until the next pass. The engine's comes once they
             // are sent.
             val ownTitle = if (pending) before?.title else null
             notes.updateMetadata(
@@ -133,8 +133,8 @@ class RoomSyncStore(
                 changed.deleted, changed.seq, kind, period, changed.key,
             )
             // Its tags (T40 P6): only from the row that landed, never an older one, and never over
-            // the page's own while this phone has edits the server lacks (review S5).
-            // Its property values (B5), on the same terms: a base shows the server's once the
+            // the page's own while this phone has edits the engine lacks (review S5).
+            // Its property values (B5), on the same terms: a base shows the engine's once the
             // phone's own edits are in it.
             if (!pending && notes.note(changed.id)?.clock == changed.clock) {
                 index.saveTags(changed.id, changed.tags)
@@ -204,7 +204,7 @@ class RoomSyncStore(
         if (result.replaceAllSynced) {
             val replaced = result.kind == ExchangeResult.Kind.RESET || result.kind == ExchangeResult.Kind.GONE
             // A restore or a deletion replaced the copy this phone's edits were made on: what the
-            // server had of it stays as their base, so they can become a conflict copy (A306). Kept
+            // engine had of it stays as their base, so they can become a conflict copy (A306). Kept
             // even with no edits yet: an open editor may still send its last ones. The next sync
             // pass drops a base no edit needs.
             if (replaced) updates.keepAsBase(id, held) else updates.deleteSynced(id)

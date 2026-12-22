@@ -120,7 +120,7 @@ internal fun PicturesFailedNotice(failed: Int?, snackbar: SnackbarHostState, onR
 /**
  * This note's own edits are kept in a conflict copy (T40 P3a, NT21, A434), as the web's note says
  * since T39 (A525): what happened, **Open the copy** and **Dismiss**, until dismissed or the note
- * is left. The server's copy changed under this phone's edits (a restore, most often), so what
+ * is left. The engine's copy changed under this phone's edits (a restore, most often), so what
  * the phone had that it lacks is in the copy.
  */
 @Composable

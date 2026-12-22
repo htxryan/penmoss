@@ -180,6 +180,18 @@ describe('lint-conventions', () => {
     assert.deepEqual(findComposableApiCalls(sample), [6]);
   });
 
+  it('flags the engine called through another graph, but not the engine handed to a holder', () => {
+    const sample = [
+      '@Composable',
+      'internal fun rememberThings(hub: GitNotebookHub, root: RootUi) {',
+      '    val a = { id: String -> hub.graph(id).api.aiSetting(null) }',
+      '    val b = { root.graph.api.templates() }',
+      '    val model = remember { SendToModel(root.graph.api, scope) }',
+      '}',
+    ].join('\n');
+    assert.deepEqual(findComposableApiCalls(sample), [3, 4]);
+  });
+
   it('passes against the live Android sources', () => {
     const errors = runConventions(process.cwd());
     assert.deepEqual(errors, []);

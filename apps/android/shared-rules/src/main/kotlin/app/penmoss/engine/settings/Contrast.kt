@@ -10,7 +10,7 @@ import kotlin.math.pow
  * The theme editor's contrast warnings (T40 P1b, A419): a port of `@penmoss/ui`'s colour maths
  * (`colour.ts`) and WCAG checks (`contrast.ts`), so the phone warns about the same pairs, with
  * the same ratios, as the web. `contract/theme-contrast-v1.json` holds the web's answers and
- * `ContrastContractTest` checks this against them. Advisory only: the server's `parseTheme`
+ * `ContrastContractTest` checks this against them. Advisory only: the engine's `parseTheme`
  * decides what a theme may hold, and a low contrast never stops a save, as on the web.
  */
 object Colour {

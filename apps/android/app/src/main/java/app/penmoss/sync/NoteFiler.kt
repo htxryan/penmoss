@@ -8,7 +8,7 @@ import app.penmoss.engine.api.NotebookApi
 
 /**
  * Files notes made on the phone (T33, A303, A306) in the workspace's tree once
- * the server has their content: a link's new note beside the note it was made
+ * the engine has their content: a link's new note beside the note it was made
  * in, a conflict copy beside its original, a new note in the folder chosen for it
  * (T38). Moves made on the phone, offline included, go the same way (T38). The
  * web app files and moves notes in the WorkspaceDoc itself; the phone, which
@@ -62,7 +62,7 @@ class NoteFiler(private val store: NoteStore, private val api: NotebookApi) {
                 is Outcome.Filed -> store.placement.markFiled(note.id, note.fileIn, outcome.landed)
                 // In Trash, or moved elsewhere since (A358, A359), or into a folder gone with no
                 // safe place (A757): the move is dropped and the next pass shows the note where the
-                // server has it; it is never put back in the tree, nor at the top level.
+                // engine has it; it is never put back in the tree, nor at the top level.
                 Outcome.Dropped -> store.placement.dropMove(note.id, note.fileIn)
             }
             filed++
@@ -98,7 +98,7 @@ class NoteFiler(private val store: NoteStore, private val api: NotebookApi) {
         } else {
             null
         }
-        // Where the server filed it: the folder asked for, or a gone folder's safe place (A757).
+        // Where the engine filed it: the folder asked for, or a gone folder's safe place (A757).
         Outcome.Filed(api.moveNote(noteId, folderId, from, place).folderId)
     } catch (error: ApiException) {
         when {

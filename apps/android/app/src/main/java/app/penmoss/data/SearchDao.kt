@@ -26,7 +26,7 @@ interface SearchDao {
     )
     fun observeAliasRows(): Flow<List<AliasRow>>
 
-    /** A note's properties as `/sync/changes` last said (B5), in the note's order. */
+    /** A note's properties as `changes` last said (B5), in the note's order. */
     @Query("SELECT * FROM note_properties WHERE noteId = :noteId ORDER BY position")
     suspend fun propertiesOf(noteId: String): List<NotePropertyEntity>
 

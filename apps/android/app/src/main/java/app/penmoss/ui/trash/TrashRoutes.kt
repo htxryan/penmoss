@@ -68,8 +68,8 @@ internal fun trashRefusedMessage(title: String) =
 
 /**
  * One row of Trash: the phone's own rows ([local], with what waits to be sent) and those only
- * the server lists ([remote]: deleted on a device whose copy this phone never had), merged by id.
- * The server's deletion time wins; until it is known, what the phone knows.
+ * the engine lists ([remote]: deleted on a device whose copy this phone never had), merged by id.
+ * The engine's deletion time wins; until it is known, what the phone knows.
  */
 internal fun trashEntries(
     local: List<TrashRow>,
@@ -96,7 +96,7 @@ internal fun trashEntries(
  * name with ✦, as in History, a device's plain. ✦ marks agents only, so it is taken out of any
  * name first: a device called "Claude ✦" cannot pass for an agent (review N8), and a name that is
  * only ✦ is "a device" or "an agent" (#137, A701), never a lone ✦ that reads as one. Null for no
- * one, or for what an older or odd server sent, as the web's `parseDeletedBy`.
+ * one, or for what an older or odd engine sent, as the web's `parseDeletedBy`.
  */
 internal fun deletedByText(by: FolderDeleter?): String? = deleter(by)?.let { if (it.agent) "${it.name} ✦" else it.name }
 
@@ -129,8 +129,8 @@ private fun entry(id: String, title: String, deletedAt: Long, waiting: Boolean, 
 }
 
 /**
- * Trash's state (NT13): the phone's rows from Room, with the server's list when it can be read.
- * Restore (NT14) works offline; Delete for good (NT15) needs the server and the phone's check.
+ * Trash's state (NT13): the phone's rows from Room, with the engine's list when it can be read.
+ * Restore (NT14) works offline; Delete for good (NT15) needs the engine and the phone's check.
  */
 class TrashModel(
     private val store: NoteStore,
@@ -200,8 +200,8 @@ class TrashModel(
             } catch (error: Exception) {
                 when {
                     error is CancellationException -> throw error
-                    // The server never had it, or has dropped it already: only this copy goes.
-                    // Only when it says so: another 404 (a proxy's page) leaves the copy.
+                    // The engine never had it, or has dropped it already: only this copy goes.
+                    // Only when it says so: any other refusal leaves the copy.
                     error is ApiException && error.noSuchNote -> Said(gone(entry), SnackbarTone.Trash)
                     error is ApiException && (error.code == "not_in_trash" || error.code == "conflict") ->
                         Said("Penmoss doesn’t have “${entry.title}” in Trash yet. Try again in a moment.", SnackbarTone.Info)
@@ -369,8 +369,8 @@ internal fun restoredFolderMessage(name: String, result: RestoredFolder, folderN
 }
 
 /**
- * Trash's folders (T40 P9, NT25, A560): the server's list, since the phone never reads the
- * workspace document, and Restore, which needs the server too. Offline, or against a server
+ * Trash's folders (T40 P9, NT25, A560): the engine's list, since the phone never reads the
+ * workspace document, and Restore, which needs the engine too. Offline, or against an engine
  * from before the route, the list is empty and Trash's notes say why.
  */
 class TrashFoldersModel(
@@ -419,7 +419,7 @@ class TrashFoldersModel(
     private suspend fun restoreAndSay(folder: TrashFolderUi): String {
         val result = api.restoreFolder(folder.id)
         listed.update { list -> list.filterNot { it.id == folder.id } }
-        // The tree comes from the server: the folder and its notes show after this sync.
+        // The tree comes from the engine: the folder and its notes show after this sync.
         requestSync()
         // Where it came back, named as this phone's tree has that folder (A757).
         val names = store.folders.observeFolders().first().associate { it.id to it.name }

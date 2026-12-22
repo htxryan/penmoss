@@ -92,7 +92,7 @@ class GitNotebookHub(
     private val signingKeys: CommitKeyStore? = KeystoreCommitKeys(),
     /**
      * Builds a notebook's graph from its local id, notebook id and name; null builds the real
-     * one (its database file, its page's notes server). Tests give one in memory and offline.
+     * one (its database file, its page's engine). Tests give one in memory and offline.
      */
     internal val makeGraph: ((localId: String, notebookId: String, name: String) -> NotebookGraph)? = null,
 ) : GitBackgroundHost {

@@ -117,6 +117,7 @@ internal fun rememberGitNotebooks(
         inStep = inStep,
     )
     val context = LocalContext.current
+    val ai = remember(hub) { NotebookAi(hub) }
     val actions = GitNotebooksActions(
         onOpen = onOpen,
         onAdd = { form ->
@@ -183,9 +184,9 @@ internal fun rememberGitNotebooks(
             }
         },
         unpushed = { id -> hub.unpushed(id) },
-        aiSetting = { id -> runCatching { hub.graph(id).api.aiSetting(null) }.getOrNull() },
-        onAiSetting = { id, value -> runCatching { hub.graph(id).api.setAiSetting(null, value) }.getOrNull() },
-        onDescribeAll = { id -> runCatching { hub.graph(id).api.describeAll(null) }.getOrNull() },
+        aiSetting = ai::setting,
+        onAiSetting = ai::change,
+        onDescribeAll = ai::describeAll,
         onConfirmPurge = { id, note ->
             run(id) {
                 hub.confirmPurge(id, note)

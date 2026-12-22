@@ -52,7 +52,7 @@ interface FileStore : PictureStore {
 }
 
 /**
- * Pictures on the phone (T33, A304), content-addressed as on the server
+ * Pictures on the phone (T33, A304), content-addressed as on the engine
  * (`attachments/<sha256>.<ext>`, A30). One added here (pasted, or from the
  * photo picker) is kept in the app's files until it is uploaded, and after:
  * it is how the note shows offline. One the note names but the phone lacks
@@ -145,7 +145,7 @@ class Attachments(
         if (row != null) return StoredFile(row.size, typeOf(ext))
         // Fetched to open before: the copy in the cache says as much.
         File(cache, "$sha.$ext").takeIf { it.isFile }?.let { return StoredFile(it.length(), typeOf(ext)) }
-        // Added on another device: the server says, without the bytes, as the web asks (review PS3).
+        // Added on another device: the engine says, without the bytes, as the web asks (review PS3).
         sizes[sha]?.let { return StoredFile(it, typeOf(ext)) }
         val size = try {
             api.attachmentSize(sha)
@@ -156,7 +156,7 @@ class Attachments(
         return StoredFile(size, typeOf(ext))
     }
 
-    /** Sizes the server gave for files this phone lacks: asked once each. */
+    /** Sizes the engine gave for files this phone lacks: asked once each. */
     private val sizes = ConcurrentHashMap<String, Long>()
 
     override suspend fun document(path: String): File? {
@@ -210,7 +210,7 @@ class Attachments(
 
     /**
      * The file for one of the editor's pictures, fetched when the phone lacks it; null when it
-     * cannot be had (offline, the server has no such picture, the disk is full). Never throws
+     * cannot be had (offline, the engine has no such picture, the disk is full). Never throws
      * (A312). Blocks: the WebView asks on a background thread.
      */
     fun fileFor(sha: String, ext: String): File? {
@@ -273,7 +273,7 @@ class Attachments(
                 dao.attempted(picture.sha256, now(), failed = true)
                 continue
             }
-            // Bounded: a picture the server keeps turning away is not sent again for ever.
+            // Bounded: a picture the engine keeps turning away is not sent again for ever.
             if (picture.attempts >= MAX_ATTEMPTS) {
                 dao.attempted(picture.sha256, now(), failed = true)
                 continue
@@ -283,7 +283,7 @@ class Attachments(
             try {
                 val head = withContext(Dispatchers.IO) { headOf(file) }
                 // A file that is not a picture or a PDF names its extension, as the web's uploads do;
-                // the server takes the rest from the bytes.
+                // the engine takes the rest from the bytes.
                 val ext = picture.ext.takeIf { sniff(head) == null && !isPdf(head) }
                 // Streamed from the file, never read whole (review PS2).
                 api.putAttachment(picture.sha256, file, picture.noteId, ext)
@@ -300,7 +300,7 @@ class Attachments(
                 dao.attempted(picture.sha256, now() + backoff(picture.attempts), failed = false)
                 break
             } catch (error: IOException) {
-                // Offline: not the server's answer, so not counted against the picture.
+                // Offline: not the engine's answer, so not counted against the picture.
                 dao.postpone(picture.sha256, now() + backoff(picture.attempts))
                 break
             }
@@ -324,7 +324,7 @@ class Attachments(
     /** Tries a picture refused before again from the start: the person asked (A348). */
     suspend fun retry(sha256: String) = dao.retry(sha256)
 
-    /** Whether the server has a picture added here: what a capture naming it waits for (A338). */
+    /** Whether the engine has a picture added here: what a capture naming it waits for (A338). */
     enum class Upload { UPLOADED, WAITING, REFUSED }
 
     suspend fun upload(sha256: String): Upload {
@@ -381,7 +381,7 @@ class Attachments(
         /** Files over this upload on Wi-Fi only (review PS2): the git mirror's limit. */
         const val LARGE_UPLOAD = 10_000_000L
 
-        /** The picture types the server takes (core's `IMAGE_TYPES`), by extension. */
+        /** The picture types the engine takes (core's `IMAGE_TYPES`), by extension. */
         val TYPES = mapOf(
             "png" to "image/png",
             "jpg" to "image/jpeg",
@@ -433,7 +433,7 @@ class Attachments(
             else -> true
         }
 
-        /** The type a stored file is served as (the server's rule): pictures and PDFs as themselves. */
+        /** The type a stored file is served as (the engine's rule): pictures and PDFs as themselves. */
         fun typeOf(ext: String): String = TYPES[ext] ?: if (ext == PDF_EXT) PDF_TYPE else GENERIC_TYPE
 
         /** Answers short of success before a picture is given up (A313): about half a day of tries. */

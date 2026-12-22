@@ -40,7 +40,7 @@ fun FolderPickerForMove(graph: NotebookGraph, title: String, current: String?, e
 }
 
 /**
- * Moves a note on this phone and has it filed on the server when it can be (T38): at once
+ * Moves a note on this phone and has it filed on the engine when it can be (T38): at once
  * online, after the next pass that reaches Penmoss offline. Returns what to tell the person.
  */
 suspend fun moveNoteAndSay(graph: NotebookGraph, noteId: String, folderId: String?): Said {
@@ -67,7 +67,7 @@ private const val FOLDER_GONE = "That folder isn't on this phone any more."
 
 /**
  * Folder actions on this phone (T40 P4, NT2–NT7): each shows at once and is queued to the
- * server, offline too; the pass is asked for now. Returns what to tell the person.
+ * engine, offline too; the pass is asked for now. Returns what to tell the person.
  */
 suspend fun createFolderAndSay(graph: NotebookGraph, name: String, parentId: String?): Said {
     val id = graph.store.folders.createFolder(name, parentId)
@@ -126,14 +126,14 @@ suspend fun reorderNoteAndSay(graph: NotebookGraph, id: String, before: String?,
 }
 
 /**
- * Refreshes the tag suggestions from `/api/tags` (T38) when the tag sheet opens; offline, the
+ * Refreshes the tag suggestions from `tags` (T38) when the tag sheet opens; offline, the
  * last list stays. A refused token is left for sync to notice.
  */
 suspend fun refreshTagList(graph: NotebookGraph) {
     try {
         graph.store.index.saveTagList(graph.api.tags())
     } catch (offline: IOException) {
-        // Offline, or the server said no: the cached list serves.
+        // Offline, or the engine said no: the cached list serves.
     } catch (unreadable: SerializationException) {
         // A reply this version cannot read: the cached list serves.
     }

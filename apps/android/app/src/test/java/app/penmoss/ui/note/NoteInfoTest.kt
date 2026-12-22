@@ -156,7 +156,7 @@ class NoteInfoTest {
                             tags = emptyList(),
                             canTag = false,
                             fields = listOf(InfoField("lastReviewed", "2026-10-01")),
-                            backlinks = BacklinksUi(loading = false, view = BacklinksView(emptyList(), emptyList(), BacklinksSource.SERVER)),
+                            backlinks = BacklinksUi(loading = false, view = BacklinksView(emptyList(), emptyList(), BacklinksSource.ENGINE)),
                             titleOf = { null },
                             onTags = {},
                             onOpen = {},
@@ -186,7 +186,7 @@ class NoteInfoTest {
                     tags = emptyList(),
                     canTag = true,
                     fields = emptyList(),
-                    backlinks = BacklinksUi(loading = false, view = BacklinksView(emptyList(), emptyList(), BacklinksSource.SERVER)),
+                    backlinks = BacklinksUi(loading = false, view = BacklinksView(emptyList(), emptyList(), BacklinksSource.ENGINE)),
                     titleOf = { null },
                     onTags = {},
                     onOpen = {},
@@ -208,7 +208,7 @@ class NoteInfoTest {
 
     @Test
     fun thePhonesOwnLinksAreLaidOverTheServersLists() {
-        val server = BacklinkLists(
+        val answer = BacklinkLists(
             linked = listOf(linked("review", 20, listOf(ContextPart.Text("See the plan.")))),
             unlinked = listOf(
                 UnlinkedNote("shop", "Shopping", listOf(SnippetPart("Seeds for the ", false), SnippetPart("garden", true))),
@@ -219,7 +219,7 @@ class NoteInfoTest {
             BacklinkSource("draft", "Draft", "", 40),
             BacklinkSource("review", "Review", "", 20),
         )
-        val view = backlinksView(server, local, BacklinksSource.SERVER)
+        val view = backlinksView(answer, local, BacklinksSource.ENGINE)
         // The draft links here since this phone edited it: listed first (newest), with no text yet,
         // and it is no longer an unlinked mention.
         assertEquals(listOf("draft", "review"), view.linked.map { it.id })
@@ -231,7 +231,7 @@ class NoteInfoTest {
 
     @Test
     fun aNoteEditedHereToRemoveItsLinkLeavesTheServersList() {
-        val server = BacklinkLists(
+        val answer = BacklinkLists(
             linked = listOf(
                 linked("seeds", 30, listOf(ContextPart.Text("For the garden."))),
                 linked("review", 20, listOf(ContextPart.Text("See the plan."))),
@@ -241,14 +241,14 @@ class NoteInfoTest {
         // Seeds was edited on this phone and no longer links here (its edits not indexed yet):
         // Room has no link from it, so it leaves the list, as the web's withRecent takes it out.
         val local = listOf(BacklinkSource("review", "Review", "", 20))
-        val view = backlinksView(server, local, BacklinksSource.SERVER, recent = setOf("seeds"))
+        val view = backlinksView(answer, local, BacklinksSource.ENGINE, recent = setOf("seeds"))
         assertEquals(listOf("review"), view.linked.map { it.id })
         // The review keeps the server's text around its link.
         assertEquals(1, view.linked.single().mentions.size)
         // From the cache offline, the same.
-        assertEquals(listOf("review"), backlinksView(server, local, BacklinksSource.CACHED, NOW, setOf("seeds")).linked.map { it.id })
+        assertEquals(listOf("review"), backlinksView(answer, local, BacklinksSource.CACHED, NOW, setOf("seeds")).linked.map { it.id })
         // A note the phone has not edited stays as the server lists it, even before Room has its row.
-        assertEquals(listOf("seeds", "review"), backlinksView(server, emptyList(), BacklinksSource.SERVER).linked.map { it.id })
+        assertEquals(listOf("seeds", "review"), backlinksView(answer, emptyList(), BacklinksSource.ENGINE).linked.map { it.id })
     }
 
     @Test
@@ -274,7 +274,7 @@ class NoteInfoTest {
 
     @Test
     fun theSheetSaysWhereTheBacklinksCameFrom() {
-        assertNull(backlinksNote(BacklinksView(emptyList(), emptyList(), BacklinksSource.SERVER), NOW))
+        assertNull(backlinksNote(BacklinksView(emptyList(), emptyList(), BacklinksSource.ENGINE), NOW))
         assertEquals(
             "As of ${shortWhen(NOW - 60_000, NOW)}, with this phone's own links",
             backlinksNote(BacklinksView(emptyList(), emptyList(), BacklinksSource.CACHED, NOW - 60_000), NOW),
@@ -313,7 +313,7 @@ class NoteInfoTest {
         }
         val model = BacklinksModel(noteId, store, api, scope)
         model.load("Garden")
-        waitFor { model.ui.value.view?.source == BacklinksSource.SERVER }
+        waitFor { model.ui.value.view?.source == BacklinksSource.ENGINE }
         assertEquals(listOf(noteId to "Garden"), api.backlinksAsked.toList())
         assertEquals(listOf("review"), model.ui.value.view!!.linked.map { it.id })
         // Offline later: the answer read before, saying when it was read.
@@ -340,7 +340,7 @@ class NoteInfoTest {
         }
         val first = BacklinksModel(noteId, store, api, scope)
         first.load("Garden")
-        waitFor { first.ui.value.view?.source == BacklinksSource.SERVER && !first.ui.value.loading }
+        waitFor { first.ui.value.view?.source == BacklinksSource.ENGINE && !first.ui.value.loading }
         val gate = java.util.concurrent.CountDownLatch(1)
         api.backlinksReply = { _, _ ->
             gate.await()
@@ -377,7 +377,7 @@ class NoteInfoTest {
         val view = BacklinksView(
             linked = listOf(linked("review", 20, listOf(ContextPart.Text("See "), ContextPart.Link(LinkRef(noteId, "Garden", null, null))))),
             unlinked = listOf(UnlinkedNote("shop", "Shopping", listOf(SnippetPart("the ", false), SnippetPart("garden", true)))),
-            source = BacklinksSource.SERVER,
+            source = BacklinksSource.ENGINE,
         )
         compose.setContent {
             PenmossTheme {

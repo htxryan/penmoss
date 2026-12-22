@@ -176,7 +176,7 @@ internal fun checkTagRename(from: String, value: String, known: Set<String>): Ta
 internal fun tagRenamedMessage(from: String, to: String, merge: Boolean, notes: Int): String =
     if (merge) "Merged #$from into #$to in ${noteCount(notes)}" else "Renamed #$from to #$to in ${noteCount(notes)}"
 
-/** The words for a rename that did not start: the server's own for a refusal. */
+/** The words for a rename that did not start: the engine's own for a refusal. */
 internal fun tagRenameError(error: Throwable): String = when (error) {
     is ApiException -> error.message ?: "Could not rename (${error.code})"
     is IOException -> "The notebook didn’t answer. Try renaming again."
@@ -185,9 +185,9 @@ internal fun tagRenameError(error: Throwable): String = when (error) {
 
 /**
  * Rename or merge a tag (T40 P6, TG3, A468): the new name, saying when it merges into a tag that
- * exists, as the web's. Online only: the server renames it in every note. While this phone has
+ * exists, as the web's. Online only: the engine renames it in every note. While this phone has
  * edits it has not sent, to any note ([unsent], review S4), the rename waits ("Sync first"), so
- * an edit made offline cannot bring the old tag back after the server renamed it.
+ * an edit made offline cannot bring the old tag back after the engine renamed it.
  */
 @Composable
 fun RenameTagDialog(
@@ -215,7 +215,7 @@ fun RenameTagDialog(
                 scope.launch {
                     val failed = onRename(check.to, check.merge)
                     busy = false
-                    // Done: the route has closed the dialog and said so; else the server's words.
+                    // Done: the route has closed the dialog and said so; else the engine's words.
                     if (failed != null) error = failed
                 }
             }

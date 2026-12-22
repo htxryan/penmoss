@@ -73,7 +73,7 @@ interface NoteDao {
     )
     fun observeConflictingNotes(): Flow<List<NoteListRow>>
 
-    /** A daily or weekly note's identity, from `/sync/tree` (T40 P5): the calendar marks on it. */
+    /** A daily or weekly note's identity, from `tree` (T40 P5): the calendar marks on it. */
     @Query("UPDATE notes SET kind = :kind, period = :period WHERE id = :id")
     suspend fun updateKindPeriod(id: String, kind: String, period: String?)
 
@@ -97,7 +97,7 @@ interface NoteDao {
     @Query("DELETE FROM notes WHERE id = :id")
     suspend fun delete(id: String)
 
-    /** The server no longer has the note (purged): it leaves every list, and its row stays as a tombstone. */
+    /** The engine no longer has the note (purged): it leaves every list, and its row stays as a tombstone. */
     @Query("UPDATE notes SET gone = 1 WHERE id = :id")
     suspend fun markGone(id: String)
 
@@ -159,12 +159,12 @@ interface NoteDao {
     suspend fun insert(note: NoteEntity)
 
     /**
-     * Notes to file that the server has (A303, T38): one it has indexed (a note moved on this
+     * Notes to file that the engine has (A303, T38): one it has indexed (a note moved on this
      * phone, or one made here that has since synced), or one made here whose content it now holds.
-     * Never a note in Trash, unless this phone is moving it there (filed first, so the server
+     * Never a note in Trash, unless this phone is moving it there (filed first, so the engine
      * records the folder, A430) or it is a periodic note (filed through the daily intent, which
      * restores it under Journal, T40 P5, A144): filing would otherwise put it back in the tree.
-     * A note moved to Trash here and not sent yet is filed first, so the server records the
+     * A note moved to Trash here and not sent yet is filed first, so the engine records the
      * folder this phone had it in (A430).
      */
     @Query(
@@ -181,13 +181,13 @@ interface NoteDao {
     suspend fun filed(id: String, fileIn: String?)
 
     /**
-     * A move filed while another was made here: the server now has the note in [landed], so the
+     * A move filed while another was made here: the engine now has the note in [landed], so the
      * next move is checked against that, not against where it was before both (A359).
      */
     @Query("UPDATE notes SET movedFrom = :landed WHERE id = :id AND toFile = 1 AND checkFrom = 1")
     suspend fun nowIn(id: String, landed: String?)
 
-    /** Notes made or moved here that the server has not filed yet: signing out keeps them (S1). */
+    /** Notes made or moved here that the engine has not filed yet: signing out keeps them (S1). */
     @Query(
         "SELECT COUNT(*) FROM notes WHERE toFile = 1 AND gone = 0 AND deleted = 0 " +
             "AND NOT EXISTS (SELECT 1 FROM updates u WHERE u.noteId = notes.id AND u.state IN (1, 2, 5))",
@@ -214,7 +214,7 @@ interface NoteDao {
     suspend fun setPlace(id: String, before: String?, after: String?)
 
     /**
-     * Files a note in [folderId] (null: the top level) once the server can be asked (T38). The
+     * Files a note in [folderId] (null: the top level) once the engine can be asked (T38). The
      * first move remembers where the tree showed the note (A359); a later one, made before that
      * was filed, keeps it, as does a note made here (nothing to check).
      */
@@ -226,9 +226,9 @@ interface NoteDao {
     suspend fun fileLater(id: String, folderId: String?)
 
     /**
-     * Files a periodic note made here through `POST /api/daily` (T40 P5): [fileKind] is `daily`
+     * Files a periodic note made here through `dailyNote` (T40 P5): [fileKind] is `daily`
      * or `weekly`, [fileDate] the explicit calendar day it was made for. Nothing to check: the
-     * server files it under Journal with A144 merge semantics.
+     * engine files it under Journal with A144 merge semantics.
      */
     @Query(
         "UPDATE notes SET checkFrom = 0, movedFrom = NULL, toFile = 1, fileIn = NULL, " +
@@ -259,8 +259,8 @@ interface NoteDao {
 
     /**
      * Moves a note to Trash here: it leaves every list at once. A restore never tried is
-     * cancelled instead (the server still has it in Trash); otherwise, a restore tried with no
-     * answer (`trashTried`: the server may have it) among them, the request is queued,
+     * cancelled instead (the engine still has it in Trash); otherwise, a restore tried with no
+     * answer (`trashTried`: the engine may have it) among them, the request is queued,
      * with what this phone had seen of the note when it was asked ([seq] into `trashSeq`): a
      * restore elsewhere seen only later still wins (A431).
      */
@@ -271,7 +271,7 @@ interface NoteDao {
     suspend fun trashHere(id: String, at: Long)
 
     /**
-     * Takes a note out of Trash here: a move to Trash never tried is cancelled (the server never
+     * Takes a note out of Trash here: a move to Trash never tried is cancelled (the engine never
      * had it there); otherwise, one tried with no answer among them, a restore is queued. It is
      * back in the lists at once.
      */
@@ -296,7 +296,7 @@ interface NoteDao {
 
     /**
      * [from] became [to] (in flight, back to queued, or settled), only if nothing else was asked
-     * meanwhile. In flight (5 or 6) marks it tried; back to queued keeps that, as the server may
+     * meanwhile. In flight (5 or 6) marks it tried; back to queued keeps that, as the engine may
      * have applied it; settled (0) clears it.
      */
     @Query(
@@ -307,10 +307,10 @@ interface NoteDao {
     suspend fun trashChanged(id: String, from: Int, to: Int): Int
 
     /**
-     * The server has the change in flight ([from], 5 or 6) and answered: sent ([to], 2 or 4),
-     * shown in index rows after [seq]; [at], when for a move to Trash (the server's time, shown).
+     * The engine has the change in flight ([from], 5 or 6) and answered: sent ([to], 2 or 4),
+     * shown in index rows after [seq]; [at], when for a move to Trash (the engine's time, shown).
      * Nothing if Undo or Restore changed it while in flight: that request is queued instead, and
-     * stays tried. Answered: what the server has is known again.
+     * stays tried. Answered: what the engine has is known again.
      */
     @Query(
         "UPDATE notes SET trashChange = :to, trashSeq = :seq, trashChangeAt = :at, trashTried = 0 " +
@@ -327,8 +327,8 @@ interface NoteDao {
     suspend fun requeueInFlight(): Int
 
     /**
-     * The server restored it on another device since this phone last saw it (409
-     * `restored_since`): the request is dropped, and so is an Undo made while it was in flight;
+     * The engine restored it on another device since this phone last saw it
+     * (`restored_since`): the request is dropped, and so is an Undo made while it was in flight;
      * the person is told once ([observeTrashNotices]).
      */
     @Query(
@@ -345,7 +345,7 @@ interface NoteDao {
     suspend fun trashNoticeShown(id: String)
 
     /**
-     * Restored by the server: back in the tree once filed where it was deleted from (A430), with
+     * Restored by the engine: back in the tree once filed where it was deleted from (A430), with
      * nothing to check (the tree no longer has it anywhere), and listed there meanwhile.
      */
     @Query("UPDATE notes SET toFile = 1, fileIn = :folderId, checkFrom = 0, movedFrom = NULL WHERE id = :id")
@@ -426,7 +426,7 @@ interface FolderDao {
 interface UpdateDao {
     /**
      * What the editor page reads of a note, as a stamp that moves whenever it changes (T40 P7,
-     * A471): its rows the server has and those made here, by count and newest id. An embed of
+     * A471): its rows the engine has and those made here, by count and newest id. An embed of
      * the note renders again when it moves; a compaction moves it too, harmlessly.
      */
     @Query("SELECT COUNT(*) || ':' || IFNULL(MAX(id), 0) FROM updates WHERE noteId = :noteId AND state IN (0, 1)")
@@ -437,7 +437,7 @@ interface UpdateDao {
     fun observePendingNoteIds(): Flow<List<String>>
 
     /**
-     * One note's edits on their way to the server (PL10, A429): pending, or kept apart for the
+     * One note's edits on their way to the engine (PL10, A429): pending, or kept apart for the
      * editor to merge. Kept edits (5) are never sent, so they are not waiting (review of #93).
      */
     @Query("SELECT COUNT(*) FROM updates WHERE noteId = :noteId AND state IN (1, 2)")
@@ -472,7 +472,7 @@ interface UpdateDao {
     suspend fun syncedCount(noteId: String): Int
 
     /**
-     * Edits the server never got and no copy holds: pending, kept apart, or kept with no copy
+     * Edits the engine never got and no copy holds: pending, kept apart, or kept with no copy
      * possible (not base rows, which it had, nor edits a conflict copy holds).
      */
     @Query("SELECT COUNT(*) FROM updates WHERE state IN (1, 2, 5)")
@@ -498,14 +498,14 @@ interface UpdateDao {
     )
     suspend fun withholdRest(noteId: String)
 
-    /** Pending edits made on a copy the server has replaced (A291): kept apart, never sent. */
+    /** Pending edits made on a copy the engine has replaced (A291): kept apart, never sent. */
     @Query("UPDATE updates SET state = 2 WHERE noteId = :noteId AND state = 1 AND epoch IS NOT NULL AND epoch != :epoch")
     suspend fun markStale(noteId: String, epoch: String)
 
     @Query("SELECT DISTINCT epoch FROM updates WHERE id IN (:ids)")
     suspend fun epochsOf(ids: List<Long>): List<String?>
 
-    /** Keeps what the server had of a replaced copy as [UpdateEntity.BASE] rows of its epoch (A306). */
+    /** Keeps what the engine had of a replaced copy as [UpdateEntity.BASE] rows of its epoch (A306). */
     @Query("UPDATE updates SET state = 3, epoch = :epoch WHERE noteId = :noteId AND state = 0")
     suspend fun keepAsBase(noteId: String, epoch: String?)
 
@@ -539,7 +539,7 @@ interface UpdateDao {
     @Query("SELECT * FROM updates WHERE noteId = :noteId AND state IN (0, 1) ORDER BY id")
     suspend fun stored(noteId: String): List<UpdateEntity>
 
-    /** Pending edits of a note the server no longer has: kept apart, stamped with the copy they were made on. */
+    /** Pending edits of a note the engine no longer has: kept apart, stamped with the copy they were made on. */
     @Query("UPDATE updates SET state = 2, epoch = COALESCE(epoch, :epoch) WHERE noteId = :noteId AND state = 1")
     suspend fun keepPendingApart(noteId: String, epoch: String?)
 
@@ -557,7 +557,7 @@ interface AttachmentDao {
     @Query("SELECT COUNT(*) FROM attachments WHERE local = 1 AND uploaded = 0 AND failed = 0")
     fun observeWaiting(): Flow<Int>
 
-    /** Pictures added here the server refused, or that were given up after [Attachments.MAX_ATTEMPTS] tries (AC8). */
+    /** Pictures added here the engine refused, or that were given up after [Attachments.MAX_ATTEMPTS] tries (AC8). */
     @Query("SELECT COUNT(*) FROM attachments WHERE local = 1 AND uploaded = 0 AND failed = 1")
     fun observeFailed(): Flow<Int>
 
@@ -579,7 +579,7 @@ interface AttachmentDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun put(attachment: AttachmentEntity)
 
-    /** Pictures added here that the server lacks, due now, oldest first. */
+    /** Pictures added here that the engine lacks, due now, oldest first. */
     @Query("SELECT * FROM attachments WHERE local = 1 AND uploaded = 0 AND failed = 0 AND nextAttemptAt <= :now ORDER BY createdAt LIMIT :limit")
     suspend fun dueUploads(now: Long, limit: Int): List<AttachmentEntity>
 
@@ -692,7 +692,7 @@ interface FolderOpDao {
     suspend fun deleteFor(folderId: String?)
 
     /**
-     * A request for this change went out and its answer never came: the server may hold it,
+     * A request for this change went out and its answer never came: the engine may hold it,
      * so deleting its folder queues the delete instead of cancelling both (T40 P4 review B3).
      */
     @Query("UPDATE folder_ops SET tried = 1 WHERE rowId = :rowId")

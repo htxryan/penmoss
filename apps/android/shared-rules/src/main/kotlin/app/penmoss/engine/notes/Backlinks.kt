@@ -49,7 +49,7 @@ object Backlinks {
         return if (!ref.heading.isNullOrEmpty()) "$name › ${ref.heading}" else name
     }
 
-    /** Splits a server snippet on its match markers, spaces folded, as the web's `snippetParts`. */
+    /** Splits an engine snippet on its match markers, spaces folded, as the web's `snippetParts`. */
     fun snippetParts(snippet: String): List<SnippetPart> {
         val parts = mutableListOf<SnippetPart>()
         var rest = snippet
@@ -77,8 +77,8 @@ object Backlinks {
     }
 
     /**
-     * The server's answer as the sheet shows it: one entry per linking note (most recently
-     * edited first, as the server orders them), each block's text once even when it holds two
+     * The engine's answer as the sheet shows it: one entry per linking note (most recently
+     * edited first, as the engine orders them), each block's text once even when it holds two
      * links here, and the mentions with their matched words marked.
      */
     fun lists(reply: BacklinksReply): BacklinkLists {
