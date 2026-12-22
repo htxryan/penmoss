@@ -671,8 +671,13 @@ export class GitSource {
     return Promise.all(reads).then(() => undefined);
   }
 
+  /**
+   * Sync Now, once every edit in this window is stored: the engine pushes what the store holds,
+   * and a keeper writes at most every 600 ms while typing, so the last letters typed before it
+   * missed the push and went with the next one, as a version of their own (PEN-422).
+   */
   syncNow(): void {
-    this.feed.syncNow();
+    void this.notes.saveAll().then(() => this.feed.syncNow());
   }
 
   /** Puts or removes a plugin folder in `.penmoss/plugins/` (PEN-296), then syncs. */
