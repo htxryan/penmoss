@@ -29,7 +29,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
  * @returns {{ name: string, dir: string, config: string }[]}
  */
 export function vitestPackages(base = root) {
-  const dirs = ['apps', 'packages']
+  const dirs = ['apps', 'packages', 'plugins']
     .flatMap((top) =>
       readdirSync(join(base, top), { withFileTypes: true })
         .filter((entry) => entry.isDirectory())

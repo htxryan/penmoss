@@ -13,8 +13,6 @@ import { createYjs14Replica, type Yjs14Replica } from '@penmoss/model/yjs14';
 import { NORD, PENMOSS } from '@penmoss/ui/theme';
 import * as Y from '@y/y';
 import { fromBase64, toBase64 } from 'lib0/buffer';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { press, select, type } from '@penmoss/editor/testing';
 import { normaliseHref } from '@penmoss/editor';
@@ -527,10 +525,6 @@ describe('the note width (A413)', () => {
 });
 
 describe('the image lightbox on the phone (T51, A948)', () => {
-  // Read when the suite is collected: happy-dom lays nothing out, so the rule is read from the sheet.
-  const sheet = '../src/android.css';
-  const phone = readFileSync(fileURLToPath(new URL(sheet, import.meta.url)), 'utf8');
-
   it('opens on a double tap, tells the app, and closes on the back gesture', async () => {
     const { host, editor, view, sent } = opened();
     editor.commands.setContent({
@@ -563,11 +557,8 @@ describe('the image lightbox on the phone (T51, A948)', () => {
     await vi.waitFor(() => expect(sent).toContainEqual({ v: 1, type: 'lightbox', open: true }));
     const box = document.querySelector<HTMLElement>('.pm-lightbox')!;
     expect(box.querySelector('img')?.getAttribute('alt')).toBe('Beds');
-    // A WebView gives no full screen of its own: the app's bars step aside instead, and the
-    // page's stylesheet hides the button (happy-dom lays nothing out: read from the sheet).
+    // android.css hides the full-screen button (scripts/stylesheets.test.mjs).
     expect(box.querySelector('.pm-lightbox-full')).not.toBeNull();
-    expect(phone).toMatch(/\.pm-lightbox \.pm-lightbox-full \{\s*display: none;/);
-    expect(phone).toMatch(/\.pm-lightbox-stage \{\s*touch-action: none;/);
     host.handle({ v: 1, type: 'closeLightbox' });
     expect(document.querySelector('.pm-lightbox')).toBeNull();
     await vi.waitFor(() => expect(sent.at(-1)).toEqual({ v: 1, type: 'lightbox', open: false }));
@@ -928,50 +919,5 @@ describe('normaliseHref', () => {
     expect(normaliseHref('me@x.test')).toBe('mailto:me@x.test');
     expect(normaliseHref('just words')).toBeNull();
     expect(normaliseHref('notes')).toBeNull();
-  });
-});
-
-describe('shared editor and type stylesheets on the phone (A554, A1283, PEN-416)', () => {
-  const read = (path: string) =>
-    readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
-
-  it('loads the shared type scale and editor stylesheets directly instead of duplicating them', () => {
-    const main = read('../src/main.ts');
-    expect(main).toContain("import '@penmoss/ui/app/shell/type.css';");
-    expect(main).toContain("import '@penmoss/editor/styles.css';");
-    // Android keeps only platform overrides in android.css; picture layout lives in @penmoss/editor.
-    const phone = read('../src/android.css');
-    expect(phone).not.toMatch(
-      /\.pm-image(-frame)?(::before)? \{[^}]*(display|width|margin[a-z-]*|height):/,
-    );
-  });
-
-  it('keeps the note title token at least 1.15× the first heading token at every viewport (A554)', () => {
-    const typeCss = read('../../../../packages/ui/src/app/shell/type.css');
-    const heading = Number(/--pm-note-h1-size:\s*([\d.]+)em;/.exec(typeCss)?.[1] ?? Number.NaN);
-    const titleMultipliers = [
-      ...typeCss.matchAll(
-        /--pm-note-title-size:\s*calc\(var\(--pm-note-size, 16px\) \* ([\d.]+)\);/g,
-      ),
-    ].map((match) => Number(match[1]));
-    expect(heading).toBe(1.6);
-    expect(titleMultipliers.length).toBeGreaterThanOrEqual(2);
-    for (const each of titleMultipliers) expect(each).toBeGreaterThanOrEqual(heading * 1.15);
-  });
-});
-
-describe('a picture on the phone (A1627)', () => {
-  // happy-dom lays nothing out, so the rule is read from the sheet; the headless check is in the PR.
-  const sheet = '../src/android.css';
-  const phone = readFileSync(fileURLToPath(new URL(sheet, import.meta.url)), 'utf8');
-
-  it('is as wide as the note allows, whatever width the Mac saved', () => {
-    expect(phone).toMatch(/\.note-body \.pm-image img \{\s*width: auto !important;\s*\}/);
-  });
-
-  it('has no handle or Width field, so the phone never changes a width it does not use', () => {
-    expect(phone).toMatch(
-      /\.android-note \.note-body \.pm-image-resize,\s*\.android-note \.note-body \.pm-image-tools label:has\(> \.pm-image-width\) \{\s*display: none;\s*\}/,
-    );
   });
 });

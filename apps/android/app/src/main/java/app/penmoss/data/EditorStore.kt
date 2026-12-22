@@ -25,7 +25,7 @@ class EditorStore(
 
     // --- the editor ---
 
-    /** What the editor page opens: the updates the server has, this device's unconfirmed ones, and their epoch. */
+    /** What the editor page opens: the updates the engine has, this device's unconfirmed ones, and their epoch. */
     data class EditorContent(val synced: List<StoredUpdate>, val pending: List<StoredUpdate>, val epoch: String?)
 
     suspend fun editorContent(noteId: String): EditorContent = db.withTransaction {
@@ -52,13 +52,13 @@ class EditorStore(
 
     /**
      * Stores an edit the editor made on the copy of `epoch`, to upload; kept apart as a
-     * conflict if the server has replaced that copy since (A291, A1735).
+     * conflict if the engine has replaced that copy since (A291, A1735).
      */
     suspend fun addPending(noteId: String, update: String, epoch: String?): Long = db.withTransaction {
         notes.insertIgnore(NoteEntity(noteId))
         val note = notes.note(noteId)
         val current = note?.epoch
-        // A note the server no longer has takes no edits: they join its conflict copy (A310).
+        // A note the engine no longer has takes no edits: they join its conflict copy (A310).
         if (note?.gone == true) {
             return@withTransaction updates.insert(
                 UpdateEntity(noteId = noteId, state = UpdateEntity.CONFLICT, update = update, epoch = epoch ?: current),
@@ -84,7 +84,7 @@ class EditorStore(
         true
     }
 
-    /** The title the editor shows, so the lists follow typing before the server re-indexes. */
+    /** The title the editor shows, so the lists follow typing before the engine re-indexes. */
     suspend fun setLocalTitle(noteId: String, title: String) = notes.updateTitle(noteId, title)
 
     /**
@@ -157,7 +157,7 @@ class EditorStore(
     /** A stamp that moves whenever the note's content the page reads changes (T40 P7, A471). */
     fun observeContentStamp(noteId: String): Flow<String> = updates.observeContentStamp(noteId)
 
-    /** The last version list read for a note (T40 P3b, NT16): the server's answer as JSON. */
+    /** The last version list read for a note (T40 P3b, NT16): the engine's answer as JSON. */
     suspend fun cachedHistory(noteId: String): HistoryCacheEntity? = db.historyCache().get(noteId)
 
     /** Keeps the last version list read, so the history screen still reads offline. */

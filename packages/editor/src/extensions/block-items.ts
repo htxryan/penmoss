@@ -9,7 +9,7 @@ import { NodeSelection, TextSelection, type Transaction } from '@tiptap/pm/state
 import { insertFiles, type FileServices } from './attachment';
 import { CALLOUT_TYPES } from './callout';
 import { codeBlockInListItem, inListItemLine } from './code-block';
-import { LIST_TYPES } from './editor-utils';
+import { LIST_TYPES } from '@penmoss/core/doc-json';
 import { IMAGE_TYPES, insertImageFiles, type ImageServices } from './image';
 import {
   blockTypesOf,

@@ -18,13 +18,14 @@ import {
   type PenmossDesktop,
 } from '@penmoss/host-api';
 import { bestEffort } from '@penmoss/core/best-effort';
+import { createEmitter } from '../store';
 
 const UNPINNED: MacWindowState = { keepOnTop: false, fullScreen: false };
 
 /** One window's state, kept from the main process's events. */
 export class MacWindowStore {
   private state: MacWindowState = UNPINNED;
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = createEmitter();
   private stop: (() => void) | null = null;
 
   constructor(private readonly bridge: MacWindow) {}
@@ -46,8 +47,7 @@ export class MacWindowStore {
   readonly get = (): MacWindowState => this.state;
 
   readonly subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+    return this.listeners.subscribe(listener);
   };
 
   /** Pins or unpins the window; the state comes back from the main process. */
@@ -62,7 +62,7 @@ export class MacWindowStore {
       return;
     }
     this.state = next;
-    for (const listener of this.listeners) listener();
+    this.listeners.emit();
   }
 }
 

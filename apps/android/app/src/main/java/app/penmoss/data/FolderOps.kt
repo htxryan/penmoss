@@ -33,7 +33,7 @@ class FolderOps(
 
     /**
      * Makes a folder here (NT2): shown at once in its parent, queued to send, offline too.
-     * Returns its id (this phone's ULID, which the server's idempotent create reuses).
+     * Returns its id (this phone's ULID, which the engine's idempotent create reuses).
      * Refused for a parent the phone does not know.
      */
     suspend fun createFolder(name: String, parentId: String?): String? = db.withTransaction {
@@ -48,7 +48,7 @@ class FolderOps(
 
     /**
      * Renames a folder here (NT3): shown at once, queued with what was seen, so a rename made
-     * elsewhere since wins (409, as moves do, A359). False for a folder the phone does not know.
+     * elsewhere since wins (as moves do, A359). False for a folder the phone does not know.
      */
     suspend fun renameFolder(id: String, name: String): Boolean = db.withTransaction {
         val folder = db.folders().get(id) ?: return@withTransaction false
@@ -67,8 +67,8 @@ class FolderOps(
 
     /**
      * Moves a folder here (NT4, NT5): shown at once at its new parent's end, queued with the
-     * parent seen, so a move made elsewhere since wins (409). Refused for an unknown folder or
-     * parent, or moving into itself or a subfolder (the server refuses those too).
+     * parent seen, so a move made elsewhere since wins. Refused for an unknown folder or
+     * parent, or moving into itself or a subfolder (the engine refuses those too).
      */
     suspend fun moveFolder(id: String, parentId: String?): FolderMove = db.withTransaction {
         val folder = db.folders().get(id) ?: return@withTransaction FolderMove.REFUSED
@@ -148,16 +148,16 @@ class FolderOps(
 
     /**
      * Deletes a folder and its subfolders here (NT4): their notes move up at once, offline too,
-     * as the server deletes them. Changes queued for the subtree never reach the server: a create
+     * as the engine deletes them. Changes queued for the subtree never reach the engine: a create
      * and its delete cancel out silently — unless the create was tried with no answer (the
-     * server may hold the folder), when the delete is queued instead (T40 P4 review B3; DELETE
+     * engine may hold the folder), when the delete is queued instead (T40 P4 review B3; DELETE
      * is idempotent, so sending it when unsure is safe).
      */
     suspend fun deleteFolder(id: String, withNotes: Boolean = false): Boolean = db.withTransaction {
         val folder = db.folders().get(id) ?: return@withTransaction false
         val all = db.folders().all()
         val subtree = subtreeIds(all, id)
-        // A folder made here and deleted before anything was sent never reaches the server: its
+        // A folder made here and deleted before anything was sent never reaches the engine: its
         // queued changes go silently, and no delete is queued. Anything else queues one delete.
         val queued = db.folderOps().all()
         val createdHere = queued.any { it.folderId == id && it.kind == FolderOpEntity.CREATE }
@@ -216,7 +216,7 @@ class FolderOps(
 
     /**
      * Reorders a folder among its siblings here (NT7): shown at once at the anchor, queued as
-     * `place`, which the server computes from its live document. A missing anchor means the end.
+     * `place`, which the engine computes from its live document. A missing anchor means the end.
      * False for a folder the phone does not know.
      */
     suspend fun reorderFolder(id: String, before: String?, after: String?): Boolean = db.withTransaction {
@@ -236,7 +236,7 @@ class FolderOps(
     /** Drops a sent folder change (T40 P4). */
     suspend fun dropFolderOp(rowId: Long) = db.folderOps().delete(rowId)
 
-    /** A folder change went out and its answer never came: the server may hold it (T40 P4 review B3). */
+    /** A folder change went out and its answer never came: the engine may hold it (T40 P4 review B3). */
     suspend fun markFolderOpTried(rowId: Long) = db.folderOps().markTried(rowId)
 
     /**
@@ -249,9 +249,9 @@ class FolderOps(
     }
 
     /**
-     * A folder the server no longer has: its queued changes are dropped, and the person is told
-     * once, naming it (T40 P4). [reason] says how it went: gone (404), or overtaken by a rename
-     * or a move made elsewhere (409), which the notice names (T40 P4 review B2). A queued delete
+     * A folder the engine no longer has: its queued changes are dropped, and the person is told
+     * once, naming it (T40 P4). [reason] says how it went: gone, or overtaken by a rename
+     * or a move made elsewhere, which the notice names (T40 P4 review B2). A queued delete
      * is already the wanted end state: dropped silently.
      */
     suspend fun dropFolderOpsFor(
@@ -287,7 +287,7 @@ class FolderOps(
      */
     enum class FolderDropReason { DELETED, RENAMED, MOVED, PARENT_GONE }
 
-    /** Folder changes the server refused, not said yet, oldest first. */
+    /** Folder changes the engine refused, not said yet, oldest first. */
     fun observeFolderNotices(): Flow<List<String>> = settings.observe(FOLDER_NOTICES).map(::folderNoticesOf)
 
     suspend fun dismissFolderNotice(text: String) = db.withTransaction {
@@ -303,7 +303,7 @@ class FolderOps(
     /**
      * Folder changes made here, laid over a tree just read (T40 P4, A443). Runs inside
      * [RoomSyncStore.saveTree]'s transaction: creates reappear with their parent (listed at the
-     * top level on this phone only while it has gone: the server places it, A757), renames,
+     * top level on this phone only while it has gone: the engine places it, A757), renames,
      * moves, sorts and reorders apply again, and
      * changes for folders the tree no longer has are dropped with a notice (deleted elsewhere).
      * The top level's sort, which lives in settings, is applied last.
@@ -390,7 +390,7 @@ class FolderOps(
     internal companion object {
         const val ROOT_SORT_MODE = "rootSortMode"
 
-        /** Folder changes the server refused, to say once (T40 P4, A443). */
+        /** Folder changes the engine refused, to say once (T40 P4, A443). */
         private const val FOLDER_NOTICES = "folderNotices"
         private val FOLDER_NOTICE_LIST = ListSerializer(String.serializer())
     }

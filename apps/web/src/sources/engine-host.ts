@@ -38,6 +38,7 @@ import {
   type SyncReason,
 } from '@penmoss/git-notebook/host';
 import type { LocalNotes } from '../notes';
+import { createEmitter } from '../store';
 import { bestEffort } from '@penmoss/core/best-effort';
 
 /** What Settings → Notebooks and the pill show of a notebook's sync (A860). */
@@ -201,7 +202,7 @@ export class GitEngineHost {
   private current: GitSyncStatus = { ...STARTING, here: true };
   /** The options' transport, telling `reached` how far each sync gets (R2-7). */
   private readonly transport: GitTransport;
-  private readonly listeners = new Set<(status: GitSyncStatus) => void>();
+  private readonly statuses = createEmitter<GitSyncStatus>();
   private readonly scheduler: SyncScheduler<SyncReport>;
   private stopped = false;
   /** Records named by a window since the last adopt (null: read every record). */
@@ -317,14 +318,13 @@ export class GitEngineHost {
   }
 
   onStatus(listener: (status: GitSyncStatus) => void): () => void {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+    return this.statuses.subscribe(listener);
   }
 
   private set(patch: Partial<GitSyncStatus>): void {
     const pending = this.engine ? pendingOf(this.engine) : this.current.pending;
     this.current = { ...this.current, pending, ...patch, here: true };
-    for (const listener of this.listeners) listener(this.current);
+    this.statuses.emit(this.current);
   }
 
   /**

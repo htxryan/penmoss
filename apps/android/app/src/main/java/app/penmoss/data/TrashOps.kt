@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
- * Trash (T40 P3a, NT12–NT15, A430): moves to Trash and restores made here, held until the server
+ * Trash (T40 P3a, NT12–NT15, A430): moves to Trash and restores made here, held until the engine
  * and then its index agree; and notes deleted for good, their unsent edits kept apart for a
  * conflict copy (A306, A310).
  */
@@ -22,7 +22,7 @@ class TrashOps(
 
     /**
      * Moves a note to Trash on this phone: it leaves every list at once, offline too, and the
-     * server is asked (`POST /api/notes/:id/trash`) by a later pass, once the note's own edits
+     * engine is asked (`trashNote`) by a later pass, once the note's own edits
      * have gone. False for a note the phone does not list.
      */
     suspend fun moveToTrash(noteId: String): Boolean = db.withTransaction {
@@ -34,10 +34,10 @@ class TrashOps(
 
     /** What [restoreFromTrash] did. */
     enum class Restore {
-        /** A move to Trash never tried: cancelled, so the server never knew. */
+        /** A move to Trash never tried: cancelled, so the engine never knew. */
         CANCELLED,
 
-        /** Restored here; the server is asked next, then the note is filed where it was. */
+        /** Restored here; the engine is asked next, then the note is filed where it was. */
         QUEUED,
 
         /** Not in Trash (restored already), or deleted for good. */
@@ -46,13 +46,13 @@ class TrashOps(
 
     /**
      * Takes a note out of Trash on this phone (NT14): back in the lists at once. A note the
-     * phone only knows from the server's Trash ([title]) is added, to fetch once restored.
+     * phone only knows from the engine's Trash ([title]) is added, to fetch once restored.
      */
     suspend fun restoreFromTrash(noteId: String, title: String = ""): Restore = db.withTransaction {
         val note = notes.note(noteId)
         if (note == null) notes.insertIgnore(NoteEntity(noteId, title = title, deleted = true))
         else if (!note.deleted || note.gone) return@withTransaction Restore.NOT_IN_TRASH
-        // Tried with no answer: the server may have it in Trash, so a restore is queued (A430).
+        // Tried with no answer: the engine may have it in Trash, so a restore is queued (A430).
         val cancelled = note?.trashChange == NoteEntity.TRASH_QUEUED && !note.trashTried
         notes.restoreHere(noteId, now())
         if (cancelled) Restore.CANCELLED else Restore.QUEUED
@@ -62,12 +62,12 @@ class TrashOps(
     suspend fun trashesDue(): List<NoteEntity> = notes.trashesDue()
 
     /**
-     * A move to Trash or a restore the server confirmed is held until the index agrees (A430): a
-     * row from before the server made the change (its seq not after the one the server answered)
+     * A move to Trash or a restore the engine confirmed is held until the index agrees (A430): a
+     * row from before the engine made the change (its seq not after the one the engine answered)
      * still says what was, and must not bring a note trashed here back, nor hide one restored
      * here (and drop its filing). Once a row says what was asked, or comes from after the change
-     * (changed again elsewhere since), the server has the last word again. Seqs only: no clock
-     * is compared, so neither the phone's nor the server's can tip it.
+     * (changed again elsewhere since), the engine has the last word again. Seqs only: no clock
+     * is compared, so neither the phone's nor the engine's can tip it.
      */
     internal suspend fun settleTrashChange(id: String, deleted: Boolean, seq: Long) {
         val note = notes.note(id) ?: return
@@ -88,7 +88,7 @@ class TrashOps(
 
     /**
      * About to send this note's move to Trash: in flight, so Undo or Restore meanwhile queues a
-     * restore rather than cancelling a move the server may already have. False if it changed.
+     * restore rather than cancelling a move the engine may already have. False if it changed.
      */
     suspend fun trashSending(noteId: String): Boolean =
         notes.trashChanged(noteId, NoteEntity.TRASH_QUEUED, NoteEntity.TRASH_SENDING) == 1
@@ -98,8 +98,8 @@ class TrashOps(
         notes.trashChanged(noteId, NoteEntity.RESTORE_QUEUED, NoteEntity.RESTORE_SENDING) == 1
 
     /**
-     * The move to Trash got no answer that says what Penmoss did (offline, a server error):
-     * queued again (unless undone meanwhile), still tried, as it may have reached the server.
+     * The move to Trash got no answer that says what Penmoss did (offline, an engine error):
+     * queued again (unless undone meanwhile), still tried, as it may have reached the engine.
      */
     suspend fun trashNotSent(noteId: String) =
         notes.trashChanged(noteId, NoteEntity.TRASH_SENDING, NoteEntity.TRASH_QUEUED)
@@ -109,7 +109,7 @@ class TrashOps(
         notes.trashChanged(noteId, NoteEntity.RESTORE_SENDING, NoteEntity.RESTORE_QUEUED)
 
     /**
-     * The server has it in Trash since [deletedAt] (its clock, shown only), made after index seq
+     * The engine has it in Trash since [deletedAt] (its clock, shown only), made after index seq
      * [seq]: held so until a later row comes. Restored here while it was in flight: that
      * restore stays queued and goes next.
      */
@@ -118,7 +118,7 @@ class TrashOps(
     }
 
     /**
-     * Restored on another device since this phone last saw the note (409 `restored_since`): it
+     * Restored on another device since this phone last saw the note (`restored_since`): it
      * stays out of Trash, and the person is told ([observeTrashNotices]). The notice is kept in
      * the database, so one met by a background pass is said when the app is next open.
      */
@@ -132,16 +132,16 @@ class TrashOps(
     suspend fun trashNoticeShown(noteId: String) = notes.trashNoticeShown(noteId)
 
     /**
-     * The server restored it ([restored]; false: it was not in Trash there), from [folderId]
+     * The engine restored it ([restored]; false: it was not in Trash there), from [folderId]
      * (null: the top level), after index seq [seq]. It is filed back there by the next pass (a
-     * folder gone since is the server's to place, never the top level of another notebook, A757), and listed there now,
+     * folder gone since is the engine's to place, never the top level of another notebook, A757), and listed there now,
      * or at the top level while this phone does not know that folder. Moved to Trash here while
      * the restore was in flight: it is still filed first, so that move records the folder.
      */
     suspend fun restoreSent(noteId: String, folderId: String?, restored: Boolean, seq: Long) = db.withTransaction {
         notes.trashConfirmed(noteId, NoteEntity.RESTORE_SENDING, NoteEntity.RESTORE_SENT, seq, now())
         val row = notes.note(noteId) ?: return@withTransaction
-        // The server's restore is this phone's own: its view includes it, so a later move to
+        // The engine's restore is this phone's own: its view includes it, so a later move to
         // Trash is never refused over it (A431).
         if (seq + 1 > row.seq) notes.seenSeq(noteId, seq + 1)
         if (!restored) return@withTransaction
@@ -150,7 +150,7 @@ class TrashOps(
     }
 
     /**
-     * A restore, or a move to Trash, of a note the server does not have (404 "No such note":
+     * A restore, or a move to Trash, of a note the engine does not have ("No such note":
      * deleted for good, or never there): nothing to send, and this copy goes, its unsent edits
      * kept apart for their conflict copy (A310). Whatever was asked meanwhile goes with it.
      */
@@ -166,7 +166,7 @@ class TrashOps(
     suspend fun trashChangesWaiting(): Int = notes.trashChangesWaiting()
 
     /**
-     * Deleted for good (NT15, or a tombstone from `/sync/changes`, T21): what the server had
+     * Deleted for good (NT15, or a tombstone from `changes`, T21): what the engine had
      * goes, but never this phone's unsent edits nor the note they need; they are kept apart for
      * their conflict copy and the note leaves every list (A306, A310).
      */
@@ -180,7 +180,7 @@ class TrashOps(
         db.folds().delete(noteId)
         // Its links and the backlinks read for it (T40 P7): a purged note links nowhere.
         db.noteLinks().clearFrom(noteId)
-        // Links to it too: the server unresolves them without moving the sources (review N2).
+        // Links to it too: the engine unresolves them without moving the sources (review N2).
         db.noteLinks().clearTo(noteId)
         db.backlinksCache().delete(noteId)
         // Its tags and properties go with it (T40 P6, B5).

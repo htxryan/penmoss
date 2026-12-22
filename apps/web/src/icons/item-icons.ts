@@ -15,6 +15,7 @@ import { iconTargets } from '@penmoss/plugins';
 import { useSyncExternalStore } from 'react';
 import { type GitSource, useSource } from '../sources';
 import { plugins } from '../plugins';
+import { createEmitter } from '../store';
 
 interface Snapshot {
   /** What a plugin that is on lets have an icon here. */
@@ -28,13 +29,13 @@ const NONE: Snapshot = { targets: new Set(), icons: new Map() };
 /** One notebook's icons, read again only after its settings or its plugins change. */
 class IconStore {
   private snapshot: Snapshot | null = null;
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = createEmitter();
   private off: (() => void) | null = null;
 
   constructor(private readonly source: GitSource) {}
 
   subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
+    const stop = this.listeners.subscribe(listener);
     if (!this.off) {
       const changed = () => {
         const before = this.snapshot;
@@ -44,7 +45,7 @@ class IconStore {
           this.snapshot = before;
           return;
         }
-        for (const each of this.listeners) each();
+        this.listeners.emit();
       };
       const offWorkspace = this.source.workspace.subscribe(changed);
       const offPlugins = plugins.subscribe(changed);
@@ -54,7 +55,7 @@ class IconStore {
       };
     }
     return () => {
-      this.listeners.delete(listener);
+      stop();
       if (this.listeners.size === 0) {
         this.off?.();
         this.off = null;
@@ -145,9 +146,9 @@ interface Asked {
 }
 
 let asked: Asked | null = null;
-const askListeners = new Set<() => void>();
+const askListeners = createEmitter();
 const askChanged = () => {
-  for (const listener of askListeners) listener();
+  askListeners.emit();
 };
 
 /** Opens the icon picker for a note, folder or tag. */
@@ -162,8 +163,7 @@ export function askForIcon(source: GitSource, target: IconTarget, id: string): v
 }
 
 export const subscribeAsked = (listener: () => void) => {
-  askListeners.add(listener);
-  return () => askListeners.delete(listener);
+  return askListeners.subscribe(listener);
 };
 export const readAsked = () => asked;
 

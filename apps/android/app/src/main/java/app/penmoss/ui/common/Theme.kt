@@ -24,7 +24,7 @@ import kotlinx.serialization.json.JsonPrimitive
 
 /*
  * The native screens in the theme chosen in Settings → Appearance (T28; T33,
- * A305), from the colours `/sync/tree` sends. Until the phone has synced once,
+ * A305), from the colours `tree` sends. Until the phone has synced once,
  * and for any colour missing, Penmoss's own theme (packages/ui/src/theme/
  * builtins.ts, "Penmoss"), light and dark.
  */

@@ -51,7 +51,7 @@ sealed interface SyncStatus {
  * failure is not one: the next pass retries by itself.
  */
 sealed interface SyncStop {
-    /** Edits to these notes the server refused at the last exchange, by note, with its words (A582's `notes`). */
+    /** Edits to these notes the engine refused at the last exchange, by note, with its words (A582's `notes`). */
     data class Notes(val refused: Map<String, String>) : SyncStop
 
     /** The phone's own storage failed while syncing (full, or an error): nothing could be stored. */
@@ -67,7 +67,7 @@ interface NoteSync {
 
     suspend fun syncNote(noteId: String): ExchangeResult?
 
-    /** Exchanges the note only if it changed on the server or has unsent edits. */
+    /** Exchanges the note only if it changed on the engine or has unsent edits. */
     suspend fun refreshNote(noteId: String): ExchangeResult?
 
     fun noteEdited(noteId: String)
@@ -128,7 +128,7 @@ class SyncCoordinator(
      */
     private val _exchanges = MutableSharedFlow<ExchangeResult>(extraBufferCapacity = Int.MAX_VALUE)
 
-    /** Every stored exchange, so the open note's editor gets what the server sent. */
+    /** Every stored exchange, so the open note's editor gets what the engine sent. */
     override val exchanges: SharedFlow<ExchangeResult> = _exchanges.asSharedFlow()
 
     private val requests = Channel<Unit>(Channel.CONFLATED)
@@ -143,13 +143,13 @@ class SyncCoordinator(
     override val foreground: StateFlow<Boolean> = _foreground.asStateFlow()
 
     /**
-     * A 403 or a storage failure at the last pass or exchange; null once one succeeds, but a
+     * A refusal or a storage failure at the last pass or exchange; null once one succeeds, but a
      * storage stop only once a pass does: one note's exchange is too small to show the room a pass
      * needs, and clearing on it made "Sync stopped" flicker (#137, A659).
      */
     private val blocked = MutableStateFlow<SyncStop?>(null)
 
-    /** Notes whose edits the server refused at their last exchange, with its words (A651). */
+    /** Notes whose edits the engine refused at their last exchange, with its words (A651). */
     private val refusedNotes = MutableStateFlow<Map<String, String>>(emptyMap())
 
     /** The refusals of the pass in flight: a complete pass replaces [refusedNotes] with them. */
@@ -368,7 +368,7 @@ class SyncCoordinator(
         _status.value = SyncStatus.Offline(now())
         null
     } catch (error: SerializationException) {
-        // A reply this version cannot read (a proxy page, a newer server): retried next pass.
+        // A reply this version cannot read (a proxy page, a newer engine): retried next pass.
         lastFailure = error
         onFailure(error)
         _status.value = SyncStatus.Offline(now(), engineError = true)

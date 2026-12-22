@@ -11,7 +11,7 @@ import { isLocalSetting } from '@penmoss/core/settings';
 import { effectiveFolderKeyConfig, type FolderKeyConfig } from '@penmoss/core/keys';
 import { type SortMode } from '@penmoss/core/workspace';
 import type { ReplicaStore } from '@penmoss/model/record';
-import { ReplicaKeeper } from '../store';
+import { createEmitter, ReplicaKeeper } from '../store';
 import { mergeRecords } from '@penmoss/model/records';
 import {
   createFolder,
@@ -96,7 +96,7 @@ export class Workspace {
   readonly replica: Yjs14Replica;
   /** Writes the replica back to the store (A1031). */
   readonly keeper: ReplicaKeeper;
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = createEmitter();
   private state: WorkspaceState;
   private loading: Promise<void> | null = null;
   private stopped: (() => void) | null = null;
@@ -223,8 +223,7 @@ export class Workspace {
   }
 
   subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+    return this.listeners.subscribe(listener);
   };
 
   /** A stable reference between changes (for useSyncExternalStore). */
@@ -469,6 +468,6 @@ export class Workspace {
 
   private update(change: Partial<WorkspaceState>): void {
     this.state = { ...this.state, ...change };
-    for (const listener of this.listeners) listener();
+    this.listeners.emit();
   }
 }

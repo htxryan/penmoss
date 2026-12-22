@@ -224,7 +224,13 @@ class OnScreen(private val onActivity: (block: (Activity) -> Unit) -> Unit) {
      * The accessibility nodes in every window whose text is [text]: a dialog has a window of its
      * own, which the activity's Compose tree does not reach.
      */
-    fun anywhere(text: String): List<android.view.accessibility.AccessibilityNodeInfo> {
+    fun anywhere(text: String): List<android.view.accessibility.AccessibilityNodeInfo> = saying(text, windowRoots())
+
+    private fun saying(text: String, roots: List<android.view.accessibility.AccessibilityNodeInfo>) =
+        ScreenTree.accessibilityNodes(roots).filter { it.text?.toString() == text || it.contentDescription?.toString() == text }
+
+    /** The root of every window on screen, the active one's last too: it can be missing from the list. */
+    private fun windowRoots(): List<android.view.accessibility.AccessibilityNodeInfo> {
         instrumentation.waitForIdleSync()
         val automation = instrumentation.uiAutomation
         val info = automation.serviceInfo
@@ -232,12 +238,21 @@ class OnScreen(private val onActivity: (block: (Activity) -> Unit) -> Unit) {
             info.flags = info.flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
             automation.serviceInfo = info
         }
-        val roots = automation.windows.mapNotNull { it.root } + listOfNotNull(automation.rootInActiveWindow)
-        return ScreenTree.accessibilityNodes(roots).filter { it.text?.toString() == text || it.contentDescription?.toString() == text }
+        return automation.windows.mapNotNull { it.root } + listOfNotNull(automation.rootInActiveWindow)
     }
 
-    /** Waits for [text] in any window (a dialog's). */
-    fun dialogText(text: String) = waitFor("“$text” in a dialog") { anywhere(text).firstOrNull() }
+    /**
+     * Waits for [text] in any window (a dialog's). While the app has a window over the page, only
+     * that one is read: just after a dialog opens, the list of windows can still hold the page
+     * behind it, and a tag that both show was then tapped on the page (PEN-427).
+     */
+    fun dialogText(text: String) = waitFor("“$text” in a dialog") {
+        val roots = windowRoots()
+        var page = -1
+        onActivity { page = it.window.decorView.createAccessibilityNodeInfo().windowId }
+        val over = roots.filter { it.windowId != page && it.packageName == instrumentation.targetContext.packageName }
+        saying(text, over.ifEmpty { roots }).firstOrNull()
+    }
 
     /** Clicks the control that says [text] in any window (a dialog's button). */
     fun dialogTap(text: String) {

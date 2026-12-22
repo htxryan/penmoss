@@ -122,6 +122,12 @@ fi
 if echo "$existing" | grep -qE '^(apps/web/src/|packages/core/src/(settings|ui-data)/|apps/android/app/src/main/java/)'; then
   node scripts/android-words.mjs
 fi
+if echo "$existing" | grep -qE '^(apps/(web|desktop)/src/|packages/(ui|editor)/src/|apps/android/contract/analytics)'; then
+  node scripts/analytics-names.mjs
+fi
+if echo "$existing" | grep -q '^apps/desktop/src/'; then
+  node scripts/import-cycles.mjs
+fi
 if echo "$existing" | grep -qE '\.kts?$'; then
   task lint:kotlin lint:conventions
 elif echo "$existing" | grep -qE '^apps/android/contract/analytics(-catalogue)?-v1\.json$'; then

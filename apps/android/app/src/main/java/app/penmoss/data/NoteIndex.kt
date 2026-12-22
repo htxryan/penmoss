@@ -34,7 +34,7 @@ class NoteIndex(
 
     /**
      * The open note's tags from the editor page (review S5): the tag browser and filter see a tag
-     * typed here at once, until a landed `/sync/changes` row once the edits are sent replaces them.
+     * typed here at once, until a landed `changes` row once the edits are sent replaces them.
      */
     suspend fun savePageTags(noteId: String, tags: List<String>) = db.withTransaction {
         if (notes.note(noteId) == null) return@withTransaction
@@ -44,7 +44,7 @@ class NoteIndex(
         search.addTags(now.map { NoteTagEntity(noteId, it) })
     }
 
-    /** The note's tags as `/sync/changes` last reported them. */
+    /** The note's tags as `changes` last reported them. */
     internal suspend fun saveTags(noteId: String, tags: List<String>) {
         val now = tags.distinct().sorted()
         if (search.tagsOf(noteId) != now) {
@@ -72,9 +72,9 @@ class NoteIndex(
     )
 
     /**
-     * A tag renamed on the server (TG3, review S5): [from] becomes [to] here at once, the tags
-     * under it too (`a/x` becomes `b/x`), on [noteIds] (the notes the server named). The rows a
-     * later `/sync/changes` lands correct it.
+     * A tag renamed on the engine (TG3, review S5): [from] becomes [to] here at once, the tags
+     * under it too (`a/x` becomes `b/x`), on [noteIds] (the notes the engine named). The rows a
+     * later `changes` lands correct it.
      */
     suspend fun renameTagLocally(from: String, to: String, noteIds: List<String>) = changeTagLocally(from, to, noteIds)
 
@@ -134,7 +134,7 @@ class NoteIndex(
 
     /**
      * The notes the open note links to, as the editor page reads them from its own document
-     * (T40 P7, A473): the phone's own edits show in backlinks before the server indexes them.
+     * (T40 P7, A473): the phone's own edits show in backlinks before the engine indexes them.
      */
     suspend fun setOwnLinks(noteId: String, targets: List<String>) = db.withTransaction {
         if (db.noteLinks().targetsOf(noteId) != targets.filter { it != noteId }.distinct().sorted()) {
@@ -146,7 +146,7 @@ class NoteIndex(
     /**
      * Notes edited here that the notebook's index may not have reached (T40 P7 review S3):
      * those with edits not sent, and those whose links the page changed in
-     * the last [INDEX_LAG_MS]. For them Room's links, not the server's backlinks, say whether
+     * the last [INDEX_LAG_MS]. For them Room's links, not the engine's backlinks, say whether
      * they link to a note. The second set is this process's only: after a restart the index
      * has long caught up.
      */
@@ -175,14 +175,14 @@ class NoteIndex(
     // --- tags (T38) ---
 
     /**
-     * The workspace's tags and how many notes carry each, as `/api/tags` last said, for the
+     * The workspace's tags and how many notes carry each, as `tags` last said, for the
      * tag sheet's suggestions offline too. Tags themselves live in each note's document.
      */
     fun observeTagList(): Flow<List<TagCount>> = settings.observe(TAG_LIST).map(::tagsOf)
 
     suspend fun saveTagList(tags: List<TagCount>) = settings.put(SettingEntity(TAG_LIST, PenmossJson.encodeToString(TAG_LIST_JSON, tags)))
 
-    /** A tag added on this phone is suggested at once, before the server has indexed it. */
+    /** A tag added on this phone is suggested at once, before the engine has indexed it. */
     suspend fun rememberTag(tag: String) = db.withTransaction {
         val known = tagsOf(settings.get(TAG_LIST))
         if (known.none { it.name == tag }) saveTagList(known + TagCount(tag, 1))
@@ -192,7 +192,7 @@ class NoteIndex(
         json?.let { runCatching { PenmossJson.decodeFromString(TAG_LIST_JSON, it) }.getOrNull() }.orEmpty()
 
     private companion object {
-        /** How long after a change the server's index may still lag, as the web's `INDEX_LAG_MS`. */
+        /** How long after a change the engine's index may still lag, as the web's `INDEX_LAG_MS`. */
         const val INDEX_LAG_MS = 60_000L
         const val TAG_LIST = "tagList"
         val TAG_LIST_JSON = ListSerializer(TagCount.serializer())

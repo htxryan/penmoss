@@ -23,36 +23,47 @@ import noteKeys from '../../../plugins/note-keys/penmoss-plugin.json' with { typ
 import { PAGE_TEMPLATES } from '@penmoss/plugin-pages/templates';
 import { parseManifest, describeProblems, type Manifest } from './manifest';
 
-function shipped(json: unknown): Manifest {
+function shipped(folder: string, json: unknown) {
   const result = parseManifest(json);
   if (!result.ok)
     throw new Error(`A shipped plugin's manifest is wrong:\n${describeProblems(result.problems)}`);
-  return result.manifest;
+  return { folder, manifest: result.manifest };
 }
 
-/** Every shipped plugin, in the order Settings lists them. */
-export const SHIPPED: readonly Manifest[] = [
-  shipped(pages),
-  shipped(excalidraw),
-  shipped(maps),
+/**
+ * Every shipped plugin, in the order Settings lists them, with its folder in the app's `plugins/`
+ * (and in the repository's). A new one is a line here; the lists below follow from it.
+ */
+const SHIPPED_PLUGINS = [
+  shipped('pages', pages),
+  shipped('excalidraw', excalidraw),
+  shipped('maps', maps),
   // Features Obsidian gets from community plugins (PEN-367, PEN-371, PEN-364, PEN-361).
-  shipped(dates),
-  shipped(icons),
-  shipped(tables),
-  shipped(outliner),
+  shipped('dates', dates),
+  shipped('icons', icons),
+  shipped('tables', tables),
+  shipped('outliner', outliner),
   // Templater's extras for templates (PEN-363).
-  shipped(templater),
+  shipped('templater', templater),
   // The app's own features a person may turn off (PEN-389).
-  shipped(mermaid),
-  shipped(tokenCount),
-  shipped(lineSymbols),
-  shipped(dadJokes),
-  shipped(hoverPreviews),
-  shipped(workspaces),
-  shipped(homepage),
-  shipped(footnotesTab),
-  shipped(noteKeys),
+  shipped('mermaid', mermaid),
+  shipped('token-count', tokenCount),
+  shipped('line-symbols', lineSymbols),
+  shipped('dad-jokes', dadJokes),
+  shipped('hover-previews', hoverPreviews),
+  shipped('workspaces', workspaces),
+  shipped('homepage', homepage),
+  shipped('footnotes-tab', footnotesTab),
+  shipped('note-keys', noteKeys),
 ];
+
+/** Every shipped plugin's manifest, in the order Settings lists them. */
+export const SHIPPED: readonly Manifest[] = SHIPPED_PLUGINS.map((each) => each.manifest);
+
+/** Each shipped plugin's folder, by its id. */
+export const SHIPPED_FOLDERS: Readonly<Record<string, string>> = Object.fromEntries(
+  SHIPPED_PLUGINS.map(({ folder, manifest }) => [manifest.id, folder]),
+);
 
 /** Pages' id (PEN-297). */
 export const PAGES_ID = 'app.penmoss.pages';
@@ -62,27 +73,6 @@ export const EXCALIDRAW_ID = 'app.penmoss.excalidraw';
 
 /** Maps' id (PEN-376): the Map layout for bases. */
 export const MAPS_ID = 'app.penmoss.maps';
-
-/** Each shipped plugin's folder in the app's `plugins/` (and in the repository's). */
-export const SHIPPED_FOLDERS: Readonly<Record<string, string>> = {
-  [PAGES_ID]: 'pages',
-  [EXCALIDRAW_ID]: 'excalidraw',
-  'app.penmoss.dates': 'dates',
-  'app.penmoss.icons': 'icons',
-  'app.penmoss.tables': 'tables',
-  'app.penmoss.outliner': 'outliner',
-  [MAPS_ID]: 'maps',
-  'app.penmoss.templater': 'templater',
-  'app.penmoss.mermaid': 'mermaid',
-  'app.penmoss.token-count': 'token-count',
-  'app.penmoss.line-symbols': 'line-symbols',
-  'app.penmoss.dad-jokes': 'dad-jokes',
-  'app.penmoss.hover-previews': 'hover-previews',
-  'app.penmoss.workspaces': 'workspaces',
-  'app.penmoss.homepage': 'homepage',
-  'app.penmoss.footnotes-tab': 'footnotes-tab',
-  'app.penmoss.note-keys': 'note-keys',
-};
 
 /** A start for a new item of a shipped kind: its name and first files. */
 export interface ShippedTemplate {

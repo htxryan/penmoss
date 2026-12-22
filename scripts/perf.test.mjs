@@ -64,6 +64,38 @@ describe('budget', () => {
 });
 
 describe('perf', () => {
+  it("collects the lines Android's instrumented tests log, with or without a limit", () => {
+    assert.deepEqual(
+      collect([
+        '[budget] android: launch to the notes list, median of 5: 230 ms (limit 5000 ms) of [1, 2]',
+        '[budget] android: page search (200 notes), p95 of 40: 21.4 ms (limit 60.0 ms); p50=9.0 ms',
+        '[budget] android: typing in a 10,000-word note, p95 of 90: 48.2 ms (ceiling 400.0 ms); slowest',
+        '[budget] android: page search (500 notes diagnostic), p95 of 40: 44.0 ms; p50=20.1 ms',
+      ]),
+      [
+        {
+          name: 'android: launch to the notes list, median of 5',
+          value: 230,
+          limit: 5000,
+          unit: 'ms',
+        },
+        { name: 'android: page search (200 notes), p95 of 40', value: 21.4, limit: 60, unit: 'ms' },
+        {
+          name: 'android: typing in a 10,000-word note, p95 of 90',
+          value: 48.2,
+          limit: 400,
+          unit: 'ms',
+        },
+        {
+          name: 'android: page search (500 notes diagnostic), p95 of 40',
+          value: 44,
+          limit: null,
+          unit: 'ms',
+        },
+      ],
+    );
+  });
+
   it('collects the last number of each budget, in first-seen order', () => {
     assert.deepEqual(
       collect([

@@ -14,7 +14,7 @@ class NotePlacement(
 
     /**
      * Moves a note to [folderId] (null: the top level) on this phone (T38). The lists show it
-     * there at once; the server is asked with `POST /api/notes/:id/move` once it can be, by the
+     * there at once; the engine is asked with `moveNote` once it can be, by the
      * same queue that files the notes made here (A303), so a move made offline syncs later.
      * Refused for a note the phone does not list (unknown, in Trash, deleted for good), and told
      * apart for a folder it does not know (#137, A658): then no note can move there.
@@ -38,11 +38,11 @@ class NotePlacement(
      */
     suspend fun folderOf(noteId: String): String? = notes.note(noteId)?.folderId
 
-    /** Notes made or moved here that the server has, to file in the tree. */
+    /** Notes made or moved here that the engine has, to file in the tree. */
     suspend fun readyToFile(): List<NoteEntity> = notes.readyToFile()
 
     /**
-     * Filed in [fileIn] (the server put it in [landed]: the nearest folder above when that folder
+     * Filed in [fileIn] (the engine put it in [landed]: the nearest folder above when that folder
      * had gone, A757), or that move dropped. A later move made meanwhile stays to file, checked
      * against [landed].
      */
@@ -51,7 +51,7 @@ class NotePlacement(
         notes.nowIn(noteId, landed)
     }
 
-    /** The server refused the move for good (the note is in Trash, or was moved since): dropped. */
+    /** The engine refused the move for good (the note is in Trash, or was moved since): dropped. */
     suspend fun dropMove(noteId: String, fileIn: String?) = notes.filed(noteId, fileIn)
 
     internal suspend fun folderExists(folderId: String): Boolean = db.folders().exists(folderId)

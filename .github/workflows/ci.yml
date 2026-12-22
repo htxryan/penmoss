@@ -742,15 +742,31 @@ jobs:
         run: bash .github/scripts/android-emulator.sh test
 
       # The `[budget]` lines from the device's log (the launch, the engine page's round trip and
-      # long-note typing), on the run's page with the other budgets (PEN-402) and in the job's log,
-      # which `gh run view --log` reads. Only the shards that ran them have any.
+      # long-note typing), as perf-emulator-<shard>.json (kept 90 days) and a table on the run's
+      # page, like every other budget's (PEN-402), and as they were in the job's log, which
+      # `gh run view --log` reads. Only the shards that ran them have any.
       - name: This shard's budgets
+        id: budgets
         if: always()
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
-          lines="$(grep -rhoE '\[budget\] .*' apps/android/app/build/outputs/androidTest-results/connected/ 2>/dev/null | sort -u || true)"
-          if [ -n "$lines" ]; then
-            { echo '### Android emulator budgets'; echo; echo '```'; echo "$lines"; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          lines="$RUNNER_TEMP/emulator-budgets.txt"
+          grep -rhoE '\[budget\] .*' apps/android/app/build/outputs/androidTest-results/connected/ 2>/dev/null | sort -u > "$lines" || true
+          if [ -s "$lines" ]; then
+            cat "$lines"
+            node scripts/perf.mjs collect "$lines" > "perf-emulator-$SHARD.json"
+            node scripts/perf.mjs summary "perf-emulator-$SHARD.json" >> "$GITHUB_STEP_SUMMARY"
+            echo 'any=true' >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Keep perf-emulator.json
+        if: always() && steps.budgets.outputs.any == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: perf-emulator-${{ matrix.shard }}
+          path: perf-emulator-${{ matrix.shard }}.json
+          retention-days: 90
 
       - name: Upload the instrumented test reports and the emulator's log
         if: failure()

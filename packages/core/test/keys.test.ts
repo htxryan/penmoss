@@ -18,6 +18,7 @@ import {
 import { extractKeyRefs } from '../src/links';
 import { createFrontmatter, readNoteMeta, serializeFrontmatter } from '../src/frontmatter';
 import { baseFilesOf, queryBase, queryJson } from '../src/bases';
+import { KEY_MIGRATION_CASES } from './support/key-migration-cases';
 
 describe('note keys', () => {
   it('validates and normalises prefixes and keys', () => {
@@ -238,6 +239,40 @@ describe('planKeyMigration (A1979)', () => {
         ...(keyInherit !== undefined ? { keyInherit } : {}),
       },
     ] as const;
+
+  it.each(KEY_MIGRATION_CASES)('$name', ({ folders, notes, migrate, expected }) => {
+    const plan = planKeyMigration({
+      folderId: migrate.folder,
+      folders: new Map(
+        folders.map((each) =>
+          folder(
+            each.name,
+            each.parent ?? null,
+            each.keys?.prefix,
+            each.keys?.floor,
+            each.keys?.inherit,
+          ),
+        ),
+      ),
+      notes: notes
+        .filter((note) => note.folder === migrate.folder)
+        .map((note) => ({
+          id: note.title,
+          title: note.title,
+          key: note.key ?? null,
+          kind: note.base ? 'base' : 'note',
+          deleted: note.trashed === true,
+        })),
+      existingKeys: notes.map((note) => note.key),
+      prefix: migrate.prefix ?? null,
+    });
+    expect({
+      prefix: plan.prefix,
+      floor: plan.floor,
+      nextNumber: plan.nextNumber,
+      items: plan.items.map((item) => [item.oldTitle, item.key, item.newTitle]),
+    }).toEqual(expected);
+  });
 
   it('prefers explicit normalised prefix over folder counter and inferred prefix', () => {
     const folders = new Map([folder('f1', null, 'PEN', 5, true)]);

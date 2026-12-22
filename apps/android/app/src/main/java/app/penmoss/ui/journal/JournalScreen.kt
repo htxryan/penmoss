@@ -50,8 +50,8 @@ private fun monthLabel(month: JournalMonth): String =
 /**
  * The Journal calendar (T40 P5, JR3): a month grid with a dot under days that have a daily
  * note, an ISO week-number column (a tap opens or creates that week's note), arrows between
- * months, and a Today chip that opens today's note, as the web's does. Offline too: the marks come from Room, which `/sync/changes` and
- * `/sync/tree` fill with each note's kind and period.
+ * months, and a Today chip that opens today's note, as the web's does. Offline too: the marks come from Room, which `changes` and
+ * `tree` fill with each note's kind and period.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

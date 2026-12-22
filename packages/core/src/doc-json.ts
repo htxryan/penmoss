@@ -3,6 +3,12 @@
  * DOM-free and Yjs-free: reads JSON from `PMNode.toJSON()` or `@penmoss/model`'s `bodyJson()`.
  */
 
+/** Node names of every list in a note's document. */
+export const LIST_TYPES: ReadonlySet<string> = new Set(['bulletList', 'orderedList', 'taskList']);
+
+/** Node names of every list item in a note's document. */
+export const LIST_ITEM_TYPES: ReadonlySet<string> = new Set(['listItem', 'taskItem']);
+
 /** ProseMirror JSON node shape shared by links, sections, tasks, imports, and record extraction. */
 export interface DocJson {
   readonly type?: string;

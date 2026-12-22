@@ -1,6 +1,9 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { PluginRegistry } from '../src/registry';
-import { SHIPPED, PAGES_ID, EXCALIDRAW_ID, MAPS_ID } from '../src/shipped';
+import { SHIPPED, SHIPPED_FOLDERS, PAGES_ID, EXCALIDRAW_ID, MAPS_ID } from '../src/shipped';
 import {
   forget,
   frameGrant,
@@ -38,6 +41,21 @@ const timeline = {
   network: ['api.example.com'],
 };
 const source = (json: unknown, folder = 'timeline') => ({ folder, manifest: JSON.stringify(json) });
+
+describe('the shipped plugins', () => {
+  it('are every folder of plugins/ with a manifest, each under its own id', () => {
+    const plugins = fileURLToPath(new URL('../../../plugins', import.meta.url));
+    const onDisk = readdirSync(plugins)
+      .map((folder) => ({ folder, file: join(plugins, folder, 'penmoss-plugin.json') }))
+      .filter(({ file }) => existsSync(file))
+      .map(({ folder, file }) => [
+        (JSON.parse(readFileSync(file, 'utf8')) as { id: string }).id,
+        folder,
+      ]);
+    expect(SHIPPED_FOLDERS).toEqual(Object.fromEntries(onDisk));
+    expect(new Set(SHIPPED.map((manifest) => manifest.id)).size).toBe(SHIPPED.length);
+  });
+});
 
 describe('the plugin registry', () => {
   it('has every plugin off until turned on, shipped ones too', () => {

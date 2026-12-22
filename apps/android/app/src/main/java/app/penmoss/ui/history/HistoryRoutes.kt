@@ -36,8 +36,6 @@ import kotlinx.coroutines.launch
 /*
  * Version history on the phone (T40 P3b, NT16–NT20, A435–A438): the note's versions with time,
  * author (device or agent) and summary; one version's diff; restore, revert and save.
- * Read scope lists and details (a folder-scoped token gets 404 outside its folder, as on every
- * `/api/notes/:id/` route); the writes need the write scope. No new server route.
  */
 
 /** How the web names a version's reason (HistoryPanel): auto, restore and revert say nothing more. */

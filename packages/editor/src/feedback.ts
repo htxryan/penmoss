@@ -8,6 +8,7 @@
  *
  * Undo is TipTap's own history: the description is not a synced note.
  */
+import { docInlineText } from '@penmoss/core/doc-json';
 import { schema as coreSchema, type MarkName, type NodeName } from '@penmoss/core/schema';
 import { Editor, Extension, type AnyExtension, type JSONContent } from '@tiptap/core';
 import { Bold } from '@tiptap/extension-bold';
@@ -160,14 +161,7 @@ export function feedbackDoc(content: JSONContent) {
 
 /** Whether the description has any text in it. */
 export function isEmptyDescription(content: JSONContent | null | undefined): boolean {
-  if (!content) return true;
-  let text = false;
-  const walk = (node: JSONContent) => {
-    if (node.type === 'text' && node.text?.trim()) text = true;
-    node.content?.forEach(walk);
-  };
-  walk(content);
-  return !text;
+  return !content || docInlineText(content, { recurse: true }).trim() === '';
 }
 
 /**

@@ -30,6 +30,7 @@ import type { Workspace } from '../workspace';
 import { showBaseView } from './shown-views';
 import { PluginLayoutView } from './PluginLayoutView';
 import { baseFiles } from './query';
+import { createEmitter } from '../store';
 
 export interface BaseEmbedDeps {
   readonly noteId: string;
@@ -40,7 +41,7 @@ export interface BaseEmbedDeps {
 }
 
 export class WebBaseEmbeds implements BaseEmbedServices {
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = createEmitter();
   private readonly open = new Map<string, OpenNote>();
   private offs: (() => void)[] = [];
 
@@ -115,9 +116,9 @@ export class WebBaseEmbeds implements BaseEmbedServices {
         plugins.subscribe(fire),
       ];
     }
-    this.listeners.add(onChange);
+    const stop = this.listeners.subscribe(onChange);
     return () => {
-      this.listeners.delete(onChange);
+      stop();
       if (this.listeners.size > 0) return;
       for (const off of this.offs) off();
       this.offs = [];
@@ -169,7 +170,7 @@ export class WebBaseEmbeds implements BaseEmbedServices {
   }
 
   private fire(): void {
-    for (const listener of [...this.listeners]) listener();
+    this.listeners.emit();
   }
 
   private async load(id: string): Promise<OpenNote> {

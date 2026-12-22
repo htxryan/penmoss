@@ -36,6 +36,7 @@ import {
 } from '@penmoss/ui/theme';
 import type { KeyValueStore } from '../key-value';
 import { bestEffort } from '@penmoss/core/best-effort';
+import { createEmitter } from '../store';
 
 /** The localStorage key for the last theme shown on this device. */
 export const THEME_CACHE_KEY = 'penmoss.theme';
@@ -92,7 +93,7 @@ export class ThemeController {
   /** Previews by owner (the editor, the picker), the latest last: it is the one shown. */
   private previews: Array<{ readonly owner: object; readonly theme: Theme }> = [];
   private state: ThemeState;
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = createEmitter();
   private stopSystem: (() => void) | null = null;
   /** What was last applied, to skip repeating identical work. */
   private appliedKey = '';
@@ -154,8 +155,7 @@ export class ThemeController {
   getState = (): ThemeState => this.state;
 
   subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+    return this.listeners.subscribe(listener);
   };
 
   private compute(): ThemeState {
@@ -193,7 +193,7 @@ export class ThemeController {
     if (stateKey === this.stateKey) return;
     this.stateKey = stateKey;
     this.state = next;
-    for (const listener of this.listeners) listener();
+    this.listeners.emit();
   }
 
   private readCache(): Choice | null {

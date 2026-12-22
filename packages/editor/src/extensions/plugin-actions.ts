@@ -35,7 +35,7 @@ export type { ActionEffects, ActionSnapshot };
 // ---------------------------------------------------------------------------
 // Where the caret is.
 
-import { LIST_ITEM_TYPES, LIST_TYPES } from './editor-utils';
+import { LIST_ITEM_TYPES, LIST_TYPES } from '@penmoss/core/doc-json';
 
 /** The table around the caret: its position and node. */
 function tableAt(state: EditorState): { pos: number; node: PMNode } | null {

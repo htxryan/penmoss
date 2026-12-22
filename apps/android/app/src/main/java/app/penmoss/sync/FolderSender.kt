@@ -29,7 +29,7 @@ class FolderSender(private val store: NoteStore, private val api: NotebookApi) {
 
     suspend fun sendDue() {
         for (op in store.folders.folderOpsDue()) {
-            // Dropped with its folder's others by an earlier one in this pass (a 409, or a parent
+            // Dropped with its folder's others by an earlier one in this pass (one overtaken elsewhere, or a parent
             // gone with no safe place): never sent.
             if (store.folders.folderOpsDue().none { it.rowId == op.rowId }) continue
             val done = when (op.kind) {
@@ -48,7 +48,7 @@ class FolderSender(private val store: NoteStore, private val api: NotebookApi) {
 
     private suspend fun sendCreate(op: FolderOpEntity): Boolean? {
         val id = op.folderId ?: return true
-        // Tried with no answer, the server may hold it: a local delete queues the delete
+        // Tried with no answer, the engine may hold it: a local delete queues the delete
         // instead of cancelling both (T40 P4 review B3). Marked before sending, so a pass
         // stopped mid-request counts as tried too, as a move to Trash does (A430).
         store.folders.markFolderOpTried(op.rowId)
@@ -73,7 +73,7 @@ class FolderSender(private val store: NoteStore, private val api: NotebookApi) {
 
     private suspend fun sendPatch(op: FolderOpEntity): Boolean? {
         val id = op.folderId ?: return true
-        // As a create: tried with no answer, the server may hold it (T40 P4 review B3).
+        // As a create: tried with no answer, the engine may hold it (T40 P4 review B3).
         store.folders.markFolderOpTried(op.rowId)
         val patch = when (op.kind) {
             FolderOpEntity.RENAME -> FolderPatch(name = op.name, fromName = op.fromName, checkName = op.checkName)
@@ -146,7 +146,7 @@ class FolderSender(private val store: NoteStore, private val api: NotebookApi) {
     // The notebook's delete is idempotent, so a retry is always safe: an untyped `not_found` waits (A449).
     private suspend fun sendDelete(op: FolderOpEntity): Boolean? {
         val id = op.folderId ?: return true
-        // As a create: tried with no answer, the server may hold it (T40 P4 review B3).
+        // As a create: tried with no answer, the engine may hold it (T40 P4 review B3).
         store.folders.markFolderOpTried(op.rowId)
         try {
             api.deleteFolder(id, op.name?.split(',')?.filter { it.isNotEmpty() }.orEmpty())
@@ -167,7 +167,7 @@ class FolderSender(private val store: NoteStore, private val api: NotebookApi) {
     }
 
     private suspend fun sendRootSort(op: FolderOpEntity): Boolean? {
-        // As a create: tried with no answer, the server may hold it (T40 P4 review B3).
+        // As a create: tried with no answer, the engine may hold it (T40 P4 review B3).
         store.folders.markFolderOpTried(op.rowId)
         try {
             api.setRootSortMode(op.sortMode ?: return true)

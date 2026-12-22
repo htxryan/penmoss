@@ -4,6 +4,7 @@
  * web-only chrome sits beside its feature in apps/web/src/.
  */
 @import '@penmoss/ui/app/shell/base.css'; /* the tokens, the page and the shared text styles */
+@import './shell/page.css'; /* the plain page, Settings' sub-headings and rows of controls */
 @import '@penmoss/ui/app/shell/editor-tokens.css'; /* derived editor, popover and link tokens */
 @import '@penmoss/ui/app/shell/type.css'; /* the type scale, its roles and their classes (A1561) */
 @import './shell/shell.css'; /* the notes shell and the sidebar */

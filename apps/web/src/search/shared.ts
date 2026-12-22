@@ -5,24 +5,24 @@
  */
 import { useSyncExternalStore } from 'react';
 import type { Searcher } from './sources';
+import { createEmitter } from '../store';
 
 let current: Searcher | null = null;
-const listeners = new Set<() => void>();
+const listeners = createEmitter();
 
 /** Offers `search` to the window's views until the returned function is called. */
 export function shareSearch(search: Searcher): () => void {
   current = search;
-  for (const listener of listeners) listener();
+  listeners.emit();
   return () => {
     if (current !== search) return;
     current = null;
-    for (const listener of listeners) listener();
+    listeners.emit();
   };
 }
 
 const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+  return listeners.subscribe(listener);
 };
 const read = () => current;
 

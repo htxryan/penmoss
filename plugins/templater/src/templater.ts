@@ -8,16 +8,11 @@
  * - `{{date+7d}}`, `{{date-1w:dddd}}`, `{{tomorrow}}`, `{{yesterday:D MMMM}}`: a day counted from
  *   today (d, w, M or y), in a moment-style format (YYYY-MM-DD when none).
  */
+import type { TemplateQuestion } from '@penmoss/core/plugin-api';
 import { addDays, addMonths, type PlainDate } from '@penmoss/core/periodic';
 import { DEFAULT_DATE_FORMAT, formatMoment, type TemplateClock } from '@penmoss/core/templates';
 
 export const CURSOR_MARK = '';
-
-export interface Question {
-  readonly name: string;
-  readonly label: string;
-  readonly value: string;
-}
 
 const CURSOR = /\{\{\s*cursor\s*\}\}/i;
 const PROMPT = /\{\{\s*prompt\s*:([^{}|\n]*)(?:\|([^{}\n]*))?\}\}/gi;
@@ -25,8 +20,8 @@ const SHIFTED =
   /\{\{\s*(date|tomorrow|yesterday)\s*(?:([+-])\s*(\d{1,4})\s*([dwMy]))?\s*(?::([^{}\n]*))?\}\}/g;
 
 /** The template's questions, in order, each label once. */
-export function questionsIn(markdown: string): Question[] {
-  const out = new Map<string, Question>();
+export function questionsIn(markdown: string): TemplateQuestion[] {
+  const out = new Map<string, TemplateQuestion>();
   for (const match of markdown.matchAll(PROMPT)) {
     const label = match[1]!.trim();
     if (!label || out.has(label)) continue;

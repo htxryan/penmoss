@@ -42,10 +42,10 @@ data class HomeUi(
     /** Captures saved on the phone and not sent yet, and those Penmoss refused (A337). */
     val capturesWaiting: Int = 0,
     val capturesRefused: Int = 0,
-    /** Why captures still wait, when it is worth saying (A345): their age, or the server. */
+    /** Why captures still wait, when it is worth saying (A345): their age, or the engine. */
     val capturesWaitingWhy: String? = null,
     /**
-     * The status needs attention (offline, or the server failing): TalkBack reads it out when it
+     * The status needs attention (offline, or the engine failing): TalkBack reads it out when it
      * changes. "Synced 2 min ago" changes after every pass and is not read out (A530).
      */
     val statusAlert: Boolean = false,

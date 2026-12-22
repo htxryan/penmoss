@@ -4,12 +4,18 @@
  */
 import { tagNotesOutcomeText } from '@penmoss/core/tags';
 import { changeTagInDoc, setFrontmatterTag } from '@penmoss/model/tags';
-import { WorkspaceError } from '@penmoss/model/workspace';
 import { navigate } from '../router';
 import { closeTabsOfTrashed } from '../tabs';
 import { showToast } from '../toasts';
 import { trashAll, trashedNote } from '../trash';
-import { folderChoices, folderTreeOf, moveSummary, planMoveTo, type Workspace } from '../workspace';
+import {
+  applyMovePlan,
+  folderChoices,
+  folderTreeOf,
+  moveSummary,
+  planMoveTo,
+  type Workspace,
+} from '../workspace';
 import type { NoteListEntry } from './list';
 import type { Notes } from './service';
 
@@ -21,10 +27,36 @@ export interface TrashNoteItem {
 }
 
 /**
- * Moves one or more notes to Trash with Undo (A524, A1980): closes any open tabs for them (or
- * navigates Home when no tabs exist and the active item was trashed), deletes via `trashAll`,
- * and posts the Undo toast.
+ * Sends notes to Trash and leaves them: their tabs close, or, in a window with no tabs, the item
+ * shown gives way to Home when it was one of them. Resolves to the notes that reached Trash.
+ * Every way to trash a note goes through it: a list's, a folder's, a merge's.
  */
+export function sendToTrash(
+  notes: Notes,
+  ids: readonly string[],
+  options: {
+    /** The item shown, when trashing from a list; omitted when trashing the open item itself. */
+    readonly activeId?: string | null;
+    /** Replaces closing tabs and going Home (e.g. a note window closing itself). */
+    readonly onAfter?: () => void;
+    /** Where to go once their tabs are closed, whatever was shown (a merge: the other note). */
+    readonly goTo?: string;
+  } = {},
+): Promise<string[]> {
+  const done = trashAll(ids, (id) => notes.deleteNote(id));
+  if (options.onAfter) {
+    options.onAfter();
+    return done;
+  }
+  const closed = closeTabsOfTrashed(ids);
+  const shown =
+    options.activeId === undefined || (options.activeId !== null && ids.includes(options.activeId));
+  if (options.goTo !== undefined) navigate(options.goTo);
+  else if (!closed && shown) navigate('/');
+  return done;
+}
+
+/** Moves one or more notes to Trash with the Undo toast (A524, A1980). */
 export function trashNotes(
   notes: Notes,
   items: readonly TrashNoteItem[],
@@ -38,17 +70,11 @@ export function trashNotes(
   } = {},
 ): Promise<readonly string[]> {
   options.onBefore?.();
-  const ids = items.map((item) => item.id);
-  const done = trashAll(ids, (id) => notes.deleteNote(id));
-  if (options.onAfter) {
-    options.onAfter();
-  } else if (
-    !closeTabsOfTrashed(ids) &&
-    (options.activeId === undefined ||
-      (options.activeId !== null && ids.includes(options.activeId)))
-  ) {
-    navigate('/');
-  }
+  const done = sendToTrash(
+    notes,
+    items.map((item) => item.id),
+    options,
+  );
   trashedNote.set({ notes: items, done, from: notes });
   return done;
 }
@@ -145,20 +171,11 @@ export function moveNotes(
       noteId,
       folderId,
     );
-    if (plan.type === 'refused') {
-      problem ??= plan.reason;
-      refused++;
-      continue;
-    }
-    if (plan.type === 'noop') continue;
-    try {
-      workspace.apply(plan);
-      moved++;
-    } catch (error) {
-      if (!(error instanceof WorkspaceError)) throw error;
-      problem ??= `${error.message}.`;
-      refused++;
-    }
+    const applied = applyMovePlan(workspace, plan);
+    if (applied.type === 'moved') moved++;
+    if (applied.type !== 'refused') continue;
+    problem ??= applied.reason;
+    refused++;
   }
   const summary = moveSummary({ asked: ids.length, moved, refused, problem, where });
   const quiet = options.silentSuccess === true && refused === 0;

@@ -126,7 +126,7 @@ object Items {
                 { error("no notes") },
             ).folders
             for (folder in children) {
-                // The server resolves cycles (A17); this only keeps a bad tree from looping.
+                // The engine resolves cycles (A17); this only keeps a bad tree from looping.
                 if (!seen.add(folder.id)) continue
                 val name = folderName(folder.name)
                 out += FolderChoice(folder.id, name, depth, parentName)
@@ -141,7 +141,7 @@ object Items {
 
     /**
      * Every folder as the move picker shows it (T40 P4, NT5), except [exclude] and the folders
-     * below it: a folder cannot move into itself or one of its subfolders (the server refuses
+     * below it: a folder cannot move into itself or one of its subfolders (the engine refuses
      * those too). The top level stays, as every folder may move there.
      */
     fun folderChoicesExcluding(rootSortMode: String, folders: List<FolderEntity>, exclude: String): List<FolderChoice> {

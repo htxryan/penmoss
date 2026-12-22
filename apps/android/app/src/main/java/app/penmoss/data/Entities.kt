@@ -6,7 +6,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /**
- * A note's metadata from the API (`/sync/changes`, `/sync/tree`) and its sync
+ * A note's metadata from the API (`changes`, `tree`) and its sync
  * state (T32, A11): the Room cache the native screens read. Content lives in
  * [UpdateEntity] rows as opaque Yjs updates; nothing here is derived from them.
  */
@@ -17,9 +17,9 @@ data class NoteEntity(
     val excerpt: String = "",
     /** Sequential key (e.g. `PEN-342`), when present. */
     val noteKey: String? = null,
-    /** Epoch ms of the last change the server indexed. */
+    /** Epoch ms of the last change the engine indexed. */
     val updatedAt: Long = 0,
-    /** The workspace clock of that change (`/sync/changes`). */
+    /** The workspace clock of that change (`changes`). */
     val clock: Long = 0,
     /** In Trash. */
     val deleted: Boolean = false,
@@ -28,10 +28,10 @@ data class NoteEntity(
     val position: String = "",
     /** The workspace clock its content last synced at; -1 while it has never been fetched. */
     val contentClock: Long = -1,
-    /** The server's state vector after the last exchange: an opaque cursor (A280). */
+    /** The engine's state vector after the last exchange: an opaque cursor (A280). */
     val cursor: String? = null,
     val epoch: String? = null,
-    /** The server no longer has it (deleted for good). */
+    /** The engine no longer has it (deleted for good). */
     val gone: Boolean = false,
     /**
      * Made on this phone (a link's new note, a conflict copy, A303, A306): once its content is
@@ -41,7 +41,7 @@ data class NoteEntity(
     val fileIn: String? = null,
     /**
      * A move made on this phone (T38, A359): the folder the tree showed the note in when it was
-     * moved ([movedFrom], null: the top level). The server files the move only if the note is
+     * moved ([movedFrom], null: the top level). The engine files the move only if the note is
      * still there, so a move made elsewhere since wins. False for notes made here (A303), which
      * the tree has never placed.
      */
@@ -50,29 +50,29 @@ data class NoteEntity(
     /**
      * A move to Trash or a restore asked on this phone (T40 P3a, A430), as [TRASH_QUEUED] and
      * the rest; 0 when none. While one is under way, [deleted] shows what was asked, whatever
-     * an older `/sync/changes` says, so the note never flickers back.
+     * an older `changes` says, so the note never flickers back.
      */
     @ColumnInfo(defaultValue = "0") val trashChange: Int = 0,
     /**
-     * When [trashChange] was asked (queued: this phone's clock) or when the server moved it to
-     * Trash (sent: the server's), for display and order only: never compared across clocks.
+     * When [trashChange] was asked (queued: this phone's clock) or when the engine moved it to
+     * Trash (sent: the engine's), for display and order only: never compared across clocks.
      */
     @ColumnInfo(defaultValue = "0") val trashChangeAt: Long = 0,
     /**
-     * The newest index seq this phone has seen for the note (`seq` in `/sync/changes`, or after
-     * its own restore): a move to Trash sends it, and the server refuses it only for a restore
+     * The newest index seq this phone has seen for the note (`seq` in `changes`, or after
+     * its own restore): a move to Trash sends it, and the engine refuses it only for a restore
      * made elsewhere that this phone has not seen (A431).
      */
     @ColumnInfo(defaultValue = "0") val seq: Long = 0,
     /**
      * For a move to Trash asked here: the [seq] this phone had seen when it was asked, sent as
-     * `knownSeq`. For a sent change: the index seq the server made it after; rows with a higher
+     * `knownSeq`. For a sent change: the index seq the engine made it after; rows with a higher
      * seq show it.
      */
     @ColumnInfo(defaultValue = "0") val trashSeq: Long = 0,
     /**
      * A request for this note ([TRASH_SENDING] or [RESTORE_SENDING]) went out and its answer
-     * never came (offline mid-request, a server error, the app stopped): the server may have
+     * never came (offline mid-request, an engine error, the app stopped): the engine may have
      * applied it. Until an answer settles it, Undo or Restore queues the opposite request
      * rather than cancelling, both routes being idempotent (second review of #94, A430).
      */
@@ -85,21 +85,21 @@ data class NoteEntity(
     /**
      * A reorder made here (T40 P4, NT7): the manual-order anchor among the note's folder,
      * immediately before [filePlaceBefore] or after [filePlaceAfter] (exactly one set). Sent
-     * with the filing as `place`, computed authoritatively by the server; a missing anchor
+     * with the filing as `place`, computed authoritatively by the engine; a missing anchor
      * means the end of the list.
      */
     val filePlaceBefore: String? = null,
     val filePlaceAfter: String? = null,
     /**
      * A daily or weekly note's kind and period (T40 P5): what the calendar marks, from
-     * `/sync/changes` and `/sync/tree` (identity the server indexed). Regular notes hold kind
+     * `changes` and `tree` (identity the engine indexed). Regular notes hold kind
      * `note` and no period. Never derived from the note's bytes here (A11).
      */
     @ColumnInfo(defaultValue = "'note'")
     val kind: String = "note",
     val period: String? = null,
     /**
-     * A periodic note made here (T40 P5) files through `POST /api/daily` instead of the move
+     * A periodic note made here (T40 P5) files through `dailyNote` instead of the move
      * route: [fileKind] is `daily` or `weekly`, [fileDate] the explicit calendar day it was
      * made for (never null, so a midnight between making and filing still files the same note).
      */
@@ -116,20 +116,20 @@ data class NoteEntity(
      * The next pass that may prefetch asks for it.
      */
     @ColumnInfo(defaultValue = "1") val textDue: Boolean = true,
-    /** The SHA-256 of the text in the offline index, sent so the server sends text only when it differs. */
+    /** The SHA-256 of the text in the offline index, sent so the engine sends text only when it differs. */
     val textHash: String? = null,
 ) {
     companion object {
         /** Moved to Trash here, not sent yet: Restore cancels it, unless [trashTried]. */
         const val TRASH_QUEUED = 1
 
-        /** The server moved it to Trash; held until an index row after [trashSeq] arrives. */
+        /** The engine moved it to Trash; held until an index row after [trashSeq] arrives. */
         const val TRASH_SENT = 2
 
         /** Restored here, not sent yet: Move to Trash cancels it, unless [trashTried]. */
         const val RESTORE_QUEUED = 3
 
-        /** The server restored it; held until an index row after [trashSeq] arrives. */
+        /** The engine restored it; held until an index row after [trashSeq] arrives. */
         const val RESTORE_SENT = 4
 
         /** The move to Trash is in flight: Restore meanwhile queues a restore, never a cancel. */
@@ -144,7 +144,7 @@ data class NoteEntity(
 data class FolderEntity(
     @PrimaryKey val id: String,
     val name: String,
-    /** The parent the tree shows (cycles and orphans resolved by the server, A17). */
+    /** The parent the tree shows (cycles and orphans resolved by the engine, A17). */
     val parentId: String?,
     val position: String,
     val sortMode: String,
@@ -156,8 +156,8 @@ data class FolderEntity(
 /**
  * A folder change made on this phone, in the order it was asked (T40 P4, NT2–NT7): the queue
  * `FolderSender` sends before the notes are filed, so a note filed into a folder made offline
- * finds it there. Each row carries what the server needs plus the precondition the caller saw
- * (`fromName`, `fromParentId` when checked): a change overtaken elsewhere is refused (409) and
+ * finds it there. Each row carries what the engine needs plus the precondition the caller saw
+ * (`fromName`, `fromParentId` when checked): a change overtaken elsewhere is refused and
  * dropped, as moves are (A359). The queue survives sign-out, and every row counts as unsent.
  */
 @Entity(tableName = "folder_ops")
@@ -186,7 +186,7 @@ data class FolderOpEntity(
     val label: String? = null,
     /**
      * A request for this change went out and its answer never came (offline mid-request, a
-     * server error, the app stopped): the server may hold it, as a move to Trash tried with
+     * engine error, the app stopped): the engine may hold it, as a move to Trash tried with
      * no answer may (A430, T40 P4 review B3). Deleting a folder with a tried CREATE queued
      * sends the delete instead of cancelling both, so the folder does not reappear.
      */
@@ -238,17 +238,17 @@ data class UpdateEntity(
     val copiedTo: String? = null,
 ) {
     companion object {
-        /** The server has it. */
+        /** The engine has it. */
         const val SYNCED = 0
 
-        /** Made on this device; the server has not confirmed it yet. */
+        /** Made on this device; the engine has not confirmed it yet. */
         const val PENDING = 1
 
-        /** Made on this device; the server will not take it (A1735 restore, refused). Kept, never sent. */
+        /** Made on this device; the engine will not take it (A1735 restore, refused). Kept, never sent. */
         const val CONFLICT = 2
 
         /**
-         * What the server had of a copy a restore (or a purge) replaced, kept with that copy's
+         * What the engine had of a copy a restore (or a purge) replaced, kept with that copy's
          * epoch while [CONFLICT] edits made on it wait to become a conflict copy (A306).
          */
         const val BASE = 3
@@ -287,35 +287,35 @@ data class UpdateEntity(
 
 /**
  * A picture stored on this phone (A304): pasted or picked here, waiting to upload or
- * uploaded, or fetched from the server to show. The bytes are a file named by the hash.
+ * uploaded, or fetched from the engine to show. The bytes are a file named by the hash.
  */
 @Entity(tableName = "attachments")
 data class AttachmentEntity(
     @PrimaryKey val sha256: String,
     val ext: String,
     val size: Long,
-    /** The note it was first added to, which the server records. */
+    /** The note it was first added to, which the engine records. */
     val noteId: String?,
     /** Added on this phone (kept until uploaded) rather than fetched to show (a cache). */
     val local: Boolean,
-    /** The server has it. */
+    /** The engine has it. */
     val uploaded: Boolean,
     val attempts: Int = 0,
     /** When to try the upload again (epoch ms). */
     val nextAttemptAt: Long = 0,
-    /** The server refused it for good (wrong type, too large, a hash mismatch). */
+    /** The engine refused it for good (wrong type, too large, a hash mismatch). */
     val failed: Boolean = false,
     val createdAt: Long = 0,
 )
 
 /**
  * A quick capture saved on this phone (T34, A337): from the share sheet, the Quick Settings
- * tile or the widget, offline included. It waits here until `/api/capture` takes it (the
- * server adds it as the web and Mac apps do), after the pictures it names have uploaded.
+ * tile or the widget, offline included. It waits here until `capture` takes it (the
+ * engine adds it as the web and Mac apps do), after the pictures it names have uploaded.
  */
 @Entity(tableName = "captures")
 data class CaptureEntity(
-    /** Names the capture to the server, so a retried request adds nothing. */
+    /** Names the capture to the engine, so a retried request adds nothing. */
     @PrimaryKey val id: String,
     /** Markdown, pictures included as `![](attachments/<sha256>.<ext>)` lines. */
     val text: String,
@@ -323,7 +323,7 @@ data class CaptureEntity(
     val destination: String,
     /** Epoch ms: the day's note it goes to, and the time it is shown with. */
     val capturedAt: Long,
-    /** The person chose the other destination: the server remembers it for every app. */
+    /** The person chose the other destination: the engine remembers it for every app. */
     val remember: Boolean = false,
     /** The pictures it names, as `sha256.ext`, space-separated: uploaded before it is sent. */
     val pictures: String = "",
@@ -333,7 +333,7 @@ data class CaptureEntity(
     val refused: String? = null,
     /** The time zone its day and time are read in, as the phone knew it when it was made (A344). */
     val timeZone: String? = null,
-    /** The server's last answer to it, when not a success: Home says why it waits (A345). */
+    /** The engine's last answer to it, when not a success: Home says why it waits (A345). */
     val lastStatus: Int? = null,
     /**
      * A web clip (PEN-213): the link whose page is saved, as a new Inbox note, before it is sent.
@@ -361,8 +361,8 @@ data class SettingEntity(@PrimaryKey val key: String, val value: String)
 
 /**
  * A synced setting changed on this phone and not sent yet (T40 P1, A411): one row per setting,
- * the latest change winning. It shows at once, laid over what the last `/sync/tree` sent, until
- * `PUT /api/settings` takes it, and survives sign-out like every unsent change (A360).
+ * the latest change winning. It shows at once, laid over what the last `tree` sent, until
+ * `putSettings` takes it, and survives sign-out like every unsent change (A360).
  */
 @Entity(tableName = "pending_settings")
 data class PendingSettingEntity(
@@ -370,13 +370,13 @@ data class PendingSettingEntity(
     /** The value to set, as JSON (`"dark"`, `true`); null removes the setting (its default again). */
     val value: String?,
     /**
-     * What the phone last saw of it, as JSON, null for not set: the server takes the change only
+     * What the phone last saw of it, as JSON, null for not set: the engine takes the change only
      * while the setting still has this value, so a newer choice made elsewhere wins (A410).
      */
     val base: String?,
     /**
      * The values sent for it whose outcome the phone does not know (a reply lost, or still on its
-     * way), as a JSON array; null when none. The server may hold any of them: a tree or a 409
+     * way), as a JSON array; null when none. The engine may hold any of them: a tree or a refusal
      * showing one is this phone's own change landing, not one made elsewhere (A411).
      */
     val sent: String? = null,
@@ -417,7 +417,7 @@ data class JournalMark(val kind: String, val period: String)
 data class BaseRow(val id: Long, val noteId: String, val epoch: String?)
 
 /**
- * The last version list read for a note (T40 P3b, NT16): the server's answer as JSON, so the
+ * The last version list read for a note (T40 P3b, NT16): the engine's answer as JSON, so the
  * history screen still reads offline once it has loaded online. Replaced on each load.
  */
 @Entity(tableName = "history_cache")
@@ -434,7 +434,7 @@ data class DirectoryRow(val id: String, val title: String, val folderId: String?
 
 /**
  * One note linking to or embedding another (T40 P7, LK5, A473): the phone's offline backlinks
- * and graph. Filled from `/sync/changes` `links` (D1's links index, rebuildable, D6), and for a
+ * and graph. Filled from `changes` `links` (D1's links index, rebuildable, D6), and for a
  * note with edits not sent yet, from what the editor page reports of it. Never the only copy.
  */
 @Entity(tableName = "note_links", primaryKeys = ["sourceId", "targetId"], indices = [Index("targetId")])
@@ -444,7 +444,7 @@ data class NoteLinkEntity(val sourceId: String, val targetId: String)
 data class BacklinkSource(val id: String, val title: String, val excerpt: String, val updatedAt: Long)
 
 /**
- * The last backlinks answer read for a note (T40 P7, LK5, LK6): the server's JSON, so the Info
+ * The last backlinks answer read for a note (T40 P7, LK5, LK6): the engine's JSON, so the Info
  * sheet shows the text around each link and the unlinked mentions offline once it has loaded
  * online. Replaced on each load.
  */

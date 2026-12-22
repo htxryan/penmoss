@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 
 const REPO_ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 
@@ -241,6 +242,19 @@ function classesInSelector(selector) {
   return found;
 }
 
+/** Every string, template piece and JSX text a script holds. */
+function stringsIn(file, text) {
+  const kind = /x$/.test(file) ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  const found = [];
+  const visit = (node) => {
+    if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node)) found.push(node.text);
+    else if (ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) found.push(node.text);
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, kind));
+  return found;
+}
+
 describe('stylesheets invariants (PEN-416 / T14)', () => {
   const allCssFiles = CSS_SCAN_ROOTS.flatMap((dir) =>
     walkFiles(join(REPO_ROOT, dir), new Set(['.css'])),
@@ -289,10 +303,44 @@ describe('stylesheets invariants (PEN-416 / T14)', () => {
     assert.deepEqual(duplicates.sort(), []);
   });
 
+  it("keeps Android's note page to its own few rules over the shared stylesheets (A554, A1283)", () => {
+    const read = (path) => readFileSync(join(REPO_ROOT, path), 'utf8');
+    const page = read('apps/android/editor/src/main.ts');
+    for (const shared of ['@penmoss/ui/app/shell/type.css', '@penmoss/editor/styles.css']) {
+      assert.ok(page.includes(`import '${shared}';`), `the page loads ${shared}`);
+    }
+    const phone = read('apps/android/editor/src/android.css');
+    // A WebView gives no full screen of its own, and a pinch in the lightbox is the picture's.
+    assert.match(phone, /\.pm-lightbox \.pm-lightbox-full \{\s*display: none;/);
+    assert.match(phone, /\.pm-lightbox-stage \{\s*touch-action: none;/);
+    // A picture is as wide as the note allows, whatever width the Mac saved, and offers no way to
+    // change a width the phone does not use (A1627).
+    assert.match(phone, /\.note-body \.pm-image img \{\s*width: auto !important;\s*\}/);
+    assert.match(
+      phone,
+      /\.android-note \.note-body \.pm-image-resize,\s*\.android-note \.note-body \.pm-image-tools label:has\(> \.pm-image-width\) \{\s*display: none;\s*\}/,
+    );
+  });
+
+  it("keeps a note's title at least 1.15 times its first heading, at every width (A554)", () => {
+    const type = readFileSync(join(REPO_ROOT, 'packages/ui/src/app/shell/type.css'), 'utf8');
+    const heading = Number(/--pm-note-h1-size:\s*([\d.]+)em;/.exec(type)?.[1]);
+    const titles = [
+      ...type.matchAll(/--pm-note-title-size:\s*calc\(var\(--pm-note-size, 16px\) \* ([\d.]+)\);/g),
+    ].map((match) => Number(match[1]));
+    assert.ok(titles.length >= 2);
+    for (const title of titles) assert.ok(title >= heading * 1.15, `${title} over ${heading}`);
+  });
+
   it('references every stylesheet class in source code', () => {
     const codeFiles = CODE_SCAN_ROOTS.flatMap((dir) => walkFiles(join(REPO_ROOT, dir), CODE_EXTS));
-    const corpus = codeFiles.map((f) => readFileSync(f, 'utf8')).join('\n');
-    const tokens = new Set(corpus.match(/[A-Za-z_][A-Za-z0-9_-]*/g) ?? []);
+    const texts = codeFiles.map((f) => readFileSync(f, 'utf8'));
+    const corpus = texts.join('\n');
+    // A class is named in a string, a template or markup: a variable of the same name isn't a use.
+    const quoted = codeFiles.flatMap((f, i) =>
+      /\.(html|astro|mdx)$/.test(f) ? [texts[i]] : stringsIn(f, texts[i]),
+    );
+    const tokens = new Set(quoted.join('\n').match(/[A-Za-z_][A-Za-z0-9_-]*/g) ?? []);
     const dynamicPrefixes = new Set(EXTERNAL_CLASS_PREFIXES);
     for (const m of corpus.matchAll(/([A-Za-z_][A-Za-z0-9_-]*-)\$\{/g)) {
       dynamicPrefixes.add(m[1]);

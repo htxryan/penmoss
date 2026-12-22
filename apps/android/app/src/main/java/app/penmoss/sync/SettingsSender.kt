@@ -13,17 +13,17 @@ import kotlinx.serialization.json.JsonObject
 /**
  * Sends the settings changed on this phone (T40 P1, A410, A411) at the start of each pass, so
  * the tree the pass then reads already has them. The phone never writes the WorkspaceDoc: the
- * server runs the change with the web's own rules. A setting changed elsewhere since this
- * phone's base is refused (409) and dropped, unless the server holds a value this phone sent
+ * engine runs the change with the web's own rules. A setting changed elsewhere since this
+ * phone's base is refused and dropped, unless the engine holds a value this phone sent
  * without hearing back (its own change, landed), which is rebased and sent again. A change the
- * server will never take (400, 413, 403) is dropped and Settings says so. When the notebook
+ * engine will never take is dropped and Settings says so. When the notebook
  * doesn't answer, they wait.
  */
 class SettingsSender(private val store: NoteStore, private val api: NotebookApi) {
-    /** Sends what is due; returns how many settings the server took. */
+    /** Sends what is due; returns how many settings the engine took. */
     suspend fun sendDue(): Int {
         var taken = 0
-        // Each round sends, drops or rebases at most the 20 settings the server takes at once; the
+        // Each round sends, drops or rebases at most the 20 settings the engine takes at once; the
         // rest, and a rebased one (a choice made while its request was out), go in the next. The
         // bound is only a guard.
         repeat(MAX_ROUNDS) {

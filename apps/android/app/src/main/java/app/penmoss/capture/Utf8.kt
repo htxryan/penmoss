@@ -1,6 +1,6 @@
 package app.penmoss.capture
 
-/** Text cut by its size in UTF-8 bytes, as the server counts it (T34, A347). */
+/** Text cut by its size in UTF-8 bytes, as the engine counts it (T34, A347). */
 object Utf8 {
     /** The bytes `text` takes in UTF-8. */
     fun size(text: String): Int {

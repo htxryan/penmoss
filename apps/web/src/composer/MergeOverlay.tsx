@@ -4,7 +4,6 @@ import { Icon } from '@penmoss/ui/icons';
 import { useId, useMemo, useState } from 'react';
 import { useTrackedDialog } from '../analytics';
 import { displayTitle } from '../notes';
-import { navigate, notePath } from '../router';
 import {
   ConfirmDialog,
   DialogClose,
@@ -15,7 +14,6 @@ import {
   usePickerList,
 } from '../shell';
 import { useSource } from '../sources';
-import { closeTabsOfTrashed } from '../tabs';
 import { showToast } from '../toasts';
 import { mergeNotes } from './merge';
 
@@ -57,8 +55,6 @@ export function MergeOverlay({
     mergeNotes(source, noteId, into.id, place).then(
       ({ relinked }) => {
         onClose(false);
-        closeTabsOfTrashed([noteId]);
-        navigate(notePath(into.id));
         showToast({
           text:
             relinked > 0

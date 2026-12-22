@@ -65,7 +65,7 @@ class GitSource internal constructor(private val hub: GitNotebookHub, val localI
     /** Its graph if made already; null makes nothing. */
     val madeGraph: NotebookGraph? get() = made
 
-    /** The notebook's own graph: its Room database, its notes server, its sync loop. */
+    /** The notebook's own graph: its Room database, its engine, its sync loop. */
     val graph: NotebookGraph
         get() = made ?: synchronized(this) {
             made ?: run {

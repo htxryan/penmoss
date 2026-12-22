@@ -25,7 +25,7 @@ object ShareIntents {
     const val MAX_PICTURES = 10
 
     /**
-     * UTF-8 bytes of shared text kept (A347): the server takes 256 KB a capture, pictures'
+     * UTF-8 bytes of shared text kept (A347): the engine takes 256 KB a capture, pictures'
      * lines included, so the text stops well short of it whatever its script.
      */
     const val MAX_TEXT = 200 * 1024
