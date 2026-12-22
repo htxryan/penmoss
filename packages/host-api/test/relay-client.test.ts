@@ -183,7 +183,7 @@ describe('createRelayAppClient', () => {
     const answer = (response: () => Promise<Response>) =>
       createRelayAppClient({
         auth: { kind: 'cookie', csrf: '' },
-        fetch: response as unknown as typeof fetch,
+        fetch: response,
       }).session();
     expect(await answer(() => Promise.resolve(Response.json(session)))).toEqual({
       status: 'signedIn',
@@ -202,9 +202,7 @@ describe('createRelayAppClient', () => {
   });
 
   it('posts whose computer this is with the call token, and says when it was not kept', async () => {
-    const http = vi.fn((_url: RequestInfo | URL, _init?: RequestInit) =>
-      Promise.resolve(Response.json({ ok: true })),
-    );
+    const http = vi.fn<typeof fetch>(() => Promise.resolve(Response.json({ ok: true })));
     const client = createRelayAppClient({
       auth: { kind: 'cookie', csrf: 'token-1' },
       fetch: http,
