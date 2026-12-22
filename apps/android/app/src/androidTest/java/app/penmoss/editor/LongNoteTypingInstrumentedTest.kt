@@ -134,6 +134,9 @@ class LongNoteTypingInstrumentedTest {
         // The same line every budget prints (scripts/budget.mjs), so CI's step summary lists it.
         Log.i(TAG, "[budget] android: typing in a 10,000-word note, median of ${ms.size}: ${"%.1f".format(median)} ms (limit $MEDIAN_LIMIT_MS ms), p95 ${"%.1f".format(p95)} ms")
         Log.i(TAG, "[budget] android: typing in a 10,000-word note, p95 of ${ms.size}: ${"%.1f".format(p95)} ms (ceiling $P95_CEILING_MS ms); slowest [index, kind, ms]: $slowest")
+        // A keystroke stamped before the probe was there was not timed from its press (PEN-419).
+        val misstamped = decode(js("JSON.stringify(penmossKeys.keys.filter(k => k.start < penmossKeys.since).map(k => [k.kind, Math.round(k.start), Math.round(k.end)]))"))
+        assertEquals("keystrokes stamped before the probe started, as [kind, stamped, done]", "[]", misstamped)
         assertTrue("typing's median was ${median}ms, over $MEDIAN_LIMIT_MS ms", median < MEDIAN_LIMIT_MS)
         assertTrue("typing's p95 was ${p95}ms, over $P95_CEILING_MS ms; slowest: $slowest", p95 < P95_CEILING_MS)
     }
@@ -261,6 +264,7 @@ class LongNoteTypingInstrumentedTest {
               });
               window.penmossKeys = {
                 keys,
+                since: performance.now(),
                 reset: () => { keys.length = 0; current = null; },
                 pending: () => keys.filter((key) => !key.end).length,
               };
