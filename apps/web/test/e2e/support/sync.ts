@@ -30,10 +30,9 @@ export function remoteBytes(host: GitHost, remote: string, path: string): Buffer
 }
 
 /**
- * Runs Sync Now from the palette, then waits for the notebook's dot to say Synced. First the open
- * note's last keys are stored on this device (its status bar no longer says Saving…): Sync Now
- * pushes what is stored, so on a slower machine (a hosted runner, A1235) a push right after
- * typing went without the last few characters, and the other Mac never saw them.
+ * Runs Sync Now from the palette, then waits for the notebook's dot to say Synced. Sync Now stores
+ * the open note's last keys itself before it pushes (PEN-422). Waiting for them first (its status
+ * bar no longer says Saving…) starts the sync at once, so the dot is never read before it starts.
  */
 export async function syncNow(page: Page): Promise<void> {
   const dot = page.getByTestId('section-sync').first();
