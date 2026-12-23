@@ -464,8 +464,6 @@ test.describe('in Quanta, with a folder, a long note and a source', () => {
     await expect(front).not.toHaveAttribute('contenteditable', /true|plaintext-only/);
     await expect(body).toHaveAttribute('contenteditable', 'plaintext-only');
     await expect(body).toHaveText('## Plan\n\nFirst line.\n');
-    // The focus was in the note: the source takes it, ready to type in.
-    await expect(body).toBeFocused();
 
     // Typed at the body's end: a new paragraph with bold text, applied after a pause.
     await body.click();
@@ -486,7 +484,11 @@ test.describe('in Quanta, with a folder, a long note and a source', () => {
     await expect(editor.locator('h2')).toHaveText('Plan');
 
     // Edited again and left by a click elsewhere: applied at once.
+    await editor.locator('p').last().click();
     await page.keyboard.press('ControlOrMeta+Shift+KeyM');
+    // The focus was in the note: the source takes it, ready to type in.
+    await expect(body).toBeFocused();
+    await expect(body).toContainText('Second **bold** line.');
     await body.click();
     // The caret at the start (⌘↑ on a Mac, Ctrl+Home elsewhere): set directly.
     await body.evaluate((element) => {

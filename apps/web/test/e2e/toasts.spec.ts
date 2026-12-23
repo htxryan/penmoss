@@ -211,10 +211,10 @@ test('toasts sit at the bottom centre of the window, in the theme’s colours, s
   await holdForProof(page, HOLD);
   await shot(page, 'toast-stack');
 
-  // AC4: at a phone's width, 72 px above the bottom edge, 16 px or more from each side.
+  // AC4: at a phone's width, 84 px above the bottom edge (clear of New Note), 16 px or more from each side.
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(trashed).toBeVisible();
-  await expectPlaced(page, trashed, 72);
+  await expectPlaced(page, trashed, 84);
   await holdForProof(page, HOLD);
   await shot(page, 'toast-phone');
   await page.setViewportSize({ width: 1280, height: 720 });
