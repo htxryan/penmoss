@@ -166,9 +166,9 @@ function ItemIconPickerFor({
             valueLabel={
               colour === null ? 'Default' : named ? COLOUR_LABELS[colour]! : colour.toUpperCase()
             }
-            css={iconColourCss(colour) ?? 'var(--pm-text)'}
+            css={iconColourCss(colour) ?? 'var(--pm-fg)'}
             swatches={[
-              { value: DEFAULT_COLOUR, label: 'Default', css: 'var(--pm-text)' },
+              { value: DEFAULT_COLOUR, label: 'Default', css: 'var(--pm-fg)' },
               ...ICON_COLOUR_PRESETS.map((each) => ({
                 value: each,
                 label: COLOUR_LABELS[each]!,

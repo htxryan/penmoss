@@ -23,7 +23,7 @@ internal object SettingsSearchCore {
     val ENTRIES: List<PhoneSettingSpec> = listOf(
         PhoneSettingSpec("mode", "Mode", "Appearance", "appearance", "Light, dark, or the same as this phone", null, listOf("dark", "light", "night", "system"), null),
         PhoneSettingSpec("theme", "Theme", "Appearance", "appearance", "Penmoss, Paper, Slate, Nord and your own", null, listOf("colours", "colors", "palette"), null),
-        PhoneSettingSpec("customize-theme", "Customize Theme", "Appearance", "appearance", "Your own copy of a theme, its colours and fonts", null, listOf("theme editor", "custom theme", "duplicate"), null),
+        PhoneSettingSpec("customise-theme", "Customise Theme", "Appearance", "appearance", "Your own copy of a theme, its colours and fonts", null, listOf("customize", "theme editor", "custom theme", "duplicate"), null),
         PhoneSettingSpec("interface-font", "Interface Font", "Appearance", "appearance", "The app’s own text", null, listOf("typeface"), null),
         PhoneSettingSpec("note-font", "Note Font", "Appearance", "appearance", "Your notes’ text", null, listOf("typeface"), null),
         PhoneSettingSpec("note-font-size", "Note Font Size", "Appearance", "appearance", "12 to 28 px", null, listOf("text size", "bigger", "smaller"), null),

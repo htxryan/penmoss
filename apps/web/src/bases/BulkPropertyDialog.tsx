@@ -105,6 +105,7 @@ export function BulkPropertyDialog({
 
   return (
     <ConfirmDialog
+      className="confirm bx-bulkdialog"
       title={`Set Property on ${counted(count, 'Note')}`}
       testId="base-bulk-property-dialog"
       dialog="baseBulkProperty"

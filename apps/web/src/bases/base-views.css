@@ -164,6 +164,7 @@
 /* Multi-select checkboxes, highlights and floating bulk bar (PEN-352). */
 .bx-sel-th,
 .bx-sel-td {
+  align-items: center;
   justify-content: center;
   padding: 0;
 }
@@ -211,18 +212,26 @@
 .bx-bulkbar {
   position: fixed;
   bottom: 18px;
-  left: 50%;
-  transform: translateX(-50%);
+  /* Centred by its margins: from left: 50% it could be only half the window wide, and wrapped. */
+  right: 0;
+  left: 0;
   z-index: 50;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  box-sizing: border-box;
+  width: fit-content;
   max-width: calc(100vw - 2rem);
+  margin-inline: auto;
   padding: 8px 12px;
   border: 1px solid var(--pm-border);
   background: var(--pm-raised);
   box-shadow: var(--pm-shadow);
+}
+/* Its toasts (Undo) show above it, never over its buttons. */
+body:has(.bx-bulkbar) .toast-stack {
+  bottom: calc(18px + var(--bx-bulkbar-height, 3.25rem) + 0.75rem);
 }
 /* The bar sits at the foot of the window, so its Tags menu opens upward, not off-screen. */
 .bx-bulkbar .menu-anchor > .menu {
@@ -240,10 +249,15 @@
   height: 18px;
   background: var(--pm-border-soft);
 }
+.bx-bulkdialog {
+  box-sizing: border-box;
+  width: min(24rem, calc(100vw - 2rem));
+}
 .bx-bulkprop {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 1rem;
+  margin: 1rem 0 1.25rem;
 }
 .bx-bulkfield {
   display: flex;

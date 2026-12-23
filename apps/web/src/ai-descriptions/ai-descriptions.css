@@ -153,7 +153,8 @@ a.ai-src-chip:hover {
 /* Settings → AI Descriptions. */
 .ai-via {
   max-width: 36rem;
-  margin: 0.25rem 0 0.5rem;
+  margin: 0;
+  padding: 0.6rem 0.75rem;
 }
 
 .ai-key-input {

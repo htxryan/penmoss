@@ -22,7 +22,7 @@ export function problemsOf(form: {
   title: string;
 }): Problems {
   const problems: { type?: string; priority?: string; title?: string } = {};
-  if (!form.type) problems.type = 'Choose Bug report or Feature request.';
+  if (!form.type) problems.type = 'Choose Bug Report or Feature Request.';
   if (!form.priority) problems.priority = 'Choose a priority.';
   const title = form.title.trim();
   if (!title) problems.title = 'Give it a title.';

@@ -442,7 +442,7 @@ describe('Settings → Appearance (PEN-146, Live Preview Studio)', () => {
     expect(host.querySelector('[data-testid="theme-grid"]')).toBeNull();
     click(byTest('theme-editor-done'));
     expect(host.querySelector('[data-testid="theme-editor"]')).toBeNull();
-    expect(byTest('theme-customize').textContent).toBe('Customize Penmoss copy…');
+    expect(byTest('theme-customize').textContent).toBe('Customise Penmoss copy…');
   });
 });
 

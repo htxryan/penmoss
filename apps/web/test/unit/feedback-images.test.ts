@@ -50,7 +50,7 @@ describe('JPEG’s missing transparency', () => {
 describe('the form’s checks', () => {
   it('asks for a type, a priority (no default) and a one-line title', () => {
     expect(problemsOf({ type: null, priority: null, title: '  ' })).toEqual({
-      type: 'Choose Bug report or Feature request.',
+      type: 'Choose Bug Report or Feature Request.',
       priority: 'Choose a priority.',
       title: 'Give it a title.',
     });

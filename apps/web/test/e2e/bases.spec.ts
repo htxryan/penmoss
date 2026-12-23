@@ -927,6 +927,20 @@ test('multi-select and bulk actions work across Table, Board and Cards (PEN-352)
   await expect(cell(page, 'Dune', 'status')).toContainText('To Read');
   await expect(cell(page, 'Piranesi', 'status')).toContainText('To Read');
 
+  // The bar keeps to one line, and the toast with Undo shows above it, off its buttons.
+  const undoToast = page.getByTestId('base-bulk-undo-toast');
+  await expect(undoToast).toBeVisible();
+  await expect
+    .poll(async () => {
+      const toastBox = await undoToast.boundingBox();
+      const barBox = await bar.boundingBox();
+      return toastBox && barBox ? barBox.y - (toastBox.y + toastBox.height) : -1;
+    })
+    .toBeGreaterThan(0);
+  const count = (await bar.getByTestId('base-bulk-count').boundingBox())!;
+  const clear = (await bar.getByTestId('base-bulk-clear').boundingBox())!;
+  expect(Math.abs(count.y + count.height / 2 - (clear.y + clear.height / 2))).toBeLessThan(4);
+
   // Undo restores each note's prior status.
   await page.getByTestId('base-bulk-undo').click();
   await expect(cell(page, 'Dune', 'status')).toContainText('Reading');
@@ -973,6 +987,22 @@ test('multi-select and bulk actions work across Table, Board and Cards (PEN-352)
   await bar.getByTestId('base-bulk-clear').click();
   await expect(bar).toBeHidden();
   expect(errors).toEqual([]);
+});
+
+test('on a phone, a base’s header sits under the app bar, not behind it', async ({
+  page,
+  notebook,
+}) => {
+  await openBase(page, seeded(notebook).noteIds[0]!);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const appBar = page.locator('.bx-route > .app-bar');
+  await expect(appBar).toBeVisible();
+  const header = page.locator('.bx-columns');
+  const bottom = async () => {
+    const box = (await appBar.boundingBox())!;
+    return box.y + box.height;
+  };
+  expect((await header.boundingBox())!.y).toBeGreaterThanOrEqual(Math.floor(await bottom()));
 });
 
 test.describe('tall Board column', () => {

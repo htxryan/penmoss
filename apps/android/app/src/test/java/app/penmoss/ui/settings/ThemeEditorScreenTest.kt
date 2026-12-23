@@ -175,11 +175,11 @@ class ThemeEditorScreenTest {
                 )
             }
         }
-        // One Customize… button for both (PEN-146): a built-in is copied first, your own opens.
+        // One Customise… button for both (PEN-146): a built-in is copied first, your own opens.
         compose.onNodeWithText("Built-in themes can’t be changed", substring = true).assertDoesNotExist()
-        compose.onNodeWithTag("customizeTheme").performScrollTo().assertTextContains("Customize Nord…").performClick()
+        compose.onNodeWithTag("customizeTheme").performScrollTo().assertTextContains("Customise Nord…").performClick()
         entry = ThemeEditorEntry("Nord copy", builtIn = false) { opened++ }
-        compose.onNodeWithTag("customizeTheme").performScrollTo().assertTextContains("Customize Nord copy…").performClick()
+        compose.onNodeWithTag("customizeTheme").performScrollTo().assertTextContains("Customise Nord copy…").performClick()
         assertEquals(2, opened)
     }
 

@@ -343,12 +343,12 @@ function appearanceTheme(draw: Draw, modeRows: readonly string[]): string {
     ) +
     h(
       'div',
-      { class: 'settings-action-row', 'data-setting': 'customize-theme' },
+      { class: 'settings-action-row', 'data-setting': 'customise-theme' },
       h(
         'button',
         { type: 'button', class: 'btn', tabindex: -1 },
         icon(draw, 'brush', 14),
-        text(`Customize ${shown.name}…`),
+        text(`Customise ${shown.name}…`),
       ),
       h('span', { class: 'settings-help' }, 'Edits a copy, which syncs to your other devices.'),
     )

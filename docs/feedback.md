@@ -58,7 +58,7 @@ The command has no default shortcut; bind one in Settings → Keyboard shortcuts
 
 ## The form
 
-- **Type** (Bug report or Feature request) and **Priority** (P1 Highest, P2 High, P3 Normal,
+- **Type** (Bug Report or Feature Request) and **Priority** (P1 Highest, P2 High, P3 Normal,
   P4 Lowest) are required and have no default.
 - **Title**: one line, up to 256 characters.
 - **Description**: bold, italic, bulleted and numbered lists (nested), links, inline code, code

@@ -44,7 +44,7 @@ const FONT_FIELDS: ReadonlyArray<{ key: keyof ThemeFonts; label: string }> = [
 
 /**
  * The theme editor (T28, D14): built-in themes are read-only, so editing
- * starts by duplicating one (Settings → Appearance → Customize… does that, PEN-146). A custom
+ * starts by duplicating one (Settings → Appearance → Customise… does that, PEN-146). A custom
  * theme's colours (light and dark), fonts and editor width are edited with colour pickers and
  * lists beside the same miniature of Penmoss Appearance shows (`AppPreview`); the whole app
  * and the preview change as you edit, and the theme is saved to the synced settings once

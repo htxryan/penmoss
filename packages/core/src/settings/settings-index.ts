@@ -186,9 +186,9 @@ export function buildSettingsIndex(
       aliases: ['dark mode', 'light mode', 'night'],
     }),
     theme('Theme', { aliases: ['colours', 'colors'] }),
-    theme('Customize Theme', {
+    theme('Customise Theme', {
       help: 'Your own copy of a theme, its colours and fonts',
-      aliases: ['customise', 'duplicate', 'theme editor', 'colours', 'colors'],
+      aliases: ['customize', 'duplicate', 'theme editor', 'colours', 'colors'],
     }),
     text('Interface Font', { aliases: ['typeface', 'ui font', 'menu font'] }),
     text('Note Font', { aliases: ['typeface', 'editor font'] }),
@@ -707,11 +707,11 @@ export const PHONE_SETTINGS_INDEX: readonly PhoneSettingIndexSpec[] = [
     'palette',
   ]),
   phoneEntry(
-    'Customize Theme',
+    'Customise Theme',
     'Appearance',
     'appearance',
     'Your own copy of a theme, its colours and fonts',
-    ['theme editor', 'custom theme', 'duplicate'],
+    ['customize', 'theme editor', 'custom theme', 'duplicate'],
   ),
   phoneEntry('Interface Font', 'Appearance', 'appearance', 'The app’s own text', ['typeface']),
   phoneEntry('Note Font', 'Appearance', 'appearance', 'Your notes’ text', ['typeface']),

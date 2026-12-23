@@ -99,7 +99,7 @@ export function UpdatesSettings() {
             {checkedLine(state, now)}
           </p>
         ) : null}
-        {state ? (
+        {state && (state.checkedAt || state.phase !== 'idle' || state.auto) ? (
           <p
             role="status"
             className="updates-status"

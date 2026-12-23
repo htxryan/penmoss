@@ -81,6 +81,11 @@
   flex: 1 1 10rem;
 }
 
+/* Its suggestions open as you type: Chromium's own arrow is no control of the app's. */
+.prop-input[list]::-webkit-calendar-picker-indicator {
+  display: none !important;
+}
+
 .prop-form-actions {
   display: flex;
   flex: 1 1 100%;

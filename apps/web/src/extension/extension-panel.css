@@ -41,9 +41,9 @@
   background: transparent;
   color: var(--pm-muted);
   font-family: var(--pm-font);
-  font-size: var(--pm-text-control);
-  font-weight: var(--pm-weight-control);
-  line-height: var(--pm-leading-control);
+  font-size: var(--pm-text-item);
+  font-weight: var(--pm-weight-item);
+  line-height: var(--pm-leading-item);
   cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
@@ -127,9 +127,9 @@
   background: transparent;
   color: var(--pm-fg);
   font-family: var(--pm-font);
-  font-size: var(--pm-text-control);
-  font-weight: var(--pm-weight-control);
-  line-height: var(--pm-leading-control);
+  font-size: var(--pm-text-item);
+  font-weight: var(--pm-weight-item);
+  line-height: var(--pm-leading-item);
   text-align: left;
   cursor: pointer;
 }
@@ -217,9 +217,9 @@
 
 .ext-panel-handoff h2 {
   margin: 0;
-  font-size: var(--pm-text-heading);
-  font-weight: var(--pm-weight-heading);
-  line-height: var(--pm-leading-heading);
+  font-size: var(--pm-text-group-head);
+  font-weight: var(--pm-weight-group-head);
+  line-height: var(--pm-leading-group-head);
 }
 
 .ext-panel-handoff p {
@@ -298,9 +298,9 @@
 .ext-empty h1,
 .ext-empty h2 {
   margin: 0;
-  font-size: var(--pm-text-heading);
-  font-weight: var(--pm-weight-heading);
-  line-height: var(--pm-leading-heading);
+  font-size: var(--pm-text-group-head);
+  font-weight: var(--pm-weight-group-head);
+  line-height: var(--pm-leading-group-head);
 }
 
 .ext-empty p {
@@ -367,9 +367,9 @@
 }
 
 .ext-clip-title {
-  font-size: var(--pm-text-control);
-  font-weight: var(--pm-weight-heading);
-  line-height: var(--pm-leading-control);
+  font-size: var(--pm-text-item);
+  font-weight: var(--pm-weight-group-head);
+  line-height: var(--pm-leading-item);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -398,9 +398,9 @@
 }
 
 .ext-clip-label {
-  font-size: var(--pm-text-control);
-  font-weight: var(--pm-weight-control);
-  line-height: var(--pm-leading-control);
+  font-size: var(--pm-text-item);
+  font-weight: var(--pm-weight-item);
+  line-height: var(--pm-leading-item);
 }
 
 .ext-clip-options {
@@ -416,9 +416,9 @@
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  font-size: var(--pm-text-control);
-  font-weight: var(--pm-weight-control);
-  line-height: var(--pm-leading-control);
+  font-size: var(--pm-text-item);
+  font-weight: var(--pm-weight-item);
+  line-height: var(--pm-leading-item);
   cursor: pointer;
 }
 
@@ -475,9 +475,9 @@
 }
 
 .ext-note-page-brand {
-  font-size: var(--pm-text-control);
-  font-weight: var(--pm-weight-heading);
-  line-height: var(--pm-leading-control);
+  font-size: var(--pm-text-item);
+  font-weight: var(--pm-weight-group-head);
+  line-height: var(--pm-leading-item);
 }
 
 .ext-note-page-actions {

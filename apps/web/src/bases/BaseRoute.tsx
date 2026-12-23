@@ -69,9 +69,12 @@ export function BaseRoute({ id }: { readonly id: string }) {
     );
   }
   return (
-    <BaseColumns id={id} replica={open.replica}>
-      <BasePage id={id} doc={open.replica.doc} title={title} base={base} />
-    </BaseColumns>
+    <div className="bx-route">
+      <AppBar title={displayTitle(title)} />
+      <BaseColumns id={id} replica={open.replica}>
+        <BasePage id={id} doc={open.replica.doc} title={title} base={base} />
+      </BaseColumns>
+    </div>
   );
 }
 
@@ -218,17 +221,13 @@ function BasePage({
 
   if (!view) {
     return (
-      <>
-        <AppBar title={displayTitle(title)} />
-        <section className="bx-page" data-testid="base-page">
-          <p className="empty-state">This base has no views.</p>
-        </section>
-      </>
+      <section className="bx-page" data-testid="base-page">
+        <p className="empty-state">This base has no views.</p>
+      </section>
     );
   }
   return (
     <>
-      <AppBar title={displayTitle(title)} />
       {stripEnd ? createPortal(actions, stripEnd) : null}
       <section className="bx-page" aria-label={displayTitle(title)} data-testid="base-page">
         <div className="bx-head">

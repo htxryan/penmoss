@@ -2,9 +2,16 @@
    the design's Mac artboards with the app's own tokens and type roles. */
 
 /* The base and its side panel (PEN-311 item 11), as a note and its panel. */
+/* On a phone the app bar sits above the base and its panel, as it does above a note. */
+.bx-route {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
 .bx-columns {
   flex: 1 1 0;
-  height: 100%;
   min-height: 0;
   min-width: 0;
 }
@@ -367,7 +374,7 @@
   color: var(--pm-muted);
 }
 .bx-mono {
-  font-family: var(--font-mono);
+  font-family: var(--pm-mono);
   font-size: var(--pm-text-code);
 }
 .bx-exprinput {
