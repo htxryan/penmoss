@@ -63,6 +63,14 @@ test('measures the window on a big notebook @perf', async ({ browser }) => {
   await cdp?.send('Profiler.enable');
   await cdp?.send('Profiler.setSamplingInterval', { interval: 1000 });
 
+  const keepProfile = async (what: string) => {
+    if (!cdp || !PROFILES) return;
+    const { profile } = await cdp.send('Profiler.stop');
+    mkdirSync(PROFILES, { recursive: true });
+    const file = `window-${what.replace(/\W+/g, '-')}.cpuprofile`;
+    writeFileSync(join(PROFILES, file), JSON.stringify(profile));
+  };
+
   const failed: string[] = [];
   /** Runs a step until `shown`, then lets the page go quiet, and reports both numbers. */
   const step = async (what: string, act: () => Promise<unknown>, shown: () => Promise<unknown>) => {
@@ -83,11 +91,7 @@ test('measures the window on a big notebook @perf', async ({ browser }) => {
       console.log(`[scale] FAILED ${what}: ${String(error).slice(0, 400)}`);
       await page.keyboard.press('Escape').catch(() => undefined);
     }
-    if (!cdp || !PROFILES) return;
-    const { profile } = await cdp.send('Profiler.stop');
-    mkdirSync(PROFILES, { recursive: true });
-    const file = `window-${what.replace(/\W+/g, '-')}.cpuprofile`;
-    writeFileSync(join(PROFILES, file), JSON.stringify(profile));
+    await keepProfile(what);
   };
   const tree = page.getByRole('tree', { name: 'Folders and notes' });
   const rows = () => tree.getByRole('treeitem').first().waitFor();
@@ -160,9 +164,11 @@ test('measures the window on a big notebook @perf', async ({ browser }) => {
     );
   });
   await clearTasks(page);
+  await cdp?.send('Profiler.start');
   for (const char of 'then we walked along the river past the old mill and the orchard. '.repeat(3))
     await page.keyboard.type(char, { delay: 60 });
   await page.waitForTimeout(3000);
+  await keepProfile('typing');
   const costs = await page.evaluate(() =>
     [...(window as unknown as { keyCosts: number[] }).keyCosts].sort((a, b) => a - b),
   );

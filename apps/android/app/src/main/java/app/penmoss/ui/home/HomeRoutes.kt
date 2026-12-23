@@ -73,7 +73,7 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
         // Kept while a note is open over Home, so Back finds the list as it was left.
         val home by collectKept("home") {
             // Recent: opened here or edited anywhere, whichever is later (T40 P6, FD7).
-            combine(graph.store.editor.observeRecent(RECENT), graph.store.editor.observeList(), graph.store.folders.observeFolders(), graph.store.folders.observeRootSortMode()) { recent, notes, folders, mode ->
+            combine(graph.store.editor.observeRecent(RECENT), graph.store.editor.observeListIn(null), graph.store.folders.observeFolders(), graph.store.folders.observeRootSortMode()) { recent, notes, folders, mode ->
                 val now = System.currentTimeMillis()
                 // The notes list (A1608): the top level's folders, then its notes.
                 val (top, filed) = Items.folder(null, mode, folders, notes, now)

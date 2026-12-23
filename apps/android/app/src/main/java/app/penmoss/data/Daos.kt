@@ -132,6 +132,13 @@ interface NoteDao {
     )
     suspend fun list(): List<NoteListRow>
 
+    /** The live notes of one folder, or of the top level (null), newest first. */
+    @Query(
+        "SELECT id, title, excerpt, updatedAt, folderId, position, kind, noteKey FROM notes " +
+            "WHERE folderId IS :folderId AND deleted = 0 AND gone = 0 ORDER BY updatedAt DESC, id",
+    )
+    suspend fun listIn(folderId: String?): List<NoteListRow>
+
     /** How many live notes the phone holds, Trash and bases left out: a notebook's page's Notes row (PEN-148). */
     @Query("SELECT COUNT(*) FROM notes WHERE deleted = 0 AND gone = 0 AND kind != 'base'")
     suspend fun liveCount(): Int

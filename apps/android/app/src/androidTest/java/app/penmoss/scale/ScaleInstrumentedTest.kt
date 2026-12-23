@@ -58,8 +58,23 @@ class ScaleInstrumentedTest {
     private fun sampler() =
         if (InstrumentationRegistry.getArguments().getString("scaleProfile") == "true") Sampler().apply { start() } else null
 
-    /** What the app's own process has used of a core so far; the page's renderer is another process. */
-    private fun cpu() = "app ${android.os.Process.getElapsedCpuTime() / 1000} s of a core"
+    /**
+     * What the app's own process has used of a core so far, and which threads (alike ones together)
+     * used it; the page's renderer is another process. The WebView's own threads run no Java, so
+     * the [Sampler] never sees them.
+     */
+    private fun cpu(): String {
+        val byName = HashMap<String, Long>()
+        for (task in File("/proc/self/task").listFiles().orEmpty()) {
+            val stat = runCatching { File(task, "stat").readText() }.getOrNull() ?: continue
+            val name = stat.substringAfter('(').substringBeforeLast(')').replace(Regex("[0-9]+"), "#")
+            val fields = stat.substringAfterLast(") ").split(' ')
+            byName.merge(name, fields[UTIME].toLong() + fields[UTIME + 1].toLong(), Long::plus)
+        }
+        val ticks = android.system.Os.sysconf(android.system.OsConstants._SC_CLK_TCK)
+        val top = byName.entries.sortedByDescending { it.value }.take(TIMELINE_TOP).joinToString { "${it.key} ${it.value / ticks}" }
+        return "app ${android.os.Process.getElapsedCpuTime() / 1000} s of a core ($top)"
+    }
 
     private fun memory(whenIs: String) = report("the app's memory $whenIs", Debug.getPss() / 1000, "MB")
 
@@ -210,5 +225,7 @@ class ScaleInstrumentedTest {
         const val FIRST_SYNC_LIMIT_MS = 60 * 60_000L
         const val TIMELINE_MS = 15_000L
         const val TIMELINE_TOP = 12
+        /** Where `utime` is in `/proc/<pid>/stat`, after the name; `stime` follows it. */
+        const val UTIME = 11
     }
 }
