@@ -19,13 +19,14 @@ import {
 
 /**
  * The calls a page's engine makes: every `GitTransport` method but `remoteHead`, which only the
- * CLI's sync asks. A method added to GitTransport fails to compile here until it is listed.
+ * CLI's sync asks, and `reportTo`, which is the page's own. A method added to GitTransport fails to compile here until it is listed.
  */
 const TRANSPORT_OPS = [
   'fetch',
   'list',
   'sizes',
   'changed',
+  'changedFiles',
   'read',
   'commit',
   'push',
@@ -34,10 +35,20 @@ const TRANSPORT_OPS = [
   'maintain',
 ] as const satisfies readonly TransportMethod[];
 export type TransportOp = (typeof TRANSPORT_OPS)[number];
-type TransportMethod = Exclude<keyof GitTransport, 'root' | 'remoteHead' | 'wholeReads'>;
+type TransportMethod = Exclude<
+  keyof GitTransport,
+  'root' | 'remoteHead' | 'wholeReads' | 'reportTo'
+>;
 const EVERY_METHOD_LISTED: Exclude<TransportMethod, TransportOp> extends never ? true : never =
   true;
 void EVERY_METHOD_LISTED;
+
+/**
+ * The one call a relay answers with a stream, not over the wire: a commit's tarball, `[commit]`
+ * (`ArchiveTransport`). Its answer has this type; a refusal is the wire's, as any call's.
+ */
+export const ARCHIVE_OP = 'archive';
+export const ARCHIVE_TYPE = 'application/gzip';
 
 export const isTransportOp = (op: unknown): op is TransportOp =>
   typeof op === 'string' && (TRANSPORT_OPS as readonly string[]).includes(op);
@@ -63,8 +74,6 @@ export class OpTransport implements GitTransport {
     private readonly run: OpCall,
     /** `docs/notes/` (with the slash) or ''. */
     readonly root: string,
-    /** What the host's own transport says (`GitTransport.wholeReads`). */
-    readonly wholeReads = false,
   ) {}
 
   private async call<T>(op: TransportOp, ...args: unknown[]): Promise<T> {
@@ -91,6 +100,11 @@ export class OpTransport implements GitTransport {
 
   changed(from: string, to: string): Promise<readonly string[] | null> {
     return this.call('changed', from, to);
+  }
+
+  async changedFiles(from: string, to: string): Promise<ReadonlyMap<string, string | null> | null> {
+    const pairs = await this.call<Array<[string, string | null]> | null>('changedFiles', from, to);
+    return pairs && new Map(pairs);
   }
 
   async read(head: string, paths: readonly string[]): Promise<ReadonlyMap<string, Uint8Array>> {
@@ -155,7 +169,8 @@ export interface OpHooks {
   pushRefused?(error: unknown): Promise<boolean>;
 }
 
-const sha = (value: unknown): string => {
+/** A commit id a page sent, or a refusal. */
+export const commitId = (value: unknown): string => {
   if (typeof value !== 'string' || !/^[0-9a-f]{40}([0-9a-f]{24})?$/.test(value)) {
     throw new GitTransportError('git', 'Not a commit id.');
   }
@@ -192,19 +207,24 @@ export async function runTransportOp(
       return head;
     }
     case 'list':
-      return [...(await transport.list(sha(args[0])))];
+      return [...(await transport.list(commitId(args[0])))];
     case 'sizes': {
-      const [head, paths] = [sha(args[0]), pathList(args[1])];
+      const [head, paths] = [commitId(args[0]), pathList(args[1])];
       if (transport.sizes) return [...(await transport.sizes(head, paths))];
       // Without sizes, every path is small enough to read (the host has no cheaper answer).
       return [];
     }
     case 'changed':
-      return transport.changed(sha(args[0]), sha(args[1]));
+      return transport.changed(commitId(args[0]), commitId(args[1]));
+    case 'changedFiles': {
+      const [from, to] = [commitId(args[0]), commitId(args[1])];
+      const files = await transport.changedFiles?.(from, to);
+      return files ? [...files] : null;
+    }
     case 'read':
-      return [...(await transport.read(sha(args[0]), pathList(args[1])))];
+      return [...(await transport.read(commitId(args[0]), pathList(args[1])))];
     case 'commit': {
-      const head = args[0] === null ? null : sha(args[0]);
+      const head = args[0] === null ? null : commitId(args[0]);
       const raw = args[1];
       if (!Array.isArray(raw)) throw new GitTransportError('git', 'Not a list of changes.');
       const changes = new Map<string, Uint8Array | null>();
@@ -224,7 +244,7 @@ export async function runTransportOp(
       return commit;
     }
     case 'push': {
-      const commit = sha(args[0]);
+      const commit = commitId(args[0]);
       let pushed: PushOutcome;
       try {
         pushed = await transport.push(commit);
@@ -257,7 +277,7 @@ export async function runTransportOp(
       if (!Array.isArray(args[0]) || args[0].length > 2_000) {
         throw new GitTransportError('git', 'Not a list of commits.');
       }
-      const commits = args[0].map(sha);
+      const commits = args[0].map(commitId);
       const [dir] = pathList([args[1]]);
       if (!transport.readDir) throw new GitTransportError('git', 'This host can’t read History.');
       const read = await transport.readDir(commits, dir!);

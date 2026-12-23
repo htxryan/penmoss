@@ -11,7 +11,7 @@
  * (`/app/git/…`), writers (`/app/writer`), usage record (`/app/analytics`) and session.
  */
 import { appJson, appRefusal, refusal } from './answers';
-import { encodeWire } from '@penmoss/git-notebook';
+import { ARCHIVE_TYPE, encodeWire } from '@penmoss/git-notebook';
 import type { AppSession, ExtensionAppSession } from '@penmoss/host-api';
 import { contentSecurityPolicy } from '@penmoss/host-api/csp';
 import { FRAME_PATH, frameGrant, frameRoute, GRANT_PATH } from './frames';
@@ -288,6 +288,11 @@ async function gitCall(
     return gitRefusal(413, 'too_large', 'That change is too big.', cors);
   }
   const answer = await storeOf(env).gitCall(key, body);
+  if ('archive' in answer) {
+    return new Response(answer.archive, {
+      headers: { ...GIT_HEADERS, 'content-type': ARCHIVE_TYPE, ...cors },
+    });
+  }
   return new Response(answer.body, {
     status: answer.status,
     headers: { ...GIT_HEADERS, ...cors },

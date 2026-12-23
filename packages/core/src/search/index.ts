@@ -1,5 +1,5 @@
 export { stemTerm, terms, tokenize } from './tokenize';
-export { parseQuery, queryMatcher, type QueryClause, type SearchQuery } from './query';
+export { parseQuery, queryMatcher, searchTyped, type QueryClause, type SearchQuery } from './query';
 export {
   COMPLETION_SCAN,
   MAX_COMPLETED_PREFIXES,

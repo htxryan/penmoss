@@ -244,6 +244,45 @@ describe('GitHubTransport', () => {
   });
 });
 
+describe('a repository of too many files for GitHub to list (A2016)', () => {
+  it('says so, and still reads and commits by path', async () => {
+    const remote = new MemoryRemote();
+    await remote.commitAs('main', { 'notes/a.md': 'a\n', 'notes/b.md': 'b\n', 'code.ts': 'x' });
+    const { transport: a, fake } = github(remote, { root: 'notes/' });
+    fake.settings.listLimit = 1;
+    const head = (await a.fetch())!;
+    await expect(a.list(head)).rejects.toMatchObject({ code: 'unlisted' });
+    await expect(a.list(head)).rejects.toMatchObject({ code: 'unlisted' });
+    // Asked once.
+    expect(fake.calls.filter((call) => call.includes('/git/trees/'))).toHaveLength(1);
+
+    const read = await a.read(head, ['notes/a.md', 'notes/none.md', 'code.ts']);
+    expect([...read].map(([path, file]) => [path, decoder.decode(file)])).toEqual([
+      ['notes/a.md', 'a\n'],
+    ]);
+
+    const commit = await a.commit(
+      head,
+      new Map([
+        ['notes/b.md', null],
+        ['notes/never.md', null],
+        ['notes/c.md', bytes('c\n')],
+      ]),
+      'change',
+    );
+    expect(await a.push(commit!)).toBe('pushed');
+    expect([...remote.commits.get(commit!)!.tree.keys()].sort()).toEqual([
+      'code.ts',
+      'notes/a.md',
+      'notes/c.md',
+    ]);
+    expect([...(await a.changedFiles(head, commit!))!].sort()).toEqual([
+      ['notes/b.md', null],
+      ['notes/c.md', expect.any(String)],
+    ]);
+  });
+});
+
 describe('a first sync from one tarball (PEN-196)', () => {
   async function many(count: number, root = '') {
     const remote = new MemoryRemote();

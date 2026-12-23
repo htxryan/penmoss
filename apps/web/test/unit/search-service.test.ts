@@ -69,6 +69,8 @@ describe('search in the app (T22, T23)', () => {
     expect(outcome).toMatchObject({ source: 'device', notice: null });
     expect(ids(outcome.hits)).toEqual(['zfs-snapshots', 'offsite-backup', 'git-mirror']);
     expect(ids((await service.search(request('sourdo'))).hits)).toEqual(['sourdough']);
+    // The first letter of the next word keeps what the words before it found (A2017).
+    expect(ids((await service.search(request('sourdough q'))).hits)).toEqual(['sourdough']);
     const [first] = (await service.search(request('oil change'))).hits;
     expect(first!.snippet.replaceAll(MATCH_START, '[').replaceAll(MATCH_END, ']')).toContain(
       '[oil] [changed]',

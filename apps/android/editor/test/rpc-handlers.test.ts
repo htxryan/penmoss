@@ -328,6 +328,17 @@ describe('Android RPC handlers: folders, notes, workspace, and validators', () =
         matchCase: true,
       }),
     ).toMatchObject({ ok: true });
+    // Found as it is typed, as on the Mac: a last word half typed, and a word inside another.
+    for (const q of ['sprint p', 'sprint pl', 'sprint pla', 'Alp', 'print']) {
+      const found = (await call('searchNotes', { q })) as { value: { results: { id: string }[] } };
+      expect(
+        found.value.results.map((hit) => hit.id),
+        q,
+      ).toEqual([note.id]);
+      expect(await call('graphMatches', { queries: [q] }), q).toMatchObject({
+        value: { ids: [[note.id]] },
+      });
+    }
     expect(await call('graphExtras')).toMatchObject({ ok: true });
     expect(await call('graphMatches', { queries: ['Alpha', '   '] })).toMatchObject({
       ok: true,

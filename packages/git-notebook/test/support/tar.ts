@@ -6,7 +6,7 @@
 const encoder = new TextEncoder();
 const BLOCK = 512;
 
-function header(name: string, size: number, type: string, prefix = ''): Uint8Array {
+function header(name: string, size: number, type: string, prefix = '', link = ''): Uint8Array {
   const block = new Uint8Array(BLOCK);
   const put = (text: string, at: number, length: number) =>
     block.set(encoder.encode(text).subarray(0, length), at);
@@ -18,6 +18,7 @@ function header(name: string, size: number, type: string, prefix = ''): Uint8Arr
   put('00000000000\0', 136, 12);
   put('        ', 148, 8);
   put(type, 156, 1);
+  put(link, 157, 100);
   put('ustar\0', 257, 6);
   put('00', 263, 2);
   put(prefix, 345, 155);
@@ -47,6 +48,8 @@ export interface TarFile {
   readonly bytes: Uint8Array | null;
   /** Write a long path as ustar's prefix and name (true) rather than a pax header. */
   readonly prefix?: boolean;
+  /** A symbolic link to this path (its `bytes` null). */
+  readonly link?: string;
 }
 
 export function tar(files: readonly TarFile[], commit = '0'.repeat(40)): Uint8Array<ArrayBuffer> {
@@ -54,11 +57,11 @@ export function tar(files: readonly TarFile[], commit = '0'.repeat(40)): Uint8Ar
   const comment = paxRecord('comment', commit);
   parts.push(header('pax_global_header', comment.length, 'g'), pad(comment));
   for (const file of files) {
-    const type = file.bytes ? '0' : '5';
+    const type = file.link !== undefined ? '2' : file.bytes ? '0' : '5';
     const size = file.bytes?.length ?? 0;
     const pathBytes = encoder.encode(file.path).length;
     if (pathBytes <= 100) {
-      parts.push(header(file.path, size, type));
+      parts.push(header(file.path, size, type, '', file.link));
     } else if (file.prefix) {
       const cut = file.path.lastIndexOf('/');
       parts.push(header(file.path.slice(cut + 1), size, type, file.path.slice(0, cut)));

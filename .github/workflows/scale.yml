@@ -68,6 +68,10 @@ jobs:
       - name: The engine and the notes API
         if: matrix.part == 'engine'
         run: pnpm --filter @penmoss/git-notebook scale perf/engine.perf.ts
+      # A commit from before this measurement has no such file.
+      - name: A browser on a relay
+        if: matrix.part == 'engine' && hashFiles('packages/git-notebook/perf/relay.perf.ts') != ''
+        run: pnpm --filter @penmoss/git-notebook scale perf/relay.perf.ts
       - name: Chromium
         if: matrix.part == 'window'
         run: |

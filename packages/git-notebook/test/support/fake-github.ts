@@ -33,6 +33,8 @@ export function fakeGitHub(remote: MemoryRemote, options: Options = {}) {
     tarball: boolean;
     /** Changes a file's bytes in the tarball, as an export filter would. */
     tamper: ((path: string, bytes: Uint8Array) => Uint8Array) | null;
+    /** A tree of more files than this is listed cut short (`truncated`), as GitHub does. */
+    listLimit: number;
     /** Answers every call 403, the rate limit used up until this time (epoch seconds). */
     limitedUntil: number | null;
   } = {
@@ -40,6 +42,7 @@ export function fakeGitHub(remote: MemoryRemote, options: Options = {}) {
     token: options.token ?? FAKE_TOKEN,
     tarball: true,
     tamper: null,
+    listLimit: Infinity,
     limitedUntil: null,
   };
 
@@ -122,8 +125,8 @@ export function fakeGitHub(remote: MemoryRemote, options: Options = {}) {
       if (!tree) return problem(404, 'Not Found');
       return json(200, {
         sha: match[1],
-        truncated: false,
-        tree: [...tree].map(([p, sha]) => ({
+        truncated: tree.size > settings.listLimit,
+        tree: [...tree].slice(0, settings.listLimit).map(([p, sha]) => ({
           path: p,
           type: 'blob',
           sha,
@@ -135,6 +138,10 @@ export function fakeGitHub(remote: MemoryRemote, options: Options = {}) {
       // A directory's own entries at `ref`: its files, and a folder for each subfolder.
       const commit = remote.commits.get(url.searchParams.get('ref') ?? '');
       if (!commit) return problem(404, 'No commit found for the ref');
+      const file = commit.tree.get(decodeURIComponent(match[1]!));
+      if (file && new Headers(init.headers).get('accept')?.includes('raw')) {
+        return new Response(remote.blobs.get(file)!.slice());
+      }
       const dir = `${decodeURIComponent(match[1]!)}/`;
       const entries: { type: string; path: string; sha: string; size: number }[] = [];
       const folders = new Set<string>();
@@ -231,7 +238,13 @@ export function fakeGitHub(remote: MemoryRemote, options: Options = {}) {
       for (const [p, blob] of a.tree) if (b.tree.get(p) !== blob) files.add(p);
       for (const [p, blob] of b.tree) if (a.tree.get(p) !== blob) files.add(p);
       const listed = [...files].sort().slice(0, options.compareLimit ?? 300);
-      return json(200, { status, files: listed.map((filename) => ({ filename })) });
+      return json(200, {
+        status,
+        files: listed.map((filename) => {
+          const sha = b.tree.get(filename);
+          return sha ? { filename, status: 'modified', sha } : { filename, status: 'removed' };
+        }),
+      });
     }
     if (path === '/commits' && method === 'GET') {
       const start = url.searchParams.get('sha');

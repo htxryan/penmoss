@@ -289,6 +289,7 @@ const MESSAGES: Record<GitErrorCode, string> = {
   git_missing: 'git is not installed.',
   timeout: 'git took too long and was stopped.',
   redirected: "git's configuration sends this notebook's git to another repository.",
+  unlisted: 'The repository has too many files to list.',
   git: 'git failed.',
 };
 
