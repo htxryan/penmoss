@@ -32,6 +32,8 @@ function MarkdownSource({
   const bodyRef = useRef<HTMLPreElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const edited = useRef(false);
+  /** Whether the person has typed since the text took the focus. */
+  const touched = useRef(false);
   // The text as last typed: on unmount the element is already gone from the ref.
   const typed = useRef('');
   const onEditRef = useRef(onEdit);
@@ -55,9 +57,27 @@ function MarkdownSource({
   // React does not own the body's text: it is set here, and not while the person types in it.
   useEffect(() => {
     const element = bodyRef.current;
-    if (!element || element === document.activeElement) return;
-    if (element.textContent !== body) element.textContent = body;
+    if (!element || element.textContent === body) return;
+    const focused = element === document.activeElement;
+    if (focused && touched.current) return;
+    const caret = getSelection();
+    const at = caret?.focusOffset ?? 0;
+    element.textContent = body;
+    // Focused but not typed in: a change from elsewhere shows, and the caret keeps its place.
+    if (focused && element.firstChild)
+      caret?.collapse(element.firstChild, Math.min(at, body.length));
   }, [body]);
+
+  // The focus was in the note, which this hides: the text takes it, from its start, once it is
+  // here (typed into before, it would be the whole note).
+  const ready = markdown !== '';
+  useEffect(() => {
+    if (!ready) return;
+    const focused = document.activeElement;
+    if (focused === null || focused === document.body || focused.getClientRects().length === 0) {
+      bodyRef.current?.focus({ preventScroll: true });
+    }
+  }, [ready]);
 
   const flush = () => {
     if (timer.current !== null) clearTimeout(timer.current);
@@ -96,11 +116,13 @@ function MarkdownSource({
           // innerText: Enter may write a <br>, which textContent would drop.
           typed.current = event.currentTarget.innerText;
           edited.current = true;
+          touched.current = true;
           if (timer.current !== null) clearTimeout(timer.current);
           timer.current = setTimeout(flush, APPLY_AFTER_MS);
         }}
         onBlur={() => {
           flush();
+          touched.current = false;
           // Shows the note as stored, which may write the markdown a little differently.
           const element = bodyRef.current;
           if (element && element.textContent !== body) element.textContent = body;

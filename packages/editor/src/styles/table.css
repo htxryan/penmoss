@@ -226,7 +226,7 @@
   padding: 0.3rem 0.6rem;
   border: 1px solid var(--pm-border);
   vertical-align: top;
-  text-align: left;
+  text-align: start;
 }
 
 .note-body .pm-table th {

@@ -15,6 +15,13 @@
   );
 }
 
+/* Right-to-left lines (A2033) start at the right, where the same room is kept for theirs. */
+.note-body .ProseMirror[data-symbol-slots][data-rtl] {
+  margin-inline-end: calc(
+    var(--pm-symbol-slots) * var(--pm-note-symbol-slot) + var(--pm-note-symbol-gutter-gap)
+  );
+}
+
 .pm-symbol-run {
   display: none;
 }
@@ -38,6 +45,12 @@
   transform: translateX(calc(-100% - 0.15em));
   cursor: pointer;
   user-select: none;
+}
+
+[dir='rtl'] .pm-symbols {
+  right: 0;
+  left: auto;
+  transform: translateX(calc(100% + 0.15em));
 }
 
 /* Strikethrough (A1679): the line's text, not its symbols. */

@@ -1,9 +1,21 @@
-import type { BlockContent, RootContent } from 'mdast';
+import type { BlockContent, Heading, PhrasingContent, RootContent } from 'mdast';
 import type { Handle, Options as ToMarkdownExtension } from 'mdast-util-to-markdown';
 import type { Callout } from './mdast-types';
 
 /** `> [!type]± Title` at the start of a blockquote's first paragraph line. */
 export const CALLOUT_HEADER = /^\[!([^\]\s]+)\]([+-]?)(?:[ \t]+(.*?))?[ \t]*$/;
+
+/**
+ * Whether a heading is written with a line of `=` or `-` under it, as one of the first two levels
+ * with a line break in it is: `#` holds one line. Right after a paragraph's line, it takes that
+ * line in as its own first.
+ */
+const isUnderlined = (node: Heading): boolean => node.depth < 3 && holdsBreak(node);
+
+const holdsBreak = (node: Heading | PhrasingContent): boolean =>
+  node.type === 'break' ||
+  ('value' in node && /[\r\n]/.test(node.value)) ||
+  ('children' in node && node.children.some(holdsBreak));
 
 /**
  * True when `node` can start on the line right after a paragraph line without
@@ -15,9 +27,10 @@ export function interruptsParagraph(node: RootContent | undefined): boolean {
   switch (node.type) {
     case 'code':
     case 'math':
-    case 'heading':
     case 'callout':
       return true;
+    case 'heading':
+      return !isUnderlined(node);
     case 'blockquote': {
       // micromark lets a quote's first line interrupt the paragraph outside it only
       // if that line could itself interrupt a paragraph (`> 3. x` cannot).

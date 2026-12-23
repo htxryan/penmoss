@@ -106,7 +106,8 @@ export class CodePreview {
     private readonly block: EditorCodeBlock,
     private readonly renderers: CodeBlockRenderers,
     source: string,
-    private readonly onEdit: () => void,
+    /** Called when its source is to be edited; null where the block is only read. */
+    private readonly onEdit: (() => void) | null,
     /** Start with the source showing: the caret is in it (the plugin came on while typing). */
     editing = false,
   ) {
@@ -117,15 +118,17 @@ export class CodePreview {
     this.element.contentEditable = 'false';
     this.output = doc.createElement('div');
     this.output.className = 'pm-diagram-output';
-    this.output.title = 'Edit Diagram';
     // Mermaid's ids as before it was a plugin (PEN-389); another plugin's blocks share one pair.
     const mermaid = block.language === 'mermaid';
-    this.output.dataset['event'] = mermaid ? 'editor.mermaid.edit' : 'editor.code-preview.edit';
-    this.output.addEventListener('click', (event) => {
-      event.preventDefault();
-      if (this.host.dataset['mode'] === 'preview') this.setMode('edit');
-      this.onEdit();
-    });
+    if (onEdit) {
+      this.output.title = 'Edit Diagram';
+      this.output.dataset['event'] = mermaid ? 'editor.mermaid.edit' : 'editor.code-preview.edit';
+      this.output.addEventListener('click', (event) => {
+        event.preventDefault();
+        if (this.host.dataset['mode'] === 'preview') this.setMode('edit');
+        onEdit();
+      });
+    }
     this.message = doc.createElement('div');
     this.message.className = 'pm-diagram-error';
     this.message.setAttribute('aria-live', 'polite');
@@ -140,7 +143,7 @@ export class CodePreview {
     this.toggle.addEventListener('click', () => {
       const editing = this.host.dataset['mode'] === 'edit';
       this.setMode(editing ? 'preview' : 'edit');
-      if (!editing) this.onEdit();
+      if (!editing) this.onEdit?.();
     });
 
     this.setMode(source.trim() && !editing ? 'preview' : 'edit');

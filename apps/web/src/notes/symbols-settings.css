@@ -91,6 +91,9 @@
 
   .symbol-row .colour-trigger {
     width: 100%;
+    min-width: 0;
+    gap: 0.35rem;
+    padding-inline: 0.4rem;
   }
 
   .symbol-row .symbol-kind-does,

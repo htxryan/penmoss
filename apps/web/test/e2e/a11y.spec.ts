@@ -394,7 +394,7 @@ test.describe.serial('no serious axe violations on any main screen', () => {
       await expect(palette).toBeHidden();
       await page.keyboard.down('ControlOrMeta');
       await page.keyboard.press('KeyE');
-      const switcher = page.getByRole('dialog', { name: 'Recent notes' });
+      const switcher = page.getByRole('dialog', { name: 'Recent Notes' });
       await expect(switcher).toBeVisible();
       await check(page, `${scheme} recent notes`);
       await page.keyboard.press('Escape');

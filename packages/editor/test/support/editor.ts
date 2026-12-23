@@ -13,13 +13,17 @@ afterEach(() => {
 });
 
 /** A note editor bound to a fresh replica, attached to the document so focus and layout work. */
-export function openEditor(content?: JSONContent[], options?: NoteExtensionsOptions): CollabEditor {
+export function openEditor(
+  content?: JSONContent[],
+  options?: NoteExtensionsOptions,
+  replica = createYjs14Replica(),
+): CollabEditor {
   const element = document.createElement('div');
   document.body.append(element);
   const collab = createCollabEditor({
     element,
     extensions: noteExtensions(options),
-    replica: createYjs14Replica(),
+    replica,
   });
   open.push(collab);
   if (content) collab.editor.commands.setContent({ type: 'doc', content });

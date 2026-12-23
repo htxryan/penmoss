@@ -163,6 +163,7 @@ button.comment-quote:hover {
 }
 
 .comment-body {
+  unicode-bidi: plaintext;
   margin: 0.15rem 0 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
