@@ -256,7 +256,7 @@
     justify-content: flex-start;
     min-width: 0;
     height: auto;
-    min-height: var(--pm-control);
+    min-height: var(--pm-hit);
     white-space: normal;
     text-align: start;
   }

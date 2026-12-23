@@ -10,7 +10,7 @@
   caret-color: var(--pm-accent);
 }
 
-.note-body .ProseMirror > * {
+.note-body :is(.ProseMirror, .pm-embed-content) > * {
   margin: 0 0 0.85em;
 }
 
@@ -99,15 +99,15 @@
 }
 
 /* Headings open a section: more space above than below, as in the prototype (T36). */
-.note-body .ProseMirror > h1 {
+.note-body :is(.ProseMirror, .pm-embed-content) > h1 {
   margin-top: 1.4em;
 }
 
-.note-body .ProseMirror > h2 {
+.note-body :is(.ProseMirror, .pm-embed-content) > h2 {
   margin: 1.6em 0 0.5em;
 }
 
-.note-body .ProseMirror > h3 {
+.note-body :is(.ProseMirror, .pm-embed-content) > h3 {
   margin: 1.3em 0 0.35em;
 }
 

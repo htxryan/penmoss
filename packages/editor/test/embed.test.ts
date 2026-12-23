@@ -1,4 +1,4 @@
-import { serializeMarkdown } from '@penmoss/core';
+import { parseMarkdown, serializeMarkdown } from '@penmoss/core';
 import { schema as coreSchema } from '@penmoss/core/schema';
 import type { DocJson } from '@penmoss/core/links';
 import { DOMParser as PMDOMParser, DOMSerializer } from '@tiptap/pm/model';
@@ -178,6 +178,30 @@ describe('embed view', () => {
     expect(embed().textContent).toContain('Early autumn this year.');
     expect(embed().textContent).not.toContain('Late summer.');
     expect(embed().querySelector('.pm-embed-title')!.textContent).toBe('Allotment › Harvest');
+  });
+
+  it('finds a note named only by its title, now or once it is there, and leaves the reference', async () => {
+    const fake = fakeLinks(
+      { g: 'Garden' },
+      {},
+      { noteId: 'host', bodies: { g: doc(para(text('Raised beds.')), embedOf(null, 'Shed')) } },
+    );
+    const collab = openEditor([embedOf(null, 'garden')], { links: fake.services });
+    await settle();
+    const embed = () => collab.editor.view.dom.querySelector<HTMLElement>('[data-testid="embed"]')!;
+    expect(embed().textContent).toContain('Raised beds.');
+    expect(embed().dataset['noteId']).toBe('g');
+    // One inside it whose note isn't there yet, then is.
+    expect(embed().textContent).toContain('No note called “Shed” yet.');
+    fake.rename('s', 'Shed');
+    await settle();
+    expect(embed().textContent).not.toContain('No note called');
+    embed().querySelector<HTMLElement>('.pm-embed-title')!.click();
+    expect(fake.services.open).toHaveBeenCalledWith('g', null, 'here');
+    expect(collab.editor.getJSON().content[0]?.attrs).toMatchObject({
+      noteId: null,
+      target: 'garden',
+    });
   });
 
   it('renders nested embeds, and shows a cycle as a link instead', async () => {
@@ -461,5 +485,58 @@ describe('embed view: live updates', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('an embed’s blocks look as the note’s own (A2031)', () => {
+  const inside = parseMarkdown(
+    [
+      '> [!tip]- Hidden Away\n> Said in it with #tag.',
+      '| a | b |\n| :-: | - |\n| 1 | 2 |',
+      '```ts\nconst x = 1;\n```',
+      'With $x^2$, [[Garden]] and [[Nowhere]].',
+      '$$\ny\n$$',
+    ].join('\n\n'),
+  ).doc.toJSON() as DocJson;
+  const shown = async () => {
+    const fake = fakeLinks(
+      { g: 'Garden', b: 'Blocks' },
+      {},
+      { noteId: 'host', bodies: { b: inside } },
+    );
+    const collab = openEditor([embedOf('b', 'Blocks'), paragraph('x')], { links: fake.services });
+    await settle();
+    const body = collab.editor.view.dom.querySelector<HTMLElement>('.pm-embed-body')!;
+    return { fake, collab, body };
+  };
+
+  it('draws a toggle with its type, title and fold, which opens and stays open', async () => {
+    const { fake, body } = await shown();
+    const box = () => body.querySelector<HTMLElement>('.pm-callout')!;
+    expect(box().dataset['calloutType']).toBe('tip');
+    expect(box().querySelector('.pm-callout-title')!.textContent).toBe('Hidden Away');
+    expect(box().dataset['open']).toBe('false');
+    box().querySelector<HTMLElement>('.pm-callout-fold')!.click();
+    expect(box().dataset['open']).toBe('true');
+    fake.edit('b', inside);
+    await settle();
+    expect(box().dataset['open']).toBe('true');
+  });
+
+  it('draws tables, code, tags, links and formulas with the note’s own classes', async () => {
+    const { body, fake } = await shown();
+    expect(body.querySelector('.pm-table > .pm-table-scroll > table')).not.toBeNull();
+    expect(body.querySelector<HTMLElement>('th')!.style.textAlign).toBe('center');
+    expect(body.querySelector('.pm-code-block .pm-code-language')!.textContent).toBe('TypeScript');
+    expect(body.querySelector('.pm-code-block code')!.textContent).toBe('const x = 1;');
+    expect(body.querySelector<HTMLElement>('.pm-tag')!.dataset['tag']).toBe('tag');
+    const [garden, nowhere] = body.querySelectorAll<HTMLElement>('p a.pm-wikilink');
+    expect(garden!.dataset['state']).toBe('resolved');
+    expect(nowhere!.dataset['state']).toBe('unresolved');
+    garden!.click();
+    expect(fake.services.open).toHaveBeenCalledWith('g', null, 'here');
+    expect(body.querySelector('.pm-math-inline .pm-math-output')).not.toBeNull();
+    expect(body.querySelector('.pm-math-block .pm-math-output')).not.toBeNull();
+    expect(body.textContent).not.toContain('$');
   });
 });

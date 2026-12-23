@@ -312,7 +312,7 @@
       max(1rem, env(safe-area-inset-left));
   }
 
-  .trash h2 {
+  .trash > h2 {
     position: absolute;
     width: 1px;
     height: 1px;

@@ -87,7 +87,7 @@ const start = ({ editor, range, lift }: BlockContext): ChainedCommands => {
 
 /**
  * Puts `node` where the caret's empty paragraph is, or after the caret's
- * block when that has text, and selects it (`select`) or the first text
+ * block when that has text or is a table's cell, and selects it (`select`) or the first text
  * position inside it.
  */
 function placeBlock(tr: Transaction, node: PMNode, select: 'node' | 'inside'): number {
@@ -98,7 +98,15 @@ function placeBlock(tr: Transaction, node: PMNode, select: 'node' | 'inside'): n
     pos = $from.before();
     tr.replaceWith(pos, $from.after(), node);
   } else {
-    pos = $from.depth > 0 ? $from.after() : $from.pos;
+    // After the caret's block, or the first one around it that a block can follow: in a table's
+    // cell, the table.
+    let depth = $from.depth;
+    const follows = (at: number) => {
+      const index = $from.indexAfter(at);
+      return $from.node(at).canReplaceWith(index, index, node.type);
+    };
+    while (depth > 1 && !follows(depth - 1)) depth -= 1;
+    pos = depth > 0 ? $from.after(depth) : $from.pos;
     tr.insert(pos, node);
   }
   tr.setSelection(
@@ -389,7 +397,10 @@ export const BLOCK_ITEMS: readonly BlockItem[] = [
       const ok = start(context)
         .command(({ tr, state }) => {
           at = tr.selection.from;
-          tr.replaceSelectionWith(state.schema.nodes['inlineMath']!.create({ latex: '' }), false);
+          const type = state.schema.nodes['inlineMath']!;
+          // Code holds only text.
+          if (!tr.selection.$from.parent.type.contentMatch.matchType(type)) return false;
+          tr.replaceSelectionWith(type.create({ latex: '' }), false);
           tr.setSelection(NodeSelection.create(tr.doc, at));
           return true;
         })

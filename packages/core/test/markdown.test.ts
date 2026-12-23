@@ -255,6 +255,100 @@ describe('parseMarkdown', () => {
     });
   });
 
+  describe('a task with no words yet (A2022)', () => {
+    it('is a task, and its list stays one list', () => {
+      for (const box of ['- [ ]', '- [ ] ']) {
+        const { doc } = parseMarkdown(`- [x] one\n${box}\n- [ ] two\n`);
+        expect(doc.childCount).toBe(1);
+        expect(doc.firstChild!.children.map((item) => item.attrs['checked'] as boolean)).toEqual([
+          true,
+          false,
+          false,
+        ]);
+        expect(serializeMarkdown({ frontmatter: null, doc })).toBe(
+          '- [x] one\n- [ ] \n- [ ] two\n',
+        );
+      }
+    });
+
+    it('keeps its tick and what is under it', () => {
+      const markdown = '- [x] \n  - [ ] under\n';
+      const { doc } = parseMarkdown(markdown);
+      expect(doc.firstChild!.firstChild!.attrs['checked']).toBe(true);
+      expect(doc.textContent).toBe('under');
+      expect(roundTrip(markdown)).toBe(markdown);
+    });
+
+    it('leaves an escaped box, a link and a numbered item as text', () => {
+      expect(firstBlock('- \\[ ]').type.name).toBe('bulletList');
+      expect(firstBlock('- [x]\n\n[x]: https://example.com').type.name).toBe('bulletList');
+      expect(firstBlock('1. [ ]').type.name).toBe('orderedList');
+    });
+  });
+
+  it('keeps a callout whose first line is a heading with a line break (A2022)', () => {
+    const { nodes } = schema;
+    const inside = (level: number) => [
+      nodes['heading'].create({ level }, [
+        schema.text('one'),
+        nodes['hardBreak'].create(),
+        schema.text('two'),
+      ]),
+      nodes['paragraph'].create(null, [schema.text('after')]),
+    ];
+    for (const level of [1, 2, 3]) {
+      const doc = nodes['doc'].create(null, [
+        nodes['callout'].create({ type: 'tip', title: 'Said' }, inside(level)),
+      ]);
+      const markdown = serializeMarkdown({ frontmatter: null, doc });
+      const read = parseMarkdown(markdown).doc.firstChild!;
+      expect(read.type.name).toBe('callout');
+      expect(read.attrs['title']).toBe('Said');
+      expect(read.firstChild!.type.name).toBe('heading');
+      expect(roundTrip(markdown)).toBe(markdown);
+    }
+  });
+
+  it('reads two footnotes side by side with no definition (A2022)', () => {
+    const markdown = 'Said.[^a][^b] More.\n';
+    const { doc } = parseMarkdown(markdown);
+    expect(doc.firstChild!.children.map((node) => node.type.name)).toEqual([
+      'text',
+      'footnoteReference',
+      'footnoteReference',
+      'text',
+    ]);
+    expect(roundTrip(markdown)).toBe(markdown);
+  });
+
+  it('writes no space before a formula or a comment still empty (A2022)', () => {
+    const { nodes } = schema;
+    for (const empty of [
+      nodes['inlineMath'].create({ latex: '' }),
+      nodes['hiddenComment'].create({ text: '' }),
+    ]) {
+      const line = nodes['paragraph'].create(null, [schema.text('a '), empty]);
+      const doc = nodes['doc'].create(null, [line]);
+      expect(serializeMarkdown({ frontmatter: null, doc })).toBe('a\n');
+    }
+  });
+
+  it('drops a line break at either end of a line, with the spaces around it (A2022)', () => {
+    const { nodes } = schema;
+    const br = nodes['hardBreak'].create();
+    const line = nodes['paragraph'].create(null, [
+      schema.text(' '),
+      br,
+      schema.text('a'),
+      br,
+      schema.text('b'),
+      br,
+      schema.text(' '),
+    ]);
+    const doc = nodes['doc'].create(null, [line]);
+    expect(serializeMarkdown({ frontmatter: null, doc })).toBe('a\\\nb\n');
+  });
+
   describe('<br> outside tables (A157)', () => {
     it('reads <br> between text as a hard break, dropping the spaces around it', () => {
       const block = firstBlock('one <br> two<br/>three<BR />four');

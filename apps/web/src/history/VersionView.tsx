@@ -137,7 +137,7 @@ function blockElement(block: CompareBlock, doc: Document): HTMLElement {
     title.textContent = block.text;
     return title;
   }
-  const rendered = renderBlocks(editorSchema(), [block.json], doc);
+  const rendered = renderBlocks(editorSchema(), [block.json], doc, { embedsAsLinks: true });
   const only = rendered?.childElementCount === 1 ? rendered.firstElementChild : null;
   let element: HTMLElement;
   if (only instanceof HTMLElement) element = only;

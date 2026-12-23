@@ -1,0 +1,28 @@
+/* Blocks only read (A2031): an embed, a link's preview, a version. They look as the note's own,
+   without the pointer and hover of what a click would edit. */
+.pm-read-only.pm-math,
+.pm-read-only .pm-diagram-output {
+  cursor: inherit;
+}
+
+.pm-read-only.pm-math-inline:hover,
+.pm-read-only.pm-math-block:hover {
+  background: none;
+}
+
+/* The words the note's picker and title field show, where they stand there. */
+.pm-read-only .pm-callout-type,
+.pm-read-only .pm-callout-title,
+.pm-read-only .pm-code-language {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Level with the code under it, as the picker's words are. */
+.pm-read-only .pm-code-language {
+  padding-left: 0.5rem;
+}
+
+.pm-read-only .pm-callout-title:hover {
+  border-color: transparent;
+}

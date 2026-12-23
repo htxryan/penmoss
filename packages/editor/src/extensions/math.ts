@@ -56,6 +56,48 @@ export async function renderMath(latex: string, display: boolean): Promise<MathR
   }
 }
 
+/**
+ * Shows the rendering (or the source and an error) of `latex` in `target`; `empty` is what a
+ * formula with no LaTeX says, and `current` whether the answer is still wanted when it comes.
+ */
+export async function showFormula(
+  target: HTMLElement,
+  latex: string,
+  display: boolean,
+  empty = 'Empty formula',
+  current: () => boolean = () => true,
+): Promise<void> {
+  target.dataset['state'] = 'loading';
+  if (!latex.trim()) {
+    target.dataset['state'] = 'empty';
+    target.textContent = empty;
+    return;
+  }
+  if (!target.firstChild) target.textContent = latex;
+  let result: MathRender;
+  try {
+    result = await renderMath(latex, display);
+  } catch (error) {
+    result = { error: `Could not load the math renderer (${String(error)})` };
+  }
+  if (!current()) return;
+  target.replaceChildren();
+  if ('html' in result) {
+    target.dataset['state'] = 'rendered';
+    target.innerHTML = result.html;
+    return;
+  }
+  target.dataset['state'] = 'error';
+  const source = document.createElement('code');
+  source.className = 'pm-math-source';
+  source.textContent = display ? `$$\n${latex}\n$$` : `$${latex}$`;
+  const message = document.createElement(display ? 'div' : 'span');
+  message.className = 'pm-math-error';
+  message.setAttribute('role', 'status');
+  message.textContent = result.error;
+  target.append(source, message);
+}
+
 /** The DOM event that opens a formula's editor (Enter on a selected formula). */
 const EDIT_EVENT = 'pm-math-edit';
 
@@ -145,42 +187,16 @@ class MathView implements NodeView {
   }
 
   /** Shows the rendering (or the source and an error) of `latex` in `target`. */
-  private async show(target: HTMLElement, latex: string) {
+  private show(target: HTMLElement, latex: string) {
     const ticket = ++this.renders;
-    target.dataset['state'] = 'loading';
-    if (!latex.trim()) {
-      target.dataset['state'] = 'empty';
-      const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-      // The preview under an open field has nothing to click.
-      target.textContent =
-        this.display && target === this.output
-          ? `Empty formula: ${touch ? 'tap' : 'click'} to edit`
-          : 'Empty formula';
-      return;
-    }
-    if (!target.firstChild) target.textContent = latex;
-    let result: MathRender;
-    try {
-      result = await renderMath(latex, this.display);
-    } catch (error) {
-      result = { error: `Could not load the math renderer (${String(error)})` };
-    }
-    if (this.destroyed || ticket !== this.renders) return;
-    target.replaceChildren();
-    if ('html' in result) {
-      target.dataset['state'] = 'rendered';
-      target.innerHTML = result.html;
-      return;
-    }
-    target.dataset['state'] = 'error';
-    const source = document.createElement('code');
-    source.className = 'pm-math-source';
-    source.textContent = this.display ? `$$\n${latex}\n$$` : `$${latex}$`;
-    const message = document.createElement(this.display ? 'div' : 'span');
-    message.className = 'pm-math-error';
-    message.setAttribute('role', 'status');
-    message.textContent = result.error;
-    target.append(source, message);
+    const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    // The preview under an open field has nothing to click.
+    const empty =
+      this.display && target === this.output
+        ? `Empty formula: ${touch ? 'tap' : 'click'} to edit`
+        : 'Empty formula';
+    const current = () => !this.destroyed && ticket === this.renders;
+    return showFormula(target, latex, this.display, empty, current);
   }
 
   private render() {

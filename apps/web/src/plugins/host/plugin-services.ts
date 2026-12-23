@@ -152,7 +152,7 @@ export async function runEditorAction(
   );
   if (problem !== null) {
     showToast({
-      text: `${plugin.manifest.name} couldn’t ${action.title}: ${problem}`,
+      text: `${action.title}: ${problem}`,
       tone: 'error',
       testId: 'plugin-action-error',
     });
