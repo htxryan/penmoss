@@ -66,6 +66,27 @@ export function watchGitProcesses(listener: GitProcessListener | null): void {
   processListener = listener;
 }
 
+/**
+ * A git that a worker thread of this program runs: told here, it ends with the rest and is kept
+ * in the same file (A2037). The worker watches its own with `watchGitProcesses`.
+ */
+export const workerGits: GitProcessListener = {
+  started: (pid) => track(pid),
+  ended: (pid) => untrack(pid),
+};
+
+function track(pid: number): void {
+  live.add(pid);
+  watch();
+  processListener?.started(pid);
+}
+
+function untrack(pid: number): void {
+  live.delete(pid);
+  processListener?.ended(pid);
+  unwatch();
+}
+
 /** Kills every live git process group now (the Mac app's quit, A853). */
 export function killLiveGit(): void {
   killLive();
@@ -134,17 +155,9 @@ export function gitRunner(
         windowsHide: true,
       });
       const pid = child.pid;
-      if (pid !== undefined) {
-        live.add(pid);
-        watch();
-        processListener?.started(pid);
-      }
+      if (pid !== undefined) track(pid);
       const done = () => {
-        if (pid !== undefined) {
-          live.delete(pid);
-          processListener?.ended(pid);
-        }
-        unwatch();
+        if (pid !== undefined) untrack(pid);
         options.signal?.removeEventListener('abort', onAbort);
       };
       const out: Buffer[] = [];

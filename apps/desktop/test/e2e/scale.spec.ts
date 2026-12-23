@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, globSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { budget } from '../../../../scripts/budget.mjs';
@@ -43,6 +43,12 @@ const tree = ({ page }: Launched) => page.getByRole('tree', { name: 'Folders and
 const rows = (launched: Launched) => tree(launched).getByRole('treeitem').first();
 const synced = ({ page }: Launched) =>
   page.locator('[data-testid="section-sync"][data-state="synced"][data-pending="0"]');
+
+/** When the agents' copy of the notebook (`~/.penmoss/git/<id>`) last synced; null before it has. */
+const agentsSynced = ({ home }: Launched) => {
+  const [at] = globSync(join(home, 'git', '*', 'synced-at'));
+  return at ? statSync(at).mtimeMs : null;
+};
 
 /** Each process's memory, and the longest the main process (menus, windows) could not answer. */
 async function processes({ app }: Launched, when: string): Promise<void> {
@@ -145,6 +151,7 @@ test('the Mac app on a big notebook @perf', async () => {
   running.delete(first);
 
   let again!: Launched;
+  const relaunched = Date.now();
   await timed('launched again, until the tree shows', async () => {
     again = await start(first.userData);
     await expect(rows(again)).toBeVisible({ timeout: STEP });
@@ -198,9 +205,17 @@ test('the Mac app on a big notebook @perf', async () => {
   const search = page.getByTestId('search');
   await timed('search a rare word', async () => {
     await search.getByRole('combobox', { name: 'Search notes' }).fill('quizzical0');
-    await expect(search.getByRole('option').first()).toBeVisible({ timeout: STEP });
+    await expect(
+      search.getByRole('listbox', { name: 'Search results' }).getByRole('option').first(),
+    ).toBeVisible({ timeout: STEP });
   });
   await shot(again, 'search');
+  // Made in the background from the first sync on, and finished after the launch above.
+  await expect.poll(() => agentsSynced(again), { timeout: FIRST_OPEN }).not.toBeNull();
+  report(
+    'the agents’ copy synced, from launching again',
+    Math.max(0, agentsSynced(again)! - relaunched),
+  );
   await processes(again, 'at the end');
   await expect(synced(again)).toBeAttached({ timeout: STEP });
   await page.waitForTimeout(20_000);

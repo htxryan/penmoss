@@ -1,9 +1,10 @@
 /** The file storage: what a load reads as nothing stored, and its Status figure while saves are under way. */
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FileStorage } from '../src/node/storage';
+import { EMPTY_META } from '../src/replica';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -72,5 +73,41 @@ describe('FileStorage.load', () => {
     await expect(new FileStorage(unreadableAttachment).readAttachment(file)).rejects.toMatchObject({
       code: 'EISDIR',
     });
+  });
+});
+
+describe('FileStorage, many notes at once (A2037)', () => {
+  const id = (n: number) => `01M6${String(n).padStart(22, '0')}`;
+  const change = (notes: Map<string, Uint8Array | null>) => ({
+    workspace: null,
+    notes,
+    meta: { ...EMPTY_META, lastHead: 'a'.repeat(40) },
+  });
+
+  it('reads back every note it wrote, in the ids’ order, and the bookkeeping alone', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'penmoss-storage-'));
+    dirs.push(dir);
+    const notes = new Map(
+      Array.from({ length: 150 }, (_, n) => [id(149 - n), new Uint8Array([n])] as const),
+    );
+    await new FileStorage(dir).save(change(notes));
+    const loaded = await new FileStorage(dir).load();
+    expect([...loaded!.notes.keys()]).toEqual([...notes.keys()].sort());
+    expect(new Map(loaded!.notes)).toEqual(notes);
+    await expect(new FileStorage(dir).loadMeta()).resolves.toEqual(loaded!.meta);
+  });
+
+  it('a note that cannot be written fails the save, and nothing is written after that', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'penmoss-storage-'));
+    dirs.push(dir);
+    mkdirSync(join(dir, 'state', 'notes', `${id(3)}.yjs`), { recursive: true });
+    const storage = new FileStorage(dir);
+    const notes = new Map(Array.from({ length: 200 }, (_, n) => [id(n), new Uint8Array([1])]));
+    await expect(storage.save(change(notes))).rejects.toMatchObject({ code: 'EISDIR' });
+    // No bookkeeping, so the next sync starts over; and no write is still on its way.
+    await expect(storage.loadMeta()).resolves.toBeNull();
+    const after = readdirSync(join(dir, 'state', 'notes'));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(readdirSync(join(dir, 'state', 'notes'))).toEqual(after);
   });
 });
