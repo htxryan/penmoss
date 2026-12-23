@@ -114,6 +114,12 @@ class EditorStore(
      */
     fun observeList(): Flow<List<NoteListRow>> = db.throttled("notes") { notes.list() }.distinctUntilChanged()
 
+    /**
+     * One folder's rows, or the top level's (null): what a folder's screen and Home show. Reading
+     * the whole list for them made Home wait for 50,000 rows to show a few.
+     */
+    fun observeListIn(folderId: String?): Flow<List<NoteListRow>> = db.throttled("notes") { notes.listIn(folderId) }.distinctUntilChanged()
+
     /** Sequential keys two or more live notes share. */
     fun observeConflictingKeys(): Flow<List<String>> = db.throttled("notes") { notes.conflictingKeys() }.distinctUntilChanged()
 

@@ -636,7 +636,7 @@ internal fun NavGraphBuilder.folderRoutes(root: RootUi) {
             newFromTemplate = { root.templatePick = TemplatePick(folderId) },
         )
         val read by collectKept("folder", folderId) {
-            combine(graph.store.editor.observeList(), graph.store.folders.observeFolders(), graph.store.folders.observeRootSortMode()) { notes, folders, mode ->
+            combine(graph.store.editor.observeListIn(folderId), graph.store.folders.observeFolders(), graph.store.folders.observeRootSortMode()) { notes, folders, mode ->
                 val folder = folders.firstOrNull { it.id == folderId }
                 val name = folder?.name ?: "Folder"
                 val (subfolders, filed) = Items.folder(folderId, mode, folders, notes, System.currentTimeMillis())

@@ -4,11 +4,13 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface NoteDao {
     /** Every title this phone holds: what an error report is scrubbed of (A427). */
+    @Transaction
     @Query("SELECT DISTINCT title FROM notes WHERE title != ''")
     suspend fun titles(): List<String>
 
@@ -76,6 +78,7 @@ interface NoteDao {
     fun observeNotesWithKey(noteKey: String): Flow<List<NoteListRow>>
 
     /** All live notes sharing a duplicate sequential key (Home conflict banner). */
+    @Transaction
     @Query(
         "SELECT id, title, excerpt, updatedAt, folderId, position, kind, noteKey FROM notes " +
             "WHERE deleted = 0 AND gone = 0 AND noteKey IN (" +
@@ -93,6 +96,7 @@ interface NoteDao {
     suspend fun repairKindFromNote(id: String, kind: String)
 
     /** Every daily or weekly note's kind and period, for the Journal calendar's marks (T40 P5). */
+    @Transaction
     @Query("SELECT kind, period FROM notes WHERE kind != 'note' AND period IS NOT NULL AND deleted = 0 AND gone = 0")
     fun observeJournalMarks(): Flow<List<JournalMark>>
 
@@ -107,6 +111,7 @@ interface NoteDao {
     suspend fun updateTitle(id: String, title: String)
 
     /** Where every note is and what the tree says it is: a new tree writes only what differs. */
+    @Transaction
     @Query("SELECT id, folderId, position, noteKey, kind, period FROM notes")
     suspend fun placements(): List<NotePlacementRow>
 
@@ -125,12 +130,25 @@ interface NoteDao {
     )
     suspend fun updateContentState(id: String, cursor: String?, epoch: String?, contentClock: Long, gone: Boolean)
 
-    /** Live notes, newest first: the note lists ([EditorStore.observeList] reads it again as the table changes). */
+    /**
+     * Live notes, newest first: the note lists ([EditorStore.observeList] reads it again as the table changes).
+     * In one transaction, as is every read here that grows with the notebook: SQLite's cursor holds
+     * 2 MB of rows and asks again for the rest, so a sync writing in between made it throw, or skip a note.
+     */
+    @Transaction
     @Query(
         "SELECT id, title, excerpt, updatedAt, folderId, position, kind, noteKey FROM notes " +
             "WHERE deleted = 0 AND gone = 0 ORDER BY updatedAt DESC, id",
     )
     suspend fun list(): List<NoteListRow>
+
+    /** The live notes of one folder, or of the top level (null), newest first. */
+    @Transaction
+    @Query(
+        "SELECT id, title, excerpt, updatedAt, folderId, position, kind, noteKey FROM notes " +
+            "WHERE folderId IS :folderId AND deleted = 0 AND gone = 0 ORDER BY updatedAt DESC, id",
+    )
+    suspend fun listIn(folderId: String?): List<NoteListRow>
 
     /** How many live notes the phone holds, Trash and bases left out: a notebook's page's Notes row (PEN-148). */
     @Query("SELECT COUNT(*) FROM notes WHERE deleted = 0 AND gone = 0 AND kind != 'base'")
@@ -152,6 +170,7 @@ interface NoteDao {
     suspend fun stale(limit: Int): List<NoteEntity>
 
     /** [stale]'s ids only: a sync pass asks for up to 2,000 of them per batch (PEN-299). */
+    @Transaction
     @Query("SELECT id FROM notes WHERE contentClock >= 0 AND clock > contentClock AND gone = 0 ORDER BY updatedAt DESC LIMIT :limit")
     suspend fun staleIds(limit: Int): List<String>
 
@@ -171,6 +190,7 @@ interface NoteDao {
     suspend fun missing(limit: Int): List<NoteEntity>
 
     /** [missing]'s ids only (PEN-299). */
+    @Transaction
     @Query("SELECT id FROM notes WHERE contentClock < 0 AND deleted = 0 AND gone = 0 ORDER BY updatedAt DESC LIMIT :limit")
     suspend fun missingIds(limit: Int): List<String>
 
@@ -218,10 +238,12 @@ interface NoteDao {
     suspend fun waitingToFile(): List<NoteEntity>
 
     /** Live notes filed in a folder, oldest position first (T40 P4, NT7): what a reorder anchors on. */
+    @Transaction
     @Query("SELECT * FROM notes WHERE folderId IS :folderId AND deleted = 0 AND gone = 0")
     suspend fun inFolder(folderId: String?): List<NoteEntity>
 
     /** Live notes filed in any of these folders (T40 P4, NT4): what a folder delete moves up. */
+    @Transaction
     @Query("SELECT * FROM notes WHERE folderId IN (:ids) AND deleted = 0 AND gone = 0")
     suspend fun inFolders(ids: List<String>): List<NoteEntity>
 
@@ -375,6 +397,7 @@ interface NoteDao {
     suspend fun trashChangesWaiting(): Int
 
     /** Trash as this phone knows it: every note it holds in Trash, newest first. */
+    @Transaction
     @Query(
         "SELECT id, title, updatedAt, trashChange, trashChangeAt, kind FROM notes WHERE deleted = 1 AND gone = 0 " +
             "ORDER BY CASE WHEN trashChange IN (1, 2, 5) THEN trashChangeAt ELSE updatedAt END DESC, id",
@@ -382,6 +405,7 @@ interface NoteDao {
     fun observeTrash(): Flow<List<TrashRow>>
 
     /** The phone's notes for wikilinks (A303), newest first; bases are no link's target (PEN-27). */
+    @Transaction
     @Query("SELECT id, title, folderId, noteKey FROM notes WHERE deleted = 0 AND gone = 0 AND kind != 'base' ORDER BY updatedAt DESC, id")
     suspend fun directory(): List<DirectoryRow>
 
@@ -804,6 +828,7 @@ interface NoteLinkDao {
     suspend fun targetsOf(sourceId: String): List<String>
 
     /** Every link the phone knows, for the graph (T40 P7, LK7). */
+    @Transaction
     @Query("SELECT * FROM note_links ORDER BY sourceId, targetId")
     fun observeAll(): Flow<List<NoteLinkEntity>>
 
@@ -817,6 +842,7 @@ interface NoteLinkDao {
     suspend fun titlesOf(sourceId: String): List<String>
 
     /** Every link by title the phone knows, for the graph (A2007). */
+    @Transaction
     @Query("SELECT * FROM note_title_links ORDER BY sourceId, title")
     fun observeTitles(): Flow<List<NoteTitleLinkEntity>>
 

@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 /** Each note's tags, properties and aliases in Room (T40 P6, B5, PEN-365, A1997). */
@@ -19,6 +20,7 @@ interface SearchDao {
     suspend fun addTags(tags: List<NoteTagEntity>)
 
     /** Listed notes' `aliases` properties as they change: `[[` completion's aliases (PEN-365). */
+    @Transaction
     @Query(
         "SELECT p.noteId AS noteId, p.value AS value, n.title AS title, n.updatedAt AS updatedAt FROM note_properties p " +
             "JOIN notes n ON n.id = p.noteId WHERE p.name = 'aliases' AND n.deleted = 0 AND n.gone = 0 AND n.kind != 'base' " +
@@ -48,6 +50,7 @@ interface SearchDao {
     fun observeTagsOf(noteId: String): Flow<List<String>>
 
     /** Each live note's tags (T40 P6, TG1): what the tag browser builds its tree from. */
+    @Transaction
     @Query("SELECT t.noteId AS noteId, t.tag AS tag FROM note_tags t JOIN notes n ON n.id = t.noteId WHERE n.deleted = 0 AND n.gone = 0 AND n.kind != 'base'")
     fun observeNoteTags(): Flow<List<NoteTagEntity>>
 
@@ -55,6 +58,7 @@ interface SearchDao {
      * The live notes tagged [tag] or a tag nested under it (TG2), newest first. `substr` rather
      * than LIKE: `_` is a letter in a tag and a wildcard in LIKE.
      */
+    @Transaction
     @Query(
         "SELECT id, title, excerpt, updatedAt, folderId, position, kind, noteKey FROM notes WHERE deleted = 0 AND gone = 0 AND kind != 'base' AND id IN " +
             "(SELECT noteId FROM note_tags WHERE tag = :tag OR substr(tag, 1, length(:tag) + 1) = :tag || '/') " +
@@ -63,6 +67,7 @@ interface SearchDao {
     fun observeTagged(tag: String): Flow<List<NoteListRow>>
 
     /** Every note held here with [tag] or a tag under it (TG3): what a rename names. */
+    @Transaction
     @Query("SELECT DISTINCT noteId FROM note_tags WHERE tag = :tag OR substr(tag, 1, length(:tag) + 1) = :tag || '/' ORDER BY noteId")
     suspend fun taggedIds(tag: String): List<String>
 

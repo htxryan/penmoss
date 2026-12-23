@@ -192,6 +192,9 @@ const MAC_FAILURE_WORDS: FailureWords = {
 export const describeMacFailure = (error: unknown, host: string) =>
   describeFailure(error, host, MAC_FAILURE_WORDS);
 
+/** A record that took longer than this to take in is followed by a turn for the page. */
+const LONG_TAKE_MS = 30;
+
 export class GitEngineHost {
   private engine: GitNotebookEngine | null = null;
   /** The head whose plugin folders were last read (PEN-296). */
@@ -561,7 +564,13 @@ export class GitEngineHost {
         const record = await store.get(id);
         if (!record) continue;
         if (this.adopted.get(id) === revOf(record)) continue;
+        const started = performance.now();
         if (this.take(engine, record)) any = true;
+        // A big notebook's workspace takes a while to take in, and as long again to save: the page
+        // shows a frame and hears its keys in between.
+        if (performance.now() - started > LONG_TAKE_MS) {
+          await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        }
       }
       await engine.save();
       await this.saveAdopted();
