@@ -11,7 +11,7 @@ import { NodeGitTransport } from '../src/node/transport';
 import { ISOLATED } from '../test/support/git';
 
 export const SCALE_NOTES = Number(process.env['PENMOSS_SCALE_NOTES'] ?? 1000);
-export const NOTEBOOK_ID = '01JBNOTEBOOK00000000000001';
+const NOTEBOOK_ID = '01JBNOTEBOOK00000000000001';
 const STATUSES = ['To Read', 'Reading', 'Finished', 'Abandoned'];
 
 export function transportFor(gitDir: string, repo: string): NodeGitTransport {

@@ -180,7 +180,7 @@ test('measures the window on a big notebook @perf', async ({ browser }) => {
   const quick = page.getByRole('dialog', { name: 'Quick Open' });
   await step(
     'open Quick Open',
-    () => page.keyboard.press('ControlOrMeta+KeyO'),
+    () => page.keyboard.press('ControlOrMeta+KeyP'),
     () => quick.waitFor(),
   );
   await step(

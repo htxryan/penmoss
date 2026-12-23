@@ -18,6 +18,7 @@ import app.penmoss.engine.git.AddResult
 import app.penmoss.git.LastPlace
 import app.penmoss.graph
 import app.penmoss.ui.MainActivity
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
@@ -68,11 +69,24 @@ class ScaleInstrumentedTest {
         }
         val notebook = graph.git.graph(localId)
         val store = notebook.store
-        step("first sync, every note listed and read", times = 1) {
-            do {
-                Log.i(TAG, "[scale] sync: ${graph.git.syncNow(localId)}, ${store.editor.noteCount()} notes")
-            } while (store.editor.noteCount() < notes || notebook.database.notes().missingIds(1).isNotEmpty())
+        // On screen, as it is once added: a notebook no screen has opened does not sync by itself.
+        val shown = ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_ALL_NOTEBOOKS, true))
+        shown.onActivity { MainActivity.openNotebook(it, localId) }
+        val opened = SystemClock.elapsedRealtime()
+        runBlocking {
+            var listed = false
+            while (true) {
+                val count = store.editor.noteCount()
+                if (!listed && count > 0) {
+                    listed = true
+                    report("first sync, until the first notes are listed", SystemClock.elapsedRealtime() - opened)
+                }
+                if (count >= notes && notebook.database.notes().missingIds(1).isEmpty()) break
+                check(SystemClock.elapsedRealtime() - opened < FIRST_SYNC_LIMIT_MS) { "the first sync gave up at $count notes" }
+                delay(200)
+            }
         }
+        report("first sync, every note listed and read", SystemClock.elapsedRealtime() - opened)
         memory("after the first sync")
         step("sync, nothing new") { graph.git.syncNow(localId) }
 
@@ -91,6 +105,7 @@ class ScaleInstrumentedTest {
         step("properties") { api.listProperties() }
         memory("after search")
 
+        shown.close()
         val held = LongestMessage()
         val launches = (0 until 4).map { launch(localId, held) }.drop(1)
         report("launch to the notes list", launches.map { it.first }.sorted()[1])
@@ -136,5 +151,6 @@ class ScaleInstrumentedTest {
 
     private companion object {
         const val TAG = "Scale"
+        const val FIRST_SYNC_LIMIT_MS = 60 * 60_000L
     }
 }
