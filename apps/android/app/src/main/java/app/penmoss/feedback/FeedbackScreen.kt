@@ -96,6 +96,7 @@ import app.penmoss.ui.common.IconButton
 import app.penmoss.ui.common.OutlinedButton
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.SQUARE
+import app.penmoss.ui.common.SegmentLabel
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.roles
 import java.io.File
@@ -197,8 +198,9 @@ fun FeedbackScreen(ui: FeedbackUi, actions: FeedbackActions) {
                         onClick = trackedClick("feedback.type") { actions.type(type) },
                         enabled = editing,
                         shape = SegmentedButtonDefaults.itemShape(index, FeedbackType.entries.size, SQUARE),
+                        icon = {},
                         modifier = Modifier.testTag("type-${type.wire}"),
-                    ) { Text(type.label) }
+                    ) { SegmentLabel(type.label) }
                 }
             }
             FieldError(problem(FeedbackValidation.Field.TYPE), "typeError")
@@ -372,8 +374,9 @@ private fun Description(description: String, editing: Boolean, problem: String?,
                 selected = previewing == preview,
                 onClick = trackedClick(if (preview) "feedback.description.preview" else "feedback.description.write") { previewing = preview },
                 shape = SegmentedButtonDefaults.itemShape(index, 2, SQUARE),
+                icon = {},
                 modifier = Modifier.testTag(if (preview) "descriptionPreview" else "descriptionWrite"),
-            ) { Text(label) }
+            ) { SegmentLabel(label) }
         }
     }
     if (previewing) {

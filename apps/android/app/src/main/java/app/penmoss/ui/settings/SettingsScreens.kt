@@ -72,6 +72,7 @@ import app.penmoss.ui.common.IconButton
 import app.penmoss.ui.common.NotebookBadgeView
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.SQUARE
+import app.penmoss.ui.common.SegmentLabel
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.mark
 import app.penmoss.ui.common.roles
@@ -384,9 +385,9 @@ internal fun Segments(
                 onClick = trackedClick(event) { onChoose(value) },
                 enabled = enabled,
                 shape = SegmentedButtonDefaults.itemShape(index, options.size, SQUARE),
-                icon = { icons[value]?.let { Icon(it, contentDescription = null, Modifier.size(18.dp)) } ?: SegmentedButtonDefaults.Icon(selected == value) },
+                icon = { icons[value]?.let { Icon(it, contentDescription = null, Modifier.size(18.dp)) } },
                 modifier = Modifier.testTag(itemTag(value)),
-            ) { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            ) { SegmentLabel(label) }
         }
     }
 }

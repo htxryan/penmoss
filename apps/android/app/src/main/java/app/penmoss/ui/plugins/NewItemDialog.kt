@@ -9,6 +9,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import app.penmoss.ui.common.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -95,7 +96,7 @@ fun NewItemDialog(
                 label = { Text("Name") },
                 placeholder = { Text("Untitled ${kind.name}") },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
                 modifier = Modifier.fillMaxWidth().testTag("newItemName").typedLength(if (own) "newPage" else "newItem", "name", name),
             )
             if (kind.describable) {
@@ -111,6 +112,7 @@ fun NewItemDialog(
                     },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 112.dp).testTag("newItemDescribe")
                         .typedLength(if (own) "newPage" else "newItem", "describe", describe),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
                 TextButton(
                     onClick = trackedClick("comments.send-to") {

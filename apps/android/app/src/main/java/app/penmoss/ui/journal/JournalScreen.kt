@@ -3,6 +3,7 @@ package app.penmoss.ui.journal
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -131,12 +132,19 @@ fun JournalScreen(
                         onClick = trackedClick("calendar.week") { onOpenWeek(week.monday.toString()) },
                         modifier = Modifier.weight(0.7f).testTag("journalWeek-${week.period}")
                             .semantics { contentDescription = "Week ${week.period}${if (weekMarked) ", has a note" else ""}" },
+                        // The column is narrower than a day's: Material's padding left one digit a line.
+                        contentPadding = PaddingValues(0.dp),
                     ) {
-                        Text(
-                            week.number.toString(),
-                            style = if (weekMarked) MaterialTheme.roles.item else MaterialTheme.roles.body,
-                            color = if (weekMarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                week.number.toString(),
+                                style = if (weekMarked) MaterialTheme.roles.item else MaterialTheme.roles.body,
+                                color = if (weekMarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                            // A day's mark stands under its number: the same room here keeps the numbers level.
+                            Text("", style = MaterialTheme.roles.meta)
+                        }
                     }
                     for (day in week.days) {
                         DayCell(

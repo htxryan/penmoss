@@ -13,7 +13,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -44,6 +43,7 @@ import app.penmoss.engine.api.BaseChanges
 import app.penmoss.engine.api.BaseScreenReply
 import app.penmoss.engine.api.BaseViewSpec
 import app.penmoss.engine.api.FilterNode
+import app.penmoss.ui.common.DropdownMenu
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.TipIconButton
@@ -198,7 +198,7 @@ private fun GroupEditor(reply: BaseScreenReply, group: FilterNode, depth: Int, o
                 }
             }
             if (items.isEmpty()) {
-                Text("No conditions: every note in the base shows.", Modifier.padding(vertical = 8.dp), style = MaterialTheme.roles.help, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("No conditions: every note in the base shows.", Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.roles.help, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row {
                 TextButton(
@@ -342,7 +342,7 @@ internal fun ChoiceMenu(choices: List<Pair<String, String>>, selected: String?, 
 
 /**
  * A column's filter (B8): that column's own conditions in the view's filter, Add Condition and
- * Clear. Groups and other columns' rules stay in Filter, in the bar at the bottom.
+ * Clear. Groups and other columns' rules stay in Filter, under Options.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -362,7 +362,7 @@ internal fun ColumnFilterSheet(state: BaseScreenState, reply: BaseScreenReply, v
                 for (index in places) {
                     ConditionRow(reply, items[index], fixedProperty = true, typed = "baseColumnFilter", onChange = { set(index, it) }, onRemove = { set(index, null) })
                 }
-                if (places.isEmpty()) Text("No condition on $label yet.", Modifier.padding(vertical = 8.dp), style = MaterialTheme.roles.help, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (places.isEmpty()) Text("No condition on $label yet.", Modifier.padding(horizontal = 8.dp, vertical = 8.dp), style = MaterialTheme.roles.help, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(Modifier.padding(horizontal = 12.dp)) {
                 TextButton(
@@ -379,7 +379,7 @@ internal fun ColumnFilterSheet(state: BaseScreenState, reply: BaseScreenReply, v
                     ) { Text("Clear") }
                 }
             }
-            SheetHelp("Only ${view.name} filters this way. Filter, in the bar at the bottom, holds rules for every view and groups of rules.")
+            SheetHelp("Only ${view.name} filters this way. Filter, under Options, holds rules for every view and groups of rules.")
         }
     }
 }

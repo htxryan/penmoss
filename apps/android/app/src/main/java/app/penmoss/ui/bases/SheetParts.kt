@@ -14,7 +14,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -42,9 +41,11 @@ import app.penmoss.analytics.typedLength
 import app.penmoss.engine.api.BaseScreenProperty
 import app.penmoss.engine.api.BaseScreenReply
 import app.penmoss.ui.common.DialogButton
+import app.penmoss.ui.common.DropdownMenu
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.SQUARE
+import app.penmoss.ui.common.SegmentLabel
 import app.penmoss.ui.common.SheetTitle
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.roles
@@ -93,7 +94,7 @@ internal fun Segments(choices: List<Pair<String, String>>, selected: String?, ev
                 shape = SegmentedButtonDefaults.itemShape(index, choices.size, SQUARE),
                 icon = {},
                 modifier = Modifier.testTag("$tag-$value"),
-            ) { Text(label, maxLines = 1, softWrap = false) }
+            ) { SegmentLabel(label) }
         }
     }
 }

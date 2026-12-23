@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import app.penmoss.ui.common.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -408,6 +410,7 @@ private fun Composer(
             onValueChange = { body = it },
             label = { Text("Comment") },
             modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp).testTag("commentBody"),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         )
         // Send to has its own line: a session's name can be long, and on a phone it squeezed
         // Comment into a narrow column with no label (A1096).
@@ -514,6 +517,7 @@ private fun ThreadCard(
                     onValueChange = { reply = it },
                     label = { Text("Reply") },
                     modifier = Modifier.fillMaxWidth().testTag("commentReply-${thread.id}"),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -571,6 +575,7 @@ private fun CommentItem(
                 value = body,
                 onValueChange = { body = it },
                 modifier = Modifier.fillMaxWidth().testTag("commentEditBody-${comment.id}"),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
             Row {
                 TextButton(onClick = trackedClick("comments.edit.cancel", onCancelEdit)) { Text("Cancel") }

@@ -16,7 +16,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -51,6 +50,7 @@ import app.penmoss.engine.settings.ColourLock
 import app.penmoss.engine.settings.LineSymbol
 import app.penmoss.engine.settings.LineSymbols
 import app.penmoss.ui.common.DialogButton
+import app.penmoss.ui.common.DropdownMenu
 import app.penmoss.ui.common.IconButton
 import app.penmoss.ui.common.LocalSymbolColours
 import app.penmoss.ui.common.OutlinedButton

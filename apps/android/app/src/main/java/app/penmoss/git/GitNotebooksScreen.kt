@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -32,6 +31,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -46,10 +46,12 @@ import app.penmoss.engine.settings.NotebookBadges
 import app.penmoss.ui.common.Button
 import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.DotState
+import app.penmoss.ui.common.DropdownMenu
 import app.penmoss.ui.common.IconButton
 import app.penmoss.ui.common.NotebookBadgeView
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.PenmossDialog
+import app.penmoss.ui.common.RowChevron
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.Toggle
 import app.penmoss.ui.common.clockTime
@@ -362,7 +364,7 @@ private fun BetweenNotebooks(ui: GitNotebooksUi, actions: GitNotebooksActions, o
     ListItem(
         headlineContent = { DeviceOnlyHeadline("Primary Notebook") },
         supportingContent = { Text("Holds your journal, Inbox and these settings") },
-        trailingContent = { Text("${chosen?.view?.name ?: "None"} ›", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+        trailingContent = { Chosen(chosen?.view?.name ?: "None") },
         modifier = Modifier.settingRow("primary-notebook").testTag("gitPrimary").clickable(role = Role.Button, onClick = trackedClick("settings.git-notebooks.journal.open", onPickPrimary)),
     )
     if (several) {
@@ -460,6 +462,13 @@ internal fun CopySettingsDialog(rows: List<GitRow>, from: String, to: String?, o
     )
 }
 
+/** What a row holds now, before the mark that a tap changes it. */
+@Composable
+private fun Chosen(name: String, modifier: Modifier = Modifier) = Row(verticalAlignment = Alignment.CenterVertically) {
+    Text(name, modifier, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    RowChevron()
+}
+
 /** A choice in a dialog: its label, what is chosen, and a menu of the [options] (an id, null for every other, and a name). */
 @Composable
 private fun Picker(label: String, shown: String, options: List<Pair<String?, String>>, tag: String, event: String, onPick: (String?) -> Unit) {
@@ -467,7 +476,7 @@ private fun Picker(label: String, shown: String, options: List<Pair<String?, Str
     Box {
         ListItem(
             headlineContent = { Text(label) },
-            trailingContent = { Text("$shown ›", Modifier.testTag("$tag-shown"), color = MaterialTheme.colorScheme.onSurfaceVariant) },
+            trailingContent = { Chosen(shown, Modifier.testTag("$tag-shown")) },
             modifier = Modifier.testTag(tag).clickable(role = Role.Button, onClick = trackedClick(event) { open = true }),
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -506,7 +515,7 @@ private fun NotebookRow(row: GitRow, primary: Boolean, modifier: Modifier = Modi
                 color = if (row.status?.phase == "stopped") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         },
-        trailingContent = { Text("›", style = MaterialTheme.roles.rowLabel) },
+        trailingContent = { RowChevron() },
         modifier = modifier.testTag("gitNotebook-${view.localId}").clickable(role = Role.Button, onClick = trackedClick(event, onClick)),
     )
 }
@@ -543,8 +552,8 @@ private fun AddForm(ui: GitNotebooksUi, actions: GitNotebooksActions, onCancel: 
         )
         OutlinedTextField(remote, { remote = it }, Modifier.fillMaxWidth().testTag("gitAddRemote"), label = { Text("Repository (https://github.com/owner/repo)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(branch, { branch = it }, Modifier.weight(1f), label = { Text("Branch") }, singleLine = true)
-            OutlinedTextField(dir, { dir = it }, Modifier.weight(1f), label = { Text("Directory (Optional)") }, singleLine = true)
+            OutlinedTextField(branch, { branch = it }, Modifier.weight(1f), label = { Text("Branch") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false))
+            OutlinedTextField(dir, { dir = it }, Modifier.weight(1f), label = { Text("Directory (Optional)") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false))
         }
         OutlinedTextField(
             token,
@@ -557,7 +566,7 @@ private fun AddForm(ui: GitNotebooksUi, actions: GitNotebooksActions, onCancel: 
         )
         if (ui.needsName) {
             Help("This repository holds no notebook yet: give the new one a name.", Modifier.padding(0.dp))
-            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("gitAddName"), label = { Text("Notebook Name") }, singleLine = true)
+            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("gitAddName"), label = { Text("Notebook Name") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = trackedClick("settings.git-notebooks.add.submit") { actions.onAdd(form) }, enabled = remote.isNotBlank() && ui.busy != "add", modifier = Modifier.testTag("gitAdd")) {

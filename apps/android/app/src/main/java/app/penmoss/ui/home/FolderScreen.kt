@@ -12,7 +12,6 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -38,6 +37,7 @@ import app.penmoss.engine.api.PluginKindSummary
 import app.penmoss.ui.bases.newBaseWords
 import app.penmoss.ui.common.BackButton
 import app.penmoss.ui.common.DropdownIconItem
+import app.penmoss.ui.common.DropdownMenu
 import app.penmoss.ui.common.DropdownSubmenu
 import app.penmoss.ui.common.EmptyMessage
 import app.penmoss.ui.common.FilledTonalButton

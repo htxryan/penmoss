@@ -14,7 +14,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -53,6 +52,7 @@ import app.penmoss.analytics.trackedId
 import app.penmoss.ui.common.ConfirmDialog
 import app.penmoss.ui.common.OutlinedButton
 import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.RowChevron
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.Toggle
 import app.penmoss.ui.common.roles
@@ -156,7 +156,7 @@ fun PrivacyScreen(ui: PrivacyUi, actions: PrivacyActions) {
         ListItem(
             headlineContent = { Text(AnalyticsCopy.text("privacy.viewData.label")) },
             supportingContent = { Text(AnalyticsFormat.countsLine(ui.counts), Modifier.testTag("privacyCounts")) },
-            trailingContent = { Icon(Icons.Default.KeyboardArrowRight, contentDescription = null) },
+            trailingContent = { RowChevron() },
             modifier = Modifier.settingRow("view-analytics-data").testTag("privacyViewData").trackedId("privacy.view-data")
                 .clickable(role = Role.Button, onClick = trackedClick("privacy.view-data", actions.onViewData)),
         )

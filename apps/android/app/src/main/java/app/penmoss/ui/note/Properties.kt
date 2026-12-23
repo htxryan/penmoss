@@ -21,7 +21,6 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -46,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
@@ -66,6 +66,7 @@ import app.penmoss.engine.bridge.PropertiesCore
 import app.penmoss.engine.bridge.PropertyNames
 import app.penmoss.ui.common.ConfirmDialog
 import app.penmoss.ui.common.DialogButton
+import app.penmoss.ui.common.DropdownMenu
 import app.penmoss.ui.common.OutlinedButton
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.PenmossDialog
@@ -323,7 +324,7 @@ private fun PropertyRow(property: InfoProperty, ui: PropertiesUi, onMenu: () -> 
                     checked = property.text == "true",
                     onCheckedChange = trackedToggle("note.properties.edit") { set(it.toString(), emptyList()) },
                     enabled = ui.editable,
-                    modifier = Modifier.testTag("propertyValue-${property.name}"),
+                    modifier = Modifier.semantics { contentDescription = property.name }.testTag("propertyValue-${property.name}"),
                 )
                 "list" -> ListValue(property, ui.editable) { items -> set("", items) }
                 "date", "datetime" -> DateValue(property, ui.editable) { set(it, emptyList()) }

@@ -22,7 +22,6 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -65,6 +64,7 @@ import app.penmoss.engine.settings.SidebarLayout
 import app.penmoss.ui.bases.newBaseWords
 import app.penmoss.ui.common.BackButton
 import app.penmoss.ui.common.DotState
+import app.penmoss.ui.common.DropdownMenu
 import app.penmoss.ui.common.EmptyMessage
 import app.penmoss.ui.common.FolderRowView
 import app.penmoss.ui.common.KeepSelectionShown

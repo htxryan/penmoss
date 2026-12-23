@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -11,7 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
@@ -41,8 +41,10 @@ import app.penmoss.feedback.FeedbackOutboxRoute
 import app.penmoss.ui.common.BackButton
 import app.penmoss.ui.common.Button
 import app.penmoss.ui.common.ConfirmDialog
+import app.penmoss.ui.common.DropdownMenu
 import app.penmoss.ui.common.IconAndText
 import app.penmoss.ui.common.OutlinedButton
+import app.penmoss.ui.common.RowChevron
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.TipIconButton
 import app.penmoss.ui.common.copyText
@@ -152,7 +154,8 @@ fun GitHubScreen(
                             color = if (signIn is SignInState.Failed || signIn is SignInState.Denied) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                         )
                     }
-                    Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // One under the other where they don't fit side by side: at large text the second was cut to "U…".
+                    FlowRow(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (canSignIn) {
                             Button(onClick = trackedClick("settings.github.sign-in.start", onSignIn), Modifier.testTag("githubSignIn")) {
                                 if (accounts.isEmpty()) IconAndText("log-in", "Sign In with GitHub") else IconAndText("user-plus", "Add Account")
@@ -172,7 +175,7 @@ fun GitHubScreen(
             ListItem(
                 headlineContent = { Text("Send Feedback") },
                 supportingContent = if (onSendFeedback == null) ({ Text("Send it from a notebook’s ⋮ menu.") }) else null,
-                trailingContent = if (onSendFeedback != null) ({ Text("›", style = MaterialTheme.roles.rowLabel) }) else null,
+                trailingContent = if (onSendFeedback != null) ({ RowChevron() }) else null,
                 modifier = (if (onSendFeedback != null) Modifier.clickable(role = Role.Button, onClick = trackedClick("settings.github.send-feedback", onSendFeedback)) else Modifier).settingRow("send-feedback").testTag("githubSendFeedback"),
             )
             outbox()

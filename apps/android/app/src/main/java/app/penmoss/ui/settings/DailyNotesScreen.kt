@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -53,9 +52,12 @@ import app.penmoss.analytics.trackedClick
 import app.penmoss.engine.settings.SettingKeys
 import app.penmoss.engine.settings.SettingLimits
 import app.penmoss.feedback.MarkdownPreviewView
+import app.penmoss.ui.common.DropdownMenu
 import app.penmoss.ui.common.LucideAssets
 import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.RowChevron
 import app.penmoss.ui.common.SQUARE
+import app.penmoss.ui.common.SegmentLabel
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.rememberLucideIcons
 import app.penmoss.ui.common.roles
@@ -133,7 +135,7 @@ fun DailyNotesScreen(
         ListItem(
             headlineContent = { Text("Time Zone") },
             supportingContent = { Text("$timeZone · today is ${app.penmoss.ui.journal.journalLongDate(today).substringBeforeLast(' ')}") },
-            trailingContent = { Text("›", style = MaterialTheme.roles.rowLabel) },
+            trailingContent = { RowChevron() },
             modifier = Modifier.settingRow("time-zone").testTag("timeZone").clickable(enabled = enabled, role = Role.Button, onClick = trackedClick("settings.journal.time-zone", onTimeZone)),
         )
         if (phoneZone != timeZone) {
@@ -202,7 +204,7 @@ private fun ColumnScope.TemplateEditor(field: TemplateField, enabled: Boolean, t
                 shape = SegmentedButtonDefaults.itemShape(index, 2, SQUARE),
                 icon = { icons?.icon(glyph)?.let { Icon(LucideAssets.vector(it), contentDescription = null, Modifier.size(18.dp)) } },
                 modifier = Modifier.testTag(if (preview) "templatePreviewTab" else "templateWriteTab"),
-            ) { Text(label, maxLines = 1, softWrap = false) }
+            ) { SegmentLabel(label) }
         }
     }
     if (previewing) {

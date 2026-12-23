@@ -4,7 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -13,8 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import app.penmoss.analytics.trackedClick
+import app.penmoss.ui.common.RowChevron
 import app.penmoss.ui.common.Toggle
-import app.penmoss.ui.common.roles
 
 // --- Quick Capture (ST7; PEN-146) ---
 
@@ -49,7 +48,7 @@ fun QuickCaptureScreen(
         ListItem(
             headlineContent = { Text(notebook ?: "No Notebook Yet") },
             supportingContent = { Text(if (notebook != null) "Your primary notebook · change it on All Notebooks" else "Add one on All Notebooks") },
-            trailingContent = { Text("›", style = MaterialTheme.roles.rowLabel) },
+            trailingContent = { RowChevron() },
             modifier = Modifier.testTag("captureNotebook").clickable(role = Role.Button, onClick = trackedClick("settings.quick-capture.notebook-link", onNotebook)),
         )
         // Links (PEN-213): synced, after the notebook, as the Mac's Settings → Quick Capture has them.

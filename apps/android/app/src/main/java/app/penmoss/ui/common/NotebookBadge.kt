@@ -59,17 +59,23 @@ object LucideAssets {
             .also { loaded = it }
     }
 
+    /** The width of the app's own line icons (`KindIcons`, `SettingsIcons`). */
+    const val LINE = 1.5f
+
     private val vectors = ConcurrentHashMap<String, ImageVector>()
 
-    /** An icon as Lucide draws it: its shapes on the 24-unit grid, stroked 2 wide, round ends. */
-    fun vector(icon: LucideIcon): ImageVector = vectors.getOrPut(icon.name) {
+    /**
+     * An icon as Lucide draws it: its shapes on the 24-unit grid, stroked 2 wide, round ends.
+     * [stroke] is [LINE] beside the app's own line icons, so a row of both has one weight.
+     */
+    fun vector(icon: LucideIcon, stroke: Float = 2f): ImageVector = vectors.getOrPut("${icon.name}@$stroke") {
         ImageVector.Builder(icon.name, 24.dp, 24.dp, 24f, 24f).apply {
             for (shape in icon.shapes) {
                 addPath(
                     pathData = addPathNodes(shape.pathData()),
                     fill = if (shape.filled) SolidColor(Color.Black) else null,
                     stroke = SolidColor(Color.Black),
-                    strokeLineWidth = 2f,
+                    strokeLineWidth = stroke,
                     strokeLineCap = StrokeCap.Round,
                     strokeLineJoin = StrokeJoin.Round,
                 )
