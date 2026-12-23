@@ -60,6 +60,8 @@ interface GraphInspector {
 
 const CLICK_SLOP = 4;
 const TYPEAHEAD_MS = 800;
+/** A frame that takes the page longer than this is followed by a rest as long (`moved`). */
+const LONG_FRAME_MS = 50;
 
 type Drag =
   | { kind: 'pan'; startX: number; startY: number; origin: Transform; moved: boolean }
@@ -94,6 +96,8 @@ export function GraphCanvas({
     times: [] as number[],
     draw: () => {},
     schedule: () => {},
+    /** The layout has new positions: a frame, once the page has had its rest. */
+    moved: () => {},
     typed: { text: '', at: 0 },
   });
   const latest = useRef({ onOpen, groups, centre, groupName, tuning });
@@ -143,10 +147,28 @@ export function GraphCanvas({
       state.draw();
       state.times.push(performance.now() - start);
       if (state.times.length > 240) state.times.splice(0, state.times.length - 240);
-      if (moving) state.schedule();
+      // A worker asks for a frame with each new position: before that, it would be the same one.
+      if (moving && !layout.inWorker) state.schedule();
+      // The canvas is painted after the drawing, before the next frame: at 50,000 notes that took
+      // the page's every moment, and nothing else got a turn (typing, or closing the window).
+      requestAnimationFrame(() => {
+        const took = performance.now() - start;
+        restUntil = took > LONG_FRAME_MS ? performance.now() + took : 0;
+      });
     };
+    let restUntil = 0;
+    let resting: ReturnType<typeof setTimeout> | undefined;
     state.schedule = () => {
       state.frame ||= requestAnimationFrame(frame);
+    };
+    state.moved = () => {
+      const left = restUntil - performance.now();
+      if (left <= 0) state.schedule();
+      else
+        resting ??= setTimeout(() => {
+          resting = undefined;
+          state.schedule();
+        }, left);
     };
 
     const resize = () => {
@@ -186,7 +208,8 @@ export function GraphCanvas({
         return { x: node.x * k + x, y: node.y * k + y };
       },
       get settled() {
-        return !state.layout || state.layout.alpha < 0.001 || state.frame === 0;
+        const { layout } = state;
+        return !layout || layout.alpha < 0.001 || (state.frame === 0 && !layout.inWorker);
       },
       frameTimes: () => [...state.times],
       get nodeCount() {
@@ -206,6 +229,7 @@ export function GraphCanvas({
       canvas.removeEventListener('wheel', onWheel);
       if (state.frame) cancelAnimationFrame(state.frame);
       state.frame = 0;
+      clearTimeout(resting);
       state.layout?.stop();
     };
   }, []);
@@ -225,7 +249,7 @@ export function GraphCanvas({
     );
     state.layout?.stop();
     // Big graphs move into place in a worker (A1794): each new position asks for a frame.
-    const layout = openLayout(data, centre, previous, () => state.schedule(), {
+    const layout = openLayout(data, centre, previous, () => state.moved(), {
       tuning: latest.current.tuning,
     });
     state.layout = layout;
