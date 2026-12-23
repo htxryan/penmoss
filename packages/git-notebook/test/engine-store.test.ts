@@ -147,7 +147,15 @@ describe('the WorkspaceDoc in the engine’s store (A2018)', () => {
     clone.ops.createNote({ title: 'And another' });
     await clone.engine.save();
     expect(written.at(-1)).not.toContain('workspace');
-    expect(written.at(-1)).toContain('workspace:later');
+    const later = [...map.keys()].filter((key) => key.startsWith('workspace:later:'));
+    expect(written.at(-1)).toContain(later.at(-1));
+    expect(written.at(-2)).toContain(later[0]);
+    expect(written.at(-1)).not.toContain(later[0]);
+    // Each value is bytes or plain JSON: a store in files keeps no bytes inside a list.
+    for (const [key, value] of map) {
+      if (value instanceof Uint8Array) continue;
+      expect(JSON.parse(JSON.stringify(value)), key).toEqual(value);
+    }
     expect(map.get('workspace')).toEqual(whole);
 
     const again = await open('Mac');
@@ -173,7 +181,7 @@ describe('the WorkspaceDoc in the engine’s store (A2018)', () => {
     for (let n = 0; n < 1_000; n += 1) clone.ops.createNote({ title: `Many ${n}` });
     await clone.engine.save();
     expect(written.at(-1)).toContain('workspace');
-    expect(map.get('workspace:later')).toEqual([]);
+    expect([...map.keys()].filter((key) => key.startsWith('workspace:later'))).toEqual([]);
     expect(titles(await open('Mac'))).toEqual(titles(clone));
   });
 

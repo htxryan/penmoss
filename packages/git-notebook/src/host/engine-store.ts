@@ -9,6 +9,7 @@ import type { NotebookChange, NotebookSnapshot, NotebookStorage } from '../repli
 
 /** A small key-value store (IndexedDB in the app; memory in tests). */
 export interface EngineKv {
+  /** A value is bytes, or plain JSON with no bytes in it: the phone tests' store is files. */
   get(key: string): Promise<unknown>;
   /** Every entry whose key starts with `prefix`. */
   entries(prefix: string): Promise<Array<[string, unknown]>>;
@@ -22,8 +23,9 @@ export interface EngineKv {
 
 const META = 'meta';
 const WORKSPACE = 'workspace';
-/** The WorkspaceDoc's updates since `workspace` was written, oldest first (A2018). */
-const WORKSPACE_LATER = 'workspace:later';
+/** The WorkspaceDoc's updates since `workspace` was written, each under its number (A2018). */
+const WORKSPACE_LATER = 'workspace:later:';
+const laterKey = (n: number) => `${WORKSPACE_LATER}${String(n).padStart(6, '0')}`;
 const NOTE = 'note:';
 /** A note's summary beside its doc (A1792), written in the same transaction. */
 const SUMMARY = 'summary:';
@@ -105,8 +107,8 @@ export class EngineStorage implements NotebookStorage {
   private readonly mdIds: NoteValues<string>;
   private readonly taken: NoteValues<string>;
   readonly keepsLater = true;
-  /** What `WORKSPACE_LATER` holds. */
-  private workspaceLater: readonly Uint8Array[] = [];
+  /** The keys under `WORKSPACE_LATER`, oldest first. */
+  private workspaceLater: readonly string[] = [];
 
   constructor(private readonly kv: EngineKv) {
     this.revs = new NoteValues(kv, REVS);
@@ -121,8 +123,8 @@ export class EngineStorage implements NotebookStorage {
     const revs = (await this.revs.load()) ?? meta.revs;
     const mdIds = (await this.mdIds.load()) ?? meta.mdIds;
     const workspace = (await this.kv.get(WORKSPACE)) as Uint8Array | undefined;
-    const later = (await this.kv.get(WORKSPACE_LATER)) as readonly Uint8Array[] | undefined;
-    this.workspaceLater = later ?? [];
+    const later = await this.kv.entries(WORKSPACE_LATER);
+    this.workspaceLater = later.map(([key]) => key).sort();
     const notes = new Map<string, Uint8Array>();
     for (const [key, value] of await this.kv.entries(NOTE)) {
       if (value instanceof Uint8Array) notes.set(key.slice(NOTE.length), value);
@@ -133,7 +135,7 @@ export class EngineStorage implements NotebookStorage {
     }
     return {
       workspace: workspace ?? null,
-      workspaceLater: this.workspaceLater,
+      workspaceLater: later.flatMap(([, value]) => (value instanceof Uint8Array ? [value] : [])),
       notes,
       meta: { ...meta, revs, mdIds },
       summaries,
@@ -151,11 +153,15 @@ export class EngineStorage implements NotebookStorage {
     const deletes: string[] = [];
     let workspaceLater = this.workspaceLater;
     if (change.workspace) {
+      puts.push([WORKSPACE, change.workspace]);
+      deletes.push(...workspaceLater);
       workspaceLater = [];
-      puts.push([WORKSPACE, change.workspace], [WORKSPACE_LATER, workspaceLater]);
     } else if (change.workspaceLater) {
-      workspaceLater = [...workspaceLater, ...change.workspaceLater];
-      puts.push([WORKSPACE_LATER, workspaceLater]);
+      const last = workspaceLater.at(-1);
+      const next = last === undefined ? 0 : Number(last.slice(WORKSPACE_LATER.length)) + 1;
+      const added = change.workspaceLater.map((update, i) => [laterKey(next + i), update] as const);
+      puts.push(...added.map(([key, update]): [string, unknown] => [key, update]));
+      workspaceLater = [...workspaceLater, ...added.map(([key]) => key)];
     }
     for (const [id, bytes] of change.notes) {
       if (bytes) puts.push([`${NOTE}${id}`, bytes]);
