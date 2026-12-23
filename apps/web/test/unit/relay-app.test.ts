@@ -7,6 +7,7 @@
  * and keeps that writer across visits that keep nothing in the page.
  */
 import { readTitle } from '@penmoss/model/note';
+import { ARCHIVE_TYPE } from '@penmoss/git-notebook';
 import { memoryEngineKv } from '@penmoss/git-notebook/host';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakeGitHub } from '@penmoss/git-notebook/testing/fake-github';
@@ -65,6 +66,9 @@ function relayOver(nb: ReturnType<typeof testNotebook>) {
         decodeURIComponent(path.slice('/app/git/'.length)),
         body as Uint8Array,
       );
+      if ('archive' in answer) {
+        return new Response(answer.archive, { headers: { 'content-type': ARCHIVE_TYPE } });
+      }
       bodies.push(new TextDecoder().decode(answer.body));
       return new Response(answer.body, { status: answer.status });
     }
@@ -89,7 +93,10 @@ function relayOver(nb: ReturnType<typeof testNotebook>) {
 }
 
 /** One visit: the relay's bridge, and a GitSource with a store and engine of its own. */
-async function visit(fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>) {
+async function visit(
+  fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
+  kv = memoryEngineKv(),
+) {
   const desktop = appDesktop({
     session: {
       login: 'htxryan',
@@ -106,7 +113,6 @@ async function visit(fetch: (input: RequestInfo | URL, init?: RequestInit) => Pr
   const git = desktop.git!;
   const [info] = await git.list();
   const store = connection(memoryNotes());
-  const kv = memoryEngineKv();
   const source = new GitSource(info!, {
     git,
     ...(desktop.gitManage ? { manage: desktop.gitManage } : {}),
@@ -181,6 +187,34 @@ describe('the app in a browser, over the relay', () => {
     expect(actors()).toHaveLength(2);
     // No answer to the page carried the notebook's token.
     for (const body of relay.bodies) expect(body).not.toContain(TOKEN);
+  });
+});
+
+describe('a notebook too big for GitHub to list (A2016)', () => {
+  it('opens from one download, and later syncs ask only what changed', async () => {
+    const nb = testNotebook({ dir: 'penmoss', branch: 'dev' });
+    const mac = await nb.open('Mac', { create: true });
+    for (let i = 0; i < 40; i++) mac.ops.createNote({ title: `Note ${i}`, markdown: `body ${i}` });
+    await mac.engine.sync();
+    const relay = relayOver(nb);
+    relay.github.settings.listLimit = 10;
+    const kv = memoryEngineKv();
+    const { source } = await visit(relay.fetch, kv);
+    await vi.waitFor(() => expect(source.notes.list()).toHaveLength(40));
+    const downloads = () => relay.github.calls.filter((each) => each.includes('/tarball/')).length;
+    expect(downloads()).toBe(1);
+
+    nb.tick();
+    const later = mac.ops.createNote({ title: 'Later, on the Mac', markdown: 'typed there' });
+    await mac.engine.sync();
+    await vi.waitFor(
+      () => {
+        source.syncNow();
+        expect(source.notes.list().map((entry) => entry.id)).toContain(later);
+      },
+      { timeout: 20_000, interval: 300 },
+    );
+    expect(downloads()).toBe(1);
   });
 });
 

@@ -45,6 +45,7 @@ import {
   shownStatus,
   type GitSyncStatus,
 } from './engine-host';
+import { engineTransport } from './git-transport';
 import { IpcGitTransport } from '@penmoss/host-api/ipc-transport';
 import { bestEffort } from '@penmoss/core/best-effort';
 
@@ -599,7 +600,7 @@ export class GitSource {
       create: info.create,
       host: info.host,
       remote: info.remote,
-      transport: new IpcGitTransport(git, info.localId, info.dir ? `${info.dir}/` : ''),
+      transport: engineTransport(git, info, kv),
       secrets: {
         get: async () => {
           const answer = await git.writerSecret(info.localId);
