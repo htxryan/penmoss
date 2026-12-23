@@ -30,8 +30,8 @@ export interface LocalNotes extends ReplicaStore, AttachmentStore {
   getMetas?(noteIds: readonly string[]): Promise<Array<NoteMeta | undefined>>;
   /** Tells `listener` which records each committed write changed (T45, A711). */
   onWrite?(listener: (noteIds: readonly string[]) => void): () => void;
-  /** Every note's text (offline unlinked mentions, T16). */
-  listTexts?(): Promise<NoteText[]>;
+  /** Every note's text (offline unlinked mentions, T16), or only these notes'. */
+  listTexts?(noteIds?: readonly string[]): Promise<NoteText[]>;
   /** Small values kept with the notes (the tag-rename journal, T18). */
   getState?(key: string): Promise<unknown>;
   setState?(key: string, value: unknown): Promise<void>;

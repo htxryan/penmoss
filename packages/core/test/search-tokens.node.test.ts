@@ -25,7 +25,7 @@ const TABLE_PATH = new URL('../src/search/unicode-table.ts', import.meta.url);
  * last matched SQLite. A change to either runs the whole check; once it passes, the test says
  * what to set this to.
  */
-const CHECKED = '621a1b17917a0eea';
+const CHECKED = '8f9fab20cf18b45a';
 
 /** Distinct words of a long English document (docs/decisions.md on 15 Nov 2026), one per line. */
 const PROSE_WORDS = readFileSync(new URL('./support/prose-words.txt', import.meta.url), 'utf8')
