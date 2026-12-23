@@ -169,7 +169,7 @@ export function placedDueEdits(pieces: readonly InlinePiece[], due: string | nul
 export const writtenDue = (date: PlainDate): string => `${DUE_GLYPH} ${date.toString()}`;
 
 /** The Tasks page's headings when it is sorted by due date, in order. */
-export const DUE_SECTIONS = [
+const DUE_SECTIONS = [
   { id: 'overdue', title: 'Overdue' },
   { id: 'earlier', title: 'Earlier' },
   { id: 'today', title: 'Today' },

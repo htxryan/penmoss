@@ -46,9 +46,8 @@ export {
   toggleSymbolIn,
   type SymbolSource,
 } from './extensions/line-symbols';
-// PEN-434: a task's due date, and its menu for the Tasks page.
+// PEN-434: the due date menu, for Android's Back.
 export { closeDuePicker, duePickerOpen } from './extensions/due-date';
-export { DuePicker } from './due-picker';
 
 export {
   ARROW_UP_INTO_TITLE,
