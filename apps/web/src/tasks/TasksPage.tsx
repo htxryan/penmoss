@@ -229,27 +229,22 @@ export function TasksPage() {
     const result = answer as ReturnType<typeof setTaskDueInDoc> | null;
     return done && result?.changed ? result : null;
   };
-  /** The row whose date was just changed: sorted by date it moves, and the focus goes with it. */
-  const moved = useRef<string | null>(null);
+  /** The row whose date was just changed, and its date now: it can move, and the focus goes with it. */
+  const moved = useRef<{ readonly key: string; readonly due: string | null } | null>(null);
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const key = moved.current;
-    if (key === null) return;
-    const place = `[data-row="${CSS.escape(key)}"]`;
-    // The list can be read again before the date is in it: the row it was in has the focus still.
-    const focused = document.activeElement;
-    if (focused?.closest(place)) return;
-    if (focused && focused !== document.body) moved.current = null;
-    else {
-      const button = list.current?.querySelector<HTMLElement>(`${place} .tasks-due`);
-      if (!button) return;
-      moved.current = null;
-      button.focus();
-    }
+    if (!moved.current) return;
+    const { key, due } = moved.current;
+    const row = `[data-row="${CSS.escape(key)}"]`;
+    const button = list.current?.querySelector<HTMLElement>(`${row} .tasks-due`);
+    // The list can be drawn again before the date is in it: the row is where it was still.
+    if (!button || button.dataset['date'] !== (due ?? '')) return;
+    moved.current = null;
+    if (document.activeElement === document.body) button.focus();
   }, [shownGroups]);
   const pickDue = async (row: TaskRow, due: string | null) => {
     const { source, entry, task } = row;
-    if (sort === 'due') moved.current = rowKey(row);
+    moved.current = { key: rowKey(row), due };
     const set = await setDue(source, entry.id, task, due);
     if (!set) {
       moved.current = null;
@@ -278,7 +273,7 @@ export function TasksPage() {
     const { source, noteId, task, previousDue } = changed;
     if (previousDue === undefined) void toggle(source, noteId, task);
     else {
-      moved.current = keyOf(source.id, noteId, task.index);
+      moved.current = { key: keyOf(source.id, noteId, task.index), due: previousDue };
       void setDue(source, noteId, task, previousDue);
     }
   };

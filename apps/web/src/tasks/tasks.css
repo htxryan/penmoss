@@ -73,7 +73,7 @@
 
 .tasks-item {
   display: flex;
-  align-items: flex-start;
+  align-items: baseline;
   gap: 0.625rem;
   padding: 0.5rem 0.75rem;
   border-bottom: 1px solid var(--pm-border-soft);
@@ -88,6 +88,7 @@
 }
 
 .tasks-check {
+  align-self: flex-start;
   width: 1rem;
   height: 1rem;
   margin-top: 0.125rem;
@@ -192,7 +193,13 @@
   }
 
   .tasks-check {
+    align-self: center;
     margin-top: 0;
+  }
+
+  .tasks-tools .pm-select {
+    flex: 1 1 8.5rem;
+    min-height: 2.75rem;
   }
 
   .tasks-due {

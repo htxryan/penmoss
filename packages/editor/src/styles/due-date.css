@@ -4,6 +4,7 @@
   background: var(--pm-accent-soft);
   color: color-mix(in oklab, var(--pm-accent) 75%, var(--pm-fg));
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .ProseMirror .pm-due[data-due='today'] {

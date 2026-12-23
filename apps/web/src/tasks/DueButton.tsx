@@ -39,6 +39,7 @@ export function DueButton({
       data-event="tasks.due"
       data-testid="task-due"
       data-due={when}
+      data-date={due ?? ''}
       data-none={due ? undefined : ''}
       aria-haspopup="dialog"
       aria-expanded={open}

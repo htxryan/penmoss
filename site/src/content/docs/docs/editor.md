@@ -31,7 +31,7 @@ Type `/` for the slash menu of every block.
 
 ## Due dates
 
-`/due` in a checklist item, or ⌘⇧D (Ctrl+Shift+D elsewhere), sets its due date. The date is text in the item, `📅 2026-12-24`, the format of Obsidian's Tasks plugin; `[due:: 2026-12-24]` is read too. **Tasks** in the sidebar lists the checklist items of every note, **By Note** or **By Due Date**.
+Type `/due` in a checklist item to give it a due date. It is text in the item, `📅 2026-12-24`, the format of Obsidian's Tasks plugin, and `[due:: 2026-12-24]` is read too. To see what is due across your notes, sort **Tasks** in the sidebar **By Due Date**.
 
 ## Tables
 
