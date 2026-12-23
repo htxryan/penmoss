@@ -16,6 +16,7 @@ import {
   type NotebookSnapshot,
 } from '../src';
 import { summarise } from '../src/summaries';
+import { GIT_ORIGIN } from '../src/yjs';
 import { testNotebook, type TestClone } from './support/notebooks';
 
 /** A copy of `storage` as an older Penmoss left it: the docs, and no summaries. */
@@ -337,6 +338,15 @@ describe('a replica of stored notes', () => {
     return { storage, replica, ids, held };
   }
 
+  /** Reads every note but the first, and saves, until the first is the one used longest ago. */
+  async function useOthers({ storage, replica, ids }: Awaited<ReturnType<typeof many>>) {
+    for (let round = 0; round < 6; round++) {
+      for (const id of ids.slice(1)) replica.note(id);
+      replica.update({});
+      await replica.save(storage);
+    }
+  }
+
   it('lets go of saved notes past the last few, which read as they were', async () => {
     const { storage, replica, ids } = await many();
     expect(replica.heldCount).toBe(200);
@@ -390,13 +400,31 @@ describe('a replica of stored notes', () => {
   });
 
   it('keeps a note whose content Yjs holds back', async () => {
-    const { storage, replica, ids } = await many();
+    const made = await many();
+    const { replica, ids } = made;
     Y.applyUpdate(replica.note(ids[0]!)!, heldBack());
-    replica.update({});
-    for (const id of ids) replica.note(id);
-    await replica.save(storage);
+    await useOthers(made);
     expect(replica.heldCount).toBe(200);
     expect(replica.hasPending(ids[0]!)).toBe(true);
+  });
+
+  it('keeps a note with a deletion of text it has not got yet', async () => {
+    const made = await many();
+    const { replica, ids } = made;
+    // Another writer adds a line and deletes it: the deletion comes first.
+    const other = new Y.Doc();
+    other.clientID = 7;
+    Y.applyUpdate(other, Y.encodeStateAsUpdate(replica.note(ids[0]!)!));
+    const updates: Uint8Array[] = [];
+    other.on('update', (update: Uint8Array) => updates.push(update));
+    const root = other.get(NOTE_ROOT);
+    root.insert(0, [new Y.Node('paragraph')]);
+    root.delete(0, 1);
+    const length = root.length;
+    Y.applyUpdate(replica.note(ids[0]!)!, updates[1]!, GIT_ORIGIN);
+    await useOthers(made);
+    Y.applyUpdate(replica.note(ids[0]!)!, updates[0]!, GIT_ORIGIN);
+    expect(replica.note(ids[0]!)!.get(NOTE_ROOT).length).toBe(length);
   });
 
   it('reads a note without keeping it decoded', () => {

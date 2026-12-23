@@ -8,7 +8,7 @@ import * as Y from '@y/y';
 import type { NotebookInfo } from './layout';
 import type { WriterRecord } from './writer';
 import { sessionEditsKey, type AgentSession, type SessionEdits } from './sessions';
-import { isEmptyUpdate } from '@penmoss/model/yjs14';
+import { hasPending, isEmptyUpdate } from '@penmoss/model/yjs14';
 import {
   applyKeepingId,
   ENGINE_ORIGIN,
@@ -526,7 +526,7 @@ export class NotebookReplica {
 
   /**
    * Puts saved notes back to their bytes, oldest first, down to the last few used. One changed
-   * since, or with content Yjs holds back (which no update tells of), stays.
+   * since, or with content or deletions Yjs holds back (which no update tells of), stays.
    */
   private letGo(): void {
     let spare = this.docs.size - KEEP_DECODED;
@@ -535,7 +535,7 @@ export class NotebookReplica {
       if (spare <= 0) return;
       const bytes = this.loaded.get(id);
       const summary = this.summaries.get(id);
-      if (!bytes || !summary || this.summariesUnsaved.has(id) || hasPendingStructs(doc)) continue;
+      if (!bytes || !summary || this.summariesUnsaved.has(id) || hasPending(doc)) continue;
       this.docs.delete(id);
       this.loaded.delete(id);
       this.stored.set(id, bytes);
