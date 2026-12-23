@@ -279,7 +279,6 @@ const WORDS = {
     'By Due Date',
     'Add Date to “{}”',
     'Due {}, “{}”',
-    'Remove Date',
     '“{}” is due {}.',
     '“{}” has no due date.',
     'Untitled task',

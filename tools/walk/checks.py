@@ -21,66 +21,35 @@ def day(n):
 
 adrv.reset(); time.sleep(15)
 
-@check('by note')
-def _():
-    adrv.back_to('Open Menu'); tap('Tasks'); time.sleep(5); shot('a01-by-note'); return said()
-
-@check('set from the row')
-def _():
-    press(due('Buy coffee')); shot('a02-sheet'); s = said(); tap('Tomorrow'); time.sleep(2); shot('a03-set'); r = said()
-    assert '“Buy coffee” is due tomorrow.' in r, r
-    return s, r
+def tasks():
+    adrv.back_to('Open Menu'); tap('Tasks'); time.sleep(4)
 
 @check('undo')
 def _():
-    tap('Undo'); time.sleep(3); r = said(); assert 'Add Date to “Buy coffee”' in r, r
+    tasks(); press(due('Buy coffee')); tap('Tomorrow'); time.sleep(0.6); n = [x for x in nodes() if x['text'] == 'Undo'][0]; tap_xy(*center(n)); time.sleep(3); shot('b01-undone'); r = said(); assert 'Add Date to “Buy coffee”' in r, r
 
-@check('pick a date')
+@check('undo a removed date, by due date')
 def _():
-    press(due('Post the parcel')); tap('Pick a Date…'); time.sleep(2); shot('a04-calendar'); s = said(); tap('Set'); time.sleep(3); shot('a05-today'); r = said()
-    assert 'Due Today, “Post the parcel”' in r, r
-    return s
+    tap('Sort By'); tap('By Due Date'); time.sleep(2); press(due('Buy coffee')); tap('Today'); time.sleep(9)
+    press(due('Buy coffee')); tap('Remove Date'); time.sleep(0.6); n = [x for x in nodes() if x['text'] == 'Undo'][0]; tap_xy(*center(n)); time.sleep(3); shot('b02-undone'); r = said(); assert 'Due Today, “Buy coffee”' in r, r
 
-@check('by due date')
+@check('chip while reading, and Back')
 def _():
-    press(due('Buy coffee')); tap('Next Week'); time.sleep(8)
-    tap('Sort By'); time.sleep(1); shot('a06-sort'); tap('By Due Date'); time.sleep(3); shot('a07-by-due'); r = said()
-    assert 'Today' in r and 'No Due Date' in r, r
-    return r
+    n = next(x for x in nodes() if x['text'] == 'Buy coffee'); tap_xy(*center(n)); time.sleep(8); shot('b03-note')
+    n = next(x for x in nodes() if x['text'].startswith('Buy coffee') and '📅' in x['text']); print(n); x1, y1, x2, y2 = n['b']; tap_xy(x1 + 420, y1 + 45); time.sleep(2); shot('b04-chip'); r = said(); assert 'Remove Date' in ' '.join(r), r
+    back(); time.sleep(1.5); shot('b05-back'); r = said(); assert 'Remove Date' not in ' '.join(r) and 'Buy coffee' in ' '.join(r), r
 
-@check('remove')
+@check('set from the chip, and the page says so')
 def _():
-    press(due('Post the parcel')); shot('a08-sheet-dated'); tap('Remove Date'); time.sleep(2); shot('a09-removed'); r = said()
-    assert '“Post the parcel” has no due date.' in r, r
+    n = next(x for x in nodes() if x['text'].startswith('Buy coffee') and '📅' in x['text']); x1, y1, x2, y2 = n['b']; tap_xy(x1 + 420, y1 + 45); time.sleep(2); tap('Tomorrow', exact=False); time.sleep(2); shot('b06-set'); back(); time.sleep(4); shot('b07-tasks'); r = said(); assert 'Due Tomorrow, “Buy coffee”' in r, r
 
-@check('kept after a restart')
+@check('at due with the plugin')
 def _():
-    adrv.launch(fresh=True); time.sleep(6); adrv.back_to('Open Menu'); tap('Tasks'); time.sleep(5); r = said(); shot('a10-kept'); assert 'No Due Date' in r, r
+    adrv.plugin_on('Natural Language Dates'); tasks(); n = next(x for x in nodes() if x['text'] == 'Post the parcel'); tap_xy(*center(n)); time.sleep(7)
+    n = next(x for x in nodes() if x['text'] == 'Post the parcel'); x1, y1, x2, y2 = n['b']; tap_xy(x1 + 330, (y1 + y2) // 2); time.sleep(3); adrv.key(123); adrv.type_text(' @due fri', chunk=1); time.sleep(2); shot('b08-at-due'); r = said(); print([t for t in r if 'Due' in t]); adrv.key(66); time.sleep(2); shot('b09-at-due-done')
 
-@check('in the note')
+@check('landscape')
 def _():
-    tap('Buy coffee'); time.sleep(6); shot('a11-note'); r = said(); n = next(x for x in nodes() if '📅' in x['text']); print(n)
-    press(n); time.sleep(1); shot('a12-chip'); s = said(); return r, s
-
-@check('back closes the menu')
-def _():
-    back(); time.sleep(1); shot('a13-back'); r = said(); assert 'Buy coffee' in ' '.join(r), r; return r
-
-@check('due date from the plus')
-def _():
-    n = next(x for x in nodes() if 'Post the parcel' in x['text']); x1, y1, x2, y2 = n['b']; tap_xy(x1 + 200, (y1 + y2) // 2); time.sleep(3); shot('a14-typing')
-    tap('Insert a Block'); time.sleep(2); shot('a15-insert'); s = said(); tap('Due Date…'); time.sleep(3); shot('a16-insert-menu'); return s, said()
-
-@check('pick there')
-def _():
-    tap('Tomorrow', exact=False); time.sleep(2); shot('a17-picked'); return said()
-
-@check('dark')
-def _():
-    adrv.sh('shell', 'cmd', 'uimode', 'night', 'yes'); time.sleep(4); adrv.launch(fresh=True); time.sleep(5); adrv.back_to('Open Menu'); tap('Tasks'); time.sleep(4); shot('a18-dark'); n = [x for x in nodes() if x['desc'].startswith(('Due ', 'Add Date'))]; press(n[0]); shot('a19-dark-sheet')
-
-@check('large text')
-def _():
-    back(); adrv.sh('shell', 'settings', 'put', 'system', 'font_scale', '1.6'); time.sleep(4); adrv.back_to('Open Menu'); tap('Tasks'); time.sleep(4); shot('a20-large')
+    adrv.sh('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0'); tasks(); adrv.sh('shell', 'settings', 'put', 'system', 'user_rotation', '1'); time.sleep(3); shot('b10-landscape'); press([x for x in nodes() if x['desc'].startswith(('Due ', 'Add Date'))][0]); shot('b11-landscape-sheet'); adrv.sh('shell', 'settings', 'put', 'system', 'user_rotation', '0')
 
 sys.exit(0)
