@@ -2,7 +2,7 @@
  * A base's view in the browser app and on the Mac (PEN-268): the query engine run over the notes
  * this device holds, as their records say, again whenever a note or the tree changes.
  */
-import { useMemo } from 'react';
+import { useDeferredValue, useMemo } from 'react';
 import {
   type BaseDefinition,
   type BaseFile,
@@ -10,29 +10,20 @@ import {
   baseFilesOf,
   queryBase,
 } from '@penmoss/core/bases';
-import { folderPath } from '@penmoss/core/workspace';
+import { folderPaths } from '@penmoss/core/workspace';
 import { storedNotePath } from '@penmoss/git-notebook';
 import type * as Y from '@y/y';
 import type { WorkspaceSnapshot } from '@penmoss/model/workspace';
-import { type Notes, useNoteList, useNotes } from '../notes';
-import { useWorkspace, useWorkspaceState } from '../workspace';
+import { type Notes, useDeferredNoteList, useNotes } from '../notes';
+import { registeredNotes, useWorkspace, useWorkspaceState } from '../workspace';
 
 /** The notes as a base's files: each in its folder, by its rendered path once it has one. */
 export function baseFiles(notes: Notes, snapshot: WorkspaceSnapshot, workspace: Y.Doc): BaseFile[] {
-  const folderOf = new Map(snapshot.notes.map((note) => [note.id, note.folderId] as const));
-  const paths = new Map<string, string>();
-  const pathOf = (folderId: string | null | undefined) => {
-    if (!folderId) return '';
-    let known = paths.get(folderId);
-    if (known === undefined) {
-      known = folderPath(snapshot.folders, folderId) ?? '';
-      paths.set(folderId, known);
-    }
-    return known;
-  };
+  const filed = registeredNotes(snapshot);
+  const pathOf = folderPaths(snapshot.folders);
   return baseFilesOf(
     notes.baseNotes((id) => ({
-      folderPath: pathOf(folderOf.get(id)),
+      folderPath: pathOf(filed.get(id)?.folderId ?? '') ?? '',
       path: storedNotePath(workspace, id),
     })),
   );
@@ -42,8 +33,8 @@ export function baseFiles(notes: Notes, snapshot: WorkspaceSnapshot, workspace: 
 export function useBaseFiles(): BaseFile[] {
   const notes = useNotes();
   const workspace = useWorkspace();
-  const list = useNoteList();
-  const { snapshot } = useWorkspaceState();
+  const list = useDeferredNoteList();
+  const snapshot = useDeferredValue(useWorkspaceState().snapshot);
   return useMemo(
     () => baseFiles(notes, snapshot, workspace.doc),
     // The list changes whenever a record does: its entries are what `baseNotes` reads.

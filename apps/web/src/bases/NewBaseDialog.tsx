@@ -25,7 +25,7 @@ import {
   laneValues,
 } from '@penmoss/core/bases';
 import { ulid } from '@penmoss/core/ids';
-import { folderPath } from '@penmoss/core/workspace';
+import { folderPath, folderPaths } from '@penmoss/core/workspace';
 import { Select } from '@penmoss/ui/controls/Select';
 import { Icon, type IconName } from '@penmoss/ui/icons';
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -75,14 +75,13 @@ export function NewBaseDialog({
   const schema = useMemo(() => snapshot.propertySchema ?? {}, [snapshot.propertySchema]);
 
   // The notebook's folders by path, and the tree the first run's Pick Folder draws of them.
-  const paths = useMemo(
-    () =>
-      snapshot.folders
-        .map((folder) => folderPath(snapshot.folders, folder.id) ?? '')
-        .filter(Boolean)
-        .sort((a, b) => a.localeCompare(b)),
-    [snapshot.folders],
-  );
+  const paths = useMemo(() => {
+    const pathOf = folderPaths(snapshot.folders);
+    return snapshot.folders
+      .map((folder) => pathOf(folder.id) ?? '')
+      .filter(Boolean)
+      .sort((a, b) => a.localeCompare(b));
+  }, [snapshot.folders]);
   const shape = useMemo(
     () =>
       folderTreeShape(

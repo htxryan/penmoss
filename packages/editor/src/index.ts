@@ -86,6 +86,7 @@ export {
   insertTemplate,
   linkMentions,
   mentionMatcher,
+  MentionNames,
   outgoingOf,
   pointLinks,
   replaceExtracted,

@@ -67,8 +67,9 @@ export function noteHref(noteId: string, heading: string | null = null): string 
 
 export class NoteDirectory implements LinkServices {
   private entries: readonly NoteListEntry[] = [];
-  private byId = new Map<string, NoteListEntry>();
   private byKey = new Map<string, NoteListEntry[]>();
+  /** What titles resolved to in `entries`: a link to no note asks again each time it is drawn. */
+  private readonly resolved = new Map<string, string | null>();
 
   /**
    * @param source the note the editor shows: new notes made from its links
@@ -102,7 +103,7 @@ export class NoteDirectory implements LinkServices {
   }
 
   title(noteId: string): string | null {
-    const entry = this.list().get(noteId);
+    const entry = this.options.notes.entry(noteId);
     return entry ? displayTitle(entry.title) : null;
   }
 
@@ -240,12 +241,15 @@ export class NoteDirectory implements LinkServices {
       const byKey = this.byKey.get(parsedKey.key);
       if (byKey && byKey.length > 0) return byKey[0]!.id;
     }
+    const known = this.resolved.get(wanted);
+    if (known !== undefined) return known;
     // Newest first, as the list is: an ambiguous title links the most recently edited note.
-    return (
+    const found =
       this.entries.find(
         (entry) => entry.kind !== 'base' && entry.title.trim().toLowerCase() === wanted,
-      )?.id ?? null
-    );
+      )?.id ?? null;
+    this.resolved.set(wanted, found);
+    return found;
   }
 
   create(title: string): string | null {
@@ -291,13 +295,13 @@ export class NoteDirectory implements LinkServices {
    * path is known; a note that is not listed keeps the text it was linked with.
    */
   linkResolver(): LinkResolver {
-    const byId = this.list();
+    this.list();
     const counts = new Map<string, number>();
     for (const entry of this.entries) {
       const key = entry.title.trim().toLowerCase();
       if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
     }
-    const title = (noteId: string) => byId.get(noteId)?.title.trim() || null;
+    const title = (noteId: string) => this.options.notes.entry(noteId)?.title.trim() || null;
     return {
       resolve: (target) => this.resolve(target),
       linkText: (noteId) => {
@@ -322,12 +326,12 @@ export class NoteDirectory implements LinkServices {
     };
   }
 
-  /** The note list by id, rebuilt only when the list changed. */
-  private list(): Map<string, NoteListEntry> {
+  /** Takes in the note list when it changed. A note by its id is the list's own to give (`entry`). */
+  private list(): void {
     const current = this.options.notes.list();
     if (current !== this.entries) {
       this.entries = current;
-      this.byId = new Map(current.map((entry) => [entry.id, entry]));
+      this.resolved.clear();
       const keys = new Map<string, NoteListEntry[]>();
       for (const entry of current) {
         if (!entry.key || entry.kind === 'base') continue;
@@ -337,6 +341,5 @@ export class NoteDirectory implements LinkServices {
       }
       this.byKey = keys;
     }
-    return this.byId;
   }
 }

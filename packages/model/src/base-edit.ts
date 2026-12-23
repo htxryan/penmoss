@@ -21,7 +21,7 @@ import {
   withSetting,
 } from '@penmoss/core/bases';
 import type { PropertySchema, PropertyValue } from '@penmoss/core/properties';
-import { folderPath } from '@penmoss/core/workspace';
+import { folderPaths } from '@penmoss/core/workspace';
 import type * as Y from '@y/y';
 import { ModelError } from './errors';
 import {
@@ -246,9 +246,8 @@ export interface NewNotePlace {
 /** The folder whose path (`Reading/Sci-Fi`) is `path`, or undefined. */
 export function folderByPath(snapshot: WorkspaceSnapshot, path: string): string | undefined {
   const wanted = path.replace(/^\/+|\/+$/g, '').toLowerCase();
-  return snapshot.folders.find(
-    (folder) => (folderPath(snapshot.folders, folder.id) ?? '').toLowerCase() === wanted,
-  )?.id;
+  const pathOf = folderPaths(snapshot.folders);
+  return snapshot.folders.find((folder) => (pathOf(folder.id) ?? '').toLowerCase() === wanted)?.id;
 }
 
 const nameOf = (snapshot: WorkspaceSnapshot, folderId: string | null) =>

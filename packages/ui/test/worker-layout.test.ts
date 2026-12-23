@@ -6,7 +6,13 @@
 import { describe, expect, it } from 'vitest';
 import { buildGraph, syntheticGraph } from '../src/graph/model';
 import { openLayout } from '../src/graph/worker-layout';
-import type { FromLayout, ToLayout } from '../src/graph/layout-protocol';
+import { createLayout, layoutStart, simulateLayout } from '../src/graph/layout';
+import {
+  startNumbers,
+  startOf,
+  type FromLayout,
+  type ToLayout,
+} from '../src/graph/layout-protocol';
 import { SMALL_GRAPH } from '../src/graph/view';
 
 /** A worker that runs nothing: the test plays its part. */
@@ -57,7 +63,7 @@ describe('a graph’s layout', () => {
       worker: () => fake as unknown as Worker,
     });
     expect(layout.inWorker).toBe(true);
-    expect(fake.sent[0]).toMatchObject({ type: 'start', centre: null });
+    expect(fake.sent[0]).toMatchObject({ type: 'start', start: { centre: -1, reused: 0 } });
     // Moving until the worker says otherwise: the page keeps drawing frames.
     expect(layout.tick()).toBe(true);
     fake.positions(data.nodes.length, 0.5);
@@ -82,6 +88,24 @@ describe('a graph’s layout', () => {
     expect(node).toMatchObject({ x: 3, y: -3 });
     layout.stop();
     expect(fake.terminated).toBe(true);
+  });
+
+  it('moves in a worker just as it would on the page, from the numbers sent', () => {
+    const data = graph(1000);
+    const previous = new Map([['n3', { x: 40, y: -7 }]]);
+    const here = createLayout(data, 'n5', previous);
+    const start = layoutStart(data, 'n5', previous);
+    const places = new Map(start.nodes.map((node, i) => [node, i]));
+    const there = simulateLayout(
+      startOf(structuredClone(startNumbers(start, (node) => places.get(node)!))),
+    );
+    for (let i = 0; i < 5; i++) {
+      here.tick();
+      there.tick();
+    }
+    expect(there.alpha).toBe(here.alpha);
+    expect(there.nodes.map(({ x, y }) => [x, y])).toEqual(here.nodes.map(({ x, y }) => [x, y]));
+    expect(there.nodes[5]).toMatchObject({ x: 0, y: 0 });
   });
 
   it('goes on on the page, from where it got to, when the worker fails', () => {

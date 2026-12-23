@@ -27,6 +27,21 @@ import { displayTitle, type NoteListEntry } from '../notes';
  */
 export const UNREGISTERED_POSITION = '~';
 
+type Registered = WorkspaceSnapshot['notes'][number];
+const registered = new WeakMap<readonly Registered[], ReadonlyMap<string, Registered>>();
+
+/** A snapshot's notes by id, indexed once for everyone who asks. */
+export function registeredNotes(
+  snapshot: Pick<WorkspaceSnapshot, 'notes'>,
+): ReadonlyMap<string, Registered> {
+  let known = registered.get(snapshot.notes);
+  if (!known) {
+    known = new Map(snapshot.notes.map((entry) => [entry.id, entry]));
+    registered.set(snapshot.notes, known);
+  }
+  return known;
+}
+
 export interface MergedNotes {
   /** Every listed note, placed where the registry says (top level when it does not know it). */
   readonly entries: NoteEntry[];
@@ -43,7 +58,7 @@ export function mergeRegistry(
   snapshot: Pick<WorkspaceSnapshot, 'notes'>,
   list: readonly NoteListEntry[],
 ): MergedNotes {
-  const registry = new Map(snapshot.notes.map((entry) => [entry.id, entry]));
+  const registry = registeredNotes(snapshot);
   const entries: NoteEntry[] = [];
   const unregistered: string[] = [];
   for (const note of list) {

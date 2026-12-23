@@ -4,8 +4,8 @@
  * pays for it.
  */
 import { GraphView } from '@penmoss/ui/graph/GraphView';
-import { useMemo, useState } from 'react';
-import { displayTitle, useNoteList, useNotes } from '../notes';
+import { useDeferredValue, useMemo, useState } from 'react';
+import { displayTitle, useDeferredNoteList, useNotes } from '../notes';
 import { hasTabs, navigate, notePath, openPath } from '../router';
 import { useWorkspaceState } from '../workspace';
 import { useSource } from '../sources';
@@ -23,8 +23,8 @@ export interface GraphPageProps {
 export function GraphPage({ note, local }: GraphPageProps) {
   const notes = useNotes();
   // The list changes whenever a note's title or content does; links are read with it.
-  const list = useNoteList();
-  const { snapshot } = useWorkspaceState();
+  const list = useDeferredNoteList();
+  const snapshot = useDeferredValue(useWorkspaceState().snapshot);
   const [cache] = useState(() => new GraphInputCache());
   const input = useMemo(
     () =>

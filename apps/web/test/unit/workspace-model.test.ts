@@ -594,4 +594,21 @@ describe('folderTreeOf (T41: one tree for the sidebar, the picker and the Info p
     expect(folderTreeOf(changed, list)).not.toBe(first);
     expect(folderTreeOf(changed, list).tree.byId.has('later')).toBe(true);
   });
+
+  it('keeps the tree through an edit that moves nothing in it, and not where notes sort by time', () => {
+    const { doc, list } = fixture();
+    const snapshot = readWorkspace(doc);
+    const first = folderTreeOf(snapshot, list);
+    const edited = [{ ...list[0]!, updatedAt: 9_999 }, ...list.slice(1)];
+    expect(folderTreeOf(snapshot, edited)).toBe(first);
+    const again = [{ ...list[0]!, updatedAt: 10_000, tags: ['moss'] }, ...list.slice(1)];
+    expect(folderTreeOf(snapshot, again)).toBe(first);
+    expect(folderTreeOf(snapshot, list.slice(1))).not.toBe(first);
+
+    const timed = { ...snapshot, rootSortMode: 'modified' as const };
+    const before = folderTreeOf(timed, list);
+    const after = folderTreeOf(timed, edited);
+    expect(after).not.toBe(before);
+    expect(after.merged).toEqual(mergeRegistry(timed, edited));
+  });
 });

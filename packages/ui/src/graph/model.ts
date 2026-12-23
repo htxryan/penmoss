@@ -100,16 +100,23 @@ const ATTACHMENT_PREFIX = 'attachment:';
 
 /** Unique undirected edges between known notes, without self-links. */
 function noteEdges(notes: ReadonlyMap<string, GraphNoteInput>): GraphEdge[] {
-  const seen = new Set<string>();
+  // A link as one number, from its ends' places: the ids joined took a third of the graph's
+  // opening at 50,000 notes.
+  const places = new Map<string, number>();
+  for (const id of notes.keys()) places.set(id, places.size);
+  const seen = new Set<number>();
   const edges: GraphEdge[] = [];
+  let from = 0;
   for (const note of notes.values()) {
     for (const target of note.links) {
-      if (target === note.id || !notes.has(target)) continue;
-      const key = note.id < target ? `${note.id} ${target}` : `${target} ${note.id}`;
+      const to = places.get(target);
+      if (to === undefined || to === from) continue;
+      const key = from < to ? from * notes.size + to : to * notes.size + from;
       if (seen.has(key)) continue;
       seen.add(key);
       edges.push({ source: note.id, target, tag: false });
     }
+    from++;
   }
   return edges;
 }

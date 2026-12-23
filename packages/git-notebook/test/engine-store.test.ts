@@ -44,7 +44,8 @@ describe('values kept for every note', () => {
     revs['n7'] = 2;
     revs['new'] = 5;
     await storage.save(change(revs));
-    expect(written.at(-1)).toEqual(['meta', 'revs:later', 'mdIds:later']);
+    // The files' ids are the same record as last time: nothing to compare or write.
+    expect(written.at(-1)).toEqual(['meta', 'revs:later']);
     expect(map.get('revs:later')).toEqual({ n7: 2, new: 5 });
     expect(await revsOf(kv)).toEqual(revs);
     // A storage opened again goes on from there.
@@ -54,6 +55,29 @@ describe('values kept for every note', () => {
     await again.save(change(revs));
     expect(map.get('revs:later')).toEqual({ n7: 2, new: 5, n8: 3 });
     expect(await revsOf(kv)).toEqual(revs);
+  });
+
+  it('takes the replica’s own counters, as they were when it was asked to save', async () => {
+    const { kv } = memoryKv();
+    const storage = new EngineStorage(kv);
+    const revs = new Map([['a', 1]]);
+    const saving = storage.save({ ...change({}), revs });
+    revs.set('a', 2);
+    await saving;
+    expect(await revsOf(kv)).toEqual({ a: 1 });
+    await storage.save({ ...change({}), revs });
+    expect(await revsOf(kv)).toEqual({ a: 2 });
+  });
+
+  it('writes the files’ ids again after a write that failed', async () => {
+    const { kv } = memoryKv();
+    const storage = new EngineStorage(kv);
+    const files = { ...change({}), meta: { ...EMPTY_META, mdIds: { blob: 'a' } } };
+    kv.fail = true;
+    await expect(storage.save(files)).rejects.toThrow('disk full');
+    kv.fail = false;
+    await storage.save(files);
+    expect((await new EngineStorage(kv).load())!.meta.mdIds).toEqual({ blob: 'a' });
   });
 
   it('writes them whole again after a note goes, or many change', async () => {

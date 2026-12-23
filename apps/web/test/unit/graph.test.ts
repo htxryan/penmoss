@@ -107,6 +107,14 @@ describe('graph input', () => {
       source,
     );
     expect(renamed.notes.find((note) => note.id === 'n2')?.title).toBe('Two');
+
+    // A file's name is what its node shows.
+    const file = (name: string) => [
+      { ...local('n1', []), attachments: [{ path: 'attachments/a.png', name }] },
+    ];
+    const pictured = cache.get(file('Moss'), source);
+    expect(cache.get(file('Moss'), source)).toBe(pictured);
+    expect(cache.get(file('Fern'), source)).not.toBe(pictured);
   });
 
   it('addresses the global and local graphs', () => {
