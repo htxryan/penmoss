@@ -20,9 +20,44 @@ export interface FolderTreeData {
   readonly tree: ReturnType<typeof buildTree>;
 }
 
-const built = new WeakMap<WorkspaceSnapshot, WeakMap<readonly NoteListEntry[], FolderTreeData>>();
+interface Built {
+  readonly byList: WeakMap<readonly NoteListEntry[], FolderTreeData>;
+  latest: { readonly list: readonly NoteListEntry[]; readonly data: FolderTreeData } | null;
+}
+
+const built = new WeakMap<WorkspaceSnapshot, Built>();
 /** Each notebook's last tree: the next one starts from its order (`buildTree`'s `previous`). */
 const last = new WeakMap<Workspace, FolderTreeData['tree']>();
+
+/**
+ * Whether two lists give the same tree: the same notes in the same order, and nothing the tree
+ * shows or sorts by differs. Typing changes the list once a second, by an edit time.
+ */
+function sameTree(
+  snapshot: WorkspaceSnapshot,
+  before: readonly NoteListEntry[],
+  list: readonly NoteListEntry[],
+): boolean {
+  if (before.length !== list.length) return false;
+  let sortsByTime: boolean | null = null;
+  return list.every((note, i) => {
+    const old = before[i]!;
+    if (old === note) return true;
+    if (
+      old.id !== note.id ||
+      old.title !== note.title ||
+      old.key !== note.key ||
+      old.kind !== note.kind
+    ) {
+      return false;
+    }
+    if (old.updatedAt === note.updatedAt) return true;
+    sortsByTime ??=
+      snapshot.rootSortMode === 'modified' ||
+      snapshot.folders.some((folder) => folder.sortMode === 'modified');
+    return !sortsByTime;
+  });
+}
 
 /** The tree for this snapshot and list, built at most once for both. */
 export function folderTreeOf(
@@ -31,12 +66,18 @@ export function folderTreeOf(
   /** The notebook it is drawn for, whose last tree it starts from. */
   workspace?: Workspace,
 ): FolderTreeData {
-  let byList = built.get(snapshot);
-  if (!byList) {
-    byList = new WeakMap();
-    built.set(snapshot, byList);
+  let known = built.get(snapshot);
+  if (!known) {
+    known = { byList: new WeakMap(), latest: null };
+    built.set(snapshot, known);
   }
+  const { byList, latest } = known;
   let data = byList.get(list);
+  if (!data && latest && sameTree(snapshot, latest.list, list)) {
+    data = latest.data;
+    byList.set(list, data);
+    known.latest = { list, data };
+  }
   if (!data) {
     const merged = mergeRegistry(snapshot, list);
     data = {
@@ -51,6 +92,7 @@ export function folderTreeOf(
     };
     if (workspace) last.set(workspace, data.tree);
     byList.set(list, data);
+    known.latest = { list, data };
   }
   return data;
 }
