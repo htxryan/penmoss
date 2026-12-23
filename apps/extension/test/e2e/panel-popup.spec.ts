@@ -362,3 +362,38 @@ test('panel edits Today, switches to This Week and designated notes with persist
 
   expect(errors).toEqual([]);
 });
+
+test('the popup’s Side Panel button opens the browser’s side panel, and Options shows the keys set', async () => {
+  const extensionId = await getExtensionId();
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+  await expect(popup.getByTestId('extension-popup')).toBeVisible({ timeout: 15_000 });
+  await popup.getByTestId('extension-popup-open-panel').click();
+  const [worker] = context.serviceWorkers();
+  await expect
+    .poll(
+      () =>
+        worker!.evaluate(async () => {
+          const g = globalThis as unknown as {
+            chrome: {
+              runtime: { getContexts(filter: { contextTypes: string[] }): Promise<unknown[]> };
+            };
+          };
+          return (await g.chrome.runtime.getContexts({ contextTypes: ['SIDE_PANEL'] })).length;
+        }),
+      { timeout: 15_000 },
+    )
+    .toBe(1);
+
+  const options = await context.newPage();
+  await options.goto(`chrome-extension://${extensionId}/options.html`);
+  const clip = await options.evaluate(async () => {
+    const g = globalThis as unknown as {
+      chrome: { commands: { getAll(): Promise<{ name: string; shortcut: string }[]> } };
+    };
+    return (await g.chrome.commands.getAll()).find((each) => each.name === 'clip-page')?.shortcut;
+  });
+  await expect(options.locator('[data-setting="extension-shortcut-clip"] kbd')).toHaveText(
+    clip || 'Not Set',
+  );
+});

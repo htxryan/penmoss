@@ -19,7 +19,7 @@ Penmoss is a local-first, git-backed notes app with no Penmoss account or hosted
 The Penmoss browser extension brings your notes directly into Chrome, Edge, Brave, Arc, Vivaldi, Opera, Chromium, Firefox, Zen, and LibreWolf:
 
 - **Side Panel:** Switch between **Today**, **This Week**, or any chosen note (picked from Quick Access or filtered by title or note key) using the full Penmoss editor.
-- **Quick Capture (`⌥⇧N`):** Capture a thought to Inbox or Today's Note from any tab.
+- **Quick Capture (`⌥⇧N`, or `Alt+Shift+Q`):** Capture a thought to Inbox or Today's Note from any tab.
 - **Web Clipping (`⌥⇧S` & right-click menu):** Clip the rendered page you are reading—including logged-in and script-drawn pages—with text, pictures, full-page screenshots, or **Selection Only** quotes.
 - **Optional Journal as New Tab:** Off by default. Turn it on in **Options** to show Today's Note and Quick Access in every new browser tab; when off, new tabs hand directly over to your browser's own new tab page.
 - **Mac-first sync with automatic Relay failover:** Connects directly to Penmoss for Mac over native messaging using your Mac's git credentials, and switches automatically to your self-hosted Penmoss relay when your Mac is unavailable.

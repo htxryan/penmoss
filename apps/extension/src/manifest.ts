@@ -48,13 +48,14 @@ export function buildManifest(
     chrome_url_overrides: {
       newtab: 'newtab.html',
     },
+    // Away from a Mac, Chrome keeps Alt+Shift+N (split view) and Alt+Shift+P (a tab group).
     commands: {
       _execute_action: {
-        suggested_key: { default: 'Alt+Shift+N' },
+        suggested_key: { default: 'Alt+Shift+Q', mac: 'Alt+Shift+N' },
         description: 'Open Quick Capture',
       },
       'open-panel': {
-        suggested_key: { default: 'Alt+Shift+P' },
+        suggested_key: { default: 'Alt+Shift+K', mac: 'Alt+Shift+P' },
         description: 'Open Penmoss Side Panel',
       },
       'clip-page': {

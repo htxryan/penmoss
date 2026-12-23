@@ -10,7 +10,13 @@ import { useEffect, useId, useState, type FormEvent } from 'react';
 import { record } from '../analytics';
 import { GroupHead, SettingRow, Switch } from '../settings/kit';
 import { ConfirmDialog } from '../shell';
-import { OPEN_NOTES_IN_OPTIONS, useJournalNewTab, useOpenNotesIn, type OpenNotesIn } from './prefs';
+import {
+  OPEN_NOTES_IN_OPTIONS,
+  useExtensionKeys,
+  useJournalNewTab,
+  useOpenNotesIn,
+  type OpenNotesIn,
+} from './prefs';
 import { currentExtensionBackend } from './start';
 import './extension-options.css';
 
@@ -30,6 +36,7 @@ export function ExtensionOptions() {
   const backend = currentExtensionBackend();
   const [openNotesIn, setOpenNotesIn] = useOpenNotesIn();
   const [journalNewTab, setJournalNewTab] = useJournalNewTab();
+  const keys = useExtensionKeys();
   const [, setTick] = useState(0);
   const [relayInput, setRelayInput] = useState(backend.relayUrl ?? '');
   const [busy, setBusy] = useState(false);
@@ -213,13 +220,13 @@ export function ExtensionOptions() {
         </GroupHead>
         <div className="settings-group" aria-labelledby={`${headingId}-shortcuts`}>
           <SettingRow setting="extension-shortcut-panel" label="Open Side Panel">
-            <kbd className="ext-kbd">⌥⇧P</kbd>
+            <kbd className="ext-kbd">{keys['open-panel']}</kbd>
           </SettingRow>
           <SettingRow setting="extension-shortcut-popup" label="Quick Capture">
-            <kbd className="ext-kbd">⌥⇧N</kbd>
+            <kbd className="ext-kbd">{keys._execute_action}</kbd>
           </SettingRow>
           <SettingRow setting="extension-shortcut-clip" label="Clip This Page">
-            <kbd className="ext-kbd">⌥⇧S</kbd>
+            <kbd className="ext-kbd">{keys['clip-page']}</kbd>
           </SettingRow>
         </div>
       </section>

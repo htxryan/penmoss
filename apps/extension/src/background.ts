@@ -107,9 +107,9 @@ export function createBackgroundController(
       return dispatchExtensionMessage(handlers, message);
     },
     handleContextMenuClick: (info, tab) => clip.handleContextMenuClick(info, tab),
-    async handleCommand(command: string): Promise<void> {
+    async handleCommand(command: string, windowId?: number): Promise<void> {
       if (command === 'open-panel') {
-        await openSidePanel(api);
+        await openSidePanel(api, windowId);
         return;
       }
       if (command === 'clip-page') {
@@ -147,8 +147,8 @@ if (api?.runtime) {
   }
 
   if (api.commands) {
-    api.commands.onCommand.addListener((command) => {
-      void controller.handleCommand(command);
+    api.commands.onCommand.addListener((command, tab) => {
+      void controller.handleCommand(command, tab?.windowId);
     });
   }
 }
