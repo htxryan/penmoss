@@ -30,6 +30,29 @@ export interface NoteListEntry {
   readonly tasks?: readonly ExtractedTask[];
 }
 
+/**
+ * Whether two lists name the same notes in the same order: ids, titles, keys and kinds. Typing
+ * changes the list once a second by an edit time, which moves no link and no row.
+ */
+export function sameNames(
+  before: readonly NoteListEntry[],
+  list: readonly NoteListEntry[],
+): boolean {
+  return (
+    before.length === list.length &&
+    list.every((note, i) => {
+      const old = before[i]!;
+      return (
+        old === note ||
+        (old.id === note.id &&
+          old.title === note.title &&
+          old.key === note.key &&
+          old.kind === note.kind)
+      );
+    })
+  );
+}
+
 /** Live changes from an open note, newer than either list. */
 export interface LiveNote {
   readonly title: string;

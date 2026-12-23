@@ -7,7 +7,7 @@ export { NoteDirectory } from './directory';
 export { useDeferredNoteList, useNoteEntry, useNoteList, useNotes, useSyncState } from './hooks';
 export { resolveInAppLink } from './in-app-link';
 export { setTabNotes } from './kept-editors';
-export { displayTitle, type NoteListEntry } from './list';
+export { displayTitle, type NoteListEntry, sameNames } from './list';
 export { newBase } from './new-base';
 export { isKeyRepeat, isRepeatedNewNote, type LastCreated } from './new-note';
 export { moveNotes, sendToTrash, tagNotes, trashNotes } from './note-actions';

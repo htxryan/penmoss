@@ -8,7 +8,7 @@
  */
 import { buildTree } from '@penmoss/core/workspace';
 import { useMemo } from 'react';
-import { folderTrail, type NoteListEntry, useNoteList } from '../notes';
+import { folderTrail, type NoteListEntry, sameNames, useNoteList } from '../notes';
 import { useWorkspace, useWorkspaceState } from './hooks';
 import { mergeRegistry, registeredNotes, type MergedNotes } from './model';
 import type { Workspace } from './service';
@@ -29,34 +29,19 @@ const built = new WeakMap<WorkspaceSnapshot, Built>();
 /** Each notebook's last tree: the next one starts from its order (`buildTree`'s `previous`). */
 const last = new WeakMap<Workspace, FolderTreeData['tree']>();
 
-/**
- * Whether two lists give the same tree: the same notes in the same order, and nothing the tree
- * shows or sorts by differs. Typing changes the list once a second, by an edit time.
- */
+/** Whether two lists give the same tree: it shows names, and sorts by them or by edit times. */
 function sameTree(
   snapshot: WorkspaceSnapshot,
   before: readonly NoteListEntry[],
   list: readonly NoteListEntry[],
 ): boolean {
-  if (before.length !== list.length) return false;
-  let sortsByTime: boolean | null = null;
-  return list.every((note, i) => {
-    const old = before[i]!;
-    if (old === note) return true;
-    if (
-      old.id !== note.id ||
-      old.title !== note.title ||
-      old.key !== note.key ||
-      old.kind !== note.kind
-    ) {
-      return false;
-    }
-    if (old.updatedAt === note.updatedAt) return true;
-    sortsByTime ??=
-      snapshot.rootSortMode === 'modified' ||
-      snapshot.folders.some((folder) => folder.sortMode === 'modified');
-    return !sortsByTime;
-  });
+  const byTime =
+    snapshot.rootSortMode === 'modified' ||
+    snapshot.folders.some((folder) => folder.sortMode === 'modified');
+  return (
+    sameNames(before, list) &&
+    (!byTime || list.every((note, i) => note.updatedAt === before[i]!.updatedAt))
+  );
 }
 
 /** The tree for this snapshot and list, built at most once for both. */

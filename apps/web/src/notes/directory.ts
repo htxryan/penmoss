@@ -17,7 +17,7 @@ import type {
   NoteCandidate,
   OpenWhere,
 } from '@penmoss/editor';
-import { displayTitle, type NoteListEntry } from './list';
+import { displayTitle, type NoteListEntry, sameNames } from './list';
 import type { Notes } from './service';
 
 export interface DirectoryOptions {
@@ -330,7 +330,9 @@ export class NoteDirectory implements LinkServices {
   private list(): void {
     const current = this.options.notes.list();
     if (current !== this.entries) {
+      const same = sameNames(this.entries, current);
       this.entries = current;
+      if (same) return;
       this.resolved.clear();
       const keys = new Map<string, NoteListEntry[]>();
       for (const entry of current) {
