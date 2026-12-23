@@ -315,7 +315,7 @@ export function Palette({
       <PickerListbox picker={picker} label={`${label} results`}>
         {items.length === 0 ? (
           <p className="dlg-empty" role="status">
-            No matches for “{query}”
+            {query.trim() === '' ? 'No notes yet.' : `No matches for “${query}”`}
           </p>
         ) : (
           items.map((item, index) => {

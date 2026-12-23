@@ -189,3 +189,24 @@ export function shortWhen(
     .format(time)
     .replace(/\u202f/g, ' ');
 }
+
+/**
+ * When a note was made, from its `created`: a moment as `shortWhen` writes it, or the day alone,
+ * "Dec 23", for a daily or weekly note, whose `created` is a day with no time and so the same day
+ * in every zone. "Unknown" without one; text that is no date is shown as written. Android's
+ * `createdLabel` (`ui/note/NoteInfo.kt`) writes the same.
+ */
+export function createdWhen(
+  created: string | undefined,
+  now: number = Date.now(),
+  timeZone?: string,
+): string {
+  if (!created) return 'Unknown';
+  const at = Date.parse(created);
+  if (!Number.isFinite(at)) return created;
+  // `Date.parse` reads a day with no time as midnight UTC, so it is written in UTC too.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(created)) {
+    return dayFormat('UTC', yearOf(at, 'UTC') !== yearOf(now, timeZone)).format(at);
+  }
+  return shortWhen(at, now, timeZone);
+}

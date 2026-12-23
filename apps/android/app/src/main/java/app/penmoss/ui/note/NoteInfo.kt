@@ -87,11 +87,14 @@ import app.penmoss.ui.common.SQUARE
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.noteCount
 import app.penmoss.ui.common.roles
+import app.penmoss.ui.common.shortDay
 import app.penmoss.ui.common.shortWhen
 import app.penmoss.ui.settings.Segments
 import app.penmoss.ui.settings.SettingsIcons
 import java.io.IOException
+import java.time.LocalDate
 import java.time.OffsetDateTime
+import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -126,11 +129,19 @@ internal fun infoKind(info: FromEditor.NoteInfo?): InfoKind? = kindLabel(info?.k
 /** One row of the sheet's details: a label and what it says. */
 data class InfoRow(val label: String, val value: String)
 
-/** When frontmatter `created` (with its offset) was, in this phone's words; as the web's `createdLabel`. */
-internal fun createdLabel(iso: String?, now: Long = System.currentTimeMillis()): String {
+/**
+ * When frontmatter `created` (with its offset) was, in this phone's words, or the day alone for a
+ * daily or weekly note, whose `created` has no time; as core's `createdWhen`.
+ */
+internal fun createdLabel(iso: String?, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): String {
     if (iso.isNullOrBlank()) return "Unknown"
-    val time = runCatching { OffsetDateTime.parse(iso).toInstant().toEpochMilli() }.getOrNull() ?: return iso
-    return shortWhen(time, now)
+    val day = runCatching { LocalDate.parse(iso) }.getOrNull()
+    val time = runCatching { OffsetDateTime.parse(iso).toInstant().toEpochMilli() }.getOrNull()
+    return when {
+        day != null -> shortDay(day.atStartOfDay(zone).toInstant().toEpochMilli(), now, zone)
+        time != null -> shortWhen(time, now, zone)
+        else -> iso
+    }
 }
 
 /**
