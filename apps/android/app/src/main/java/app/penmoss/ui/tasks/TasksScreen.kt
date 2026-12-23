@@ -75,6 +75,7 @@ internal fun NavGraphBuilder.taskRoutes(root: RootUi) {
             onOpenNote = root::openNote,
             onOpenTask = { noteId, heading -> root.openNoteAt(noteId, heading) },
             say = root::say,
+            sayUndoable = root::sayUndoable,
         )
     }
 }
@@ -87,12 +88,14 @@ internal fun TasksRoute(
     onOpenNote: (String) -> Unit,
     onOpenTask: (noteId: String, heading: String?) -> Unit,
     say: (Said) -> Unit,
+    sayUndoable: (Said, suspend () -> Said?) -> Unit,
 ) {
     TrackedScreen("tasks")
     val model = viewModel { TasksModel(graph) }
     val sayNow by rememberUpdatedState(say)
-    val haptics = LocalHapticFeedback.current
+    val sayUndoableNow by rememberUpdatedState(sayUndoable)
     LaunchedEffect(model) { model.said.collect { sayNow(it) } }
+    LaunchedEffect(model) { model.left.collect { task -> sayUndoableNow(tickedSaid(task)) { model.undo(task) } } }
 
     LaunchedEffect(model.status, model.query) {
         // Typing asks once it pauses, not for every letter.
@@ -124,113 +127,131 @@ internal fun TasksRoute(
         modifier = Modifier.testTag("tasksScreen"),
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            SingleChoiceSegmentedButtonRow(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("tasksStatus"),
-            ) {
-                STATUS_OPTIONS.forEachIndexed { index, (value, label) ->
-                    SegmentedButton(
-                        selected = model.status == value,
-                        onClick = trackedClick("tasks.filter.status") { model.status = value },
-                        shape = SegmentedButtonDefaults.itemShape(index, STATUS_OPTIONS.size, SQUARE),
-                        icon = {},
-                        modifier = Modifier.testTag("tasksStatus-$value"),
-                    ) { SegmentLabel(label) }
-                }
-            }
-            OutlinedTextField(
-                value = model.query,
-                onValueChange = { model.query = it },
-                singleLine = true,
-                placeholder = { Text("Filter tasks") },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag("tasksFilter"),
-            )
+            TasksFilters(model)
             HorizontalDivider(Modifier.padding(top = 8.dp))
             when {
                 !model.loaded -> Spacer(Modifier.fillMaxSize())
-                grouped.isEmpty() -> EmptyMessage(
-                    when {
-                        model.query.isNotBlank() -> "No tasks match “${model.query.trim()}”."
-                        model.status == "open" -> "Every task here is complete."
-                        model.status == "completed" -> "Completed tasks appear here once ticked."
-                        else -> "Checklist items and checkbox symbols in your notes show up here."
-                    },
-                )
+                grouped.isEmpty() -> EmptyMessage(noTasks(model.status, model.query.trim()))
                 else -> LazyColumn(Modifier.fillMaxSize().testTag("tasksList")) {
                     for (group in grouped) {
                         val first = group.first()
-                        val noteTitle = Items.noteTitle(first.noteTitle)
                         item(key = "head-${first.noteId}") {
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable(role = Role.Button, onClick = trackedClick("tasks.open-note") { onOpenNote(first.noteId) })
-                                    .padding(horizontal = 16.dp, vertical = 10.dp)
-                                    .testTag("tasksGroup-${first.noteId}"),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                first.noteKey?.takeIf { it.isNotEmpty() }?.let { KeyChip(it) }
-                                Text(
-                                    noteTitle,
-                                    style = MaterialTheme.roles.listHead,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Text(group.size.toString(), style = MaterialTheme.roles.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
+                            TasksNoteHead(first, group.size) { onOpenNote(first.noteId) }
                         }
                         items(group, key = { "${it.noteId}-${it.index}" }) { task ->
-                            Row(
-                                Modifier
-                                    .animateItem()
-                                    .fillMaxWidth()
-                                    .clickable(
-                                        role = Role.Button,
-                                        onClick = trackedClick("tasks.open") { onOpenTask(task.noteId, task.heading) },
-                                    )
-                                    .padding(start = 8.dp, end = 16.dp, top = 4.dp, bottom = 4.dp)
-                                    .testTag("taskRow-${task.noteId}-${task.index}"),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Checkbox(
-                                    checked = task.checked,
-                                    onCheckedChange = trackedToggle("tasks.toggle") { checked ->
-                                        haptics.performHapticFeedback(if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
-                                        model.toggle(task, checked)
-                                    },
-                                    modifier = Modifier
-                                        .semantics { contentDescription = task.text.ifEmpty { "Untitled task" } }
-                                        .testTag("taskCheck-${task.noteId}-${task.index}"),
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        task.text.ifEmpty { "Untitled task" },
-                                        style = MaterialTheme.roles.body.copy(
-                                            textDecoration = if (task.checked) TextDecoration.LineThrough else TextDecoration.None,
-                                        ),
-                                        color = if (task.checked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    task.heading?.takeIf { it.isNotEmpty() }?.let { heading ->
-                                        Text(
-                                            heading,
-                                            style = MaterialTheme.roles.meta,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                }
-                            }
+                            TaskRow(task, { model.toggle(task, it) }, Modifier.animateItem()) { onOpenTask(task.noteId, task.heading) }
                         }
                         item(key = "div-${first.noteId}") {
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Which tasks the list shows: Open, Completed or All, and those holding what is typed. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TasksFilters(model: TasksModel) {
+    SingleChoiceSegmentedButtonRow(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("tasksStatus"),
+    ) {
+        STATUS_OPTIONS.forEachIndexed { index, (value, label) ->
+            SegmentedButton(
+                selected = model.status == value,
+                onClick = trackedClick("tasks.filter.status") { model.status = value },
+                shape = SegmentedButtonDefaults.itemShape(index, STATUS_OPTIONS.size, SQUARE),
+                icon = {},
+                modifier = Modifier.testTag("tasksStatus-$value"),
+            ) { SegmentLabel(label) }
+        }
+    }
+    OutlinedTextField(
+        value = model.query,
+        onValueChange = { model.query = it },
+        singleLine = true,
+        placeholder = { Text("Filter tasks") },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag("tasksFilter"),
+    )
+}
+
+/** Why the list is empty. */
+private fun noTasks(status: String, query: String): String = when {
+    query.isNotEmpty() -> "No tasks match “$query”."
+    status == "open" -> "Every task here is complete."
+    status == "completed" -> "Completed tasks appear here once ticked."
+    else -> "Checklist items and checkbox symbols in your notes show up here."
+}
+
+/** The note its tasks below are in, and how many show. */
+@Composable
+private fun TasksNoteHead(first: TaskItem, count: Int, onOpen: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = trackedClick("tasks.open-note", onOpen))
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .testTag("tasksGroup-${first.noteId}"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        first.noteKey?.takeIf { it.isNotEmpty() }?.let { KeyChip(it) }
+        Text(
+            Items.noteTitle(first.noteTitle),
+            style = MaterialTheme.roles.listHead,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Text(count.toString(), style = MaterialTheme.roles.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun TaskRow(task: TaskItem, onToggle: (Boolean) -> Unit, modifier: Modifier = Modifier, onOpen: () -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clickable(
+                role = Role.Button,
+                onClick = trackedClick("tasks.open", onOpen),
+            )
+            .padding(start = 8.dp, end = 16.dp, top = 4.dp, bottom = 4.dp)
+            .testTag("taskRow-${task.noteId}-${task.index}"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(
+            checked = task.checked,
+            onCheckedChange = trackedToggle("tasks.toggle") { checked ->
+                haptics.performHapticFeedback(if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+                onToggle(checked)
+            },
+            modifier = Modifier
+                .semantics { contentDescription = task.text.ifEmpty { "Untitled task" } }
+                .testTag("taskCheck-${task.noteId}-${task.index}"),
+        )
+        Spacer(Modifier.width(4.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                task.text.ifEmpty { "Untitled task" },
+                style = MaterialTheme.roles.body.copy(
+                    textDecoration = if (task.checked) TextDecoration.LineThrough else TextDecoration.None,
+                ),
+                color = if (task.checked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            task.heading?.takeIf { it.isNotEmpty() }?.let { heading ->
+                Text(
+                    heading,
+                    style = MaterialTheme.roles.meta,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

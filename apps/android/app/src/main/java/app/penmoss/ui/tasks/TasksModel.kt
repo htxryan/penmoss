@@ -57,6 +57,11 @@ internal class TasksModel(
     /** What went wrong, in order, for the screen's snackbar. */
     val said: Flow<Said> = saying.receiveAsFlow()
 
+    private val leaving = Channel<TaskItem>(Channel.UNLIMITED)
+
+    /** Each task a tick took out of the list, as it is now: Open and Completed show only their own. */
+    val left: Flow<TaskItem> = leaving.receiveAsFlow()
+
     suspend fun reload() {
         attempt { list(status, query.trim().ifEmpty { null }) }
             .onSuccess { read = it }
@@ -70,10 +75,32 @@ internal class TasksModel(
         ticking = ticking + (place to checked)
         work.launch {
             attempt { tick(task, checked) }
-                .onSuccess { reload() }
-                .onFailure { saying.trySend(Said(it.message ?: "Couldn’t update task.", SnackbarTone.Error)) }
+                .onSuccess {
+                    reload()
+                    if (read.none { it.noteId == task.noteId && it.index == task.index }) leaving.trySend(task.copy(checked = checked))
+                }
+                .onFailure { saying.trySend(refused(it)) }
             // Ticked again meanwhile: that one's own answer lets go of it.
             if (ticking[place] == checked) ticking = ticking - place
         }
     }
+
+    /** Takes back the tick that made [task] leave; what to say when it could not be, else null: the row is back. */
+    suspend fun undo(task: TaskItem): Said? {
+        attempt { tick(task, !task.checked) }.onFailure { return refused(it) }
+        reload()
+        return null
+    }
+
+    private fun refused(why: Throwable) = Said(why.message ?: "Couldn’t update task.", SnackbarTone.Error)
 }
+
+/** What a tick that took [task] out of the list says, in the Mac's words. */
+internal fun tickedSaid(task: TaskItem): Said {
+    val text = task.text.trim().ifEmpty { "Untitled task" }
+    val short = if (text.length > SAID_TASK_CHARS) text.take(SAID_TASK_CHARS).trimEnd() + "…" else text
+    return Said("${if (task.checked) "Completed" else "Reopened"} “$short”.", SnackbarTone.Done)
+}
+
+/** The most of a task's words a snackbar shows: about two of its lines. */
+private const val SAID_TASK_CHARS = 80
