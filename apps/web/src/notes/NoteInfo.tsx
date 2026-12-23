@@ -22,7 +22,7 @@ import type { Yjs14Replica } from '@penmoss/model/yjs14';
 import type { MetadataField } from '@penmoss/core/note-metadata';
 import { Icon } from '@penmoss/ui/icons';
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
-import { shortWhen } from '@penmoss/core/words';
+import { createdWhen, shortWhen } from '@penmoss/core/words';
 import { useTypedLength } from '../analytics';
 import { NoteTags } from '../tags';
 import { useAllSources, useSource } from '../sources';
@@ -230,13 +230,6 @@ export function PinnedMetadata({
   );
 }
 
-/** When `iso` (frontmatter `created`, with its offset) was, in this device's words. */
-function createdLabel(iso: string | undefined): string {
-  if (!iso) return 'Unknown';
-  const time = Date.parse(iso);
-  return Number.isFinite(time) ? shortWhen(time) : iso;
-}
-
 /** The details, read from the note's document at most every 300 ms while it changes (not per keystroke). */
 function useNoteDetails(noteId: string, replica: Yjs14Replica | null) {
   const [details, setDetails] = useState<{
@@ -292,7 +285,7 @@ function useFieldTexts(
     notebook,
     folder: folder.length > 0 ? folder.join(' / ') : 'Top level',
     created: details
-      ? `Created ${createdLabel(typeof created === 'string' ? created : undefined)}`
+      ? `Created ${createdWhen(typeof created === 'string' ? created : undefined)}`
       : '',
     edited: entry?.updatedAt ? `Edited ${shortWhen(entry.updatedAt)}` : '',
     words: doc ? wordsLabel(doc.words) : '',
@@ -568,7 +561,7 @@ export function InfoPanel({
           <>
             <dt>Created</dt>
             <dd data-testid="info-created">
-              {createdLabel(typeof fields['created'] === 'string' ? fields['created'] : undefined)}
+              {createdWhen(typeof fields['created'] === 'string' ? fields['created'] : undefined)}
             </dd>
           </>
         )}

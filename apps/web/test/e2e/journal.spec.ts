@@ -301,6 +301,25 @@ test('Kind is a label on periodic notes only', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test.describe('west of UTC', () => {
+  test.use({ timezoneId: 'America/Chicago' });
+
+  test('today’s note was created today, not the evening before', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await ready(page);
+    await page.locator('button[data-command="journal.today"]').first().click();
+    await expect(page.getByTestId('note-view')).toHaveAttribute('data-ready', 'true');
+    const day = await page.getByTestId('note-title').inputValue();
+    await openInfo(page);
+    await expect(info(page).getByTestId('info-created')).toHaveText(
+      new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(
+        Date.parse(day),
+      ),
+    );
+  });
+});
+
 // T39 pass 2.
 test('the calendar is one Tab stop, moved around with the arrow keys', async ({ page }) => {
   const errors = collectErrors(page);
