@@ -65,8 +65,12 @@ test('the palette runs commands and opens notes from the keyboard', async ({ pag
 
   await newNote(page, `Another note ${TAG}`);
 
-  // Notes are fuzzy-searched too.
+  // Before anything is typed, the first note is the one before this, which isn't offered.
   await page.keyboard.press('ControlOrMeta+KeyK');
+  await expect(palette.getByRole('option').first()).toContainText(`Palette target ${TAG}`);
+  await expect(palette.getByRole('option', { name: `Another note ${TAG}` })).toHaveCount(0);
+
+  // Notes are fuzzy-searched too.
   await input.fill(`ptarget ${TAG}`);
   const option = palette.getByRole('option').first();
   await expect(option).toContainText(`Palette target ${TAG}`);
