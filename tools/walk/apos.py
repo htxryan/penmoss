@@ -25,42 +25,34 @@ time.sleep(20)
 shot('0-home'); print(said())
 
 
-@step('1-search')
+def searching(name, query):
+    @step('search-' + name)
+    def _():
+        tap('Search'); time.sleep(1); adrv.type_text(query, chunk=1); time.sleep(4); shot('search-' + name)
+        r = said(); return query, [t for t in r if t in ('Ryan’s List', "Ryan's Other Page", 'Elsewhere', 'Rain Gauge', 'No results') or t.startswith('No notes match')]
+
+
+# Each with a control that has no apostrophe.
+searching('ryans', "ryan's")
+searching('ryans-li', "ryan's li")
+searching('ryans-list', "ryan's list")
+searching('ryans-ot', "ryan's ot")
+searching('ryans-l', "ryan's l")
+searching('control-rain-g', 'rain g')
+searching('control-rain-ga', 'rain ga')
+
+
+@step('link')
 def _():
-    tap('Search'); time.sleep(1); adrv.type_text("ryan's l", chunk=1); time.sleep(4); shot('1-search-ryan')
-    return said()
-
-
-@step('2-search-action')
-def _():
-    tap('Search'); time.sleep(1); adrv.type_text("today's", chunk=1); time.sleep(4); shot('2-search-today')
-    return said()
-
-
-@step('3-link')
-def _():
-    tap('Elsewhere'); time.sleep(8); shot('3-elsewhere')
-    line = [n for n in nodes() if 'Start here' in n['text']][-1]
-    x1, y1, x2, y2 = line['b']
-    adrv.tap_xy(x1 + 330, (y1 + y2) // 2); time.sleep(3)
+    tap('Elsewhere'); time.sleep(8); shot('link-0')
+    adrv.tap_xy(330, 520); time.sleep(4); shot('link-1')
     adrv.key(123)  # End
-    adrv.type_text(" [[ryan's l", chunk=1); time.sleep(3); shot('3-link-menu'); menu = said()
-    adrv.key(66); time.sleep(3); shot('3-link-made')
+    adrv.type_text(" [[ryan's l", chunk=1); time.sleep(3); shot('link-menu'); menu = said()
+    rows = [n for n in nodes() if 'Ryan’s List' in (n['text'] + n['desc'])]
+    if rows:
+        adrv.tap_xy(*adrv.center(rows[0]))
+    time.sleep(3); shot('link-made')
     return {'menu': menu, 'made': said()}
-
-
-@step('4-find')
-def _():
-    tap('Ryan’s List'); time.sleep(8); shot('4-note')
-    out = {}
-    for name, query in (('apostrophe', "it's"), ('quotes', '"so"')):
-        tap('Note Actions'); time.sleep(1); n = adrv.scroll_to('Find in Note'); adrv.tap_xy(*adrv.center(n)); time.sleep(2)
-        adrv.type_text(query, chunk=1); time.sleep(2); shot('4-find-' + name); out[name] = said()
-        if name == 'apostrophe':
-            back(); time.sleep(1); back(); time.sleep(2)
-            if not adrv.find('Note Actions'):
-                tap('Ryan’s List'); time.sleep(6)
-    return out
 
 
 sys.exit(0)
