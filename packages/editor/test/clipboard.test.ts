@@ -202,6 +202,56 @@ describe('pasting plain text', () => {
   });
 });
 
+describe('pasting plain text whose layout means something (A2046)', () => {
+  it.each([
+    ['function a() {\n  if (b) {\n    return c;\n  }\n}'],
+    ['def a(x):\n    if x:\n        return 1\n\n    return 2'],
+    ['call(\n  one,\n  two,\n)'],
+    ['{\n  "name": "Ann"\n}'],
+    ['<ul class="a">\n  <li>One</li>\n</ul>'],
+    ['jobs:\n  build:\n    runs-on: ubuntu-latest'],
+    ['for f in *; do\n  echo "$f"\ndone'],
+    ['class A\n  def b\n    1\n  end\nend'],
+  ])('keeps code %j as it is, in a code block', (code) => {
+    const collab = openEditor();
+    paste(collab, { 'text/plain': `${code}\n` });
+    const block = collab.editor.state.doc.firstChild!;
+    expect(block.type.name).toBe('codeBlock');
+    expect(block.textContent).toBe(code);
+  });
+
+  it.each([
+    ['Shopping:\n  milk\n  eggs'],
+    ['Dear Bob,\n\n    Thanks for lunch.\n\nAnn'],
+    ['12 High Street\nLondon\n  W1'],
+    ['if you can, come\n  or see what I could do\n    next'],
+    ['For more information:\nsee the site'],
+  ])('reads %j as prose', (text) => {
+    const collab = openEditor();
+    paste(collab, { 'text/plain': text });
+    collab.editor.state.doc.forEach((node) => expect(node.type.name).toBe('paragraph'));
+  });
+
+  it('pastes tab-separated rows as a table, and ⌘⇧V as text', () => {
+    const collab = openEditor();
+    paste(collab, { 'text/plain': 'Item\tQty\nBeans\t3\nCarrots\t\n' });
+    expect(collab.editor.state.doc.firstChild!.type.name).toBe('table');
+    expect(markdownOf(collab)).toMatch(
+      /^\| Item \| Qty \|\n\| -+ \| -+ \|\n\| Beans \| 3 \|\n\| Carrots \|\s+\|\n/,
+    );
+    const plain = openEditor();
+    pressPastePlain(plain);
+    paste(plain, { 'text/plain': 'Item\tQty\nBeans\t3' });
+    expect(plain.editor.state.doc.firstChild!.type.name).toBe('paragraph');
+  });
+
+  it('leaves tabs that are not columns as text', () => {
+    const collab = openEditor();
+    paste(collab, { 'text/plain': '\tOne line in\n\tand another' });
+    expect(collab.editor.state.doc.firstChild!.type.name).toBe('paragraph');
+  });
+});
+
 describe('paste and match style (⌘⇧V)', () => {
   it('inserts markdown and HTML as plain text styled like the text around it', () => {
     const collab = editorWith('Make it **bold here** please');
