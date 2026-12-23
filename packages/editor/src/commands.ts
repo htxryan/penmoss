@@ -38,6 +38,7 @@ import { comboFromKeymapName, formatCombo } from './keys';
 import type { LineSymbol } from '@penmoss/core/line-symbols';
 import { isApplePlatform } from './keys';
 import { codeBlockInListItem, inListItemLine } from './extensions/code-block';
+import { toggleQuote } from './extensions/block-edges';
 import { foldAtSelection, setAllFolded, unfoldAtSelection } from './extensions/fold';
 
 export interface EditorCommandContext {
@@ -196,7 +197,12 @@ const FORMATTING: readonly EditorCommand[] = [
     title: 'Quote',
     keys: ['Mod+Shift+B'],
     area: 'Editor',
-    run: ({ editor }) => chain(editor).toggleBlockquote().run(),
+    // Always taken: the key without its Shift is Bold, which ProseMirror would try next.
+    run: ({ editor }) => {
+      if (!editor.view.hasFocus()) editor.view.focus();
+      toggleQuote(editor.state, editor.view.dispatch);
+      return true;
+    },
   },
   {
     id: 'editor.codeBlock',

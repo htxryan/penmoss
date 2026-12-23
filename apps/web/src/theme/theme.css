@@ -416,12 +416,14 @@ fieldset:disabled .theme-card {
     height: 4.25rem;
   }
 
+  /* Equal segments, each as wide as the widest needs: a label wraps only when the row is full. */
   .seg {
-    display: flex;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
   }
 
   .seg-option {
-    flex: 1;
     justify-content: center;
   }
 

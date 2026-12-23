@@ -16,12 +16,13 @@
  */
 import { Templates } from './extensions/templates';
 import { markSpecs, nodeSpecs, type MarkName, type NodeName } from '@penmoss/core/schema';
-import type { AnyExtension, Attributes, Mark, Node } from '@tiptap/core';
+import { InputRule, type AnyExtension, type Attributes, type Mark, type Node } from '@tiptap/core';
 import { Bold } from '@tiptap/extension-bold';
 import { Code } from '@tiptap/extension-code';
 import { Heading, type HeadingOptions, type Level } from '@tiptap/extension-heading';
 import { Paragraph } from '@tiptap/extension-paragraph';
 import { Highlight } from '@tiptap/extension-highlight';
+import { HorizontalRule } from '@tiptap/extension-horizontal-rule';
 import { Italic } from '@tiptap/extension-italic';
 import { Link } from '@tiptap/extension-link';
 import {
@@ -42,6 +43,8 @@ import { ChecklistShortcut } from './extensions/checklist';
 import { Folding } from './extensions/fold';
 import { Find } from './extensions/find';
 import { ListJoin } from './extensions/list-join';
+import { BlockEdges } from './extensions/block-edges';
+import { markRules } from './extensions/mark-rules';
 import { TitleArrowUp, TitleHandoff } from './extensions/title-handoff';
 import { blockTypeKey } from './block-keys';
 import { CodeHighlight, PenmossCodeBlock } from './extensions/code-block';
@@ -203,8 +206,20 @@ export function alignMark<O, S>(extension: Mark<O, S>, name: MarkName): Mark<O, 
     addAttributes() {
       return alignAttributes(this.parent?.() ?? {}, spec.attrs);
     },
+    addInputRules() {
+      const fences = MARK_FENCES[name];
+      return fences ? markRules(this.type, ...fences) : (this.parent?.() ?? []);
+    },
   });
 }
+
+/** The marks typed between fences, by markdown's reading of them (mark-rules.ts). */
+const MARK_FENCES: Partial<Record<MarkName, readonly string[]>> = {
+  bold: ['**', '__'],
+  italic: ['*', '_'],
+  strike: ['~~'],
+  highlight: ['=='],
+};
 
 export interface NoteExtensionsOptions {
   /** Storage and display for pasted and dropped images (T10). */
@@ -356,6 +371,26 @@ export function noteExtensions(options: NoteExtensionsOptions = {}): AnyExtensio
       orderedList: false,
       listItem: false,
       listKeymap: false,
+      horizontalRule: false,
+    }),
+    // Not in a table's cell, where it cut the table in two.
+    HorizontalRule.extend({
+      addCommands() {
+        const parent = this.parent?.();
+        return {
+          setHorizontalRule: () => (props) =>
+            !props.editor.isActive('table') && (parent?.setHorizontalRule?.()(props) ?? false),
+        };
+      },
+      addInputRules() {
+        return (this.parent?.() ?? []).map(
+          (rule) =>
+            new InputRule({
+              find: rule.find,
+              handler: (props) => (this.editor.isActive('table') ? null : rule.handler(props)),
+            }),
+        );
+      },
     }),
     alignNode(
       Heading.extend({
@@ -404,6 +439,7 @@ export function noteExtensions(options: NoteExtensionsOptions = {}): AnyExtensio
     TableShortcuts,
     ChecklistShortcut,
     ListJoin,
+    BlockEdges,
     TitleHandoff,
     TitleArrowUp,
     alignNode(InlineMath, 'inlineMath'),

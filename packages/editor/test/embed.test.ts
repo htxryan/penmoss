@@ -198,7 +198,7 @@ describe('embed view', () => {
     expect(embed().textContent).not.toContain('No note called');
     embed().querySelector<HTMLElement>('.pm-embed-title')!.click();
     expect(fake.services.open).toHaveBeenCalledWith('g', null, undefined);
-    expect(collab.editor.getJSON().content[0].attrs).toMatchObject({
+    expect(collab.editor.getJSON().content[0]?.attrs).toMatchObject({
       noteId: null,
       target: 'garden',
     });

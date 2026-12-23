@@ -91,6 +91,7 @@
 
   .symbol-row .colour-trigger {
     width: 100%;
+    min-width: 0;
   }
 
   .symbol-row .symbol-kind-does,

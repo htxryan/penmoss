@@ -288,6 +288,9 @@ class MdastToDoc {
     // task items becomes a task list and each run of plain items a bullet list, side
     // by side, as the editor holds them (A157). Written back, the lists alternate
     // bullets (`-`, `*`) so they stay apart.
+    // An item that is only `[ ]` or `[x]` is an empty task, as Obsidian reads it: GFM wants a word
+    // after the box, so it comes as text.
+    for (const item of node.children) this.readEmptyTask(item);
     const isTask = (item: ListItem) => typeof item.checked === 'boolean';
     const runs: ListItem[][] = [];
     for (const item of node.children) {
@@ -303,6 +306,19 @@ class MdastToDoc {
         items.map((item) => this.listItem(item, task ? 'taskItem' : 'listItem')),
       );
     });
+  }
+
+  private readEmptyTask(item: ListItem): void {
+    const first = item.children[0];
+    if (typeof item.checked === 'boolean' || first?.type !== 'paragraph') return;
+    const only = first.children[0];
+    if (first.children.length !== 1 || only?.type !== 'text') return;
+    const box = /^\[([ xX])\]$/.exec(only.value);
+    // As it was written: `\[ ]` is those three characters.
+    const at = only.position?.start.offset;
+    if (!box || at === undefined || this.source[at] !== '[') return;
+    item.checked = box[1] !== ' ';
+    first.children = [];
   }
 
   /**

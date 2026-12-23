@@ -255,6 +255,53 @@ describe('parseMarkdown', () => {
     });
   });
 
+  describe('a task with no words yet (A2022)', () => {
+    it('is a task, and its list stays one list', () => {
+      for (const box of ['- [ ]', '- [ ] ']) {
+        const { doc } = parseMarkdown(`- [x] one\n${box}\n- [ ] two\n`);
+        expect(doc.childCount).toBe(1);
+        expect(doc.firstChild!.children.map((item) => item.attrs['checked'] as boolean)).toEqual([
+          true,
+          false,
+          false,
+        ]);
+        expect(serializeMarkdown({ frontmatter: null, doc })).toBe(
+          '- [x] one\n- [ ] \n- [ ] two\n',
+        );
+      }
+    });
+
+    it('keeps its tick and what is under it', () => {
+      const markdown = '- [x] \n  - [ ] under\n';
+      const { doc } = parseMarkdown(markdown);
+      expect(doc.firstChild!.firstChild!.attrs['checked']).toBe(true);
+      expect(doc.textContent).toBe('under');
+      expect(roundTrip(markdown)).toBe(markdown);
+    });
+
+    it('leaves an escaped box, a link and a numbered item as text', () => {
+      expect(firstBlock('- \\[ ]').type.name).toBe('bulletList');
+      expect(firstBlock('- [x]\n\n[x]: https://example.com').type.name).toBe('bulletList');
+      expect(firstBlock('1. [ ]').type.name).toBe('orderedList');
+    });
+  });
+
+  it('drops a line break at either end of a line, with the spaces around it (A2022)', () => {
+    const { nodes } = schema;
+    const br = nodes['hardBreak']!.create();
+    const line = nodes['paragraph']!.create(null, [
+      schema.text(' '),
+      br,
+      schema.text('a'),
+      br,
+      schema.text('b'),
+      br,
+      schema.text(' '),
+    ]);
+    const doc = nodes['doc']!.create(null, [line]);
+    expect(serializeMarkdown({ frontmatter: null, doc })).toBe('a\\\nb\n');
+  });
+
   describe('<br> outside tables (A157)', () => {
     it('reads <br> between text as a hard break, dropping the spaces around it', () => {
       const block = firstBlock('one <br> two<br/>three<BR />four');

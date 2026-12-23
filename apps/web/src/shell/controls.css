@@ -151,8 +151,16 @@
  * its hover box is not 4px shorter than its neighbour; as are a symbol's icon buttons, in a row
  * of full-height controls (A988). A minimum, so touch keeps its 44px.
  */
-:is(.capture, .comment-popover, .feedback-dlg, .first-run, .new-base-dlg, .trash, .settings-content)
-  .btn.quiet:is(.btn:not(.quiet) ~ *, :has(~ .btn:not(.quiet))),
+:where(
+    .capture,
+    .comment-popover,
+    .feedback-dlg,
+    .first-run,
+    .new-base-dlg,
+    .trash,
+    .settings-content
+  )
+  .btn.quiet:where(.btn:not(.quiet) ~ *, :has(~ .btn:not(.quiet))),
 .symbol-actions .btn.quiet {
   min-height: var(--pm-control);
 }

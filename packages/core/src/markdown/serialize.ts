@@ -139,12 +139,21 @@ class DocToMdast {
   private list(node: PMNode): List {
     const items: ListItem[] = [];
     node.forEach((item) => {
-      items.push({
-        type: 'listItem',
-        spread: false,
-        checked: item.type.name === 'taskItem' ? (item.attrs['checked'] as boolean) : null,
-        children: this.blocks(item),
+      const checked = item.type.name === 'taskItem' ? (item.attrs['checked'] as boolean) : null;
+      const children: BlockContent[] = [];
+      let bare = false;
+      item.forEach((child, _offset, index) => {
+        const blocks = this.block(child);
+        if (index === 0) bare = checked !== null && blocks.length === 0;
+        children.push(...blocks);
       });
+      // A task with no words yet keeps its box (with the space Obsidian looks for after it), or it
+      // would be read back as a bullet, and its list as three.
+      if (bare) {
+        const box = { type: 'html', value: checked ? '[x] ' : '[ ] ' } as const;
+        children.unshift({ type: 'paragraph', children: [box] });
+      }
+      items.push({ type: 'listItem', spread: false, checked: bare ? null : checked, children });
     });
     // Tight output is only safe when no item needs a blank line to keep its blocks apart.
     const tight = (node.attrs['tight'] as boolean) && items.every(isTightSafe);
@@ -359,10 +368,6 @@ const isCode = (marks: readonly Mark[]) => marks.some((mark) => mark.type.name =
 function splitEdgeWhitespace(parent: PMNode): Piece[] {
   const children: PMNode[] = [];
   parent.forEach((child) => children.push(child));
-  // Markdown cannot start or end a paragraph, heading or cell with a hard break.
-  while (children[0]?.type.name === 'hardBreak') children.shift();
-  while (children[children.length - 1]?.type.name === 'hardBreak') children.pop();
-
   // Split text into leading whitespace, content and trailing whitespace without regex backtracking.
   const pieces: (Piece & { space: boolean })[] = [];
   for (const node of children) {
@@ -427,11 +432,13 @@ function splitEdgeWhitespace(parent: PMNode): Piece[] {
 
 /**
  * Markdown drops spaces and tabs at the start and end of a paragraph, heading
- * or table cell, so they are trimmed here (inline code keeps its own padding).
+ * or table cell, and cannot start or end one with a hard break, so they are
+ * trimmed here (inline code keeps its own padding).
  */
 function trimBlockEdges(pieces: Piece[]): Piece[] {
   const trim = (index: number, pattern: RegExp): boolean => {
     const piece = pieces[index];
+    if (piece?.node.type.name === 'hardBreak') return pieces.splice(index, 1).length > 0;
     if (!piece?.node.isText || isCode(piece.marks)) return false;
     const text = (piece.node.text ?? '').replace(pattern, '');
     if (text)
