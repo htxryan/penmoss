@@ -82,6 +82,12 @@ const row = (host: HTMLElement, name: string) =>
 const value = (host: HTMLElement, name: string) =>
   row(host, name).querySelector<HTMLInputElement>('[data-testid="property-value"]')!;
 
+/** Sets a field's text past React's own tracking of it, as typing does. */
+function typeInto(field: HTMLInputElement, text: string): void {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, text);
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
 describe('the Properties section (PEN-208)', () => {
   it('shows only Add Property… when the note has none', () => {
     const host = show(replica());
@@ -131,14 +137,12 @@ describe('the Properties section (PEN-208)', () => {
     const r = replica();
     setProperty(r.doc, 'rating', 4);
     const host = show(r);
-    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
     const leave = (text: string, badInput: boolean) =>
       act(() => {
         const field = value(host, 'rating');
         Object.defineProperty(field, 'validity', { configurable: true, value: { badInput } });
         field.focus();
-        set.call(field, text);
-        field.dispatchEvent(new Event('input', { bubbles: true }));
+        typeInto(field, text);
         field.blur();
       });
     leave('3', false);
@@ -158,10 +162,8 @@ describe('the Properties section (PEN-208)', () => {
     const field = row(host, 'shelves').querySelector<HTMLInputElement>(
       '[data-testid="property-list-add"]',
     )!;
-    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
     act(() => {
-      set.call(field, 'trees, fiction, , long reads');
-      field.dispatchEvent(new Event('input', { bubbles: true }));
+      typeInto(field, 'trees, fiction, , long reads');
     });
     expect(readProperties(r.doc)[0]!.value).toEqual(['fiction', 'trees']);
     expect(field.value).toBe('long reads');
