@@ -17,8 +17,8 @@ import {
   matchesCase,
   matchesOperators,
   operatorSnippet,
-  parseQuery,
   parseSearch,
+  searchTyped,
   type NoteSection,
   type OperatorTarget,
   type ParsedSearch,
@@ -409,14 +409,14 @@ export class SearchService {
         sources: ['full-text'],
       });
     }
-    const query = parseQuery(parsed.words, { prefixLast: true });
-    const textHits: SearchHit[] = index
-      .search(query, {
+    const textHits: SearchHit[] = searchTyped(parsed.words, (query) =>
+      index.search(query, {
         limit,
         // "moss" finds "Penmoss" too (Quanta feedback 3, item 3; A1126).
         infix: true,
         ...(filter ? { filter } : {}),
-      })
+      }),
+    )
       .filter((hit) => !seen.has(hit.id))
       .map((hit) => {
         const key = keyById.get(hit.id);

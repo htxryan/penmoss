@@ -29,7 +29,7 @@ test.use({
           ext: 'page',
           files: {
             'index.html':
-              '<main>\n  <h1>Rain This Week</h1>\n  <ul id="days"><li>Mon</li></ul>\n</main>\n<script src="app.js"></script>\n',
+              '<main>\n  <h1>Rain This Week</h1>\n  <ul id="days"><li>Mon</li><li>Tue</li></ul>\n</main>\n<script src="app.js"></script>\n',
             'app.js': `${APP.join('\n')}\n`,
           },
         },
@@ -105,4 +105,19 @@ test('Comment on an Element picks one on the preview and outlines it when shown'
   await panel(page).getByTestId('comment-place').click();
   await expect(preview(page).locator('[data-penmoss="outline"]')).toHaveCount(1);
   expect(errors).toEqual([]);
+});
+
+test('an element whose tag the source has twice is still that element, never the whole page', async ({
+  page,
+}) => {
+  await openPage(page);
+  await viewer(page).getByTestId('page-comment-element').click();
+  await expect(viewer(page).getByTestId('page-picking')).toBeVisible();
+  await preview(page).getByRole('listitem').filter({ hasText: 'Tue' }).click();
+  await expect(panel(page).getByTestId('comment-item-draft')).toContainText('Element: “Tue”');
+  await send(page, 'Show the date too.');
+  await expect(panel(page).getByTestId('comment-place')).toHaveText('Element: “Tue”');
+  await expect(panel(page).getByTestId('comment-note-level')).toHaveCount(0);
+  await panel(page).getByTestId('comment-place').click();
+  await expect(preview(page).locator('[data-penmoss="outline"]')).toHaveCount(1);
 });
