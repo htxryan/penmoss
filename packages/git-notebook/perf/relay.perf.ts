@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { afterAll, expect, it } from 'vitest';
-import { budget } from '../../../scripts/budget.mjs';
+import { budget, median } from '../../../scripts/budget.mjs';
 import {
   ArchiveTransport,
   GitNotebookEngine,
@@ -82,7 +82,15 @@ it(`opens a notebook of ${SCALE_NOTES} notes in a browser on a relay`, async () 
   record('the download', bytes / 1e6, 'MB');
   expect(downloads).toBe(1);
   await engine.save();
-  await step('sync, nothing new', () => engine.sync());
+  // The first one settles what the first sync left; a page syncs like the rest all day.
+  const idle: number[] = [];
+  for (let n = 0; n < 6; n += 1) {
+    const start = performance.now();
+    await engine.sync();
+    idle.push(performance.now() - start);
+  }
+  record('the sync after the first', idle[0]!);
+  record('sync, nothing new', median(idle.slice(1)));
 
   engine = await visit();
   await step('the next visit’s first sync', () => engine.sync());
