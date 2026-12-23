@@ -142,6 +142,12 @@ export class NotebookHistory {
   private readonly summaryOf = new Lru<string, ChangeDescription>(5000);
   /** The commit of the version before each one (null: the first), by note and commit. */
   private readonly previousOf = new Lru<string, string | null>(5000);
+  /**
+   * The newest version numbered, by note: its commit and number. Past MAX_VERSIONS the list
+   * starts later with every new version, so numbers are counted from this one: a number given
+   * keeps naming its version for the reader's life.
+   */
+  private readonly numbered = new Lru<string, { commit: string; id: number }>(500);
   /** Each listed version's commit, by note and commit (a version named by its commit). */
   private readonly listed = new Lru<string, CommitInfo>(5000);
 
@@ -171,6 +177,16 @@ export class NotebookHistory {
       else if (whole || max === MAX_VERSIONS) this.previousOf.set(`${noteId}:${commit.id}`, null);
     }
     return commits;
+  }
+
+  /** How many versions come before the oldest of `commits`, the whole list (`numbered`). */
+  private before(noteId: string, commits: readonly CommitInfo[]): number {
+    const known = this.numbered.get(noteId);
+    const at = known ? commits.findIndex((commit) => commit.id === known.commit) : -1;
+    const before = known && at >= 0 ? Math.max(0, known.id - 1 - at) : 0;
+    const newest = commits.at(-1);
+    if (newest) this.numbered.set(noteId, { commit: newest.id, id: before + commits.length });
+    return before;
   }
 
   /** The note as every writer's files had it at each of `commits`, read together. */
@@ -263,13 +279,14 @@ export class NotebookHistory {
       noteId,
       options.window ? Math.min(limit + 1, MAX_VERSIONS) : MAX_VERSIONS,
     );
+    const before = options.window ? 0 : this.before(noteId, commits);
     const versions: GitVersion[] = [];
     for (let index = commits.length - 1; index >= 0 && versions.length < limit; index--) {
       const commit = commits[index]!;
       const author = this.author(commit);
       const authors = noteAuthors(commit, noteId);
       versions.push({
-        id: index + 1,
+        id: before + index + 1,
         commit: commit.id,
         createdAt: commit.at,
         reason: author.kind === 'agent' ? 'edit' : 'auto',
@@ -405,9 +422,10 @@ export class NotebookHistory {
     if (!Number.isSafeInteger(id) || id < 1) return null;
     if (commit !== undefined) return this.versionAt(noteId, commit);
     const commits = await this.commits(noteId);
-    const found = commits[id - 1];
+    const at = id - 1 - this.before(noteId, commits);
+    const found = commits[at];
     if (!found) return null;
-    return { commit: found, previous: id > 1 ? commits[id - 2]! : null };
+    return { commit: found, previous: commits[at - 1] ?? null };
   }
 
   /** The version `commit` made and the one before it; null when it made none of the note's. */

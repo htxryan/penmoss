@@ -15,6 +15,16 @@ export interface BundleFolder {
    */
   readonly parent: string | null;
   readonly sortMode: SortMode;
+  /** Its place among its siblings, kept in a folder that crosses with them. */
+  readonly position?: string;
+  /** Its subfolders and notes share one Manual order (T62 item 6). */
+  readonly together?: true;
+  /** Its AI Descriptions value (PEN-161). */
+  readonly aiDescription?: 'on' | 'off';
+  /** Its key counter (A1893), which goes with a folder that moves, never with a copy. */
+  readonly keyPrefix?: string;
+  readonly keyFloor?: number;
+  readonly keyInherit?: boolean;
 }
 
 /** A note in a bundle: its id where it came from, title, folder's id, and its whole document. */
@@ -25,6 +35,8 @@ export interface BundleNote {
   readonly parent: string | null;
   /** The note's document as one update (`encodeStateAsUpdate`). */
   readonly state: Uint8Array;
+  /** Its place among its siblings, kept in a folder that crosses with them. */
+  readonly position?: string;
   /**
    * A note made for this bundle (an import's): taken in as it is, under its own id, its links
    * already pointing where they go. Otherwise it is a copy (`copyNote`) under a new id.

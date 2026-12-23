@@ -97,6 +97,35 @@ export function createThread(doc: Y.Doc, thread: NewThread, origin: unknown = nu
   }, origin);
 }
 
+/** What a thread copied to another notebook leaves behind: whom it was sent to there. */
+const SENT = new Set(['target', 'delivery']);
+
+/** Puts a copy of a thread's node, its comments with it, in `doc` at `anchor` (null: it has lost its place). */
+export function cloneThread(
+  doc: Y.Doc,
+  id: string,
+  from: Y.Node,
+  anchor: CommentAnchor | null,
+): void {
+  const node = new Y.Node();
+  doc.get(NOTE_COMMENTS).setAttr(id, node);
+  const plain = (value: unknown): unknown => JSON.parse(JSON.stringify(value ?? null));
+  for (const [name, value] of from.attrEntries()) {
+    if (String(name) !== 'anchor' && !SENT.has(String(name))) {
+      node.setAttr(String(name), plain(value));
+    }
+  }
+  node.setAttr('anchor', plain(anchor));
+  const comments = from.toArray().filter((child): child is Y.Node => child instanceof Y.Node);
+  node.push(
+    comments.map((comment) => {
+      const copy = new Y.Node();
+      for (const [name, value] of comment.attrEntries()) copy.setAttr(String(name), plain(value));
+      return copy;
+    }),
+  );
+}
+
 /** A thread on the note as a whole (T52 item 5): no passage, listed first. */
 export function createNoteThread(
   doc: Y.Doc,

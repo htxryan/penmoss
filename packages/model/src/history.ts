@@ -17,7 +17,7 @@ import * as delta from 'lib0/delta';
 import * as Y from '@y/y';
 import { isBase, readBase, writeBase } from './base';
 import { isItem, restoreItemFiles } from './item';
-import { NOTE_META, readTitle, setTitle } from './note';
+import { handDescription, NOTE_META, readTitle, setTitle, takeDescription } from './note';
 import { NOTE_ROOT } from './replica';
 import { META_TAG_PREFIX } from './tags';
 import { readProperties, replaceProperties } from './properties';
@@ -56,7 +56,7 @@ export function setTagKeys(doc: Y.Doc, keys: ReadonlySet<string>): void {
 }
 
 /**
- * Applies the content of `version` (body, title, frontmatter tags, properties) to `doc` as
+ * Applies the content of `version` (body, title, frontmatter tags, properties, description) to `doc` as
  * one new change. Returns whether anything changed.
  */
 export function restoreContent(doc: Y.Doc, version: Y.Doc, origin: unknown = null): boolean {
@@ -71,6 +71,8 @@ export function restoreContent(doc: Y.Doc, version: Y.Doc, origin: unknown = nul
       setTitle(doc, readTitle(version));
       setTagKeys(doc, tagKeys(version));
       replaceProperties(doc, readProperties(version));
+      // One someone wrote; AI Descriptions keeps its own in step with the text.
+      if (handDescription(version) !== null) takeDescription(doc, version);
       // A base's definition: its filters, formulas, properties and views (PEN-311 item 11).
       if (isBase(doc) && isBase(version)) writeBase(doc, readBase(version));
       // A plugin's item: its files (PEN-297 T6).

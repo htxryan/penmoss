@@ -76,9 +76,15 @@ export class NoteKeys {
     return null;
   }
 
+  /** Whether a note here, in Trash or not, has this key. */
+  hasKey(key: string): boolean {
+    return this.allKnownKeys().includes(key);
+  }
+
   /** Computes the next unused key for `prefix` given a counter `floor`. */
   nextKeyFor(prefix: string, floor: number): { readonly key: string; readonly number: number } {
-    return nextKeyForPrefix(prefix, this.allKnownKeys(), floor);
+    const given = this.host.registry?.keyFloor?.(prefix) ?? 0;
+    return nextKeyForPrefix(prefix, this.allKnownKeys(), Math.max(floor, given));
   }
 
   /** Live duplicate key conflicts (`key -> conflicting live notes`). */

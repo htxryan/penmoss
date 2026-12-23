@@ -129,7 +129,12 @@ export function createCaptureHandlers(ctx: RpcContext): Record<CaptureOp, OpHand
         return refusal('invalid_request', 'Not a file extension');
       }
       const kept = await ctx.write(() =>
-        ctx.notebook.keepAttachment(sha256, bytes ?? new Uint8Array(), ext),
+        ctx.notebook.keepAttachment(
+          sha256,
+          bytes ?? new Uint8Array(),
+          ext,
+          textOf(args['note']) || undefined,
+        ),
       );
       return done(kept);
     }

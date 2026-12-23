@@ -37,6 +37,14 @@ type History = HistoryList;
 type Detail = HistoryDetail;
 type Conflict = HistoryConflict;
 
+/** What a conflict is in, as its row names it. */
+const CONFLICT_PARTS: Record<Conflict['part'], string> = {
+  body: 'Text',
+  title: 'Title',
+  property: 'Property',
+  base: 'Base',
+};
+
 const REASONS: Record<string, string> = {
   auto: '',
   manual: 'Saved by hand',
@@ -584,9 +592,7 @@ function HistoryPanelBody({
                   >
                     {conflicts.map((conflict, i) => (
                       <li key={i}>
-                        <span className="muted">
-                          {conflict.part === 'title' ? 'Title' : 'Text'} now:
-                        </span>{' '}
+                        <span className="muted">{CONFLICT_PARTS[conflict.part]} now:</span>{' '}
                         <code>{conflict.ours.join('\n') || '(empty)'}</code>
                         <br />
                         <span className="muted">Before the edit:</span>{' '}

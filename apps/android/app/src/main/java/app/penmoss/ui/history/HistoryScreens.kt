@@ -201,7 +201,7 @@ fun HistoryScreen(
                     Text("Reverted what did not overlap later edits. What changed again since is kept:")
                     ui.conflicts.forEach { conflict ->
                         Text(
-                            (if (conflict.part == "title") "Title now: " else "Text now: ") + (conflict.ours.joinToString("\n").ifBlank { "(empty)" }),
+                            conflictPart(conflict.part) + " now: " + (conflict.ours.joinToString("\n").ifBlank { "(empty)" }),
                             Modifier.padding(top = 8.dp).testTag("historyConflicts"),
                             style = MaterialTheme.roles.help,
                         )
@@ -569,4 +569,12 @@ private fun NumberedDiff(detail: VersionDetail) {
             }
         }
     }
+}
+
+/** What a revert's conflict is in, as its line names it (the web's `CONFLICT_PARTS`). */
+private fun conflictPart(part: String): String = when (part) {
+    "title" -> "Title"
+    "property" -> "Property"
+    "base" -> "Base"
+    else -> "Text"
 }

@@ -234,8 +234,13 @@ export function deleteFolder(
   if (!target) throw new WorkspaceError('No such folder');
   const doomed = snapshot.folders.filter((folder) => isWithin(snapshot.folders, folder.id, id));
   const doomedIds = new Set(doomed.map((folder) => folder.id));
+  // The parent may be gone, deleted on another device: the tree shows the folder at the top then.
   const destination =
-    target.parentId !== null && !doomedIds.has(target.parentId) ? target.parentId : null;
+    target.parentId !== null &&
+    !doomedIds.has(target.parentId) &&
+    child(doc, WORKSPACE_FOLDERS, target.parentId)
+      ? target.parentId
+      : null;
   // The notes keep their manual order: the folder's own first, then each subfolder's, depth first.
   const moving: RegistryEntry[] = [];
   const visit = (folderId: string) => {

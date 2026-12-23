@@ -13,6 +13,7 @@ import {
 } from '@penmoss/git-notebook';
 import { LocalNotebook } from '@penmoss/git-notebook/local';
 import { recordAgentSession, sessionKey } from '@penmoss/model/agent-sessions';
+import { readIdentity } from '@penmoss/model/note';
 import { describe, expect, it } from 'vitest';
 import {
   aiValueOf,
@@ -365,6 +366,11 @@ describe('Android RPC handlers: folders, notes, workspace, and validators', () =
     expect(await call('transferTake', { bundle, folderId: FOLDER_A, tags: true })).toMatchObject({
       ok: true,
     });
+    // One that moved keeps when it was made; a copy is made now.
+    const taken = await call('transferTake', { bundle, folderId: FOLDER_A, moved: true });
+    const movedId = (taken as { value: { notes: Record<string, string> } }).value.notes[note.id]!;
+    const made = (id: string) => readIdentity(notebook.ops.note(id)!).created;
+    expect(made(movedId)).toBe(made(note.id));
     expect(await call('transferRemove', { notes: [note.id] })).toMatchObject({ ok: true });
 
     // Device settings validation & mutations

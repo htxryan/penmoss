@@ -109,7 +109,7 @@ export class LocalTags {
     const to = normaliseTag(input.to);
     if (!from || !to) throw new LocalError(400, 'invalid_request', 'Not a valid tag');
     if (from === to) throw new LocalError(400, 'invalid_request', 'The tag already has that name');
-    const all = this.notes.all();
+    const all = this.taggable();
     const has = (name: string) =>
       all.some((note) => note.tags.some((tag) => tagMatches(tag, name)));
     if (has(to) && !input.merge) {
@@ -126,8 +126,7 @@ export class LocalTags {
   deleteTag(input: { readonly tag: string }) {
     const tag = normaliseTag(input.tag);
     if (!tag) throw new LocalError(400, 'invalid_request', 'Not a valid tag');
-    const notes = this.notes
-      .all()
+    const notes = this.taggable()
       .filter((note) => note.tags.some((each) => tagMatches(each, tag)))
       .map((n) => n.id);
     for (const id of notes) this.writes.edit(id, { op: 'delete-tag', tag }, null);
@@ -162,7 +161,7 @@ export class LocalTags {
     const before = readTagDescriptions(workspace);
     const logs = new Map<string, TagEditLog[]>();
     for (const change of valid) {
-      for (const note of this.notes.all()) {
+      for (const note of this.taggable()) {
         if (!note.tags.some((tag) => tagMatches(tag, change.from))) continue;
         const { doc } = this.notes.require(note.id);
         const log = changeTagInDoc(doc, change);
@@ -240,6 +239,11 @@ export class LocalTags {
     const workspace = this.notes.workspace;
     setTagDescription(workspace, norm, description);
     return { tag: norm, description: readTagDescriptions(workspace)[norm] ?? null };
+  }
+
+  /** Everything that may have a tag, in Trash or not: bases and pages too, as on the Mac. */
+  private taggable() {
+    return this.notes.all({ bases: true, items: true });
   }
 
   /** A note's document, or null when it is gone (deleted for good since). */

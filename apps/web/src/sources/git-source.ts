@@ -14,7 +14,7 @@ import {
   type WriterRecord,
 } from '@penmoss/git-notebook';
 import { createEmitter, type AttachmentsElsewhere, NoteStore } from '../store';
-import { WORKSPACE_RECORD_KEY } from '@penmoss/model/workspace';
+import { keyFloor, WORKSPACE_RECORD_KEY } from '@penmoss/model/workspace';
 import {
   isHostGit,
   type GitNotebookInfo,
@@ -437,6 +437,7 @@ export class GitSource {
             ? { folderId: cfg.folderId, prefix: cfg.config.prefix, floor: cfg.config.floor }
             : null;
         },
+        keyFloor: (prefix) => keyFloor(this.workspace.getState().snapshot.folders, prefix),
         raiseKeyFloor: (folderId, floor) => this.workspace.raiseFolderKeyFloor(folderId, floor),
       },
       backend,

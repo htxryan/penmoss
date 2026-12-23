@@ -4,6 +4,7 @@
  * another part of the title merges; a remote change rewrites the field and
  * keeps the caret on the same characters.
  */
+import { textEdit } from '@penmoss/core/text-edit';
 import { readTitle, setTitle } from '@penmoss/model/note';
 import type { Yjs14Replica } from '@penmoss/model/yjs14';
 
@@ -22,17 +23,11 @@ const TITLE_ORIGIN = Symbol('penmoss-title-field');
 
 /** Where `position` in `previous` ends up once the text becomes `next`. */
 export function mapPosition(previous: string, next: string, position: number): number {
-  const max = Math.min(previous.length, next.length);
-  let start = 0;
-  while (start < max && previous[start] === next[start]) start++;
-  let end = 0;
-  while (end < max - start && previous[previous.length - 1 - end] === next[next.length - 1 - end]) {
-    end++;
-  }
-  if (position <= start) return position;
-  if (position >= previous.length - end) return position + next.length - previous.length;
+  const edit = textEdit(previous, next);
+  if (!edit || position <= edit.from) return position;
+  if (position >= edit.to) return position + next.length - previous.length;
   // Inside the replaced range: move to its end.
-  return next.length - end;
+  return edit.from + edit.insert.length;
 }
 
 /**

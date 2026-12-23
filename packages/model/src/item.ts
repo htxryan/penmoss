@@ -12,6 +12,7 @@
  * for a binary file (a picture, a font), stored once as any attachment is. It renders to git as
  * the directory `Title.<ext>/`, a working static site.
  */
+import { textEdit } from '@penmoss/core/text-edit';
 import * as Y from '@y/y';
 import { NOTE_META, readIdentity } from './note';
 import { isPluginKind, type PluginKind } from './plugin-kind';
@@ -169,6 +170,23 @@ export function checkItemRoom(doc: Y.Doc, path: string, added: number): void {
 }
 
 /**
+ * Refuses a new file where a directory is, or under a path that is a file: only one of the two
+ * can be on disk, so the other would be hidden. `moving` is the file being moved there.
+ */
+export function checkItemPlace(doc: Y.Doc, path: string, moving?: string): void {
+  if (doc.get(ITEM_FILES).hasAttr(path)) return;
+  for (const { path: other } of readItemFiles(doc)) {
+    if (other === moving) continue;
+    if (other.startsWith(`${path}/`)) {
+      throw new ItemFileError(`“${path}” is a folder here already.`, 'exists');
+    }
+    if (path.startsWith(`${other}/`)) {
+      throw new ItemFileError(`“${other}” is a file, so it can't hold “${path}”.`, 'exists');
+    }
+  }
+}
+
+/**
  * Makes a text file hold `text` with the smallest edit (common prefix and suffix kept), so an
  * edit elsewhere in the file by someone else at the same time survives. Creates the file when it
  * isn't there (replacing an attachment at that path).
@@ -189,19 +207,10 @@ export function writeItemText(
       if (text) node.insert(0, text);
       return;
     }
-    const current = node.toString();
-    if (current === text) return;
-    let start = 0;
-    const max = Math.min(current.length, text.length);
-    while (start < max && current[start] === text[start]) start++;
-    let end = 0;
-    while (end < max - start && current[current.length - 1 - end] === text[text.length - 1 - end]) {
-      end++;
-    }
-    const removed = current.length - start - end;
-    if (removed > 0) node.delete(start, removed);
-    const inserted = text.slice(start, text.length - end);
-    if (inserted) node.insert(start, inserted);
+    const edit = textEdit(node.toString(), text);
+    if (!edit) return;
+    if (edit.to > edit.from) node.delete(edit.from, edit.to - edit.from);
+    if (edit.insert) node.insert(edit.from, edit.insert);
   }, origin);
 }
 

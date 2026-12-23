@@ -104,7 +104,7 @@ describe("Copy to Notebook's Copy Tags (A1353)", () => {
         workspace: {
           createFolder: () => 'f',
           registerNote: () => undefined,
-          setSortMode: () => undefined,
+          carryFolder: () => undefined,
           deleteFolder: () => undefined,
           notebookOf: () => null,
           apply: () => undefined,
@@ -144,5 +144,78 @@ describe("Copy to Notebook's Copy Tags (A1353)", () => {
     await transfer({ from, to, tree, items, folderId: null, mode: 'move', tags: false });
     expect(added.map(tagsOf)).toEqual([['work']]);
     expect(deleted).toEqual(['n1']);
+  });
+});
+
+describe('what a move to another notebook keeps', () => {
+  const CREATED = '2026-11-13T09:00:00-06:00';
+  const folder = { id: 'A', name: 'Work', parentId: null, position: 'a5' };
+  const tree = buildTree(
+    [{ ...folder, sortMode: 'alpha', keyPrefix: 'PEN', keyFloor: 9 }],
+    [{ id: 'n1', folderId: 'A', position: 'a7', title: 'Plan', updatedAt: 0 }],
+    'manual',
+  );
+
+  async function move(mode: 'move' | 'copy', keyTaken: boolean) {
+    const replica = createYjs14Replica();
+    const identity = { id: 'n1', created: CREATED, kind: 'note', key: 'PEN-7' } as const;
+    initNote(replica.doc, identity, 'Plan');
+    const state = replica.encodeStateAsUpdate();
+    replica.destroy();
+    const added: NoteRecord[] = [];
+    const said: unknown[][] = [];
+    const say =
+      (name: string) =>
+      (...args: unknown[]) => {
+        said.push([name, ...args]);
+        return name === 'createFolder' ? 'f' : undefined;
+      };
+    const services = {
+      notes: {
+        stateOf: () => Promise.resolve(state),
+        addCopy: (record: NoteRecord) => added.push(record),
+        hasKey: () => keyTaken,
+        deleteNote: () => Promise.resolve(),
+        attachments: { bytes: () => Promise.resolve(null), copyIn: () => Promise.resolve(true) },
+      },
+      workspace: {
+        createFolder: say('createFolder'),
+        carryFolder: say('carryFolder'),
+        registerNote: say('registerNote'),
+        raiseKeyFloors: say('raiseKeyFloors'),
+        deleteFolder: () => undefined,
+        apply: () => undefined,
+      },
+    } as unknown as NotebookServices;
+    const items = [{ kind: 'folder', id: 'A' }] as const;
+    await transfer({ from: services, to: services, tree, items, folderId: null, mode });
+    return { note: added[0]!, said };
+  }
+
+  it('is when each note was made, its key and place, and its folder’s order and counter', async () => {
+    const { note, said } = await move('move', false);
+    expect(note).toMatchObject({ key: 'PEN-7', createdAt: Date.parse(CREATED) });
+    expect(said).toEqual([
+      ['createFolder', 'Work', null, undefined],
+      [
+        'carryFolder',
+        'f',
+        expect.objectContaining({ keyPrefix: 'PEN', keyFloor: 9, sortMode: 'alpha' }),
+        { moved: true },
+      ],
+      ['registerNote', note.noteId, 'f', 'a7'],
+      ['raiseKeyFloors', 'PEN-7'],
+    ]);
+  });
+
+  it('leaves a key a note there already has, and a copy’s', async () => {
+    for (const [mode, taken] of [
+      ['move', true],
+      ['copy', false],
+    ] as const) {
+      const { note, said } = await move(mode, taken);
+      expect(note.key).toBeUndefined();
+      expect(said.map(([name]) => name)).not.toContain('raiseKeyFloors');
+    }
   });
 });

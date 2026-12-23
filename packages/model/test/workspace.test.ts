@@ -433,3 +433,18 @@ describe('workspace document', () => {
     });
   });
 });
+
+describe('deleting a folder whose own parent went on another device', () => {
+  it('moves its notes up to the top level, where the tree showed the folder', () => {
+    const a = new Y.Doc();
+    createFolder(a, { id: 'outer', name: 'Outer', parentId: null });
+    const b = new Y.Doc();
+    sync(a, b);
+    deleteFolder(a, 'outer');
+    createFolder(b, { id: 'inner', name: 'Inner', parentId: 'outer' });
+    registerNote(b, { id: 'n', folderId: 'inner' });
+    sync(a, b);
+    deleteFolder(a, 'inner');
+    expect(readWorkspace(a).notes).toMatchObject([{ id: 'n', folderId: null }]);
+  });
+});
