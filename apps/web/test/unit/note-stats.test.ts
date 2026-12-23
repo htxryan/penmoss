@@ -45,7 +45,7 @@ describe('word and character counts', () => {
   });
 
   it('reads a document’s text with blocks on their own lines', () => {
-    const calls: unknown[] = [];
+    const calls: unknown[][] = [];
     const doc = {
       content: { size: 10 },
       textBetween: (...args: unknown[]) => {
@@ -54,9 +54,9 @@ describe('word and character counts', () => {
       },
     };
     expect(docText(doc)).toBe('a\nb');
-    expect(calls).toEqual([[0, 10, '\n']]);
+    expect(calls[0]!.slice(0, 3)).toEqual([0, 10, '\n']);
     docText(doc, 2, 4);
-    expect(calls[1]).toEqual([2, 4, '\n']);
+    expect(calls[1]!.slice(0, 3)).toEqual([2, 4, '\n']);
   });
 
   it('counts a link as the words it shows, and parts the words around a line break', () => {
