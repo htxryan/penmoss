@@ -159,8 +159,9 @@ export function moveNotes(
   const initialTree = folderTreeOf(workspace.getState().snapshot, list).tree;
   const where =
     options.where ??
-    folderChoices(initialTree).find((choice) => choice.id === folderId)?.path ??
-    'Top level';
+    folderChoices(initialTree).find((choice) => choice.id !== null && choice.id === folderId)
+      ?.path ??
+    'the top level';
   let moved = 0;
   let refused = 0;
   let problem: string | null = null;

@@ -83,7 +83,7 @@ class OrganiseScreensTest {
             listOf(null to 0, "work" to 0, "alpha" to 1, "zeta" to 1, "home" to 0, "garden" to 1, "beds" to 2),
             choices.map { it.id to it.depth },
         )
-        assertEquals("Top level", choices.first().name)
+        assertEquals("Top Level", choices.first().name)
     }
 
     @Test
@@ -112,7 +112,7 @@ class OrganiseScreensTest {
         compose.onNodeWithText("Raised beds").performClick()
         assertEquals(listOf<String?>("beds"), picked)
         open = true
-        compose.onNodeWithText("Top level").performClick()
+        compose.onNodeWithText("Top Level").performClick()
         assertEquals(listOf<String?>("beds", null), picked)
     }
 
@@ -315,7 +315,7 @@ class OrganiseScreensTest {
     }
 
     @Test
-    fun aFolderMakesNewNotesInItselfOrOffersAnotherFolder() {
+    fun aFolderMakesNewNotesInItselfAndOpensItsMenu() {
         val events = mutableListOf<String>()
         compose.setContent {
             PenmossTheme {
@@ -327,16 +327,15 @@ class OrganiseScreensTest {
                     onFolder = {},
                     onOpen = {},
                     onNewNote = { events += "new here" },
-                    onNewNoteIn = { events += "pick" },
+                    onMore = { events += "menu" },
                     onNoteLongPress = { events += "move:${it.id}" },
                 )
             }
         }
         compose.onNodeWithContentDescription("New Note in This Folder").performClick()
-        compose.onNodeWithContentDescription("More Options").performClick()
-        compose.onNodeWithText("New Note In…").performClick()
+        compose.onNodeWithContentDescription("Folder Actions").performClick()
         compose.onNodeWithText("Plan").performTouchInput { longClick() }
-        assertEquals(listOf("new here", "pick", "move:p"), events)
+        assertEquals(listOf("new here", "menu", "move:p"), events)
     }
 
     @Test

@@ -69,7 +69,6 @@ object NotebookOps {
     const val UNDO_PROPERTY_CHANGE = "undoPropertyChange"
     const val ADD_PROPERTY_OPTIONS = "addPropertyOptions"
     const val TAGS = "tags"
-    const val RENAME_TAG = "renameTag"
     const val CHANGE_TAGS = "changeTags"
     const val UNDO_TAG_CHANGE = "undoTagChange"
     const val SET_TAG_DESCRIPTION = "setTagDescription"
@@ -171,7 +170,6 @@ object NotebookOps {
         UNDO_PROPERTY_CHANGE,
         ADD_PROPERTY_OPTIONS,
         TAGS,
-        RENAME_TAG,
         CHANGE_TAGS,
         UNDO_TAG_CHANGE,
         SET_TAG_DESCRIPTION,

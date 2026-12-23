@@ -187,6 +187,7 @@ internal fun rememberGitNotebooks(
         aiSetting = ai::setting,
         onAiSetting = ai::change,
         onDescribeAll = ai::describeAll,
+        aiReady = { hub.main().aiDescriptions.ready },
         onConfirmPurge = { id, note ->
             run(id) {
                 hub.confirmPurge(id, note)

@@ -9,8 +9,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import app.penmoss.ui.common.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,18 +18,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.typedLength
+import app.penmoss.engine.api.CommentTarget
 import app.penmoss.engine.api.NotebookApi
 import app.penmoss.engine.api.PluginKindSummary
-import app.penmoss.engine.api.CommentTarget
 import app.penmoss.ui.common.DialogButton
+import app.penmoss.ui.common.NameField
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.PenmossDialog
+import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.note.SendToDialog
 import app.penmoss.ui.note.SendToModel
@@ -90,12 +91,11 @@ fun NewItemDialog(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            OutlinedTextField(
+            NameField(
                 value = name,
                 onValueChange = { name = it.replace("\n", " ").take(200) },
                 label = { Text("Name") },
                 placeholder = { Text("Untitled ${kind.name}") },
-                singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
                 modifier = Modifier.fillMaxWidth().testTag("newItemName").typedLength(if (own) "newPage" else "newItem", "name", name),
             )

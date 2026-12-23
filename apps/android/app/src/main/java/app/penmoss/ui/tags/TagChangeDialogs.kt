@@ -37,6 +37,7 @@ import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.noteCount
 import app.penmoss.ui.common.roles
+import java.io.IOException
 import kotlinx.coroutines.launch
 
 /**
@@ -103,7 +104,9 @@ internal object TagChangeWords {
         return "#$from will be merged into #$target: ${noteCount(retagged)} retagged$already.$description #$from is gone."
     }
 
-    /** What the snackbar says after a delete, a merge, and their Undo (the Mac's toast). */
+    /** What the snackbar says after a rename, a merge, a delete, and their Undo (the Mac's toast). */
+    fun renamed(from: String, to: String, notes: Int) = "Renamed #$from to #$to in ${noteCount(notes)}."
+
     fun deleted(tag: String, notes: Int) = "Deleted #$tag from ${noteCount(notes)}."
 
     fun merged(from: String, target: String, notes: Int) = "Merged #$from into #$target in ${noteCount(notes)}."
@@ -113,6 +116,7 @@ internal object TagChangeWords {
     /** Why a change did not go through: the notebook's own words for a refusal. */
     fun failed(error: Throwable): String = when (error) {
         is ApiException -> error.message ?: "Could not change the tag (${error.code})"
+        is IOException -> "The notebook didn’t answer. Try again."
         else -> "Could not change the tag: ${error.message ?: "the notebook didn’t answer"}"
     }
 

@@ -233,12 +233,4 @@ open class FakeApi : FakeNotebookApi() {
     val dailyCalls = CopyOnWriteArrayList<Pair<String?, String>>()
     var onDaily: (String?, String) -> DailyNoteRef = { _, _ -> DailyNoteRef("daily-fake", created = true) }
     override suspend fun tags(): List<TagCount> = tagList()
-
-    /** Tag renames asked (T40 P6, TG3), in order; [onRenameTag] answers each. */
-    val tagRenames = CopyOnWriteArrayList<Triple<String, String, List<String>>>()
-    var onRenameTag: (String, String, List<String>) -> app.penmoss.engine.api.TagRenameReply = { from, to, ids -> app.penmoss.engine.api.TagRenameReply(from, to, ids) }
-    override suspend fun renameTag(from: String, to: String, noteIds: List<String>): app.penmoss.engine.api.TagRenameReply {
-        tagRenames += Triple(from, to, noteIds)
-        return onRenameTag(from, to, noteIds)
-    }
 }

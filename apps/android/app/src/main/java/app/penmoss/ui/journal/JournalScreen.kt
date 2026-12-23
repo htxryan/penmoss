@@ -1,16 +1,17 @@
 package app.penmoss.ui.journal
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import app.penmoss.analytics.trackedClick
@@ -92,7 +93,8 @@ fun JournalScreen(
             )
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        // Scrolls: on its side a phone is shorter than the month's six weeks.
+        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).testTag("journalCalendar")) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -101,7 +103,7 @@ fun JournalScreen(
                 IconButton(
                     onClick = trackedClick("calendar.previous-month") { show(shown.previous()) },
                     modifier = Modifier.testTag("journalPrev"),
-                ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous Month") }
+                ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous Month") }
                 Text(
                     monthLabel(shown),
                     Modifier.testTag("journalMonth"),
@@ -110,11 +112,16 @@ fun JournalScreen(
                 IconButton(
                     onClick = trackedClick("calendar.next-month") { show(shown.next()) },
                     modifier = Modifier.testTag("journalNext"),
-                ) { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next Month") }
+                ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next Month") }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-                // The week-number column's header stays empty, as on the web.
-                Box(Modifier.weight(0.7f))
+                Text(
+                    "Wk",
+                    Modifier.weight(0.7f).semantics { contentDescription = "Week" },
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.roles.meta,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 for (head in DAY_HEADS) {
                     Text(
                         head,

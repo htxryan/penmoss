@@ -87,21 +87,37 @@ describe('renderer', () => {
 
   it('labels only the busiest nodes in view of a big graph, plus the focused one', () => {
     const nodes = Array.from({ length: 500 }, (_, i) =>
-      at(`n${i}`, (i % 25) * 8, Math.floor(i / 25) * 8, i),
+      at(`n${i}`, (i % 25) * 30, Math.floor(i / 25) * 16, i),
     );
     const quiet = nodes[3]!;
-    const shown = labelled(nodes, state({ focused: quiet }), 400, 400);
+    const shown = labelled(nodes, state({ focused: quiet }), 800, 400);
     expect(shown.length).toBe(41);
     expect(shown).toContain(quiet);
     expect(shown[0]!.node.degree).toBe(499);
   });
 
+  it('draws no name over another: the busier one stays, and zooming in brings the rest', () => {
+    const nodes = [
+      at('Meeting notes', 0, 0, 1),
+      at('Quarterly plan', 20, 4, 5),
+      at('Reading list', 0, 60, 1),
+    ];
+    const names = (over: Parameters<typeof state>[0]) =>
+      labelled(nodes, state(over), 800, 400)
+        .map((node) => node.node.id)
+        .sort();
+    expect(names({})).toEqual(['Quarterly plan', 'Reading list']);
+    expect(names({ transform: { x: 0, y: 0, k: 5 } })).toHaveLength(3);
+    // The one pointed at is always named, and the others make way for it.
+    expect(names({ hovered: nodes[0]! })).toEqual(['Meeting notes', 'Reading list']);
+  });
+
   it('labels more or fewer with the Text Fade Threshold, and draws links thicker (PEN-379)', () => {
     const nodes = Array.from({ length: 500 }, (_, i) =>
-      at(`n${i}`, (i % 25) * 8, Math.floor(i / 25) * 8, i),
+      at(`n${i}`, (i % 25) * 30, Math.floor(i / 25) * 16, i),
     );
     const count = (textFade: number) =>
-      labelled(nodes, state({ display: { linkThickness: 1, textFade } }), 400, 400).length;
+      labelled(nodes, state({ display: { linkThickness: 1, textFade } }), 800, 400).length;
     expect(count(1)).toBe(40);
     expect(count(0)).toBe(160);
     expect(count(2)).toBe(10);

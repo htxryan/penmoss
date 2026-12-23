@@ -263,7 +263,7 @@ private fun VersionList(ui: HistoryUi, onOpen: (Long) -> Unit, onSaveNow: () -> 
                     VersionRow(entry, selected = entry.id == ui.selected, onOpen = { onOpen(entry.id) })
                 }
             }
-            if ((history == null || history.versions.isEmpty()) && !ui.loading) {
+            if (history != null && history.versions.isEmpty() && !ui.loading) {
                 item(key = "empty") { EmptyMessage("No versions yet.", Modifier.testTag("historyEmpty")) }
             }
         }

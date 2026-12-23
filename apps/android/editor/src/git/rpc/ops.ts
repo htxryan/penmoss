@@ -97,7 +97,6 @@ export const NOTEBOOK_OPS = {
   undoPropertyChange: { domain: 'taxonomy' },
   addPropertyOptions: { domain: 'taxonomy' },
   tags: { domain: 'taxonomy' },
-  renameTag: { domain: 'taxonomy' },
   changeTags: { domain: 'taxonomy' },
   undoTagChange: { domain: 'taxonomy' },
   setTagDescription: { domain: 'taxonomy' },

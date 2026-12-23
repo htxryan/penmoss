@@ -203,21 +203,11 @@ internal class TagsModel(
     }
 
     /**
-     * Asks the notebook to rename [from] in every note, naming those this phone holds; renames it
-     * here at once on the notes it named (review S5), then syncs. Null once done (and said), or
-     * why it failed.
+     * Rename… (TG3): [from], and the tags under it, become [to] in every note, their descriptions
+     * with them. Null once done (and said, with Undo), or why it failed.
      */
     suspend fun rename(from: String, to: String, merge: Boolean): String? =
-        try {
-            val renamed = renamer.rename(from, to, store.index.taggedIds(from))
-            store.index.renameTagLocally(from, to, renamed)
-            renamer.syncAfterRename()
-            say(tagRenamedMessage(from, to, merge, renamed.size), SnackbarTone.Done)
-            null
-        } catch (error: Exception) {
-            if (error is CancellationException) throw error
-            tagRenameError(error)
-        }
+        change(TagChange(from, to)) { n -> if (merge) TagChangeWords.merged(from, to, n) else TagChangeWords.renamed(from, to, n) }
 
     /** Merge Into… (PEN-216): [from] becomes [target] in every note. Null once done, or why it failed. */
     suspend fun merge(from: String, target: String): String? =

@@ -71,7 +71,7 @@ class FeedbackCollector(
             NoteFacts(
                 id = it.id,
                 title = it.title,
-                folderPath = folderPath(it.folderId) ?: "Top level",
+                folderPath = folderPath(it.folderId) ?: "Top Level",
                 tags = extras?.tags ?: dao.tags(it.id),
                 created = extras?.created,
                 updated = it.updatedAt,

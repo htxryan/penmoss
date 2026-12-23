@@ -94,7 +94,7 @@ class RootSnackbarTest {
         assertEquals(Said("Made the folder “Garden”.", SnackbarTone.Done), says { root.createFolder("Garden", null) })
         val garden = folderNamed("Garden")
         assertEquals(Said("Renamed to “Kitchen”.", SnackbarTone.Done), says { root.renameFolder(garden, "Kitchen") })
-        assertEquals(Said("Already in Top level.", SnackbarTone.Info), says { root.moveFolder(garden, null) })
+        assertEquals(Said("Already in the top level.", SnackbarTone.Info), says { root.moveFolder(garden, null) })
         assertEquals(Said("Sorted A–Z.", SnackbarTone.Done), says { root.sortFolder(null, "alpha") })
         assertEquals(Said("Sorted by last modified.", SnackbarTone.Done), says { root.sortFolder(garden, "modified") })
         assertEquals(
@@ -118,8 +118,8 @@ class RootSnackbarTest {
             Said("Moved 2 notes to Garden.", SnackbarTone.Done),
             says { root.moveNotes(listOf(Picked("n1", "Soup"), Picked("n2", "Tea")), garden) },
         )
-        assertEquals(Said("Moved to Top level.", SnackbarTone.Done), says { root.moveNote("n1", null) })
-        assertEquals(Said("Already in Top level.", SnackbarTone.Info), says { root.moveNote("n1", null) })
+        assertEquals(Said("Moved to the top level.", SnackbarTone.Done), says { root.moveNote("n1", null) })
+        assertEquals(Said("Already in the top level.", SnackbarTone.Info), says { root.moveNote("n1", null) })
         assertEquals(null, ShadowToast.getTextOfLatestToast())
     }
 

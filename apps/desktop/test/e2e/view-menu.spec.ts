@@ -81,7 +81,7 @@ test('full width, the Info panel, the status bar and the sidebar rail, from the 
   const info = page.getByRole('complementary', { name: 'Metadata' });
   if (!(await info.isVisible())) await chooseMenu(app, 'note.backlinks');
   await expect(info).toBeVisible();
-  await expect(info.getByTestId('info-folder')).toHaveText('Top level');
+  await expect(info.getByTestId('info-folder')).toHaveText('Top Level');
   await expect(info.getByTestId('info-words')).toHaveText('5');
   await expect(info.getByRole('button', { name: 'Add a Tag', exact: true })).toBeVisible();
   // Its tab's icon down the note's edge shows it open (T53 item 9).

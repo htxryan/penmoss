@@ -264,6 +264,59 @@ describe('the plugin page', () => {
     });
   });
 
+  it('says the item’s details for the Metadata sheet, and makes the changes it asks for', async () => {
+    const { sent, send } = setup();
+    const open = (editable: boolean) =>
+      send({
+        v: 1,
+        type: 'open',
+        noteId: NOTE,
+        synced: [{ id: 'u1', update: storedCard() }],
+        pending: [],
+        editable,
+      });
+    const info = () => sent.filter((m) => m.type === 'noteInfo').at(-1);
+    open(true);
+    expect(info()).toMatchObject({
+      noteId: NOTE,
+      description: null,
+      ai: 'inherit',
+      properties: [],
+    });
+    expect(sent.find((m) => m.type === 'tags')).toMatchObject({ noteId: NOTE, tags: [] });
+
+    send({ v: 1, type: 'setTag', noteId: NOTE, tag: 'launch', on: true });
+    send({ v: 1, type: 'setDescription', noteId: NOTE, text: 'The launch, on one card.' });
+    send({
+      v: 1,
+      type: 'setProperty',
+      noteId: NOTE,
+      name: 'owner',
+      propertyType: 'text',
+      input: 'Sam',
+      items: [],
+    });
+    await vi.waitFor(() =>
+      expect(info()).toMatchObject({
+        description: 'The launch, on one card.',
+        descriptionBy: 'hand',
+        properties: [{ name: 'owner', propertyType: 'text', text: 'Sam' }],
+      }),
+    );
+    expect(sent.filter((m) => m.type === 'tags').at(-1)).toMatchObject({ tags: ['launch'] });
+    // They sync as any edit does, and what can't be done is said.
+    await vi.waitFor(() => expect(sent.some((m) => m.type === 'update')).toBe(true), {
+      timeout: 3000,
+    });
+    send({ v: 1, type: 'setTag', noteId: NOTE, tag: 'two words', on: true });
+    expect(sent.at(-1)).toMatchObject({ type: 'notice', noteId: NOTE });
+
+    // Read-only, nothing changes.
+    open(false);
+    send({ v: 1, type: 'setTag', noteId: NOTE, tag: 'launch', on: true });
+    expect(sent.at(-1)).toMatchObject({ type: 'notice', message: 'It cannot be changed here' });
+  });
+
   it('lists and writes whole-item comments for the Comments sheet', () => {
     const { sent, send } = setup();
     send({

@@ -78,7 +78,6 @@ import app.penmoss.engine.api.TagChange
 import app.penmoss.engine.api.TagChangeReply
 import app.penmoss.engine.api.TagChanges
 import app.penmoss.engine.api.TagList
-import app.penmoss.engine.api.TagRenameReply
 import app.penmoss.engine.api.TagsToDescribe
 import app.penmoss.engine.api.TaskListReply
 import app.penmoss.engine.api.ToggleTaskReply
@@ -188,13 +187,6 @@ class GitNotebookApi(
 
     override suspend fun undoPropertyChange(undo: String): PropertyUndone =
         read(NotebookOps.UNDO_PROPERTY_CHANGE, PropertyUndone.serializer()) { put("undo", undo) }
-
-    override suspend fun renameTag(from: String, to: String, noteIds: List<String>): TagRenameReply =
-        read(NotebookOps.RENAME_TAG, TagRenameReply.serializer()) {
-            put("from", from)
-            put("to", to)
-            put("noteIds", JsonArray(noteIds.map(::JsonPrimitive)))
-        }
 
     override suspend fun duplicateNote(noteId: String): DuplicatedNote =
         read(NotebookOps.DUPLICATE_NOTE, DuplicatedNote.serializer()) { put("id", noteId) }
@@ -554,8 +546,11 @@ class GitNotebookApi(
     override suspend fun describeNow(noteId: String): AiNowAnswer =
         read(NotebookOps.DESCRIBE_NOW, AiNowAnswer.serializer()) { put("id", noteId) }
 
-    override suspend fun describeAll(folderId: String?): Int =
-        read(NotebookOps.DESCRIBE_ALL, AiCount.serializer()) { put("folderId", nullable(folderId)) }.count
+    override suspend fun describeAll(folderId: String?, countOnly: Boolean): Int =
+        read(NotebookOps.DESCRIBE_ALL, AiCount.serializer()) {
+            put("folderId", nullable(folderId))
+            if (countOnly) put("count", true)
+        }.count
 
     override suspend fun setTagDescription(tag: String, description: String): String? =
         read(NotebookOps.SET_TAG_DESCRIPTION, TagDescribed.serializer()) {

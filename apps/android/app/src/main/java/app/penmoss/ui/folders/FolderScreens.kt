@@ -33,7 +33,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -76,7 +75,6 @@ import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.typedLength
 import app.penmoss.engine.api.PluginKindSummary
-import app.penmoss.ui.Choosing
 import app.penmoss.ui.FolderNaming
 import app.penmoss.ui.RootUi
 import app.penmoss.ui.TemplatePick
@@ -88,9 +86,8 @@ import app.penmoss.ui.common.FolderItem
 import app.penmoss.ui.common.ItemIconSheetActions
 import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.KindIcons
-import app.penmoss.ui.common.LocalNoteKeys
+import app.penmoss.ui.common.NameField
 import app.penmoss.ui.common.NoteItem
-import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.SheetAction
 import app.penmoss.ui.common.SheetIconAction
@@ -112,10 +109,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.launch
 
 /**
- * What a long press on a folder row offers (T40 P4, NT3–NT5): make a folder inside it (New Folder
+ * What a long press on a folder row and its own screen's ⋮ offer (T40 P4, NT3–NT5), in the order of
+ * the Mac's menu for a folder: make a folder inside it (New Folder
  * Here, T53 item 12), rename it, move it, or delete it (with what moves up). New Note Here comes
  * first ([onNewNoteHere], T52 item 1), as the sidebar's right-click menu has it: a note made in
  * this folder, opened at once.
@@ -154,6 +151,9 @@ fun FolderSheet(
     onNewFromTemplateHere: (() -> Unit)? = null,
     /** Open Random Note in the folder and its subfolders (PEN-373); none offered when null. */
     onRandomNote: (() -> Unit)? = null,
+    /** From the folder's own screen: a note in a folder picked next, and Reorder while its order is Manual. */
+    onNewNoteIn: (() -> Unit)? = null,
+    onReorder: (() -> Unit)? = null,
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val tracked = rememberTrackedDialog("folderMenu")
@@ -177,7 +177,12 @@ fun FolderSheet(
                     }
                     SheetIconAction(SettingsIcons.FolderPlus, "Folder", "folderAction-subfolder", event = "tree.folder-menu.new-folder", tracked.done(onNewSubfolder))
                 }
-                SheetAction("Rename", "folderAction-rename", event = "tree.folder-menu.rename", tracked.done(onRename))
+                onNewNoteIn?.let { SheetAction("New Note In…", "folderAction-newNoteIn", event = "folders.more.new-note-in", tracked.done(it)) }
+                SheetAction("Move to Folder…", "folderAction-move", event = "tree.folder-menu.move", tracked.done(onMove))
+                onTransfer?.let { transfer ->
+                    SheetAction(TransferWords.menu(move = true), "folderAction-moveToNotebook", event = "tree.transfer.move", tracked.done { transfer(true) })
+                    SheetAction(TransferWords.menu(move = false), "folderAction-copyToNotebook", event = "tree.transfer.copy", tracked.done { transfer(false) })
+                }
                 if (bookmarked != null) {
                     SheetAction(
                         if (bookmarked) "Remove from Quick Access" else "Add to Quick Access",
@@ -187,24 +192,21 @@ fun FolderSheet(
                     )
                 }
                 onRandomNote?.let { SheetAction("Open Random Note", "folderAction-random", event = "tree.folder-menu.random-note", tracked.done(it)) }
+                onReorder?.let { SheetAction("Reorder", "folderAction-reorder", event = "folders.more.reorder", tracked.done(it)) }
+                ai?.let { FolderAiSection(it, tracked.done(it.onDescribeAll)) }
+                onKeyCounter?.let { SheetAction("Key Counter…", "folderAction-keys", event = "tree.folder-menu.keys", tracked.done(it)) }
+                onMigrateKeys?.let { SheetAction("Migrate Keys from Titles…", "folderAction-migrateKeys", event = "tree.folder-menu.migrate-keys", tracked.done(it)) }
+                SheetAction("Rename", "folderAction-rename", event = "tree.folder-menu.rename", tracked.done(onRename))
                 folderId?.let { id ->
                     ItemIconSheetActions("folder", id, name, "folderAction", done = { tracked.done(it) })
-                }
-                SheetAction("Move To…", "folderAction-move", event = "tree.folder-menu.move", tracked.done(onMove))
-                onTransfer?.let { transfer ->
-                    SheetAction(TransferWords.menu(move = true), "folderAction-moveToNotebook", event = "tree.transfer.move", tracked.done { transfer(true) })
-                    SheetAction(TransferWords.menu(move = false), "folderAction-copyToNotebook", event = "tree.transfer.copy", tracked.done { transfer(false) })
                 }
                 // Add Tag… and Remove Tag… on its notes at any depth, as the Mac's (PEN-311 item 1).
                 onTag?.let { tag ->
                     SheetAction("Add Tag…", "folderAction-addTag", event = "tree.folder-menu.add-tag", tracked.done { tag(true) })
                     SheetAction("Remove Tag…", "folderAction-removeTag", event = "tree.folder-menu.remove-tag", tracked.done { tag(false) })
                 }
-                onKeyCounter?.let { SheetAction("Key Counter…", "folderAction-keys", event = "tree.folder-menu.keys", tracked.done(it)) }
-                onMigrateKeys?.let { SheetAction("Migrate Keys from Titles…", "folderAction-migrateKeys", event = "tree.folder-menu.migrate-keys", tracked.done(it)) }
                 // The web's names, with "…" for what asks first (T39 pass 3, A891).
-                SheetAction("Move to Trash…", "folderAction-delete", event = "tree.folder-menu.delete", tracked.done(onDelete))
-                ai?.let { FolderAiSection(it, tracked.done(it.onDescribeAll)) }
+                SheetAction("Move to Trash…", "folderAction-delete", event = "tree.folder-menu.delete", tracked.done(onDelete), danger = true)
             }
         }
     }
@@ -241,7 +243,7 @@ private fun FolderAiSection(ai: FolderAi, onDescribeAll: () -> Unit) {
             Text(label, Modifier.padding(start = 12.dp), style = MaterialTheme.roles.rowLabel)
         }
     }
-    SheetAction("Describe Notes Now", "folderAction-describeAll", event = "folder.ai.describe-all", onDescribeAll)
+    SheetAction("Describe Notes Now…", "folderAction-describeAll", event = "folder.ai.describe-all", onDescribeAll)
 }
 
 /**
@@ -261,11 +263,10 @@ fun FolderNameDialog(title: String, initial: String = "", onConfirm: (String) ->
         onDismiss = onDismiss,
         title = title,
         content = {
-            OutlinedTextField(
+            NameField(
                 value = name,
                 onValueChange = { name = it },
                 modifier = Modifier.fillMaxWidth().testTag("folderNameField").typedLength("folderName", "name", name),
-                singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = {
                     if (name.isNotBlank()) {
@@ -338,7 +339,7 @@ private fun SortChoice(mode: String, label: String, current: String, onPick: (St
 /**
  * The note's folder path (T40 P4, NT11): "Projects › Penmoss". A top-level note shows its
  * [notebook]'s name (T52, as the web's phone app bar: the default notebook's current name, or a git
- * notebook's), or "Top level" when none is known. A tap opens the note's folder; a long press
+ * notebook's), or "Top Level" when none is known. A tap opens the note's folder; a long press
  * lists every level. Truncated from the start when it would not fit.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -649,18 +650,12 @@ internal fun NavGraphBuilder.folderRoutes(root: RootUi) {
                     subtitle = Items.pathText(above.map { it.name }).takeIf { above.isNotEmpty() },
                     depth = above.size,
                     keyPrefix = folder?.keyPrefix,
-                    keyFloor = folder?.keyFloor ?: 0,
-                    keyInherit = folder?.keyInherit ?: true,
                 )
             }.distinctUntilChanged().flowOn(Dispatchers.Default)
         }
         val contents = read ?: FolderView("", emptyList(), emptyList(), "manual", null, 0)
         // Left however it is (its Back, the system Back or a predictive back): `tree collapse`.
         val leaving = folderId?.let { rememberFolderLeaving(nav, entry, it, contents.depth) }
-        var showKeyCounter by remember { mutableStateOf(false) }
-        var showMigrateKeys by remember { mutableStateOf(false) }
-        var keyBusy by remember { mutableStateOf(false) }
-        val scope = rememberCoroutineScope()
         FolderScreen(
             title = contents.name,
             folders = contents.folders,
@@ -681,22 +676,13 @@ internal fun NavGraphBuilder.folderRoutes(root: RootUi) {
                 root.openNote(it)
             },
             onNewNote = { root.newNote(folderId) },
-            onNewNoteIn = { root.choosing = Choosing.NewNote(folderId) },
             onNoteLongPress = root::startSelection,
             subtitle = contents.subtitle,
             sortMode = contents.sortMode,
             onSort = { if (folderId != null) root.sortFolder(folderId, it) },
-            onNewFolder = { root.folderNaming = FolderNaming.Create(folderId) },
-            onNewBase = { root.newBase(folderId) },
-            onNewFromTemplate = { root.templatePick = TemplatePick(folderId) },
-            onRandomNote = folderId?.let { id -> { root.openRandomNote(id) } },
-            newItems = root.creatable,
-            onNewItem = { root.newItem(folderId, it) },
-            onRenameFolder = { if (folderId != null) root.folderNaming = FolderNaming.Rename(folderId, contents.name) },
-            onMoveFolderTo = { if (folderId != null) root.choosing = Choosing.MoveFolder(folderId, contents.name) },
-            onDeleteFolder = { if (folderId != null) root.askDeleteFolder(folderId) },
-            onKeyCounter = folderId?.takeIf { LocalNoteKeys.current }?.let { { showKeyCounter = true } },
-            onMigrateKeys = folderId?.takeIf { LocalNoteKeys.current }?.let { { showMigrateKeys = true } },
+            onMore = folderId?.let { id ->
+                { root.openFolderMenu(FolderItem(id, contents.name, contents.keyPrefix), canReorder = contents.sortMode == "manual") }
+            },
             onFolderLongPress = { root.folderActing = it },
             reordering = root.folderReordering == folderId,
             onReorder = { root.folderReordering = if (it) folderId else null },
@@ -704,41 +690,6 @@ internal fun NavGraphBuilder.folderRoutes(root: RootUi) {
             onMoveNote = root::reorderNote,
             loaded = read != null,
         )
-        if (showKeyCounter && folderId != null) {
-            FolderKeysDialog(
-                folderName = contents.name,
-                currentPrefix = contents.keyPrefix,
-                currentFloor = contents.keyFloor,
-                currentInherit = contents.keyInherit,
-                busy = keyBusy,
-                onSave = { prefix, floor, inherit ->
-                    keyBusy = true
-                    scope.launch {
-                        root.sheets.saveFolderKeys(folderId, prefix, floor, inherit)
-                        keyBusy = false
-                        showKeyCounter = false
-                    }
-                },
-                onDismiss = { showKeyCounter = false },
-            )
-        }
-        if (showMigrateKeys && folderId != null) {
-            MigrateKeysDialog(
-                folderName = contents.name,
-                defaultPrefix = contents.keyPrefix,
-                preview = { prefix -> root.sheets.previewMigrateKeys(folderId, prefix) },
-                busy = keyBusy,
-                onApply = { prefix ->
-                    keyBusy = true
-                    scope.launch {
-                        root.sheets.applyMigrateKeys(folderId, prefix)
-                        keyBusy = false
-                        showMigrateKeys = false
-                    }
-                },
-                onDismiss = { showMigrateKeys = false },
-            )
-        }
     }
 }
 
@@ -788,7 +739,5 @@ private data class FolderView(
     /** How deep the folder is: 0 at the notebook's top level (PEN-177). */
     val depth: Int,
     val keyPrefix: String? = null,
-    val keyFloor: Int = 0,
-    val keyInherit: Boolean = true,
 )
 

@@ -167,7 +167,7 @@ class NoteEditorControllerTest {
     fun saysSoWhenTheNoteCannotBeFetched() {
         val controller = controller()
         waitFor { controller.state.value.phase == EditorUiState.Phase.UNAVAILABLE }
-        assertTrue(controller.state.value.message!!.contains("isn’t on the phone"))
+        assertTrue(controller.state.value.message!!.contains("isn’t on this phone"))
     }
 
     @Test

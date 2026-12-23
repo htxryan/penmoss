@@ -37,6 +37,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
@@ -71,6 +73,7 @@ import app.penmoss.ui.common.DotState
 import app.penmoss.ui.common.IconButton
 import app.penmoss.ui.common.NotebookBadgeView
 import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.PenmossSnackbar
 import app.penmoss.ui.common.SQUARE
 import app.penmoss.ui.common.SegmentLabel
 import app.penmoss.ui.common.TextButton
@@ -256,6 +259,8 @@ internal fun SectionScreen(
      * screen that is not one (the launcher's home). Each page ([title]) starts from the top.
      */
     scrollArea: String? = "settings",
+    /** Where the page says what an action did, when it does: over the page, wherever it is scrolled to. */
+    snackbar: SnackbarHostState? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
@@ -264,6 +269,7 @@ internal fun SectionScreen(
     if (scrollArea != null && !fill) TrackScroll(scrollArea, page, title)
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+        snackbarHost = { if (snackbar != null) SnackbarHost(snackbar) { PenmossSnackbar(it) } },
         topBar = {
             LargeTopAppBar(
                 title = {

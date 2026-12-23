@@ -93,6 +93,18 @@ class SearchServiceTest {
         assertEquals(SearchService.DEFAULT_LIMIT, api.calls.single().limit)
     }
 
+    /** As the Mac's Search: a tag, a folder or a date lists its notes with nothing typed. */
+    @Test
+    fun filtersAloneListNotes() = runTest {
+        val api = StubSearchApi { NoteSearchReply(listOf(NoteSearchReply.Hit("a", "Raised beds"))) }
+        val service = SearchService(api)
+
+        val answer = service.answer(SearchRequest("", SearchFilters(tag = "garden")))
+        assertEquals(listOf("a"), answer.results.map { it.id })
+        assertEquals("garden", api.calls.single().tag)
+        assertEquals(SearchService.BROWSE_LIMIT, api.calls.single().limit)
+    }
+
     @Test
     fun searchesAcrossMultipleNotebooksAndNamesEachNotebook() = runTest {
         val personal = SearchService(

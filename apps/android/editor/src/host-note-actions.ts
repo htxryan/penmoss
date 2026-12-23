@@ -19,29 +19,7 @@ import {
   weekMonday,
 } from '@penmoss/core/periodic';
 import { initNote, isoWithOffset, readIdentity } from '@penmoss/model/note';
-import { setFrontmatterTag } from '@penmoss/model/tags';
-import {
-  propertyProblem,
-  readProperties,
-  readProperty,
-  removeProperty,
-  renameProperty,
-  setProperty,
-} from '@penmoss/model/properties';
-import {
-  convertPropertyValue,
-  PROPERTY_TYPE_NAMES,
-  propertyFromInput,
-  propertyNameMessage,
-  propertyNameProblem,
-} from '@penmoss/core/properties';
-import {
-  answerDescriptionAsk,
-  readAiSetting,
-  readDescription,
-  setAiSetting,
-  setHandDescription,
-} from '@penmoss/model/description';
+import { readDescription } from '@penmoss/model/description';
 import { createYjs14Replica } from '@penmoss/model/yjs14';
 import type { Editor } from '@tiptap/core';
 import { fromBase64, toBase64 } from 'lib0/buffer';
@@ -52,8 +30,9 @@ import {
   type PeriodicNav,
   type ToEditor,
 } from './protocol';
-import { CARET_MARGIN, FROM_APP, HOLD_MAX_MS, INVALID_TAG, type OpenNote } from './host-support';
+import { CARET_MARGIN, FROM_APP, HOLD_MAX_MS, type OpenNote } from './host-support';
 import { HostNotes } from './host-notes';
+import { changeDetails, type DetailsChange } from './note-details';
 
 export abstract class HostNoteActions extends HostNotes {
   /**
@@ -200,113 +179,20 @@ export abstract class HostNoteActions extends HostNotes {
   }
 
   /**
-   * Adds or removes one frontmatter tag on the open note (T38), exactly as the
-   * web's tag chips do (`setFrontmatterTag`): an attribute per tag, so two
-   * devices tagging at once keep both. The change goes to the app as any edit
-   * does, and the new list follows as `tags`. A read-only note is left alone.
+   * The Metadata sheet's and tag sheet's changes (T38, PEN-161, PEN-208 T3), on the open note's
+   * document: the change goes to the app as any edit does, and `tags` or `noteInfo` follows.
+   * A read-only note is left alone, and so is one the change can't be made to, saying why.
    */
-  protected setTag(noteId: string, raw: string, on: boolean): void {
+  protected changeDetails(message: DetailsChange): void {
     const open = this.current;
     // Opened read-only, or holding content this editor cannot show (A158).
-    const editable = this.editableEditor(noteId) !== null && !this.elements.title.readOnly;
-    if (!open || open.noteId !== noteId || !editable) {
-      this.notice(noteId, 'This note cannot be changed here');
-      return;
-    }
-    const tag = normaliseTag(raw);
-    if (!tag) {
-      this.notice(noteId, INVALID_TAG);
-      return;
-    }
-    setFrontmatterTag(open.replica.doc, tag, on);
-  }
-
-  /**
-   * The Info sheet's description and AI Description (PEN-161), on the open note's document: the
-   * change goes to the app as any edit does, and noteInfo follows with the new values.
-   */
-  protected describe(
-    message: Extract<
-      ToEditor,
-      { type: 'setDescription' | 'setAiDescription' | 'answerDescription' }
-    >,
-  ): void {
-    const open = this.current;
     const editable = this.editableEditor(message.noteId) !== null && !this.elements.title.readOnly;
     if (!open || open.noteId !== message.noteId || !editable) {
       this.notice(message.noteId, 'This note cannot be changed here');
       return;
     }
-    const doc = open.replica.doc;
-    if (message.type === 'setDescription') {
-      // Asked about only while AI Descriptions could rewrite it: the page asks whenever the note
-      // itself does not say Off, and the sheet shows the question only while it comes to On.
-      setHandDescription(doc, message.text, {
-        ask: readAiSetting(doc) !== 'off' && message.text.trim() !== '',
-      });
-    } else if (message.type === 'setAiDescription') {
-      setAiSetting(doc, message.value);
-    } else {
-      answerDescriptionAsk(doc, message.answer);
-    }
-  }
-
-  /**
-   * The Metadata sheet's Properties (PEN-208 T3), on the open note's document, as the Mac's
-   * section changes them: the change goes to the app as any edit does, and noteInfo follows.
-   * What can't be done (a name Penmoss keeps, a Number that isn't one) is said, and nothing changes.
-   */
-  protected property(
-    message: Extract<
-      ToEditor,
-      { type: 'setProperty' | 'renameProperty' | 'retypeProperty' | 'removeProperty' }
-    >,
-  ): void {
-    const open = this.current;
-    const editable = this.editableEditor(message.noteId) !== null && !this.elements.title.readOnly;
-    if (!open || open.noteId !== message.noteId || !editable) {
-      this.notice(message.noteId, 'This note cannot be changed here');
-      return;
-    }
-    const doc = open.replica.doc;
-    switch (message.type) {
-      case 'setProperty': {
-        const { name, propertyType } = message;
-        const value = propertyFromInput(
-          propertyType,
-          propertyType === 'list' || propertyType === 'multiselect' ? message.items : message.input,
-        );
-        if (value === undefined) {
-          const typeName = PROPERTY_TYPE_NAMES[propertyType].toLowerCase();
-          this.notice(message.noteId, `“${message.input}” isn’t a ${typeName}.`);
-          return;
-        }
-        const problem = propertyProblem(doc, name, value);
-        if (problem) this.notice(message.noteId, problem);
-        else setProperty(doc, name, value, null, propertyType);
-        return;
-      }
-      case 'renameProperty': {
-        const { from, to } = message;
-        if (from === to) return;
-        const problem =
-          propertyNameProblem(to) ??
-          (readProperty(doc, to) !== undefined ? propertyNameMessage('taken', to) : null);
-        if (problem) this.notice(message.noteId, problem);
-        else renameProperty(doc, from, to);
-        return;
-      }
-      case 'retypeProperty': {
-        const current = readProperties(doc).find((each) => each.name === message.name);
-        if (!current) return;
-        const converted = convertPropertyValue(current.value, message.propertyType);
-        setProperty(doc, message.name, converted.value, null, message.propertyType);
-        return;
-      }
-      case 'removeProperty':
-        removeProperty(doc, message.name);
-        return;
-    }
+    const problem = changeDetails(open.replica.doc, message);
+    if (problem) this.notice(message.noteId, problem);
   }
 
   /** Settings → Note's Description Under the Title (PEN-161). */

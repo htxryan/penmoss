@@ -56,16 +56,19 @@ import {
   serializePageData,
 } from '@penmoss/model/page-data';
 import { readTitle } from '@penmoss/model/note';
+import { frontmatterTags } from '@penmoss/model/tags';
 import { createYjs14Replica, type Yjs14Replica } from '@penmoss/model/yjs14';
 import { applyThemeTo, builtInTheme, COLOUR_TOKENS, parseTheme } from '@penmoss/ui/theme';
 import * as Y from '@y/y';
 import { fromBase64, toBase64 } from 'lib0/buffer';
 import { NoteComments, PHONE_AUTHOR } from './comments';
+import { changeDetails, noteDetails } from './note-details';
 import {
   compact,
   EDIT_IDLE_MS,
   EDIT_MAX_WAIT_MS,
   FROM_APP,
+  INFO_EVERY_MS,
   STORE_PICTURE_MS as STORE_FILE_MS,
 } from './host-support';
 import { parseToEditor } from './protocol';
@@ -97,6 +100,7 @@ interface OpenItem {
   readonly noteId: string;
   readonly replica: Yjs14Replica;
   readonly comments: NoteComments;
+  readonly editable: boolean;
   readonly flush: () => void;
   readonly destroy: () => void;
 }
@@ -489,6 +493,22 @@ export class PluginHost {
           this.current.comments.handle(message);
         }
         return;
+      // The Metadata sheet's changes, on the item's own document as on a note's.
+      case 'setTag':
+      case 'setDescription':
+      case 'setAiDescription':
+      case 'answerDescription':
+      case 'setProperty':
+      case 'renameProperty':
+      case 'retypeProperty':
+      case 'removeProperty':
+        if (this.current?.noteId === message.noteId) {
+          const problem = this.current.editable
+            ? changeDetails(this.current.replica.doc, message)
+            : 'It cannot be changed here';
+          if (problem) this.notice(message.noteId, problem);
+        }
+        return;
       default:
         // The editor's other messages (the formatting bar, fonts, symbols…) mean nothing here.
         return;
@@ -528,7 +548,7 @@ export class PluginHost {
     };
     const comments = new NoteComments(noteId, replica, null, {
       post: (each) => this.post(each),
-      notice: (text) => this.post({ v: BRIDGE_VERSION, type: 'notice', noteId, message: text }),
+      notice: (text) => this.notice(noteId, text),
       editable: () => message.editable && this.current?.noteId === noteId,
       restoreCaptured: () => false,
       now: () => Date.now(),
@@ -537,8 +557,35 @@ export class PluginHost {
       // A thread picked in the sheet: the viewer shows its lines or element (PEN-297 T8).
       reveal: (threadId) => this.viewer?.showThread(threadId),
     });
+    // Its details for the Metadata sheet, as a note's: sent as it opens and when they change,
+    // read at most every INFO_EVERY_MS. Its links are the engine's to find, in its plugin's files.
+    let lastTags: string | null = null;
+    let lastInfo = '';
+    let infoTimer: ReturnType<typeof setTimeout> | null = null;
+    const sendDetails = () => {
+      infoTimer = null;
+      const tags = frontmatterTags(doc);
+      if (tags.join('\n') !== lastTags) {
+        lastTags = tags.join('\n');
+        this.post({ v: BRIDGE_VERSION, type: 'tags', noteId, tags });
+      }
+      const details = noteDetails(noteId, doc);
+      const key = JSON.stringify(details);
+      if (key === lastInfo) return;
+      lastInfo = key;
+      this.post({
+        v: BRIDGE_VERSION,
+        type: 'noteInfo',
+        noteId,
+        ...details,
+        links: [],
+        unresolved: [],
+        footnotes: [],
+      });
+    };
     const onUpdate = (update: Uint8Array, origin: unknown) => {
       comments.changed(true);
+      infoTimer ??= setTimeout(sendDetails, INFO_EVERY_MS);
       const now = readTitle(doc);
       if (now !== title) {
         title = now;
@@ -560,9 +607,11 @@ export class PluginHost {
       noteId,
       replica,
       comments,
+      editable: message.editable,
       flush,
       destroy: () => {
         flush();
+        if (infoTimer !== null) clearTimeout(infoTimer);
         doc.off('update', onUpdate);
         comments.destroy();
         replica.destroy();
@@ -576,6 +625,7 @@ export class PluginHost {
       compacted,
       compactedPending,
     });
+    sendDetails();
     comments.start();
     void this.showWhenReady();
   }
@@ -854,6 +904,10 @@ export class PluginHost {
 
   private ui(noteId: string, action: FrameUiAction): void {
     this.post({ v: 1, type: 'ui', noteId, ...action });
+  }
+
+  private notice(noteId: string, message: string): void {
+    this.post({ v: BRIDGE_VERSION, type: 'notice', noteId, message });
   }
 
   private fail(noteId: string | null, message: string): void {

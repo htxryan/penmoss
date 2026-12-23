@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.penmoss.editor.CommentDraft
@@ -225,6 +226,7 @@ class CommentsSheetTest {
         }
         show(CommentsState(threads, open = threads.size, active = null, known = true))
         states.forEachIndexed { index, (_, words) ->
+            scrollTo("S$index")
             compose.onNodeWithTag("commentDelivery-S$index", useUnmergedTree = true).assertTextEquals(words)
             compose.onNodeWithTag("commentSendAgain-S$index").assertDoesNotExist()
         }
@@ -296,12 +298,15 @@ class CommentsSheetTest {
             onPage("P3", "draw();", "app.js", orphaned = true),
         )
         show(state = CommentsState(threads, open = 4, active = null, known = true), noun = "page")
+        compose.onNodeWithTag("commentNewNote").assertTextEquals("Add Page Comment")
         compose.onNodeWithTag("commentQuote-P0").assertTextContains("The page as a whole")
         compose.onNodeWithTag("commentQuote-P1").assertTextContains("app.js, lines 2–3")
         compose.onNodeWithTag("commentQuote-P1").assertTextContains("const city = \"Austin\";")
+        scrollTo("P2")
         compose.onNodeWithTag("commentQuote-P2").assertTextContains("Element: “Rain This Week”")
+        scrollTo("P3")
         compose.onNodeWithTag("commentQuote-P3").assertTextContains("app.js: the lines this was on were deleted")
-        compose.onNodeWithTag("commentNewNote").assertTextEquals("Add Page Comment")
+        scrollTo("P1")
         compose.onNodeWithTag("commentQuote-P1").performClick()
         assertEquals(listOf("select P1"), calls)
     }
@@ -365,6 +370,40 @@ class CommentsSheetTest {
             listOf("reply T1 Thanks", "delete T1 C2", "edit T1 C1 Still the plan? Really?", "status T1 resolved", "deleteThread T1"),
             calls,
         )
+    }
+
+    /** As the Mac's: a thread not picked can be answered, resolved and deleted without a tap first. */
+    @Test
+    fun aThreadNotPickedOffersReplyResolveAndDelete() {
+        show(CommentsState(listOf(open), open = 1, active = null, known = true))
+        compose.onNodeWithTag("commentReply-T1").assertDoesNotExist()
+        compose.onNodeWithTag("commentSendTo-T1").assertDoesNotExist()
+        compose.onNodeWithTag("commentStartReply-T1").assertTextEquals("Reply").performClick()
+        compose.onNodeWithTag("commentResolve-T1").performClick()
+        compose.onNodeWithTag("commentDeleteThread-T1").performClick()
+        compose.onNodeWithText("Its 2 comments are deleted on every device. To keep them, resolve it instead.").assertExists()
+        assertEquals(listOf("select T1", "status T1 resolved"), calls)
+    }
+
+    /** A highlight tapped far down a long note: its thread shows, not the top of the list. */
+    @Test
+    fun theThreadPickedInTheNoteIsScrolledTo() {
+        val many = List(12) { i -> open.copy(id = "M$i", comments = listOf(CommentEntry("MC$i", you, "Number $i", 1)), target = null, delivery = null) }
+        show(CommentsState(many, open = many.size, active = "M11", known = true))
+        compose.waitForIdle()
+        compose.onNodeWithTag("commentReply-M11").assertExists()
+    }
+
+    @Test
+    fun sessionsWithOneLabelAreToldApartByName() {
+        val a = live.copy(name = "garden-1")
+        val b = idle.copy(label = live.label, name = "garden-2")
+        assertEquals("Claude Code · garden · garden-1", sessionRow(a, now, listOf(a, b)))
+        assertEquals("Claude Code · garden", sessionRow(a, now, listOf(a, idle)))
+    }
+
+    private fun scrollTo(thread: String) {
+        compose.onNodeWithTag("commentsList").performScrollToNode(hasTestTag("commentThread-$thread"))
     }
 
     @Test

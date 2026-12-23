@@ -174,7 +174,7 @@ describe('Move to folder… (T39)', () => {
     const { doc, list } = fixture();
     const choices = folderChoices(treeOf(doc, list));
     expect(choices.map((choice) => [choice.id, choice.path, choice.depth])).toEqual([
-      [null, 'Top level', 0],
+      [null, 'Top Level', 0],
       ['projects', 'Projects', 1],
       ['home', 'Projects / Home', 2],
       ['work', 'Projects / Work', 2],

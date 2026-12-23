@@ -614,8 +614,7 @@ function MoveOverlay({ noteIds, onClose }: { noteIds: readonly string[]; onClose
       currentId={places.size === 1 ? [...places][0]! : undefined}
       onChoose={(folderId) => {
         onClose();
-        const where = choices.find((choice) => choice.id === folderId)?.path ?? 'Top level';
-        moveNotes(workspace, list, noteIds, folderId, { where });
+        moveNotes(workspace, list, noteIds, folderId);
       }}
       onClose={() => onClose()}
     />

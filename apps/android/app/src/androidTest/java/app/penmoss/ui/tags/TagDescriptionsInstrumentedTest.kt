@@ -191,8 +191,6 @@ class TagDescriptionsInstrumentedTest {
         }
 
         private val noRename = object : TagRenamer {
-            override suspend fun rename(from: String, to: String, noteIds: List<String>) = noteIds
-
             override fun syncNow() = Unit
 
             override fun syncAfterRename() = Unit

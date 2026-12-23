@@ -928,6 +928,9 @@ describe('AI Descriptions on the phone (PEN-161)', () => {
     });
     expect(ai.prompts).toEqual([]);
     await phone.call('setAiSetting', { folderId: FOLDER, value: 'on' });
+    // Describe Notes Now asks first how many would go, and sends none until it is told to.
+    expect((await phone.call('describeAll', { count: true })).json).toEqual({ count: 1 });
+    expect(ai.prompts).toEqual([]);
     expect((await phone.call('describeNow', { id: NOTE })).json).toEqual({
       ok: true,
       text: 'The plan for the week.',

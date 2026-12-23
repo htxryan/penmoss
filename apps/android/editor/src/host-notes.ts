@@ -30,20 +30,15 @@ function pageStorage(): Storage | null {
 }
 import { noteFields } from '@penmoss/model/note-fields';
 import { bindTitleField } from '@penmoss/editor/title';
-import { readIdentity, readTitle } from '@penmoss/model/note';
+import { readTitle } from '@penmoss/model/note';
 import { frontmatterTags, noteTags } from '@penmoss/model/tags';
-import {
-  descriptionAsks,
-  descriptionAuthor,
-  readAiSetting,
-  readDescription,
-} from '@penmoss/model/description';
 import { bodyJson, createYjs14Replica, type Yjs14Replica } from '@penmoss/model/yjs14';
 import type { Editor } from '@tiptap/core';
 import * as Y from '@y/y';
 import { fromBase64, toBase64 } from 'lib0/buffer';
 import { LinkedNotes } from './linked';
 import { NoteComments, PHONE_AUTHOR } from './comments';
+import { noteDetails } from './note-details';
 import type { CommentToEditor } from './comments-protocol';
 import {
   BRIDGE_VERSION,
@@ -52,22 +47,12 @@ import {
   MAX_REPORTED_LINKS,
   type Compacted,
   type FromEditor,
-  type InfoField,
-  type InfoProperty,
   type ToEditor,
 } from './protocol';
-import {
-  convertPropertyValue,
-  type Property,
-  PROPERTY_TYPES,
-  propertyTypeOf,
-} from '@penmoss/core/properties';
-import { readProperties } from '@penmoss/model/properties';
 import {
   compact,
   COPY_REFUSED,
   FROM_APP,
-  frontmatterValue,
   HEADING_MARK_MS,
   INFO_EVERY_MS,
   type OpenNote,
@@ -76,27 +61,6 @@ import {
 } from './host-support';
 import { HostEditing } from './host-editing';
 import { symbolShortcutOf } from '@penmoss/editor/commands';
-
-/** A property as the Metadata sheet shows it (`InfoProperty`, PEN-208 T3). */
-function infoProperty(property: Property): InfoProperty {
-  const { name, value } = property;
-  const type = propertyTypeOf(property);
-  const text =
-    value === null
-      ? ''
-      : typeof value === 'string'
-        ? value
-        : typeof value === 'number' || typeof value === 'boolean'
-          ? String(value)
-          : JSON.stringify(value);
-  return {
-    name,
-    propertyType: type,
-    text: type === 'list' ? '' : text,
-    items: type === 'list' ? (value as readonly string[]) : [],
-    lossy: PROPERTY_TYPES.filter((to) => to !== type && !convertPropertyValue(value, to).lossless),
-  };
-}
 
 export abstract class HostNotes extends HostEditing {
   /** The note this page showed last, closed or not: one page serves note after note (PEN-294). */
@@ -170,21 +134,6 @@ export abstract class HostNotes extends HostEditing {
     editor: Editor | null,
   ): Extract<FromEditor, { type: 'noteInfo' }> {
     const doc = replica.doc;
-    const identity = readIdentity(doc);
-    const title = readTitle(doc);
-    const tags = frontmatterTags(doc);
-    const kind = identity.kind ?? 'note';
-    const values: Record<string, unknown> = {
-      id: noteId,
-      ...(title ? { title } : {}),
-      ...(identity.created ? { created: identity.created } : {}),
-      ...(tags.length > 0 ? { tags } : {}),
-      ...(kind !== 'note' ? { type: kind } : {}),
-    };
-    const fields: InfoField[] = Object.entries(values).map(([key, value]) => ({
-      key,
-      value: frontmatterValue(value),
-    }));
     let links: string[];
     let unresolved: string[];
     try {
@@ -211,17 +160,9 @@ export abstract class HostNotes extends HostEditing {
       v: BRIDGE_VERSION,
       type: 'noteInfo',
       noteId,
-      created: identity.created ?? null,
-      kind,
-      period: identity.period ?? null,
-      fields,
+      ...noteDetails(noteId, doc),
       links,
       unresolved,
-      description: readDescription(doc),
-      descriptionBy: descriptionAuthor(doc),
-      ai: readAiSetting(doc),
-      descriptionAsks: descriptionAsks(doc),
-      properties: readProperties(doc).map(infoProperty),
       footnotes: this.footnoteEntries(editor).map((entry) => ({
         number: entry.number,
         label: entry.label,

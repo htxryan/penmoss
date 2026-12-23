@@ -41,6 +41,8 @@ import app.penmoss.NotebookGraph
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.typedLength
+import app.penmoss.data.NoteEntity
+import app.penmoss.editor.EditorUiState
 import app.penmoss.editor.EditorWebView
 import app.penmoss.editor.NoteEditorController
 import app.penmoss.engine.bridge.PluginPanel
@@ -57,7 +59,7 @@ import app.penmoss.ui.common.Button
 import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.KindIcons
-import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.NameField
 import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.PluginKinds
 import app.penmoss.ui.common.Said
@@ -69,10 +71,13 @@ import app.penmoss.ui.common.roles
 import app.penmoss.ui.folders.FolderPickerFor
 import app.penmoss.ui.folders.moveNoteAndSay
 import app.penmoss.ui.note.NoteCommentsSheet
+import app.penmoss.ui.note.NoteDetailsDialogs
+import app.penmoss.ui.note.NoteDetailsModel
+import app.penmoss.ui.note.NoteDetailsSheet
 import app.penmoss.ui.note.toggleQuickAccess
 import kotlinx.coroutines.launch
 
-private enum class ItemSheet { Actions, Rename, Move, History }
+private enum class ItemSheet { Actions, Rename, Info, Move, History }
 
 /** Where an item's screen is wide enough for a `wide` view (Side by Side), as the Mac's 900 px. */
 private const val WIDE_DP = 900
@@ -130,6 +135,8 @@ fun PluginItemRoute(
         }
     }
     val comments = controller?.comments?.state?.collectAsStateWithLifecycle()
+    // What its page couldn't do (a comment, a tag or a property refused), as a note's snackbar says.
+    LaunchedEffect(controller) { controller?.notices?.collect { say(Said(it, SnackbarTone.Error)) } }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -236,6 +243,7 @@ fun PluginItemRoute(
             onTrash,
             onCopyAgentReference,
             say,
+            offersMetadata = controller != null,
             openComments = comments?.value?.open?.takeIf { comments.value.known },
             onComments = if (controller != null) ({ page.comments = true }) else null,
             panels = page.panels,
@@ -264,6 +272,7 @@ fun PluginItemRoute(
             },
             onDismiss = { sheet = null },
         )
+        ItemSheet.Info -> if (controller != null) ItemMetadata(graph, controller, note, say) { sheet = null }
         ItemSheet.History -> HistorySheet(graph, id) { sheet = null }
         null -> Unit
     }
@@ -293,6 +302,33 @@ fun PluginItemRoute(
     }
 }
 
+/** An item's Metadata, the note's own sheet: all the Mac's Metadata tab has for one, with nothing to count. */
+@Composable
+private fun ItemMetadata(graph: NotebookGraph, controller: NoteEditorController, item: NoteEntity?, say: (Said) -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val details = remember(controller) { NoteDetailsModel(graph, controller.noteId, controller, context, scope) { say(Said(it, SnackbarTone.Info)) } }
+    val info by controller.info.collectAsStateWithLifecycle()
+    val tags by controller.tags.collectAsStateWithLifecycle()
+    val state by controller.state.collectAsStateWithLifecycle()
+    val folders by remember { graph.store.folders.observeFolders() }.collectAsStateWithLifecycle(emptyList())
+    val ready = state.phase == EditorUiState.Phase.READY
+    val editable = ready && !state.readOnly
+    NoteDetailsSheet(
+        details,
+        info = info,
+        tags = tags,
+        placed = item,
+        crumbs = Items.folderPath(folders, item?.folderId),
+        editable = editable,
+        ready = ready,
+        counts = null,
+        onDismiss = onDismiss,
+        counted = false,
+    )
+    NoteDetailsDialogs(details, tags, editable, item?.noteKey)
+}
+
 /** “a page”, “an outline”: a kind in a sentence. */
 internal fun aKind(name: String): String {
     val lower = name.lowercase()
@@ -310,6 +346,8 @@ private fun ActionsSheet(
     onTrash: () -> Unit,
     onCopyAgentReference: () -> Unit,
     say: (Said) -> Unit,
+    /** View Metadata; none offered while its plugin is off, as its page reads and changes it. */
+    offersMetadata: Boolean,
     /** The item's open threads, beside Comments; null until its page says. */
     openComments: Int?,
     /** Comments; none offered until its plugin shows it. */
@@ -333,6 +371,7 @@ private fun ActionsSheet(
         SheetBody("pluginItemActionsSheet") {
             SheetTitle(title)
             SheetAction("Rename $kindName", "pluginItemRename", "plugin.item.rename", { then(ItemSheet.Rename) })
+            if (offersMetadata) SheetAction("View Metadata", "pluginItemInfo", "note.menu.metadata", { then(ItemSheet.Info) })
             if (onComments != null) {
                 SheetAction(
                     if (openComments != null && openComments > 0) "Comments ($openComments)" else "Comments",
@@ -350,19 +389,16 @@ private fun ActionsSheet(
                     onChat()
                 })
             }
-            for (each in panels) {
-                val showing = panel == each.id
-                SheetAction(
-                    each.title,
-                    "pluginItemPanel-${each.id}",
-                    "plugin.panel.toggle",
-                    {
-                        then(null)
-                        onPanel(if (showing) null else each.id)
-                    },
-                    checked = showing,
-                )
+            PanelActions(panels, panel) {
+                then(null)
+                onPanel(it)
             }
+            SheetAction("Version History", "pluginItemHistory", "note.menu.history", { then(ItemSheet.History) })
+            SheetAction("Copy Agent Reference", "pluginItemCopyReference", "note.menu.copy-agent-reference", {
+                then(null)
+                onCopyAgentReference()
+            })
+            PageActions(onPermissions, onPageData) { then(null) }
             SheetAction(
                 if (pinned) "Unpin from Quick Access" else "Pin to Quick Access",
                 "pluginItemPin",
@@ -379,10 +415,6 @@ private fun ActionsSheet(
                     say(Said(setAsHomepage(context, graph.localId, id), SnackbarTone.Done))
                 })
             }
-            SheetAction("Copy Agent Reference", "pluginItemCopyReference", "note.menu.copy-agent-reference", {
-                then(null)
-                onCopyAgentReference()
-            })
             if (relayUrl != null) {
                 SheetAction("Open in Browser", "pluginItemOpenInBrowser", "note.menu.open-in-browser", {
                     then(null)
@@ -393,25 +425,44 @@ private fun ActionsSheet(
                     )
                 })
             }
-            if (onPermissions != null) {
-                SheetAction("Page Permissions…", "pluginItemPagePermissions", "page.permissions.open", {
-                    then(null)
-                    onPermissions()
-                })
-            }
-            if (onPageData != null) {
-                SheetAction("Page Data…", "pluginItemPageData", "page.data.open", {
-                    then(null)
-                    onPageData()
-                })
-            }
             SheetAction("Move to Folder…", "pluginItemMove", "note.menu.move", { then(ItemSheet.Move) })
-            SheetAction("History", "pluginItemHistory", "note.menu.history", { then(ItemSheet.History) })
             SheetAction("Move to Trash", "pluginItemTrash", "note.menu.trash", {
                 then(null)
                 onTrash()
-            })
+            }, danger = true)
         }
+    }
+}
+
+/** Its plugin's panels, the one shown ticked: picked again, it is hidden. */
+@Composable
+private fun PanelActions(panels: List<PluginPanel>, panel: String?, onPick: (String?) -> Unit) {
+    for (each in panels) {
+        val showing = panel == each.id
+        SheetAction(
+            each.title,
+            "pluginItemPanel-${each.id}",
+            "plugin.panel.toggle",
+            { onPick(if (showing) null else each.id) },
+            checked = showing,
+        )
+    }
+}
+
+/** A page's own: Page Permissions… and Page Data…, once Pages shows it. */
+@Composable
+private fun PageActions(onPermissions: (() -> Unit)?, onPageData: (() -> Unit)?, close: () -> Unit) {
+    if (onPermissions != null) {
+        SheetAction("Page Permissions…", "pluginItemPagePermissions", "page.permissions.open", {
+            close()
+            onPermissions()
+        })
+    }
+    if (onPageData != null) {
+        SheetAction("Page Data…", "pluginItemPageData", "page.data.open", {
+            close()
+            onPageData()
+        })
     }
 }
 
@@ -429,10 +480,9 @@ private fun ItemRenameDialog(title: String, current: String, onDismiss: () -> Un
         confirm = { DialogButton("Save", event = "plugin.item.rename.save", onClick = save, enabled = ok, modifier = Modifier.testTag("pluginRenameSave")) },
         dismiss = { DialogButton("Cancel", event = "plugin.item.rename.cancel", onClick = onDismiss) },
     ) {
-        OutlinedTextField(
+        NameField(
             value = text,
             onValueChange = { text = it.replace("\n", " ") },
-            singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { save() }),
             modifier = Modifier.fillMaxWidth().testTag("pluginRenameField").typedLength("pluginRename", "name", text),

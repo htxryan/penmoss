@@ -47,7 +47,7 @@ suspend fun moveNoteAndSay(graph: NotebookGraph, noteId: String, folderId: Strin
     val result = graph.store.placement.moveNote(noteId, folderId)
     if (result == NoteStore.Move.MOVED) graph.sync.requestSync()
     val name = folderId?.let { id -> graph.store.folders.observeFolders().first().firstOrNull { it.id == id }?.name?.ifBlank { null } }
-        ?: if (folderId == null) Items.TOP_LEVEL else "the folder"
+        ?: if (folderId == null) Items.THE_TOP_LEVEL else "the folder"
     return oneMoveSaid(result, name)
 }
 
@@ -85,7 +85,7 @@ suspend fun moveFolderAndSay(graph: NotebookGraph, id: String, parentId: String?
     val result = graph.store.folders.moveFolder(id, parentId)
     if (result == NoteStore.FolderMove.MOVED) graph.sync.requestSync()
     val name = parentId?.let { pid -> graph.store.folders.observeFolders().first().firstOrNull { it.id == pid }?.name?.ifBlank { null } }
-        ?: if (parentId == null) Items.TOP_LEVEL else "the folder"
+        ?: if (parentId == null) Items.THE_TOP_LEVEL else "the folder"
     return when (result) {
         NoteStore.FolderMove.MOVED -> Said("Moved to $name.", SnackbarTone.Done)
         NoteStore.FolderMove.ALREADY_THERE -> Said("Already in $name.", SnackbarTone.Info)

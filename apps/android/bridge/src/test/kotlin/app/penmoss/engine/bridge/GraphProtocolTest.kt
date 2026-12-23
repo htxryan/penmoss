@@ -56,7 +56,7 @@ class GraphProtocolTest {
     @Test
     fun cutsAnOverlongTitleRatherThanSendingWhatThePageRefuses() {
         val long = GraphNote("n1", "x".repeat(GraphProtocol.MAX_TEXT + 50), null, List(GraphProtocol.MAX_NOTE_LINKS + 5) { "m$it" })
-        val sent = GraphProtocol.decodeToGraph(GraphProtocol.encode(ToGraph.Graph(listOf(long), listOf(GraphGroup(null, "Top level")))))
+        val sent = GraphProtocol.decodeToGraph(GraphProtocol.encode(ToGraph.Graph(listOf(long), listOf(GraphGroup(null, "Top Level")))))
         val note = (sent as ToGraph.Graph).notes.single()
         assertEquals(GraphProtocol.MAX_TEXT, note.title.length)
         assertEquals(GraphProtocol.MAX_NOTE_LINKS, note.links.size)

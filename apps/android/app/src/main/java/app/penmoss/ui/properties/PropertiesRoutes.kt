@@ -37,7 +37,7 @@ internal fun PropertiesRoute(graph: NotebookGraph, onBack: () -> Unit, onOpenNot
             .collect { model.load() }
     }
 
-    PropertiesScreen(model.rows, onBack, onMenu = { model.menu = it }, snackbar = model.snackbar)
+    PropertiesScreen(model.rows, onBack, onMenu = { model.menu = it }, snackbar = model.snackbar, unread = model.unread)
 
     model.menu?.let { row ->
         PropertyMenuSheet(

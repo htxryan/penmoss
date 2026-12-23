@@ -283,7 +283,7 @@ function useFieldTexts(
     // The plugins' note fields (PEN-389): Token Count's `tokens`.
     ...fields,
     notebook,
-    folder: folder.length > 0 ? folder.join(' / ') : 'Top level',
+    folder: folder.length > 0 ? folder.join(' / ') : 'Top Level',
     created: details
       ? `Created ${createdWhen(typeof created === 'string' ? created : undefined)}`
       : '',
@@ -556,7 +556,7 @@ export function InfoPanel({
           </>
         )}
         <dt>Folder</dt>
-        <dd data-testid="info-folder">{folder.length > 0 ? folder.join(' / ') : 'Top level'}</dd>
+        <dd data-testid="info-folder">{folder.length > 0 ? folder.join(' / ') : 'Top Level'}</dd>
         {shown === 'base' ? null : (
           <>
             <dt>Created</dt>

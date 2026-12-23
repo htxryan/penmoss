@@ -37,13 +37,6 @@ interface NotebookApi {
     suspend fun propertyNames(): List<PropertyName> = emptyList()
 
     /**
-     * Renames a tag, or merges it into another, in every note that has it (T24; T40 P6, TG3):
-     * rewrites each note through its own document, and the phone gets the changes by sync like any
-     * other edit. [noteIds]: the notes this phone holds with the tag.
-     */
-    suspend fun renameTag(from: String, to: String, noteIds: List<String>): TagRenameReply
-
-    /**
      * Duplicate (PEN-217): a copy of the note just after it in its folder, titled "<title> (copy)",
      * with its tags, as the Mac's Duplicate.
      */
@@ -335,8 +328,11 @@ interface NotebookApi {
     /** Describe Now: what came of it, in plain words. */
     suspend fun describeNow(noteId: String): AiNowAnswer = throw UnsupportedOperationException("describeNow")
 
-    /** Describe Notes Now, in a folder (null: the whole notebook): how many notes go. */
-    suspend fun describeAll(folderId: String?): Int = throw UnsupportedOperationException("describeAll")
+    /**
+     * Describe Notes Now, in a folder (null: the whole notebook): how many notes go, or with
+     * [countOnly] how many would, with none sent.
+     */
+    suspend fun describeAll(folderId: String?, countOnly: Boolean = false): Int = throw UnsupportedOperationException("describeAll")
 
     /**
      * What a tag means (PEN-68, A1677): written into the notebook's WorkspaceDoc by its engine

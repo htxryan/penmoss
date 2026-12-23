@@ -1,8 +1,6 @@
 package app.penmoss.ui.note
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -11,8 +9,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
@@ -67,6 +67,7 @@ import app.penmoss.engine.bridge.PropertyNames
 import app.penmoss.ui.common.ConfirmDialog
 import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.DropdownMenu
+import app.penmoss.ui.common.NameField
 import app.penmoss.ui.common.OutlinedButton
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.PenmossDialog
@@ -533,11 +534,10 @@ private fun PropertyNameDialog(
         dismiss = { DialogButton("Cancel", event = "note.properties.form-cancel", onClick = onDismiss) },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
+            NameField(
                 value = name,
                 onValueChange = { choose(it.take(PropertiesCore.NAME_MAX * 2)) },
                 label = { Text("Name") },
-                singleLine = true,
                 isError = error != null,
                 supportingText = error?.let { message -> { Text(message, Modifier.testTag("propertyFormError")) } },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Done),

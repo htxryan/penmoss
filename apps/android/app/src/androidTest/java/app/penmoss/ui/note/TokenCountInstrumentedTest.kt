@@ -23,13 +23,13 @@ import org.junit.runner.RunWith
 
 /**
  * PEN-389's Android proof: with the Token Count plugin on, the note's Metadata shows Token Count
- * under Length, as the page's plugin frame counted it, as the Mac's Metadata tab does. Run with
+ * under the note's counts, as the page's plugin frame counted it, as the Mac's Metadata tab does. Run with
  * `task proof:android -- app.penmoss.ui.note.TokenCountInstrumentedTest`.
  */
 @RunWith(AndroidJUnit4::class)
 class TokenCountInstrumentedTest {
     @Test
-    fun tokenCountFollowsLength() {
+    fun tokenCountFollowsTheCounts() {
         val now = System.currentTimeMillis()
         val counts = NoteCounts(20, 104, 1, null, listOf(NoteFieldValue("Token Count", "39 tokens")))
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
@@ -38,17 +38,11 @@ class TokenCountInstrumentedTest {
                     PenmossTheme {
                         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).statusBarsPadding()) {
                             InfoSheet(
-                                noteId = "01MA42E74ZHBX6EWDA2Y9E4FTZ",
-                                rows = infoRows(listOf("Plans"), null, now, now, counts = counts),
+                                rows = infoRows("01MA42E74ZHBX6EWDA2Y9E4FTZ", listOf("Plans"), null, now, now, counts = counts),
                                 tags = emptyList(),
                                 canTag = false,
-                                fields = emptyList(),
-                                backlinks = null,
-                                titleOf = { null },
                                 onTags = {},
-                                onOpen = {},
                                 onDismiss = {},
-                                now = now,
                                 embedded = true,
                             )
                         }
@@ -58,9 +52,9 @@ class TokenCountInstrumentedTest {
             val screen = OnScreen(scenario)
             val label = screen.text("Token Count")
             val value = screen.text("39 tokens")
-            val length = screen.text("20 words · 104 characters · 1 min read")
+            val length = screen.text("1 min")
             assertTrue(label.texts().isNotEmpty() && value.texts().isNotEmpty())
-            // Under Length, as the Mac lists it after the note's own counts.
+            // Under Reading Time, as the Mac lists it after the note's own counts.
             assertTrue(length.boundsInWindow.bottom <= label.boundsInWindow.top)
             SystemClock.sleep(2_000)
             ProofShot.take()

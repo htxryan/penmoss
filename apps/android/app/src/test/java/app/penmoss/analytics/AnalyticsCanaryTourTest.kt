@@ -84,7 +84,7 @@ class AnalyticsCanaryTourTest {
                         HomeUi(notes = notes, recent = notes, folders = folders, status = "tapircanary-branch", notebook = "Wombatcanary Notebook"),
                         HomeActions(),
                     )
-                    1 -> FolderScreen("Okapicanary Folder", folders, notes, onBack = {}, onFolder = {}, onOpen = {}, onNewNote = {})
+                    1 -> FolderScreen("Okapicanary Folder", folders, notes, onBack = {}, onFolder = {}, onOpen = {}, onNewNote = {}, onMore = {})
                     2 -> FolderSheet("Okapicanary Folder", onRename = {}, onNewSubfolder = {}, onMove = {}, onDelete = {}, onDismiss = {})
                     else -> FolderDeleteDialog("Okapicanary Folder", notes = 2, subfolders = 1, onConfirm = {}, onDismiss = {})
                 }

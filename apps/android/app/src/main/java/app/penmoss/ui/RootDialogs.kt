@@ -14,6 +14,7 @@ internal fun RootDialogs(root: RootUi) {
     root.tagging?.let { TagNotesHost(root, it) }
     root.acting?.let { NoteActionsHost(root, it, others) }
     root.folderActing?.let { FolderSheetHost(root, it, others) }
+    root.sheets.folderDescribing?.let { FolderDescribeHost(root, it) }
     root.folderNaming?.let { FolderNamingHost(root, it) }
     root.transferring?.let { TransferPickerHost(root, it, others) }
     root.newItemAsk?.let { NewItemHost(root, it) }

@@ -2,6 +2,9 @@ package app.penmoss.ui.bases
 
 import app.penmoss.engine.Contracts
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
@@ -150,6 +153,25 @@ class BaseScreenTest {
         compose.onNodeWithTag("baseIndentProperties").performClick()
         compose.waitUntil(5_000) { changes.isNotEmpty() }
         assertEquals("""{"op":"setSetting","view":"view-reading-list","key":"indentProperties","value":true}""", changes.last().toString())
+    }
+
+    /** Typed and the sheet closed before the pause that saves it: kept, once. */
+    @Test
+    fun whatIsTypedIsSavedWhenItsSheetClosesFirst() {
+        val saved = mutableListOf<String>()
+        var text by mutableStateOf(", ")
+        var open by mutableStateOf(true)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { if (open) SaveTyped(text, ", ") { saved += it } }
+        compose.mainClock.advanceTimeByFrame()
+        compose.runOnIdle { text = " / " }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeByFrame()
+        assertEquals(emptyList<String>(), saved)
+        compose.runOnIdle { open = false }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeByFrame()
+        assertEquals(listOf(" / "), saved)
     }
 
     @Test
