@@ -163,6 +163,12 @@ export function buildTree(
   notes: readonly NoteEntry[],
   rootSortMode: SortMode = 'manual',
   rootTogether = false,
+  /**
+   * The tree before this one, for speed only: each folder's notes start in the order they had, so
+   * sorting them again compares neighbours, not everything. After one new note among 50,000,
+   * comparing every title held the page for a third of a second.
+   */
+  previous?: WorkspaceTree | null,
 ): WorkspaceTree {
   const parents = effectiveParents(folders);
   const nodes = new Map<string, FolderNode>();
@@ -186,10 +192,10 @@ export function buildTree(
   }
   for (const node of nodes.values()) {
     node.folders.sort(folderComparator(node.sortMode));
-    node.notes.sort(noteComparator(node.sortMode));
+    sortNotes(node.notes, node.sortMode, previous?.byId.get(node.id)?.notes);
   }
   rootFolders.sort(folderComparator(rootSortMode));
-  rootNotes.sort(noteComparator(rootSortMode));
+  sortNotes(rootNotes, rootSortMode, previous?.notes);
   return {
     rootSortMode,
     ...(rootTogether ? { rootTogether: true as const } : {}),
@@ -197,6 +203,23 @@ export function buildTree(
     notes: rootNotes,
     byId: nodes,
   };
+}
+
+/** Sorts `notes` in place, from the order `before` has them in when it is given. */
+function sortNotes(notes: NoteEntry[], mode: SortMode, before: readonly NoteEntry[] = []): void {
+  const now = new Map(before.length > 0 ? notes.map((note) => [note.id, note]) : []);
+  // A note listed twice would lose one of its entries: sorted from scratch.
+  if (now.size === notes.length) {
+    let at = 0;
+    for (const { id } of before) {
+      const note = now.get(id);
+      if (!note) continue;
+      notes[at++] = note;
+      now.delete(id);
+    }
+    for (const note of now.values()) notes[at++] = note;
+  }
+  notes.sort(noteComparator(mode));
 }
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });

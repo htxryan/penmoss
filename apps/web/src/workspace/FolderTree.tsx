@@ -136,7 +136,7 @@ export function FolderTree({
     findRow(treeRef.current, key)?.focus();
   };
 
-  const freshTree = () => folderTreeOf(workspace.getState().snapshot, noteList).tree;
+  const freshTree = () => folderTreeOf(workspace.getState().snapshot, noteList, workspace).tree;
 
   const actions = useFolderTreeActions({
     activeId,
