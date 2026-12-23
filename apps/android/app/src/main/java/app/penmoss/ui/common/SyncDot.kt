@@ -24,11 +24,10 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -74,17 +73,17 @@ fun SyncStateDot(dot: SyncDot, modifier: Modifier = Modifier) {
         DotState.OFFLINE, DotState.IDLE -> colours.onSurfaceVariant
         DotState.STOPPED -> colours.error
     }
-    // Only a syncing dot pulses: an idle one runs no animation, so it draws no frames.
-    val alpha = if (dot.state == DotState.SYNCING) {
-        val pulse by rememberInfiniteTransition(label = "syncDot").animateFloat(
+    // Only a syncing dot pulses: an idle one runs no animation, so it draws no frames. The pulse is
+    // read as the dot is drawn: read here, it composed the dot and its tooltip again every frame.
+    val pulse = if (dot.state == DotState.SYNCING) {
+        rememberInfiniteTransition(label = "syncDot").animateFloat(
             initialValue = 1f,
             targetValue = 0.3f,
             animationSpec = infiniteRepeatable(tween(700, easing = LinearEasing), RepeatMode.Reverse),
             label = "syncDotPulse",
         )
-        pulse
     } else {
-        1f
+        null
     }
     val tip = rememberTooltipState()
     val scope = rememberCoroutineScope()
@@ -111,7 +110,7 @@ fun SyncStateDot(dot: SyncDot, modifier: Modifier = Modifier) {
         ) {
             val shape = Modifier
                 .size(DOT_SIZE)
-                .alpha(alpha)
+                .graphicsLayer { alpha = pulse?.value ?: 1f }
                 .testTag("syncDotMark")
             when (dot.state.mark()) {
                 DotMark.SOLID -> Box(shape.background(colour, CircleShape))
