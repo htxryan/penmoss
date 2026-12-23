@@ -1,3 +1,4 @@
+import { Icon } from '@penmoss/ui/icons';
 import type { ComponentProps } from 'react';
 import { NoteRoute } from '../notes';
 import { linkHandler, useLocation, type Route } from '../router';
@@ -140,6 +141,9 @@ function RoutePage({
       <>
         <AppBar title="Penmoss" brand />
         <div className="empty-state">
+          <span className="empty-icon" aria-hidden="true">
+            <Icon name="file" size={28} />
+          </span>
           <h2>Nothing Here</h2>
           <p>
             This address is not a note.{' '}

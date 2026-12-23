@@ -7,6 +7,7 @@
  * one item into another makes an item.
  */
 import { Extension, type Editor } from '@tiptap/core';
+import { runsRightToLeft } from './text-direction';
 import { Fragment, type Node as PMNode, type ResolvedPos } from '@tiptap/pm/model';
 import {
   Plugin,
@@ -111,7 +112,7 @@ const joinListBelow: Command = (state, dispatch) => {
  * what is left of the last line is an item of its own, as one Enter after a Backspace makes it.
  * TipTap splits only within one line, so it was a paragraph in the first item, or nothing at all.
  */
-export function enterOverItems(editor: Editor): boolean {
+function enterOverItems(editor: Editor): boolean {
   const { selection } = editor.state;
   if (!(selection instanceof TextSelection) || selection.empty) return false;
   const { $from, $to } = selection;
@@ -171,9 +172,12 @@ function commandFor(event: KeyboardEvent): Command | null {
   if (key === 'Delete' || (mac && key === 'd'))
     return (state, dispatch) => after(state, dispatch) || joinListBelow(state, dispatch);
   if (event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return null;
-  if (key === 'ArrowLeft') return left;
-  if (key === 'ArrowRight') return right;
-  return null;
+  if (key !== 'ArrowLeft' && key !== 'ArrowRight') return null;
+  return (state, dispatch, view) => {
+    // In a right-to-left line the left arrow goes on through the words.
+    const back = view && runsRightToLeft(view.domAtPos(state.selection.from).node);
+    return ((key === 'ArrowLeft') === !back ? left : right)(state, dispatch);
+  };
 }
 
 export const BlockEdges = Extension.create({

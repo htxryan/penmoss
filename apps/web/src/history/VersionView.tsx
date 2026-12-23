@@ -134,6 +134,7 @@ function blockElement(block: CompareBlock, doc: Document): HTMLElement {
   if (block.kind === 'title') {
     const title = doc.createElement('h1');
     title.className = 'history-view-title';
+    title.dir = 'auto';
     title.textContent = block.text;
     return title;
   }

@@ -308,17 +308,8 @@
 
   /* Trash and the graph under the app bar. */
   .trash {
-    padding: 1rem max(1rem, env(safe-area-inset-right)) calc(3rem + env(safe-area-inset-bottom))
+    padding: 1.5rem max(1rem, env(safe-area-inset-right)) calc(3rem + env(safe-area-inset-bottom))
       max(1rem, env(safe-area-inset-left));
-  }
-
-  .trash > h2 {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
 
   .trash-item {

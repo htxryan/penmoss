@@ -558,3 +558,8 @@
 a.toast-action {
   text-decoration: none;
 }
+
+/* Each line of a text field starts on the side its words are read from (A2033). */
+textarea {
+  unicode-bidi: plaintext;
+}

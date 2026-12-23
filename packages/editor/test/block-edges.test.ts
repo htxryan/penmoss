@@ -178,6 +178,14 @@ describe('marks as they are typed (A2022)', () => {
   });
 });
 
+describe('a numbered list typed with a bracket (A2022)', () => {
+  it('is a list, from the number typed', () => {
+    const note = open('');
+    note.type('3) three');
+    expect(note.markdown()).toBe('3. three');
+  });
+});
+
 describe('Enter over a selection from one item into another (A2022)', () => {
   const over = (markdown: string, from: string, to: string) => {
     const note = open(markdown);

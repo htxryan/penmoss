@@ -10,7 +10,7 @@ import type { MarkType } from '@tiptap/pm/model';
 const escaped = (text: string) => text.replace(/[*]/g, '\\$&');
 
 /** The pattern of text between two `fence`s, ending where the caret is. */
-export function fencedText(fence: string): RegExp {
+function fencedText(fence: string): RegExp {
   const mark = escaped(fence);
   const char = escaped(fence[0]!);
   return new RegExp(`(?<=^|[\\s([{"'“‘«—–-])(${mark}(?!\\s)([^${char}]*[^${char}\\s])${mark})$`);

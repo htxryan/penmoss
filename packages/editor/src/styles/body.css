@@ -152,15 +152,15 @@
 }
 
 .note-body blockquote {
-  margin-left: 0;
-  padding-left: 1em;
-  border-left: 2px solid var(--pm-border-strong);
+  margin-inline-start: 0;
+  padding-inline-start: 1em;
+  border-inline-start: 2px solid var(--pm-border-strong);
   color: var(--pm-muted);
 }
 
 .note-body ul,
 .note-body ol {
-  padding-left: 1.5em;
+  padding-inline-start: 1.5em;
 }
 
 /* A numbered list's levels read as an outline (T64 item 4): 1, A, i, a, then 1 again. */
@@ -186,7 +186,7 @@
 
 .note-body ul[data-type='taskList'] {
   list-style: none;
-  padding-left: 0.1em;
+  padding-inline-start: 0.1em;
 }
 
 .note-body ul[data-type='taskList'] li {
@@ -255,4 +255,22 @@
   margin: 2em 0;
   border: 0;
   background: var(--pm-border);
+}
+
+/*
+ * Right-to-left text (A2033, text-direction.ts): each block has its direction, `dir`. In one that
+ * holds right-to-left words, a line inside it (an item's, a cell's) orders its own words by its
+ * own first letter, on the side the block starts. Code, formulas and controls stay as they are.
+ */
+.note-body .pm-bidi :is(p, th, td) {
+  unicode-bidi: plaintext;
+  text-align: left;
+}
+
+.note-body [dir='rtl'].pm-bidi :is(p, th, td) {
+  text-align: right;
+}
+
+.note-body [dir='rtl'] :is(.pm-code-block, .pm-math, .pm-select) {
+  direction: ltr;
 }

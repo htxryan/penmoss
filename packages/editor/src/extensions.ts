@@ -65,6 +65,7 @@ import { attachmentExtension, type FileServices } from './extensions/attachment'
 import { embedExtension } from './extensions/embed';
 import type { BaseEmbedServices } from './extensions/base-embed';
 import { TagHighlight } from './extensions/tag-highlight';
+import { TextDirection } from './extensions/text-direction';
 import { keyLinkExtension } from './extensions/key-link';
 import { AgentHighlight } from './extensions/agent-highlight';
 import { Comments } from './extensions/comments';
@@ -410,7 +411,20 @@ export function noteExtensions(options: NoteExtensionsOptions = {}): AnyExtensio
       'heading',
     ),
     alignNode(withAttributes(BulletList, tightAttribute), 'bulletList'),
-    alignNode(withAttributes(OrderedList, tightAttribute), 'orderedList'),
+    alignNode(
+      withAttributes(
+        OrderedList.extend({
+          addInputRules() {
+            // `1) ` numbers a list too, as markdown reads it.
+            return (this.parent?.() ?? []).map(
+              ({ handler }) => new InputRule({ find: /^(\d+)[.)]\s$/, handler }),
+            );
+          },
+        }),
+        tightAttribute,
+      ),
+      'orderedList',
+    ),
     alignNode(ListItem, 'listItem'),
     alignNode(withAttributes(TaskList, tightAttribute), 'taskList'),
     alignNode(TrackedTaskItem.configure({ nested: true }), 'taskItem'),
@@ -485,6 +499,7 @@ export function noteExtensions(options: NoteExtensionsOptions = {}): AnyExtensio
     HighlightTarget,
     Clipboard.configure({ images: options.images, ...options.clipboard }),
     TagHighlight,
+    TextDirection,
     keyLinkExtension(options.links),
     AgentHighlight,
     Comments.configure({ enabled: options.comments === true }),

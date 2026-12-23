@@ -230,6 +230,8 @@ function dressTable(table: HTMLTableElement): void {
   const doc = table.ownerDocument;
   const frame = make(doc, 'div', `pm-table ${READ_ONLY}`);
   const scroll = make(doc, 'div', 'pm-table-scroll');
+  if (table.dir) frame.dir = table.dir;
+  frame.classList.toggle('pm-bidi', table.classList.contains('pm-bidi'));
   table.replaceWith(frame);
   scroll.append(table);
   frame.append(scroll);

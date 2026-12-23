@@ -28,6 +28,7 @@ import { memoryFoldState } from './callout';
 import type { CodeBlockRenderers } from './code-preview';
 import { drawFootnotes } from './footnotes';
 import type { ImageServices } from './image';
+import { blockDirections } from './text-direction';
 import { dressReadOnly, embedMark, type LiveBlocks, type ReadOnlyOptions } from './read-only';
 import { notePath, openWhere, referenceText, type LinkServices, type OpenWhere } from './wikilink';
 
@@ -654,6 +655,11 @@ export function renderBlocks(
   container.append(
     DOMSerializer.fromSchema(schema).serializeFragment(doc.content, { document: inert }),
   );
+  for (const [index, { dir, class: bidi }] of blockDirections(doc)) {
+    const block = container.children[index];
+    if (dir) block?.setAttribute('dir', dir);
+    if (bidi) block?.classList.add(bidi);
+  }
   drawFootnotes(container, doc);
   for (const img of container.querySelectorAll('img')) {
     img.setAttribute('data-src', img.getAttribute('src') ?? '');
