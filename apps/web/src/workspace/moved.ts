@@ -1,6 +1,7 @@
 /**
- * What a drag in the tree just moved to another folder, for the toast that offers Undo: a drop is
- * easy to miss by a row, and the note then seems lost. A new place in the same folder says nothing.
+ * What was just moved to another folder, for the toast that offers Undo: by a drag in the tree (a
+ * drop is easy to miss by a row, and the note then seems lost) or Move to Folder…. A new place in
+ * the same folder says nothing.
  */
 import type { WorkspaceTree } from '@penmoss/core/workspace';
 import { displayTitle } from '@penmoss/core/titles';
@@ -10,7 +11,7 @@ import { applyMovePlan } from './apply-plan';
 import { childrenOf, parentOf, type ItemRef } from './model';
 import type { Workspace } from './service';
 
-/** Where an item was before the drop. */
+/** Where an item was before the move. */
 export interface Place {
   readonly item: ItemRef;
   readonly name: string;

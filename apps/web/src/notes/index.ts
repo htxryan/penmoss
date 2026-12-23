@@ -35,6 +35,7 @@ export { FullWidthCommand, useFullWidth } from './width';
 export { Composer, SendTo, type CommentsDraft } from './CommentsPanel';
 export { KeyChip } from './KeyChip';
 export type { NotePanelTab, SidePanelTab } from './NoteActions';
+export { InTrashNotice } from './InTrashNotice';
 export { NoteRoute } from './NoteRoute';
 export { NoteSettings } from './NoteSettings';
 export { NoteSidePanel, type ExtraPanelTab } from './NoteSidePanel';

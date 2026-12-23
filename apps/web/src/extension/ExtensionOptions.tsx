@@ -220,13 +220,13 @@ export function ExtensionOptions() {
         </GroupHead>
         <div className="settings-group" aria-labelledby={`${headingId}-shortcuts`}>
           <SettingRow setting="extension-shortcut-panel" label="Open Side Panel">
-            <kbd className="ext-kbd">{keys['open-panel']}</kbd>
+            <BrowserKeys keys={keys['open-panel']} />
           </SettingRow>
           <SettingRow setting="extension-shortcut-popup" label="Quick Capture">
-            <kbd className="ext-kbd">{keys._execute_action}</kbd>
+            <BrowserKeys keys={keys._execute_action} />
           </SettingRow>
           <SettingRow setting="extension-shortcut-clip" label="Clip This Page">
-            <kbd className="ext-kbd">{keys['clip-page']}</kbd>
+            <BrowserKeys keys={keys['clip-page']} />
           </SettingRow>
         </div>
       </section>
@@ -265,5 +265,18 @@ export function ExtensionOptions() {
         </ConfirmDialog>
       ) : null}
     </main>
+  );
+}
+
+/** A command's keys as the browser writes them (“⌥⇧P”, “Alt+Shift+K”), drawn as the app's are. */
+function BrowserKeys({ keys }: { readonly keys: string }) {
+  if (keys === 'Not Set') return <span className="muted">{keys}</span>;
+  const parts = keys.includes('+') ? keys.split('+') : [...keys];
+  return (
+    <span className="keys">
+      {parts.map((part, index) => (
+        <kbd key={index}>{part}</kbd>
+      ))}
+    </span>
   );
 }

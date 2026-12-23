@@ -13,6 +13,8 @@ import {
   folderChoices,
   folderTreeOf,
   moveSummary,
+  offerMoveUndo,
+  placesOf,
   planMoveTo,
   type Workspace,
 } from '../workspace';
@@ -140,7 +142,8 @@ export interface MoveNotesOutcome {
 
 /**
  * Moves one or more notes to `folderId` (null = top level) sequentially, keeping order and
- * continuing past per-note refusals or `WorkspaceError`s (A570, A1980).
+ * continuing past per-note refusals or `WorkspaceError`s (A570, A1980). When all went, the toast
+ * offers Undo, as a drag's does (A2011).
  */
 export function moveNotes(
   workspace: Workspace,
@@ -162,6 +165,10 @@ export function moveNotes(
     folderChoices(initialTree).find((choice) => choice.id !== null && choice.id === folderId)
       ?.path ??
     'the top level';
+  const before = placesOf(
+    initialTree,
+    ids.map((id) => ({ kind: 'note', id })),
+  );
   let moved = 0;
   let refused = 0;
   let problem: string | null = null;
@@ -180,7 +187,11 @@ export function moveNotes(
   }
   const summary = moveSummary({ asked: ids.length, moved, refused, problem, where });
   const quiet = options.silentSuccess === true && refused === 0;
-  if (!quiet) {
+  const undoable =
+    summary.ok &&
+    !quiet &&
+    offerMoveUndo(workspace, before, folderTreeOf(workspace.getState().snapshot, list).tree);
+  if (!quiet && !undoable) {
     showToast({
       text: summary.text,
       tone: summary.ok ? 'done' : 'error',

@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { moveNotes, sendToTrash, tagNotes, trashNotes } from '../../src/notes/note-actions';
 import { toasts } from '../../src/toasts/toasts';
 import { trashedNote } from '../../src/trash/trashed';
+import { movedItems, undoMove } from '../../src/workspace/moved';
 import { oneSource, type OneSource } from './support/one-source';
 
 const active: OneSource[] = [];
@@ -32,6 +33,7 @@ const clearToasts = () => {
 afterEach(() => {
   for (const one of active.splice(0)) one.stop();
   trashedNote.set(null);
+  movedItems.set(null);
   clearToasts();
   vi.restoreAllMocks();
 });
@@ -174,11 +176,14 @@ describe('note-actions (A1980)', () => {
       text: 'Moved to Shelf',
       ok: true,
     });
-    expect(lastToast()).toMatchObject({
-      text: 'Moved to Shelf',
-      tone: 'done',
-      testId: 'move-status',
-    });
+    // Its toast offers Undo, as a drag's does.
+    expect(lastToast()).toBeNull();
+    const offered = movedItems.get()!;
+    expect(offered).toMatchObject({ folder: 'Shelf', places: [{ name: 'First', parentId: null }] });
+    expect(undoMove(offered)).toBeNull();
+    expect(workspace.folderOfNote(idA)).toBeNull();
+    moveNotes(workspace, notes.list(), [idA], shelf);
+    expect(workspace.folderOfNote(idA)).toBe(shelf);
 
     // Already in Shelf -> error toast via moveSummary
     const already = moveNotes(workspace, notes.list(), [idA], shelf);
@@ -197,9 +202,11 @@ describe('note-actions (A1980)', () => {
 
     // silentSuccess suppresses clean drag-and-drop toast
     clearToasts();
+    movedItems.set(null);
     const quiet = moveNotes(workspace, notes.list(), [idB], shelf, { silentSuccess: true });
     expect(quiet).toMatchObject({ moved: 1, refused: 0, ok: true });
     expect(lastToast()).toBeNull();
+    expect(movedItems.get()).toBeNull();
 
     // Partial WorkspaceError: continues past failing first note and moves the second back to the top level
     const realApply = workspace.apply.bind(workspace);

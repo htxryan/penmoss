@@ -65,6 +65,9 @@ export class NoteListCache {
     return false;
   };
 
+  /** Whether it is in Trash: deleted here a moment ago, or as last read. */
+  inTrash = (id: string): boolean => this.deleted.has(id) || this.local.get(id)?.deleted === true;
+
   kindOf = (id: string): NoteKind | null =>
     this.local.get(id)?.kind ?? this.live.get(id)?.kind ?? (this.local.has(id) ? 'note' : null);
 
@@ -211,6 +214,8 @@ export class NoteListCache {
   }
 
   changed(): void {
+    // Its record says so now, and says too when another window or device takes it out of Trash.
+    for (const id of this.deleted) if (this.local.get(id)?.deleted) this.deleted.delete(id);
     const merged = mergeNotes(this.local.values(), this.live, this.entries);
     const prevById = this.byId;
     const nextById = new Map<string, NoteListEntry>();

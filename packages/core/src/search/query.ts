@@ -65,6 +65,12 @@ interface Part {
   readonly column: 'title' | null;
 }
 
+/**
+ * A query with its curly quotes straight, each in its place: a phone's keyboard and a Mac's smart
+ * punctuation write “rain gauge”, which is as much a phrase as "rain gauge".
+ */
+export const straightQuotes = (input: string): string => input.replace(/[“”„‟]/g, '"');
+
 const TITLE_PREFIX = /^title:(?=\S)/i;
 
 /** The query's words and phrases, with their `-` and `title:` operators. */
@@ -106,7 +112,8 @@ function parts(input: string): Part[] {
   return out;
 }
 
-export function parseQuery(input: string, options: ParseOptions = {}): SearchQuery {
+export function parseQuery(typed: string, options: ParseOptions = {}): SearchQuery {
+  const input = straightQuotes(typed);
   const all = parts(input);
   const typingLast = Boolean(options.prefixLast) && /[^\s"]$/.test(input);
   const clauses: QueryClause[] = [];

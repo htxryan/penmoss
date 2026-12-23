@@ -30,15 +30,3 @@
   line-height: var(--pm-leading-help);
   color: var(--pm-danger);
 }
-
-.ext-kbd {
-  font-family: var(--pm-mono);
-  font-size: var(--pm-text-badge);
-  font-weight: var(--pm-weight-badge);
-  line-height: var(--pm-leading-badge);
-  color: var(--pm-muted);
-  background: var(--pm-sidebar);
-  border: 1px solid var(--pm-border);
-  border-radius: 4px;
-  padding: 0.15rem 0.45rem;
-}

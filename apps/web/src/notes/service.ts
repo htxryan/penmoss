@@ -56,7 +56,7 @@ import { EmbedWatcher, type EmbeddedNote } from './embed-watcher';
 import { untilStored } from './until-stored';
 import { Trash, type TrashEntry } from './trash';
 import { browserOnline, browserPersist, followPage } from './page-follow';
-import { NoteFocus } from './focus-request';
+import { type BodyCaret, NoteFocus } from './focus-request';
 import { NoteKeys } from './keys';
 import { LinksIndex } from './links-index';
 import { NoteListCache } from './list-state';
@@ -348,6 +348,9 @@ export class Notes {
   /** What a known id is (PEN-27): a base opens as a base. Null when it isn't listed yet. */
   kindOf = (id: string): NoteKind | null => this.listState.kindOf(id);
 
+  /** Whether a known id is in Trash: a link, a tab or Back can still open it. */
+  inTrash = (id: string): boolean => this.listState.inTrash(id);
+
   /**
    * Creates an empty note on this device and returns its id at once; the IndexedDB write
    * finishes in the background (`settled`). Its title field takes focus when it opens.
@@ -593,10 +596,10 @@ export class Notes {
     note.close();
   }
 
-  requestBodyFocus = (id: string, at: number | null = null): void =>
+  requestBodyFocus = (id: string, at: BodyCaret = null): void =>
     this.focus.requestBodyFocus(id, at);
   takeBodyFocus = (id: string): boolean => this.focus.takeBodyFocus(id);
-  takeBodyCaret = (): number | null => this.focus.takeBodyCaret();
+  takeBodyCaret = (): BodyCaret => this.focus.takeBodyCaret();
   takeTitleFocus = (id: string): boolean => this.focus.takeTitleFocus(id);
 
   /** @internal Called by OpenNote on every change. */

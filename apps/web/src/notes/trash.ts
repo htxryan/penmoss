@@ -126,6 +126,9 @@ export class Trash {
   ): Promise<void> {
     const chosen = 'folderId' in options;
     const store = await this.host.localStore();
+    // Shown while in Trash (by a link): its own copy comes back too, or its next save has it there.
+    const open = this.host.openLoaded(id);
+    await open?.saveNow();
     const record = await store.get(id);
     if (!record?.deleted) throw new Error('This note is not in Trash on this device.');
     let folderId = chosen ? (options.folderId ?? null) : (record.deletedFrom ?? null);
@@ -136,6 +139,7 @@ export class Trash {
     }
     this.host.deleted().delete(id);
     this.host.registry()?.restore?.(id, folderId);
+    if (open) setDeleted(open.replica.doc, false);
     await untilStored(() =>
       store.update(id, (current) => (current?.deleted ? deleteRecord(current, false) : null)),
     );

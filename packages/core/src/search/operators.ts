@@ -28,6 +28,7 @@
  */
 import { foldText } from '../fold';
 import { tagMatches } from '../tags';
+import { straightQuotes } from './query';
 import { MATCH_END, MATCH_START } from './snippet';
 
 /** One operator, as the query wrote it. */
@@ -188,7 +189,8 @@ function propertyAt(
  * Reads the operators out of a query; the rest is the words. Nothing here throws: a regular
  * expression that does not compile is left out, with a problem to show.
  */
-export function parseSearch(input: string): ParsedSearch {
+export function parseSearch(typed: string): ParsedSearch {
+  const input = straightQuotes(typed);
   const operators: SearchOperator[] = [];
   const problems: string[] = [];
   const words: string[] = [];
@@ -200,7 +202,8 @@ export function parseSearch(input: string): ParsedSearch {
     }
     const negated = input[at] === '-' && at + 1 < input.length && !/\s/.test(input[at + 1]!);
     const from = negated ? at + 1 : at;
-    const regex = regexAt(input, from);
+    // As written: a regular expression may look for a curly quote.
+    const regex = regexAt(typed, from);
     if (regex) {
       const problem = regexProblem(regex.source, regex.flags);
       if (problem) problems.push(problem);

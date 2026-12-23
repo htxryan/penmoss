@@ -22,6 +22,18 @@ export function TabsCommands() {
   const active = state && !isBareHome(state) ? activeTab(state) : null;
 
   const commands = useCommands();
+  /**
+   * Changes the tab on screen. The keys were in the note this hides: the note now shown takes them,
+   * its caret where it was, so typing goes on there and not nowhere.
+   */
+  const show = (change: () => void) => () => {
+    const was = tabs?.getState().active;
+    const writing = document.activeElement?.closest('.note-scroll') != null;
+    change();
+    const next = tabs && writing ? activeTab(tabs.getState()) : null;
+    const id = next && next.id !== was ? noteIdOfPath(currentEntry(next).path) : null;
+    if (id !== null) registry.sourceOfNote(id)?.notes.requestBodyFocus(id, 'kept');
+  };
   // New Tab asks which note (A1594): a pick opens a new tab, a cancel leaves the tabs as they were.
   // A note window asks the main window, whose picker opens.
   useCommand('tab.new', () => {
@@ -47,18 +59,19 @@ export function TabsCommands() {
   // ⌘W leaves a pinned tab open (A1499).
   useCommand(
     'tab.close',
-    () => tabs?.close(undefined, { fromKey: true }),
+    show(() => tabs?.close(undefined, { fromKey: true })),
     () => has() && active !== null && !active.pinned,
   );
   useCommand(
     'tab.reopenClosed',
-    () =>
+    show(() =>
       tabs?.reopenClosed((note) => {
         // Not a note in Trash or one no notebook knows (A1501).
         const source = registry.sourceOfNote(note);
         if (!source) return false;
         return source.notes.list().some((entry) => entry.id === note);
       }),
+    ),
     () => has() && (state?.closed.length ?? 0) > 0,
   );
   useCommand(
@@ -73,51 +86,59 @@ export function TabsCommands() {
   );
   useCommand(
     'tab.next',
-    () => tabs?.cycle(1),
+    show(() => tabs?.cycle(1)),
     () => has() && count > 1,
   );
   useCommand(
     'tab.previous',
-    () => tabs?.cycle(-1),
+    show(() => tabs?.cycle(-1)),
     () => has() && count > 1,
   );
-  useCommand('tab.select1', () => tabs?.selectNth(0), has);
+  useCommand(
+    'tab.select1',
+    show(() => tabs?.selectNth(0)),
+    has,
+  );
   useCommand(
     'tab.select2',
-    () => tabs?.selectNth(1),
+    show(() => tabs?.selectNth(1)),
     () => has() && count > 1,
   );
   useCommand(
     'tab.select3',
-    () => tabs?.selectNth(2),
+    show(() => tabs?.selectNth(2)),
     () => has() && count > 2,
   );
   useCommand(
     'tab.select4',
-    () => tabs?.selectNth(3),
+    show(() => tabs?.selectNth(3)),
     () => has() && count > 3,
   );
   useCommand(
     'tab.select5',
-    () => tabs?.selectNth(4),
+    show(() => tabs?.selectNth(4)),
     () => has() && count > 4,
   );
   useCommand(
     'tab.select6',
-    () => tabs?.selectNth(5),
+    show(() => tabs?.selectNth(5)),
     () => has() && count > 5,
   );
   useCommand(
     'tab.select7',
-    () => tabs?.selectNth(6),
+    show(() => tabs?.selectNth(6)),
     () => has() && count > 6,
   );
   useCommand(
     'tab.select8',
-    () => tabs?.selectNth(7),
+    show(() => tabs?.selectNth(7)),
     () => has() && count > 7,
   );
-  useCommand('tab.selectLast', () => tabs?.selectLast(), has);
+  useCommand(
+    'tab.selectLast',
+    show(() => tabs?.selectLast()),
+    has,
+  );
   useCommand(
     'tab.pin',
     () => {
@@ -125,7 +146,11 @@ export function TabsCommands() {
     },
     has,
   );
-  useCommand('tab.duplicate', () => tabs?.duplicate(), has);
+  useCommand(
+    'tab.duplicate',
+    show(() => tabs?.duplicate()),
+    has,
+  );
   const note = active ? noteIdOfPath(currentEntry(active).path) : null;
   useCommand(
     'tab.moveToWindow',

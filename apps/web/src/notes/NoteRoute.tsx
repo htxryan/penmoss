@@ -1,3 +1,4 @@
+import { Icon } from '@penmoss/ui/icons';
 import { useContext, useEffect, useRef, useSyncExternalStore, type ComponentProps } from 'react';
 import { linkHandler } from '../router';
 import { AppBar, TitleBarLead } from '../shell';
@@ -65,6 +66,9 @@ export function NoteRoute(
         <AppBar title="Penmoss" brand />
         {bar}
         <div className="empty-state" data-testid="note-not-found">
+          <span className="empty-icon" aria-hidden="true">
+            <Icon name="file" size={28} />
+          </span>
           <h2>Note Not Found</h2>
           <p>
             No note has this address: it may have been deleted for good, or the link is mistyped.{' '}

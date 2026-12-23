@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { displayTitle } from '@penmoss/core/titles';
+import { writeFromBelow } from './click-below';
 import { handleNoteBodyClick } from './in-app-link';
 import { PinnedMetadata, StatusBar } from './NoteInfo';
 import { useNoteMetadataSettings } from './metadata-state';
@@ -23,6 +24,7 @@ import { noteOpened } from '../sidebar';
 import { fitHeight } from './title-field';
 import { useNoteEditor } from './note-editor';
 import { PeriodNav } from '../journal';
+import { InTrashNotice } from './InTrashNotice';
 import { UnsupportedNote } from './UnsupportedNote';
 import { AppBar, TitleBarLead, useNarrowWindow } from '../shell';
 import { useNoteUsage, useScrollArea } from '../analytics';
@@ -275,6 +277,7 @@ export function NoteView({
           {notice}
         </p>
       ) : null}
+      <InTrashNotice id={id} what="note" />
       <div
         ref={columnsRef}
         className="note-columns"
@@ -283,7 +286,12 @@ export function NoteView({
         data-tab={panel.shownTab ?? undefined}
         style={{ '--pm-panel-width': `${panel.panelWidth}rem` } as CSSProperties}
       >
-        <div ref={scrollRef} className="note-scroll" data-testid="note-scroll">
+        <div
+          ref={scrollRef}
+          className="note-scroll"
+          data-testid="note-scroll"
+          onClick={(event) => writeFromBelow(event, ready ? (editor?.editor ?? null) : null)}
+        >
           {showSource ? (
             <NoteSourcePane
               markdown={source ?? ''}

@@ -508,6 +508,19 @@ test.describe('in Quanta, with a folder, a long note and a source', () => {
     await expect(page.getByTestId('note-title')).toHaveValue('Source');
     expect(errors).toEqual([]);
   });
+  test('a click in the space under the text writes on from its end', async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.goto('/');
+    await openNote(page, 'Source');
+    const editor = page.locator('.note-body .ProseMirror');
+    await page.getByTestId('note-title').click();
+    const box = (await page.getByTestId('note-scroll').boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height - 20);
+    await expect(editor).toBeFocused();
+    await page.keyboard.type(' And more.');
+    await expect(editor.locator('p').first()).toHaveText('First line. And more.');
+    expect(errors).toEqual([]);
+  });
   // T66, item 7.
   test('every button of the selection toolbar is an icon', async ({ page }) => {
     const errors = collectErrors(page);

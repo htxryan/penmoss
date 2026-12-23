@@ -113,7 +113,7 @@ test('a note filed into a folder another Mac deleted meanwhile shows at the top 
     await expect(picker).toBeVisible();
     await device.keyboard.type(doomed.toLowerCase());
     await device.keyboard.press('Enter');
-    await expect(device.getByTestId('move-status')).toHaveText(`Moved to ${parent} / ${doomed}`);
+    await expect(device.getByTestId('moved-toast')).toContainText(`to “${doomed}”`);
 
     // Both come back online: the merge files the note in the parent, on the remote and on both.
     for (const [view, mac] of [
