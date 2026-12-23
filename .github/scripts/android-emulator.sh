@@ -130,6 +130,20 @@ booted() {
   [ "$("$ADB" -s "$SERIAL" shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ]
 }
 
+# Builds the debug and test APKs. A build that stopped because a repository did not give it a plugin
+# or library (Maven Central answers 429 or nothing now and then, with six shards at once) goes again
+# a minute later, up to three times; any other failure is the build's own.
+build_apks() {
+  local log="${RUNNER_TEMP:-/tmp}/build-apks-$$.log" tries=0
+  while :; do
+    tries=$((tries + 1))
+    (cd "$ROOT/apps/android" && ./gradlew --console=plain :app:assembleDebug :app:assembleDebugAndroidTest) 2>&1 | tee "$log" && return 0
+    [ "$tries" -lt 3 ] && grep -qiE 'could not resolve|status code 429' "$log" || return 1
+    say "the build's downloads failed; trying again in 60s ($tries of 3)"
+    pause 60
+  done
+}
+
 # Boots the emulator, waits for it and lets it settle (settle.sh sets `settled`). $1 is 1 on the
 # first boot, which also builds the APKs when PENMOSS_EMULATOR_BUILD is 1.
 boot_emulator() {
@@ -142,8 +156,7 @@ boot_emulator() {
 
   if [ "$1" = 1 ] && [ "$BUILD" = 1 ]; then
     say "building the debug and test APKs while $SERIAL boots"
-    (cd "$ROOT/apps/android" && ./gradlew --console=plain :app:assembleDebug :app:assembleDebugAndroidTest) ||
-      fail "the APKs didn't build"
+    build_apks || fail "the APKs didn't build"
     kill -0 "$emulator_pid" 2> /dev/null || fail "the emulator exited while the APKs built; see $LOG"
   fi
 
