@@ -984,6 +984,13 @@
       "keys": ["Mod+Shift+9"]
     },
     {
+      "id": "editor.dueDate",
+      "title": "Set Due Date…",
+      "area": "Editor",
+      "scope": "editor",
+      "keys": ["Mod+Shift+D"]
+    },
+    {
       "id": "editor.blockquote",
       "title": "Quote",
       "area": "Editor",

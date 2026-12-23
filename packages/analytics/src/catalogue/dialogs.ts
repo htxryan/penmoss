@@ -72,6 +72,9 @@ export const DIALOG_NAMES: readonly string[] = [
   // Select and Multi-select (PEN-267): choosing a property's options, and Edit Options….
   'propertyChoose',
   'propertyOptions',
+  // A task's due date on the Tasks page (PEN-434): its days, and Pick a Date….
+  'taskDue',
+  'taskDueDate',
   // Workspaces… (PEN-374).
   'workspaces',
   'workspaceReplace',

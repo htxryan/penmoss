@@ -4,6 +4,7 @@
  * named calls, A1753).
  */
 export * from './notebook';
+export type { ListedTask } from './tasks';
 export * from './mcp';
 export * from './router';
 export * from './freshness';

@@ -425,6 +425,8 @@ export const ICON_NAMES = Object.keys(UI_ICON_SHAPES) as IconName[];
 
 /** Editor toolbar, table, drawing, and lightbox icon shapes rendered by `@penmoss/editor`. */
 export const EDITOR_ICON_SHAPES = {
+  chevL: [{ d: 'm15 6-6 6 6 6' }],
+  chevR: [{ d: 'm9 6 6 6-6 6' }],
   bold: [{ d: 'M7.5 5h5.5a3.5 3.5 0 0 1 0 7H7.5zM7.5 12h6.5a3.5 3.5 0 0 1 0 7H7.5z' }],
   check: [{ d: 'm5 12.5 4.5 4.5L19 7.5' }],
   pencil: [{ d: 'M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17zM14 7l3 3' }],

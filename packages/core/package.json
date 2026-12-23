@@ -50,6 +50,7 @@
     "./preview-tabs": "./src/ui-data/preview-tabs.ts",
     "./guards": "./src/guards.ts",
     "./safe-href": "./src/markdown/safe-href.ts",
+    "./task-due": "./src/task-due.ts",
     "./tags": "./src/tags.ts",
     "./tag-notes": "./src/tag-notes.ts",
     "./properties": "./src/properties.ts",

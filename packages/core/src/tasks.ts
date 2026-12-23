@@ -6,6 +6,7 @@
  */
 import { docInlineText, type DocJson } from './doc-json.js';
 import { glyphKey, withoutLeadingSymbols } from './line-symbols.js';
+import { dueIn } from './task-due.js';
 
 export type TaskKind = 'taskItem' | 'symbol';
 export type TaskStatusFilter = 'open' | 'completed' | 'all';
@@ -15,8 +16,13 @@ export interface ExtractedTask {
   readonly index: number;
   readonly kind: TaskKind;
   readonly checked: boolean;
-  /** Plain text of the task line (without its leading checkbox glyph). */
+  /**
+   * Plain text of the task line (without its leading checkbox glyph), its due date in it:
+   * `taskDue` and `taskWords` (`./task-due`) tell them apart.
+   */
   readonly text: string;
+  /** The date in its text is inline code (`📅 2026-12-24` as an example), so not its due date. */
+  readonly codeDate?: true;
   /** Nearest preceding heading text, if any. */
   readonly heading?: string;
 }
@@ -71,6 +77,15 @@ function inlineText(node: DocJson): string {
   return docInlineText(node, { hardBreak: ' ', recurse: true });
 }
 
+/** The field a task's line adds when its only date is inline code. */
+function codeDateOf(block: DocJson, text: string): { readonly codeDate?: true } {
+  if (!dueIn(text)) return {};
+  const prose = (block.content ?? []).filter(
+    (child) => !child.marks?.some((mark) => mark.type === 'code'),
+  );
+  return dueIn(inlineText({ ...block, content: prose })) ? {} : { codeDate: true };
+}
+
 const TEXT_BLOCKS = new Set(['paragraph', 'heading']);
 const SKIP_BLOCKS = new Set(['codeBlock']);
 
@@ -102,6 +117,7 @@ export function extractTasks(doc: DocJson): ExtractedTask[] {
         kind: 'taskItem',
         checked,
         text,
+        ...(firstBlock ? codeDateOf(firstBlock, text) : {}),
         ...(currentHeading ? { heading: currentHeading } : {}),
       });
       for (const child of children) {
@@ -119,6 +135,7 @@ export function extractTasks(doc: DocJson): ExtractedTask[] {
           kind: 'symbol',
           checked: match.checked,
           text: cleanTaskText(raw),
+          ...codeDateOf(node, raw),
           ...(currentHeading ? { heading: currentHeading } : {}),
         });
       }
@@ -137,6 +154,7 @@ export function extractTasks(doc: DocJson): ExtractedTask[] {
             kind: 'symbol',
             checked: match.checked,
             text: cleanTaskText(raw),
+            ...codeDateOf(node, raw),
             ...(currentHeading ? { heading: currentHeading } : {}),
           });
         }

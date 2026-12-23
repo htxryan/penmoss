@@ -46,6 +46,8 @@ export {
   toggleSymbolIn,
   type SymbolSource,
 } from './extensions/line-symbols';
+// PEN-434: the due date menu, for Android's Back.
+export { closeDuePicker, duePickerOpen } from './extensions/due-date';
 
 export {
   ARROW_UP_INTO_TITLE,

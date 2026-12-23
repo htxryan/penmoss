@@ -1,9 +1,9 @@
 import { Icon } from '@penmoss/ui/icons';
 import {
-  addDays,
   isoWeek,
-  isoWeekday,
   longDate,
+  monthGrid,
+  monthTitle,
   parsePlainDate,
   plainDate,
   type PlainDate,
@@ -24,20 +24,6 @@ import {
   type CalendarCell,
 } from './calendar-keys';
 
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
 const DAY_HEADS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 const OPEN_KEY = 'penmoss.calendar.open';
 
@@ -46,15 +32,6 @@ const calendarOpen = devicePref(OPEN_KEY, {
   parse: (stored) => stored !== 'false',
   serialise: (open) => String(open),
 });
-
-/** The six Monday-first weeks shown for a month. */
-function monthGrid(year: number, month: number): PlainDate[][] {
-  const first = plainDate(year, month, 1);
-  const start = addDays(first, 1 - isoWeekday(first));
-  return [0, 1, 2, 3, 4, 5].map((week) =>
-    [0, 1, 2, 3, 4, 5, 6].map((day) => addDays(start, week * 7 + day)),
-  );
-}
 
 /**
  * The journal calendar in the sidebar (T19): a month with the days that have
@@ -187,7 +164,7 @@ export function Calendar({
       {open ? (
         <div className="calendar-nav">
           <span id="calendar-heading" className="calendar-month">
-            {MONTHS[shown.month - 1]} {shown.year}
+            {monthTitle(shown.year, shown.month)}
           </span>
           <button
             type="button"

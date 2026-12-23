@@ -290,6 +290,7 @@ export const EDITOR_COMMAND_SPECS: readonly EditorCommandSpec[] = [
   editor('editor.bulletList', 'Bulleted List', 'Editor', ['Mod+Shift+8']),
   editor('editor.orderedList', 'Numbered List', 'Editor', ['Mod+Shift+7']),
   editor('editor.taskList', 'Checklist', 'Editor', ['Mod+Shift+9']),
+  editor('editor.dueDate', 'Set Due Date…', 'Editor', ['Mod+Shift+D']),
   editor('editor.blockquote', 'Quote', 'Editor', ['Mod+Shift+B']),
   editor('editor.codeBlock', 'Code Block', 'Editor', platform('Mod+Alt+C', 'Alt+C')),
   editor(

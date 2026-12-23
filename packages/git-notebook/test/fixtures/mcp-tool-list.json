@@ -1687,7 +1687,7 @@
   {
     "name": "list_tasks",
     "title": "List tasks",
-    "description": "List checklist items (- [ ] / - [x]) and checkbox line symbols (☐ / ☑) across notes. Defaults to open tasks only; pass status \"completed\" or \"all\" to see checked items. Each item returns its note id, title, 0-based index (for toggle_task), text and heading.",
+    "description": "List checklist items (- [ ] / - [x]) and checkbox line symbols (☐ / ☑) across notes. Defaults to open tasks only; pass status \"completed\" or \"all\" to see checked items. Each item returns its note id, title, 0-based index (for toggle_task and set_task_due), text, heading and due date (due, when it has one: 📅 2026-12-24 in its text). For what is due or late, pass sort \"due\" and dueBy.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1704,6 +1704,16 @@
           "type": "string",
           "maxLength": 200,
           "description": "Optional substring filter matched against task text, heading and note title."
+        },
+        "sort": {
+          "type": "string",
+          "enum": ["recent", "due"],
+          "description": "recent (default): by note, the last edited first. due: the soonest due first, then tasks with no date."
+        },
+        "dueBy": {
+          "type": "string",
+          "maxLength": 10,
+          "description": "Only tasks due on this day (YYYY-MM-DD) or before it, late ones among them."
         },
         "limit": {
           "type": "integer",
@@ -1760,6 +1770,44 @@
       "openWorldHint": false,
       "idempotentHint": true,
       "title": "Toggle a task"
+    }
+  },
+  {
+    "name": "set_task_due",
+    "title": "Set a task’s due date",
+    "description": "Set, change or remove the due date of one checklist item or checkbox line symbol in a note in place, without rewriting the rest of the note. It is kept in the task’s own text as 📅 2026-12-24. Pass index from list_tasks (and optionally expectedText to guard against index shifts).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder."
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "0-based task index within the note, from list_tasks."
+        },
+        "due": {
+          "type": ["string", "null"],
+          "description": "The day it is due, as YYYY-MM-DD; null removes its date."
+        },
+        "expectedText": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional task text guard; recovers if another task was inserted above."
+        }
+      },
+      "required": ["id", "index", "due"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "idempotentHint": true,
+      "title": "Set a task’s due date"
     }
   }
 ]
