@@ -38,6 +38,7 @@ function standIn() {
   const notes = {
     subscribe: () => () => undefined,
     list: () => list,
+    entry: (id: string) => list.find((entry) => entry.id === id),
     localLinks: () => [
       {
         id: GARDEN,

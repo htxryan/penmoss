@@ -69,7 +69,8 @@ const watchMain = ({ app }: Launched) =>
 async function start(userData?: string): Promise<Launched> {
   const launched = await launch(userData ? { userData } : {});
   await watchMain(launched);
-  await mainBounds(launched.app, { x: 0, y: 0, width: 1280, height: 800 });
+  // Small enough for the screen of GitHub's Macs (1024 × 677).
+  await mainBounds(launched.app, { x: 0, y: 0, width: 1000, height: 650 });
   return launched;
 }
 
