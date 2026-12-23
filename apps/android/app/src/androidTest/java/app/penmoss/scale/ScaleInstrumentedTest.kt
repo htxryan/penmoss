@@ -54,6 +54,10 @@ class ScaleInstrumentedTest {
         }.onFailure { Log.i(TAG, "[scale] FAILED $what: $it") }
     }
 
+    /** Samples the app's threads from now, when the run asked for it. */
+    private fun sampler() =
+        if (InstrumentationRegistry.getArguments().getString("scaleProfile") == "true") Sampler().apply { start() } else null
+
     /** What the app's own process has used of a core so far; the page's renderer is another process. */
     private fun cpu() = "app ${android.os.Process.getElapsedCpuTime() / 1000} s of a core"
 
@@ -76,7 +80,7 @@ class ScaleInstrumentedTest {
         val shown = ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_ALL_NOTEBOOKS, true))
         shown.onActivity { MainActivity.openNotebook(it, localId) }
         val opened = SystemClock.elapsedRealtime()
-        val sampler = if (InstrumentationRegistry.getArguments().getString("scaleProfile") == "true") Sampler().apply { start() } else null
+        val sampler = sampler()
         runBlocking {
             var listed = false
             var line = 0L
@@ -132,6 +136,7 @@ class ScaleInstrumentedTest {
         LastPlace.write(context, LastPlace(localId, LastPlace.Kind.NOTES))
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClass(context, MainActivity::class.java)
         held.start()
+        val sampler = sampler()
         val start = SystemClock.elapsedRealtime()
         return ActivityScenario.launch<MainActivity>(intent).use { scenario: ActivityScenario<out Activity> ->
             val screen = OnScreen.of(scenario)
@@ -139,6 +144,8 @@ class ScaleInstrumentedTest {
                 screen.nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == "noteList" && it.children.isNotEmpty() }
             }
             val took = SystemClock.elapsedRealtime() - start
+            Log.i(TAG, "[scale] a launch took $took ms")
+            sampler?.stop(TIMELINE_TOP * 2)
             SystemClock.sleep(3_000)
             took to held.stop()
         }
@@ -177,7 +184,7 @@ class ScaleInstrumentedTest {
                     if (thread === this || thread.state != State.RUNNABLE) continue
                     val own = stack.filter { it.className.startsWith("app.penmoss") && "scale" !in it.className }.take(3)
                     if (own.isEmpty()) continue
-                    val at = "${stack.first().className.substringAfterLast('.')}.${stack.first().methodName} < " +
+                    val at = "${if (thread === Looper.getMainLooper().thread) "main: " else ""}${stack.first().className.substringAfterLast('.')}.${stack.first().methodName} < " +
                         own.joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }
                     synchronized(seen) { seen.merge(at, 1, Int::plus) }
                 }

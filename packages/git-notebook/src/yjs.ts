@@ -100,34 +100,43 @@ export function freshClientId(
   }
 }
 
-/** Whether `bytes` decode as a Yjs update (a writer's file may be corrupt, A822). */
 /**
  * Applies `update` to `doc` and keeps `doc`'s client id (A821). Yjs gives a doc a new random id
  * when a remote update brings content under its own id (and prints a warning): right for a doc
  * that may collide, wrong for a writer's own content coming back from its saved state or the
  * branch, where the engine decides (a persisted id, or a fresh one when the profile is behind).
- * True when the update added content under `doc`'s id.
+ * True when the update has content under `doc`'s id that `doc` lacked.
+ *
+ * Yjs says itself what it added, so the update is read once: reading its clients first took
+ * longer than applying it, for the whole WorkspaceDoc at each change to a big notebook.
  */
 export function applyKeepingId(doc: Y.Doc, update: Uint8Array, origin: unknown): boolean {
   const own = doc.clientID;
-  const theirs = Y.decodeStateVector(Y.encodeStateVectorFromUpdate(update));
-  const before = Y.decodeStateVector(Y.encodeStateVector(doc));
-  if ((theirs.get(own) ?? 0) <= (before.get(own) ?? 0)) {
-    Y.applyUpdate(doc, update, origin);
-    return false;
-  }
-  // Apply under a stand-in id that neither side uses, then take the writer's id back.
-  let standIn = (own ^ 0x5a5a5a5a) >>> 0;
-  while (theirs.has(standIn) || before.has(standIn) || standIn === own) {
-    standIn = (standIn + 1) >>> 0;
-  }
-  doc.clientID = standIn;
+  const before = doc.store.getClock(own);
+  // Yjs looks at the id once, between these two events: a stand-in is there only then.
+  const hide = (transaction: Y.Transaction) => {
+    const added = transaction.insertSet.clients;
+    if (transaction.local || !added.has(own)) return;
+    let standIn = (own ^ 0x5a5a5a5a) >>> 0;
+    while (added.has(standIn)) standIn = (standIn + 1) >>> 0;
+    doc.clientID = standIn;
+  };
+  const show = () => {
+    doc.clientID = own;
+  };
+  doc.on('afterTransaction', hide);
+  doc.on('afterTransactionCleanup', show);
   try {
     Y.applyUpdate(doc, update, origin);
   } finally {
-    doc.clientID = own;
+    doc.off('afterTransaction', hide);
+    doc.off('afterTransactionCleanup', show);
+    show();
   }
-  return true;
+  if (doc.store.getClock(own) > before) return true;
+  // Its own content may be held back, waiting for what it builds on: its clocks are used too.
+  if (!hasPendingStructs(doc)) return false;
+  return (Y.decodeStateVector(Y.encodeStateVectorFromUpdate(update)).get(own) ?? 0) > before;
 }
 
 /**
@@ -140,6 +149,7 @@ export function hasPendingStructs(doc: Y.Doc): boolean {
   return holdsBack(doc, { deletes: false });
 }
 
+/** Whether `bytes` decode as a Yjs update (a writer's file may be corrupt, A822). */
 export function isUpdate(bytes: Uint8Array): boolean {
   try {
     Y.decodeUpdate(bytes);
