@@ -4,8 +4,8 @@
  * shrink), as the Mac's main process does for its page (`IpcGitTransport`). Bytes cross as bytes.
  */
 import {
+  goingOn,
   refusalError,
-  sending,
   type CommitInfo,
   type DirSnapshots,
   type GitTransport,
@@ -57,7 +57,8 @@ export class BridgeTransport implements GitTransport {
   }
 
   async fetch(): Promise<string | null> {
-    const head = await this.call('fetch', []);
+    // One download of the whole notebook, the first time; JGit ends one that goes quiet for 30 s.
+    const head = await goingOn(this.tell, this.call('fetch', []));
     return typeof head === 'string' ? head : null;
   }
 
@@ -158,12 +159,12 @@ export class BridgeTransport implements GitTransport {
     changes: ReadonlyMap<string, Uint8Array | null>,
     message: string,
   ): Promise<string | null> {
-    const commit = await sending(this.tell, this.call('commit', [head, [...changes], message]));
+    const commit = await goingOn(this.tell, this.call('commit', [head, [...changes], message]));
     return typeof commit === 'string' ? commit : null;
   }
 
   async push(commit: string): Promise<PushOutcome> {
-    const outcome = await sending(this.tell, this.call('push', [commit]));
+    const outcome = await goingOn(this.tell, this.call('push', [commit]));
     return outcome === 'rejected' ? 'rejected' : 'pushed';
   }
 

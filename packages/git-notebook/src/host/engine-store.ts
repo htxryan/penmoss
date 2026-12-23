@@ -48,6 +48,8 @@ const MAX_LATER = 1_000;
 class NoteValues<V extends string | number> {
   /** The whole value as stored, without what came later. */
   private whole: ReadonlyMap<string, V> | null = null;
+  /** The record stored last, when it came as one: nothing to compare while it is still that one. */
+  private record: Readonly<Record<string, V>> | null = null;
 
   constructor(
     private readonly kv: EngineKv,
@@ -63,6 +65,19 @@ class NoteValues<V extends string | number> {
     this.whole = new Map(Object.entries(whole));
     const later = (await this.kv.get(`${this.key}${LATER}`)) as Record<string, V> | undefined;
     return { ...whole, ...later };
+  }
+
+  /** `change`, for values given as a record that is replaced, never changed in place. */
+  changeRecord(record: Readonly<Record<string, V>>): ReturnType<NoteValues<V>['change']> {
+    if (record === this.record) return { puts: [], stored: () => undefined };
+    const { puts, stored } = this.change(new Map(Object.entries(record)));
+    return {
+      puts,
+      stored: () => {
+        stored();
+        this.record = record;
+      },
+    };
   }
 
   /** What to write so that `values` is stored, and what to call once it is. */
@@ -143,8 +158,8 @@ export class EngineStorage implements NotebookStorage {
   }
 
   async save(change: NotebookChange): Promise<void> {
-    const revs = this.revs.change(new Map(Object.entries(change.meta.revs)));
-    const mdIds = this.mdIds.change(new Map(Object.entries(change.meta.mdIds)));
+    const revs = this.revs.change(change.revs ?? new Map(Object.entries(change.meta.revs)));
+    const mdIds = this.mdIds.changeRecord(change.meta.mdIds);
     const puts: Array<[string, unknown]> = [
       [META, { ...change.meta, revs: {}, mdIds: {} }],
       ...revs.puts,

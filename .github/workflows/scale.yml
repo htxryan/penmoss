@@ -158,6 +158,9 @@ jobs:
           tar -C "$RUNNER_TEMP" -xf "$RUNNER_TEMP/scale.tar"
           echo "PENMOSS_SCALE_REPO=$RUNNER_TEMP/scale.git" >> "$GITHUB_ENV"
           echo "PENMOSS_PERF_OUT=$RUNNER_TEMP/perf.jsonl" >> "$GITHUB_ENV"
+      - name: Where the profile goes
+        if: inputs.profiles
+        run: echo "PENMOSS_SCALE_PROFILES=$GITHUB_WORKSPACE/profiles" >> "$GITHUB_ENV"
       - name: Measure
         run: task desktop:test -- --retries=0 scale.spec.ts
       - name: The numbers
@@ -173,6 +176,7 @@ jobs:
           path: |
             scale.json
             apps/desktop/test-results/**/*.png
+            profiles
           retention-days: 90
 
   android:

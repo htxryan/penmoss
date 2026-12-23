@@ -1,4 +1,5 @@
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { budget } from '../../../../scripts/budget.mjs';
 import {
@@ -24,8 +25,15 @@ const REPO = process.env['PENMOSS_SCALE_REPO'] ?? '';
 const NOTES = Number(process.env['PENMOSS_SCALE_NOTES'] ?? 0);
 const FIRST_OPEN = 25 * 60_000;
 const STEP = 3 * 60_000;
+/** `$PENMOSS_SCALE_PROFILES`: the main process's CPU profile of the first open goes there. */
+const PROFILES = process.env['PENMOSS_SCALE_PROFILES'];
 
 test.skip(!REPO, 'only with a generated notebook');
+const running = new Set<Launched>();
+test.afterEach(async () => {
+  for (const { app } of running) await app.close().catch(() => undefined);
+  running.clear();
+});
 test.afterAll(() => removeDataDirs());
 
 const report = (what: string, value: number, unit?: string) =>
@@ -66,8 +74,36 @@ const watchMain = ({ app }: Launched) =>
     }, 20);
   });
 
+/** Profiles the main process until `stop`, which writes it. */
+async function profileMain({ app }: Launched): Promise<{ stop(name: string): Promise<void> }> {
+  await app.evaluate(async () => {
+    const { Session } = process.getBuiltinModule('node:inspector/promises');
+    const session = new Session();
+    session.connect();
+    await session.post('Profiler.enable');
+    await session.post('Profiler.setSamplingInterval', { interval: 2000 });
+    await session.post('Profiler.start');
+    (globalThis as unknown as { profiling: typeof session }).profiling = session;
+  });
+  return {
+    stop: async (name) => {
+      const profile = await app.evaluate(async () => {
+        const session = (
+          globalThis as unknown as {
+            profiling: InstanceType<typeof import('node:inspector/promises').Session>;
+          }
+        ).profiling;
+        return JSON.stringify((await session.post('Profiler.stop')).profile);
+      });
+      mkdirSync(PROFILES!, { recursive: true });
+      writeFileSync(join(PROFILES!, `main-${name}.cpuprofile`), profile);
+    },
+  };
+}
+
 async function start(userData?: string): Promise<Launched> {
   const launched = await launch(userData ? { userData } : {});
+  running.add(launched);
   await watchMain(launched);
   // Small enough for the screen of GitHub's Macs (1024 × 677).
   await mainBounds(launched.app, { x: 0, y: 0, width: 1000, height: 650 });
@@ -87,8 +123,11 @@ test('the Mac app on a big notebook @perf', async () => {
 
   const first = await start();
   const errors = collectErrors(first.page, false);
+  const profile = PROFILES ? await profileMain(first) : null;
   await timed('first open, until the tree shows', async () => {
     await firstRunPasteUrl(first.page, `file://${REPO}`);
+    // Setting Up offers it once the first sync has gone on for a while.
+    await first.page.getByRole('button', { name: 'Open Now' }).click({ timeout: FIRST_OPEN });
     await expect(notebookSection(first.page, 'Scale')).toBeVisible({ timeout: FIRST_OPEN });
     await expect(rows(first)).toBeVisible({ timeout: FIRST_OPEN });
   });
@@ -98,7 +137,9 @@ test('the Mac app on a big notebook @perf', async () => {
   );
   await shot(first, 'first-synced');
   await processes(first, 'after the first sync');
-  await timed('quit', () => first.app.close());
+  await profile?.stop('first-open');
+  await timed('quit right after the first sync', () => first.app.close());
+  running.delete(first);
 
   let again!: Launched;
   await timed('launched again, until the tree shows', async () => {
@@ -137,8 +178,8 @@ test('the Mac app on a big notebook @perf', async () => {
   await shot(again, 'new-note');
 
   for (const [name, path, shown] of [
-    ['Tasks', '/tasks', 'main h1, main h2'],
-    ['Tags', '/tags', 'main h1, main h2'],
+    ['Tasks', '/tasks', '[data-testid="task-row"]'],
+    ['Tags', '/tags', '.tags-page-top'],
     ['Graph', '/graph', '[data-testid="graph-canvas"]'],
   ] as const) {
     await timed(`open ${name}`, async () => {
@@ -158,6 +199,9 @@ test('the Mac app on a big notebook @perf', async () => {
   });
   await shot(again, 'search');
   await processes(again, 'at the end');
-  await timed('quit again', () => again.app.close());
+  await expect(synced(again)).toBeAttached({ timeout: STEP });
+  await page.waitForTimeout(20_000);
+  await timed('quit after a rest', () => again.app.close());
+  running.delete(again);
   expect(errors).toEqual([]);
 });

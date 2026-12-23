@@ -150,6 +150,12 @@ export interface NotebookChange {
   readonly workspaceLater?: readonly Uint8Array[];
   readonly notes: ReadonlyMap<string, Uint8Array | null>;
   readonly meta: NotebookMeta;
+  /**
+   * Every note's change counter, in place of `meta.revs`, for a storage that `keepsLater`: the
+   * replica's own, to read before anything is waited for. A copy for each save took 0.02 s at
+   * 50,000 notes.
+   */
+  readonly revs?: ReadonlyMap<string, number>;
   /** Summaries to keep beside the docs (null: delete). A storage may keep none. */
   readonly summaries?: ReadonlyMap<string, StoredSummary | null>;
 }
@@ -822,9 +828,16 @@ export class NotebookReplica {
     this.summariesUnsaved.clear();
     this.workspaceUnsaved = false;
     this.metaUnsaved = false;
-    this.meta = { ...this.state, revs: Object.fromEntries(this.revs) };
+    const own = storage.keepsLater === true;
+    this.meta = { ...this.state, revs: own ? {} : Object.fromEntries(this.revs) };
     try {
-      await storage.save({ ...workspace, notes, meta: this.meta, summaries });
+      await storage.save({
+        ...workspace,
+        notes,
+        meta: this.meta,
+        summaries,
+        ...(own ? { revs: this.revs } : {}),
+      });
     } catch (error) {
       // An update that isn't stored would leave the ones after it without what they build on.
       this.wholeStored = null;

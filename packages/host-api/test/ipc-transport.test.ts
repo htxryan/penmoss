@@ -38,9 +38,16 @@ describe('IpcGitTransport', () => {
     answer('pushed');
     expect(await push).toBe('pushed');
 
+    // The files of a big notebook, which main fetches in many parts.
+    const sizes = transport.sizes('c1', ['a.md']);
+    await vi.advanceTimersByTimeAsync(45_000);
+    expect(tell).toHaveBeenCalledTimes(8);
+    answer([['a.md', 1]]);
+    expect(await sizes).toEqual(new Map([['a.md', 1]]));
+
     // Nothing more once they ended.
     await vi.advanceTimersByTimeAsync(200_000);
-    expect(tell).toHaveBeenCalledTimes(6);
+    expect(tell).toHaveBeenCalledTimes(8);
   });
 
   it('says nothing for a call that may never answer, such as a fetch', async () => {
