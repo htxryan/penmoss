@@ -19,7 +19,15 @@ ln -s "$models" "$work/home/models"
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 pm() { PENMOSS_HOME="$work/home" "$bin" --penmoss-cli "$@"; }
 
-pm models fetch
+# Hugging Face answers a 5xx now and then: a few tries, further apart each time.
+for wait in 10 30 60 0; do
+  pm models fetch && break
+  if [ "$wait" -eq 0 ]; then
+    echo "::error::the model could not be downloaded"
+    exit 1
+  fi
+  sleep "$wait"
+done
 pm models status
 git init --quiet --bare --initial-branch=main "$work/notes.git"
 pm notebook add "file://$work/notes.git" --name meaning-check >/dev/null

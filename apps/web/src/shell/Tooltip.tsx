@@ -56,6 +56,7 @@ export function TooltipLayer() {
       timer = null;
       current = null;
       source = null;
+      delete document.documentElement.dataset['tipHover'];
       setShown(null);
     };
     const show = (element: HTMLElement) => {
@@ -78,6 +79,10 @@ export function TooltipLayer() {
       if (!element) return;
       current = element;
       source = 'hover';
+      // A page in a frame of its own process takes the pointer without this document hearing that
+      // it left the control, so the tooltip stayed up. Frames let the pointer through (controls.css)
+      // until the next move lands here and hides it.
+      document.documentElement.dataset['tipHover'] = '';
       const wait = delayNow();
       // Never: no tooltip on hover (keyboard focus still shows one).
       if (wait === null) return;
