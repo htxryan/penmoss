@@ -4,6 +4,7 @@ export {
   compareNames,
   effectiveParents,
   folderPath,
+  folderPaths,
   folderSubtree,
   isWithin,
   SORT_MODES,

@@ -144,18 +144,32 @@ export function folderSubtree(folders: readonly FolderRecord[], folderId: string
  * unknown folder. Folder-scoped tokens are shown by it (T37).
  */
 export function folderPath(folders: readonly FolderRecord[], folderId: string): string | null {
+  return folderPaths(folders)(folderId);
+}
+
+/**
+ * `folderPath` for many folders or notes of one notebook: the folders are read once, and each path
+ * worked out once. Asked for each of 50,000 notes on its own, it took most of a base's query.
+ */
+export function folderPaths(folders: readonly FolderRecord[]): (folderId: string) => string | null {
   const parents = effectiveParents(folders);
-  if (!parents.has(folderId)) return null;
   const names = new Map(folders.map((folder) => [folder.id, folder.name]));
-  const path: string[] = [];
-  for (
-    let current: string | null = folderId;
-    current !== null;
-    current = parents.get(current) ?? null
-  ) {
-    path.unshift(names.get(current) ?? '');
-  }
-  return path.join('/');
+  const known = new Map<string, string | null>();
+  return (folderId) => {
+    let path = known.get(folderId);
+    if (path === undefined) {
+      const levels: string[] = [];
+      for (
+        let current: string | null = folderId;
+        current !== null;
+        current = parents.get(current) ?? null
+      ) {
+        levels.unshift(names.get(current) ?? '');
+      }
+      known.set(folderId, (path = parents.has(folderId) ? levels.join('/') : null));
+    }
+    return path;
+  };
 }
 
 export function buildTree(
