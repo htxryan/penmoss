@@ -11,7 +11,7 @@ const OUT = process.env['LIVE_OUT']!;
 const PORT = Number(process.env['LIVE_PORT'] ?? 4555);
 
 test.use({
-  seed: process.env['LIVE_SEED'] === 'none' ? null : SEED,
+  seed: process.env['LIVE_SEED'] === 'none' ? { notes: [] } : SEED,
   macWindow: process.env['LIVE_MAC'] === '1',
   analytics: { consent: 'yes' },
   viewport: { width: 1280, height: 800 },
