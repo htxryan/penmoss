@@ -66,6 +66,10 @@
   font-weight: var(--pm-weight-semibold);
 }
 
+.ai-res.muted {
+  color: var(--pm-muted);
+}
+
 .ai-dot {
   width: 0.45rem;
   height: 0.45rem;
@@ -179,6 +183,13 @@ a.ai-src-chip:hover {
   font-size: var(--pm-text-code);
   line-height: var(--pm-leading-relaxed);
   resize: vertical;
+}
+
+/* 16 px text on touch, as every field has: smaller makes a mobile browser zoom into it. */
+@media (max-width: 700px), (pointer: coarse) {
+  .ai-prompt {
+    font-size: var(--pm-text-field);
+  }
 }
 
 .ai-tokens {

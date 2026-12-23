@@ -2,7 +2,7 @@
  * Shared inline-rename text field (T6 of PEN-401): auto-focuses and selects its initial text,
  * commits once on Enter or blur (guarded against double-commit), cancels on Escape, and stops
  * keydown propagation so global shortcuts never fire while renaming. Enter and Escape give the
- * focus back to what had it, unless the caller moved it on.
+ * focus back to the note or field that had it, and Escape to a button, unless the caller moved it.
  */
 import { useEffect, useRef, useState } from 'react';
 
@@ -53,6 +53,7 @@ export function InlineNameField({
   const [value, setValue] = useState(initial);
   const inputRef = useRef<HTMLInputElement>(null);
   const doneRef = useRef(false);
+  const escaped = useRef(false);
   // Read as it first renders: `autoFocus` takes the focus before any effect runs.
   const [before] = useState(() => document.activeElement);
 
@@ -65,7 +66,11 @@ export function InlineNameField({
   useEffect(
     () => () => {
       const lost = document.activeElement === null || document.activeElement === document.body;
-      if (lost && before instanceof HTMLElement && before.isConnected) before.focus();
+      if (!lost || !(before instanceof HTMLElement) || !before.isConnected) return;
+      // A button that opened it would show its tooltip after Enter; a note or a field takes it.
+      if (escaped.current || before.matches('input, textarea, [contenteditable="true"]')) {
+        before.focus();
+      }
     },
     [before],
   );
@@ -101,6 +106,7 @@ export function InlineNameField({
   const finishCancel = (via: 'escape' | 'blur') => {
     if (doneRef.current) return;
     doneRef.current = true;
+    escaped.current = via === 'escape';
     onCancel(via);
   };
 
