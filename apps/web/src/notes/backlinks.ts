@@ -7,7 +7,7 @@
  * the server): each note's links are kept with its record, and mentions are
  * searched in the stored text.
  */
-import type { ContextPart } from '@penmoss/core/links';
+import { outsideLinks, type ContextPart, type NoteLink } from '@penmoss/core/links';
 import type { SnippetPart } from '@penmoss/core/search';
 import { mentionPattern } from '@penmoss/core/whole-word';
 import type { NoteText } from '../store';
@@ -67,7 +67,8 @@ export async function loadBacklinks(
   /** The note's aliases (PEN-365): mentions of any of them count too. */
   aliases: readonly string[] = [],
 ): Promise<Backlinks> {
-  const linked = localLinked(notes.localLinks(), noteId);
+  const local = notes.localLinks();
+  const linked = localLinked(local, noteId);
   if (!texts || texts.key !== listKey || !listKey) {
     const read = notes.localTexts();
     texts = { key: listKey, read };
@@ -77,7 +78,7 @@ export async function loadBacklinks(
   }
   const found = {
     linked,
-    unlinked: localUnlinked(await texts.read, noteId, [title, ...aliases], linked),
+    unlinked: localUnlinked(await texts.read, noteId, [title, ...aliases], linked, local),
   };
   shown.delete(noteId);
   shown.set(noteId, found);
@@ -121,21 +122,23 @@ export function distinct(mentions: readonly Mention[]): Mention[] {
 
 /**
  * Notes whose text holds the note's title, or one of its aliases (PEN-365), as whole words
- * (ignoring case), apart from those linking.
+ * (ignoring case), apart from those linking, and outside the words `local`'s links show.
  */
 export function localUnlinked(
   texts: readonly { noteId: string; title: string; text: string }[],
   noteId: string,
   names: string | readonly string[],
   linked: readonly LinkedNote[],
+  local: readonly { readonly id: string; readonly links: readonly NoteLink[] }[] = [],
 ): UnlinkedNote[] {
   const pattern = mentionPattern(typeof names === 'string' ? [names] : names, 'iu');
   if (!pattern) return [];
   const skip = new Set([noteId, ...linked.map((note) => note.id)]);
+  const links = new Map(local.map((note) => [note.id, note.links]));
   const out: UnlinkedNote[] = [];
   for (const note of texts) {
-    if (skip.has(note.noteId)) continue;
-    const match = pattern.exec(note.text);
+    if (skip.has(note.noteId) || !pattern.test(note.text)) continue;
+    const match = pattern.exec(outsideLinks(note.text, links.get(note.noteId) ?? []));
     if (!match) continue;
     const start = match.index;
     const end = start + match[0].length;

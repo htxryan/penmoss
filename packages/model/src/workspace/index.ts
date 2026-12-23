@@ -535,7 +535,8 @@ export function registerNote(
 /**
  * Files a daily or weekly note under `Journal/<year>/<month>` or `Journal/<year>/Weekly` (T19),
  * creating the folders it needs with ids derived from their paths under the notebook's `salt`
- * (A820), so two devices doing this offline make the same folders. A note already filed (by any
+ * (A820), so two devices doing this offline make the same folders. A folder of that name already
+ * there (any case, one the person made or a clone brought) is used, as the Inbox is. A note already filed (by any
  * device) stays where it is.
  */
 export function fileJournalNote(
@@ -551,10 +552,16 @@ export function fileJournalNote(
     let parentId: string | null = null;
     for (let depth = 1; depth <= levels.length; depth++) {
       const folderId = journalFolderId(levels.slice(0, depth).join('/'), salt);
-      if (!readWorkspace(doc).folders.some((folder) => folder.id === folderId)) {
-        createFolder(doc, { id: folderId, name: levels[depth - 1]!, parentId });
-      }
-      parentId = folderId;
+      const name = levels[depth - 1]!;
+      const { folders } = readWorkspace(doc);
+      const own: { readonly id: string } | undefined =
+        folders.find((folder) => folder.id === folderId) ??
+        folders.find(
+          (folder) =>
+            folder.parentId === parentId && folder.name.trim().toLowerCase() === name.toLowerCase(),
+        );
+      if (!own) createFolder(doc, { id: folderId, name, parentId });
+      parentId = own?.id ?? folderId;
     }
     registerNote(doc, { id, folderId: parentId });
   });

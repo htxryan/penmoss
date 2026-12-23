@@ -148,6 +148,47 @@ describe('Extract to New Note (PEN-373)', () => {
   });
 });
 
+describe('Extract to New Note and footnotes', () => {
+  const note = { id: '01NEW', title: 'Beds' };
+  const extract = (markdown: string, text: string) => {
+    const collab = open(markdown);
+    at(collab, text);
+    const target = extractTarget(collab.editor.state)!;
+    const body = extractedBody(collab.editor.state, target);
+    replaceExtracted(collab.editor, target, note, 'link');
+    const doc = collab.editor.schema.nodeFromJSON(body);
+    return {
+      collab,
+      left: markdownOf(collab),
+      made: serializeMarkdown({ frontmatter: null, doc }),
+    };
+  };
+
+  it('keeps a definition the rest of the note refers to, when the section taken holds it', () => {
+    const { collab, left, made } = extract(
+      'Intro[^1]\n\n## Beds\n\nDig[^1]\n\n[^1]: The source\n\n## Next\n\nEnd',
+      'Dig',
+    );
+    expect(left).toBe(canon('Intro[^1]\n\n[[Beds]]\n\n## Next\n\nEnd\n\n[^1]: The source'));
+    expect(canon(made)).toBe(canon('## Beds\n\nDig[^1]\n\n[^1]: The source'));
+    collab.undo();
+    expect(markdownOf(collab)).toBe(
+      canon('Intro[^1]\n\n## Beds\n\nDig[^1]\n\n[^1]: The source\n\n## Next\n\nEnd'),
+    );
+  });
+
+  it('takes along the definitions the section refers to, and leaves those of the rest', () => {
+    const { left, made } = extract(
+      'Intro[^a]\n\n## Beds\n\nDig[^b] and[^a]\n\n## Next\n\nEnd\n\n[^a]: Both\n\n[^b]: Only here\n\n[^c]: Unused',
+      'Dig',
+    );
+    expect(left).toBe(
+      canon('Intro[^a]\n\n[[Beds]]\n\n## Next\n\nEnd\n\n[^a]: Both\n\n[^c]: Unused'),
+    );
+    expect(canon(made)).toBe(canon('## Beds\n\nDig[^b] and[^a]\n\n[^a]: Both\n\n[^b]: Only here'));
+  });
+});
+
 describe('Outgoing Links: Link (PEN-373)', () => {
   const sync = { id: '01SYNC', title: 'Sync Design', names: ['sync plan'] };
 

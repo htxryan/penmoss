@@ -1,7 +1,7 @@
 /**
  * What a sync reads of every note, kept beside its stored doc (A1792): its title, whether it is in
  * Trash or a base, its kind and period (a daily or weekly note's, which Android's tree lists),
- * what it links to, whether Yjs holds content of it back, and the client ids that wrote it. With these, a device opens and syncs a notebook without decoding every note: a
+ * what it links to and the titles its links name no note for, whether Yjs holds content of it back, and the client ids that wrote it. With these, a device opens and syncs a notebook without decoding every note: a
  * notebook of 10,000 notes took two seconds to decode on every start, and the window was frozen
  * for all of it. A doc is decoded only when something reads or changes it.
  *
@@ -19,7 +19,11 @@ import * as Y from '@y/y';
 import { hasPendingStructs } from './yjs';
 
 /** Raised whenever what a summary holds, or how it is read, changes: older ones are not used. */
-export const SUMMARY_VERSION = 4;
+export const SUMMARY_VERSION = 5;
+
+/** The most unresolved links a summary names, and the longest title it keeps for one. */
+const MAX_UNRESOLVED = 200;
+const MAX_UNRESOLVED_LENGTH = 300;
 
 /** What a sync reads of a note without its doc. */
 const KINDS: readonly unknown[] = ['note', 'daily', 'weekly', 'base'] satisfies NoteKind[];
@@ -41,6 +45,12 @@ export interface NoteSummary {
   readonly period: string | null;
   /** The notes its body links to or embeds, by id. */
   readonly links: readonly string[];
+  /**
+   * The titles its links and embeds with no note name, as written (no heading, no alias), each
+   * once whatever its case, in order: `[[Trip]]` until a note is called Trip. Kept even when one
+   * is, as the link itself still holds no id. At most `MAX_UNRESOLVED`.
+   */
+  readonly unresolved: readonly string[];
   /** Yjs held content of it back (A1148). Stored: decode it to know whether it still does. */
   readonly pending: boolean;
 }
@@ -56,22 +66,37 @@ export interface StoredSummary extends NoteSummary {
   readonly hash: number;
 }
 
-/** The notes a body links to or embeds, by id. */
-function readLinkTargets(doc: Y.Doc): Set<string> {
-  const out = new Set<string>();
+/** What a body links to or embeds: notes by id, and the titles that name no note. */
+function readLinkTargets(doc: Y.Doc): { links: string[]; unresolved: string[] } {
+  const ids = new Set<string>();
+  const titles = new Map<string, string>();
   const walk = (node: Y.Node) => {
     for (const child of node.toArray()) {
       if (!(child instanceof Y.Node)) continue;
       if (child.name === 'wikilink' || child.name === 'embed') {
         const id: unknown = child.getAttr('noteId');
-        if (typeof id === 'string' && id) out.add(id);
+        if (typeof id === 'string' && id) {
+          ids.add(id);
+          continue;
+        }
+        const target: unknown = child.getAttr('target');
+        const title = typeof target === 'string' ? target.trim() : '';
+        const key = title.toLowerCase();
+        if (
+          title &&
+          title.length <= MAX_UNRESOLVED_LENGTH &&
+          titles.size < MAX_UNRESOLVED &&
+          !titles.has(key)
+        ) {
+          titles.set(key, title);
+        }
       } else {
         walk(child);
       }
     }
   };
   walk(doc.get(NOTE_ROOT));
-  return out;
+  return { links: [...ids].sort(), unresolved: [...titles.values()] };
 }
 
 /** The client ids an update (a stored doc) holds content of, pending content included. */
@@ -92,7 +117,7 @@ export function summarise(doc: Y.Doc): NoteSummary {
     kind: identity.kind ?? 'note',
     ext: itemExt(doc),
     period: identity.period ?? null,
-    links: [...readLinkTargets(doc)].sort(),
+    ...readLinkTargets(doc),
     pending: hasPendingStructs(doc),
   };
 }
@@ -118,6 +143,7 @@ export function storedSummary(summary: NoteSummary, stored: Uint8Array): StoredS
     ext: summary.ext,
     period: summary.period,
     links: summary.links,
+    unresolved: summary.unresolved,
     pending: summary.pending,
     clients: clientsOf(stored),
     v: SUMMARY_VERSION,
@@ -153,6 +179,7 @@ export function matchingSummary(value: unknown, stored: Uint8Array): StoredSumma
     (s['period'] !== null && typeof s['period'] !== 'string') ||
     typeof s['pending'] !== 'boolean' ||
     !isStrings(s['links']) ||
+    !isStrings(s['unresolved']) ||
     !isNumbers(s['clients']) ||
     s['hash'] !== bytesHash(stored)
   ) {
@@ -167,6 +194,7 @@ export function matchingSummary(value: unknown, stored: Uint8Array): StoredSumma
     ext: s['ext'],
     period: s['period'],
     links: s['links'],
+    unresolved: s['unresolved'],
     pending: s['pending'],
     clients: s['clients'],
     v: SUMMARY_VERSION,

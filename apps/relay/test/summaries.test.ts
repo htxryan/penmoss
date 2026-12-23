@@ -17,6 +17,7 @@ const summary: StoredSummary = {
   ext: null,
   period: null,
   links: [OTHER],
+  unresolved: ['Trip'],
   pending: false,
   clients: [7],
   v: SUMMARY_VERSION,

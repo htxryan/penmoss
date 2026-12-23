@@ -8,11 +8,13 @@ import {
   type KeyRef,
   type NoteLink,
 } from '@penmoss/core/links';
+import { bodyExcerpt, noteText } from '@penmoss/core/note-text';
 import { extractTasks } from '@penmoss/core/tasks';
 import * as Y from '@y/y';
 import { touchesOnlyComments } from './comments';
 import { type Replica, type UpdateListener } from './replica';
 import { bodyDeltaJson, type DeltaJson } from './delta';
+import type { BodyExtras } from './record-types';
 
 export interface Yjs14Replica extends Replica {
   readonly engine: 'yjs14';
@@ -20,11 +22,8 @@ export interface Yjs14Replica extends Replica {
   links(): NoteLink[];
   keyRefs(): KeyRef[];
   picture(): string | undefined;
-  /** Its tasks and attachments (LINKS_VERSION 4). */
-  extras(): {
-    tasks: ReturnType<typeof extractTasks>;
-    attachments: ReturnType<typeof extractAttachments>;
-  };
+  /** Its tasks and attachments (LINKS_VERSION 4), and its excerpt (5). */
+  extras(): BodyExtras;
 }
 
 /**
@@ -73,14 +72,19 @@ export function createYjs14Replica(doc: Y.Doc = new Y.Doc()): Yjs14Replica {
     picture: () => firstPicture(bodyJson(doc)),
     extras: () => {
       const body = bodyJson(doc);
-      return { tasks: extractTasks(body), attachments: extractAttachments(body) };
+      return bodyExtras(body);
     },
-    plainText() {
-      const lines: string[] = [];
-      collectLines(bodyDeltaJson(doc), lines);
-      return lines.join('\n');
-    },
+    plainText: () => noteText(bodyJson(doc)),
     destroy: () => doc.destroy(),
+  };
+}
+
+/** A body's tasks, attachments and excerpt, read with its links (LINKS_VERSION 5). */
+export function bodyExtras(body: DocJson): BodyExtras {
+  return {
+    tasks: extractTasks(body),
+    attachments: extractAttachments(body),
+    excerpt: bodyExcerpt(body),
   };
 }
 
@@ -110,16 +114,4 @@ function deltaToJson(node: DeltaJson, type: string): DocJson {
     }
   }
   return { type, attrs, content };
-}
-
-function collectLines(node: DeltaJson, lines: string[]): void {
-  let line: string | null = null;
-  for (const op of node.children ?? []) {
-    if (typeof op.insert === 'string') {
-      line = (line ?? '') + op.insert;
-    } else if (Array.isArray(op.insert)) {
-      for (const child of op.insert) collectLines(child, lines);
-    }
-  }
-  if (line !== null) lines.push(line);
 }

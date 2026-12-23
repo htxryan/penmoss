@@ -22,21 +22,25 @@ export type BackendMessageHandlers = Pick<
   | 'penmoss:analytics'
 >;
 
+/**
+ * Opens the side panel (Firefox: sidebar), and says whether the browser did. With `windowId` (a
+ * shortcut's tab says it) nothing is waited for first: the browser opens it only while it is
+ * still answering the key or the click.
+ */
 export async function openSidePanel(
   api: BrowserApi | undefined,
+  windowId?: number,
 ): Promise<{ readonly ok: boolean }> {
-  if (api?.sidebarAction) {
-    await api.sidebarAction.open().catch(() => null);
-    return { ok: true };
-  }
-  if (api?.sidePanel && api.windows) {
-    const win = await api.windows.getCurrent().catch(() => null);
-    if (win?.id !== undefined) {
-      await api.sidePanel.open({ windowId: win.id }).catch(() => null);
-      return { ok: true };
-    }
-  }
-  return { ok: false };
+  const opened = (opening: Promise<void>) =>
+    opening.then(
+      () => ({ ok: true }),
+      () => ({ ok: false }),
+    );
+  if (api?.sidebarAction) return opened(api.sidebarAction.open());
+  if (!api?.sidePanel) return { ok: false };
+  if (windowId !== undefined) return opened(api.sidePanel.open({ windowId }));
+  const win = await api.windows?.getCurrent().catch(() => null);
+  return win?.id === undefined ? { ok: false } : opened(api.sidePanel.open({ windowId: win.id }));
 }
 
 export function createBackendHandlers(opts: {

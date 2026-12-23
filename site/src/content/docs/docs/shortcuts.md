@@ -109,8 +109,8 @@ With a view tab focused, ⌥← and ⌥→ (Alt+← and Alt+→) reorder views.
 
 | Action              | Mac | Windows, Linux |
 | ------------------- | --- | -------------- |
-| Open the Side Panel | ⌥⇧P | Alt+Shift+P    |
-| Quick Capture       | ⌥⇧N | Alt+Shift+N    |
+| Open the Side Panel | ⌥⇧P | Alt+Shift+K    |
+| Quick Capture       | ⌥⇧N | Alt+Shift+Q    |
 | Clip Current Page   | ⌥⇧S | Alt+Shift+S    |
 
 Change these in your browser's extension settings (`chrome://extensions/shortcuts` or `about:addons`).

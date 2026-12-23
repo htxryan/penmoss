@@ -14,7 +14,7 @@ import {
   type NoteRecord,
   type UnloadWrite,
 } from '../../../src/store/idb';
-import { recordFromDoc } from '@penmoss/model/records';
+import { LINKS_VERSION, recordFromDoc } from '@penmoss/model/records';
 import { UNLOAD_MAX_CHARS } from '../../../src/store/unload';
 import { setDeleted } from '@penmoss/model/note';
 import { NOTE_ROOT } from '@penmoss/model/replica';
@@ -916,6 +916,7 @@ describe('search fields in records (T22)', () => {
           headings: 'Restoring',
           tags: ['backup'],
           updatedAt: 5,
+          linksVersion: LINKS_VERSION,
           deleted: false,
         },
       ]);

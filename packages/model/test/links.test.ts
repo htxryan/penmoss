@@ -1,6 +1,7 @@
 import { contextText } from '@penmoss/core/links';
 import { describe, expect, it } from 'vitest';
 import {
+  fillRecord,
   LINKS_VERSION,
   needsLinks,
   recordFromDoc,
@@ -108,5 +109,22 @@ describe('a note’s first picture (PEN-270)', () => {
     const plain = createReplica();
     appendParagraph(plain, 'No picture');
     expect('picture' in recordFromDoc('b', plain.doc, { unsynced: false })).toBe(false);
+  });
+});
+
+describe('a record’s text (LINKS_VERSION 5)', () => {
+  it('holds the words links show, and is read again for a record an older build wrote', () => {
+    const linked = createReplica();
+    appendLinkParagraph(linked, 'Ask ', { noteId: 'n2', target: 'Bob Smith' }, ' today');
+    const current = recordFromDoc('a', linked.doc, { unsynced: false, updatedAt: 5 });
+    expect(current.text).toBe('Ask Bob Smith today');
+    expect(toMeta(current).excerpt).toBe('Ask Bob Smith today');
+
+    const old = { ...withoutLinks(current), linksVersion: 4, text: 'Ask  today' };
+    const filled = fillRecord(old);
+    expect(filled.text).toBe('Ask Bob Smith today');
+    expect(toMeta(filled).excerpt).toBe('Ask Bob Smith today');
+    // The note itself has not changed.
+    expect(filled.updatedAt).toBe(5);
   });
 });

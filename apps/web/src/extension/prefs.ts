@@ -163,17 +163,91 @@ export function openExtensionPage(path: string): void {
   window.open(url, '_blank', 'noopener');
 }
 
-/** Asks the background worker to open the browser side panel / sidebar. */
-export async function openExtensionSidePanel(): Promise<void> {
-  const g = globalThis as {
-    chrome?: { runtime?: Partial<ExtensionRuntimeLike> };
-    browser?: { runtime?: Partial<ExtensionRuntimeLike> };
+/** The parts of the browser's extension API the popup and Options use themselves. */
+interface PageBrowserApi {
+  readonly runtime?: Partial<ExtensionRuntimeLike>;
+  readonly sidePanel?: { open(options: { readonly windowId: number }): Promise<void> };
+  readonly sidebarAction?: { open(): Promise<void> };
+  readonly windows?: { getCurrent(): Promise<{ readonly id?: number }> };
+  readonly commands?: {
+    getAll(): Promise<ReadonlyArray<{ readonly name?: string; readonly shortcut?: string }>>;
   };
-  const runtime = g.browser?.runtime ?? g.chrome?.runtime;
-  if (!runtime?.sendMessage) return;
-  await sendExtensionMessage(runtime as ExtensionRuntimeLike, 'penmoss:openPanel').catch(
-    () => null,
-  );
+}
+
+function pageBrowserApi(): PageBrowserApi | undefined {
+  const g = globalThis as { chrome?: PageBrowserApi; browser?: PageBrowserApi };
+  return g.browser ?? g.chrome;
+}
+
+/** The browser window this page is in, for `openExtensionSidePanel`: read before the click. */
+export async function currentWindowId(): Promise<number | null> {
+  const win = await pageBrowserApi()
+    ?.windows?.getCurrent()
+    .catch(() => null);
+  return win?.id ?? null;
+}
+
+/**
+ * Opens the browser's side panel (Firefox: sidebar); whether it did. Called straight from the
+ * click, with the window already known: a browser opens it only while it is answering a click or
+ * a key, and waiting for anything first (the window, the background worker) ends that.
+ */
+export async function openExtensionSidePanel(windowId: number | null): Promise<boolean> {
+  const api = pageBrowserApi();
+  const opening = api?.sidebarAction
+    ? api.sidebarAction.open()
+    : api?.sidePanel && windowId !== null
+      ? api.sidePanel.open({ windowId })
+      : null;
+  if (opening) {
+    return opening.then(
+      () => true,
+      () => false,
+    );
+  }
+  if (!api?.runtime?.sendMessage) return false;
+  const answer = await sendExtensionMessage(
+    api.runtime as ExtensionRuntimeLike,
+    'penmoss:openPanel',
+  ).catch(() => null);
+  return answer?.ok === true;
+}
+
+/** The extension's keys, by command, as the manifest suggests them away from a Mac. */
+const SUGGESTED_KEYS = {
+  'open-panel': 'Alt+Shift+K',
+  _execute_action: 'Alt+Shift+Q',
+  'clip-page': 'Alt+Shift+S',
+} as const;
+
+export type ExtensionCommand = keyof typeof SUGGESTED_KEYS;
+
+/** Each command's keys as the browser has them now: changed, or not set as another took them. */
+export function useExtensionKeys(): Readonly<Record<ExtensionCommand, string>> {
+  const [keys, setKeys] = useState<Readonly<Record<ExtensionCommand, string>>>(SUGGESTED_KEYS);
+  useEffect(() => {
+    let alive = true;
+    const read = () =>
+      void bestEffort(async () => {
+        const all = await pageBrowserApi()?.commands?.getAll();
+        if (!alive || !all) return;
+        const shortcut = (name: ExtensionCommand) =>
+          all.find((command) => command.name === name)?.shortcut || 'Not Set';
+        setKeys({
+          'open-panel': shortcut('open-panel'),
+          _execute_action: shortcut('_execute_action'),
+          'clip-page': shortcut('clip-page'),
+        });
+      });
+    read();
+    // Changed on the browser's own page: read again on the way back.
+    window.addEventListener('focus', read);
+    return () => {
+      alive = false;
+      window.removeEventListener('focus', read);
+    };
+  }, []);
+  return keys;
 }
 
 export interface OpenNoteResult {

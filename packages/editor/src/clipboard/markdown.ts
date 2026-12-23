@@ -15,6 +15,7 @@ import {
   type ResolvedPos,
   type Schema,
 } from '@tiptap/pm/model';
+import { linkLabel, linkRefOf } from '@penmoss/core/links';
 import type { NoteFields } from '@penmoss/model/note-fields';
 import { safeHref } from './sanitize';
 
@@ -393,7 +394,7 @@ function topLevel(
   return out;
 }
 
-/** Leaf text for plain-text copies: alt text, a formula's LaTeX, a line break. */
+/** Leaf text for plain-text copies: a link's words, alt text, a formula's LaTeX, a line break. */
 export function leafText(node: PMNode): string {
   switch (node.type.name) {
     case 'image':
@@ -404,6 +405,10 @@ export function leafText(node: PMNode): string {
       return `$$\n${node.attrs['latex'] as string}\n$$`;
     case 'hardBreak':
       return '\n';
+    case 'wikilink':
+      return linkLabel(linkRefOf(node.attrs), null);
+    case 'attachment':
+      return (node.attrs['name'] as string) || '';
     case 'rawInline':
       return (node.attrs['markdown'] as string) || '';
     default:

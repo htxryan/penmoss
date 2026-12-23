@@ -4,6 +4,7 @@
  * Note takes, leaving a link or embed in its place, and turning unlinked mentions into links.
  * Each change is one transaction, so one undo step.
  */
+import { footnoteKey } from '@penmoss/core/footnotes';
 import { mentionPattern } from '@penmoss/core/whole-word';
 import type { Editor } from '@tiptap/core';
 import { Fragment, Slice, type Node as PMNode, type Schema } from '@tiptap/pm/model';
@@ -130,7 +131,75 @@ export function extractTarget(state: EditorState): ExtractTarget | null {
   return { from, to, kind: 'section', title: firstLine(heading.textContent) };
 }
 
-/** The range's content as a whole document's JSON (blocks; a few words become a paragraph). */
+/** The footnote labels (as keys) a node refers to, its own and what is in it. */
+function footnoteRefs(node: PMNode, out: string[] = []): string[] {
+  if (node.type.name === 'footnoteReference') out.push(footnoteKey(String(node.attrs['label'])));
+  node.forEach((child) => void footnoteRefs(child, out));
+  return out;
+}
+
+/** What Extract does with the note's footnotes, so each side keeps those it refers to. */
+interface FootnotePlan {
+  /** Definitions elsewhere in the note that the extracted text refers to: they go with it. */
+  readonly bring: readonly PMNode[];
+  /** Definitions in the extracted text that the rest of the note refers to: it keeps them too. */
+  readonly keep: readonly PMNode[];
+  /** Definitions only the extracted text referred to: they leave the note with it. */
+  readonly drop: ReadonlyArray<{ readonly from: number; readonly to: number }>;
+}
+
+function footnotePlan(doc: PMNode, target: Pick<ExtractTarget, 'from' | 'to'>): FootnotePlan {
+  // The first definition of a label is the one markdown uses.
+  const definitions = new Map<string, { node: PMNode; pos: number; taken: boolean }>();
+  const taken = (pos: number, node: PMNode) =>
+    pos >= target.from && pos + node.nodeSize <= target.to;
+  const inside: string[] = [];
+  const outside: string[] = [];
+  doc.descendants((node, pos) => {
+    if (node.type.name === 'footnoteDefinition') {
+      const key = footnoteKey(String(node.attrs['label']));
+      if (!definitions.has(key)) definitions.set(key, { node, pos, taken: taken(pos, node) });
+      if (taken(pos, node)) inside.push(...footnoteRefs(node));
+      return false;
+    }
+    if (node.type.name === 'footnoteReference') {
+      (taken(pos, node) ? inside : outside).push(footnoteKey(String(node.attrs['label'])));
+    }
+    return true;
+  });
+  // A footnote's own text may refer to another.
+  const reach = (from: readonly string[]) => {
+    const found = new Set<string>();
+    const queue = [...from];
+    for (let key = queue.pop(); key !== undefined; key = queue.pop()) {
+      const definition = definitions.get(key);
+      if (!definition || found.has(key)) continue;
+      found.add(key);
+      queue.push(...footnoteRefs(definition.node));
+    }
+    return found;
+  };
+  const wanted = reach(inside);
+  const needed = reach(outside);
+  const bring: PMNode[] = [];
+  const keep: PMNode[] = [];
+  const drop: Array<{ from: number; to: number }> = [];
+  for (const [key, { node, pos, taken: goes }] of definitions) {
+    if (goes) {
+      if (needed.has(key)) keep.push(node);
+    } else if (wanted.has(key)) {
+      bring.push(node);
+      const wholeBlock = doc.resolve(pos).depth === 0 && (pos >= target.to || pos < target.from);
+      if (!needed.has(key) && wholeBlock) drop.push({ from: pos, to: pos + node.nodeSize });
+    }
+  }
+  return { bring, keep, drop };
+}
+
+/**
+ * The range's content as a whole document's JSON (blocks; a few words become a paragraph), with
+ * the definitions of the footnotes it refers to.
+ */
 export function extractedBody(state: EditorState, target: ExtractTarget): unknown {
   const slice = state.doc.slice(target.from, target.to);
   const { schema } = state;
@@ -160,6 +229,7 @@ export function extractedBody(state: EditorState, target: ExtractTarget): unknow
     }
   });
   flush();
+  blocks.push(...footnotePlan(state.doc, target).bring);
   const doc = schema.nodes['doc']!.create(
     null,
     blocks.length > 0 ? blocks : [schema.nodes['paragraph']!.create()],
@@ -172,7 +242,9 @@ export type LeaveBehind = 'link' | 'embed' | 'nothing';
 
 /**
  * Takes the range out of the note and leaves `leave` to the new note in its place, as one undo
- * step (PEN-373). An embed of a few words splits their paragraph around it.
+ * step (PEN-373). An embed of a few words splits their paragraph around it. A footnote the rest
+ * of the note still refers to stays defined in it, at its end; one only the range referred to
+ * goes.
  */
 export function replaceExtracted(
   editor: Editor,
@@ -183,6 +255,7 @@ export function replaceExtracted(
   const { state } = editor;
   const { schema } = state;
   const attrs = { noteId: note.id, target: note.title, heading: null, alias: null };
+  const { keep, drop } = footnotePlan(state.doc, target);
   let tr = state.tr;
   if (leave === 'nothing') {
     tr = tr.delete(target.from, target.to);
@@ -201,6 +274,8 @@ export function replaceExtracted(
           schema.nodes['paragraph']!.create(null, Fragment.from(link)),
         );
   }
+  for (const { from, to } of drop) tr = tr.delete(tr.mapping.map(from, 1), tr.mapping.map(to, -1));
+  if (keep.length > 0) tr = tr.insert(tr.doc.content.size, keep);
   editor.view.dispatch(tr.scrollIntoView());
   return true;
 }

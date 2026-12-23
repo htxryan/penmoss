@@ -109,8 +109,10 @@ export function createNoteThread(
 /**
  * Whether a thread is on the note as a whole: made so (`scope`), or, from before T52, a point
  * with no quote (what create_comment_thread without a quote made, "On the note as a whole").
+ * One on an element of a page that only its selector finds has no quote either (PEN-297).
  */
 export function isNoteThread(thread: Pick<ThreadData, 'scope' | 'quote' | 'anchor'>): boolean {
+  if (thread.scope === 'item') return false;
   return thread.scope === 'note' || (thread.quote === '' && thread.anchor?.to == null);
 }
 

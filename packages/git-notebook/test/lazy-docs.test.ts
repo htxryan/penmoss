@@ -15,6 +15,7 @@ import {
   SUMMARY_VERSION,
   type NotebookSnapshot,
 } from '../src';
+import { summarise } from '../src/summaries';
 import { testNotebook, type TestClone } from './support/notebooks';
 
 /** A copy of `storage` as an older Penmoss left it: the docs, and no summaries. */
@@ -77,6 +78,32 @@ async function seeded(count = 24) {
   return { nb, a, ids, folders };
 }
 
+describe('a summary’s links', () => {
+  it('names the notes linked by id, and the titles that name no note once each', () => {
+    const doc = new Y.Doc();
+    const root = doc.get(NOTE_ROOT);
+    const add = (name: 'wikilink' | 'embed', attrs: Record<string, string | null>) => {
+      const node = new Y.Node(name);
+      if (name === 'embed') {
+        root.insert(root.length, [node]);
+      } else {
+        const p = new Y.Node('paragraph');
+        root.insert(root.length, [p]);
+        p.insert(0, [node]);
+      }
+      for (const [key, value] of Object.entries(attrs)) node.setAttr(key, value);
+    };
+    add('wikilink', { noteId: 'n1', target: 'Plan' });
+    add('wikilink', { noteId: null, target: ' Trip to Rome ', heading: 'Day 1', alias: 'Rome' });
+    add('wikilink', { noteId: null, target: 'trip to rome' });
+    add('embed', { noteId: null, target: 'Packing' });
+    add('wikilink', { noteId: null, target: '' });
+    const read = summarise(doc);
+    expect(read.links).toEqual(['n1']);
+    expect(read.unresolved).toEqual(['Trip to Rome', 'Packing']);
+  });
+});
+
 describe('notes decoded only when read or changed', () => {
   it('opens and syncs with nothing new without decoding a note', async () => {
     const { nb, a } = await seeded();
@@ -138,6 +165,7 @@ describe('notes decoded only when read or changed', () => {
       ['another hash', { ...fresh, hash: ((fresh['hash'] as number) + 1) >>> 0 }],
       ['another length', { ...fresh, size: (fresh['size'] as number) + 1 }],
       ['a field missing', { ...fresh, links: undefined }],
+      ['no unresolved links listed', { ...fresh, unresolved: undefined }],
       ['a field of another type', { ...fresh, deleted: 'no' }],
       ['not an object', 'Retitled elsewhere'],
       ['nothing', null],

@@ -17,6 +17,7 @@ import {
 import { useSourcesRegistry } from '../sources';
 import { ExtensionClip, type PendingClipPayload } from './ExtensionClip';
 import {
+  currentWindowId,
   openExtensionPage,
   openExtensionSidePanel,
   openNoteInPreferredHost,
@@ -53,10 +54,14 @@ export function ExtensionPopup() {
   const [ready, setReady] = useState(false);
   const [saved, setSaved] = useState<SavedCapture | null>(null);
   const [focusKey, setFocusKey] = useState(0);
+  const [windowId, setWindowId] = useState<number | null>(null);
 
   useEffect(() => {
     record('screen', 'extension-popup');
     let alive = true;
+    void currentWindowId().then((id) => {
+      if (alive) setWindowId(id);
+    });
     void takePendingClip().then((pending) => {
       if (!alive) return;
       if (pending) {
@@ -129,7 +134,11 @@ export function ExtensionPopup() {
             data-ui="item"
             data-event="extension.popup.open-panel"
             data-testid="extension-popup-open-panel"
-            onClick={() => void openExtensionSidePanel()}
+            onClick={() =>
+              void openExtensionSidePanel(windowId).then((opened) => {
+                if (opened) window.close();
+              })
+            }
           >
             Side Panel
           </button>

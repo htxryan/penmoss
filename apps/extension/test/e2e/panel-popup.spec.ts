@@ -156,18 +156,9 @@ async function getExtensionId(): Promise<string> {
   return extensionId;
 }
 
-test('panel edits Today, switches to This Week and designated notes with persistence, popup saves capture, and Open Notes In routes cleanly', async () => {
-  const extensionId = await getExtensionId();
-  const fixture = encodeT4Fixture();
-  const errors: string[] = [];
-
-  const optionsPage = await context.newPage();
-  optionsPage.on('pageerror', (err) => errors.push(`options: ${err.message}`));
-  await optionsPage.goto(`chrome-extension://${extensionId}/options.html`);
-  await expect(optionsPage.getByTestId('extension-options')).toBeVisible({ timeout: 15_000 });
-
-  // Seed simulated native host (Mac App Running) + relay auth so all 3 Open Notes In modes can be verified.
-  await optionsPage.evaluate(async (payload) => {
+/** Seeds a simulated native host (Mac App Running) and relay auth, from the extension's own page. */
+async function seedNativeHost(page: Page, fixture: ReturnType<typeof encodeT4Fixture>) {
+  await page.evaluate(async (payload) => {
     const g = globalThis as unknown as {
       chrome: { runtime: { sendMessage(msg: unknown): Promise<unknown> } };
     };
@@ -190,6 +181,19 @@ test('panel edits Today, switches to This Week and designated notes with persist
       },
     });
   }, fixture);
+}
+
+test('panel edits Today, switches to This Week and designated notes with persistence, popup saves capture, and Open Notes In routes cleanly', async () => {
+  const extensionId = await getExtensionId();
+  const fixture = encodeT4Fixture();
+  const errors: string[] = [];
+
+  const optionsPage = await context.newPage();
+  optionsPage.on('pageerror', (err) => errors.push(`options: ${err.message}`));
+  await optionsPage.goto(`chrome-extension://${extensionId}/options.html`);
+  await expect(optionsPage.getByTestId('extension-options')).toBeVisible({ timeout: 15_000 });
+
+  await seedNativeHost(optionsPage, fixture);
 
   // Open side panel at realistic side-panel dimensions.
   const panelPage = await context.newPage();
@@ -361,4 +365,42 @@ test('panel edits Today, switches to This Week and designated notes with persist
     .toBe(true);
 
   expect(errors).toEqual([]);
+});
+
+test('the popup’s Side Panel button opens the browser’s side panel, and Options shows the keys set', async () => {
+  const extensionId = await getExtensionId();
+  const options = await context.newPage();
+  await options.goto(`chrome-extension://${extensionId}/options.html`);
+  await expect(options.getByTestId('extension-options')).toBeVisible({ timeout: 15_000 });
+  await seedNativeHost(options, encodeT4Fixture());
+
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+  await expect(popup.getByTestId('extension-popup')).toBeVisible({ timeout: 15_000 });
+  await popup.getByTestId('extension-popup-open-panel').click();
+  const [worker] = context.serviceWorkers();
+  await expect
+    .poll(
+      () =>
+        worker!.evaluate(async () => {
+          const g = globalThis as unknown as {
+            chrome: {
+              runtime: { getContexts(filter: { contextTypes: string[] }): Promise<unknown[]> };
+            };
+          };
+          return (await g.chrome.runtime.getContexts({ contextTypes: ['SIDE_PANEL'] })).length;
+        }),
+      { timeout: 15_000 },
+    )
+    .toBe(1);
+
+  const clip = await options.evaluate(async () => {
+    const g = globalThis as unknown as {
+      chrome: { commands: { getAll(): Promise<{ name: string; shortcut: string }[]> } };
+    };
+    return (await g.chrome.commands.getAll()).find((each) => each.name === 'clip-page')?.shortcut;
+  });
+  await expect(options.locator('[data-setting="extension-shortcut-clip"] kbd')).toHaveText(
+    clip || 'Not Set',
+  );
 });
