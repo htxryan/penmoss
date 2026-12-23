@@ -55,6 +55,7 @@ class CaptureActivity : ComponentActivity() {
 
     /** What the person chose on this sheet (kept through rotation), or null. */
     private var pickedNotebook: String? = null
+    private var picks = CapturePicks()
 
     /** Where it can go: each git notebook on the phone, by name (A1040). */
     private fun notebookOptions(): List<CaptureNotebook> {
@@ -75,19 +76,13 @@ class CaptureActivity : ComponentActivity() {
             packageManager.resolveContentProvider(authority, 0)?.packageName
         } ?: CaptureDraft()
         ui = ui.copy(text = savedInstanceState?.getString(TEXT) ?: draft.text, pictures = draft.pictures.size)
-        val chosen = savedInstanceState?.getString(DESTINATION)
-        val pageText = savedInstanceState?.takeIf { it.containsKey(PAGE_TEXT) }?.getBoolean(PAGE_TEXT)
-        val screenshot = savedInstanceState?.takeIf { it.containsKey(SCREENSHOT) }?.getBoolean(SCREENSHOT)
+        savedInstanceState?.let { picks = picksIn(it) }
         lifecycleScope.launch {
             // Read first: `ui` is copied once it is known, never a copy from before the read.
-            val destination = chosen ?: graph.store.captureDestination()
+            val destination = graph.store.captureDestination()
             // Web clips' boxes start from Settings → Quick Capture → Links (PEN-213).
             val settings = graph.store.settingsNow().settings
-            ui = ui.copy(
-                destination = destination,
-                pageText = pageText ?: settings.capturePageText,
-                screenshot = screenshot ?: settings.captureScreenshot,
-            )
+            ui = ui.startedFrom(picks, destination, settings.capturePageText, settings.captureScreenshot)
         }
         // Which notebook (A888): named on the sheet, changeable; with several git notebooks and
         // no Journal notebook picked, the person chooses. Followed as notebooks come and go.
@@ -127,14 +122,14 @@ class CaptureActivity : ComponentActivity() {
                 CaptureScreen(
                     ui = ui,
                     onText = ::edit,
-                    onDestination = { ui = ui.copy(destination = it) },
+                    onDestination = { pick(picks.copy(destination = it)) },
                     onNotebook = {
                         pickedNotebook = it
                         ui = ui.copy(notebook = it, message = null)
                     },
                     onSave = ::save,
-                    onPageText = { ui = ui.copy(pageText = it) },
-                    onScreenshot = { ui = ui.copy(screenshot = it) },
+                    onPageText = { pick(picks.copy(pageText = it)) },
+                    onScreenshot = { pick(picks.copy(screenshot = it)) },
                     onCancel = ::cancel,
                     onKeepEditing = { ui = ui.copy(discarding = false) },
                     onDiscard = ::finish,
@@ -149,14 +144,26 @@ class CaptureActivity : ComponentActivity() {
         WindowEvents.attach(this, "capture")
     }
 
+    /** The person chose something: shown, and kept should Settings be read only after. */
+    private fun pick(chosen: CapturePicks) {
+        picks = chosen
+        ui = ui.startedFrom(chosen, ui.destination, ui.pageText, ui.screenshot)
+    }
+
+    private fun picksIn(saved: Bundle) = CapturePicks(
+        destination = saved.getString(DESTINATION),
+        pageText = if (saved.containsKey(PAGE_TEXT)) saved.getBoolean(PAGE_TEXT) else null,
+        screenshot = if (saved.containsKey(SCREENSHOT)) saved.getBoolean(SCREENSHOT) else null,
+    )
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(DRAFT, draftId)
         outState.putString(TEXT, ui.text)
-        outState.putString(DESTINATION, ui.destination)
+        outState.putString(DESTINATION, picks.destination)
         outState.putString(NOTEBOOK, ui.notebook)
-        outState.putBoolean(PAGE_TEXT, ui.pageText)
-        outState.putBoolean(SCREENSHOT, ui.screenshot)
+        picks.pageText?.let { outState.putBoolean(PAGE_TEXT, it) }
+        picks.screenshot?.let { outState.putBoolean(SCREENSHOT, it) }
     }
 
     /**
