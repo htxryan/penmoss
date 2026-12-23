@@ -18,7 +18,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * PEN-71's Android proof (AC7): the Folder chip opens "Search in" with "All Folders" and the
+ * PEN-71's Android proof (AC7): the Folder chip opens "Search In" with "All Folders" and the
  * folders. With several notebooks on the phone, Search's Notebook filter and its grouped Folder
  * list are PEN-218's ([SearchNotebooksInstrumentedTest]). Run with
  * `task proof:android -- app.penmoss.ui.search.SearchFolderFilterInstrumentedTest`.
@@ -58,8 +58,8 @@ class SearchFolderFilterInstrumentedTest {
             val chip = waitFor("the Folder chip") { find("All Folders").firstOrNull() }
             assertTrue("the Folder chip could not be clicked", clickable(chip)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
 
-            // The sheet: "Search in", then "All Folders" and every folder.
-            waitFor("the Search in sheet") { find("Search in").firstOrNull() }
+            // The sheet: "Search In", then "All Folders" and every folder.
+            waitFor("the Search In sheet") { find("Search In").firstOrNull() }
             for (name in listOf("All Folders", "Projects", "Parser", "Archive")) {
                 assertNotNull("no $name in the sheet", waitFor(name) { find(name).firstOrNull() })
             }

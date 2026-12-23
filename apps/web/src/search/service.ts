@@ -29,7 +29,9 @@ import { folderPath, folderSubtree, type FolderRecord } from '@penmoss/core/work
 import type { NoteText } from '../store';
 import type { NoteMeta, NoteRecord } from '@penmoss/model/record';
 import {
+  LOCAL_INDEX_FORMAT,
   LocalSearchIndex,
+  type LocalIndexPart,
   type LocalSearchDocument,
   type SliceOptions,
 } from '@penmoss/model/local-index';
@@ -125,7 +127,8 @@ export interface SearchRequest {
 /** The local replica as search reads it (NoteStore implements it). */
 export interface SearchStore {
   listMeta(): Promise<NoteMeta[]>;
-  listTexts?(): Promise<NoteText[]>;
+  /** Every note's text, or only these notes'. */
+  listTexts?(noteIds?: readonly string[]): Promise<NoteText[]>;
   get(noteId: string): Promise<NoteRecord | undefined>;
   /** Saved values (the offline index's snapshot, A119). */
   getState?(key: string): Promise<unknown>;
@@ -156,9 +159,27 @@ export interface SearchDeps {
   readonly sectionsOf?: (record: NoteRecord) => NoteSection[];
 }
 
-/** Where the offline index's snapshot is saved (the notes store's state, A119). */
+/**
+ * Where the offline index is saved (the notes store's state, A119): this entry says which set of
+ * parts is whole, each part under `searchIndex:<set>:<n>`. A save writes the other set, then this.
+ */
 const SEARCH_INDEX_KEY = 'searchIndex';
+interface SavedIndex {
+  readonly format: number;
+  readonly set: 0 | 1;
+  readonly parts: number;
+}
+const partKey = (set: 0 | 1, n: number) => `${SEARCH_INDEX_KEY}:${set}:${n}`;
 const SAVE_DELAY_MS = 5_000;
+/**
+ * How many notes change before the index is saved again: one in fifty, and at least this many.
+ * The next start reads what changed since, so saving a big notebook's whole index after each edit
+ * only cost time.
+ */
+const SAVE_AFTER = 25;
+/** With more notes changed than this, they are read together. */
+const READ_TOGETHER = 20;
+const READ_PART = 200;
 
 const DEFAULT_LIMIT = 30;
 
@@ -200,6 +221,9 @@ export class SearchService {
   private refreshing: Promise<void> | null = null;
   private stale = true;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Notes indexed or dropped since the index was last saved; null: never saved. */
+  private unsaved: number | null = null;
+  private saved: SavedIndex | null = null;
 
   constructor(private readonly deps: SearchDeps) {
     deps.meaning?.attach({
@@ -234,14 +258,18 @@ export class SearchService {
 
   /** Builds or updates the offline index (search calls it; opening search warms it). */
   async refresh(): Promise<void> {
-    // Again while notes changed during the one in flight: it began before them, so what it
-    // indexed (and the versions meaning is sent) would miss them (PEN-182's CI).
-    while (this.stale || !this.index) {
-      this.refreshing ??= this.doRefresh().finally(() => {
-        this.refreshing = null;
-      });
+    if (!this.stale && this.index) return;
+    // One in flight began before the change that made this stale, so what it indexed (and the
+    // versions meaning is sent) would miss it (PEN-182's CI): one that begins now follows it.
+    // Not until nothing changes: during a first sync something always does, and a search waits.
+    if (this.refreshing) {
       await this.refreshing;
+      if (!this.stale && this.index) return;
     }
+    this.refreshing ??= this.doRefresh().finally(() => {
+      this.refreshing = null;
+    });
+    await this.refreshing;
   }
 
   /**
@@ -580,12 +608,9 @@ export class SearchService {
       ...(this.deps.yieldToPage ? { yield: this.deps.yieldToPage } : {}),
       ...(this.deps.indexSlice ? { slice: this.deps.indexSlice } : {}),
     };
-    let changed = false;
+    let changed = 0;
     if (!this.index) {
-      const restored = await LocalSearchIndex.restore(
-        await store.getState?.(SEARCH_INDEX_KEY),
-        slices,
-      );
+      const restored = await this.restore(store, slices);
       if (restored) {
         for (const doc of restored.documents()) this.indexed.set(doc.id, doc.updatedAt);
         this.index = restored;
@@ -599,10 +624,9 @@ export class SearchService {
         for (const doc of docs) this.indexed.set(doc.id, doc.updatedAt);
         this.index = index;
         if (store.listTexts) {
-          this.scheduleSave(store);
+          this.scheduleSave(store, docs.length);
           return;
         }
-        changed = true;
       }
     }
     const index = this.index;
@@ -612,8 +636,9 @@ export class SearchService {
       if (!this.indexed.has(id) && !index.has(id)) return;
       index.remove(id);
       this.indexed.delete(id);
-      changed = true;
+      changed++;
     };
+    const due: string[] = [];
     for (const meta of metas) {
       if (reserved.has(meta.noteId)) continue;
       // A base is no note to find (PEN-27): it leaves the index like a deleted one.
@@ -629,32 +654,102 @@ export class SearchService {
         present.add(meta.noteId);
         continue;
       }
-      const record = await store.get(meta.noteId);
+      due.push(meta.noteId);
+    }
+    const take = (id: string, doc: LocalSearchDocument | null) => {
       // Listed but its record is gone or deleted: it leaves the index too.
-      if (!record || record.deleted) {
-        drop(meta.noteId);
-        continue;
+      if (!doc) return drop(id);
+      present.add(id);
+      index.add(doc);
+      this.indexed.set(id, doc.updatedAt);
+      changed++;
+    };
+    if (store.listTexts && due.length > READ_TOGETHER) {
+      for (let from = 0; from < due.length; from += READ_PART) {
+        const ids = due.slice(from, from + READ_PART);
+        const texts = new Map((await store.listTexts(ids)).map((text) => [text.noteId, text]));
+        for (const id of ids) {
+          const text = texts.get(id);
+          take(id, text && !text.deleted ? documentOf(text) : null);
+        }
+        await (this.deps.yieldToPage?.() ?? nextTurn());
       }
-      present.add(meta.noteId);
-      index.add(documentOfRecord(record));
-      this.indexed.set(meta.noteId, record.updatedAt);
-      changed = true;
+    } else {
+      for (const id of due) {
+        const record = await store.get(id);
+        take(id, record && !record.deleted ? documentOfRecord(record) : null);
+      }
     }
     for (const id of [...this.indexed.keys()]) if (!present.has(id)) drop(id);
-    if (changed) this.scheduleSave(store);
+    if (changed > 0) this.scheduleSave(store, changed);
   }
 
-  /** Saves the offline index a moment after it changed, so a burst of changes saves once. */
-  private scheduleSave(store: SearchStore): void {
+  /** The index as last saved, or null: none, another format's, or not whole. */
+  private async restore(
+    store: SearchStore,
+    slices: SliceOptions,
+  ): Promise<LocalSearchIndex | null> {
+    const saved = (await store.getState?.(SEARCH_INDEX_KEY)) as Partial<SavedIndex> | undefined;
+    if (saved?.format !== LOCAL_INDEX_FORMAT || !saved.parts || saved.set === undefined) {
+      return null;
+    }
+    const { set, parts } = saved;
+    const read = async function* () {
+      for (let n = 0; n < parts; n++) {
+        yield (await store.getState!(partKey(set, n))) as LocalIndexPart | undefined;
+      }
+    };
+    const index = await LocalSearchIndex.restore(read(), slices);
+    if (index) {
+      this.saved = { format: LOCAL_INDEX_FORMAT, set, parts };
+      this.unsaved = 0;
+    }
+    return index;
+  }
+
+  /**
+   * Saves the offline index a moment after enough of it changed (`SAVE_AFTER`), so a burst of
+   * changes saves once.
+   */
+  private scheduleSave(store: SearchStore, changed: number): void {
     if (!store.setState) return;
+    if (this.unsaved !== null) {
+      this.unsaved += changed;
+      if (this.unsaved < Math.max(SAVE_AFTER, this.indexed.size / 50)) return;
+    }
     if (this.saveTimer) clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => {
       this.saveTimer = null;
-      const index = this.index;
-      if (!index) return;
-      store.setState?.(SEARCH_INDEX_KEY, index.snapshot()).catch((error: unknown) => {
+      this.save(store).catch((error: unknown) => {
         console.warn('[search] could not save the offline index', error);
       });
     }, this.deps.saveDelayMs ?? SAVE_DELAY_MS);
   }
+
+  /** Writes the index a part at a time, giving the page a turn between them. */
+  private async save(store: SearchStore): Promise<void> {
+    const index = this.index;
+    if (!index || !store.setState) return;
+    const version = index.version;
+    const before = this.saved;
+    const set = before?.set === 0 ? 1 : 0;
+    let parts = 0;
+    for (const part of index.parts()) {
+      // Changed since the first part: these would not agree. It is saved once it settles.
+      if (index.version !== version) return this.scheduleSave(store, this.unsaved ?? 0);
+      await store.setState(partKey(set, parts++), part);
+      await (this.deps.yieldToPage?.() ?? nextTurn());
+    }
+    if (index.version !== version) return this.scheduleSave(store, this.unsaved ?? 0);
+    this.saved = { format: LOCAL_INDEX_FORMAT, set, parts };
+    this.unsaved = 0;
+    await store.setState(SEARCH_INDEX_KEY, this.saved);
+    if (before) {
+      for (let n = 0; n < before.parts; n++) {
+        await store.setState(partKey(before.set, n), undefined);
+      }
+    }
+  }
 }
+
+const nextTurn = () => new Promise<void>((resolve) => setTimeout(resolve, 0));

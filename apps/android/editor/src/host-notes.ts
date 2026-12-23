@@ -3,7 +3,7 @@
  * sheet's details, and opening and closing a note.
  */
 import { type Props } from '@penmoss/analytics';
-import { extractLinks } from '@penmoss/core/links';
+import { extractLinks, titleLinks, type LinkRef, linkRefOf } from '@penmoss/core/links';
 import { capNoteText, MAX_NOTE_HEADINGS_BYTES } from '@penmoss/core/note-text';
 import { noteHeadings } from '@penmoss/core/search';
 import { findHeading } from '@penmoss/core/line-symbols';
@@ -186,24 +186,26 @@ export abstract class HostNotes extends HostEditing {
       value: frontmatterValue(value),
     }));
     let links: string[];
+    let unresolved: string[];
     try {
-      const targets = new Set<string>();
-      const add = (target: unknown) => {
-        if (typeof target === 'string' && target && target !== noteId) targets.add(target);
-      };
+      const found: LinkRef[] = [];
       if (editor && !editor.isDestroyed) {
         // The editor's own tree, already built: no second copy of the note per read (A307).
         editor.state.doc.descendants((node) => {
           if (node.type.name === 'wikilink' || node.type.name === 'embed')
-            add(node.attrs['noteId']);
+            found.push(linkRefOf(node.attrs));
           return true;
         });
       } else {
-        for (const link of extractLinks(bodyJson(doc))) add(link.noteId);
+        found.push(...extractLinks(bodyJson(doc)));
       }
+      const targets = new Set(found.flatMap((link) => (link.noteId ? [link.noteId] : [])));
+      targets.delete(noteId);
       links = [...targets].sort().slice(0, MAX_REPORTED_LINKS);
+      unresolved = titleLinks(found);
     } catch {
       links = [];
+      unresolved = [];
     }
     return {
       v: BRIDGE_VERSION,
@@ -214,6 +216,7 @@ export abstract class HostNotes extends HostEditing {
       period: identity.period ?? null,
       fields,
       links,
+      unresolved,
       description: readDescription(doc),
       descriptionBy: descriptionAuthor(doc),
       ai: readAiSetting(doc),

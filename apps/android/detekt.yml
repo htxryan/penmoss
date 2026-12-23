@@ -97,6 +97,8 @@ style:
         reason: 'One dialog (PEN-230, A1737): use app.penmoss.ui.common.PenmossDialog.'
       - value: 'androidx.compose.material3.BasicAlertDialog'
         reason: 'One dialog (PEN-230, A1737): use app.penmoss.ui.common.PenmossDialog.'
+      - value: 'androidx.compose.material3.DropdownMenu'
+        reason: 'Every menu has an edge (A2003): import app.penmoss.ui.common.DropdownMenu.'
   UnusedImports:
     active: true
   UnusedPrivateClass:

@@ -86,12 +86,18 @@ async function open(page: Page) {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
   await expect(treeOf(page).getByRole('treeitem').first()).toBeVisible({ timeout: FIRST_LAUNCH });
-  // Every seeded note is in: the last one's row exists (drawn or not, the tree is that tall).
+  // Every seeded note is in, not only the first 500 a first launch shows (A2004): the tree is as
+  // tall as the folder and all of them, drawn or not.
   await expect
-    .poll(() => treeOf(page).evaluate((tree) => tree.getBoundingClientRect().height), {
-      timeout: FIRST_LAUNCH,
-    })
-    .toBeGreaterThan(NOTES * 20);
+    .poll(
+      () =>
+        treeOf(page).evaluate((tree) => {
+          const row = tree.querySelector('[role="treeitem"]')!;
+          return tree.getBoundingClientRect().height / row.getBoundingClientRect().height;
+        }),
+      { timeout: FIRST_LAUNCH },
+    )
+    .toBeGreaterThan(NOTES + 0.9);
 }
 
 test('draws only the rows that show, and scrolls through all of them', async ({

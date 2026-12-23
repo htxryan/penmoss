@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.rememberTrackedDialog
@@ -119,6 +121,7 @@ fun FolderKeysDialog(
                     null
                 },
                 modifier = Modifier.fillMaxWidth().testTag("folderKeyPrefixInput").typedLength("folderKeys", "name", prefix),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
             )
             OutlinedTextField(
                 value = floorText,
@@ -340,6 +343,7 @@ fun EditNoteKeyDialog(
                 null
             },
             modifier = Modifier.fillMaxWidth().testTag("editNoteKeyInput").typedLength("noteKey", "name", draft),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
         )
     }
 }

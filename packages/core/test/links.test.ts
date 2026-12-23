@@ -6,7 +6,9 @@ import {
   extractLinks,
   headingsOf,
   linkLabel,
+  linksTo,
   sectionOf,
+  titleLinks,
   type DocJson,
 } from '../src/links';
 import type { LinkResolver } from '../src/markdown/context';
@@ -163,5 +165,37 @@ describe('renames in markdown', () => {
     expect(markdown).toBe(
       '[[Renamed]] [[Projects/Duplicate|Duplicate]]\n\n[[Projects/Duplicate#Goals|mine]]\n\n[[Deleted note]]\n',
     );
+  });
+});
+
+describe('links that hold no note (A2007)', () => {
+  const byTitle = (target: string) => ({ noteId: null, target });
+
+  it('lists their titles as written, each once whatever its case', () => {
+    const links = [
+      { noteId: 'n1', target: 'Sync' },
+      byTitle(' Trip to Rome '),
+      byTitle('trip to rome'),
+      byTitle('  '),
+      byTitle('x'.repeat(301)),
+      byTitle('Packing'),
+    ];
+    expect(titleLinks(links)).toEqual(['Trip to Rome', 'Packing']);
+    expect(titleLinks(Array.from({ length: 500 }, (_, i) => byTitle(`T${i}`)))).toHaveLength(200);
+  });
+
+  it('go to the most recently edited note with that title', () => {
+    const notes = [
+      { id: 'old', title: 'Trip', updatedAt: 1 },
+      { id: 'new', title: 'trip ', updatedAt: 2 },
+      { id: 'blank', title: '', updatedAt: 3 },
+    ];
+    expect(linksTo('new', notes)(byTitle('TRIP'))).toBe(true);
+    expect(linksTo('old', notes)(byTitle('Trip'))).toBe(false);
+    expect(linksTo('old', notes)({ noteId: 'old', target: 'Anything' })).toBe(true);
+    // One that holds another note is that note's, whatever its words.
+    expect(linksTo('new', notes)({ noteId: 'old', target: 'Trip' })).toBe(false);
+    expect(linksTo('blank', notes)(byTitle(' '))).toBe(false);
+    expect(linksTo('gone', notes)({ noteId: 'gone', target: '' })).toBe(true);
   });
 });

@@ -523,7 +523,10 @@ export class NodeGitTransport implements GitTransport {
     await mkdir(scratch, { recursive: true });
     try {
       const env = { GIT_INDEX_FILE: join(scratch, 'index') };
-      await this.git(head ? ['read-tree', head] : ['read-tree', '--empty'], { env });
+      // A first push of a large notebook is one commit of tens of thousands of files, which git
+      // takes minutes to store on a busy machine: the limit grows with it.
+      const timeoutMs = LOCAL_TIMEOUT_MS + changes.size * COMMIT_FILE_MS;
+      await this.git(head ? ['read-tree', head] : ['read-tree', '--empty'], { env, timeoutMs });
       const writes = [...changes].filter(
         (entry): entry is [string, Uint8Array] => entry[1] !== null,
       );
@@ -538,6 +541,7 @@ export class NodeGitTransport implements GitTransport {
           ? (
               await this.git(['hash-object', '-w', '--no-filters', '--stdin-paths'], {
                 input: `${files.join('\n')}\n`,
+                timeoutMs,
               })
             ).stdout
               .toString('utf8')
@@ -552,10 +556,11 @@ export class NodeGitTransport implements GitTransport {
         await this.git(['update-index', '-z', '--index-info'], {
           env,
           input: `${lines.join('\0')}\0`,
+          timeoutMs,
         });
       }
       // Blobs outside what the engine read were never fetched: the tree only names them.
-      const tree = (await this.git(['write-tree', '--missing-ok'], { env })).stdout
+      const tree = (await this.git(['write-tree', '--missing-ok'], { env, timeoutMs })).stdout
         .toString('utf8')
         .trim();
       if (head) {
@@ -576,27 +581,27 @@ export class NodeGitTransport implements GitTransport {
       const commit = (
         await this.git(args, {
           input: message,
-          ...(signs ? { timeoutMs: limit } : {}),
+          timeoutMs: signs ? limit : timeoutMs,
           env: {
             GIT_AUTHOR_NAME: name,
             GIT_AUTHOR_EMAIL: email,
             GIT_COMMITTER_NAME: name,
             GIT_COMMITTER_EMAIL: email,
           },
+        }).catch((error: unknown) => {
+          if (!signs || !(error instanceof GitTransportError) || error.code !== 'timeout') {
+            throw error;
+          }
+          // A signer asking for a passphrase, a fingerprint or an app's approval.
+          throw new GitTransportError(
+            'signing',
+            `Signing the commit did not finish within ${Math.round(limit / 1000)} s: the signer is waiting for something nobody can answer here (a passphrase, Touch ID, 1Password). Sign from a terminal, or turn signing off for this notebook (notebook set <name> --no-sign).`,
+          );
         })
       ).stdout
         .toString('utf8')
         .trim();
       return commit;
-    } catch (error) {
-      if (error instanceof GitTransportError && error.code === 'timeout') {
-        // Only signing waits: a signer asking for a passphrase, a fingerprint or an app's approval.
-        throw new GitTransportError(
-          'signing',
-          `Signing the commit did not finish within ${Math.round(limitOf(this.options) / 1000)} s: the signer is waiting for something nobody can answer here (a passphrase, Touch ID, 1Password). Sign from a terminal, or turn signing off for this notebook (notebook set <name> --no-sign).`,
-        );
-      }
-      throw error;
     } finally {
       await rm(scratch, { recursive: true, force: true });
     }
@@ -787,6 +792,9 @@ function parseTrees(stdout: Buffer, count: number): TreeEntry[][] {
   }
   return out;
 }
+
+/** What each file of a commit adds to its time limit (ms). */
+const COMMIT_FILE_MS = 10;
 
 function limitOf(options: NodeGitTransportOptions): number {
   return options.signTimeoutMs ?? LOCAL_TIMEOUT_MS;

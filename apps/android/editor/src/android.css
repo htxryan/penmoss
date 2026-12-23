@@ -47,6 +47,11 @@ html:has(> body.android-editor) {
   field-sizing: content;
 }
 
+/* The cursor says where typing goes, as on the web: no ring around the title. */
+.android-note .doc-title:focus {
+  outline: none;
+}
+
 .android-unsupported {
   white-space: pre-wrap;
   color: var(--pm-muted);
@@ -92,6 +97,46 @@ body.android-editor .pm-toolbar {
 /* A chip's Open and Save a copy are tapped: a phone's touch size (ED12). */
 .note-body .pm-attachment button {
   min-height: 40px;
+}
+
+/*
+ * The note's small controls take a finger (PEN-431): a tap that just missed a checkbox put the
+ * cursor in its line and brought the keyboard up. Each looks as it does on the Mac, with room
+ * around it that taps it too. A fold chevron keeps its own, above a checkbox's (folding.css).
+ */
+.android-note .note-body ul[data-type='taskList'] li > label,
+.android-note .note-body .pm-callout-fold,
+.android-note .note-body .pm-code-toolbar button,
+.android-note .note-body .pm-footnote-back {
+  position: relative;
+}
+
+.android-note .note-body ul[data-type='taskList'] li > label::after,
+.android-note .note-body .pm-callout-fold::after,
+.android-note .note-body .pm-code-toolbar button::after,
+.android-note .note-body .pm-footnote-back::after {
+  position: absolute;
+  inset: -0.5rem;
+  content: '';
+}
+
+/*
+ * A checklist reaches the screen's edge, its text where it was: until the note has focus a block is
+ * clipped to its box (body.css, content-visibility), and a tap left of the boxes fell outside it.
+ */
+.android-note .note-body .ProseMirror > ul[data-type='taskList'] {
+  margin-left: -1rem;
+  padding-left: calc(0.1em + 1rem);
+}
+
+/* Up to its text on the right, and half-way to the next line's checkbox above and below. */
+.android-note .note-body ul[data-type='taskList'] li > label::after {
+  inset: -0.3rem -0.5em -0.3rem -1rem;
+}
+
+.android-note .pm-table-toolbar button {
+  width: 2.5rem;
+  height: 2.5rem;
 }
 
 /*

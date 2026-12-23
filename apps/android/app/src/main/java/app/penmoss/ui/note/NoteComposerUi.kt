@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -54,6 +55,7 @@ import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.SQUARE
+import app.penmoss.ui.common.SegmentLabel
 import app.penmoss.ui.common.SheetTitle
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.roles
@@ -219,7 +221,7 @@ fun TemplateQuestionsDialog(ask: TemplateQuestionsAsk, onAnswer: (Map<String, St
                     onValueChange = { answers[question.name] = it.take(ComposerBridge.MAX_TEXT) },
                     label = { Text(question.label) },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = if (index == ask.questions.lastIndex) ImeAction.Done else ImeAction.Next),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = if (index == ask.questions.lastIndex) ImeAction.Done else ImeAction.Next),
                     modifier = Modifier.fillMaxWidth().testTag("templateQuestion:${question.name}")
                         .typedLength("templateQuestions", "other", answers[question.name] ?: ""),
                 )
@@ -270,6 +272,7 @@ fun ExtractDialog(
                 placeholder = { Text("Untitled") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().testTag("extractTitle").typedLength("extract", "title", title),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
             Text("Folder", style = MaterialTheme.roles.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
             TextButton(
@@ -284,8 +287,9 @@ fun ExtractDialog(
                         selected = leave == value,
                         onClick = trackedClick("extract.leave") { leave = value },
                         shape = SegmentedButtonDefaults.itemShape(index, choices.size, SQUARE),
+                        icon = {},
                         modifier = Modifier.testTag("extractLeave:${value.wire}"),
-                    ) { Text(label, maxLines = 1, softWrap = false) }
+                    ) { SegmentLabel(label) }
                 }
             }
         }
@@ -387,8 +391,9 @@ fun MergeDialog(title: String, into: String, busy: Boolean, onMerge: (start: Boo
                         selected = start == value,
                         onClick = trackedClick("merge.place") { start = value },
                         shape = SegmentedButtonDefaults.itemShape(index, choices.size, SQUARE),
+                        icon = {},
                         modifier = Modifier.testTag(if (value) "mergePlace:start" else "mergePlace:end"),
-                    ) { Text(label, maxLines = 1, softWrap = false) }
+                    ) { SegmentLabel(label) }
                 }
             }
         }

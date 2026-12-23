@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -162,7 +163,10 @@ fun NoteRowView(
             .then(
                 if (selecting) {
                     // A tap adds or takes out the note; TalkBack reads a checkbox with its state.
-                    Modifier.toggleable(value = chosen, role = Role.Checkbox, onValueChange = trackedToggle("note-list.select") { selection.toggle(item) })
+                    Modifier.toggleable(value = chosen, role = Role.Checkbox, onValueChange = trackedToggle("note-list.select") {
+                        haptics.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+                        selection.toggle(item)
+                    })
                 } else {
                     Modifier.combinedClickable(
                         role = Role.Button,
@@ -318,7 +322,7 @@ fun NoteList(
     LazyColumn(modifier.testTag("noteList"), state = state, contentPadding = contentPadding) {
         header?.invoke(this)
         items(folders, key = { "folder:${it.id}" }, contentType = { "folder" }) { folder ->
-            FolderRowView(folder, onFolder, onLongPress = onFolderLongPress, enabled = !choosing)
+            FolderRowView(folder, onFolder, Modifier.animateItem(), onLongPress = onFolderLongPress, enabled = !choosing)
         }
         if (notesTitle != null && notes.isNotEmpty()) {
             item(key = "notesTitle", contentType = "title") {
@@ -328,10 +332,15 @@ fun NoteList(
             item(key = "divider", contentType = "divider") { HorizontalDivider() }
         }
         items(notes, key = { it.id }, contentType = { "note" }) { note ->
-            NoteRowView(note, onOpen, onLongPress = onLongPress, selectable = selectable)
+            // A note that moves, arrives or goes slides, rather than the rows jumping under the finger.
+            NoteRowView(note, onOpen, Modifier.animateItem(), onLongPress = onLongPress, selectable = selectable)
         }
     }
 }
+
+/** The mark at the end of a row that opens another screen. */
+@Composable
+fun RowChevron() = Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
@@ -469,7 +478,8 @@ fun SheetIconAction(icon: ImageVector, text: String, tag: String, event: String,
 fun EmptyMessage(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
-        modifier.padding(24.dp),
+        // In line with the rows it stands in for.
+        modifier.padding(horizontal = 16.dp, vertical = 24.dp),
         style = MaterialTheme.roles.body,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

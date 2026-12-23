@@ -11,7 +11,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -44,6 +43,7 @@ import app.penmoss.engine.api.BaseChanges
 import app.penmoss.engine.api.BaseFormulaCheck
 import app.penmoss.engine.api.BaseScreenReply
 import app.penmoss.engine.api.BaseViewSpec
+import app.penmoss.ui.common.KindIcons
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.SheetAction
 import app.penmoss.ui.common.TextButton
@@ -137,7 +137,7 @@ private fun PropertyRow(label: String, kind: String, shown: Boolean, onShow: () 
                 Text(kind, style = MaterialTheme.roles.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        TipIconButton(Icons.Default.Edit, "Rename $label", onClick = trackedClick("base.properties.rename", onRename))
+        TipIconButton(KindIcons.of("pencil"), "Rename $label", onClick = trackedClick("base.properties.rename", onRename))
         trailing()
     }
 }
@@ -227,6 +227,7 @@ internal fun ViewSettingsSheet(state: BaseScreenState, reply: BaseScreenReply, v
                         enabled = true,
                         tag = "baseSummaryRow",
                         event = "base.view.summary-row",
+                        modifier = Modifier.padding(horizontal = 8.dp),
                     ) { setting("penmossSummaryRow", if (it) null else false) }
                 }
                 "kanban" -> {
@@ -263,6 +264,7 @@ internal fun ViewSettingsSheet(state: BaseScreenState, reply: BaseScreenReply, v
                             enabled = true,
                             tag = "baseNoneLane",
                             event = "base.view.none-lane",
+                            modifier = Modifier.padding(horizontal = 8.dp),
                         ) { setting("penmossNoneLane", if (it) null else false) }
                     }
                 }
@@ -278,6 +280,7 @@ internal fun ViewSettingsSheet(state: BaseScreenState, reply: BaseScreenReply, v
                         enabled = true,
                         tag = "baseIndentProperties",
                         event = "base.view.indent",
+                        modifier = Modifier.padding(horizontal = 8.dp),
                     ) { setting("indentProperties", if (it) true else null) }
                     if (!indentsProperties(view)) {
                         SheetLabel("Separator")

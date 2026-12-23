@@ -6,10 +6,17 @@ import { useMemo, useState, useSyncExternalStore } from 'react';
 import { displayTitle, KeyChip, type NoteListEntry } from '../notes';
 import type { CommandDefinition } from './definitions';
 import { aliasesOf } from '@penmoss/core/aliases';
-import { fuzzyMatch, highlightRuns, type FuzzyMatch } from '@penmoss/core/fuzzy';
+import {
+  BestOf,
+  fuzzyMatch,
+  FuzzyMatcher,
+  highlightRuns,
+  type FuzzyMatch,
+} from '@penmoss/core/fuzzy';
 import { useCommands, useCommandsVersion } from './hooks';
 import { Kbd } from './Kbd';
 import { recordCommand, useTrackedDialog } from '../analytics';
+import { openedNotes, recentNotes } from '../sidebar';
 
 /**
  * The palette (⌘K), Quick Open (⌘P), New Tab's picker (⌘T, A1594): notes, New Note first; or
@@ -89,12 +96,14 @@ type Item =
     };
 
 const MAX_RESULTS = 40;
+/** Titles, keys and aliases as they are matched, kept from one opening to the next. */
+const matcher = new FuzzyMatcher();
 const RECENT_IN_PALETTE = 5;
 
 export interface PaletteProps {
   readonly mode: PaletteMode;
-  /** Notes, most recently used first. */
-  readonly notes: readonly NoteListEntry[];
+  /** The notes to choose from, in any order: they are listed most recently used first. */
+  readonly list: readonly NoteListEntry[];
   readonly onRunCommand: (id: string) => void;
   /** `where`: a new tab, behind (⌘↩) or in front (⇧⌘↩), PEN-140; else this one. */
   readonly onOpenNote: (id: string, where?: TabIntent) => void;
@@ -107,7 +116,8 @@ export interface PaletteProps {
  * combobox: the input keeps focus, ↑/↓ move the active option
  * (`aria-activedescendant`), Enter runs it, Esc closes.
  */
-export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: PaletteProps) {
+export function Palette({ mode, list, onRunCommand, onOpenNote, onClose }: PaletteProps) {
+  const notes = useMemo(() => recentNotes(list, openedNotes.read(), null, list.length), [list]);
   const registry = usePluginRegistry();
   const commands = useCommands();
   const version = useCommandsVersion();
@@ -191,58 +201,65 @@ export function Palette({ mode, notes, onRunCommand, onOpenNote, onClose }: Pale
         ? [...commandItems, ...noteItems]
         : [...noteItems, ...pluginItems, ...commandItems];
     }
-    const found: Item[] = [];
+    // Scored first, and only the rows shown are made: a big notebook has 50,000 notes to score
+    // at each keystroke.
+    const found = new BestOf<() => Item>(MAX_RESULTS);
     for (const command of runnable) {
       const match = fuzzyMatch(q, command.title, { scattered: false });
       if (match) {
-        found.push({
-          kind: 'command',
-          key: `command:${command.id}`,
-          command,
-          match,
-          group: 'Commands',
-        });
+        found.add(
+          () => ({
+            kind: 'command',
+            key: `command:${command.id}`,
+            command,
+            match,
+            group: 'Commands',
+          }),
+          match.score,
+        );
       }
     }
     for (const command of pluginCommands) {
       const match = fuzzyMatch(q, command.title, { scattered: false });
       if (match) {
-        found.push({
-          kind: 'plugin',
-          key: `plugin:${command.pluginId}/${command.commandId}`,
-          ...command,
-          match,
-          group: 'Commands',
-        });
+        found.add(
+          () => ({
+            kind: 'plugin',
+            key: `plugin:${command.pluginId}/${command.commandId}`,
+            ...command,
+            match,
+            group: 'Commands',
+          }),
+          match.score,
+        );
       }
     }
     for (const note of notes) {
-      const titleMatch = fuzzyMatch(q, displayTitle(note.title), { scattered: false });
-      const keyMatch = note.key ? fuzzyMatch(q, note.key, { scattered: false }) : null;
-      const match =
-        keyMatch && (!titleMatch || keyMatch.score >= titleMatch.score)
-          ? { score: keyMatch.score + 50, indices: titleMatch?.indices ?? [] }
-          : titleMatch;
+      const title = matcher.score(q, displayTitle(note.title));
+      const key = note.key ? matcher.score(q, note.key) : null;
+      const score = key !== null && (title === null || key >= title) ? key + 50 : title;
       // A note's other names (PEN-365): the best alias, when it beats the title.
-      let alias: { name: string; match: FuzzyMatch } | null = null;
+      let alias: { name: string; score: number } | null = null;
       for (const name of aliasesOf(note.properties)) {
-        const each = fuzzyMatch(q, name, { scattered: false });
-        if (each && (!alias || each.score > alias.match.score)) alias = { name, match: each };
+        const each = matcher.score(q, name);
+        if (each !== null && (!alias || each > alias.score)) alias = { name, score: each };
       }
-      if (alias && (!match || alias.match.score > match.score)) {
-        found.push({
+      const named = alias && (score === null || alias.score > score) ? alias : null;
+      const best = named?.score ?? score;
+      if (best === null) continue;
+      found.add(() => {
+        const match = fuzzyMatch(q, named?.name ?? displayTitle(note.title), { scattered: false });
+        return {
           kind: 'note',
           key: `note:${note.id}`,
           note,
-          alias: alias.name,
-          match: alias.match,
+          ...(named ? { alias: named.name } : {}),
+          match: { score: best, indices: match?.indices ?? [] },
           group: 'Notes',
-        });
-      } else if (match) {
-        found.push({ kind: 'note', key: `note:${note.id}`, note, match, group: 'Notes' });
-      }
+        };
+      }, best);
     }
-    return found.sort((a, b) => b.match.score - a.match.score).slice(0, MAX_RESULTS);
+    return found.take().map((item) => item());
   }, [commands, version, framesVersion, registry, mode, notes, query]);
 
   const choose = (item: Item | undefined, where?: TabIntent) => {

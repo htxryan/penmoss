@@ -105,7 +105,8 @@ enum class PanelTab(val label: String, val icon: ImageVector, val tag: String) {
 
 /** The last tab shown, per device (A936), as the web keeps it in local storage. */
 object PanelMemory {
-    private const val FILE = "penmoss.ui"
+    /** Its preferences file, read ahead as the app starts. */
+    internal const val FILE = "penmoss.ui"
     private const val KEY = "notePanel.tab"
 
     fun last(context: Context): PanelTab =

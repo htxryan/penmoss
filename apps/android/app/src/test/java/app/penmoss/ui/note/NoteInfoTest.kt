@@ -87,6 +87,7 @@ class NoteInfoTest {
         "2026-10-23",
         listOf(InfoField("id", noteId), InfoField("tags", "[garden, plans]"), InfoField("type", "daily")),
         emptyList(),
+        emptyList(),
     )
 
     @Test

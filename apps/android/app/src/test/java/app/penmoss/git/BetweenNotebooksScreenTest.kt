@@ -108,8 +108,8 @@ class BetweenNotebooksScreenTest {
             }
         }
         compose.onNodeWithTag("gitCopySettingsOpen").performScrollTo().performClick()
-        compose.onNodeWithTag("gitCopyFrom-shown", useUnmergedTree = true).assertTextEquals("Work ›")
-        compose.onNodeWithTag("gitCopyTo-shown", useUnmergedTree = true).assertTextEquals("Home ›")
+        compose.onNodeWithTag("gitCopyFrom-shown", useUnmergedTree = true).assertTextEquals("Work")
+        compose.onNodeWithTag("gitCopyTo-shown", useUnmergedTree = true).assertTextEquals("Home")
         compose.onNodeWithText("Replaces Home’s settings with Work’s: the theme, Home, shortcuts and the rest. Quick Access stays as it is.").assertIsDisplayed()
         compose.onNodeWithTag("gitCopySettings").performClick()
         compose.waitForIdle()
@@ -131,7 +131,7 @@ class BetweenNotebooksScreenTest {
             }
         }
         compose.onNodeWithTag("gitCopySettingsOpen").performScrollTo().performClick()
-        compose.onNodeWithTag("gitCopyTo-shown", useUnmergedTree = true).assertTextEquals("Every Other Notebook ›")
+        compose.onNodeWithTag("gitCopyTo-shown", useUnmergedTree = true).assertTextEquals("Every Other Notebook")
         compose.onNodeWithText("Replaces their settings with Work’s: the theme, Home, shortcuts and the rest. Quick Access stays as it is.").assertIsDisplayed()
         compose.onNodeWithTag("gitCopySettings").performClick()
         compose.waitForIdle()
@@ -140,7 +140,7 @@ class BetweenNotebooksScreenTest {
         compose.onNodeWithTag("gitCopyFrom-g").performClick()
         compose.onNodeWithTag("gitCopyTo").performClick()
         compose.onNodeWithTag("gitCopyTo-h").performClick()
-        compose.onNodeWithTag("gitCopyTo-shown", useUnmergedTree = true).assertTextEquals("Home ›")
+        compose.onNodeWithTag("gitCopyTo-shown", useUnmergedTree = true).assertTextEquals("Home")
         compose.onNodeWithTag("gitCopySettings").performClick()
         compose.waitForIdle()
         assertEquals(listOf("w" to null, "g" to "h"), copies)
@@ -155,8 +155,8 @@ class BetweenNotebooksScreenTest {
         compose.onNodeWithTag("gitNoteCount-h", useUnmergedTree = true).assertTextEquals("1,234 notes")
         compose.onNodeWithTag("gitCopySettingsOpen-h").performScrollTo().performClick()
         // Another notebook's page: the primary's settings into this one, as the Mac's.
-        compose.onNodeWithTag("gitCopyFrom-shown", useUnmergedTree = true).assertTextEquals("Work ›")
-        compose.onNodeWithTag("gitCopyTo-shown", useUnmergedTree = true).assertTextEquals("Home ›")
+        compose.onNodeWithTag("gitCopyFrom-shown", useUnmergedTree = true).assertTextEquals("Work")
+        compose.onNodeWithTag("gitCopyTo-shown", useUnmergedTree = true).assertTextEquals("Home")
         compose.onNodeWithTag("gitCopySettings").performClick()
         compose.waitForIdle()
         assertEquals(listOf("w" to "h"), copies)
@@ -177,8 +177,8 @@ class BetweenNotebooksScreenTest {
         compose.onNodeWithTag("gitCopySettingsOpen-w").assertDoesNotExist()
         rows = listOf(work, home)
         compose.onNodeWithTag("gitCopySettingsOpen-w").performScrollTo().performClick()
-        compose.onNodeWithTag("gitCopyFrom-shown", useUnmergedTree = true).assertTextEquals("Work ›")
-        compose.onNodeWithTag("gitCopyTo-shown", useUnmergedTree = true).assertTextEquals("Home ›")
+        compose.onNodeWithTag("gitCopyFrom-shown", useUnmergedTree = true).assertTextEquals("Work")
+        compose.onNodeWithTag("gitCopyTo-shown", useUnmergedTree = true).assertTextEquals("Home")
         compose.onNodeWithTag("gitCopySettings").performClick()
         compose.waitForIdle()
         // One other notebook: Every Other Notebook is that one.

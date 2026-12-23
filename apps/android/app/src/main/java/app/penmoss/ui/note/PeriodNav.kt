@@ -28,6 +28,7 @@ import app.penmoss.analytics.trackedClick
 import app.penmoss.editor.PeriodicNoteRequest
 import app.penmoss.engine.bridge.FromEditor
 import app.penmoss.engine.bridge.PeriodKind
+import app.penmoss.ui.common.FixedWidthText
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.journal.JournalMarks
@@ -57,25 +58,27 @@ internal fun PeriodNavRow(
     // One column of its own: the two rows stack wherever the row is placed, so the chips never
     // sit over the previous and next buttons (a bare test host stacked them at the origin).
     Column(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TextButton(
-                onClick = trackedClick("journal.period-nav.previous") { onOpenPeriodic(kind, nav.prev.date) },
-                modifier = Modifier.testTag("periodPrev").semantics { contentDescription = nav.prev.full },
-            ) { Text(nav.prev.label, maxLines = 1) }
-            Text(
-                nav.label,
-                Modifier.weight(1f).testTag("periodLabel"),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.roles.item,
-                maxLines = 1,
-            )
-            TextButton(
-                onClick = trackedClick("journal.period-nav.next") { onOpenPeriodic(kind, nav.next.date) },
-                modifier = Modifier.testTag("periodNext").semantics { contentDescription = nav.next.full },
-            ) { Text(nav.next.label, maxLines = 1) }
+        FixedWidthText {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(
+                    onClick = trackedClick("journal.period-nav.previous") { onOpenPeriodic(kind, nav.prev.date) },
+                    modifier = Modifier.testTag("periodPrev").semantics { contentDescription = nav.prev.full },
+                ) { Text(nav.prev.label, maxLines = 1) }
+                Text(
+                    nav.label,
+                    Modifier.weight(1f).testTag("periodLabel"),
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.roles.item,
+                    maxLines = 2,
+                )
+                TextButton(
+                    onClick = trackedClick("journal.period-nav.next") { onOpenPeriodic(kind, nav.next.date) },
+                    modifier = Modifier.testTag("periodNext").semantics { contentDescription = nav.next.full },
+                ) { Text(nav.next.label, maxLines = 1) }
+            }
         }
         val week = nav.week
         val days = nav.days

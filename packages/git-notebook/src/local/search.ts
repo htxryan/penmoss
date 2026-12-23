@@ -19,7 +19,7 @@ import {
   type MeaningIndex,
   type MeaningNote,
 } from '@penmoss/core/search';
-import { outsideLinks } from '@penmoss/core/links';
+import { linksTo, outsideLinks } from '@penmoss/core/links';
 import { tagMatches } from '@penmoss/core/tags';
 import { mentionPattern } from '@penmoss/core/whole-word';
 import { folderPath, folderSubtree, type FolderRecord } from '@penmoss/core/workspace';
@@ -80,9 +80,6 @@ export interface LocalSearchInput {
   /** Every match, not a page of them: the graph's Filter and colour groups (PEN-379). */
   readonly every?: boolean;
 }
-
-/** The most matches `every` gives: more notes than any notebook Penmoss is built for. */
-const EVERY_LIMIT = 20_000;
 
 /** One note linking to another, by heading and embed, as `backlinks` lists it. */
 interface LocalBacklink {
@@ -233,7 +230,7 @@ export class LocalSearch {
       (input.after == null || updatedAt > input.after) &&
       (input.before == null || updatedAt < input.before) &&
       operatorsPass(id);
-    const limit = input.every ? EVERY_LIMIT : Math.min(Math.max(input.limit ?? 10, 1), 50);
+    const limit = input.every ? Infinity : Math.min(Math.max(input.limit ?? 10, 1), 50);
     const shownLine = (id: string): { snippet: string } | Record<string, never> => {
       if (parsed.operators.length === 0) return {};
       const note = this.notes.cached(id);
@@ -410,10 +407,12 @@ export class LocalSearch {
   backlinks(id: string) {
     const { info: target } = this.notes.require(id);
     const linked = new Map<string, LocalBacklink>();
-    for (const note of this.notes.live()) {
+    const live = this.notes.live();
+    const isHere = linksTo(id, live);
+    for (const note of live) {
       if (note.id === id) continue;
       for (const link of note.links) {
-        if (link.noteId !== id) continue;
+        if (!isHere(link)) continue;
         const key = `${note.id}\u0000${link.heading ?? ''}\u0000${link.embed}`;
         const row = linked.get(key);
         if (row) row.count++;

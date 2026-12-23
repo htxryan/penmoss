@@ -28,8 +28,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,6 +53,7 @@ import app.penmoss.ui.common.KeyChip
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.SQUARE
 import app.penmoss.ui.common.Said
+import app.penmoss.ui.common.SegmentLabel
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.leave
 import kotlinx.coroutines.FlowPreview
@@ -86,6 +91,7 @@ internal fun TasksRoute(
     TrackedScreen("tasks")
     val model = viewModel { TasksModel(graph) }
     val sayNow by rememberUpdatedState(say)
+    val haptics = LocalHapticFeedback.current
     LaunchedEffect(model) { model.said.collect { sayNow(it) } }
 
     LaunchedEffect(model.status, model.query) {
@@ -128,7 +134,7 @@ internal fun TasksRoute(
                         shape = SegmentedButtonDefaults.itemShape(index, STATUS_OPTIONS.size, SQUARE),
                         icon = {},
                         modifier = Modifier.testTag("tasksStatus-$value"),
-                    ) { Text(label, maxLines = 1, softWrap = false) }
+                    ) { SegmentLabel(label) }
                 }
             }
             OutlinedTextField(
@@ -177,6 +183,7 @@ internal fun TasksRoute(
                         items(group, key = { "${it.noteId}-${it.index}" }) { task ->
                             Row(
                                 Modifier
+                                    .animateItem()
                                     .fillMaxWidth()
                                     .clickable(
                                         role = Role.Button,
@@ -188,8 +195,13 @@ internal fun TasksRoute(
                             ) {
                                 Checkbox(
                                     checked = task.checked,
-                                    onCheckedChange = trackedToggle("tasks.toggle") { checked -> model.toggle(task, checked) },
-                                    modifier = Modifier.testTag("taskCheck-${task.noteId}-${task.index}"),
+                                    onCheckedChange = trackedToggle("tasks.toggle") { checked ->
+                                        haptics.performHapticFeedback(if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+                                        model.toggle(task, checked)
+                                    },
+                                    modifier = Modifier
+                                        .semantics { contentDescription = task.text.ifEmpty { "Untitled task" } }
+                                        .testTag("taskCheck-${task.noteId}-${task.index}"),
                                 )
                                 Spacer(Modifier.width(4.dp))
                                 Column(Modifier.weight(1f)) {

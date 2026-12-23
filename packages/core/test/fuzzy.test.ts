@@ -109,6 +109,17 @@ describe('a fuzzy matcher (`[[` completion over a large workspace)', () => {
     }
   });
 
+  it('scores as fuzzyMatch does without scattered matches', () => {
+    const matcher = new FuzzyMatcher();
+    for (const query of ['mtg', 'cafe plan', 'zzz', 'Garden 42', 'gn']) {
+      for (const title of [...titles.slice(0, 500), 'Meeting', 'a long way from m to t and to g']) {
+        expect(matcher.score(query, title)).toBe(
+          fuzzyMatch(query, title, { scattered: false })?.score ?? null,
+        );
+      }
+    }
+  });
+
   it('folds each title once, then only the queries', () => {
     const matcher = new FuzzyMatcher();
     const text = (title: string) => title;

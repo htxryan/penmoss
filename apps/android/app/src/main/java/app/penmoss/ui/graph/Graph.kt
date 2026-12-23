@@ -3,6 +3,8 @@ package app.penmoss.ui.graph
 import androidx.compose.runtime.Immutable
 import app.penmoss.data.FolderEntity
 import app.penmoss.data.GraphSource
+import app.penmoss.data.NoteLinkEntity
+import app.penmoss.data.titleKey
 import app.penmoss.engine.bridge.GraphGroup
 import app.penmoss.engine.bridge.GraphNote
 import app.penmoss.engine.bridge.GraphScope
@@ -49,7 +51,12 @@ object GraphInput {
 
     fun model(source: GraphSource): GraphModel {
         val live = source.notes.mapTo(HashSet()) { it.id }
-        val linksOf = source.links
+        // A link written before a note had its title counts once one does (A2007): the most
+        // recently edited of them, as the editor opens it.
+        val byTitle = HashMap<String, String>()
+        if (source.titleLinks.isNotEmpty()) source.notes.forEach { byTitle.putIfAbsent(titleKey(it.title), it.id) }
+        val titled = source.titleLinks.mapNotNull { link -> byTitle[link.title]?.let { NoteLinkEntity(link.sourceId, it) } }
+        val linksOf = (source.links + titled)
             .filter { it.sourceId in live && it.targetId in live && it.sourceId != it.targetId }
             .groupBy({ it.sourceId }, { it.targetId })
         val top = topLevelOf(source.folders)

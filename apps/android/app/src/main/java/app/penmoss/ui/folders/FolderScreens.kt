@@ -19,7 +19,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -84,6 +83,7 @@ import app.penmoss.ui.TemplatePick
 import app.penmoss.ui.bases.newBaseWords
 import app.penmoss.ui.common.ConfirmDialog
 import app.penmoss.ui.common.DialogButton
+import app.penmoss.ui.common.DropdownMenu
 import app.penmoss.ui.common.FolderItem
 import app.penmoss.ui.common.ItemIconSheetActions
 import app.penmoss.ui.common.Items

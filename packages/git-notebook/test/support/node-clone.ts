@@ -36,6 +36,7 @@ export async function transport(
     env?: Readonly<Record<string, string>>;
     sign?: boolean;
     signTimeoutMs?: number;
+    gitPath?: string;
   } = {},
 ): Promise<NodeGitTransport> {
   const t = new NodeGitTransport({
@@ -47,6 +48,7 @@ export async function transport(
     ...(options.token !== undefined ? { token: () => Promise.resolve(options.token ?? null) } : {}),
     ...(options.sign !== undefined ? { sign: options.sign } : {}),
     ...(options.signTimeoutMs !== undefined ? { signTimeoutMs: options.signTimeoutMs } : {}),
+    ...(options.gitPath !== undefined ? { gitPath: options.gitPath } : {}),
     env: { ...ISOLATED, ...options.env },
   });
   await t.init();

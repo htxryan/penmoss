@@ -430,6 +430,7 @@ describe('the Info sheet’s details (T40 P7, NT23, A473, A475)', () => {
         { key: 'created', value: '2026-10-23T10:00:00-05:00' },
       ],
       links: [GARDEN],
+      unresolved: [],
       description: null,
       descriptionBy: null,
       ai: 'inherit',
@@ -589,10 +590,16 @@ describe('the Info sheet’s details (T40 P7, NT23, A473, A475)', () => {
     vi.advanceTimersByTime(INFO_EVERY_MS);
     expect(of(sent, 'noteInfo')).toHaveLength(2);
     expect(of(sent, 'noteInfo').at(-1)!.links).toEqual([BEDS]);
+    // One to a note that isn't there yet goes by its title (A2007).
+    for (const target of ['Trip', 'trip ', 'Packing']) {
+      editor.commands.insertContent({ type: 'wikilink', attrs: { target, noteId: null } });
+    }
+    vi.advanceTimersByTime(INFO_EVERY_MS);
+    expect(of(sent, 'noteInfo').at(-1)!.unresolved).toEqual(['Trip', 'Packing']);
     // Typing that changes none of the details sends nothing more.
     editor.commands.insertContent(' still');
     vi.advanceTimersByTime(INFO_EVERY_MS);
-    expect(of(sent, 'noteInfo')).toHaveLength(2);
+    expect(of(sent, 'noteInfo')).toHaveLength(3);
   });
 
   it('names a periodic note’s kind and period, and lists tags as the web does', () => {
