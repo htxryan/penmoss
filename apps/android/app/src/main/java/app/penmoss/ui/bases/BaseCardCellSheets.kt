@@ -158,7 +158,9 @@ internal fun BaseBulkPropertySheet(
     val editable = remember(reply.properties, reply.schema) {
         reply.properties.filter { noteProperty(it.id) != null }
     }
-    var chosenId by remember(editable) { mutableStateOf(editable.firstOrNull()?.id.orEmpty()) }
+    // Kept while a sync brings the view another property, so a value never goes to one nobody chose (A2034).
+    var chosen by remember { mutableStateOf(editable.firstOrNull()?.id) }
+    val chosenId = chosen ?: editable.firstOrNull()?.id.orEmpty()
     var op by remember { mutableStateOf("set") }
     var text by remember { mutableStateOf("") }
     var checked by remember { mutableStateOf(true) }
@@ -216,7 +218,7 @@ internal fun BaseBulkPropertySheet(
             } else {
                 SheetLabel("Property")
                 PropertyMenu(editable, chosenId, "base.bulk.property-pick", "baseBulkPropertyName") { id ->
-                    chosenId = id
+                    chosen = id
                     chosenOptions = emptyList()
                     text = ""
                 }

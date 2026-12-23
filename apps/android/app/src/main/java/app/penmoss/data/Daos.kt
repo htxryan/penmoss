@@ -404,6 +404,10 @@ interface NoteDao {
     )
     fun observeTrash(): Flow<List<TrashRow>>
 
+    /** Which of [ids] are live notes here: not in Trash, and not gone. */
+    @Query("SELECT id FROM notes WHERE deleted = 0 AND gone = 0 AND id IN (:ids)")
+    suspend fun liveAmong(ids: List<String>): List<String>
+
     /** The phone's notes for wikilinks (A303), newest first; bases are no link's target (PEN-27). */
     @Transaction
     @Query("SELECT id, title, folderId, noteKey FROM notes WHERE deleted = 0 AND gone = 0 AND kind != 'base' ORDER BY updatedAt DESC, id")

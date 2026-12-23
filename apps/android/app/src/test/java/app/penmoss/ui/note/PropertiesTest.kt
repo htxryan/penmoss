@@ -1,7 +1,13 @@
 package app.penmoss.ui.note
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -10,9 +16,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import app.penmoss.engine.api.PropertyName
 import app.penmoss.engine.bridge.InfoProperty
+import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.PenmossTheme
+import app.penmoss.ui.common.rememberTypedText
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -105,6 +114,30 @@ class PropertiesTest {
             listOf("retype:rating:text", "retype:author:number", "rename:started:started-on", "remove:finished"),
             calls,
         )
+    }
+
+    /** A sync while someone types never takes their words, and closing the sheet saves them (A2034). */
+    @Test
+    fun whatIsTypedOutlivesANewValueAndTheSheet() {
+        var saved by mutableStateOf("Richard Powers")
+        var open by mutableStateOf(true)
+        compose.setContent {
+            PenmossTheme {
+                if (open) {
+                    val draft = rememberTypedText("author", saved) { calls += it }
+                    OutlinedTextField(draft.text, draft::type, Modifier.testTag("field"))
+                }
+            }
+        }
+        // Nobody is typing: the new value shows.
+        compose.runOnIdle { saved = "R. Powers" }
+        compose.onNodeWithTag("field").assertTextEquals("R. Powers")
+        compose.onNodeWithTag("field").performTextReplacement("Ursula")
+        compose.runOnIdle { saved = "Someone Else" }
+        compose.onNodeWithTag("field").assertTextEquals("Ursula")
+        compose.runOnIdle { open = false }
+        compose.waitForIdle()
+        assertEquals(listOf("Ursula"), calls)
     }
 
     @Test
