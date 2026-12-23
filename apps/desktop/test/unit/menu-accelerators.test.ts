@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { menuTemplate, parseMenus, toAccelerator, type MenuModel } from '../../src/menu';
+import {
+  dockMenuTemplate,
+  menuTemplate,
+  parseMenus,
+  toAccelerator,
+  type MenuModel,
+} from '../../src/menu';
 
 describe('menu accelerators', () => {
   it('turns registry combinations into Electron accelerators', () => {
@@ -145,6 +151,47 @@ describe('menu accelerators', () => {
       (main.click as unknown as () => void)();
     }
     expect(shown).toBe(2);
+  });
+
+  it('lists the windows minimized out of sight in the Window and Dock menus, each brought back by a click', () => {
+    const shown: string[] = [];
+    const minimized = [
+      { id: 4, title: 'Garden – Penmoss', show: () => shown.push('garden') },
+      { id: 7, title: 'Seeds\n – Penmoss', show: () => shown.push('seeds') },
+    ];
+    const template = menuTemplate(menus, {
+      platform: 'darwin',
+      appName: 'Penmoss',
+      devTools: false,
+      onCommand: () => undefined,
+      onShowMain: () => undefined,
+      minimized,
+    });
+    const items = template.find((menu) => menu.label === 'Window')!
+      .submenu as Electron.MenuItemConstructorOptions[];
+    expect(items.map((item) => item.role ?? item.label ?? item.type)).toEqual([
+      'minimize',
+      'zoom',
+      'separator',
+      'Penmoss',
+      'Garden – Penmoss',
+      'Seeds – Penmoss',
+      'separator',
+      'front',
+    ]);
+    (items[5]!.click as unknown as () => void)();
+    const dock = dockMenuTemplate(minimized, () => shown.push('capture'));
+    expect(dock.map((item) => item.label ?? item.type)).toEqual([
+      'Garden – Penmoss',
+      'Seeds – Penmoss',
+      'separator',
+      'Quick Capture',
+    ]);
+    for (const item of [dock[0]!, dock[3]!]) (item.click as unknown as () => void)();
+    expect(shown).toEqual(['seeds', 'garden', 'capture']);
+    expect(dockMenuTemplate([], () => undefined).map((item) => item.label)).toEqual([
+      'Quick Capture',
+    ]);
   });
 
   // PEN-140 (A1503): a window with tabs closes a tab on ⌘W; Close Window takes ⇧⌘W.

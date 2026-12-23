@@ -11,6 +11,7 @@
  * focus is, unless it has just seen that key (CommandCenter.dispatchMenuShortcut).
  */
 import type { MenuItemConstructorOptions } from 'electron';
+import { pinLabel } from './tray';
 
 interface MenuItemModel {
   readonly id: string;
@@ -84,6 +85,32 @@ interface TemplateOptions {
   readonly onCommand: (id: string, accelerator: string | null) => void;
   /** Window → Penmoss: the main window, made again if it was closed (T45, A712). */
   readonly onShowMain?: () => void;
+  /** The note windows minimized out of sight, listed after it (dock-minimize.ts). */
+  readonly minimized?: readonly MinimizedWindow[];
+}
+
+/** A minimized window macOS does not list itself: its title, and how it comes back. */
+export interface MinimizedWindow {
+  readonly id: number;
+  readonly title: string;
+  readonly show: () => void;
+}
+
+/** Minimized windows as menu items, in the Window menu and the Dock icon's menu. */
+const minimizedItems = (minimized: readonly MinimizedWindow[]): MenuItemConstructorOptions[] =>
+  minimized.map(({ id, title, show }) => ({
+    id: `window.minimized.${id}`,
+    label: pinLabel(title),
+    click: () => show(),
+  }));
+
+/** The Dock icon's menu: the minimized windows, then Quick Capture. */
+export function dockMenuTemplate(
+  minimized: readonly MinimizedWindow[],
+  onCapture: () => void,
+): MenuItemConstructorOptions[] {
+  const capture = { label: 'Quick Capture', click: () => onCapture() };
+  return minimized.length > 0 ? [...minimizedItems(minimized), separator, capture] : [capture];
 }
 
 /** The page's Close Tab (PEN-140): a File menu with it belongs to a window with tabs. */
@@ -299,7 +326,7 @@ export function menuTemplate(
       mac ? [{ role: 'minimize' }, { role: 'zoom' }] : [{ role: 'minimize' }, close],
       // Moving between tabs and the tab's own commands (PEN-140), in the main window.
       items('Window'),
-      showMain,
+      [...showMain, ...minimizedItems(options.minimized ?? [])],
       mac ? [{ role: 'front' }] : [],
     ),
   });

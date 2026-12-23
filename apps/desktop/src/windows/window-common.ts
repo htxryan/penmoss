@@ -16,6 +16,7 @@ import {
   titleBars,
   windows,
 } from '../app-state';
+import { createDockMinimize } from '../dock-minimize';
 import { sendEvent } from '../ipc';
 import { SEND, TITLE_BAR_ARG, VERSION_ARG, WINDOW_ARG } from '../ipc-contract';
 import {
@@ -34,9 +35,41 @@ import { watchWindowEvents } from '../window-events';
 
 /** Wired once in `main.ts` so window tracking updates menus without importing `app-menu.ts`. */
 let menuUpdater: (menus: readonly MenuModel[]) => void = () => undefined;
+let dockMenuUpdater: () => void = () => undefined;
 
-export function setMenuUpdater(fn: (menus: readonly MenuModel[]) => void): void {
-  menuUpdater = fn;
+export function setMenuUpdater(
+  menuBar: (menus: readonly MenuModel[]) => void,
+  dock: () => void,
+): void {
+  menuUpdater = menuBar;
+  dockMenuUpdater = dock;
+}
+
+/** Minimizing on a Mac without a Dock item (dock-minimize.ts). */
+const dockMinimize = createDockMinimize({
+  file: config.minimizeAddon,
+  minimized: (id) => {
+    const window = BrowserWindow.fromId(id);
+    if (!window || window.isDestroyed()) return;
+    windows.minimized(window);
+    minimizedChanged();
+  },
+  log,
+});
+
+/** The Window menu and the Dock icon's menu list the windows minimized out of sight. */
+function minimizedChanged(): void {
+  dockMenuUpdater();
+  const front = BrowserWindow.getFocusedWindow();
+  const menus = front && windows.isOpen(front) ? windows.menusOf(front) : menusWithNoneInFront();
+  if (menus) menuUpdater(menus);
+}
+
+/** Shows a main or note window and brings it to the front, minimized or not. */
+export function bringBack(window: BrowserWindow): void {
+  if (window.isMinimized()) window.restore();
+  window.show();
+  window.focus();
 }
 
 export function windowState(window: BrowserWindow): MacWindowState {
@@ -199,8 +232,19 @@ export function track(
   // The Dock icon brings back the window minimized last (PEN-67).
   window.on('minimize', () => windows.minimized(window));
   window.on('restore', () => windows.restored(window));
+  dockMinimize.watch(window);
+  window.on('show', () => {
+    const listed = windows.isAmongMinimized(window);
+    windows.restored(window);
+    if (listed) minimizedChanged();
+  });
+  window.on('page-title-updated', () => {
+    // Once the window has its new title.
+    if (windows.isAmongMinimized(window)) setImmediate(minimizedChanged);
+  });
   window.on('closed', () => {
     windows.remove(window);
+    dockMenuUpdater();
     menusAfterClose();
   });
 }
@@ -214,10 +258,14 @@ function menusAfterClose(): void {
   setImmediate(() => {
     const front = BrowserWindow.getFocusedWindow();
     if (front && windows.isOpen(front)) return;
-    const next = windows.active;
-    const menus = (next && windows.menusOf(next)) ?? state.mainMenus;
+    const menus = menusWithNoneInFront();
     if (menus) menuUpdater(menus);
   });
+}
+
+function menusWithNoneInFront(): readonly MenuModel[] | null {
+  const next = windows.active;
+  return (next && windows.menusOf(next)) ?? state.mainMenus;
 }
 
 /** How long a closing window may take: longer while this Mac has git notebooks to push. */

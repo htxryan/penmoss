@@ -9,6 +9,8 @@ import {
   type Launched,
 } from './support';
 
+// PEN-438 (A2036, amends A1331): a minimized window is hidden, never macOS's own minimizing, so it adds
+// no item to the Dock; the Window menu and the Dock icon's menu list it.
 // PEN-67 (A1331, amends A712): the Dock icon brings back the window minimized last when no
 // Penmoss window is visible, even with the main window closed; with one visible and the main
 // window closed, it makes the main window as before. The Dock click is the app's `activate`
@@ -34,6 +36,7 @@ interface Hooks {
     mainWindow(): Electron.BrowserWindow | null;
     noteWindows(): Electron.BrowserWindow[];
     activeWindow(): Electron.BrowserWindow | null;
+    hiddenMinimized(): Electron.BrowserWindow[];
   };
 }
 
@@ -78,7 +81,7 @@ async function minimize(app: ElectronApplication, which: Which): Promise<void> {
     const window = target === 'main' ? hooks.mainWindow() : hooks.noteWindows()[0];
     window!.minimize();
   }, which);
-  await expect.poll(() => state(app, which)).toMatchObject({ minimized: true });
+  await expect.poll(() => state(app, which)).toMatchObject({ minimized: true, inDock: false });
 }
 
 /** A click on the Dock icon: macOS's `activate`, saying whether a window is visible. */
@@ -87,14 +90,15 @@ const clickDock = (app: ElectronApplication, hasVisibleWindows: boolean) =>
     electronApp.emit('activate', { preventDefault: () => undefined }, visible);
   }, hasVisibleWindows);
 
-/** A window's state: null when it is not open. */
+/** A window's state: null when it is not open. `inDock`: macOS minimized it, into the Dock. */
 const state = (app: ElectronApplication, which: Which) =>
   app.evaluate((_electron, target) => {
     const hooks = (globalThis as unknown as Hooks).penmossDesktop;
     const window = target === 'main' ? hooks.mainWindow() : hooks.noteWindows()[0];
     if (!window) return null;
     return {
-      minimized: window.isMinimized(),
+      minimized: hooks.hiddenMinimized().includes(window),
+      inDock: window.isMinimized(),
       visible: window.isVisible() && !window.isMinimized(),
       active: hooks.activeWindow() === window,
     };
@@ -123,7 +127,7 @@ test('AC1: the Dock icon brings back the minimized main window', async () => {
   await clickDock(app, false);
   await expect
     .poll(() => state(app, 'main'))
-    .toEqual({ minimized: false, visible: true, active: true });
+    .toEqual({ minimized: false, inDock: false, visible: true, active: true });
   await expect(page.locator('button[data-command="note.new"]')).toBeVisible();
   await page.waitForTimeout(2000);
   expect(errors).toEqual([]);
@@ -140,11 +144,11 @@ test('AC2: with both minimized, the Dock icon brings back only the window minimi
   await clickDock(app, false);
   await expect
     .poll(() => state(app, 'note'))
-    .toEqual({ minimized: false, visible: true, active: true });
+    .toEqual({ minimized: false, inDock: false, visible: true, active: true });
   expect(await state(app, 'main')).toMatchObject({ minimized: true, visible: false });
   await expect(note.getByTestId('note-title')).toHaveValue(`Dock ${RUN}`);
   await note.waitForTimeout(2000);
-  expect(await state(app, 'main')).toMatchObject({ minimized: true });
+  expect(await state(app, 'main')).toMatchObject({ minimized: true, inDock: false });
   expect(launched.errors).toEqual([]);
 });
 
@@ -159,7 +163,7 @@ test('AC3: with the main window closed, the Dock icon brings back the minimized 
   await clickDock(app, false);
   await expect
     .poll(() => state(app, 'note'))
-    .toEqual({ minimized: false, visible: true, active: true });
+    .toEqual({ minimized: false, inDock: false, visible: true, active: true });
   // No main window was made.
   await note.waitForTimeout(2000);
   expect(await state(app, 'main')).toBeNull();
@@ -181,5 +185,34 @@ test('AC4: with the main window closed and a note window visible, the Dock icon 
   expect(await state(app, 'note')).toMatchObject({ minimized: false, visible: true });
   await expect(main.locator('button[data-command="note.new"]')).toBeVisible();
   await main.waitForTimeout(2000);
+  expect(launched.errors).toEqual([]);
+});
+
+test('PEN-438: the Window menu lists a minimized note window and brings it back', async () => {
+  const launched = await start();
+  const { app } = launched;
+  await noteWindow(launched);
+  const listed = () =>
+    app.evaluate(({ Menu }) => {
+      const menu = Menu.getApplicationMenu()?.items.find((item) => item.role === 'window');
+      return (menu?.submenu?.items ?? [])
+        .filter((item) => item.id?.startsWith('window.minimized.'))
+        .map((item) => item.label);
+    });
+  expect(await listed()).toEqual([]);
+  await minimize(app, 'main'); // Window → Penmoss is its item.
+  await minimize(app, 'note');
+  await expect.poll(listed).toEqual([`Dock ${RUN} – Penmoss`]);
+
+  await app.evaluate(({ Menu }) => {
+    const menu = Menu.getApplicationMenu()!.items.find((item) => item.role === 'window')!;
+    const item = menu.submenu!.items.find(({ id }) => id?.startsWith('window.minimized.'));
+    (item as unknown as { click(): void }).click();
+  });
+  await expect
+    .poll(() => state(app, 'note'))
+    .toEqual({ minimized: false, inDock: false, visible: true, active: true });
+  expect(await state(app, 'main')).toMatchObject({ minimized: true, visible: false });
+  await expect.poll(listed).toEqual([]);
   expect(launched.errors).toEqual([]);
 });

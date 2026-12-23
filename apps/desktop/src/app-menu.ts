@@ -2,10 +2,12 @@
 import { app, Menu } from 'electron';
 import { config, state, windows } from './app-state';
 import { sendEvent } from './ipc';
-import { menuTemplate, type MenuModel } from './menu';
+import { dockMenuTemplate, menuTemplate, type MenuModel, type MinimizedWindow } from './menu';
 import { ClipboardGate } from './security';
 import { analytics } from './services';
+import { showCapture } from './windows/capture-window';
 import { openInMain } from './windows/main-window';
+import { bringBack } from './windows/window-common';
 
 /** The clipboard is written only just after a key press or click, or a menu command (A224). */
 export const clipboardGate = new ClipboardGate();
@@ -21,9 +23,7 @@ function sendMenuCommand(id: string, accelerator: string | null): void {
     active && !active.isDestroyed() && active !== windows.main ? active : openInMain(null);
   // A minimized note window shows first, as the main window does: ⌘N or Move to Trash
   // never acts where you cannot see it.
-  if (window.isMinimized()) window.restore();
-  window.show();
-  window.focus();
+  bringBack(window);
   const send = () => sendEvent(window.webContents, 'menuCommand', { id, accelerator });
   if (window.webContents.isLoading()) window.webContents.once('did-finish-load', send);
   else send();
@@ -42,6 +42,37 @@ export function setMenus(menus: readonly MenuModel[]): void {
           analytics.record('menu', 'window.main', { source: 'menubar' });
           openInMain(null);
         },
+        // The main window is Window → Penmoss.
+        minimized: minimizedWindows('window.minimized', 'menubar').filter(
+          ({ id }) => id !== windows.main?.id,
+        ),
+      }),
+    ),
+  );
+}
+
+/** The windows minimized out of sight (dock-minimize.ts), for a menu that brings them back. */
+function minimizedWindows(
+  name: 'window.minimized' | 'dock.window',
+  source: 'menubar' | 'context',
+): MinimizedWindow[] {
+  return windows.hiddenMinimized().map((window) => ({
+    id: window.id,
+    title: window.getTitle(),
+    show: () => {
+      analytics.record('menu', name, { source });
+      if (!window.isDestroyed()) bringBack(window);
+    },
+  }));
+}
+
+/** The Dock icon's own menu (T30): Quick Capture, after the windows minimized out of sight. */
+export function setDockMenu(): void {
+  app.dock?.setMenu(
+    Menu.buildFromTemplate(
+      dockMenuTemplate(minimizedWindows('dock.window', 'context'), () => {
+        analytics.record('menu', 'dock.capture', { source: 'context' });
+        showCapture();
       }),
     ),
   );

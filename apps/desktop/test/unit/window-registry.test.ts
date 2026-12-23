@@ -186,12 +186,16 @@ describe('the window the Dock icon restores (PEN-67)', () => {
 
   it('skips a window that says it is no longer minimized, and ignores one not registered', () => {
     const windows = new WindowRegistry<
-      ReturnType<typeof fakeWindow> & { isMinimized(): boolean }
+      ReturnType<typeof fakeWindow> & { isMinimized(): boolean; isVisible(): boolean }
     >();
     let noteMinimized = true;
-    const main = { ...fakeWindow('main'), isMinimized: () => true };
-    const note = { ...fakeWindow('note'), isMinimized: () => noteMinimized };
-    const stranger = { ...fakeWindow('capture'), isMinimized: () => true };
+    const main = { ...fakeWindow('main'), isMinimized: () => true, isVisible: () => false };
+    const note = {
+      ...fakeWindow('note'),
+      isMinimized: () => noteMinimized,
+      isVisible: () => !noteMinimized,
+    };
+    const stranger = { ...fakeWindow('capture'), isMinimized: () => true, isVisible: () => false };
     windows.add(main, 'main');
     windows.add(note, 'note');
     windows.minimized(main);
@@ -200,6 +204,29 @@ describe('the window the Dock icon restores (PEN-67)', () => {
     expect(windows.lastMinimized()).toBe(note);
     noteMinimized = false;
     expect(windows.lastMinimized()).toBe(main);
+  });
+
+  it('counts a window hidden instead of minimized into the Dock, and lists only those', () => {
+    const windows = new WindowRegistry<
+      ReturnType<typeof fakeWindow> & { isMinimized(): boolean; isVisible(): boolean }
+    >();
+    let hidden = true;
+    // macOS minimized the main window itself; the note window is out of sight.
+    const main = { ...fakeWindow('main'), isMinimized: () => true, isVisible: () => false };
+    const note = { ...fakeWindow('note'), isMinimized: () => false, isVisible: () => !hidden };
+    windows.add(main, 'main');
+    windows.add(note, 'note');
+    windows.minimized(main);
+    windows.minimized(note);
+    expect(windows.lastMinimized()).toBe(note);
+    expect(windows.hiddenMinimized()).toEqual([note]);
+    expect(windows.isAmongMinimized(note)).toBe(true);
+    // Shown again: gone from both, before and after its `show` is heard.
+    hidden = false;
+    expect(windows.lastMinimized()).toBe(main);
+    expect(windows.hiddenMinimized()).toEqual([]);
+    windows.restored(note);
+    expect(windows.isAmongMinimized(note)).toBe(false);
   });
 });
 
