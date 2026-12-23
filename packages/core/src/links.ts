@@ -249,6 +249,46 @@ function cutWord(text: string, side: 'start' | 'end'): string {
   return space > text.length - 20 && space > 0 ? text.slice(0, space) : text;
 }
 
+/** The most titles kept of a note's links with no note, and the longest one kept (A2007). */
+export const MAX_TITLE_LINKS = 200;
+export const MAX_TITLE_LINK_CHARS = 300;
+
+/** A title as links with no note match it: whatever its case, without the space around it (A303). */
+export const titleKey = (title: string): string => title.trim().toLowerCase();
+
+/** The titles of the links that hold no note, as written, each once whatever its case, in order. */
+export function titleLinks(links: Iterable<Pick<LinkRef, 'noteId' | 'target'>>): string[] {
+  const titles = new Map<string, string>();
+  for (const link of links) {
+    if (titles.size >= MAX_TITLE_LINKS) break;
+    const title = link.noteId ? '' : link.target.trim();
+    if (!title || title.length > MAX_TITLE_LINK_CHARS || titles.has(titleKey(title))) continue;
+    titles.set(titleKey(title), title);
+  }
+  return [...titles.values()];
+}
+
+/**
+ * Whether a link is to the note `id`: it holds the note, or it was written before a note had its
+ * title and `id` is the note that title names now, the most recently edited with it, as the editor
+ * opens it (A303).
+ */
+export function linksTo(
+  id: string,
+  notes: readonly { readonly id: string; readonly title: string; readonly updatedAt: number }[],
+): (link: Pick<LinkRef, 'noteId' | 'target'>) => boolean {
+  const self = notes.find((note) => note.id === id);
+  const key = self ? titleKey(self.title) : '';
+  // Asked only of a link that names the title, once: most notes have none.
+  let named: boolean | null = null;
+  const isNamed = () =>
+    (named ??= !notes.some(
+      (note) => note.id !== id && note.updatedAt > self!.updatedAt && titleKey(note.title) === key,
+    ));
+  return (link) =>
+    link.noteId ? link.noteId === id : key !== '' && titleKey(link.target) === key && isNamed();
+}
+
 /** How a link reads: its alias, else the target's title (or the written target) and heading. */
 export function linkLabel(ref: LinkRef, title: string | null): string {
   if (ref.alias) return ref.alias;

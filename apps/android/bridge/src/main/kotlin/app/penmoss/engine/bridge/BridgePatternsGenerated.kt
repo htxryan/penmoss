@@ -38,6 +38,8 @@ internal object BridgePatterns {
     const val MAX_TAG_CHARS = 1000
     const val MAX_HEADING_CHARS = 300
     const val MAX_REPORTED_LINKS = 1000
+    const val MAX_TITLE_LINKS = 200
+    const val MAX_TITLE_LINK_CHARS = 300
     const val MAX_REPORTED_FOOTNOTES = 1000
     const val MAX_FOOTNOTE_TEXT = 500
     const val MAX_FOOTNOTE_LABEL = 999

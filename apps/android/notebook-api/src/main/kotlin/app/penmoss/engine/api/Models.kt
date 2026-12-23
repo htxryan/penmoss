@@ -44,6 +44,8 @@ data class ChangedNote(
     val period: String? = null,
     /** The notes this one links to or embeds, distinct and sorted (T40 P7, A473). */
     val links: List<String> = emptyList(),
+    /** The titles of its links that hold no note, as written (A2007). */
+    val unresolved: List<String> = emptyList(),
     /** The note's tags, frontmatter and inline, sorted (T40 P6, FD3, TG1); none for a note in Trash. */
     val tags: List<String> = emptyList(),
     /** Its properties' values by name, in the note's order (B5); none for a note in Trash. */

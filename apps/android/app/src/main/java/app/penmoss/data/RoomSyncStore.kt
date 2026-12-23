@@ -143,7 +143,7 @@ class RoomSyncStore(
             trash.settleTrashChange(changed.id, changed.deleted, changed.seq)
             // Which notes it links to (T40 P7, A473). A note with edits not sent yet keeps what the
             // page reported of it: the index has not seen those edits.
-            if (!pending) index.replaceLinks(changed.id, changed.links)
+            if (!pending) index.replaceLinks(changed.id, changed.links, changed.unresolved)
             // Moved to Trash elsewhere: a move made here is dropped, never applied on a restore (T38).
             // The query itself asks whether it is in Trash now.
             notes.dropMoveIfDeleted(changed.id)

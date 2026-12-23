@@ -434,6 +434,24 @@ class MigrationTest {
         }
     }
 
+    /** Schema 24 opens at 25 (A2007): its links stay, and `changes` is read again for those by title. */
+    @Test
+    fun schema24OpensWithLinksKeptAndChangesReadAgain() = runTest {
+        createVersion(24) { db ->
+            db.execSQL("INSERT INTO note_links (sourceId, targetId) VALUES ('b', 'a')")
+            db.execSQL("INSERT INTO settings (`key`, value) VALUES ('changesClock', '9')")
+        }
+        val db = Room.databaseBuilder(context, PenmossDatabase::class.java, name).build()
+        try {
+            val store = NoteStore(db)
+            assertEquals(0L, store.changesClock())
+            assertEquals(listOf("a"), store.index.linksOf("b"))
+            assertTrue(db.noteLinks().titlesOf("b").isEmpty())
+        } finally {
+            db.close()
+        }
+    }
+
     /**
      * A T40 P6 database (schema 15) with populated FTS4 tables and triggers migrates cleanly to 24
      * (A1997): its notes survive and the retired Room FTS4 tables and triggers are dropped.

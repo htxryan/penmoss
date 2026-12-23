@@ -4,6 +4,7 @@ import app.penmoss.data.DirectoryRow
 import app.penmoss.data.FolderEntity
 import app.penmoss.data.GraphSource
 import app.penmoss.data.NoteLinkEntity
+import app.penmoss.data.NoteTitleLinkEntity
 import app.penmoss.engine.bridge.GraphGroup
 import app.penmoss.engine.bridge.GraphNote
 import app.penmoss.engine.bridge.GraphScope
@@ -63,6 +64,15 @@ class GraphInputTest {
             listOf("areas", "projects", null),
             GraphInput.model(source(emptyList(), mode = "alpha")).message.groups.map { it.id },
         )
+    }
+
+    /** A link that holds no note counts by its title (A2007), to the newest note with it. */
+    @Test
+    fun drawsALinkWrittenByTitle() {
+        val notes = listOf(DirectoryRow("new", "Trip", null), DirectoryRow("a", "A", null), DirectoryRow("old", "trip ", null))
+        val titles = listOf(NoteTitleLinkEntity("a", "trip"), NoteTitleLinkEntity("a", "nowhere"), NoteTitleLinkEntity("new", "trip"))
+        val model = GraphInput.model(source(notes).copy(titleLinks = titles))
+        assertEquals(mapOf("new" to emptyList(), "a" to listOf("new"), "old" to emptyList<String>()), model.message.notes.associate { it.id to it.links })
     }
 
     @Test

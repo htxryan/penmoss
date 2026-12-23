@@ -7,7 +7,7 @@
  * the server): each note's links are kept with its record, and mentions are
  * searched in the stored text.
  */
-import { outsideLinks, type ContextPart, type NoteLink } from '@penmoss/core/links';
+import { linksTo, outsideLinks, type ContextPart, type NoteLink } from '@penmoss/core/links';
 import type { SnippetPart } from '@penmoss/core/search';
 import { mentionPattern } from '@penmoss/core/whole-word';
 import type { NoteText } from '../store';
@@ -92,11 +92,12 @@ export const listKey = (list: readonly NoteListEntry[]): string => othersKey(lis
 /** Linked mentions from the local link index, most recently edited first. */
 export function localLinked(local: readonly LocalLinks[], noteId: string): LinkedNote[] {
   const out: LinkedNote[] = [];
+  const isHere = linksTo(noteId, local);
   for (const note of local) {
     if (note.id === noteId) continue;
     const mentions = distinct(
       note.links
-        .filter((link) => link.noteId === noteId)
+        .filter(isHere)
         .map((link) => ({ context: link.context, embed: link.embed, heading: link.heading })),
     );
     if (mentions.length > 0) {

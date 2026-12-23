@@ -119,4 +119,38 @@ class LinksStoreTest {
         val after = store.editor.observeContentStamp("garden").first()
         assertTrue(before != after)
     }
+
+    /** `[[Trip]]` written before a note is called Trip (A2007): it links there from when one is. */
+    @Test
+    fun aLinkWithNoNoteCountsOnceANoteHasItsTitle() = runTest {
+        val review = row("review", 1, emptyList()).copy(unresolved = listOf(" Trip to Rome "))
+        store.saveChanges(ChangesPage(2, notes = listOf(review, row("garden", 2, emptyList()))))
+        assertTrue(linkingHere("garden").isEmpty())
+        // The garden is renamed; the review, unchanged, now links to it.
+        store.saveChanges(ChangesPage(3, notes = listOf(row("garden", 3, emptyList()).copy(title = "trip to rome"))))
+        assertEquals(listOf("review"), linkingHere("garden"))
+        // A note edited since with the same title is the one the editor opens.
+        store.saveChanges(ChangesPage(4, notes = listOf(row("other", 4, emptyList()).copy(title = "Trip to Rome"))))
+        assertTrue(linkingHere("garden").isEmpty())
+        assertEquals(listOf("review"), linkingHere("other"))
+        // The link was taken out of the review.
+        store.saveChanges(ChangesPage(5, notes = listOf(row("review", 5, emptyList()))))
+        assertTrue(linkingHere("other").isEmpty())
+    }
+
+    @Test
+    fun aLinkTypedHereByTitleCountsAtOnceAndGoesWithItsNote() = runTest {
+        store.saveChanges(ChangesPage(2, notes = listOf(row("garden", 1, emptyList()), row("review", 2, emptyList()))))
+        store.index.setOwnLinks("review", emptyList(), listOf("GARDEN"))
+        assertEquals(listOf("review"), linkingHere("garden"))
+        store.saveChanges(ChangesPage(3, notes = listOf(ChangedNote("review", 3, purged = true, deleted = true))))
+        assertTrue(db.noteLinks().titlesOf("review").isEmpty())
+    }
+
+    @Test
+    fun aNoteWithNoTitleIsLinkedFromNowhereByIt() = runTest {
+        val review = row("review", 1, emptyList()).copy(unresolved = listOf("  "))
+        store.saveChanges(ChangesPage(2, notes = listOf(review, row("blank", 2, emptyList()).copy(title = ""))))
+        assertTrue(linkingHere("blank").isEmpty())
+    }
 }

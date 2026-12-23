@@ -167,6 +167,17 @@ describe('auto-incrementing note keys in a git notebook', () => {
     ]);
   });
 
+  it('lists a link written before its note among the note’s backlinks (A2007)', async () => {
+    const nb = testNotebook();
+    const a = await nb.open('A', { create: true });
+    const plan = a.ops.createNote({ title: 'Plan', markdown: 'Pack for [[Trip to Rome]].' });
+    const notebook = new LocalNotebook(a.ops, nb.clock);
+    const linked = (id: string) => notebook.backlinks(id).linked.map((each) => each.id);
+    const trip = a.ops.createNote({ title: 'trip to rome', markdown: 'Fly on Friday.' });
+    expect(linked(trip)).toEqual([plan]);
+    expect(notebook.backlinks(trip).unlinked).toEqual([]);
+  });
+
   it('previews and applies opt-in legacy title-prefix key migration', async () => {
     const nb = testNotebook();
     const a = await nb.open('A', { create: true });
