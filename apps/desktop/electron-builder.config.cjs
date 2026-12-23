@@ -87,13 +87,16 @@ async function signAdHoc(opts) {
 /**
  * Builds the Mac's owner check (native/penmoss-auth.swift, T41, A504) before packing a Mac app,
  * so it ships in Contents/Resources/auth/Penmoss and is signed with the app. A Mac build
- * without it fails here: the app would refuse every admin change.
+ * without it fails here: the app would refuse every admin change. The minimize addon
+ * (native/minimize.m) is built with it, into Contents/Resources/native.
  * @param {import('electron-builder').BeforePackContext} context
  */
 async function beforePack(context) {
   if (context.electronPlatformName !== 'darwin') return;
   const { buildAuthHelper } = await import('./scripts/build-auth-helper.mjs');
   buildAuthHelper();
+  const { buildMinimizeAddon } = await import('./scripts/build-minimize-addon.mjs');
+  buildMinimizeAddon();
 }
 
 /**
@@ -181,7 +184,11 @@ const config = {
     // files, signed once.
     signIgnore: ['/Penmoss CLI\\.app/Contents/(Frameworks/[^/]+\\.framework|Resources)(/|$)'],
     // The owner check, a plain Mach-O executable signed with the app (beforePack builds it).
-    extraResources: [{ from: 'dist/native/Penmoss', to: 'auth/Penmoss' }],
+    // And the addon that minimizes windows without a Dock item, loaded by the main process.
+    extraResources: [
+      { from: 'dist/native/Penmoss', to: 'auth/Penmoss' },
+      { from: 'dist/native/minimize.node', to: 'native/minimize.node' },
+    ],
   },
   dmg: { writeUpdateInfo: false },
   // `task desktop:package -- --linux dir`: a local check of the packaged app on Linux.

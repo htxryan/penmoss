@@ -1902,7 +1902,9 @@
       "hotkey.capture",
       "tray.today",
       "window.main",
-      "dock.capture"
+      "dock.capture",
+      "window.minimized",
+      "dock.window"
     ],
     "setting": [
       "theme.id",

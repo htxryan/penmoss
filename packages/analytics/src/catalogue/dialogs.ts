@@ -188,4 +188,7 @@ export const MENU_NAMES: readonly string[] = [
   'tray.today',
   'window.main',
   'dock.capture',
+  // A window minimized out of sight, brought back from the Window menu or the Dock icon's menu.
+  'window.minimized',
+  'dock.window',
 ];

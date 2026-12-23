@@ -86,6 +86,23 @@ describe('configuration', () => {
     expect(dev('linux', env)).toBe('/tmp/always-yes');
   });
 
+  it('finds the minimize addon in the app, in a development build, and nowhere off a Mac', () => {
+    const addon = (platform: NodeJS.Platform, packaged: boolean) =>
+      desktopConfig({
+        env: {},
+        packaged,
+        appPath: '/src/desktop',
+        resourcesPath: '/Applications/Penmoss.app/Contents/Resources',
+        platform,
+      }).minimizeAddon;
+    expect(addon('darwin', true)).toBe(
+      '/Applications/Penmoss.app/Contents/Resources/native/minimize.node',
+    );
+    expect(addon('darwin', false)).toBe('/src/desktop/dist/native/minimize.node');
+    expect(addon('linux', true)).toBeNull();
+    expect(addon('linux', false)).toBeNull();
+  });
+
   it('accepts only bare http(s) origins', () => {
     expect(originOf('http://localhost:8787', 'X')).toBe('http://localhost:8787');
     expect(() => originOf('https://api.penmoss.app/api', 'X')).toThrow(/origin/);
@@ -205,13 +222,14 @@ describe('the package configuration: update feed and signing (T29, A225, A403)',
     });
   });
 
-  it('ships the owner check in a Mac app, built before packing (T41, A504)', async () => {
+  it('ships the owner check and the minimize addon in a Mac app, built before packing (T41, A504)', async () => {
     const config = builderConfig({}) as BuilderConfig & {
       beforePack: (context: { electronPlatformName: string }) => Promise<void>;
       mac: { extraResources?: unknown };
     };
     expect(config.mac.extraResources).toEqual([
       { from: 'dist/native/Penmoss', to: 'auth/Penmoss' },
+      { from: 'dist/native/minimize.node', to: 'native/minimize.node' },
     ]);
     // Nothing to build for another platform's package.
     await expect(config.beforePack({ electronPlatformName: 'linux' })).resolves.toBeUndefined();
