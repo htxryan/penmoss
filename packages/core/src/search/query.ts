@@ -136,6 +136,28 @@ export function parseQuery(input: string, options: ParseOptions = {}): SearchQue
 }
 
 /**
+ * What someone is typing, searched with `search`: the last word may be half typed. Its first
+ * letter alone is a whole word ("vitamin c"); where no note has it, it is the start of a word to
+ * come, and the words before it answer, so the results don't go and come back at "rain g" on the
+ * way from "rain" to "rain gauge".
+ */
+export function searchTyped<T>(
+  input: string,
+  search: (query: SearchQuery) => readonly T[],
+): readonly T[] {
+  const query = parseQuery(input, { prefixLast: true });
+  const found = search(query);
+  const last = query.clauses.at(-1);
+  const begun =
+    found.length === 0 &&
+    query.clauses.some((clause) => clause !== last && !clause.negated) &&
+    /(^|\s)\S$/u.test(input) &&
+    last?.kind === 'term' &&
+    !last.prefix;
+  return begun ? search({ clauses: query.clauses.slice(0, -1) }) : found;
+}
+
+/**
  * Whether an indexed (stemmed) term is one the query looks for, for marking
  * matches: in `column` when given (a `title:` word only in titles). Excluded
  * words are never marked.

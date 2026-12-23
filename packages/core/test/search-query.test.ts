@@ -14,6 +14,7 @@ import {
   queryMatcher,
   reciprocalRankFusion,
   searchText,
+  searchTyped,
   snippet,
   withCompletions,
 } from '../src/search';
@@ -237,5 +238,41 @@ describe('partly typed words (#120, A680)', () => {
     expect(queryMatcher(titled, 'title')('happi')).toBe(true);
     // No completions, no change.
     expect(withCompletions(parseQuery('happin*'), () => [])).toEqual(parseQuery('happin*'));
+  });
+});
+
+describe('what is being typed', () => {
+  const texts = ['rain gauge', 'vitamin c', 'vitamin d'];
+  const typed = (input: string) =>
+    searchTyped(input, ({ clauses }) =>
+      texts.filter((text) =>
+        clauses.every((clause) => {
+          const words = text.split(' ');
+          const has =
+            clause.kind === 'phrase'
+              ? text.includes(clause.texts.join(' '))
+              : words.some((word) =>
+                  clause.prefix ? word.startsWith(clause.text) : word === clause.text,
+                );
+          return clause.negated ? !has : has;
+        }),
+      ),
+    );
+
+  it('keeps its results at a new word’s first letter', () => {
+    for (const input of ['rain', 'rain ', 'rain g', 'rain ga', 'rain gauge']) {
+      expect(typed(input), input).toEqual(['rain gauge']);
+    }
+  });
+
+  it('takes the letter as a word where a note has it', () => {
+    expect(typed('vitamin c')).toEqual(['vitamin c']);
+    expect(typed('vitamin x')).toEqual(['vitamin c', 'vitamin d']);
+  });
+
+  it('finds nothing where the words before it do, or there are none', () => {
+    for (const input of ['snow g', 'g', '-rain g', 'rain x ', '"rain x"', 'rain ga x']) {
+      expect(typed(input), input).toEqual([]);
+    }
   });
 });

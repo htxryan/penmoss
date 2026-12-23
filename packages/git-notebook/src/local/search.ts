@@ -13,6 +13,8 @@ import {
   operatorSnippet,
   parseQuery,
   parseSearch,
+  searchTyped,
+  type SearchQuery,
   type OperatorTarget,
   type MeaningCoverage,
   type MeaningHit,
@@ -282,14 +284,16 @@ export class LocalSearch {
     const aliased = new Set(byAlias.map((result) => result.id));
     const withAliases = (results: LocalSearchResult[]) =>
       [...byAlias, ...results.filter((result) => !aliased.has(result.id))].slice(0, limit);
-    const words = (depth: number) =>
-      mode === 'semantic'
-        ? []
-        : this.index.search(parseQuery(query, { prefixLast: input.typing === true }), {
-            limit: depth,
-            infix: input.typing === true,
-            filter: (doc) => accepts(doc.id, doc.tags, doc.updatedAt),
-          });
+    const words = (depth: number) => {
+      if (mode === 'semantic') return [];
+      const read = (asked: SearchQuery) =>
+        this.index.search(asked, {
+          limit: depth,
+          infix: input.typing === true,
+          filter: (doc) => accepts(doc.id, doc.tags, doc.updatedAt),
+        });
+      return input.typing ? searchTyped(query, read) : read(parseQuery(query));
+    };
     const wordResult = (hit: ReturnType<typeof words>[number]): LocalSearchResult => {
       const cached = this.notes.cached(hit.id);
       return {
