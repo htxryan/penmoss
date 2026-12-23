@@ -38,7 +38,7 @@ const snapshot = {
   rootSortMode: 'manual',
 } as unknown as WorkspaceSnapshot;
 
-vi.mock('../../src/notes/hooks', () => ({ useNotes: () => notes, useNoteList: () => [] }));
+vi.mock('../../src/notes/hooks', () => ({ useNotes: () => notes, useDeferredNoteList: () => [] }));
 vi.mock('../../src/workspace/hooks', () => ({
   useWorkspace: () => ({ doc: new Y.Doc() }),
   useWorkspaceState: () => ({ snapshot }),

@@ -4,6 +4,7 @@
  * shrink), as the Mac's main process does for its page (`IpcGitTransport`). Bytes cross as bytes.
  */
 import {
+  goingOn,
   refusalError,
   type CommitInfo,
   type DirSnapshots,
@@ -36,6 +37,8 @@ const pairs = (value: unknown): Array<[string, unknown]> =>
     : [];
 
 export class BridgeTransport implements GitTransport {
+  private tell: (() => void) | null = null;
+
   constructor(
     private readonly channel: Channel,
     readonly root: string,
@@ -49,8 +52,13 @@ export class BridgeTransport implements GitTransport {
     }
   }
 
+  reportTo(tell: (() => void) | null): void {
+    this.tell = tell;
+  }
+
   async fetch(): Promise<string | null> {
-    const head = await this.call('fetch', []);
+    // One download of the whole notebook, the first time; JGit ends one that goes quiet for 30 s.
+    const head = await goingOn(this.tell, this.call('fetch', []));
     return typeof head === 'string' ? head : null;
   }
 
@@ -151,12 +159,13 @@ export class BridgeTransport implements GitTransport {
     changes: ReadonlyMap<string, Uint8Array | null>,
     message: string,
   ): Promise<string | null> {
-    const commit = await this.call('commit', [head, [...changes], message]);
+    const commit = await goingOn(this.tell, this.call('commit', [head, [...changes], message]));
     return typeof commit === 'string' ? commit : null;
   }
 
   async push(commit: string): Promise<PushOutcome> {
-    return (await this.call('push', [commit])) === 'rejected' ? 'rejected' : 'pushed';
+    const outcome = await goingOn(this.tell, this.call('push', [commit]));
+    return outcome === 'rejected' ? 'rejected' : 'pushed';
   }
 
   async log(

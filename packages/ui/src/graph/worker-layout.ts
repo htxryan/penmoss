@@ -7,7 +7,7 @@
  * no worker can run, or it fails, the layout goes on here from where it got to.
  */
 import { createLayout, layoutStart, simulateLayout, type Layout, type LayoutNode } from './layout';
-import type { FromLayout, ToLayout } from './layout-protocol';
+import { startNumbers, type FromLayout, type ToLayout } from './layout-protocol';
 import { DEFAULT_GRAPH_TUNING, type GraphTuning } from '@penmoss/core/graph-tuning';
 import type { GraphData } from './model';
 import { openingTicks, SMALL_GRAPH } from './view';
@@ -58,6 +58,7 @@ function settledHere(
 class WorkerLayout implements Layout {
   readonly nodes: LayoutNode[];
   readonly links: Layout['links'];
+  private readonly centre: LayoutNode | null;
   private readonly index = new Map<LayoutNode, number>();
   private latest: Float64Array | null = null;
   private reported = 1;
@@ -68,7 +69,7 @@ class WorkerLayout implements Layout {
   constructor(
     private readonly worker: Worker,
     data: GraphData,
-    private readonly centre: string | null,
+    centre: string | null,
     previous: ReadonlyMap<string, { x: number; y: number }>,
     private readonly moved: () => void,
     private readonly tuning: GraphTuning,
@@ -83,16 +84,23 @@ class WorkerLayout implements Layout {
       this.reported = event.data.alpha;
       this.moved();
     };
+    this.centre = start.centre;
     const failed = () => this.fallBack(start.reused);
     worker.onerror = failed;
     worker.onmessageerror = failed;
-    this.send({ type: 'start', data, centre, previous: [...previous], tuning });
+    const numbers = startNumbers(start, (node) => this.index.get(node)!);
+    this.send({ type: 'start', start: numbers, tuning }, [
+      numbers.xy.buffer,
+      numbers.radius.buffer,
+      numbers.links.buffer,
+      numbers.tags.buffer,
+    ]);
   }
 
-  private send(message: ToLayout): void {
+  private send(message: ToLayout, transfer: Transferable[] = []): void {
     if (this.stopped || this.here) return;
     try {
-      this.worker.postMessage(message);
+      this.worker.postMessage(message, transfer);
     } catch {
       this.fallBack(0);
     }
@@ -104,8 +112,7 @@ class WorkerLayout implements Layout {
     this.worker.terminate();
     this.apply();
     this.here = simulateLayout(
-      { nodes: this.nodes, links: this.links, reused },
-      this.centre,
+      { nodes: this.nodes, links: this.links, centre: this.centre, reused },
       this.tuning,
     );
     this.here.reheat(Math.max(this.reported, SETTLED * 2));

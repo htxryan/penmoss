@@ -63,6 +63,17 @@ runs:
       shell: bash
       run: pnpm install --frozen-lockfile --store-dir "$PNPM_STORE"
 
-    - uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
+    # GitHub now and then refuses the download (a 403 on 23 Dec 2026 failed a job before it had
+    # tested anything), so it is asked for once more.
+    - id: task
+      uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
+      continue-on-error: true
+      with:
+        version: 3.54.0
+    - if: steps.task.outcome == 'failure'
+      shell: bash
+      run: sleep 30
+    - if: steps.task.outcome == 'failure'
+      uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
       with:
         version: 3.54.0

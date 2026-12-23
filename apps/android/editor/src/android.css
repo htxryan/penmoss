@@ -125,13 +125,14 @@ body.android-editor .pm-toolbar {
  * clipped to its box (body.css, content-visibility), and a tap left of the boxes fell outside it.
  */
 .android-note .note-body .ProseMirror > ul[data-type='taskList'] {
-  margin-left: -1rem;
-  padding-left: calc(0.1em + 1rem);
+  margin-inline-start: -1rem;
+  padding-inline-start: calc(0.1em + 1rem);
 }
 
-/* Up to its text on the right, and half-way to the next line's checkbox above and below. */
+/* Up to its text, and half-way to the next line's checkbox above and below. */
 .android-note .note-body ul[data-type='taskList'] li > label::after {
-  inset: -0.3rem -0.5em -0.3rem -1rem;
+  inset-block: -0.3rem;
+  inset-inline: -1rem -0.5em;
 }
 
 .android-note .pm-table-toolbar button {

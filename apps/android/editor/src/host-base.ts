@@ -169,6 +169,8 @@ export abstract class HostBase {
     });
     // Enter in the title goes on to the note, as a phone keyboard's "next" key says.
     elements.title.enterKeyHint = 'next';
+    // It starts on the side its words are read from, as the web's title (A2034).
+    elements.title.dir = 'auto';
     elements.title.setAttribute('autocapitalize', 'sentences');
     // A title is one line of text (A16): a line break pasted or dictated into the wrapping field
     // becomes a space and control characters are dropped, by the same rule as the web's title

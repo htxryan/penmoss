@@ -27,7 +27,7 @@ import { installMainTabs, shownLayoutNotes } from './tabs';
 import { hasTabs, isNoteWindowPath, navigate, openPath, startHistory } from './router';
 import { openNoteWindow, setStoreBeforeNoteWindow, StorePuller, storeSync } from './window';
 import { browserThemeEnvironment, ThemeContext, ThemeController, ThemeProvider } from './theme';
-import type { Workspace } from './workspace';
+import { registeredNotes, type Workspace } from './workspace';
 import { aiBridge, Describer, installDescriber } from './ai-descriptions';
 import { guardLeaving } from './relay';
 import { addressOf, appLocation, appPath } from './address';
@@ -91,16 +91,14 @@ const windows = storeSync(bridge);
 const makeDirectory = (notes: Notes, workspace: Workspace, notebookId: string) => {
   type Snapshot = ReturnType<Workspace['getState']>['snapshot'];
   let cachedSnapshot: Snapshot | null = null;
-  let notesById = new Map<string, Snapshot['notes'][number]>();
   let foldersById = new Map<string, Snapshot['folders'][number]>();
   const index = () => {
     const snapshot = workspace.getState().snapshot;
     if (snapshot !== cachedSnapshot) {
       cachedSnapshot = snapshot;
-      notesById = new Map(snapshot.notes.map((entry) => [entry.id, entry]));
       foldersById = new Map(snapshot.folders.map((folder) => [folder.id, folder]));
     }
-    return { notesById, foldersById };
+    return { notesById: registeredNotes(snapshot), foldersById };
   };
   return new NoteDirectory({
     notes,

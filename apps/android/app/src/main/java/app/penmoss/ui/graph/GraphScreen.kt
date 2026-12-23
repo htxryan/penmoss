@@ -24,6 +24,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -72,6 +75,8 @@ import app.penmoss.ui.bases.SlidersIcon
 import app.penmoss.ui.common.BackButton
 import app.penmoss.ui.common.IconButton
 import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.SQUARE
+import app.penmoss.ui.common.SegmentLabel
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.counted
 import app.penmoss.ui.common.roles
@@ -266,7 +271,8 @@ internal const val GRAPH_WRITE_MS = 600L
 /**
  * The graph page (T40 P7, LK7, LK8; A478, A479): the web's graph under touch in a WebView,
  * fed from Room. The top bar counts what is shown; under it a search field brings a note to
- * the middle, and chips choose every note or the notes around one, 1 to 3 links deep. Past
+ * the middle, a segmented control chooses every note or the notes around one, and chips how many
+ * links deep, 1 to 3. Past
  * [GraphInput.LARGE] notes it opens around the newest note, with Show everything. Never
  * beside another of the app's WebViews (A418): it waits for a note's to go, and a note's
  * waits for it (it counts as the preview the note screen already waits for).
@@ -396,34 +402,32 @@ fun GraphScreen(
                     }
                 }
             }
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                FilterChip(
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                SegmentedButton(
                     selected = scope !is GraphScope.Local,
                     onClick = trackedClick("graph.scope.all") {
                         local = false
                         large = false
                     },
-                    label = { Text("All Notes") },
+                    shape = SegmentedButtonDefaults.itemShape(0, 2, SQUARE),
+                    icon = {},
                     modifier = Modifier.testTag("graphGlobal"),
-                )
-                FilterChip(
+                ) { SegmentLabel("All Notes") }
+                SegmentedButton(
                     selected = scope is GraphScope.Local,
                     enabled = around != null,
                     onClick = trackedClick("graph.scope.local") { local = true },
-                    label = {
-                        Text(
-                            around?.let { "Around “${model?.titleOf(it)}”" } ?: "This Note",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
+                    shape = SegmentedButtonDefaults.itemShape(1, 2, SQUARE),
+                    icon = {},
                     modifier = Modifier.testTag("graphLocal"),
-                )
-                if (scope is GraphScope.Local) {
+                ) { SegmentLabel(around?.let { "Around “${model?.titleOf(it)}”" } ?: "This Note") }
+            }
+            if (scope is GraphScope.Local) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     for (value in GraphProtocol.DEPTHS) {
                         FilterChip(
                             selected = depth == value,

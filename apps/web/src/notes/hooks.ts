@@ -1,4 +1,4 @@
-import { useContext, useRef, useSyncExternalStore } from 'react';
+import { useContext, useDeferredValue, useRef, useSyncExternalStore } from 'react';
 import { SourceContext } from '../sources';
 import type { NoteListEntry } from './list';
 import type { AppSyncState } from './service-types';
@@ -15,6 +15,16 @@ export function useNotes(): Notes {
 export function useNoteList(): NoteListEntry[] {
   const notes = useNotes();
   return useSyncExternalStore(notes.subscribe, notes.list, notes.list);
+}
+
+/**
+ * The note list for what goes through all of it to show something beside what was just done (a
+ * base's rows, the Tags pane, Backlinks, the graph): it follows in a render of its own, so in a
+ * big notebook a key, a new note or an opened screen is not held up by them, and changes that come
+ * together are worked out once.
+ */
+export function useDeferredNoteList(): NoteListEntry[] {
+  return useDeferredValue(useNoteList());
 }
 
 /**

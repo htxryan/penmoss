@@ -23,6 +23,14 @@ describe('recent notes (T20)', () => {
     expect(recentNotes(list, opened, null, 2).map((entry) => entry.id)).toEqual(['D', 'B']);
   });
 
+  it('picks a few as sorting them all would', () => {
+    const many = Array.from({ length: 200 }, (_, i) => note(`n${(i * 73) % 200}`, (i * 31) % 40));
+    const opened = new Map([['n9', 35]]);
+    const ids = (limit: number) => recentNotes(many, opened, 'n7', limit).map(({ id }) => id);
+    const all = ids(many.length);
+    for (const limit of [0, 1, 9, 50, 51]) expect(ids(limit)).toEqual(all.slice(0, limit));
+  });
+
   it('remembers opened notes per device, newest kept', () => {
     const storage = memoryStorage();
     rememberOpened(storage, 'A', 1);

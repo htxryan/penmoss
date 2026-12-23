@@ -38,11 +38,18 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -144,14 +151,26 @@ class TrashModel(
     private val remote = MutableStateFlow<List<TrashListed>>(emptyList())
     private val state = MutableStateFlow(TrashUi())
 
-    val ui: StateFlow<TrashUi> = combine(store.trash.observeTrash(), remote, state) { local, listed, current ->
-        current.copy(entries = trashEntries(local, listed, now()))
+    /** The engine's list without the notes back in the phone's lists since it was read (A2034). */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val listed = remote.flatMapLatest { read ->
+        store.trash.observeLiveAmong(read.map { it.id }).map { live -> read.filterNot { it.id in live } }
+    }
+
+    val ui: StateFlow<TrashUi> = combine(store.trash.observeTrash(), listed, state) { local, theirs, current ->
+        current.copy(entries = trashEntries(local, theirs, now()))
     }.stateIn(work, SharingStarted.Eagerly, TrashUi())
 
-    /** Reads the notebook's Trash; when it doesn't answer, the phone's rows alone, and it says so. */
-    fun load() {
-        work.launch {
-            state.update { it.copy(loading = true) }
+    private var reading: Job? = null
+
+    /**
+     * Reads the notebook's Trash; when it doesn't answer, the phone's rows alone, and it says so.
+     * [quietly], as Trash changes under an open page, without the pull's spinner.
+     */
+    fun load(quietly: Boolean = false) {
+        reading?.cancel()
+        reading = work.launch {
+            if (!quietly) state.update { it.copy(loading = true) }
             val problem = try {
                 remote.value = api.trash()
                 null
@@ -238,6 +257,10 @@ internal fun purgeFailure(error: Exception): String = when (error) {
     else -> "Not done: ${error.message ?: error::class.simpleName}."
 }
 
+/** How long Trash's changes settle before the open page reads the notebook's list again. */
+private const val REREAD_MS = 300L
+
+@OptIn(FlowPreview::class)
 @Composable
 internal fun TrashRoute(graph: NotebookGraph, onOpen: (String) -> Unit, onBack: () -> Unit) {
     val model = viewModel {
@@ -254,6 +277,13 @@ internal fun TrashRoute(graph: NotebookGraph, onOpen: (String) -> Unit, onBack: 
     LaunchedEffect(Unit) {
         model.load()
         folders.load()
+        // What a sync restores, deletes for good or puts in Trash shows on the open page too (A2034).
+        combine(graph.store.trash.observeTrash(), graph.store.folders.observeFolders()) { notes, tree ->
+            notes.mapTo(HashSet()) { it.id } to tree.mapTo(HashSet()) { it.id }
+        }.distinctUntilChanged().drop(1).debounce(REREAD_MS).collect {
+            model.load(quietly = true)
+            folders.load()
+        }
     }
     val ui by model.ui.collectAsStateWithLifecycle()
     val folderUi by folders.ui.collectAsStateWithLifecycle()

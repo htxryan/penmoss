@@ -37,11 +37,7 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -85,6 +81,7 @@ import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.SQUARE
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.noteCount
+import app.penmoss.ui.common.rememberTypedText
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.common.shortDay
 import app.penmoss.ui.common.shortWhen
@@ -790,17 +787,17 @@ private fun AiEffectiveRow(status: AiNoteStatus) {
 private fun LazyListScope.descriptionItems(ui: DescriptionUi) {
     item { SheetHeading("Description") }
     item {
-        var draft by rememberSaveable(ui.text) { mutableStateOf(ui.text.orEmpty()) }
+        val draft = rememberTypedText("description", ui.text.orEmpty(), ui.onText)
         OutlinedTextField(
-            value = draft,
-            onValueChange = { draft = it.take(BridgeProtocol.MAX_DESCRIPTION_CHARS) },
+            value = draft.text,
+            onValueChange = { draft.type(it.take(BridgeProtocol.MAX_DESCRIPTION_CHARS)) },
             enabled = ui.editable,
             placeholder = { Text("No description yet. Write one, or let Claude.") },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { if (draft.trim() != ui.text.orEmpty()) ui.onText(draft) }),
+            keyboardActions = KeyboardActions(onDone = { draft.save() }),
             minLines = 2,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp).testTag("infoDescription")
-                .onFocusChanged { focus -> if (!focus.isFocused && draft.trim() != ui.text.orEmpty()) ui.onText(draft) },
+                .onFocusChanged { focus -> if (!focus.isFocused) draft.save() },
         )
     }
     if (ui.by != null) {

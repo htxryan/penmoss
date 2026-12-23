@@ -8,7 +8,7 @@ import {
   plainDate,
   type PlainDate,
 } from '@penmoss/core/periodic';
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useCommand, useCommands } from '../commands';
 import { useNoteList, useNotes } from '../notes';
 import { useWorkspace, useWorkspaceState } from '../workspace';
@@ -50,7 +50,7 @@ export function Calendar({
   const notes = useNotes();
   const workspace = useWorkspace();
   const commands = useCommands();
-  const list = useNoteList();
+  useNoteList(); // re-read when a note is made or goes
   useWorkspaceState(); // the time zone setting
   const today = todayOf(workspace.settings());
   const [shown, setShown] = useState({ year: today.year, month: today.month });
@@ -64,7 +64,7 @@ export function Calendar({
   }
   const [open, setOpen] = useDevicePref(calendarOpen);
   const grid = useRef<HTMLTableElement>(null);
-  const ids = useMemo(() => new Set(list.map((entry) => entry.id)), [list]);
+  const hasNote = (id: string) => notes.entry(id) !== undefined;
   /** The cell the keyboard is on (A523): the calendar's one Tab stop. */
   const [cursor, setCursor] = useState<CalendarCell | null>(null);
   /** Moved by a key: focus follows once the month it is in shows. */
@@ -235,9 +235,9 @@ export function Calendar({
                       data-cell={cellKey(weekCell(days[0]!))}
                       tabIndex={tabStop === cellKey(weekCell(days[0]!)) ? 0 : -1}
                       onFocus={() => setCursor(weekCell(days[0]!))}
-                      data-has-note={ids.has(weekId) ? 'true' : undefined}
+                      data-has-note={hasNote(weekId) ? 'true' : undefined}
                       aria-pressed={activeId === weekId}
-                      aria-label={`Week ${week}${ids.has(weekId) ? ', has a note' : ''}`}
+                      aria-label={`Week ${week}${hasNote(weekId) ? ', has a note' : ''}`}
                       onClick={() => openWeek(week)}
                     >
                       {week.slice(6)}
@@ -258,10 +258,10 @@ export function Calendar({
                           onFocus={() => setCursor(dayCell(date))}
                           data-date={date.toString()}
                           data-outside={date.month !== shown.month ? 'true' : undefined}
-                          data-has-note={ids.has(id) ? 'true' : undefined}
+                          data-has-note={hasNote(id) ? 'true' : undefined}
                           aria-current={isToday ? 'date' : undefined}
                           aria-pressed={activeId === id}
-                          aria-label={`${longDate(date)}${ids.has(id) ? ', has a note' : ''}`}
+                          aria-label={`${longDate(date)}${hasNote(id) ? ', has a note' : ''}`}
                           onClick={() => openDay(date)}
                         >
                           {date.day}

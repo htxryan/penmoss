@@ -901,6 +901,8 @@ describe('typing on a phone (A307)', () => {
     await vi.waitFor(() => expect(view.hasFocus()).toBe(true));
     expect(view.state.selection.from).toBe(1);
     expect(title.enterKeyHint).toBe('next');
+    // It starts on the side its words are read from (A2034).
+    expect(title.dir).toBe('auto');
   });
 });
 

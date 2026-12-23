@@ -19,7 +19,7 @@ import {
 } from '../src';
 import { classify, gitError, hostMessage, preflight } from '../src/node/git';
 import { FileStorage } from '../src/node/storage';
-import { NodeGitTransport } from '../src/node/transport';
+import { NodeGitTransport, pushLimit } from '../src/node/transport';
 import { allowPushes, git, ISOLATED, refusePushes } from './support/git';
 import { box, NOTEBOOK, transport } from './support/node-clone';
 
@@ -459,6 +459,12 @@ describe('the macOS preflight', () => {
       process.env['PATH'] = path;
       rmSync(bin, { recursive: true, force: true });
     }
+  });
+
+  it('gives a big first push longer than an edit, by what it sends', () => {
+    expect(pushLimit(3, 20_000)).toBeLessThan(181_000);
+    // 100 MB in 50,000 notes, over a slow connection.
+    expect(pushLimit(100_000, 100_000_000)).toBeGreaterThan(45 * 60_000);
   });
 
   it('never blames the signer for a commit that stopped before it was signed', async () => {

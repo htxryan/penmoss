@@ -95,6 +95,8 @@ export class NodeGitTransport implements GitTransport {
   private readonly ref: string;
   private listed: { head: string; files: Map<string, string> } | null = null;
   private checked = false;
+  /** The commit made last, and how long sending it may take. */
+  private made: { commit: string; pushMs: number } | null = null;
   /** Aborted by `cancel`: stops every git this transport runs (A852). */
   private stop = new AbortController();
 
@@ -601,6 +603,9 @@ export class NodeGitTransport implements GitTransport {
       ).stdout
         .toString('utf8')
         .trim();
+      let bytes = 0;
+      for (const [, content] of writes) bytes += content.byteLength;
+      this.made = { commit, pushMs: pushLimit(changes.size, bytes) };
       return commit;
     } finally {
       await rm(scratch, { recursive: true, force: true });
@@ -626,7 +631,10 @@ export class NodeGitTransport implements GitTransport {
     await this.ensureConfig();
     const result = await this.network(
       ['push', '--porcelain', 'origin', `${commit}:refs/heads/${this.options.branch}`],
-      { ok: [0, 1, 128] },
+      {
+        ok: [0, 1, 128],
+        ...(this.made?.commit === commit ? { timeoutMs: this.made.pushMs } : {}),
+      },
     );
     const porcelain = result.stdout.toString('utf8');
     if (result.code === 0) {
@@ -795,6 +803,16 @@ function parseTrees(stdout: Buffer, count: number): TreeEntry[][] {
 
 /** What each file of a commit adds to its time limit (ms). */
 const COMMIT_FILE_MS = 10;
+
+/** The slowest upload a big push is given time for: 50 KB a second. */
+const PUSH_BYTES_PER_MS = 50;
+
+/**
+ * How long a push may take: a first push of a big notebook sends it all, so the limit grows with
+ * what the commit holds. One that stalls is still ended by git itself (`http.lowSpeedTime`).
+ */
+export const pushLimit = (files: number, bytes: number): number =>
+  NETWORK_TIMEOUT_MS + files * COMMIT_FILE_MS + Math.ceil(bytes / PUSH_BYTES_PER_MS);
 
 function limitOf(options: NodeGitTransportOptions): number {
   return options.signTimeoutMs ?? LOCAL_TIMEOUT_MS;

@@ -9,6 +9,7 @@ export * from './agent-activity';
 export { ArchiveTransport, type Listings } from './archive-transport';
 export * from './cadence';
 export * from './engine';
+export { goingOn } from './going-on';
 export * from './history';
 export * from './layout';
 export * from './local-error';

@@ -31,6 +31,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
@@ -126,6 +127,7 @@ import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.PenmossSnackbar
 import app.penmoss.ui.common.SheetTitle
 import app.penmoss.ui.common.SnackbarTone
+import app.penmoss.ui.common.byItsWords
 import app.penmoss.ui.common.counted
 import app.penmoss.ui.common.mark
 import app.penmoss.ui.common.noteCount
@@ -320,6 +322,7 @@ fun SearchScreen(
                         onValueChange = onQuery,
                         modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("searchField").typedLength("search", "query", query),
                         placeholder = { Text("Search notes", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        textStyle = LocalTextStyle.current.byItsWords(),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         // Enter only puts the keyboard away: the answer is already there (A1466).
