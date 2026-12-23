@@ -137,15 +137,27 @@ test('mac', async () => {
       ].join('\n'),
     );
   };
-  const clipboard = (data: { text?: string; html?: string; rtf?: string }) =>
-    app.evaluate(({ clipboard: c }, d) => c.write(d), data);
+  const clipboard = (data: { text?: string; html?: string }) =>
+    app.evaluate(async ({ clipboard: c, ClipboardItem: Item }, d) => {
+      const entry: Record<string, string> = {};
+      if (d.text !== undefined) entry['text/plain'] = d.text;
+      if (d.html !== undefined) entry['text/html'] = d.html;
+      await c.write([new Item(entry)]);
+    }, data);
   const readClipboard = () =>
-    app.evaluate(({ clipboard: c }) => ({
-      formats: c.availableFormats(),
-      text: c.readText(),
-      html: c.readHTML().slice(0, 700),
-      rtf: c.readRTF().slice(0, 200),
-    }));
+    app.evaluate(async ({ clipboard: c }) => {
+      const items = await c.read();
+      const get = async (type: string) => {
+        for (const item of items)
+          if (item.types.includes(type)) return ((await item.getType(type)) as Blob).text();
+        return '';
+      };
+      return {
+        formats: items.flatMap((i) => [...i.types]),
+        text: await get('text/plain'),
+        html: (await get('text/html')).slice(0, 700),
+      };
+    });
   /** The note's Markdown as Copy Note as Markdown gives it. */
   const markdown = async () => {
     print('copy', await choose('note.copyMarkdown'));
