@@ -260,6 +260,10 @@
 }
 .bx-td .bx-cellinput.bx-num {
   text-align: right;
+  appearance: textfield;
+}
+.bx-cellinput::-webkit-inner-spin-button {
+  display: none;
 }
 .bx-td .bx-cellinput:focus {
   outline: none;

@@ -14,11 +14,12 @@ import { Icon, type IconName } from '@penmoss/ui/icons';
 import { useEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { useKeys } from '../commands';
 import { AboutVersions, HistoryPanel } from '../history';
-import { DialogClose, lazyPart, NOTE_MIN_REM, PANE_LIMITS, PaneResizer } from '../shell';
+import { DialogClose, NOTE_MIN_REM, PANE_LIMITS, PaneResizer } from '../shell';
 import { CommentsPanel, type CommentsDraft } from './CommentsPanel';
 import type { NotePanelTab, SidePanelTab } from './NoteActions';
 import { InfoPanel } from './NoteInfo';
 import type { NoteStats } from './note-stats';
+import { lazyPart } from '../parts';
 import { useFeatureOn } from '../plugins';
 import { PANEL_TABS } from './panel-tabs';
 

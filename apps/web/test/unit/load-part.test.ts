@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { partLoader } from '../../src/load-part';
+import { partLoader } from '../../src/parts';
 
 const HREF = 'http://localhost/assets/graph-1.css';
 

@@ -7,7 +7,7 @@ import {
   type LazyExoticComponent,
   type ReactNode,
 } from 'react';
-import { partLoader } from '../load-part';
+import { partLoader } from './load-part';
 import { PartBoundary } from './PartBoundary';
 
 /**

@@ -3,7 +3,7 @@
  * glyph) keeps the page's first load as it was, and the picker comes in as it opens.
  */
 import { useEffect, useEffectEvent, useState, type ComponentProps } from 'react';
-import { partLoader } from '../load-part';
+import { partLoader } from '../parts';
 import { showToast } from '../toasts';
 import type { IconPicker } from './IconPicker';
 

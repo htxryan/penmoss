@@ -2,8 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { lazyPart } from '../../src/shell/lazy-part';
-import { PartBoundary } from '../../src/shell/PartBoundary';
+import { lazyPart, PartBoundary } from '../../src/parts';
 
 // A part that can't be drawn says so in its own place; the rest of the window stays.
 

@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react';
 import { NoteRoute } from '../notes';
 import { linkHandler, useLocation, type Route } from '../router';
 import { openOverlay } from '../commands';
+import { lazyPart, PartBoundary } from '../parts';
 import { NoteSourceScope, SourceScopeOr, useSourcesRegistry, useSourcesState } from '../sources';
 import { type ShowTag, TagsPage } from '../tags';
 import { PropertiesPage } from '../properties';
@@ -10,8 +11,6 @@ import { TrashView } from '../trash';
 import { AppBar } from './AppBar';
 import { CommandButton } from './CommandButton';
 import { Home } from './Home';
-import { lazyPart } from './lazy-part';
-import { PartBoundary } from './PartBoundary';
 import { TitleNav } from './ShellSidebar';
 import { TitleBarLead } from './title-lead';
 
