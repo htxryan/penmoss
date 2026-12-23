@@ -134,6 +134,8 @@ class ScaleInstrumentedTest {
         step("first search", times = 1) { api.searchNotes("quizzical0", limit = 30) }
         step("search, a rare word", times = 5) { check(api.searchNotes("quizzical0", limit = 30).results.isNotEmpty()) }
         step("search, a common word", times = 5) { api.searchNotes("ba", limit = 30) }
+        // No note has the last letter as a word, so the words before it are searched again (A2017).
+        step("search, a common word and a letter no note has", times = 5) { api.searchNotes("ba ж", limit = 30) }
         step("open tasks") { api.listTasks(limit = 100) }
         step("properties") { api.listProperties() }
         memory("after search")
