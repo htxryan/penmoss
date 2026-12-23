@@ -1,7 +1,7 @@
 import { parseMarkdown, serializeMarkdown } from '@penmoss/core';
 import { schema } from '@penmoss/core/schema';
-import type { JSONContent } from "@tiptap/core";
-import { describe, expect, it } from "vitest";
+import type { JSONContent } from '@tiptap/core';
+import { describe, expect, it } from 'vitest';
 import { EDITOR_COMMANDS } from '../src/commands';
 import { openEditor, press, type } from './support/editor';
 

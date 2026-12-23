@@ -33,6 +33,22 @@ jobs:
           name: monkey-${{ matrix.first }}
           path: packages/editor/monkey.txt
           retention-days: 7
+  units:
+    name: Units
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: |
+          e=0
+          for p in packages/core packages/editor packages/ui plugins/maps apps/web; do (cd $p && echo "== $p" && pnpm exec tsc --noEmit -p .) || e=1; done
+          (cd packages/editor && PENMOSS_MONKEY_RUNS=60 pnpm exec vitest run) || e=1
+          (cd packages/core && pnpm exec vitest run) || e=1
+          pnpm exec eslint packages/editor packages/core/src packages/core/test/markdown.test.ts apps/web/src/shell apps/web/src/commands apps/web/src/settings plugins/maps || e=1
+          exit $e
   specs:
     name: Specs
     runs-on: ubuntu-latest
