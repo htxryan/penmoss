@@ -50,6 +50,8 @@ A change under `site/` or to `taskfiles/site.yml`, or to a shared file, also run
 
 On main, a Mac build brings the Android jobs with it, so the build's release has its APK (A400, A403). A dispatch, a new branch or a file list GitHub can't give runs everything.
 
+**Big notebooks (`scale.yml`).** The Scale workflow measures a generated notebook of 1,000, 10,000 and 50,000 notes on `ubuntu-latest`: a new device's first sync, later syncs, a restart, every list and search (`packages/git-notebook/perf/engine.perf.ts`), the app's window on the production build (`apps/web/test/e2e/scale.spec.ts`), and the Android app on an emulator (`ScaleInstrumentedTest`). Start it by hand (`gh workflow run scale.yml --ref <branch>`); it gates no merge. Its numbers are on the run's page and kept 90 days as `scale-<part>-<notes>`.
+
 **The emulator job (`android-emulator`, A1227, A1235).** The `android` job compiles the instrumented tests (`apps/android/app/src/androidTest`); this job runs them, with `:app:connectedDebugAndroidTest`, on a headless emulator on a hosted Ubuntu runner. `.github/scripts/android-emulator.sh` does the work:
 
 - **KVM.** The job's first step lets the runner's user open `/dev/kvm` (a udev rule, as `reactivecircus/android-emulator-runner` documents), so the emulator runs the image natively.

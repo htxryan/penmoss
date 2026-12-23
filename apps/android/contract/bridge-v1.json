@@ -719,7 +719,9 @@
       "at": 1761019200000,
       "timeZone": "America/Chicago",
       "template": "## Plan\n\n## Notes\n",
-      "request": "p-01JD2Z7Q8R4T6Y8W0E2R4T6YB9"
+      "request": "p-01JD2Z7Q8R4T6Y8W0E2R4T6YB9",
+      "salt": "01JBNOTEBOOK000000000000A1",
+      "purged": ["01JD2Z7Q8R4T6Y8W0E2R4T6YB1"]
     },
     {
       "v": 1,
@@ -2208,6 +2210,8 @@
     "{\"v\":1,\"type\":\"keys\",\"bindings\":{},\"app\":[\"app search\"]}",
     "{\"v\":1,\"type\":\"keys\",\"bindings\":{}}",
     "{\"v\":1,\"type\":\"createPeriodic\",\"kind\":\"daily\",\"day\":null,\"at\":1761019200000,\"timeZone\":\"America/Chicago\",\"template\":\"x\",\"request\":\"../x\"}",
+    "{\"v\":1,\"type\":\"createPeriodic\",\"kind\":\"daily\",\"day\":null,\"at\":1761019200000,\"timeZone\":\"America/Chicago\",\"template\":\"x\",\"salt\":7}",
+    "{\"v\":1,\"type\":\"createPeriodic\",\"kind\":\"daily\",\"day\":null,\"at\":1761019200000,\"timeZone\":\"America/Chicago\",\"template\":\"x\",\"purged\":[\"../x\"]}",
     "{\"v\":1,\"type\":\"symbols\",\"symbols\":[{\"glyph\":\"A\",\"name\":\"Letter\",\"colour\":\"accent\"}]}",
     "{\"v\":1,\"type\":\"symbols\",\"symbols\":\"★\"}",
     "{\"v\":1,\"type\":\"symbols\"}",

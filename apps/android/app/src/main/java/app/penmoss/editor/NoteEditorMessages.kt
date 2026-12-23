@@ -108,6 +108,11 @@ private fun NoteEditorController.onCreatedPeriodicMessage(message: FromEditor.Cr
     scope.launch {
         // Stored once whatever happens to the page; a note stored already is left as
         // it is (Today twice offline makes one note). Either way it opens now.
+        val held = store.periodic.heldElsewhere(message.note.id, message.kind.wire, message.period)
+        if (held != null) {
+            onPeriodicMade(held)
+            return@launch
+        }
         val made = store.periodic.addPeriodicNote(
             message.note,
             message.kind.wire,

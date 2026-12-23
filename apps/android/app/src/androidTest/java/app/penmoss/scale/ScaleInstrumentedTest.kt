@@ -1,0 +1,156 @@
+package app.penmoss.scale
+
+import android.app.Activity
+import android.content.Intent
+import android.os.Debug
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import app.penmoss.DeviceGraph
+import app.penmoss.analytics.ConsentAnswer
+import app.penmoss.analytics.OnScreen
+import app.penmoss.engine.git.AddResult
+import app.penmoss.git.LastPlace
+import app.penmoss.graph
+import app.penmoss.ui.MainActivity
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/**
+ * What a big notebook costs the phone: the Scale workflow (docs/ci.md, section 1) puts a generated
+ * notebook, a bare repository, in the app's files as `scale.git`, and this measures its first sync,
+ * the syncs after it, the lists and searches, and a launch. It prints numbers and asserts none.
+ * Skipped without a notebook, so no other run has it.
+ */
+@RunWith(AndroidJUnit4::class)
+class ScaleInstrumentedTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
+    private val graph: DeviceGraph get() = context.graph
+    private val notes = InstrumentationRegistry.getArguments().getString("scaleNotes")?.toInt() ?: 0
+
+    private fun report(what: String, value: Number, unit: String = "ms") =
+        Log.i(TAG, "[budget] scale $notes: android, $what: $value $unit")
+
+    /** [run], [times] times: the median. One that throws is said, and the rest go on. */
+    private fun step(what: String, times: Int = 3, run: suspend (Int) -> Unit) {
+        runCatching {
+            val took = (0 until times).map { n ->
+                val start = SystemClock.elapsedRealtime()
+                runBlocking { run(n) }
+                SystemClock.elapsedRealtime() - start
+            }
+            report(what, took.sorted()[times / 2])
+        }.onFailure { Log.i(TAG, "[scale] FAILED $what: $it") }
+    }
+
+    private fun memory(whenIs: String) = report("the app's memory $whenIs", Debug.getPss() / 1000, "MB")
+
+    @Test
+    fun measuresABigNotebook() {
+        val repo = File(context.filesDir, "scale.git")
+        assumeTrue("no generated notebook", repo.isDirectory && notes > 0)
+        runBlocking { graph.analytics?.answer(ConsentAnswer.NO, app.penmoss.BuildConfig.VERSION_NAME) }
+        lateinit var localId: String
+        step("add the notebook", times = 1) {
+            val added = graph.git.add("file://${repo.absolutePath}", "main", null, null, null)
+            check(added is AddResult.Added) { "not added: $added" }
+            localId = added.notebook.localId
+        }
+        val notebook = graph.git.graph(localId)
+        val store = notebook.store
+        // On screen, as it is once added: a notebook no screen has opened does not sync by itself.
+        val shown = ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_ALL_NOTEBOOKS, true))
+        shown.onActivity { MainActivity.openNotebook(it, localId) }
+        val opened = SystemClock.elapsedRealtime()
+        runBlocking {
+            var listed = false
+            while (true) {
+                val count = store.editor.noteCount()
+                if (!listed && count > 0) {
+                    listed = true
+                    report("first sync, until the first notes are listed", SystemClock.elapsedRealtime() - opened)
+                }
+                if (count >= notes && notebook.database.notes().missingIds(1).isEmpty()) break
+                check(SystemClock.elapsedRealtime() - opened < FIRST_SYNC_LIMIT_MS) { "the first sync gave up at $count notes" }
+                delay(200)
+            }
+        }
+        report("first sync, every note listed and read", SystemClock.elapsedRealtime() - opened)
+        memory("after the first sync")
+        step("sync, nothing new") { graph.git.syncNow(localId) }
+
+        step("read the note list") { check(store.editor.observeList().first().size >= notes) }
+        step("read Recent") { store.editor.observeRecent(50).first() }
+        step("read the link directory") { store.periodic.observeDirectory().first() }
+        step("read the graph's notes and links") { store.index.observeGraph().first() }
+        step("read every note's tags") { store.index.observeNoteTags().first() }
+        step("read the notes with a tag") { store.index.observeTagged("t1").first() }
+
+        val api = notebook.api
+        step("first search", times = 1) { api.searchNotes("quizzical0", limit = 30) }
+        step("search, a rare word", times = 5) { check(api.searchNotes("quizzical0", limit = 30).results.isNotEmpty()) }
+        step("search, a common word", times = 5) { api.searchNotes("ba", limit = 30) }
+        step("open tasks") { api.listTasks(limit = 100) }
+        step("properties") { api.listProperties() }
+        memory("after search")
+
+        shown.close()
+        val held = LongestMessage()
+        val launches = (0 until 4).map { launch(localId, held) }.drop(1)
+        report("launch to the notes list", launches.map { it.first }.sorted()[1])
+        report("launch, longest freeze", launches.maxOf { it.second })
+        memory("at the end")
+    }
+
+    /** A launch from the launcher to a row of the notes list: how long, and the longest freeze. */
+    private fun launch(localId: String, held: LongestMessage): Pair<Long, Long> {
+        LastPlace.write(context, LastPlace(localId, LastPlace.Kind.NOTES))
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClass(context, MainActivity::class.java)
+        held.start()
+        val start = SystemClock.elapsedRealtime()
+        return ActivityScenario.launch<MainActivity>(intent).use { scenario: ActivityScenario<out Activity> ->
+            val screen = OnScreen.of(scenario)
+            screen.waitFor("a row of the notes list", timeoutMs = 120_000) {
+                screen.nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == "noteList" && it.children.isNotEmpty() }
+            }
+            val took = SystemClock.elapsedRealtime() - start
+            SystemClock.sleep(3_000)
+            took to held.stop()
+        }
+    }
+
+    /** The longest time one message held the main thread between [start] and [stop]. */
+    private class LongestMessage {
+        @Volatile private var longest = 0L
+        private var began = 0L
+
+        fun start() {
+            longest = 0
+            Looper.getMainLooper().setMessageLogging { line ->
+                if (line.startsWith(">>>>>")) began = SystemClock.uptimeMillis()
+                else if (began > 0) longest = maxOf(longest, SystemClock.uptimeMillis() - began)
+            }
+        }
+
+        fun stop(): Long {
+            Looper.getMainLooper().setMessageLogging(null)
+            return longest
+        }
+    }
+
+    private companion object {
+        const val TAG = "Scale"
+        const val FIRST_SYNC_LIMIT_MS = 60 * 60_000L
+    }
+}

@@ -105,12 +105,14 @@ fun FolderScreen(
     onReorder: (Boolean) -> Unit = {},
     onMoveFolder: (id: String, before: String?, after: String?) -> Unit = { _, _, _ -> },
     onMoveNote: (id: String, before: String?, after: String?) -> Unit = { _, _, _ -> },
+    /** The folder has been read; until it is, neither its rows nor "This folder is empty." show. */
+    loaded: Boolean = true,
 ) {
     var menu by remember { mutableStateOf(false) }
     var sorting by remember { mutableStateOf(false) }
     // System Back ends Reorder mode first, instead of leaving the folder (T40 P4 review S6).
     BackHandler(enabled = reordering) { onReorder(false) }
-    if (onNoteLongPress != null) KeepSelectionShown(notes)
+    if (onNoteLongPress != null && loaded) KeepSelectionShown(notes)
     Scaffold(
         topBar = {
             TopAppBar(
@@ -273,6 +275,8 @@ fun FolderScreen(
                     onCommitNote = { id, before, after -> onMoveNote(id, before, after) },
                     modifier = Modifier.fillMaxSize(),
                 )
+            } else if (!loaded) {
+                Unit
             } else if (folders.isEmpty() && notes.isEmpty()) {
                 EmptyMessage("This folder is empty.")
             } else {

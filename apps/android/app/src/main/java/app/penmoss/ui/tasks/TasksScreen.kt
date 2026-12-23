@@ -23,8 +23,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -32,6 +33,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import app.penmoss.NotebookGraph
@@ -82,8 +84,9 @@ internal fun TasksRoute(
     say: (Said) -> Unit,
 ) {
     TrackedScreen("tasks")
-    val scope = rememberCoroutineScope()
-    val model = remember(graph) { TasksModel(graph, scope, say) }
+    val model = viewModel { TasksModel(graph) }
+    val sayNow by rememberUpdatedState(say)
+    LaunchedEffect(model) { model.said.collect { sayNow(it) } }
 
     LaunchedEffect(model.status, model.query) {
         // Typing asks once it pauses, not for every letter.

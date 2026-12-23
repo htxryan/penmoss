@@ -93,6 +93,13 @@ export const TO_EDITOR_PROTOCOL: ProtocolSpec = {
           presence: 'optional',
           ktDefault: 'null',
         },
+        { name: 'salt', type: f.str({ maxLen: 256 }), presence: 'optional', ktDefault: 'null' },
+        {
+          name: 'purged',
+          type: f.list(f.str({ pattern: 'NOTE_ID' })),
+          presence: 'optional',
+          ktDefault: 'emptyList()',
+        },
       ],
     },
     {

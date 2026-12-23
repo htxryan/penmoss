@@ -20,6 +20,7 @@ private data class ValidatedAdd(
 private data class RemoteNotebook(
     val notebookId: String,
     val name: String,
+    val salt: String,
     val create: Boolean,
 )
 
@@ -106,8 +107,14 @@ class GitNotebooks(
         val info = head?.let { withContext(Dispatchers.IO) { transport.read(it, listOf("$root.penmoss/notebook.json")) }["$root.penmoss/notebook.json"] }
         if (info == null) {
             if (name == null) return null
-            return RemoteNotebook(newLocalId(), name, create = true)
+            val id = newLocalId()
+            return RemoteNotebook(id, name, salt = id, create = true)
         }
+        return joined(info)
+    }
+
+    /** The notebook a `notebook.json` describes. */
+    private fun joined(info: ByteArray): RemoteNotebook {
         val parsed = attempt { Json.parseToJsonElement(info.toString(Charsets.UTF_8)) as JsonObject }.getOrNull()
             ?: throw GitRefusal("git", "The target holds a notebook.json Penmoss cannot read.")
         val id = parsed["id"].text()
@@ -115,7 +122,28 @@ class GitNotebooks(
             throw GitRefusal("git", "The target holds a notebook.json Penmoss cannot read.")
         }
         val notebookName = parsed["name"].text()?.take(MAX_NAME)?.ifEmpty { null } ?: "Notebook"
-        return RemoteNotebook(id, notebookName, create = false)
+        // As `notebookSalt` reads it (A1021): its own salt, `""` too, else its id.
+        return RemoteNotebook(id, notebookName, salt = parsed["salt"].text() ?: id, create = false)
+    }
+
+    /**
+     * The salt of notebook [localId]'s derived ids (A820, A1021), so a daily or weekly note made
+     * here is the one every device makes. Kept in the registry when the notebook is added; one
+     * added before that reads it from its clone, offline too, and keeps it. Refused rather than
+     * guessed when it cannot be read: a wrong salt would make a second note for the day.
+     */
+    suspend fun salt(localId: String): String {
+        val entry = entry(localId) ?: throw GitRefusal("not_found", "No such git notebook.")
+        entry.salt?.let { return it }
+        val path = "${GitRemotes.rootOf(entry.dir)}.penmoss/notebook.json"
+        val info = hostOps.head(entry)?.let { hostOps.headRead(localId, it, listOf(path))[path] }
+        val salt = when {
+            info != null -> joined(info).salt
+            entry.create -> entry.notebookId
+            else -> throw GitRefusal("git", "Penmoss could not read this notebook's notebook.json.")
+        }
+        store.change { registry -> registry.copy(notebooks = registry.notebooks.map { if (it.localId == localId) it.copy(salt = salt) else it }) }
+        return salt
     }
 
     /**
@@ -154,6 +182,7 @@ class GitNotebooks(
                 localId = localId,
                 notebookId = remoteNotebook.notebookId,
                 name = remoteNotebook.name,
+                salt = remoteNotebook.salt,
                 create = remoteNotebook.create,
                 remote = input.remote,
                 branch = input.branch,

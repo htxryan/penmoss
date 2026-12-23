@@ -59,6 +59,11 @@ class NotebookGraph(
     val name: String,
     /** Its notebook engine on the phone. */
     val api: NotebookApi,
+    /**
+     * The salt of the notebook's derived ids (A820), which names its daily and weekly notes as
+     * every other device does: read from the registry, or the clone, offline too.
+     */
+    val salt: suspend () -> String = { notebookId },
 ) {
     companion object {
         /**
