@@ -78,26 +78,14 @@ class NotebookScreensTest {
     }
 
     /**
-     * T39 pass 3 review (A912): a git notebook is one notebook, so a top-level folder's menu and
-     * sheet offer Move but never Turn into notebook, and nothing offers Close.
+     * T39 pass 3 review (A912): a git notebook is one notebook, so a top-level folder's menu
+     * offers Move but never Turn into notebook, and nothing offers Close.
      */
     @Test
-    fun aTopLevelFoldersSheetAndMenuOfferNoTurnIntoNotebook() {
-        var step by mutableStateOf(0)
+    fun aTopLevelFoldersMenuOffersNoTurnIntoNotebook() {
         compose.setContent {
-            PenmossTheme {
-                if (step == 0) {
-                    FolderScreen(title = "Projects", folders = emptyList(), notes = emptyList(), onBack = {}, onFolder = {}, onOpen = {})
-                } else {
-                    FolderSheet("Projects", onRename = {}, onNewSubfolder = {}, onMove = {}, onDelete = {}, onDismiss = {})
-                }
-            }
+            PenmossTheme { FolderSheet("Projects", onRename = {}, onNewSubfolder = {}, onMove = {}, onDelete = {}, onDismiss = {}) }
         }
-        compose.onNodeWithTag("folderMore").performClick()
-        compose.onNodeWithTag("folderMoveTo").assertIsDisplayed()
-        compose.onNodeWithTag("folderTurnIntoNotebook").assertDoesNotExist()
-        compose.onNodeWithTag("folderTurnBack").assertDoesNotExist()
-        step = 1
         compose.onNodeWithTag("folderAction-move").assertIsDisplayed()
         compose.onNodeWithTag("folderAction-turnIntoNotebook").assertDoesNotExist()
         compose.onNodeWithTag("folderAction-turnBack").assertDoesNotExist()

@@ -285,12 +285,7 @@ internal fun ViewSettingsSheet(state: BaseScreenState, reply: BaseScreenReply, v
                     if (!indentsProperties(view)) {
                         SheetLabel("Separator")
                         var separator by remember(view.id) { mutableStateOf(listSeparatorOf(view)) }
-                        // Saved 0.4 s after the last change, as the filter's text is.
-                        LaunchedEffect(separator) {
-                            if (separator == listSeparatorOf(view)) return@LaunchedEffect
-                            delay(400)
-                            setting("separator", if (separator == DEFAULT_LIST_SEPARATOR) null else separator)
-                        }
+                        SaveTyped(separator, listSeparatorOf(view)) { setting("separator", if (it == DEFAULT_LIST_SEPARATOR) null else it) }
                         OutlinedTextField(
                             value = separator,
                             onValueChange = { separator = it.replace("\n", "").take(8) },
@@ -364,13 +359,11 @@ private fun LayoutOptions(options: List<JsonObject>, view: BaseViewSpec, reply: 
                 val min = option.number("min") ?: 0.0
                 val max = option.number("max") ?: 100.0
                 val default = option.number("default")
-                var text by remember(view.id, key) { mutableStateOf(numberText(view.number(key) ?: default ?: min)) }
-                // Saved 0.4 s after the last change, as the separator is.
-                LaunchedEffect(text) {
-                    val value = text.toDoubleOrNull()?.coerceIn(min, max) ?: return@LaunchedEffect
-                    if (value == (view.number(key) ?: default ?: min)) return@LaunchedEffect
-                    delay(400)
-                    setting(key, if (value == default) null else if (value % 1.0 == 0.0) value.toLong() else value)
+                val saved = view.number(key) ?: default ?: min
+                var text by remember(view.id, key) { mutableStateOf(numberText(saved)) }
+                SaveTyped(text, numberText(saved)) { typed ->
+                    val value = typed.toDoubleOrNull()?.coerceIn(min, max)
+                    if (value != null && value != saved) setting(key, if (value == default) null else if (value % 1.0 == 0.0) value.toLong() else value)
                 }
                 OutlinedTextField(
                     value = text,
@@ -384,11 +377,7 @@ private fun LayoutOptions(options: List<JsonObject>, view: BaseViewSpec, reply: 
             "text" -> {
                 SheetLabel(label)
                 var text by remember(view.id, key) { mutableStateOf(view.setting(key).orEmpty()) }
-                LaunchedEffect(text) {
-                    if (text == view.setting(key).orEmpty()) return@LaunchedEffect
-                    delay(400)
-                    setting(key, text.ifEmpty { null })
-                }
+                SaveTyped(text, view.setting(key).orEmpty()) { setting(key, it.ifEmpty { null }) }
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it.replace("\n", "").take(200) },

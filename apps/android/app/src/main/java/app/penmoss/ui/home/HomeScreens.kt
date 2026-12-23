@@ -79,6 +79,7 @@ import app.penmoss.ui.common.SyncDot
 import app.penmoss.ui.common.SyncStateDot
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.TipIconButton
+import app.penmoss.ui.common.choosingNotes
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.common.underSelectionBar
 import app.penmoss.ui.folders.ReorderList
@@ -261,7 +262,7 @@ fun HomeScreen(ui: HomeUi, actions: HomeActions) {
             )
         },
         floatingActionButton = {
-            if (!ui.reordering) {
+            if (!ui.reordering && !choosingNotes()) {
                 FloatingActionButton(onClick = trackedClick("tree.new-note", actions.onNewNote)) { Icon(Icons.Default.Add, contentDescription = "New Note") }
             }
         },
@@ -385,7 +386,7 @@ fun HomeScreen(ui: HomeUi, actions: HomeActions) {
                                         item(key = "quickAccessEmpty", contentType = "hint") {
                                             Text(
                                                 // No drag to pin here, so not the web's "Drag Here to Pin"; as quiet.
-                                                "No Notes",
+                                                NO_QUICK_ACCESS,
                                                 Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("homeQuickAccessEmpty"),
                                                 style = MaterialTheme.roles.help,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,

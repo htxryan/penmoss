@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -46,6 +49,7 @@ import app.penmoss.ui.common.BaseIcon
 import app.penmoss.ui.common.ConfirmDialog
 import app.penmoss.ui.common.EmptyMessage
 import app.penmoss.ui.common.FolderIcon
+import app.penmoss.ui.common.ItemIconSheetActions
 import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.KindIcon
 import app.penmoss.ui.common.PenmossSnackbar
@@ -185,7 +189,8 @@ fun TrashScreen(
     confirming?.let { entry ->
         ConfirmDialog(
             title = "Delete “${entry.title}” for Good?",
-            body = "It can’t be restored on this phone or any other device. You’ll be asked for your fingerprint, face or screen lock.",
+            body = "It leaves this notebook on every device; the repository’s git history still keeps its content. " +
+                "You’ll be asked for your fingerprint, face or screen lock.",
             confirmLabel = "Delete for Good",
             confirmEvent = "trash.delete-for-good.confirm",
             cancelEvent = "trash.delete-for-good.cancel",
@@ -234,6 +239,7 @@ private fun TrashRowView(entry: TrashEntryUi, enabled: Boolean, onRestore: () ->
                 onClick = trackedClick("trash.delete-for-good", onDelete),
                 enabled = enabled && !entry.waiting,
                 modifier = Modifier.testTag("deleteForGood-${entry.id}"),
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
             ) { Text("Delete for Good") }
         }
     }
@@ -261,29 +267,50 @@ fun NoteActionsSheet(
     onDuplicate: (() -> Unit)? = null,
     /** Move to Notebook… and Copy to Notebook… (PEN-217): none offered with no other notebook. */
     onTransfer: ((move: Boolean) -> Unit)? = null,
+    /** Whether it is in Quick Access, and pinning or unpinning it; none offered when null. */
+    pinned: Boolean? = null,
+    onPin: () -> Unit = {},
+    /** Its id, for Set Icon… and Remove Icon while the Icons plugin is on (PEN-371). */
+    noteId: String? = null,
+    /** Add Tag… or Remove Tag… (PEN-311 item 1); none offered when null. */
+    onTag: ((add: Boolean) -> Unit)? = null,
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val tracked = rememberTrackedDialog("noteMenu")
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         SheetTitle(Items.noteTitle(title))
         Box(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
-            Column(Modifier.fillMaxWidth()) {
-                // New's Note and Folder, beside the note, as the Mac's (PEN-341).
+            // Scrolls: in large text it can be taller than a small phone's sheet.
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                // New's Note and Folder, beside the note, as the Mac's (PEN-341), then the Mac's menu in its order.
                 if (onNewNoteHere != null || onNewFolderHere != null) {
                     SheetSubmenu("New", "noteAction-new", event = "tree.note-menu.new") {
                         onNewNoteHere?.let { SheetIconAction(SettingsIcons.Note, "Note", "noteAction-newNote", event = "tree.note-menu.new-note", tracked.done(it)) }
                         onNewFolderHere?.let { SheetIconAction(SettingsIcons.FolderPlus, "Folder", "noteAction-newFolder", event = "tree.note-menu.new-folder", tracked.done(it)) }
                     }
                 }
+                onCopyAgentReference?.let { SheetAction("Copy Agent Reference", "noteAction-copyAgentReference", event = "tree.note-menu.copy-agent-reference", tracked.done(it)) }
+                if (pinned != null) {
+                    SheetAction(
+                        if (pinned) "Unpin from Quick Access" else "Pin to Quick Access",
+                        "noteAction-pin",
+                        event = if (pinned) "tree.note-menu.quick-access.unpin" else "tree.note-menu.quick-access.pin",
+                        tracked.done(onPin),
+                    )
+                }
+                SheetAction("Rename", "noteAction-rename", event = "tree.note-menu.rename", tracked.done(onRename))
+                onDuplicate?.let { SheetAction(TransferWords.DUPLICATE, "noteAction-duplicate", event = "tree.note-menu.duplicate", tracked.done(it)) }
+                noteId?.let { id -> ItemIconSheetActions("note", id, title, "noteAction", done = { tracked.done(it) }) }
                 SheetAction("Move to Folder…", "noteAction-move", event = "tree.note-menu.move", tracked.done(onMove))
                 onTransfer?.let { transfer ->
                     SheetAction(TransferWords.menu(move = true), "noteAction-moveToNotebook", event = "tree.transfer.move", tracked.done { transfer(true) })
                     SheetAction(TransferWords.menu(move = false), "noteAction-copyToNotebook", event = "tree.transfer.copy", tracked.done { transfer(false) })
                 }
-                SheetAction("Rename", "noteAction-rename", event = "tree.note-menu.rename", tracked.done(onRename))
-                onDuplicate?.let { SheetAction(TransferWords.DUPLICATE, "noteAction-duplicate", event = "tree.note-menu.duplicate", tracked.done(it)) }
-                onCopyAgentReference?.let { SheetAction("Copy Agent Reference", "noteAction-copyAgentReference", event = "tree.note-menu.copy-agent-reference", tracked.done(it)) }
-                SheetAction("Move to Trash", "noteAction-trash", event = "tree.note-menu.trash", tracked.done(onTrash))
+                onTag?.let { tag ->
+                    SheetAction("Add Tag…", "noteAction-addTag", event = "tree.note-menu.add-tag", tracked.done { tag(true) })
+                    SheetAction("Remove Tag…", "noteAction-removeTag", event = "tree.note-menu.remove-tag", tracked.done { tag(false) })
+                }
+                SheetAction("Move to Trash", "noteAction-trash", event = "tree.note-menu.trash", tracked.done(onTrash), danger = true)
             }
         }
     }

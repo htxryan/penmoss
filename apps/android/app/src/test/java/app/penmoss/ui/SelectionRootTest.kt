@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -116,7 +117,7 @@ class SelectionRootTest {
         openHome()
         compose.onNodeWithText("Soup").performTouchInput { longClick() }
         compose.onNodeWithText("Tea").performClick()
-        compose.onNodeWithTag("selectionCount").assertTextEquals("2 selected")
+        compose.onNodeWithTag("selectionCount").assertTextEquals("2 Selected")
         compose.onNodeWithTag("selectionTrash").performClick()
         await { exists(hasText("Moved 2 notes to Trash")) }
         assertEquals(listOf("a", "b"), inTrash())
@@ -155,8 +156,11 @@ class SelectionRootTest {
         compose.onNodeWithText("Soup").performTouchInput { longClick() }
         // Covered by the selection bar: Search and ⋮ are not in the tree TalkBack reads.
         await { !exists(hasTestTag("homeMore")) }
+        // The + would lie over the notes being chosen.
+        compose.onNodeWithContentDescription("New Note").assertDoesNotExist()
         compose.onNodeWithTag("selectionClose").performClick()
         await { exists(hasTestTag("homeMore")) }
+        compose.onNodeWithContentDescription("New Note").assertIsDisplayed()
     }
 
     @Test
@@ -164,11 +168,11 @@ class SelectionRootTest {
         openHome()
         compose.onNodeWithText("Soup").performTouchInput { longClick() }
         compose.onNodeWithText("Tea").performClick()
-        compose.onNodeWithTag("selectionCount").assertTextEquals("2 selected")
+        compose.onNodeWithTag("selectionCount").assertTextEquals("2 Selected")
         // Tea goes to Trash elsewhere: the bar now acts on Soup alone.
         runBlocking { graph.store.trash.moveToTrash("b") }
         await { !exists(hasText("Tea")) }
-        await { exists(hasText("1 selected")) }
+        await { exists(hasText("1 Selected")) }
         compose.onNodeWithTag("selectionTrash").performClick()
         await { inTrash() == listOf("a", "b") }
         assertEquals(listOf("c"), listed())

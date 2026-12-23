@@ -14,16 +14,13 @@ import kotlinx.coroutines.delay
 // What Tags asks of the notebook: renaming and changing tags, and their descriptions.
 /** What Tags' route asks of the engine and the sync (TG3): a fake in tests. */
 internal interface TagRenamer {
-    /** Renames [from] to [to] in every note; [noteIds] are those this phone holds. The notes renamed. */
-    suspend fun rename(from: String, to: String, noteIds: List<String>): List<String>
-
     /** Sends this phone's edits now ("Sync now"). */
     fun syncNow()
 
-    /** After a rename: a sync now, and one more a few seconds on, once the engine has rewritten the notes (review S5). */
+    /** After a change: a sync now, and one more a few seconds on, once the engine has rewritten the notes (review S5). */
     fun syncAfterRename()
 
-    /** Delete… and Merge Into… (PEN-216): the changes in every note, with an undo id. */
+    /** Rename…, Merge Into… and Delete… (PEN-216): the changes in every note, with an undo id. */
     suspend fun change(changes: List<TagChange>): TagChangeReply = throw UnsupportedOperationException("change")
 
     /** Their Undo, while the notebook's page is open. */
@@ -31,9 +28,6 @@ internal interface TagRenamer {
 }
 
 internal class GraphTagRenamer(private val graph: NotebookGraph) : TagRenamer {
-    override suspend fun rename(from: String, to: String, noteIds: List<String>): List<String> =
-        graph.api.renameTag(from, to, noteIds).notes
-
     override suspend fun change(changes: List<TagChange>): TagChangeReply = graph.api.changeTags(changes)
 
     override suspend fun undo(undo: String): TagChangeReply = graph.api.undoTagChange(undo)

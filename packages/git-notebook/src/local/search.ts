@@ -100,6 +100,9 @@ interface LocalBacklink {
   count: number;
 }
 
+/** The most notes a search of filters alone lists. */
+const BROWSE_LIMIT = 200;
+
 /** What hybrid says without meaning (A843), and what meaning says while it is indexing. */
 const WORDS_ONLY_NOTICE = 'A git notebook searches words only: these are keyword results.';
 export { coverageNotice };
@@ -216,7 +219,10 @@ export class LocalSearch {
     const matchCase = input.matchCase === true;
     const query = parsed.words.trim();
     const operated = parsed.operators.length > 0 || matchCase;
-    if (!query && !operated) {
+    // Someone at Search with only its filters set: every note passing them, as the Mac lists them.
+    const browsing =
+      input.typing === true && !query && Boolean(input.tag || input.folderId || input.after);
+    if (!query && !operated && !browsing) {
       throw new LocalError(400, 'invalid_request', parsed.problems[0] ?? 'q must not be empty');
     }
     const problem = parsed.problems.length > 0 ? { notice: parsed.problems.join(' ') } : {};
@@ -269,7 +275,9 @@ export class LocalSearch {
       (input.after == null || updatedAt > input.after) &&
       (input.before == null || updatedAt < input.before) &&
       operatorsPass(id);
-    const limit = input.every ? Infinity : Math.min(Math.max(input.limit ?? 10, 1), 50);
+    const limit = input.every
+      ? Infinity
+      : Math.min(Math.max(input.limit ?? 10, 1), browsing ? BROWSE_LIMIT : 50);
     const shownLine = (id: string): { snippet: string } | Record<string, never> => {
       if (parsed.operators.length === 0) return {};
       const note = this.notes.cached(id);
@@ -289,7 +297,7 @@ export class LocalSearch {
       updatedAt: note.updatedAt,
       sources: ['full-text'],
     });
-    // Operators and no words (PEN-378): every note passing, newest first.
+    // Operators or filters and no words (PEN-378): every note passing, newest first.
     if (!query) {
       const results = this.notes
         .live({ items: true })

@@ -224,6 +224,7 @@ class FolderOps(
         val siblings = db.folders().children(folder.parentId).map { FolderTree.ReorderSibling(it.id, it.position) }
         val key = FolderTree.reorderKey(siblings, id, before, after)
         db.folders().setPosition(id, key.position)
+        key.respace.forEach { (sibling, position) -> db.folders().setPosition(sibling, position) }
         db.folderOps().insert(
             FolderOpEntity(
                 folderId = id, kind = FolderOpEntity.REORDER,
@@ -342,6 +343,7 @@ class FolderOps(
                         val siblings = db.folders().children(folder.parentId).map { FolderTree.ReorderSibling(it.id, it.position) }
                         val key = FolderTree.reorderKey(siblings, folder.id, op.placeBefore, op.placeAfter)
                         db.folders().setPosition(folder.id, key.position)
+                        key.respace.forEach { (sibling, position) -> db.folders().setPosition(sibling, position) }
                     }
                 }
                 FolderOpEntity.MERGE -> {

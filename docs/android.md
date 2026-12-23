@@ -204,13 +204,13 @@ Install the debug build, with a notebook added.
 Install the debug build, and keep the same notebook open in the Mac app.
 
 1. **Move from the note.**
-   1. Open a note, tap the menu (⋮) and choose **Move to folder…**. The picker shows **Top level** and every folder, nested, with a tick on the note's folder.
+   1. Open a note, tap the menu (⋮) and choose **Move to folder…**. The picker shows **Top Level** and every folder, nested, with a tick on the note's folder.
    2. Pick a folder two levels down. Back on Home, open that folder: the note is there, at the end.
    3. On the web, the note is in that folder within a minute.
 2. **Move from a list, offline.**
    1. Turn on airplane mode.
    2. On Home, in All notes or in a folder, long-press a note. The phone gives a short buzz and the picker opens.
-   3. Move the note to the top level. A snackbar says "Moved to Top level.", and the lists show it there.
+   3. Move the note to the top level. A snackbar says "Moved to the top level.", and the lists show it there.
    4. Settings → the notebook → **Sync** says Offline, with a change not pushed. Turn airplane mode off: once it says Synced, the note is at the top level on the Mac.
 3. **Tags.**
    1. Open a note that has tags on the web. Choose ⋮ → **Tags…**: the sheet lists the same tags as the web shows under the title.
@@ -221,7 +221,7 @@ Install the debug build, and keep the same notebook open in the Mac app.
    6. In airplane mode, add another tag and remove it again. Turn airplane mode off: the web follows.
    7. While the sheet is open on the phone, add a tag on the web: the phone's sheet shows it within about ten seconds (the open note checks for changes every 10 s).
 4. **New note in a folder.**
-   1. On Home, tap **+**. The picker is titled "New note in…", with a tick on **Top level**.
+   1. On Home, tap **+**. The picker is titled "New note in…", with a tick on **Top Level**.
    2. Pick a folder. The note opens with the caret in the title and the keyboard up (A392). Type a title and a line, then go Back: the note is listed in that folder.
    3. Open a folder and tap its **+**: the note is made in that folder without asking. In the folder's ⋮ menu, **New note in…** opens the picker with this folder ticked.
    4. Repeat both in airplane mode: the notes open and are listed straight away. Back online, the web shows them in their folders, with their text.
@@ -382,7 +382,7 @@ The emulator walk-through is in [`docs/evidence/t40/p4/p4.md`](evidence/t40/p4/p
 5. **Reorder.** In a Manual folder (or Home's manual top level), ⋮ → **Reorder**: each row has a drag handle. Drag the last folder to the top: it moves with a tick at each slot and stays after Done; the web shows the same order after a sync. With TalkBack on, focus a row: "Folder, 2 of 3"; its actions offer Move up and Move down. With a hardware keyboard, Alt+↑/↓ moves the focused row. Reorder a note the same way in its folder. (Alpha and Last-modified folders offer no Reorder; Home's top level reorders folders only, its notes list being Recent.)
 6. **Delete.** Long-press a folder holding notes and a subfolder → **Delete**: "N notes and M subfolders move to X". Delete: the notes are at the top level (or the parent) on both, the subfolder is gone. Delete a folder on the web while a rename of it from the phone is unsent: the phone drops the rename and says the folder was deleted on another device.
 7. **Rename from lists.** Long-press a note → **Rename**: the note opens with the caret in its title; edit it and go back: the list shows the new title.
-8. **Breadcrumb.** Open a note in a folder: the top bar shows "Projects › Penmoss" under Back. Tap it: the folder opens (Back from it goes Home, not back to the note). Long-press it: every level lists; each opens its folder. A note at the top level shows "Top level"; tapping it goes Home.
+8. **Breadcrumb.** Open a note in a folder: the top bar shows "Projects › Penmoss" under Back. Tap it: the folder opens (Back from it goes Home, not back to the note). Long-press it: every level lists; each opens its folder. A note at the top level shows "Top Level"; tapping it goes Home.
 9. **Offline.** In airplane mode, make, rename, move, sort and reorder folders: each shows at once, and the notebook's Sync tab says Offline, with changes not pushed. Turn airplane mode off: once it says Synced, the Mac has them all.
 10. **Sync icon and Trash.** A note filed into a folder made offline shows no warnings; Trash and version history work as before (P3a, P3b).
 

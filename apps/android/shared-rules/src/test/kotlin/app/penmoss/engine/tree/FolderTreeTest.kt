@@ -102,6 +102,23 @@ class FolderTreeTest {
         assertEquals(true, OrderKeys.isValid(key.position))
     }
 
+    /** Two devices adding at one spot give two rows one key (PEN-435): a row still goes between them. */
+    @Test
+    fun aRowGoesBetweenTwoWithTheSameKey() {
+        val siblings = listOf(
+            FolderTree.ReorderSibling("a", "a1"),
+            FolderTree.ReorderSibling("b", "a1"),
+            FolderTree.ReorderSibling("c", "a2"),
+            FolderTree.ReorderSibling("d", "a3"),
+        )
+        val key = FolderTree.reorderKey(siblings, "d", before = "b", after = null)
+        val after = siblings.map { FolderTree.ReorderSibling(it.id, if (it.id == "d") key.position else key.respace[it.id] ?: it.position) }
+        assertEquals(listOf("a", "d", "b", "c"), after.sortedWith { x, y -> FolderTree.compareOrder(x.position, x.id, y.position, y.id) }.map { it.id })
+        assertEquals(setOf("b"), key.respace.keys)
+        // At either end of the tie there is room already.
+        assertEquals(emptyMap<String, String>(), FolderTree.reorderKey(siblings, "d", before = "a", after = null).respace)
+    }
+
     /** Empty positions, before any tree arrived, reorder to a valid key (T40 P4, A443). */
     @Test
     fun reorderKeysFromNothingAreValid() {

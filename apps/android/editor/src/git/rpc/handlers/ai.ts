@@ -93,7 +93,8 @@ export function createAiHandlers(ctx: RpcContext): Record<AiOp, OpHandler> {
         if (inside && !inside.has(each.folderId ?? '')) continue;
         if (await describer.wants(each.id)) ids.push(each.id);
       }
-      void describer.batch(ids);
+      // `count` only asks how many would go: the app says so before anything is sent.
+      if (args['count'] !== true) void describer.batch(ids);
       return done({ count: ids.length });
     },
 

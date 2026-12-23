@@ -377,7 +377,16 @@ fun SheetTitle(text: String, modifier: Modifier = Modifier, padded: Boolean = tr
  * one, as the Mac's menu does. [detail] is said quietly at the row's end, as a day beside "Tomorrow".
  */
 @Composable
-fun SheetAction(text: String, tag: String, event: String, onClick: () -> Unit, checked: Boolean? = null, detail: String? = null) {
+fun SheetAction(
+    text: String,
+    tag: String,
+    event: String,
+    onClick: () -> Unit,
+    checked: Boolean? = null,
+    /** In the danger colour, as the Mac's menus have what deletes. */
+    danger: Boolean = false,
+    detail: String? = null,
+) {
     if (checked == null) {
         Text(
             text,
@@ -387,6 +396,7 @@ fun SheetAction(text: String, tag: String, event: String, onClick: () -> Unit, c
                 .padding(horizontal = 24.dp, vertical = 16.dp)
                 .testTag(tag),
             style = MaterialTheme.roles.rowLabel,
+            color = if (danger) MaterialTheme.colorScheme.error else Color.Unspecified,
         )
         return
     }
@@ -456,6 +466,18 @@ fun DropdownIconItem(icon: ImageVector, text: String, tag: String, event: String
         leadingIcon = { Icon(icon, contentDescription = null, Modifier.size(20.dp)) },
         onClick = trackedClick(event, onClick),
         modifier = Modifier.testTag(tag),
+    )
+}
+
+/** The field over a list that narrows it as it is typed: Tags' and Properties'. */
+@Composable
+fun ListFilterField(value: String, onValue: (String) -> Unit, hint: String, tag: String) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValue,
+        singleLine = true,
+        placeholder = { Text(hint) },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag(tag),
     )
 }
 

@@ -211,19 +211,15 @@ export class EditorHost extends HostNoteActions {
       case 'keys':
         this.keys.set(message.bindings, message.app);
         return;
+      case 'setTag':
       case 'setDescription':
       case 'setAiDescription':
       case 'answerDescription':
-        this.describe(message);
-        break;
-      case 'setTag':
-        this.setTag(message.noteId, message.tag, message.on);
-        return;
       case 'setProperty':
       case 'renameProperty':
       case 'retypeProperty':
       case 'removeProperty':
-        this.property(message);
+        this.changeDetails(message);
         return;
       case 'copy':
         this.copy(message.noteId, message.format, message.scope);

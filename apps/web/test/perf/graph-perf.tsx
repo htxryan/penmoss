@@ -16,7 +16,7 @@ const notes = syntheticGraph(
   Number(params.get('seed') ?? 1),
 );
 const names = ['Journal', 'Projects', 'Areas', 'Reading', 'Inbox'];
-const groups = [...names.map((name) => ({ id: name, name })), { id: null, name: 'Top level' }];
+const groups = [...names.map((name) => ({ id: name, name })), { id: null, name: 'Top Level' }];
 
 createRoot(document.getElementById('root')!).render(
   <GraphView

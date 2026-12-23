@@ -38,7 +38,7 @@ import app.penmoss.engine.notes.DeepLinks
 import app.penmoss.engine.settings.PluginFeatures
 import app.penmoss.git.setAsHomepage
 import app.penmoss.ui.common.Items
-import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.NameField
 import app.penmoss.ui.common.Said
 import app.penmoss.ui.common.SheetAction
 import app.penmoss.ui.common.SheetTitle
@@ -71,6 +71,13 @@ internal fun BaseActionsSheet(
             SheetTitle(Items.noteTitle(reply.base.title))
             SheetAction("Base Settings…", "baseActionSettings", "base.actions.settings", { then(BaseSheet.Settings) })
             SheetAction("Rename Base", "baseActionRename", "base.actions.rename", { then(BaseSheet.RenameBase) })
+            SheetAction("View Metadata", "baseActionInfo", "note.menu.metadata", { then(BaseSheet.Info) })
+            SheetAction("Comments", "baseActionComments", "note.menu.comments", { then(BaseSheet.Comments) })
+            SheetAction("Version History", "baseActionHistory", "note.menu.history", { then(BaseSheet.History) })
+            SheetAction("Copy Agent Reference", "baseActionCopyReference", "note.menu.copy-agent-reference", {
+                then(null)
+                onCopyAgentReference()
+            })
             SheetAction(
                 if (pinned) "Unpin from Quick Access" else "Pin to Quick Access",
                 "baseActionPin",
@@ -87,10 +94,6 @@ internal fun BaseActionsSheet(
                     say(Said(setAsHomepage(context, graph.localId, state.baseId), SnackbarTone.Done))
                 })
             }
-            SheetAction("Copy Agent Reference", "baseActionCopyReference", "note.menu.copy-agent-reference", {
-                then(null)
-                onCopyAgentReference()
-            })
             if (relayUrl != null) {
                 SheetAction("Open in Browser", "baseActionOpenInBrowser", "note.menu.open-in-browser", {
                     then(null)
@@ -102,13 +105,10 @@ internal fun BaseActionsSheet(
                 })
             }
             SheetAction("Move to Folder…", "baseActionMove", "note.menu.move", { then(BaseSheet.MoveBase) })
-            SheetAction("View Metadata", "baseActionInfo", "note.menu.metadata", { then(BaseSheet.Info) })
-            SheetAction("Comments", "baseActionComments", "note.menu.comments", { then(BaseSheet.Comments) })
-            SheetAction("History", "baseActionHistory", "note.menu.history", { then(BaseSheet.History) })
             SheetAction("Move to Trash", "baseActionTrash", "note.menu.trash", {
                 then(null)
                 onTrash()
-            })
+            }, danger = true)
         }
     }
 }
@@ -182,7 +182,7 @@ internal fun BaseOptionsSheet(state: BaseScreenState, reply: BaseScreenReply, vi
                 })
             }
             if (reply.definition.views.size > 1) {
-                SheetAction("Delete View…", "baseOptionsDelete", "base.view.delete", { then(BaseSheet.DeleteView) })
+                SheetAction("Delete View…", "baseOptionsDelete", "base.view.delete", { then(BaseSheet.DeleteView) }, danger = true)
             }
         }
     }
@@ -206,10 +206,9 @@ internal fun BaseNewViewSheet(state: BaseScreenState, reply: BaseScreenReply, on
         SheetBody("baseNewViewSheet") {
             SheetTitle("New View")
             SheetLabel("Name")
-            OutlinedTextField(
+            NameField(
                 value = name,
                 onValueChange = { name = it.replace("\n", " ") },
-                singleLine = true,
                 placeholder = { Text("Such as Finished This Year") },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { trackedClick("base.view.new-confirm", add)() }),

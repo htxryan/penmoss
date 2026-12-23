@@ -18,11 +18,13 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import app.penmoss.ui.common.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -34,6 +36,7 @@ import androidx.compose.material3.Text
 import app.penmoss.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -111,9 +114,16 @@ internal fun targetOf(session: AgentSession): CommentTarget =
 internal fun sessionLabel(session: AgentSession): String =
     session.label.ifBlank { session.name.ifBlank { session.key } }.take(CommentLimits.MAX_TARGET_LABEL)
 
-/** A session's row, in the Mac's words: its label, and when it was last seen if not running. */
-internal fun sessionRow(session: AgentSession, now: Long): String =
-    if (session.active) sessionLabel(session) else "${sessionLabel(session)} (last seen ${shortWhen(session.lastSeen, now)})"
+/**
+ * A session's row, in the Mac's words: its label, with its name when another of [all] has the same
+ * one, and when it was last seen if not running.
+ */
+internal fun sessionRow(session: AgentSession, now: Long, all: List<AgentSession> = emptyList()): String {
+    val label = sessionLabel(session)
+    val shared = session.name.isNotBlank() && all.any { it.key != session.key && sessionLabel(it) == label }
+    val named = if (shared) "$label · ${session.name}" else label
+    return if (session.active) named else "$named (last seen ${shortWhen(session.lastSeen, now)})"
+}
 
 /** What Send to… says with no session to offer: how to start one, in the Mac's words (PEN-155). */
 internal const val NO_SESSIONS_HINT = "No agent sessions yet: start one with penmoss mcp --channel."
@@ -194,9 +204,17 @@ internal fun CommentsSheet(
     }
     /** A thread to delete, waiting for the confirm. */
     var deleting by remember { mutableStateOf<String?>(null) }
+    val shown = state.shown(filter)
+    val list = rememberLazyListState()
+    // The thread picked in the note shows, however many there are before it, as the Mac's list does.
+    LaunchedEffect(state.active, filter, state.known) {
+        val at = shown.indexOfFirst { it.id == state.active }
+        if (at >= 0 && list.layoutInfo.visibleItemsInfo.none { it.key == state.active }) list.animateScrollToItem(ABOVE_THREADS + at)
+    }
     SheetOrPanel(embedded, onDismiss, sheet, "commentsSheet") {
         LazyColumn(
             Modifier.fillMaxWidth().navigationBarsPadding().testTag("commentsList"),
+            state = list,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             item {
@@ -261,7 +279,6 @@ internal fun CommentsSheet(
                     )
                 }
             }
-            val shown = state.shown(filter)
             if (shown.isEmpty()) {
                 item {
                     Text(
@@ -315,7 +332,7 @@ internal fun CommentsSheet(
     deleting?.let { threadId ->
         ConfirmDialog(
             title = "Delete This Thread?",
-            body = "Its comments are deleted on every device. To keep them, resolve it instead.",
+            body = deleteThreadBody(state.threads.firstOrNull { it.id == threadId }?.comments?.size ?: 1),
             confirmLabel = "Delete",
             confirmEvent = "comments.thread.delete.confirm",
             cancelEvent = "comments.thread.delete.cancel",
@@ -329,6 +346,13 @@ internal fun CommentsSheet(
         )
     }
 }
+
+/** The sheet's rows before its threads: the heading, the new comment (or Add Note Comment), and the filter. */
+private const val ABOVE_THREADS = 3
+
+/** Delete Thread's confirm, in the Mac's words. */
+internal fun deleteThreadBody(comments: Int): String =
+    "${if (comments == 1) "Its comment is" else "Its $comments comments are"} deleted on every device. To keep them, resolve it instead."
 
 /** What a thread on the note as a whole shows for its quote, in the web's words. */
 internal const val NOTE_AS_A_WHOLE = "The note as a whole"
@@ -469,7 +493,8 @@ private fun ThreadCard(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Quote(thread.quote, thread.orphaned, thread.range, thread.note, thread.place, noun)
-            NoteComments.deliveryText(thread)?.let {
+            // Where it stands with its agent session, while it is open, as the Mac says it.
+            NoteComments.deliveryText(thread)?.takeIf { thread.status == ThreadStatus.OPEN }?.let {
                 // Not sent: in the error colour.
                 val failed = thread.delivery?.state == DeliveryState.FAILED
                 Text(
@@ -481,7 +506,7 @@ private fun ThreadCard(
             }
         }
         // Not sent (the session is gone, A1062): pick another, as the Mac offers.
-        if (editable && NoteComments.sendAgain(thread)) {
+        if (editable && thread.status == ThreadStatus.OPEN && NoteComments.sendAgain(thread)) {
             TextButton(onClick = trackedClick("comments.send-again", onSendTo), modifier = Modifier.testTag("commentSendAgain-${thread.id}")) { Text("Send Again") }
         }
         thread.comments.forEachIndexed { index, comment ->
@@ -510,31 +535,42 @@ private fun ThreadCard(
                 color = colors.onSurfaceVariant,
             )
         }
-        if (active && editable) {
-            if (thread.status == ThreadStatus.OPEN) {
-                OutlinedTextField(
-                    value = reply,
-                    onValueChange = { reply = it },
-                    label = { Text("Reply") },
-                    modifier = Modifier.fillMaxWidth().testTag("commentReply-${thread.id}"),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                )
+        if (!editable) return@Column
+        val open = thread.status == ThreadStatus.OPEN
+        if (active && open) {
+            OutlinedTextField(
+                value = reply,
+                onValueChange = { reply = it },
+                label = { Text("Reply") },
+                modifier = Modifier.fillMaxWidth().testTag("commentReply-${thread.id}"),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            )
+        }
+        // On every thread, as the Mac's: one not picked offers Reply, which opens it.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (active && open) {
+                TextButton(
+                    onClick = trackedClick("comments.reply.send") { if (onReply(reply)) reply = "" },
+                    enabled = NoteComments.usable(reply) != null,
+                    modifier = Modifier.testTag("commentSendReply-${thread.id}"),
+                ) { Text("Reply") }
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (thread.status == ThreadStatus.OPEN) {
-                    TextButton(
-                        onClick = trackedClick("comments.reply.send") { if (onReply(reply)) reply = "" },
-                        enabled = NoteComments.usable(reply) != null,
-                        modifier = Modifier.testTag("commentSendReply-${thread.id}"),
-                    ) { Text("Reply") }
-                    TextButton(onClick = trackedClick("comments.resolve") { onStatus(ThreadStatus.RESOLVED) }, modifier = Modifier.testTag("commentResolve-${thread.id}")) { Text("Resolve") }
-                } else {
-                    TextButton(onClick = trackedClick("comments.reopen") { onStatus(ThreadStatus.OPEN) }, modifier = Modifier.testTag("commentReopen-${thread.id}")) { Text("Reopen") }
-                }
+            if (open) {
+                TextButton(onClick = trackedClick("comments.resolve") { onStatus(ThreadStatus.RESOLVED) }, modifier = Modifier.testTag("commentResolve-${thread.id}")) { Text("Resolve") }
+            } else {
+                TextButton(onClick = trackedClick("comments.reopen") { onStatus(ThreadStatus.OPEN) }, modifier = Modifier.testTag("commentReopen-${thread.id}")) { Text("Reopen") }
+            }
+            if (active && open) {
                 TextButton(onClick = trackedClick("comments.send-to", onSendTo), modifier = Modifier.testTag("commentSendTo-${thread.id}")) { Text("Send To…") }
-                // The web's name for it (T39 pass 3, A909).
-                TextButton(onClick = trackedClick("comments.thread.delete", onDeleteThread), modifier = Modifier.testTag("commentDeleteThread-${thread.id}")) { Text("Delete Thread") }
+            } else if (open) {
+                TextButton(onClick = trackedClick("comments.reply", onSelect), modifier = Modifier.testTag("commentStartReply-${thread.id}")) { Text("Reply") }
             }
+            // The web's name for it (T39 pass 3, A909).
+            TextButton(
+                onClick = trackedClick("comments.thread.delete", onDeleteThread),
+                modifier = Modifier.testTag("commentDeleteThread-${thread.id}"),
+                colors = ButtonDefaults.textButtonColors(contentColor = colors.error),
+            ) { Text("Delete Thread") }
         }
     }
 }
@@ -665,7 +701,7 @@ internal fun SendToDialog(
                 }
                 items(offered.orEmpty(), key = { "session-${it.key}" }) { session ->
                     val selected = current?.writer == session.writer && current.session == session.key
-                    TargetRow(sessionRow(session, now), selected, dimmed = !session.active, tag = "sendTo-${session.key}", onClick = tracked.done { onPick(targetOf(session)) })
+                    TargetRow(sessionRow(session, now, offered.orEmpty()), selected, dimmed = !session.active, tag = "sendTo-${session.key}", onClick = tracked.done { onPick(targetOf(session)) })
                 }
             }
         },

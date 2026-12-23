@@ -127,8 +127,11 @@ test('the Mac app on a big notebook @perf', async () => {
   await timed('first open, until the tree shows', async () => {
     await firstRunPasteUrl(first.page, `file://${REPO}`);
     // Setting Up offers it once the first sync has gone on for a while.
-    await first.page.getByRole('button', { name: 'Open Now' }).click({ timeout: FIRST_OPEN });
-    await expect(notebookSection(first.page, 'Scale')).toBeVisible({ timeout: FIRST_OPEN });
+    const openNow = first.page.getByTestId('first-run-open-now');
+    const section = notebookSection(first.page, 'Scale');
+    await expect(openNow.or(section).first()).toBeVisible({ timeout: FIRST_OPEN });
+    if (await openNow.isVisible()) await openNow.click();
+    await expect(section).toBeVisible({ timeout: FIRST_OPEN });
     await expect(rows(first)).toBeVisible({ timeout: FIRST_OPEN });
   });
   await shot(first, 'first-notes');

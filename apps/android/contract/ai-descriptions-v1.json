@@ -31,5 +31,19 @@
       "replace": true,
       "words": "2 tags will be described, replacing any description they have. Each goes to your AI provider with its notes’ titles and descriptions, two at a time."
     }
+  ],
+  "describeNotes": [
+    {
+      "count": 0,
+      "words": "Every note here is described already, or AI Descriptions is off for it."
+    },
+    {
+      "count": 1,
+      "words": "1 note has no description, or has changed since its description. Each goes to your AI provider, two at a time."
+    },
+    {
+      "count": 2,
+      "words": "2 notes have no description, or have changed since theirs. Each goes to your AI provider, two at a time."
+    }
   ]
 }

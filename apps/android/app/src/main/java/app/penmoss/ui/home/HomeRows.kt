@@ -45,8 +45,8 @@ import app.penmoss.ui.common.DropdownMenu
 import app.penmoss.ui.common.KeyChip
 import app.penmoss.ui.common.LocalKeyConflicts
 import app.penmoss.ui.common.LucideAssets
+import app.penmoss.ui.common.NameField
 import app.penmoss.ui.common.NoteItem
-import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.TipIconButton
@@ -232,6 +232,24 @@ internal fun HomeShortcutRow(
 /** One choice in a Quick Access bookmark's long-press menu (PEN-370). */
 internal data class BookmarkMenuItem(val label: String, val tag: String, val event: String, val action: () -> Unit)
 
+/** A bookmark's icon, on Home and in the drawer; a group's says whether it is [open]. */
+internal fun bookmarkIcon(bookmark: Bookmark, open: Boolean): String = when (bookmark) {
+    is Bookmark.Folder -> "folder"
+    is Bookmark.Heading -> "heading"
+    is Bookmark.Search -> "search"
+    is Bookmark.Group -> if (open) "chevron-down" else "chevron-right"
+    is Bookmark.Note -> "file-text"
+}
+
+/** What a tap on a bookmark counts as (usage analytics). */
+internal fun bookmarkEvent(bookmark: Bookmark): String = when (bookmark) {
+    is Bookmark.Folder -> "sidebar.quick-access.folder"
+    is Bookmark.Heading -> "sidebar.quick-access.heading"
+    is Bookmark.Search -> "sidebar.quick-access.search"
+    is Bookmark.Group -> "sidebar.quick-access.group.toggle"
+    is Bookmark.Note -> "sidebar.quick-access.note"
+}
+
 /**
  * A Quick Access bookmark on Home that is not a note (PEN-370): a folder, a heading, a saved
  * search, or a group (its bookmarks under it, one step in, unless it is closed). A long press
@@ -252,20 +270,8 @@ internal fun BookmarkRow(
     val lucide = rememberLucideIcons()
     val bookmark = row.bookmark
     val group = bookmark is Bookmark.Group
-    val icon = when (bookmark) {
-        is Bookmark.Folder -> "folder"
-        is Bookmark.Heading -> "heading"
-        is Bookmark.Search -> "search"
-        is Bookmark.Group -> if (open) "chevron-down" else "chevron-right"
-        is Bookmark.Note -> "file-text"
-    }
-    val clickId = when (bookmark) {
-        is Bookmark.Folder -> "sidebar.quick-access.folder"
-        is Bookmark.Heading -> "sidebar.quick-access.heading"
-        is Bookmark.Search -> "sidebar.quick-access.search"
-        is Bookmark.Group -> "sidebar.quick-access.group.toggle"
-        is Bookmark.Note -> "sidebar.quick-access.note"
-    }
+    val icon = bookmarkIcon(bookmark, open)
+    val clickId = bookmarkEvent(bookmark)
     Box(modifier) {
         Row(
             Modifier
@@ -336,10 +342,9 @@ internal fun BookmarkRenameDialog(current: String, onDismiss: () -> Unit, onSave
         confirm = { DialogButton("Save", event = "sidebar.quick-access.rename.save", onClick = save, enabled = ok, modifier = Modifier.testTag("quickAccessRenameSave")) },
         dismiss = { DialogButton("Cancel", event = "sidebar.quick-access.rename.cancel", onClick = onDismiss) },
     ) {
-        OutlinedTextField(
+        NameField(
             value = text,
             onValueChange = { text = it.replace("\n", " ").take(SearchNavCore.MAX_BOOKMARK_NAME) },
-            singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { save() }),
             modifier = Modifier.fillMaxWidth().testTag("quickAccessRenameField").typedLength("quickAccessRename", "name", text),

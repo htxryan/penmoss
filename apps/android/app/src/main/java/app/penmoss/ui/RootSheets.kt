@@ -81,6 +81,9 @@ internal sealed interface FolderNaming {
     data class Rename(val id: String, val current: String) : FolderNaming
 }
 
+/** A folder's menu: from a long press on its row, or ([ofScreen]) from the ⋮ of its own screen, which can also reorder it. */
+internal data class FolderMenu(val folder: FolderItem, val ofScreen: Boolean = false, val canReorder: Boolean = false)
+
 /**
  * State and actions for the sheets and dialogs hosted over every git-notebook screen (A6, PEN-412).
  * Plain action class composed by [RootUi]; composables in `RootDialogs*` read state and call these
@@ -104,8 +107,16 @@ internal class RootSheets(
     var acting by mutableStateOf<NoteItem?>(null)
 
     /** A long press on a folder (T40 P4, NT3–NT5): rename it, make a subfolder, move or delete it. */
-    var folderActing by mutableStateOf<FolderItem?>(null)
+    var folderActing: FolderItem?
+        get() = folderMenu?.folder
+        set(value) { folderMenu = value?.let { FolderMenu(it) } }
+
+    /** The same menu, with what it adds as a folder's screen's own ⋮. */
+    var folderMenu by mutableStateOf<FolderMenu?>(null)
     var folderKeyCounter by mutableStateOf<FolderItem?>(null)
+
+    /** Describe Notes Now asking how many of a folder's notes to send (PEN-161). */
+    var folderDescribing by mutableStateOf<FolderItem?>(null)
     var folderMigratingKeys by mutableStateOf<FolderItem?>(null)
 
     /** Add Tag… or Remove Tag… open (PEN-311 item 1), and on which notes. */
@@ -204,14 +215,17 @@ internal class RootSheets(
         }
     }
 
-    /** Describe Notes Now in a folder (PEN-161): how many go, or why none. */
+    /** How many of a folder's notes Describe Notes Now would send; null when it can't be told. */
+    suspend fun countToDescribe(folderId: String): Int? =
+        attempt { graph.api.describeAll(folderId, countOnly = true) }.getOrNull()
+
+    /** Describe Notes Now in a folder (PEN-161), once asked: how many go, or why none. */
     fun describeAll(folderId: String?) {
         keep {
             val count = attempt { graph.api.describeAll(folderId) }.getOrNull()
             say(
                 when {
                     count == null -> Said("Couldn’t start describing. Try again once the notebook is open.", SnackbarTone.Error)
-                    count == 0 && !graph.device.aiDescriptions.ready -> Said("No AI provider on this phone. Set one up in Settings → AI Descriptions.", SnackbarTone.Info)
                     count == 0 -> Said("Nothing to describe: every note that’s On has a description.", SnackbarTone.Info)
                     count == 1 -> Said("Describing 1 note.", SnackbarTone.Done)
                     else -> Said("Describing $count notes.", SnackbarTone.Done)
@@ -432,17 +446,8 @@ internal class RootSheets(
     fun moveNotes(picked: List<Picked>, folder: String?) {
         keep {
             val name = folder?.let { id -> graph.store.folders.observeFolders().first().firstOrNull { it.id == id }?.name?.ifBlank { null } }
-                ?: if (folder == null) Items.TOP_LEVEL else "the folder"
+                ?: if (folder == null) Items.THE_TOP_LEVEL else "the folder"
             say(moveNotesAndSay(graph.store, picked.map { it.id }, folder, name) { graph.sync.requestSync() })
-        }
-    }
-
-    /** Asks before deleting [folderId] (T40 P4, NT4), as Room has it now. */
-    fun askDeleteFolder(folderId: String) {
-        screenScope.launch {
-            folderDeleting = graph.store.folders.observeFolders().first()
-                .firstOrNull { it.id == folderId }
-                ?.let { FolderItem(it.id, it.name) }
         }
     }
 }

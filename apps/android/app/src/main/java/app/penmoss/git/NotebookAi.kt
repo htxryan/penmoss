@@ -12,6 +12,7 @@ internal class NotebookAi(private val hub: GitNotebookHub) {
     suspend fun change(localId: String, value: String): String? =
         attempt { hub.graph(localId).api.setAiSetting(null, value) }.getOrNull()
 
-    /** Describe Notes Now: how many notes go. */
-    suspend fun describeAll(localId: String): Int? = attempt { hub.graph(localId).api.describeAll(null) }.getOrNull()
+    /** Describe Notes Now: how many notes go, or with [countOnly] how many would, with none sent. */
+    suspend fun describeAll(localId: String, countOnly: Boolean): Int? =
+        attempt { hub.graph(localId).api.describeAll(null, countOnly) }.getOrNull()
 }

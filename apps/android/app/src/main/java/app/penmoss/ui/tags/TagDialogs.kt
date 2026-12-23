@@ -33,20 +33,18 @@ import app.penmoss.ai.TAG_DESCRIPTION_MAX
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedToggle
 import app.penmoss.analytics.typedLength
-import app.penmoss.engine.api.ApiException
 import app.penmoss.engine.api.TagsToDescribe
 import app.penmoss.engine.notes.Tags
 import app.penmoss.ui.common.ConfirmDialog
 import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.ItemIconSheetActions
+import app.penmoss.ui.common.NameField
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.SheetAction
 import app.penmoss.ui.common.SheetTitle
 import app.penmoss.ui.common.counted
-import app.penmoss.ui.common.noteCount
 import app.penmoss.ui.common.roles
-import java.io.IOException
 import kotlinx.coroutines.launch
 
 // Tags' sheets and dialogs: the tag's menu, its description, Generate All and Rename.
@@ -80,7 +78,7 @@ fun TagMenuSheet(
             SheetAction(if (described) "Edit Description…" else "Add Description…", "tagAction-describe", "tags.description.edit", tracked.done(onEditDescription))
             SheetAction("Generate AI Description", "tagAction-generate", "tags.row.generate", tracked.done(onGenerate))
             if (described) SheetAction("Clear Description", "tagAction-clear", "tags.row.clear-description", tracked.done(onClear))
-            onDelete?.let { SheetAction("Delete…", "tagAction-delete", "tags.row.delete", tracked.done(it)) }
+            onDelete?.let { SheetAction("Delete…", "tagAction-delete", "tags.row.delete", tracked.done(it), danger = true) }
         }
     }
 }
@@ -175,17 +173,6 @@ internal fun checkTagRename(from: String, value: String, known: Set<String>): Ta
     return TagRenameCheck.Ready(to, merge = to in known)
 }
 
-/** What the tag pane's status line says once a rename has started. */
-internal fun tagRenamedMessage(from: String, to: String, merge: Boolean, notes: Int): String =
-    if (merge) "Merged #$from into #$to in ${noteCount(notes)}" else "Renamed #$from to #$to in ${noteCount(notes)}"
-
-/** The words for a rename that did not start: the engine's own for a refusal. */
-internal fun tagRenameError(error: Throwable): String = when (error) {
-    is ApiException -> error.message ?: "Could not rename (${error.code})"
-    is IOException -> "The notebook didn’t answer. Try renaming again."
-    else -> "Could not rename: ${error.message}"
-}
-
 /**
  * Rename or merge a tag (T40 P6, TG3, A468): the new name, saying when it merges into a tag that
  * exists, as the web's. Online only: the engine renames it in every note. While this phone has
@@ -230,14 +217,13 @@ fun RenameTagDialog(
         title = "Rename #$from",
         content = {
             Column {
-                OutlinedTextField(
+                NameField(
                     value = value,
                     onValueChange = {
                         error = null
                         value = it
                     },
                     label = { Text("New name for #$from") },
-                    singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("tagRenameField").typedLength("tagRename", "name", value),
                 )
                 if (merge && check is TagRenameCheck.Ready) {

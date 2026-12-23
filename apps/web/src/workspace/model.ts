@@ -395,7 +395,7 @@ export interface FolderChoice {
 
 /** The top level, then every folder in the tree's own order, each before its subfolders. */
 export function folderChoices(tree: WorkspaceTree): FolderChoice[] {
-  const choices: FolderChoice[] = [{ id: null, name: 'Top level', path: 'Top level', depth: 0 }];
+  const choices: FolderChoice[] = [{ id: null, name: 'Top Level', path: 'Top Level', depth: 0 }];
   const walk = (folders: readonly FolderNode[], trail: readonly string[], depth: number) => {
     for (const folder of folders) {
       const path = [...trail, folder.name];

@@ -1,7 +1,5 @@
 package app.penmoss.ui.note
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.view.View
 import android.webkit.WebView
@@ -26,10 +24,6 @@ import app.penmoss.editor.NoteComposer
 import app.penmoss.editor.NoteEditorController
 import app.penmoss.editor.PeriodicNoteRequest
 import app.penmoss.editor.SelectionHooks
-import app.penmoss.engine.api.AiNoteStatus
-import app.penmoss.engine.api.PropertyName
-import app.penmoss.engine.api.PropertyOption
-import app.penmoss.engine.api.PropertySchemaEntry
 import app.penmoss.engine.attempt
 import app.penmoss.engine.bridge.BlockPurpose
 import app.penmoss.engine.bridge.BridgeProtocol
@@ -110,8 +104,8 @@ data class NoteLaunch(
 /**
  * State holder and action orchestrator for an open note (A6, PEN-412).
  *
- * Replaces the 45-parameter `NoteScreenState` and takes property-schema, AI-description,
- * note-key, and WebView message orchestration out of `NoteScreen` and `NotePanels`.
+ * Replaces the 45-parameter `NoteScreenState` and takes WebView message orchestration out of
+ * `NoteScreen` and `NotePanels`; what the Metadata tab changes is [NoteDetailsModel]'s.
  */
 @Stable
 internal class NoteScreenModel(
@@ -165,6 +159,7 @@ internal class NoteScreenModel(
     val linkedBases = LinkedBases(graph.store, { graph.api }, graph.device.scope, noteId, channel::send, layouts = baseLayouts::layouts)
     val composer = NoteComposer(noteId, graph.store, graph.sync, { graph.api }, graph.device.scope, channel::send, controller::notify)
     val backlinks = BacklinksModel(noteId, graph.store, graph.api, screenScope)
+    val details = NoteDetailsModel(graph, noteId, controller, context, screenScope) { snackbar.showSnackbar(it) }
 
     var ownCopy by mutableStateOf<PageNote?>(null)
 
@@ -218,18 +213,12 @@ internal class NoteScreenModel(
         private set
     var previewOpen by mutableStateOf(EditorWebView.previewOpen.value)
         private set
-    var propertySchema by mutableStateOf<Map<String, PropertySchemaEntry>>(emptyMap())
-        private set
-    var conflictingKeys by mutableStateOf<List<String>>(emptyList())
-        private set
-
     // UI overlay state.
     var explaining by mutableStateOf(false)
     var linking by mutableStateOf(false)
     var menu by mutableStateOf(false)
     var panelName by mutableStateOf<String?>(null)
     var moving by mutableStateOf<MovePick?>(null)
-    var tagging by mutableStateOf(false)
     var finding by mutableStateOf(false)
     var findRequest by mutableStateOf(FindRequest())
     var counting by mutableStateOf(false)
@@ -244,21 +233,6 @@ internal class NoteScreenModel(
     var mergePicking by mutableStateOf(false)
     var mergeInto by mutableStateOf<Pair<String, String>?>(null)
     var merging by mutableStateOf(false)
-
-    // Note key dialog state (shared by the conflict banner and the Info tab).
-    var editingKey by mutableStateOf(false)
-    var keyBusy by mutableStateOf(false)
-        private set
-
-    // AI description panel state (owned here instead of NoteInfoTab).
-    var aiEffective by mutableStateOf<AiNoteStatus?>(null)
-        private set
-    var describing by mutableStateOf(false)
-        private set
-    var describeSaid by mutableStateOf<String?>(null)
-        private set
-    var aiOpen by mutableStateOf(PanelMemory.aiOpen(context))
-        private set
 
     val create: NewNoteRequest? get() = launch.create
     val periodic: PeriodicNoteRequest? get() = launch.periodic
@@ -320,8 +294,6 @@ internal class NoteScreenModel(
             ) { list, on -> if (on) list else emptyList() }.distinctUntilChanged().collect { symbols = it }
         }
         screenScope.launch { EditorWebView.previewOpen.collect { previewOpen = it } }
-        screenScope.launch { graph.store.settings.observePropertySchema().collect { propertySchema = it } }
-        screenScope.launch { graph.store.editor.observeConflictingKeys().collect { conflictingKeys = it } }
     }
 
     /** Routes a message from the editor WebView across all note-screen listeners. */
@@ -509,132 +481,4 @@ internal class NoteScreenModel(
     }
 
     fun startExtract() = composer.askExtract()
-
-    // --- Note Keys orchestration (PEN-389) ---
-
-    fun copyKey(key: String) {
-        val clipboard = context.getSystemService(ClipboardManager::class.java)
-        clipboard?.setPrimaryClip(ClipData.newPlainText("Note Key", key))
-        screenScope.launch { snackbar.showSnackbar("Copied $key") }
-    }
-
-    fun reassignKey() {
-        keyBusy = true
-        screenScope.launch {
-            attempt {
-                val reply = graph.api.setNoteKey(noteId, reassign = true)
-                graph.database.notes().updateNoteKey(noteId, reply.key)
-                graph.sync.syncNow()
-                reply.key
-            }.onSuccess { nextKey ->
-                if (nextKey != null) snackbar.showSnackbar("Reassigned to $nextKey")
-            }.onFailure { err ->
-                snackbar.showSnackbar(err.message ?: "Could not reassign key.")
-            }
-            keyBusy = false
-        }
-    }
-
-    fun saveNoteKey(next: String?) {
-        keyBusy = true
-        screenScope.launch {
-            attempt {
-                val reply = graph.api.setNoteKey(noteId, key = next)
-                graph.database.notes().updateNoteKey(noteId, reply.key)
-                graph.sync.syncNow()
-            }.onFailure { err ->
-                snackbar.showSnackbar(err.message ?: "Could not update key.")
-            }
-            keyBusy = false
-            editingKey = false
-        }
-    }
-
-    // --- AI Descriptions orchestration (PEN-161) ---
-
-    suspend fun refreshAiStatus() {
-        aiEffective = attempt { graph.api.aiNote(noteId) }.getOrNull()
-    }
-
-    fun describeNow() {
-        screenScope.launch {
-            describing = true
-            describeSaid = null
-            val answer = attempt { graph.api.describeNow(noteId) }.getOrNull()
-            describing = false
-            describeSaid = when {
-                answer == null -> "Couldn’t reach the notebook. Try again."
-                answer.ok -> "Described just now"
-                else -> answer.message ?: "The description failed."
-            }
-        }
-    }
-
-    fun toggleAiOpen(open: Boolean) {
-        aiOpen = open
-        PanelMemory.rememberAiOpen(context, open)
-    }
-
-    // --- Property Schema orchestration (PEN-267) ---
-
-    suspend fun knownPropertyNames(): List<PropertyName> = graph.api.propertyNames()
-
-    suspend fun propertyOptionUses(name: String): Map<String, Int> =
-        graph.api.propertySchema().firstOrNull { it.name == name }?.options.orEmpty().associate { it.value to it.notes }
-
-    private suspend fun setSchema(
-        name: String,
-        type: String?,
-        options: List<PropertyOption>?,
-        renames: Map<String, String>,
-    ) {
-        val set = graph.api.setPropertySchema(name, type, options, renames)
-        graph.store.settings.setPropertySchemaLocally(
-            name,
-            set.type?.let { PropertySchemaEntry(it, set.options) },
-        )
-    }
-
-    private fun choosePropertyOptions(name: String, type: String, values: List<String>) {
-        screenScope.launch {
-            attempt {
-                if (propertySchema[name]?.type != type) setSchema(name, type, null, emptyMap())
-                if (values.isNotEmpty()) {
-                    graph.api.addPropertyOptions(name, values)
-                    graph.api.propertySchema().firstOrNull { it.name == name }?.let { now ->
-                        graph.store.settings.setPropertySchemaLocally(
-                            name,
-                            PropertySchemaEntry(now.type, now.options.map { PropertyOption(it.value, it.colour) }),
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    fun setProperty(name: String, type: String, input: String, items: List<String>) {
-        controller.setProperty(name, type, input, items)
-        if (isChoice(type)) {
-            choosePropertyOptions(name, type, if (type == "multiselect") items else listOfNotNull(input.trim().ifEmpty { null }))
-        }
-    }
-
-    fun retypeProperty(name: String, type: String) {
-        controller.retypeProperty(name, type)
-        val held = info?.properties?.firstOrNull { it.name == name }?.let(::chosenOf).orEmpty()
-        when {
-            isChoice(type) -> choosePropertyOptions(name, type, held)
-            isChoice(propertySchema[name]?.type) -> screenScope.launch { attempt { setSchema(name, null, null, emptyMap()) } }
-        }
-    }
-
-    fun createPropertyOption(name: String, value: String) {
-        choosePropertyOptions(name, propertySchema[name]?.type ?: "select", listOf(value))
-    }
-
-    fun editPropertyOptions(name: String, edit: OptionsEdit) {
-        screenScope.launch {
-            attempt { setSchema(name, propertySchema[name]?.type, edit.options, edit.renames) }
-        }
-    }
 }

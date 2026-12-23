@@ -104,6 +104,7 @@ import app.penmoss.search.SearchAnswer
 import app.penmoss.search.SearchRequest
 import app.penmoss.search.SearchResult
 import app.penmoss.search.SearchService
+import app.penmoss.search.browsable
 import app.penmoss.search.searchNotebooks
 import app.penmoss.ui.MainActivity
 import app.penmoss.ui.NOTE_ROUTE
@@ -127,6 +128,7 @@ import app.penmoss.ui.common.SheetTitle
 import app.penmoss.ui.common.SnackbarTone
 import app.penmoss.ui.common.counted
 import app.penmoss.ui.common.mark
+import app.penmoss.ui.common.noteCount
 import app.penmoss.ui.common.rememberLucideIcons
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.common.say
@@ -208,11 +210,17 @@ internal class SearchKept : ViewModel() {
 }
 
 /** The status line under the filters, as the web's (`search-status`). */
-internal fun searchStatus(query: String, view: SearchView): String {
-    if (query.isBlank()) return "Type to search every note."
+internal fun searchStatus(query: String, view: SearchView, filters: SearchFilterUi = SearchFilterUi(), saves: Boolean = false): String {
+    val browsing = query.isBlank()
+    if (browsing && !filters.filters().browsable) return if (saves) "Type to search every note, or run a saved search." else "Type to search every note."
     if (!view.answered) return if (view.searching) "Searching…" else ""
     val count = view.results.size
     view.notice?.takeIf { count == 0 }?.let { return it }
+    if (browsing) {
+        // Never a count of more than there is room for.
+        if (count >= SearchService.BROWSE_LIMIT) return "The notes edited last"
+        return noteCount(count) + filters.tag?.let { " tagged #$it" }.orEmpty()
+    }
     return if (count == 0) "No results" else counted(count, "result")
 }
 
@@ -294,6 +302,8 @@ fun SearchScreen(
         }
     }
     var picking by remember { mutableStateOf<String?>(null) }
+    // Something to find: words, or a filter that lists notes on its own, as on the Mac.
+    val asking = query.isNotBlank() || filters.filters().browsable
     Scaffold(
         snackbarHost = {
             if (snackbar != null) {
@@ -414,22 +424,22 @@ fun SearchScreen(
                 // Searching: a spinner beside the words, which moves nothing (T53 item 2: the bar
                 // above pushed the list down and back).
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (view.searching && query.isNotBlank()) {
+                    if (view.searching && asking) {
                         CircularProgressIndicator(Modifier.size(12.dp).testTag("searchSpinner"), strokeWidth = 2.dp)
                     }
-                    Text(searchStatus(query, view), style = MaterialTheme.roles.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(searchStatus(query, view, filters, savedSearches.isNotEmpty()), style = MaterialTheme.roles.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (query.isBlank()) {
+                if (!asking) {
                     Text("Narrow it with path:, tag: or [property].", style = MaterialTheme.roles.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            if (query.isNotBlank() && view.answered && !view.searching && view.results.isEmpty() && actions.isEmpty()) {
-                EmptyMessage(view.notice ?: "No notes match “${query.trim()}”")
+            if (asking && view.answered && !view.searching && view.results.isEmpty() && actions.isEmpty()) {
+                EmptyMessage(view.notice ?: if (query.isBlank()) "No notes match these filters" else "No notes match “${query.trim()}”")
             }
             // The last results fade while the answer to what was typed is on its way.
-            LazyColumn(Modifier.alpha(if (view.searching && query.isNotBlank()) 0.55f else 1f).testTag("searchResults"), state = list) {
+            LazyColumn(Modifier.alpha(if (view.searching && asking) 0.55f else 1f).testTag("searchResults"), state = list) {
                 // Nothing typed: the saved searches (PEN-378), as the Mac lists them.
-                if (query.isBlank() && savedSearches.isNotEmpty()) {
+                if (!asking && savedSearches.isNotEmpty()) {
                     item(key = "saved", contentType = "heading") { SearchHeading("Saved Searches") }
                     items(savedSearches, key = { "saved:${it.id}" }, contentType = { "saved" }) { search ->
                         Column(
@@ -688,7 +698,7 @@ internal fun SearchRoute(
     val key = listOf(query, filters, searches, matchCase)
     val kept = viewModel { SearchKept() }
     val view by produceState(kept.view, key) {
-        if (query.isBlank()) {
+        if (query.isBlank() && !filters.filters().browsable) {
             value = SearchView()
             kept.view = value
             return@produceState

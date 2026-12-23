@@ -72,6 +72,15 @@ class NoteStoreTest {
         assertEquals("f", store.editor.note("a")?.folderId)
     }
 
+    /** A link to a note deleted for good, or mistyped: nothing to list, and nothing left behind. */
+    @Test
+    fun aNoteTheEngineHasNotLeavesNoRow() = runTest {
+        val sent = store.content("missing")
+        store.saveExchange(Exchange.decide(sent, Exchange.entry(sent), BatchNoteReply("missing")))
+        assertNull(store.editor.note("missing"))
+        assertTrue(store.editor.observeList().first().isEmpty())
+    }
+
     /** A new tree writes only what differs, and ends where writing it whole would. */
     @Test
     fun aNewTreeMovesRenumbersAndUnfilesWhatChanged() = runTest {

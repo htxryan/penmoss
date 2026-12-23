@@ -455,8 +455,8 @@ export function tagsToDescribe(
 /**
  * The words the Mac and Android say about descriptions (A1677), kept once here and exported to
  * Android in `apps/android/contract/ai-descriptions-v1.json` (A1646): each prompt's warning
- * without the token that carries the text, Generate All's confirmation, and Choose an AI
- * Provider's body. A `{count}` is filled in by the client.
+ * without the token that carries the text, what Generate All and Describe Notes Now ask, and
+ * Choose an AI Provider's body. A `{count}` is filled in by the client.
  */
 export const AI_DESCRIPTION_COPY = {
   'notePrompt.missing': 'This prompt has no {{body}} token, so Claude won’t see the note’s text.',
@@ -470,6 +470,11 @@ export const AI_DESCRIPTION_COPY = {
   'generateAll.missing.many': '{count} tags have no description.',
   'generateAll.each':
     'Each goes to your AI provider with its notes’ titles and descriptions, two at a time.',
+  'describeAll.counting': 'Counting the notes to describe…',
+  'describeAll.none': 'Every note here is described already, or AI Descriptions is off for it.',
+  'describeAll.one': '1 note has no description, or has changed since its description.',
+  'describeAll.many': '{count} notes have no description, or have changed since theirs.',
+  'describeAll.each': 'Each goes to your AI provider, two at a time.',
   'chooseProvider.body':
     'Generating a description sends the tag’s notes to your AI provider. Choose one in Settings → AI Descriptions first.',
 } as const;
@@ -489,4 +494,12 @@ export function generateAllTagsWords(count: number, replace: boolean): string {
       ? copy['generateAll.missing.one']
       : copy['generateAll.missing.many'];
   return `${lead.replace('{count}', String(count))} ${copy['generateAll.each']}`;
+}
+
+/** What Describe Notes Now says it sends, before anything is (PEN-161); with none, why not. */
+export function describeNotesWords(count: number): string {
+  const copy = AI_DESCRIPTION_COPY;
+  if (count === 0) return copy['describeAll.none'];
+  const lead = count === 1 ? copy['describeAll.one'] : copy['describeAll.many'];
+  return `${lead.replace('{count}', String(count))} ${copy['describeAll.each']}`;
 }

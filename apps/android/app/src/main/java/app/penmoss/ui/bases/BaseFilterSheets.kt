@@ -22,10 +22,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -93,7 +95,8 @@ internal fun addColumnCondition(tree: FilterNode, condition: FilterNode): Filter
 
 /**
  * A tree edited here and saved a moment after the last change, so typing a value doesn't write
- * the `.base` file on every key; it follows the file again when the sheet's scope changes.
+ * the `.base` file on every key, or at once when the sheet closes sooner; it follows the file
+ * again when the sheet's scope changes.
  */
 @Composable
 private fun rememberDraftTree(state: BaseScreenState, view: BaseViewSpec, scope: String, saved: FilterNode): Pair<FilterNode, (FilterNode) -> Unit> {
@@ -101,9 +104,13 @@ private fun rememberDraftTree(state: BaseScreenState, view: BaseViewSpec, scope:
     var dirty by remember(scope, view.id) { mutableStateOf(false) }
     LaunchedEffect(draft, dirty) {
         if (!dirty) return@LaunchedEffect
-        delay(400)
+        delay(TYPED_SAVE_MS)
         dirty = false
         state.change(BaseChanges.setFilter(scope, view.id, draft))
+    }
+    val unsaved by rememberUpdatedState(draft.takeIf { dirty })
+    DisposableEffect(scope, view.id) {
+        onDispose { unsaved?.let { state.change(BaseChanges.setFilter(scope, view.id, it)) } }
     }
     return draft to { next: FilterNode ->
         draft = next

@@ -124,7 +124,7 @@ class TagStoreTest {
         note("a", 10, listOf("soup", "soup/hot", "souper"))
         note("b", 20, listOf("soup", "stew"))
         note("c", 30, listOf("soup"))
-        store.index.renameTagLocally("soup", "stew", listOf("a", "b"))
+        store.index.changeTagLocally("soup", "stew", listOf("a", "b"))
         assertEquals(listOf("souper", "stew", "stew/hot"), db.search().tagsOf("a"))
         // Merged into a tag the note had: once.
         assertEquals(listOf("stew"), db.search().tagsOf("b"))

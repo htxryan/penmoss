@@ -201,7 +201,7 @@ describe('note-actions (A1980)', () => {
     expect(quiet).toMatchObject({ moved: 1, refused: 0, ok: true });
     expect(lastToast()).toBeNull();
 
-    // Partial WorkspaceError: continues past failing first note and moves the second back to Top level
+    // Partial WorkspaceError: continues past failing first note and moves the second back to the top level
     const realApply = workspace.apply.bind(workspace);
     let calls = 0;
     vi.spyOn(workspace, 'apply').mockImplementation((plan) => {
@@ -214,11 +214,11 @@ describe('note-actions (A1980)', () => {
       asked: 2,
       moved: 1,
       refused: 1,
-      text: 'Moved 1 of 2 notes to Top level; 1 could not move: Folder is gone',
+      text: 'Moved 1 of 2 notes to the top level; 1 could not move: Folder is gone',
       ok: false,
     });
     expect(lastToast()).toMatchObject({
-      text: 'Moved 1 of 2 notes to Top level; 1 could not move: Folder is gone',
+      text: 'Moved 1 of 2 notes to the top level; 1 could not move: Folder is gone',
       tone: 'error',
       testId: 'move-status',
     });

@@ -89,7 +89,6 @@ class TagChangeDialogsTest {
     private class FakeChanger : TagRenamer {
         val changes = mutableListOf<TagChange>()
         val undos = mutableListOf<String>()
-        override suspend fun rename(from: String, to: String, noteIds: List<String>): List<String> = noteIds
         override fun syncNow() = Unit
         override fun syncAfterRename() = Unit
         override suspend fun change(changes: List<TagChange>): TagChangeReply {

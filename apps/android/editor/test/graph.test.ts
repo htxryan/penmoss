@@ -37,7 +37,7 @@ const NOTES: GraphNote[] = [
 ];
 const GROUPS = [
   { id: 'projects', name: 'Projects' },
-  { id: null, name: 'Top level' },
+  { id: null, name: 'Top Level' },
 ];
 
 interface Harness {
@@ -192,7 +192,7 @@ describe('the graph page (T40 P7, LK7, LK8)', () => {
     expect(h.host.selectedId).toBe('a');
     expect(h.chip.hidden).toBe(false);
     expect(h.chip.textContent).toBe('Garden');
-    expect(h.chip.getAttribute('aria-label')).toBe('Open Garden, 2 links, Top level');
+    expect(h.chip.getAttribute('aria-label')).toBe('Open Garden, 2 links, Top Level');
     // The tap itself opens nothing: the chip does.
     expect(h.posted.some((message) => message.type === 'open')).toBe(false);
     h.chip.click();

@@ -10,6 +10,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -152,16 +154,26 @@ internal fun NoteMenu(
                 NoteMenuItem("Open in Browser", "noteOpenInBrowser", true, close, event = "note.menu.open-in-browser", action = onOpenInBrowser)
             }
             NoteMenuItem("Move to Folder…", "noteMove", canMove, close, event = "note.menu.move", action = onMove)
-            NoteMenuItem("Move to Trash", "noteTrash", ready, close, event = "note.menu.trash", action = onTrash)
+            NoteMenuItem("Move to Trash", "noteTrash", ready, close, event = "note.menu.trash", danger = true, action = onTrash)
         }
     }
 }
 
 /** One item of the note's ⋮ menu: it closes the menu, then does [action], counted as [event]. */
 @Composable
-internal fun NoteMenuItem(label: String, tag: String, enabled: Boolean, close: () -> Unit, event: String, action: () -> Unit) {
+internal fun NoteMenuItem(
+    label: String,
+    tag: String,
+    enabled: Boolean,
+    close: () -> Unit,
+    event: String,
+    /** In the danger colour, as the Mac's menus have what deletes. */
+    danger: Boolean = false,
+    action: () -> Unit,
+) {
     DropdownMenuItem(
         text = { Text(label) },
+        colors = if (danger) MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.error) else MenuDefaults.itemColors(),
         enabled = enabled,
         onClick = trackedClick(event) {
             close()

@@ -1,9 +1,12 @@
 package app.penmoss.ui.plugins
 
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollToNode
 import app.penmoss.engine.Contracts
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsNotSelected
@@ -387,7 +390,7 @@ class PluginScreensTest {
         compose.onNodeWithTag("pluginRemoveConfirm").performClick()
         compose.waitUntil(15_000) { removed.toList() == listOf("timeline") }
         compose.waitUntil(15_000) { compose.onAllNodesWithTag("pluginRow-com.example.timeline").fetchSemanticsNodes().isEmpty() }
-        compose.onNodeWithText("Removed Timeline").assertExists()
+        compose.onNodeWithText("Removed Timeline").assertIsDisplayed()
     }
 
     private fun showItem(title: String = "Launch Plan") {
@@ -406,7 +409,7 @@ class PluginScreensTest {
         await("pluginItemViewer")
         compose.onNodeWithContentDescription("Page Actions").performClick()
         await("pluginItemActionsSheet")
-        for (action in listOf("Rename Page", "Pin to Quick Access", "Copy Agent Reference", "Move to Folder…", "History", "Move to Trash")) {
+        for (action in listOf("Rename Page", "Pin to Quick Access", "Copy Agent Reference", "Move to Folder…", "View Metadata", "Version History", "Move to Trash")) {
             compose.onNodeWithText(action).assertExists()
         }
         compose.onNodeWithTag("pluginItemRename").performClick()
@@ -455,6 +458,30 @@ class PluginScreensTest {
         // Comments opens the Comments sheet on the item.
         compose.onNodeWithTag("pluginItemComments").performClick()
         await("commentsSheet")
+    }
+
+    @Test
+    fun anItemsMetadataIsTheNotesWithNothingToCount() {
+        showItem()
+        await("pluginItemViewer")
+        compose.waitUntil(5_000) { fromPage.isNotEmpty() }
+        compose.runOnUiThread {
+            val info = app.penmoss.engine.bridge.FromEditor.NoteInfo(
+                page, "2026-12-14T00:00:00Z", "app.penmoss.pages/page", null, emptyList(), emptyList(), emptyList(), description = "What launches.", descriptionBy = "hand",
+            )
+            fromPage.last()(app.penmoss.engine.bridge.BridgeProtocol.encode(app.penmoss.engine.bridge.FromEditor.Tags(page, listOf("launch"))))
+            fromPage.last()(app.penmoss.engine.bridge.BridgeProtocol.encode(info))
+        }
+        compose.onNodeWithContentDescription("Page Actions").performClick()
+        await("pluginItemActionsSheet")
+        compose.onNodeWithTag("pluginItemInfo").performScrollTo().assertTextEquals("View Metadata").performClick()
+        await("infoList")
+        compose.waitUntil(5_000) { runCatching { compose.onNodeWithText("#launch").assertExists() }.isSuccess }
+        val list = compose.onNodeWithTag("infoList")
+        list.performScrollToNode(hasTestTag("infoDescription"))
+        compose.onNodeWithText("What launches.").assertExists()
+        for (row in listOf("Folder", "Created", "Edited", "ID")) list.performScrollToNode(hasTestTag("infoRow-$row"))
+        compose.onNodeWithTag("infoRow-Words").assertDoesNotExist()
     }
 
     @Test

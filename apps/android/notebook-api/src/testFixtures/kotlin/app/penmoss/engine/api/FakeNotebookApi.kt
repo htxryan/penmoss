@@ -16,7 +16,6 @@ open class FakeNotebookApi : NotebookApi {
     override suspend fun tree(since: String?): SyncTree = offline("tree")
     override suspend fun dailyNote(date: String?, period: String): DailyNoteRef = offline("dailyNote")
     override suspend fun tags(): List<TagCount> = offline("tags")
-    override suspend fun renameTag(from: String, to: String, noteIds: List<String>): TagRenameReply = offline("renameTag")
     override suspend fun moveNote(noteId: String, folderId: String?, from: InFolder?, place: NotePlace?): FiledNote = offline("moveNote")
     override suspend fun createFolder(id: String, name: String, parentId: String?): FolderRef = offline("createFolder")
     override suspend fun patchFolder(id: String, patch: FolderPatch): FolderRef = offline("patchFolder")

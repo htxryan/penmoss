@@ -203,8 +203,10 @@ class GitNotebooksActions(
     /** The notebook's AI Descriptions (PEN-161): read, set (the value now, or null when it failed). */
     val aiSetting: suspend (String) -> String? = { null },
     val onAiSetting: suspend (String, String) -> String? = { _, _ -> null },
-    /** Describe Notes Now for the whole notebook: how many go, or null when it could not start. */
-    val onDescribeAll: suspend (String) -> Int? = { null },
+    /** Describe Notes Now for the whole notebook: how many go (or only how many would), or null when it can't say. */
+    val onDescribeAll: suspend (id: String, countOnly: Boolean) -> Int? = { _, _ -> null },
+    /** Whether this phone has an AI provider to describe with. */
+    val aiReady: () -> Boolean = { false },
     val onIdentity: (String, String) -> Unit = { _, _ -> },
     /** Background Sync's period, in minutes (PEN-311 item 2). */
     val onBackgroundEvery: (Int) -> Unit = {},
