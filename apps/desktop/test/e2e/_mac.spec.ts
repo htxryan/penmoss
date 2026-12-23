@@ -5,10 +5,11 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { GitHost } from '../../../web/test/e2e/support/git-host';
 import { SEED } from '../../../web/test/e2e/_live_seed';
-import { body, capturePage, firstRunPasteUrl, go, launch, mainBounds } from './support';
+import { body, capturePage, firstRunPasteUrl, go, launch, mainBounds, turnOnPlugins } from './support';
 
 const OUT = process.env['LIVE_OUT']!;
 mkdirSync(OUT, { recursive: true });
+const FULL = false;
 const print = (...a: unknown[]) =>
   console.log('[mac]', ...a.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))));
 
@@ -82,6 +83,17 @@ test('mac', async () => {
       return 'ok';
     }, label);
 
+  await step('capture-first', async () => {
+    await app.evaluate(() =>
+      (globalThis as never as { penmossDesktop: { showCapture: () => void } }).penmossDesktop.showCapture(),
+    );
+    const cap = await capturePage(app);
+    await cap.waitForTimeout(900);
+    await shot('00-capture-none', (w) => /capture/.test(w.url));
+    await cap.keyboard.press('Escape');
+    await page.waitForTimeout(500);
+    print('capture shown after Escape', (await windows()).filter((w) => /capture/.test(w.url) && w.visible).length);
+  });
   // First run.
   await step('firstrun', async () => {
     await mainBounds(app, { x: 40, y: 60, width: 1280, height: 800 });
@@ -117,6 +129,9 @@ test('mac', async () => {
   await step('screen', () => screen('main'));
   // The tooltip over a page's frame: rest on New Here (or any tip), then into the frame.
   await step('tooltip', async () => {
+    await turnOnPlugins(page, ['app.penmoss.pages']);
+    await open('Garden Dashboard');
+    await page.waitForTimeout(1500);
     const tips = await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>('[data-tip]')]
         .filter((e) => e.getClientRects().length && e.getBoundingClientRect().top < innerHeight)
@@ -153,13 +168,28 @@ test('mac', async () => {
       print('tip after moving to the title bar', target, await page.getByTestId('tooltip').count());
     }
   });
+  await step('calendar', async () => {
+    await page.locator('.calendar-nav').first().scrollIntoViewIfNeeded();
+    print('month', await page.locator('.calendar-month').first().evaluate((e) => [e.textContent, e.scrollWidth, e.clientWidth, e.closest('.sidebar')?.clientWidth]));
+    await shot('23-calendar');
+  });
+  await step('drag', async () => {
+    const tree = page.getByRole('tree', { name: 'Folders and notes' });
+    const from = tree.getByRole('treeitem', { name: 'Errands', exact: true });
+    await from.scrollIntoViewIfNeeded();
+    await from.dragTo(tree.getByRole('treeitem', { name: 'Reading', exact: true }));
+    await shot('24-moved');
+    await page.getByTestId('moved-undo').click();
+    await page.waitForTimeout(500);
+    print('level after Undo', await from.getAttribute('aria-level'));
+  });
   await step('sidebar', async () => {
     await open('Garden Plan');
     await page.keyboard.press('Meta+Backslash');
     await shot('21-rail');
     await page.keyboard.press('Meta+Backslash');
   });
-  await step('settings', async () => {
+  if (FULL) await step('settings', async () => {
     await page.keyboard.press('Meta+Comma');
     await shot('22-settings');
     const links = await page
@@ -173,7 +203,7 @@ test('mac', async () => {
     await page.keyboard.press('Escape');
     print('after settings Escape', page.url(), await focus());
   });
-  await step('dark', async () => {
+  if (FULL) await step('dark', async () => {
     await go(page, '/settings/appearance');
     await page.getByTestId('theme-mode').getByText('Dark', { exact: true }).click();
     for (const t of ['Garden Plan', 'Books']) {
@@ -181,7 +211,7 @@ test('mac', async () => {
       await shot(`40-dark-${t.replace(' ', '')}`);
     }
   });
-  await step('narrow', async () => {
+  if (FULL) await step('narrow', async () => {
     for (const [w, h] of [
       [640, 560],
       [900, 640],
@@ -192,7 +222,7 @@ test('mac', async () => {
     }
     await mainBounds(app, { x: 40, y: 60, width: 1280, height: 800 });
   });
-  await step('light', async () => {
+  if (FULL) await step('light', async () => {
     await go(page, '/settings/appearance');
     await page.getByTestId('theme-mode').getByText('Light', { exact: true }).click();
   });
@@ -243,7 +273,7 @@ test('mac', async () => {
     await page.waitForTimeout(500);
     print('windows after capture', await windows());
   });
-  await step('timing', async () => {
+  if (FULL) await step('timing', async () => {
     for (const n of ['Garden Plan', 'Books', 'Dune']) await open(n);
     const tree = page.getByRole('tree', { name: 'Folders and notes' });
     for (const n of ['Garden Plan', 'Long Read', 'Shelf Notes', 'Diagram', 'Dune']) {
@@ -272,7 +302,7 @@ test('mac', async () => {
     await page.waitForTimeout(500);
     print('KEYDOWN', await page.evaluate(() => (window as never as { __ev: number[] }).__ev));
   });
-  await step('tabs', async () => {
+  if (FULL) await step('tabs', async () => {
     for (const n of ['Dune', 'Outline', 'Diagram', 'Meeting', 'Errands', 'Stock Table', 'Seed Order'])
       await page
         .getByRole('tree', { name: 'Folders and notes' })
@@ -286,7 +316,7 @@ test('mac', async () => {
     await clickMenu(['Tabs', 'Split Right']).then((r) => print('split', r));
     await shot('61-split');
   });
-  await step('fullscreen', async () => {
+  if (FULL) await step('fullscreen', async () => {
     await app.evaluate(({ BrowserWindow }) => {
       BrowserWindow.getAllWindows()
         .find((w) => w.isVisible())!
@@ -303,7 +333,7 @@ test('mac', async () => {
     await page.waitForTimeout(2500);
     await shot('62-after-fullscreen');
   });
-  await step('closereopen', async () => {
+  if (FULL) await step('closereopen', async () => {
     await open('Garden Plan');
     await body(page).getByText('Every other day.').click();
     const before = await focus();
