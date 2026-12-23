@@ -2,6 +2,7 @@ import { isUlid } from '@penmoss/core/ids';
 import { KEY_MIGRATION_CASES } from '@penmoss/core/testing/key-migration-cases';
 import { periodicNoteId } from '@penmoss/core/periodic';
 import { readIdentity, readTitle, setTitle } from '@penmoss/model/note';
+import { setProperty } from '@penmoss/model/properties';
 import { frontmatterTags, setFrontmatterTag } from '@penmoss/model/tags';
 import { createThread } from '@penmoss/model/comments';
 import { createYjs14Replica } from '@penmoss/model/yjs14';
@@ -136,6 +137,20 @@ describe('Notes', () => {
     setTitle(left.replica.doc, 'Alone');
     expect(readTitle(left.replica.doc)).toBe('Alone');
     left.close();
+  });
+
+  it('lists an open note’s new properties once another note is made', async () => {
+    const { notes, store } = setup();
+    await notes.start();
+    const first = notes.create();
+    const open = notes.openNote(first);
+    await open.ready;
+    setProperty(open.replica.doc, 'rating', 5);
+    await vi.waitFor(() => expect(store.records.get(first)?.properties).toEqual({ rating: 5 }));
+    // Still open here, as a tab keeps it: the next note's Add Property… suggests its names.
+    notes.create();
+    await vi.waitFor(() => expect(notes.entry(first)?.properties).toEqual({ rating: 5 }));
+    open.close();
   });
 
   it('keeps a closed note’s title when an older read of the list ends after a newer one', async () => {

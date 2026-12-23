@@ -325,13 +325,17 @@ export class Notes {
   }
 
   /**
-   * Reads one note's record that this window just stored. Reading them all for it held a notebook
-   * of 50,000 notes for over half a second each time a note was made or closed.
+   * Reads back a record this window just stored, and those of the notes open here: an open note's
+   * edits reach the list as its title, and its properties only through its record. Reading them
+   * all for it held a notebook of 50,000 notes for over half a second each time a note was made
+   * or closed.
    */
   private async refreshNote(id: string): Promise<void> {
     const store = await this.localStore();
     if (!store.getMeta || !this.listState.loaded) return this.refreshLocal();
-    await this.listState.applyPulledMeta(new Set([id]), store);
+    const ids = new Set([id, ...[...this.open].map((note) => note.id)]);
+    await this.listState.applyPulledMeta(ids, store);
+    this.linksIndex.fillLinks();
   }
 
   /**
