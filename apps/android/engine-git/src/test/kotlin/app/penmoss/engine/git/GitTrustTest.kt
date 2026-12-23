@@ -200,6 +200,35 @@ class GitTrustTest {
         assertTrue("nobody was asked to confirm", asked.isEmpty())
     }
 
+    /** The salt every device names a day's note with (A820, A1021): kept on add, else read from the clone, offline. */
+    @Test
+    fun aNotebooksSaltIsItsOwnElseItsId() = runBlocking {
+        val id = "01JBN0000000000000000000N1"
+        for ((json, expected) in listOf(
+            """{"id":"$id","name":"Work"}""" to id,
+            """{"id":"$id","name":"Work","salt":""}""" to "",
+            """{"id":"$id","name":"Work","salt":"other"}""" to "other",
+        )) {
+            val remote = GitTestRepos.bare(temp.newFolder())
+            GitTestRepos.colleaguePush(remote, "main", mapOf("docs/.penmoss/notebook.json" to json))
+            val dir = temp.newFolder()
+            val added = notebooks(dir).add(GitTestRepos.url(remote), null, "docs", null) as AddResult.Added
+            assertEquals(expected, notebooks(dir).salt(added.notebook.localId))
+            // A registry from before the salt was kept, with the remote out of reach: read from the clone.
+            val file = java.io.File(dir, "git-notebooks.json")
+            file.writeText(file.readText().replace(Regex("\"salt\":\"[^\"]*\","), ""))
+            assertTrue(remote.deleteRecursively())
+            val older = notebooks(dir)
+            assertEquals(null, older.entry(added.notebook.localId)?.salt)
+            assertEquals(expected, older.salt(added.notebook.localId))
+            assertEquals(expected, notebooks(dir).entry(added.notebook.localId)?.salt)
+        }
+        // A notebook this phone makes: its own id, before anything is pushed.
+        val made = notebooks()
+        val added = made.add(GitTestRepos.url(GitTestRepos.bare(temp.newFolder())), null, null, "New") as AddResult.Added
+        assertEquals(added.notebook.notebookId, made.salt(added.notebook.localId))
+    }
+
     @Test
     fun aRegistryWithAnOldConfirmationStillLoadsAndTheNextWriteDropsIt() = runBlocking {
         val dir = temp.newFolder()

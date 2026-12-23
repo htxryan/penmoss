@@ -30,6 +30,7 @@ import app.penmoss.ui.TemplatePick
 import app.penmoss.ui.common.FolderItem
 import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.NoteItem
+import app.penmoss.ui.common.collectKept
 import app.penmoss.ui.graph.graphRoute
 import app.penmoss.ui.keys.openCapture
 import app.penmoss.ui.leave
@@ -69,7 +70,8 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
     val graph = root.graph
     val nav = root.nav
     composable("home") {
-        val home by remember {
+        // Kept while a note is open over Home, so Back finds the list as it was left.
+        val home by collectKept("home") {
             // Recent: opened here or edited anywhere, whichever is later (T40 P6, FD7).
             combine(graph.store.editor.observeRecent(RECENT), graph.store.editor.observeList(), graph.store.folders.observeFolders(), graph.store.folders.observeRootSortMode()) { recent, notes, folders, mode ->
                 val now = System.currentTimeMillis()
@@ -77,34 +79,37 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
                 val (top, filed) = Items.folder(null, mode, folders, notes, now)
                 HomeView(Items.notes(recent, now), top, filed)
             }.distinctUntilChanged().flowOn(Dispatchers.Default)
-        }.collectAsStateWithLifecycle(HomeView())
+        }
         val rootSort by remember { graph.store.folders.observeRootSortMode().distinctUntilChanged() }.collectAsStateWithLifecycle("manual")
-        val keptApart by remember { graph.store.conflicts.observeConflictNotes().distinctUntilChanged() }.collectAsStateWithLifecycle(0)
-        val capturesWaiting by remember { graph.captures.observeWaitingSummary().distinctUntilChanged() }.collectAsStateWithLifecycle(CapturesWaiting())
-        val capturesRefused by remember { graph.captures.observeRefused().distinctUntilChanged() }.collectAsStateWithLifecycle(0)
+        // The notices over the list are kept too: one arriving a moment later would push the rows down.
+        val keptApart by collectKept("keptApart") { graph.store.conflicts.observeConflictNotes().distinctUntilChanged() }
+        val waiting by collectKept("capturesWaiting") { graph.captures.observeWaitingSummary().distinctUntilChanged() }
+        val capturesWaiting = waiting ?: CapturesWaiting()
+        val capturesRefused by collectKept("capturesRefused") { graph.captures.observeRefused().distinctUntilChanged() }
         val settingsNow by graph.device.settings.collectAsStateWithLifecycle()
         // The notebook's own settings: its badge (A1579).
         val own by graph.settings.collectAsStateWithLifecycle()
         // Quick Access (T51, A946): the notes pinned, in pin order.
-        val quickAccess by remember {
+        val pinned by collectKept("quickAccess") {
             // The device's pins (A1014), this notebook's notes.
             graph.store.editor.observeQuickAccess(graph.device.settings.map { it.settings.quickAccess }).map { Items.notes(it, System.currentTimeMillis()) }.distinctUntilChanged().flowOn(Dispatchers.Default)
-        }.collectAsStateWithLifecycle(emptyList())
+        }
+        val quickAccess = pinned.orEmpty()
         // Quick Access's bookmarks (PEN-370): every folder's name, and every note referenced by
         // either a Note pin or a Heading bookmark (even when the note itself isn't pinned).
-        val bookmarkNotes by remember {
+        val bookmarkNotes by collectKept("bookmarkNotes") {
             graph.store.editor.observeQuickAccess(
                 graph.device.settings.map { bookmarkNoteIds(it.settings.bookmarks, it.settings.quickAccess) },
             ).map { Items.notes(it, System.currentTimeMillis()) }.distinctUntilChanged().flowOn(Dispatchers.Default)
-        }.collectAsStateWithLifecycle(emptyList())
-        val folderNames by remember {
+        }
+        val folderNames by collectKept("folderNames") {
             graph.store.folders.observeFolders().map { folders -> folders.associate { it.id to it.name } }.distinctUntilChanged().flowOn(Dispatchers.Default)
-        }.collectAsStateWithLifecycle(emptyMap())
+        }
         val bookmarkList = settingsNow.settings.bookmarks
         val bookmarks = remember(bookmarkList, bookmarkNotes, folderNames) {
             // Only notes, none in a group: the rows Quick Access always had.
             if (bookmarkList.all { it is Bookmark.Note }) emptyList()
-            else homeBookmarks(bookmarkList, bookmarkNotes, folderNames, graph.name)
+            else homeBookmarks(bookmarkList, bookmarkNotes.orEmpty(), folderNames.orEmpty(), graph.name)
         }
         val layout = HomeLayout.of(settingsNow.settings)
         // The drawer's Notebooks (A1604): every notebook on this phone, with its badge.
@@ -116,17 +121,18 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
         val context = LocalContext.current
         val jokes = rememberFeatureOn(graph, PluginFeatures.DAD_JOKES)
         val joke = remember(jokes) { if (jokes) JokeDeck(HomeJokes.store(context)).draw(DadJokes.ALL) else "" }
-        val keyConflictNotes by remember {
+        val keyConflictNotes by collectKept("keyConflicts") {
             graph.database.notes().observeConflictingNotes().map { rows ->
                 Items.notes(rows, System.currentTimeMillis())
             }.distinctUntilChanged().flowOn(Dispatchers.Default)
-        }.collectAsStateWithLifecycle(emptyList())
+        }
         // The page shown (A1608): a notebook opens on its notes list; the drawer picks the others.
         var page by rememberSaveable { mutableStateOf(HomePage.NOTES) }
         HomeScreen(
             HomeUi(
                 page = page,
-                notes = home.notes,
+                loaded = if (page == HomePage.QUICK_ACCESS) pinned != null && bookmarkNotes != null && folderNames != null else home != null,
+                notes = home?.notes.orEmpty(),
                 notebookId = graph.localId,
                 notebooks = notebookViews.map { DrawerNotebook(it.localId, it.name, badges[it.localId]) },
                 title = graph.name,
@@ -138,21 +144,21 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
                 layout = layout,
                 // Every pin is this notebook's note, named as its heading is (T53 item 10).
                 quickAccessNotebooks = quickAccess.associate { it.id to graph.name },
-                recent = home.recent,
-                folders = home.folders,
+                recent = home?.recent.orEmpty(),
+                folders = home?.folders.orEmpty(),
                 status = sync.text,
                 statusAlert = sync.alert,
                 syncing = sync.syncing,
-                keptApart = keptApart,
+                keptApart = keptApart ?: 0,
                 capturesWaiting = capturesWaiting.count,
-                capturesRefused = capturesRefused,
+                capturesRefused = capturesRefused ?: 0,
                 capturesWaitingWhy = capturesWhy(capturesWaiting, System.currentTimeMillis()),
                 sortMode = rootSort,
                 reordering = root.homeReordering,
                 shortcuts = HomeShortcuts.of(settingsNow.settings),
                 stopped = sync.stopped,
                 joke = joke.takeIf { it.isNotEmpty() },
-                keyConflictNotes = keyConflictNotes,
+                keyConflictNotes = keyConflictNotes.orEmpty(),
             ),
             HomeActions(
                 onQuickAccessRemove = { id ->

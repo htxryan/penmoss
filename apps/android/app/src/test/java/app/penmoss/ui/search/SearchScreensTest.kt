@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -42,6 +43,21 @@ class SearchScreensTest {
     val compose = createComposeRule()
 
     private fun answer(vararg results: SearchResult) = SearchView(results.toList(), searching = false, answered = true)
+
+    /** The best match is the first row: another question's answer starts at its top, the same one's stays put. */
+    @Test
+    fun anotherQuestionsResultsStartAtTheTop() {
+        val rows = (0 until 60).map { SearchResult("n$it", "Note $it", "", "") }
+        var view by mutableStateOf(answer(*rows.toTypedArray()).copy(asked = "note"))
+        compose.setContent { PenmossTheme { SearchScreen("note", {}, view, onBack = {}, onOpen = {}) } }
+        compose.onNodeWithTag("searchResults").performScrollToIndex(40)
+        compose.onNodeWithText("Note 40").assertIsDisplayed()
+        // Read again for the same question: the person stays where they were.
+        view = view.copy(results = rows.toList(), searching = true)
+        compose.onNodeWithText("Note 40").assertIsDisplayed()
+        view = answer(SearchResult("best", "The best match", "", ""), *rows.toTypedArray()).copy(asked = "notes")
+        compose.onNodeWithText("The best match").assertIsDisplayed()
+    }
 
     @Test
     fun searchSendsWhatIsTypedAndOpensAResult() {

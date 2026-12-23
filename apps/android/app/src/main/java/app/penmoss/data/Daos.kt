@@ -85,6 +85,13 @@ interface NoteDao {
     @Query("SELECT kind, period FROM notes WHERE kind != 'note' AND period IS NOT NULL AND deleted = 0 AND gone = 0")
     fun observeJournalMarks(): Flow<List<JournalMark>>
 
+    /** The first note made for a period that is in the lists, whatever its id. */
+    @Query("SELECT id FROM notes WHERE kind = :kind AND period = :period AND deleted = 0 AND gone = 0 ORDER BY id LIMIT 1")
+    suspend fun periodNote(kind: String, period: String): String?
+
+    @Query("SELECT id FROM notes WHERE gone = 1 AND kind IN ('daily', 'weekly')")
+    suspend fun purgedPeriodic(): List<String>
+
     @Query("UPDATE notes SET title = :title WHERE id = :id")
     suspend fun updateTitle(id: String, title: String)
 

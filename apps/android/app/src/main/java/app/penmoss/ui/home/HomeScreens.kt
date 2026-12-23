@@ -122,7 +122,7 @@ fun HomeScreen(ui: HomeUi, actions: HomeActions) {
         pulled = false
     }
     // A chosen note the page stops listing is no longer chosen (A652, review S2).
-    if (actions.onNoteLongPress != null) KeepSelectionShown(if (ui.page == HomePage.RECENT) ui.recent else ui.notes)
+    if (actions.onNoteLongPress != null && ui.loaded) KeepSelectionShown(if (ui.page == HomePage.RECENT) ui.recent else ui.notes)
     // Back from Quick Access or Recent Notes goes to the notes list, the notebook's first page (A1608).
     BackHandler(enabled = ui.page != HomePage.NOTES && !ui.reordering) { actions.onPage(HomePage.NOTES) }
     val notesPage = ui.page == HomePage.NOTES
@@ -297,8 +297,9 @@ fun HomeScreen(ui: HomeUi, actions: HomeActions) {
                     )
                 } else {
                 val choosing = actions.onNoteLongPress != null && LocalNoteSelection.current?.active == true
-                // Each page starts at its top (A1608).
-                val homeList = remember(ui.page) { LazyListState() }
+                // Each page starts at its top (A1608), and keeps its place while a note or a folder
+                // opened from it is in front.
+                val homeList = rememberSaveable(ui.page, saver = LazyListState.Saver) { LazyListState() }
                 // Each page is one of the sidebar's sections (A1608), so no section titles.
                 val shown = listOf(
                     when (ui.page) {
@@ -319,7 +320,8 @@ fun HomeScreen(ui: HomeUi, actions: HomeActions) {
                         topBefore[0] = top
                     }
                 }
-                NoteList(
+                // Read first, then listed: a list measured empty forgets the place it was given.
+                if (ui.loaded) NoteList(
                     notes = emptyList(),
                     onOpen = actions.onOpen,
                     state = homeList,

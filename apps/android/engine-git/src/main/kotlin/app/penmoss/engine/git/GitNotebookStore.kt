@@ -25,6 +25,12 @@ data class GitNotebookEntry(
     /** The notebook's id (`.penmoss/notebook.json`): its engine store and Room database. */
     val notebookId: String,
     val name: String,
+    /**
+     * The salt of the notebook's derived ids (A820): `notebook.json`'s own (`""` for the notebook
+     * imported from the personal workspace, A1021), else its id. Null until read from the clone,
+     * for a notebook added before this was kept ([GitNotebooks.salt]).
+     */
+    val salt: String? = null,
     /** This phone makes the notebook: the target held none when it was added. */
     val create: Boolean = false,
     val remote: String,
