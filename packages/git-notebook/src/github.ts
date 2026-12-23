@@ -19,6 +19,7 @@ import {
   type GitHubRefusal,
 } from '@penmoss/core/github-rest';
 import { gitBlobSha } from '@penmoss/core/mirror';
+import { ARCHIVE_AT, wantsArchive } from './archive-transport';
 import { readTar } from './tarball';
 import {
   GitTransportError,
@@ -63,8 +64,8 @@ export interface GitHubTransportOptions {
 const RETRIED = /^(GET |POST \/git\/(blobs|trees|commits)$)/;
 const RETRY_MS = [500, 2000];
 
-/** A read of at least this many files not yet held takes them from the commit's tarball. */
-export const TARBALL_AT = 25;
+/** A read of at least this many files not yet held may take them from the commit's tarball. */
+export const TARBALL_AT = ARCHIVE_AT;
 /** From a tarball, files no one asked for yet are kept up to this size each, and this much in all. */
 const TARBALL_SPARE_FILE = 1024 * 1024;
 const TARBALL_SPARE_BYTES = 32 * 1024 * 1024;
@@ -102,6 +103,8 @@ export class GitHubTransport implements GitTransport {
   private readonly call: typeof fetch;
   private readonly blobs = new Map<string, Uint8Array>();
   private listed: Listed | null = null;
+  /** GitHub couldn't list a commit: too many files for one answer, so it isn't asked again. */
+  private unlisted = false;
   private readonly trees = new Map<string, string>();
   /** Commits whose tarball has been read, or tried: never twice. */
   private readonly tarred = new Set<string>();
@@ -215,15 +218,14 @@ export class GitHubTransport implements GitTransport {
 
   private async listing(head: string): Promise<Listed> {
     if (this.listed?.head === head) return this.listed;
+    if (this.unlisted) throw tooManyFiles();
     const tree = await this.treeOf(head);
     const data = await this.json<{ tree: TreeEntry[]; truncated?: boolean }>(
       `/git/trees/${tree}?recursive=1`,
     );
     if (data.truncated) {
-      throw new GitTransportError(
-        'git',
-        'The repository is too large for GitHub to list in one call; the relay cannot serve it.',
-      );
+      this.unlisted = true;
+      throw tooManyFiles();
     }
     const files = new Map<string, { sha: string; size: number }>();
     for (const entry of data.tree) {
@@ -233,6 +235,16 @@ export class GitHubTransport implements GitTransport {
     }
     this.listed = { head, tree, files };
     return this.listed;
+  }
+
+  /** `listing`, or null for a commit of too many files. */
+  private async listingIfAny(head: string): Promise<Listed | null> {
+    try {
+      return await this.listing(head);
+    } catch (error) {
+      if (error instanceof GitTransportError && error.code === 'unlisted') return null;
+      throw error;
+    }
   }
 
   async list(head: string): Promise<ReadonlyMap<string, string>> {
@@ -251,6 +263,11 @@ export class GitHubTransport implements GitTransport {
   }
 
   async changed(from: string, to: string): Promise<readonly string[] | null> {
+    const files = await this.changedFiles(from, to);
+    return files && [...files.keys()].sort();
+  }
+
+  async changedFiles(from: string, to: string): Promise<ReadonlyMap<string, string | null> | null> {
     const response = await this.request(
       `/compare/${from}...${to}?per_page=${PAGE}`,
       {},
@@ -262,19 +279,27 @@ export class GitHubTransport implements GitTransport {
     }
     const data = (await response.json()) as {
       status?: string;
-      files?: { filename: string; previous_filename?: string }[];
+      files?: { filename: string; previous_filename?: string; status?: string; sha?: string }[];
     };
     // Only a straight line from `from` to `to` lists the right files; a list GitHub may have cut
     // short is not trusted either. Null makes the engine compare the trees itself.
     if (data.status !== 'ahead' && data.status !== 'identical') return null;
     const files = data.files ?? [];
     if (files.length >= COMPARE_FILE_LIMIT) return null;
-    const out = new Set<string>();
+    const out = new Map<string, string | null>();
+    const set = (path: string, id: string | null) => {
+      if (path.startsWith(this.root)) out.set(path, id);
+    };
+    // The old names first: a file may have taken one of them in the same change.
     for (const file of files) {
-      out.add(file.filename);
-      if (file.previous_filename) out.add(file.previous_filename);
+      if (file.status === 'renamed' && file.previous_filename) set(file.previous_filename, null);
     }
-    return [...out].filter((path) => path.startsWith(this.root)).sort();
+    for (const file of files) {
+      const gone = file.status === 'removed';
+      if (!gone && !file.sha) return null;
+      set(file.filename, gone ? null : file.sha!);
+    }
+    return out;
   }
 
   private async blob(sha: string): Promise<Uint8Array> {
@@ -290,28 +315,63 @@ export class GitHubTransport implements GitTransport {
     return bytes;
   }
 
+  /** A file at a commit GitHub couldn't list, by its path; null where there is none. */
+  private async fileAt(head: string, path: string): Promise<Uint8Array | null> {
+    if (!path.startsWith(this.root) || path.split('/').includes('..')) return null;
+    const response = await this.request(
+      `/contents/${encodePath(path)}?ref=${head}`,
+      { accept: 'application/vnd.github.raw+json' },
+      [200, 404],
+    );
+    if (response.status === 404) {
+      await response.body?.cancel();
+      return null;
+    }
+    return new Uint8Array(await response.arrayBuffer());
+  }
+
+  /** The tarball of `head`, gzipped, for a page to read (`ArchiveTransport`): it isn't held here. */
+  async archive(head: string): Promise<ReadableStream<Uint8Array>> {
+    const { body } = await this.request(`/tarball/${head}`);
+    if (!body) throw new GitTransportError('network', 'GitHub sent an empty download.');
+    return body;
+  }
+
   async read(head: string, paths: readonly string[]): Promise<ReadonlyMap<string, Uint8Array>> {
-    const { files } = await this.listing(head);
+    const listed = await this.listingIfAny(head);
+    if (!listed) {
+      const out = new Map<string, Uint8Array>();
+      await this.eachOf(paths, async (path) => {
+        const bytes = await this.fileAt(head, path);
+        if (bytes) out.set(path, bytes);
+      });
+      return out;
+    }
+    const { files } = listed;
     const wanted = paths.flatMap((path) => {
       const file = files.get(path);
       return file ? [[path, file.sha] as const] : [];
     });
     const unheld = wanted.filter(([, sha]) => !this.blobs.has(sha));
-    if (unheld.length >= TARBALL_AT && !this.tarred.has(head)) {
+    if (wantsArchive(unheld.length, files.size) && !this.tarred.has(head)) {
       await this.tarball(head, files, new Set(unheld.map(([path]) => path)));
     }
     const out = new Map<string, Uint8Array>();
+    await this.eachOf(wanted, async ([path, sha]) => {
+      out.set(path, await this.blob(sha));
+    });
+    return out;
+  }
+
+  /** Runs `work` on each item, a few at a time. */
+  private async eachOf<T>(items: readonly T[], work: (item: T) => Promise<void>): Promise<void> {
     let next = 0;
     const worker = async () => {
-      while (next < wanted.length) {
-        const [path, sha] = wanted[next++]!;
-        out.set(path, await this.blob(sha));
-      }
+      while (next < items.length) await work(items[next++]!);
     };
     await Promise.all(
-      Array.from({ length: Math.min(this.options.concurrency ?? 8, wanted.length) }, worker),
+      Array.from({ length: Math.min(this.options.concurrency ?? 8, items.length) }, worker),
     );
-    return out;
   }
 
   /**
@@ -415,6 +475,16 @@ export class GitHubTransport implements GitTransport {
     }
   }
 
+  private async hasFile(head: string, path: string): Promise<boolean> {
+    const response = await this.request(
+      `/contents/${encodePath(path)}?ref=${head}`,
+      { accept: 'application/vnd.github.raw+json' },
+      [200, 404],
+    );
+    await response.body?.cancel();
+    return response.status === 200;
+  }
+
   async commit(
     head: string | null,
     changes: ReadonlyMap<string, Uint8Array | null>,
@@ -428,13 +498,16 @@ export class GitHubTransport implements GitTransport {
         );
       }
     }
-    const before = head ? await this.listing(head) : null;
+    // The tree it builds on; its files too, unless they are too many to list.
+    const base = head ? await this.treeOf(head) : null;
+    const before = head ? await this.listingIfAny(head) : null;
+    const isThere = async (path: string) =>
+      before ? before.files.has(path) : head !== null && (await this.hasFile(head, path));
     const entries: { path: string; mode: string; type: string; sha: string | null }[] = [];
     for (const [path, bytes] of changes) {
       if (bytes === null) {
         // Removing a path the tree does not have is refused by GitHub: nothing to do.
-        if (before?.files.has(path))
-          entries.push({ path, mode: '100644', type: 'blob', sha: null });
+        if (await isThere(path)) entries.push({ path, mode: '100644', type: 'blob', sha: null });
         continue;
       }
       const made = (await (
@@ -455,10 +528,10 @@ export class GitHubTransport implements GitTransport {
     const tree = (await (
       await this.request('/git/trees', {
         method: 'POST',
-        body: { ...(before ? { base_tree: before.tree } : {}), tree: entries },
+        body: { ...(base ? { base_tree: base } : {}), tree: entries },
       })
     ).json()) as { sha: string };
-    if (before && tree.sha === before.tree) return null;
+    if (tree.sha === base) return null;
     const author =
       typeof this.options.author === 'function' ? await this.options.author() : this.options.author;
     const commit = (await (
@@ -548,6 +621,12 @@ export class GitHubTransport implements GitTransport {
     return [...seen.values()].sort((a, b) => b.at - a.at).slice(0, limit);
   }
 }
+
+const tooManyFiles = () =>
+  new GitTransportError(
+    'unlisted',
+    'The repository has too many files for GitHub to list in one call.',
+  );
 
 /** What a used-up GitHub rate limit means, and when it ends (`reset`: GitHub's epoch seconds). */
 export function limitWords(reset: number, now: number): string {

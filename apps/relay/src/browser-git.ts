@@ -11,7 +11,9 @@
  */
 import { refusal } from './answers';
 import {
+  ARCHIVE_OP,
   GitTransportError,
+  commitId,
   decodeWire,
   encodeWire,
   isTransportOp,
@@ -35,11 +37,13 @@ export interface BrowserGitOptions {
   readonly clock?: () => number;
 }
 
-/** What one call answered: the HTTP status, and the body (`encodeWire` of an `OpAnswer`). */
-export interface BrowserGitAnswer {
-  readonly status: number;
-  readonly body: Uint8Array<ArrayBuffer>;
-}
+/**
+ * What one call answered: the HTTP status, and the body (`encodeWire` of an `OpAnswer`), or a
+ * commit's tarball (`ARCHIVE_OP`) as GitHub sends it: far past what the relay may hold at once.
+ */
+export type BrowserGitAnswer =
+  | { readonly status: number; readonly body: Uint8Array<ArrayBuffer> }
+  | { readonly status: 200; readonly archive: ReadableStream<Uint8Array> };
 
 /** A call's body is at most this big (a commit's files); GitHub takes no more in a blob anyway. */
 export const MAX_CALL_BYTES = 100 * 1024 * 1024;
@@ -99,7 +103,7 @@ export class BrowserGit {
       return answer(400, { ok: false, error: opRefusal(error) });
     }
     const { op, args } = request ?? {};
-    if (!isTransportOp(op) || !Array.isArray(args)) {
+    if ((op !== ARCHIVE_OP && !isTransportOp(op)) || !Array.isArray(args)) {
       return answer(400, refusal('invalid_request', 'Unknown git call.'));
     }
     const git = this.transport(key);
@@ -107,6 +111,7 @@ export class BrowserGit {
       return answer(404, refusal('not_found', 'This relay doesn’t serve that notebook.'));
     }
     try {
+      if (op === ARCHIVE_OP) return { status: 200, archive: await git.archive(commitId(args[0])) };
       return answer(200, { ok: true, value: await runTransportOp(git, op, args) });
     } catch (error) {
       return answer(200, { ok: false, error: opRefusal(error) });

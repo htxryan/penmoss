@@ -5,7 +5,7 @@
 import * as Y from '@y/y';
 import type { Layout } from '../layout';
 import { SerialQueue } from '../serial-queue';
-import type { GitTransport } from '../transport';
+import { GitTransportError, type GitTransport } from '../transport';
 import { contentIds, grownBy } from '../yjs';
 import { readingOf, type Reading } from './diff';
 
@@ -54,7 +54,7 @@ export class WorkspaceCursor {
   private readonly queue = new SerialQueue();
 
   constructor(
-    private readonly transport: Pick<GitTransport, 'list' | 'read'>,
+    private readonly transport: Pick<GitTransport, 'list' | 'read' | 'readDir'>,
     private readonly layout: Layout,
   ) {}
 
@@ -75,6 +75,20 @@ export class WorkspaceCursor {
     return reading;
   }
 
+  /** The files under `dir` at `commit`; of a commit too big to list, only that directory's. */
+  private async filesIn(commit: string, dir: string): Promise<Map<string, string>> {
+    try {
+      return new Map(
+        [...(await this.transport.list(commit))].filter(([path]) => path.startsWith(dir)),
+      );
+    } catch (error) {
+      const { transport } = this;
+      if (!(error instanceof GitTransportError) || error.code !== 'unlisted') throw error;
+      if (!transport.readDir) throw error;
+      return new Map((await transport.readDir([commit], dir)).files.get(commit));
+    }
+  }
+
   /**
    * The workspace as every writer's file had it at `commit`, read from the cursor (#174 merge
    * check): only the files whose blob changed since the cursor's commit are read. When each of
@@ -86,9 +100,7 @@ export class WorkspaceCursor {
     const cursor = this.cursor;
     if (cursor?.commit === commit) return cursor.reading;
     const dir = `${this.layout.base}workspace/`;
-    const oids = new Map(
-      [...(await this.transport.list(commit))].filter(([path]) => path.startsWith(dir)),
-    );
+    const oids = await this.filesIn(commit, dir);
     const changed = [...oids.keys()].filter((path) => cursor?.oids.get(path) !== oids.get(path));
     // Every update at `commit`: the cursor's own for a blob it has (a file gone is not), else
     // read now.

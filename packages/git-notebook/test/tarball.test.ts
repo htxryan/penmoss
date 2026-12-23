@@ -3,7 +3,7 @@
  * header or by ustar prefix, folders and unwanted files streamed past, the top folder stripped.
  */
 import { describe, expect, it } from 'vitest';
-import { readTar } from '../src/tarball';
+import { eachTarFile, readTar } from '../src/tarball';
 import { chunked, gzip, tar } from './support/tar';
 
 const encoder = new TextEncoder();
@@ -49,6 +49,30 @@ describe('readTar', () => {
     ) as ReadableStream<Uint8Array>;
     const files = await readTar(stream, () => true, { strip: 1 });
     expect(decoder.decode(files.get('x.md'))).toBe('x');
+  });
+
+  it('says whether it read the archive to its end', async () => {
+    const archive = tar([{ path: 'top/a.md', bytes: bytes('a') }]);
+    const none = () => undefined;
+    expect(await eachTarFile(chunked(archive), () => true, none)).toBe(true);
+    // Cut between two files: nothing else tells it from a whole one.
+    expect(await eachTarFile(chunked(archive.slice(0, -1024)), () => true, none)).toBe(false);
+  });
+
+  it('gives a symbolic link as git stores one, when asked', async () => {
+    const archive = tar([
+      { path: 'top/a.md', bytes: bytes('a') },
+      { path: 'top/link.md', bytes: null, link: 'a.md' },
+    ]);
+    const seen: Record<string, string> = {};
+    await eachTarFile(
+      chunked(archive),
+      () => true,
+      ({ path }, file) => void (seen[path] = decoder.decode(file)),
+      { strip: 1, links: true },
+    );
+    expect(seen).toEqual({ 'a.md': 'a', 'link.md': 'a.md' });
+    expect((await readTar(chunked(archive), () => true, { strip: 1 })).has('link.md')).toBe(false);
   });
 
   it('stops at a stream cut short, with what it read', async () => {
