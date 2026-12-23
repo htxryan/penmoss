@@ -32,7 +32,8 @@
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run",
     "eval:search": "vitest run --config vitest.eval.config.ts --silent=false",
-    "budgets": "PENMOSS_BUDGETS=1 vitest run"
+    "budgets": "PENMOSS_BUDGETS=1 vitest run",
+    "scale": "vitest run --config vitest.perf.config.ts --silent=false"
   },
   "dependencies": {
     "@penmoss/analytics": "workspace:*",
