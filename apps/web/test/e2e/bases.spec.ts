@@ -1002,7 +1002,13 @@ test('on a phone, a base’s header sits under the app bar, not behind it', asyn
     const box = (await appBar.boundingBox())!;
     return box.y + box.height;
   };
-  expect((await header.boundingBox())!.y).toBeGreaterThanOrEqual(Math.floor(await bottom()));
+  // The table draws again at the new width: until its header is back, there is no place to compare.
+  await expect
+    .poll(async () => {
+      const box = await header.boundingBox();
+      return box ? box.y - Math.floor(await bottom()) : null;
+    })
+    .toBeGreaterThanOrEqual(0);
 });
 
 test.describe('tall Board column', () => {
