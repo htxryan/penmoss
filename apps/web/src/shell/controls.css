@@ -559,11 +559,6 @@ a.toast-action {
   text-decoration: none;
 }
 
-/* Every checkbox, radio and slider is the app's green, never the browser's blue. */
-:root {
-  accent-color: var(--pm-accent);
-}
-
 /* Each line of a text field starts on the side its words are read from (A2033). */
 textarea {
   unicode-bidi: plaintext;

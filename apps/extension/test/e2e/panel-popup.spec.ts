@@ -400,7 +400,8 @@ test('the popup’s Side Panel button opens the browser’s side panel, and Opti
     };
     return (await g.chrome.commands.getAll()).find((each) => each.name === 'clip-page')?.shortcut;
   });
-  await expect(options.locator('[data-setting="extension-shortcut-clip"] kbd')).toHaveText(
-    clip || 'Not Set',
-  );
+  // Each key in its own cap, as in the app's Keyboard Shortcuts.
+  const caps = options.locator('[data-setting="extension-shortcut-clip"] kbd');
+  expect(clip, 'Chrome set the shortcut').toBeTruthy();
+  await expect(caps).toHaveText(clip!.includes('+') ? clip!.split('+') : [...clip!]);
 });
