@@ -1,0 +1,52 @@
+# Temporary (never merged): walks the web app on GitHub's machines, from this branch only.
+name: Polish review
+on:
+  push:
+    branches: [claude/project-thread-9x8xf7]
+permissions:
+  contents: read
+concurrency:
+  group: polish-review
+  cancel-in-progress: true
+jobs:
+  walk:
+    name: Walk (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: commands, run: commands, plugins: 1 }
+          - { name: clicks-0, run: clicks, part: 0, plugins: 1 }
+          - { name: clicks-1, run: clicks, part: 1, plugins: 1 }
+          - { name: clicks-2, run: clicks, part: 2, plugins: 1 }
+          - { name: clicks-3, run: clicks, part: 3, plugins: 1 }
+          - { name: dark-wide, run: 'screens census', scheme: dark, plugins: 1 }
+          - { name: light-phone, run: screens, w: 390, h: 844 }
+          - { name: dark-phone, run: 'screens commands', scheme: dark, w: 390, h: 844, plugins: 1 }
+          - { name: light-narrow, run: screens, w: 820, h: 700, plugins: 1 }
+    env:
+      TZ: America/Chicago
+      LIVE_RUN: pre ${{ matrix.run }}
+      LIVE_PART: ${{ matrix.part || 0 }}
+      LIVE_PARTS: '4'
+      LIVE_SCHEME: ${{ matrix.scheme || 'light' }}
+      LIVE_W: ${{ matrix.w || 1280 }}
+      LIVE_H: ${{ matrix.h || 800 }}
+      LIVE_PLUGINS: ${{ matrix.plugins || 0 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/browser-suite
+        with:
+          run: bash apps/web/test/e2e/_live/run.sh
+          run-minutes: '45'
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: walk-${{ matrix.name }}
+          path: live-out/
+          retention-days: 7
