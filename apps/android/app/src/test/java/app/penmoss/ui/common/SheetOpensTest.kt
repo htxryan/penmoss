@@ -4,6 +4,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -27,13 +28,21 @@ class SheetOpensTest {
         compose.setContent { if (sheetOpens(ready)) Text(if (ready) "The list" else "Reading…") }
     }
 
+    /** The list arrives; with the clock held, the change has to be handed to the composition. */
+    private fun read() {
+        compose.runOnUiThread {
+            ready = true
+            Snapshot.sendApplyNotifications()
+        }
+        compose.mainClock.advanceTimeBy(SETTLE_MS)
+    }
+
     @Test
     fun waitsForTheListThenOpensWithIt() {
         show()
         compose.mainClock.advanceTimeBy(SHEET_WAIT_MS / 2)
         compose.onNodeWithText("Reading…").assertDoesNotExist()
-        compose.runOnUiThread { ready = true }
-        compose.mainClock.advanceTimeBy(SETTLE_MS)
+        read()
         compose.onNodeWithText("The list").assertExists()
     }
 
@@ -42,8 +51,7 @@ class SheetOpensTest {
         show()
         compose.mainClock.advanceTimeBy(SHEET_WAIT_MS + 100)
         compose.onNodeWithText("Reading…").assertExists()
-        compose.runOnUiThread { ready = true }
-        compose.mainClock.advanceTimeBy(SETTLE_MS)
+        read()
         compose.onNodeWithText("The list").assertExists()
     }
 }
