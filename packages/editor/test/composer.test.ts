@@ -16,6 +16,7 @@ import {
   insertTemplate,
   linkMentions,
   mentionMatcher,
+  MentionNames,
   outgoingOf,
   replaceExtracted,
 } from '../src/composer';
@@ -281,6 +282,35 @@ describe('Outgoing Links (PEN-373)', () => {
       mentionMatcher(titles.map((title) => ({ id: title, title, names: [] }))),
     );
     expect(new Map(out.mentions.map(({ title, count }) => [title, count]))).toEqual(expected);
+  });
+
+  it('keeps its names as notes come, go and are renamed as if made afresh', () => {
+    const words = ['Plan', 'Moss', 'the', 'Budget', 'v2'];
+    let seed = 7;
+    const pick = (count: number) => {
+      seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+      return Math.floor(seed / 65_536) % count;
+    };
+    const title = () =>
+      Array.from({ length: 1 + pick(3) }, () => words[pick(words.length)]).join(' ');
+    const collab = open('The plan: moss budget V2, plan plan, the the moss. Budget plan v2!');
+    const { doc } = collab.editor.state;
+    const kept = new MentionNames();
+    const notes = new Map<string, { id: string; title: string; names: string[] }>();
+    for (let step = 0; step < 200; step++) {
+      const id = `n${pick(20)}`;
+      const before = notes.get(id);
+      const next = pick(3) === 0 ? null : { id, title: title(), names: pick(2) ? [title()] : [] };
+      if (next) notes.set(id, next);
+      else notes.delete(id);
+      const matcher = kept.change(next ? [next] : [], before ? [before] : []);
+      const sorted = (each: ReturnType<typeof outgoingOf>) =>
+        [...each.mentions].sort((a, b) => (a.id < b.id ? -1 : 1));
+      expect(sorted(outgoingOf(doc, 'self', matcher))).toEqual(
+        sorted(outgoingOf(doc, 'self', mentionMatcher([...notes.values()]))),
+      );
+    }
+    expect(notes.size).toBeGreaterThan(5);
   });
 
   it('leaves out notes it already links to', () => {

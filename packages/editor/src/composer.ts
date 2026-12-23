@@ -379,14 +379,14 @@ export interface Outgoing {
 }
 
 /**
- * Every note's names (PEN-373): built once per state of the note list. A note's text is matched
- * against the names whose first word it holds, not all of them: one pattern of 50,000 titles held
- * the page for 0.4 s each time the Links panel was read.
+ * Every note's names (PEN-373). A note's text is matched against the names whose words it holds,
+ * not all of them: one pattern of 50,000 titles held the page for 0.4 s each time the Links panel
+ * was read.
  */
 export interface MentionMatcher {
   readonly byName: ReadonlyMap<string, readonly MentionTarget[]>;
   /** The names by the first word of each, as `wordKey` writes it. */
-  readonly byFirstWord: ReadonlyMap<string, readonly string[]>;
+  readonly byFirstWord: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 /** Whole words, as `mentionPattern` bounds them. */
@@ -394,13 +394,19 @@ const WORDS = /[\p{L}\p{N}_]+/gu;
 /** A word in one case, whichever letters it was written with (`ſ` is an `s`, `ς` a `σ`). */
 const wordKey = (word: string) => word.toLowerCase().toUpperCase();
 
-/** The names of `matcher` that `texts` may hold: those whose first word is a word of them. */
+/** The names of `matcher` that `texts` may hold: those whose every word is a word of them. */
 function namesFor(matcher: MentionMatcher, texts: readonly string[]): string[] {
   const words = new Set<string>();
   for (const text of texts) {
     for (const [word] of text.matchAll(WORDS)) words.add(wordKey(word));
   }
-  return [...words].flatMap((word) => matcher.byFirstWord.get(word) ?? []);
+  const names: string[] = [];
+  for (const word of words) {
+    for (const name of matcher.byFirstWord.get(word) ?? []) {
+      if (name.match(WORDS)!.every((each) => words.has(wordKey(each)))) names.push(name);
+    }
+  }
+  return names;
 }
 
 /** Each target's names as they are matched, and the first word of each: a target never changes. */
@@ -422,22 +428,48 @@ function matchedNames(target: MentionTarget) {
 }
 
 export function mentionMatcher(targets: readonly MentionTarget[]): MentionMatcher {
-  const byName = new Map<string, MentionTarget[]>();
-  const byFirstWord = new Map<string, string[]>();
-  for (const target of targets) {
-    for (const [name, first] of matchedNames(target)) {
-      const same = byName.get(name);
-      if (same) {
-        same.push(target);
-        continue;
+  return new MentionNames().change(targets, []);
+}
+
+/**
+ * A `MentionMatcher` kept as notes come, go and are renamed: made afresh, one of 50,000 notes took
+ * 0.14 s after each new title.
+ */
+export class MentionNames {
+  private readonly byName = new Map<string, MentionTarget[]>();
+  private readonly byFirstWord = new Map<string, Set<string>>();
+
+  /** The matcher once `added` are in and `removed` (each a target added before) are out. */
+  change(added: Iterable<MentionTarget>, removed: Iterable<MentionTarget>): MentionMatcher {
+    for (const target of removed) {
+      for (const [name, first] of matchedNames(target)) {
+        const others = (this.byName.get(name) ?? []).filter((each) => each !== target);
+        if (others.length > 0) {
+          this.byName.set(name, others);
+          continue;
+        }
+        this.byName.delete(name);
+        const names = this.byFirstWord.get(first);
+        names?.delete(name);
+        if (names?.size === 0) this.byFirstWord.delete(first);
       }
-      byName.set(name, [target]);
-      const names = byFirstWord.get(first);
-      if (names) names.push(name);
-      else byFirstWord.set(first, [name]);
     }
+    for (const target of added) {
+      for (const [name, first] of matchedNames(target)) {
+        const same = this.byName.get(name);
+        if (same) {
+          same.push(target);
+          continue;
+        }
+        this.byName.set(name, [target]);
+        const names = this.byFirstWord.get(first);
+        if (names) names.add(name);
+        else this.byFirstWord.set(first, new Set([name]));
+      }
+    }
+    // A new object each time, so what is worked out from it is worked out again.
+    return { byName: this.byName, byFirstWord: this.byFirstWord };
   }
-  return { byName, byFirstWord };
 }
 
 /**

@@ -18,25 +18,33 @@ import {
 import { DEFAULT_GRAPH_TUNING, type GraphTuning } from '@penmoss/core/graph-tuning';
 import type { GraphData, GraphNode } from './model';
 
-export interface LayoutNode extends SimulationNodeDatum {
-  readonly node: GraphNode;
+/** All the forces know of a node: the worker's nodes are only this. */
+export interface LayoutBody extends SimulationNodeDatum {
   /** Drawn radius, from the node's degree. */
   readonly radius: number;
   x: number;
   y: number;
 }
 
-type LayoutLink = SimulationLinkDatum<LayoutNode> & { readonly tag: boolean };
+export interface LayoutNode extends LayoutBody {
+  readonly node: GraphNode;
+}
 
-export interface Layout {
-  readonly nodes: LayoutNode[];
-  readonly links: Array<{ source: LayoutNode; target: LayoutNode; tag: boolean }>;
+interface Link<N extends LayoutBody> {
+  source: N;
+  target: N;
+  tag: boolean;
+}
+
+export interface Layout<N extends LayoutBody = LayoutNode> {
+  readonly nodes: N[];
+  readonly links: Array<Link<N>>;
   /** Advances the simulation one step; false once it has settled. */
   tick(): boolean;
   /** Runs `count` steps at once (before the first frame). */
   settle(count: number): void;
   /** Pins a node (dragging) or releases it (null). */
-  pin(node: LayoutNode, at: { x: number; y: number } | null): void;
+  pin(node: N, at: { x: number; y: number } | null): void;
   /** Wakes the simulation (after a drag). */
   reheat(alpha?: number): void;
   readonly alpha: number;
@@ -49,9 +57,11 @@ const radiusOf = (node: GraphNode, size: number) =>
   (node.kind !== 'note' ? 3.5 : 4 + Math.min(10, Math.sqrt(node.degree) * 2.2)) * size;
 
 /** Each node's start and the links between them, as a layout begins. */
-export interface LayoutStart {
-  readonly nodes: LayoutNode[];
-  readonly links: Layout['links'];
+export interface LayoutStart<N extends LayoutBody = LayoutNode> {
+  readonly nodes: N[];
+  readonly links: Array<Link<N>>;
+  /** The local graph's note, held in the middle. */
+  readonly centre: N | null;
   /** How many nodes start where they were in the last layout. */
   readonly reused: number;
 }
@@ -89,46 +99,45 @@ export function layoutStart(
     target: byId.get(edge.target)!,
     tag: edge.tag,
   }));
-  return { nodes, links, reused };
+  return { nodes, links, centre: (centre !== null && byId.get(centre)) || null, reused };
 }
 
 /**
  * A layout of `start`'s nodes, moving them in place. `tuning`'s forces scale Penmoss's own
  * (PEN-379's sliders): the pull to the middle, the push apart, a link's pull and its length.
  */
-export function simulateLayout(
-  start: LayoutStart,
-  centre: string | null = null,
+export function simulateLayout<N extends LayoutBody>(
+  start: LayoutStart<N>,
   tuning: GraphTuning = DEFAULT_GRAPH_TUNING,
-): Layout {
-  const { nodes, reused } = start;
+): Layout<N> {
+  const { nodes, centre, reused } = start;
   const count = nodes.length;
+  type LayoutLink = SimulationLinkDatum<N> & { readonly tag: boolean };
   const links = start.links as LayoutLink[];
-  const simulation: Simulation<LayoutNode, LayoutLink> = forceSimulation(nodes)
+  const simulation: Simulation<N, LayoutLink> = forceSimulation(nodes)
     .alphaDecay(count > 800 ? 0.035 : 0.025)
     .force(
       'charge',
-      forceManyBody<LayoutNode>()
+      forceManyBody<N>()
         .strength((count > 800 ? -45 : -90) * tuning.repelForce)
         .theta(0.9)
         .distanceMax(600),
     )
     .force(
       'link',
-      forceLink<LayoutNode, LayoutLink>(links)
+      forceLink<N, LayoutLink>(links)
         .distance((link) => (link.tag ? 30 : 46) * tuning.linkDistance)
         .strength(Math.min(1, 0.35 * tuning.linkForce)),
     )
-    .force('collide', forceCollide<LayoutNode>((node) => node.radius + 2).iterations(1))
-    .force('x', forceX<LayoutNode>(0).strength(0.04 * tuning.centreForce))
-    .force('y', forceY<LayoutNode>(0).strength(0.04 * tuning.centreForce))
+    .force('collide', forceCollide<N>((node) => node.radius + 2).iterations(1))
+    .force('x', forceX<N>(0).strength(0.04 * tuning.centreForce))
+    .force('y', forceY<N>(0).strength(0.04 * tuning.centreForce))
     .stop();
   // Mostly known positions: a gentler start.
   if (count > 0 && reused / count > 0.5) simulation.alpha(0.4);
-  const central = centre === null ? undefined : nodes.find((node) => node.node.id === centre);
-  if (central) {
-    central.fx = 0;
-    central.fy = 0;
+  if (centre) {
+    centre.fx = 0;
+    centre.fy = 0;
   }
   const settled = () => simulation.alpha() < simulation.alphaMin();
   return {
@@ -143,8 +152,8 @@ export function simulateLayout(
       for (let i = 0; i < steps && !settled(); i++) simulation.tick();
     },
     pin(node, at) {
-      node.fx = at?.x ?? (node.node.id === centre ? 0 : null);
-      node.fy = at?.y ?? (node.node.id === centre ? 0 : null);
+      node.fx = at?.x ?? (node === centre ? 0 : null);
+      node.fy = at?.y ?? (node === centre ? 0 : null);
     },
     reheat(alpha = 0.3) {
       simulation.alpha(Math.max(simulation.alpha(), alpha));
@@ -166,5 +175,5 @@ export function createLayout(
   previous?: ReadonlyMap<string, { x: number; y: number }>,
   tuning: GraphTuning = DEFAULT_GRAPH_TUNING,
 ): Layout {
-  return simulateLayout(layoutStart(data, centre, previous, tuning), centre, tuning);
+  return simulateLayout(layoutStart(data, centre, previous, tuning), tuning);
 }

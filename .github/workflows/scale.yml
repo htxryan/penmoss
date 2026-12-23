@@ -9,7 +9,7 @@ on:
         default: '[1000, 10000, 50000]'
       parts:
         description: What to measure, as a JSON list
-        default: '["engine", "window", "android"]'
+        default: '["engine", "window", "mac", "android"]'
       profiles:
         description: Record where each step's time goes (slower, and the window's code is not minified)
         type: boolean
@@ -22,8 +22,9 @@ permissions:
 jobs:
   measure:
     name: Scale (${{ matrix.notes }} notes, ${{ matrix.part }})
-    if: contains(fromJSON(inputs.parts), 'engine') || contains(fromJSON(inputs.parts), 'window')
-    runs-on: ubuntu-latest
+    if: contains(fromJSON(inputs.parts), 'engine') || contains(fromJSON(inputs.parts), 'window') || contains(fromJSON(inputs.parts), 'mac')
+    # The Mac app on a Mac: GitHub's are virtual machines, where its suite may open windows (W10).
+    runs-on: ${{ matrix.part == 'mac' && 'macos-latest' || 'ubuntu-latest' }}
     timeout-minutes: 180
     strategy:
       fail-fast: false
@@ -80,6 +81,9 @@ jobs:
       - name: The app's window
         if: matrix.part == 'window'
         run: pnpm --filter @penmoss/web exec playwright test --project=timed --retries=0 scale.spec.ts
+      - name: The Mac app
+        if: matrix.part == 'mac'
+        run: task desktop:test -- --retries=0 scale.spec.ts
       - name: The numbers
         if: always()
         run: |
@@ -93,6 +97,7 @@ jobs:
           path: |
             scale.json
             apps/web/test-results/**/*.png
+            apps/desktop/test-results/**/*.png
             profiles
           retention-days: 90
 

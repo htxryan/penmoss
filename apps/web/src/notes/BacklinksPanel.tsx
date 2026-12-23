@@ -1,7 +1,7 @@
 import { aliasesOf } from '@penmoss/core/aliases';
 import {
   linkMentions,
-  mentionMatcher,
+  MentionNames,
   outgoingOf,
   pointLinks,
   type MentionMatcher,
@@ -41,15 +41,18 @@ const RELOAD_DELAY_MS = 800;
 /** How long typing must pause before Outgoing Links looks at the note again (PEN-373). */
 const OUTGOING_DELAY_MS = 300;
 
-/** Matches the names of a list's notes: built again only when a title or an alias changes. */
+/** Matches the names of a list's notes, kept as titles and aliases change. */
 function notesMatcher(): (list: ReturnType<typeof useNoteList>) => MentionMatcher {
-  let targets = new Map<string, MentionTarget>();
-  let matcher = mentionMatcher([]);
+  const matched = new MentionNames();
+  const targets = new Map<string, MentionTarget>();
+  let matcher = matched.change([], []);
   return (list) => {
-    const next = new Map<string, MentionTarget>();
-    let changed = false;
+    const listed = new Set<string>();
+    const added: MentionTarget[] = [];
+    const removed: MentionTarget[] = [];
     for (const entry of list) {
       if (entry.kind === 'base') continue;
+      listed.add(entry.id);
       const title = displayTitle(entry.title);
       const names = aliasesOf(entry.properties);
       const known = targets.get(entry.id);
@@ -57,13 +60,31 @@ function notesMatcher(): (list: ReturnType<typeof useNoteList>) => MentionMatche
         known?.title === title &&
         known.names.length === names.length &&
         names.every((name, i) => name === known.names[i]);
-      next.set(entry.id, same ? known : { id: entry.id, title, names });
-      changed ||= !same;
+      if (same) continue;
+      if (known) removed.push(known);
+      const target = { id: entry.id, title, names };
+      targets.set(entry.id, target);
+      added.push(target);
     }
-    if (changed || next.size !== targets.size) matcher = mentionMatcher([...next.values()]);
-    targets = next;
+    if (targets.size !== listed.size) {
+      for (const [id, target] of targets) {
+        if (listed.has(id)) continue;
+        targets.delete(id);
+        removed.push(target);
+      }
+    }
+    if (added.length + removed.length > 0) matcher = matched.change(added, removed);
     return matcher;
   };
+}
+
+const matchers = new WeakMap<object, ReturnType<typeof notesMatcher>>();
+
+/** A notebook's matcher, kept from note to note: made for each one opened, it took 0.1 s. */
+function matcherFor(notes: ReturnType<typeof useNotes>) {
+  let matcher = matchers.get(notes);
+  if (!matcher) matchers.set(notes, (matcher = notesMatcher()));
+  return matcher;
 }
 
 /**
@@ -76,7 +97,8 @@ function useOutgoing(
   list: ReturnType<typeof useNoteList>,
   localLinks: () => ReturnType<ReturnType<typeof useNotes>['localLinks']>,
 ): Outgoing {
-  const [matcherOf] = useState(notesMatcher);
+  const notes = useNotes();
+  const matcherOf = matcherFor(notes);
   const matcher = useMemo(() => matcherOf(list), [matcherOf, list]);
   const [revision, setRevision] = useState(0);
   useEffect(() => {

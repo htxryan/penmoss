@@ -60,27 +60,22 @@ export function graphInput(
   const notes = local.map((note): GraphNoteInput => {
     const folder = folderOf.get(note.id) ?? null;
     // A link to a note that is not here (never made, or deleted): an unresolved link (PEN-379).
-    const unresolved = [
-      ...new Set(
-        note.links.flatMap((link) =>
-          targetOf(link) !== null ? [] : link.target.trim() ? [link.target.trim()] : [],
-        ),
-      ),
-    ];
+    const unresolved = new Set<string>();
+    const links = new Set<string>();
+    for (const link of note.links) {
+      const target = targetOf(link);
+      if (target) links.add(target);
+      else if (link.noteId) links.add(link.noteId);
+      const name = target === null ? link.target.trim() : '';
+      if (name) unresolved.add(name);
+    }
     return {
       id: note.id,
       title: displayTitle(note.title),
       group: (folder !== null ? top.get(folder) : null) ?? null,
       tags: note.tags ?? [],
-      links: [
-        ...new Set(
-          note.links.flatMap((link) => {
-            const target = targetOf(link);
-            return target ? [target] : link.noteId ? [link.noteId] : [];
-          }),
-        ),
-      ],
-      ...(unresolved.length > 0 ? { unresolved } : {}),
+      links: [...links],
+      ...(unresolved.size > 0 ? { unresolved: [...unresolved] } : {}),
       ...(note.attachments?.length ? { attachments: note.attachments } : {}),
     };
   });
@@ -100,26 +95,42 @@ export function graphInput(
  * graph out again.
  */
 export class GraphInputCache {
-  private key = '';
   private value: ReturnType<typeof graphInput> | null = null;
 
   get(local: readonly LocalLinks[], source: GraphSource): ReturnType<typeof graphInput> {
     const fresh = graphInput(local, source);
-    const key = JSON.stringify([
-      fresh.notes.map((note) => [
-        note.id,
-        note.title,
-        note.group,
-        note.tags,
-        note.links,
-        note.unresolved ?? [],
-        note.attachments?.map((file) => file.path) ?? [],
-      ]),
-      fresh.groups,
-    ]);
-    if (this.value && key === this.key) return this.value;
-    this.key = key;
+    if (this.value && sameInput(this.value, fresh)) return this.value;
     this.value = fresh;
     return fresh;
   }
+}
+
+function sameInput(a: ReturnType<typeof graphInput>, b: ReturnType<typeof graphInput>): boolean {
+  return (
+    sameList(a.groups, b.groups, (x, y) => x.id === y.id && x.name === y.name) &&
+    sameList(
+      a.notes,
+      b.notes,
+      (x, y) =>
+        x.id === y.id &&
+        x.title === y.title &&
+        x.group === y.group &&
+        sameList(x.tags, y.tags) &&
+        sameList(x.links, y.links) &&
+        sameList(x.unresolved ?? [], y.unresolved ?? []) &&
+        sameList(
+          x.attachments ?? [],
+          y.attachments ?? [],
+          (p, q) => p.path === q.path && p.name === q.name,
+        ),
+    )
+  );
+}
+
+function sameList<T>(
+  a: readonly T[],
+  b: readonly T[],
+  same: (x: T, y: T) => boolean = Object.is,
+): boolean {
+  return a === b || (a.length === b.length && a.every((each, i) => same(each, b[i]!)));
 }
