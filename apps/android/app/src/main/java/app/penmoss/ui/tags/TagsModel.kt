@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -44,11 +45,18 @@ internal class TagsModel(
 ) : ViewModel() {
     private val work = scope ?: viewModelScope
 
-    /** Every note's tags: one Room read for both the tree and the dialogs' known tags, coalesced while a first fill writes. */
+    /** One Room read for both the tree and the dialogs' known tags, coalesced while a first fill writes; null until it answers. */
+    private val readTags: StateFlow<List<List<String>>?> =
+        store.index.observeNoteTags().conflate().distinctUntilChanged().stateIn(work, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Every note's tags. */
     val noteTags: StateFlow<List<List<String>>> =
-        store.index.observeNoteTags().conflate().distinctUntilChanged().stateIn(work, SharingStarted.WhileSubscribed(5_000), emptyList())
-    val tree: StateFlow<List<TagNode>> =
-        noteTags.map { TagTree.build(it) }.flowOn(Dispatchers.Default).stateIn(work, SharingStarted.WhileSubscribed(5_000), emptyList())
+        readTags.map { it.orEmpty() }.stateIn(work, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** The tree; null until it has been read, which is not "No tags yet". */
+    val tree: StateFlow<List<TagNode>?> =
+        readTags.filterNotNull().map { TagTree.build(it) }.flowOn(Dispatchers.Default)
+            .stateIn(work, SharingStarted.WhileSubscribed(5_000), null)
     val descriptions: StateFlow<Map<String, String>> =
         store.settings.observeTagDescriptions().distinctUntilChanged().stateIn(work, SharingStarted.WhileSubscribed(5_000), emptyMap())
 

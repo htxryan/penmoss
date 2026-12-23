@@ -174,6 +174,13 @@ export type ToEditor =
        * it, so a waiting screen fails on its own request's error only, never another's.
        */
       readonly request?: string;
+      /**
+       * The salt of the notebook's derived ids (A820, A1021), so the note made here is the one the
+       * Mac and the browser make for the period: the notebook's id, or `notebook.json`'s own.
+       */
+      readonly salt?: string;
+      /** Daily and weekly notes deleted for good (A828): the period's note takes the next salt. */
+      readonly purged?: readonly string[];
     }
   /**
    * The user's key bindings and the app's own commands (T40 P9, PL9, A493): `bindings` is the

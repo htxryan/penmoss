@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -43,6 +44,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -77,7 +79,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
@@ -192,7 +196,14 @@ data class SearchView(
     val answered: Boolean = false,
     /** Why the query found nothing: one it could not read, such as a regular expression (PEN-378). */
     val notice: String? = null,
+    /** What these results answer (the words, the filters): another question's results start at their top. */
+    val asked: Any? = null,
 )
+
+/** Search's last answer, kept while a result opened from it is in front. */
+internal class SearchKept : ViewModel() {
+    var view = SearchView()
+}
 
 /** The status line under the filters, as the web's (`search-status`). */
 internal fun searchStatus(query: String, view: SearchView): String {
@@ -264,7 +275,22 @@ fun SearchScreen(
     val focus = remember { FocusRequester() }
     val lucide = rememberLucideIcons()
     val keyboard = LocalSoftwareKeyboardController.current
-    LaunchedEffect(Unit) { attempt { focus.requestFocus() } }
+    // The keyboard comes up as Search opens, not over the results on the way back from one.
+    var opened by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!opened) attempt { focus.requestFocus() }
+        opened = true
+    }
+    // The best match is the first: rows are kept in place by key, so without this a better one
+    // would arrive above the top of the screen, out of sight.
+    val list = rememberLazyListState()
+    val askedBefore = remember { arrayOf(view.asked) }
+    SideEffect {
+        if (view.asked != askedBefore[0]) {
+            askedBefore[0] = view.asked
+            list.requestScrollToItem(0)
+        }
+    }
     var picking by remember { mutableStateOf<String?>(null) }
     Scaffold(
         snackbarHost = {
@@ -396,7 +422,7 @@ fun SearchScreen(
                 EmptyMessage(view.notice ?: "No notes match “${query.trim()}”")
             }
             // The last results fade while the answer to what was typed is on its way.
-            LazyColumn(Modifier.alpha(if (view.searching && query.isNotBlank()) 0.55f else 1f).testTag("searchResults")) {
+            LazyColumn(Modifier.alpha(if (view.searching && query.isNotBlank()) 0.55f else 1f).testTag("searchResults"), state = list) {
                 // Nothing typed: the saved searches (PEN-378), as the Mac lists them.
                 if (query.isBlank() && savedSearches.isNotEmpty()) {
                     item(key = "saved", contentType = "heading") { SearchHeading("Saved Searches") }
@@ -653,17 +679,25 @@ internal fun SearchRoute(
         }
     }
     val key = listOf(query, filters, searches, matchCase)
-    val view by produceState(SearchView(), key) {
+    val kept = viewModel { SearchKept() }
+    val view by produceState(kept.view, key) {
         if (query.isBlank()) {
             value = SearchView()
+            kept.view = value
             return@produceState
         }
-        value = value.copy(searching = true)
-        delay(SearchService.TYPING_MS)
+        val asked = listOf(query, filters, matchCase)
+        // Back from a result, or another notebook's index opened: the answer on screen stays as it
+        // is while it is brought up to date.
+        if (value.asked != asked) {
+            value = value.copy(searching = true)
+            delay(SearchService.TYPING_MS)
+        }
         val answer = attempt {
             searchNotebooks(searches, SearchRequest(query, filters.filters(), matchCase = matchCase), filters.notebookId)
         }.getOrElse { if (it is CancellationException) throw it else SearchAnswer(emptyList(), it.message) }
-        value = SearchView(answer.results, searching = false, answered = true, notice = answer.notice)
+        value = SearchView(answer.results, searching = false, answered = true, notice = answer.notice, asked = asked)
+        kept.view = value
     }
     // Save Search (PEN-378): this search, its filters and Match Case, as a Quick Access bookmark.
     val savedFilters = SavedSearchFilters(folderId = filters.folderId, tag = filters.tag, matchCase = matchCase)

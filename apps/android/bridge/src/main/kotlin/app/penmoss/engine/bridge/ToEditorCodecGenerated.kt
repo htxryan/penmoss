@@ -434,6 +434,16 @@ private fun JsonObjectBuilder.encodeToCoreCreatePeriodic(m: ToEditor.CreatePerio
     m.request?.let { v ->
         put("request", v)
     }
+    m.salt?.let { v ->
+        put("salt", v)
+    }
+    if (m.purged.isNotEmpty()) {
+        putJsonArray("purged") {
+            for (item in m.purged) {
+                add(item)
+            }
+        }
+    }
 }
 
 private fun JsonObjectBuilder.encodeToCoreKeys(m: ToEditor.Keys) {
@@ -1005,7 +1015,15 @@ private fun decodeToCoreCreatePeriodic(obj: JsonObject): ToEditor.CreatePeriodic
         null -> null
         else -> raw.asStr()?.takeIf { BridgePatterns.REQUEST_ID.matches(it) } ?: return null
     }
-    return ToEditor.CreatePeriodic(kind, day, at, timeZone, template, request)
+    val salt = when (val raw = obj["salt"]) {
+        null -> null
+        else -> raw.asStr()?.takeIf { it.length <= 256 } ?: return null
+    }
+    val purged = when (val raw = obj["purged"]) {
+        null -> emptyList()
+        else -> (raw as? JsonArray)?.map { el -> el.asStr()?.takeIf { BridgePatterns.NOTE_ID.matches(it) } ?: return null } ?: return null
+    }
+    return ToEditor.CreatePeriodic(kind, day, at, timeZone, template, request, salt, purged)
 }
 
 private fun decodeToCoreKeys(obj: JsonObject): ToEditor.Keys? {

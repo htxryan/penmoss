@@ -195,7 +195,9 @@ class TrashOps(
         }
         if (updates.unsentCount(noteId) == 0) {
             updates.deleteSynced(noteId)
-            notes.delete(noteId)
+            // A daily or weekly note's row stays as a tombstone: its day takes the next id (A828),
+            // which the phone can only work out while it knows this one was deleted for good.
+            if (notes.note(noteId)?.kind in PERIODIC_KINDS) notes.markGone(noteId) else notes.delete(noteId)
         } else {
             val epoch = notes.note(noteId)?.epoch
             updates.keepAsBase(noteId, epoch)

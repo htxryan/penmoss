@@ -53,6 +53,8 @@ sealed interface ToEditor {
         val timeZone: String,
         val template: String,
         val request: String? = null,
+        val salt: String? = null,
+        val purged: List<String> = emptyList(),
     ) : ToEditor
     data class Keys(val bindings: Map<String, List<String>>, val app: List<String>) : ToEditor
     data class Open(

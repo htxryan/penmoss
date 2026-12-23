@@ -96,6 +96,20 @@ class PeriodicNotes(
             true
         }
 
+    /**
+     * The note this phone already has for a period under another id than [id], or null. Before its
+     * notes were named with the notebook's salt, the phone made them without one: the day still
+     * opens the note written on it, rather than a new empty one, or one brought back from Trash.
+     * Once [id] itself is in the lists, it is the period's note, as on every device.
+     */
+    suspend fun heldElsewhere(id: String, kind: String, period: String): String? {
+        val own = notes.note(id)
+        return if (own != null && !own.gone && !own.deleted) null else notes.periodNote(kind, period)
+    }
+
+    /** The daily and weekly notes deleted for good (A828): a period never takes their ids again. */
+    suspend fun purged(): List<String> = notes.purgedPeriodic()
+
     /** Every daily or weekly note's kind and period, for the Journal calendar's marks (T40 P5). */
     fun observeJournalMarks(): Flow<List<JournalMark>> = notes.observeJournalMarks()
 
@@ -112,6 +126,9 @@ class PeriodicNotes(
         true
     }
 }
+
+/** The kinds of note a period has (T19). */
+internal val PERIODIC_KINDS: Set<String> = setOf("daily", "weekly")
 
 /** A folder's path as the engine names it (its folders' names from the top, by `/`); null at the top level. */
 internal fun folderPath(byId: Map<String, FolderEntity>, folderId: String?): String? {

@@ -1,6 +1,7 @@
 package app.penmoss.editor
 
 import app.penmoss.data.NoteStore
+import app.penmoss.engine.attempt
 import app.penmoss.engine.bridge.BridgeProtocol
 import app.penmoss.engine.bridge.PeriodKind
 import app.penmoss.engine.bridge.ToEditor
@@ -41,11 +42,20 @@ internal fun NoteEditorController.requestCreate() {
 internal fun NoteEditorController.requestPeriodicSoon() {
     jobs += scope.launch {
         val settings = periodicSettings ?: store.settings.settingsNow().also { periodicSettings = it }
-        requestPeriodic(settings)
+        // Never guessed: under another salt this would be a second note for the day.
+        val salt = attempt { periodicSalt() }.getOrElse {
+            awaitingPeriodic = false
+            periodicFailed()
+            return@launch
+        }
+        requestPeriodic(settings, salt, store.periodic.purged())
     }
 }
 
-private fun NoteEditorController.requestPeriodic(state: NoteStore.SettingsState) {
+private fun NoteEditorController.periodicFailed() =
+    mutableState.update { it.copy(phase = EditorUiState.Phase.UNAVAILABLE, message = "The note could not be made.") }
+
+private fun NoteEditorController.requestPeriodic(state: NoteStore.SettingsState, salt: String, purged: List<String>) {
     val request = periodic ?: return
     val templateKey = if (request.kind == PeriodKind.DAILY) {
         SettingKeys.DAILY_TEMPLATE
@@ -63,6 +73,8 @@ private fun NoteEditorController.requestPeriodic(state: NoteStore.SettingsState)
                 state.settings.timeZone,
                 state.settings.templateOrDefault(templateKey),
                 tag,
+                salt,
+                purged,
             ),
         ),
     )
@@ -70,7 +82,7 @@ private fun NoteEditorController.requestPeriodic(state: NoteStore.SettingsState)
         delay(periodicWaitMs)
         if (awaitingPeriodic && periodicRequest == tag) {
             awaitingPeriodic = false
-            mutableState.update { it.copy(phase = EditorUiState.Phase.UNAVAILABLE, message = "The note could not be made.") }
+            periodicFailed()
         }
     }
 }

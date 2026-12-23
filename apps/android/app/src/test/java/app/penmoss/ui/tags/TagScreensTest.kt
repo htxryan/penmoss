@@ -2,6 +2,7 @@ package app.penmoss.ui.tags
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
@@ -86,7 +87,11 @@ class TagScreensTest {
 
     @Test
     fun aTagWithNoNotesSaysSo() {
-        compose.setContent { PenmossTheme { TaggedNotesScreen("gone", emptyList(), onBack = {}, onOpen = {}) } }
+        var notes by mutableStateOf<List<NoteItem>?>(null)
+        compose.setContent { PenmossTheme { TaggedNotesScreen("gone", notes, onBack = {}, onOpen = {}) } }
+        // Still being read: nothing is said yet.
+        compose.onNodeWithText("No notes use this tag.").assertDoesNotExist()
+        notes = emptyList()
         compose.onNodeWithText("No notes use this tag.").assertIsDisplayed()
         compose.onNodeWithText("0 notes").assertIsDisplayed()
     }

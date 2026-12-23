@@ -13,6 +13,7 @@ import {
   longDate,
   parseIsoWeek,
   parsePlainDate,
+  periodicSalt,
   todayIn,
   weekDays,
   weekMonday,
@@ -59,8 +60,8 @@ export abstract class HostNoteActions extends HostNotes {
    * A daily or weekly note (T40 P5), as the web makes one: the period comes
    * from `day`, or from today in the synced time zone when null (never the
    * phone's zone), and the note is built with the deterministic
-   * `periodicNote`, so a note made offline merges with one copy of the
-   * template. The app stores it as one pending edit and files it through the
+   * `periodicNote` under the notebook's own salt, so a note made offline is the
+   * one the other devices make, and merges with one copy of the template. The app stores it as one pending edit and files it through the
    * daily intent. A note already held is just opened: building it again
    * writes the same bytes under the same id.
    */
@@ -76,7 +77,7 @@ export abstract class HostNoteActions extends HostNotes {
   protected async makePeriodic(
     message: Extract<ToEditor, { type: 'createPeriodic' }>,
   ): Promise<void> {
-    const { kind, day, at, timeZone, template, request } = message;
+    const { kind, day, at, timeZone, template, request, salt = '', purged = [] } = message;
     try {
       const zone = isTimeZone(timeZone) ? timeZone : DEFAULT_TIME_ZONE;
       let atDay;
@@ -92,7 +93,9 @@ export abstract class HostNoteActions extends HostNotes {
         import('@penmoss/model/periodic'),
         import('@penmoss/core'),
       ]);
-      const note = periodicNote(codec, kind, period, template);
+      // The id every device gives this period's note in this notebook (A820, A828).
+      const own = periodicSalt(kind, period, salt, (id) => purged.includes(id));
+      const note = periodicNote(codec, kind, period, template, own);
       const made: NewNote = { id: note.id, title: note.period, update: toBase64(note.update) };
       this.post({ v: BRIDGE_VERSION, type: 'createdPeriodic', note: made, kind, period, date });
     } catch (error) {

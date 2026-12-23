@@ -157,6 +157,7 @@ internal class NoteScreenModel(
         heading = launch.heading,
         // Send to… (T60, A1078): the notebook syncs at once, no push delay.
         onCommentSent = graph::syncNotebookNow,
+        periodicSalt = graph.salt,
     )
 
     val linked = LinkedNotes(graph.store, graph.sync, graph.device.scope, channel::send)
