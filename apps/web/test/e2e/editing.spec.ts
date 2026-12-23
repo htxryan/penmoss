@@ -464,6 +464,8 @@ test.describe('in Quanta, with a folder, a long note and a source', () => {
     await expect(front).not.toHaveAttribute('contenteditable', /true|plaintext-only/);
     await expect(body).toHaveAttribute('contenteditable', 'plaintext-only');
     await expect(body).toHaveText('## Plan\n\nFirst line.\n');
+    // The focus was in the note: the source takes it, ready to type in.
+    await expect(body).toBeFocused();
 
     // Typed at the body's end: a new paragraph with bold text, applied after a pause.
     await body.click();

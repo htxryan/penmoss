@@ -238,8 +238,9 @@
     animation: pm-fade var(--pm-medium) var(--pm-ease);
   }
 
+  /* Clear of the New Note button. */
   .toast-stack {
-    bottom: calc(4.5rem + env(safe-area-inset-bottom));
+    bottom: calc(5.25rem + env(safe-area-inset-bottom));
   }
 
   .phone-format {

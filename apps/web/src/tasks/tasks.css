@@ -197,6 +197,16 @@
     margin-top: 0;
   }
 
+  /* Every control is the row's width. */
+  .tasks-tools > .seg {
+    flex: 1 1 100%;
+  }
+
+  .tasks-tools .seg-option {
+    flex: 1;
+    justify-content: center;
+  }
+
   .tasks-tools .pm-select {
     flex: 1 1 8.5rem;
     min-height: 2.75rem;

@@ -163,18 +163,18 @@ export function openDuePicker(editor: Editor, at?: number): boolean {
   const find = (state: EditorState) =>
     at === undefined ? selectedTasks(state) : taskLinesIn(state.doc, at, at);
   const lines = find(view.state);
-  const [line] = lines;
-  if (!line) return false;
+  if (lines.length === 0) return false;
   const writing = view.hasFocus();
   const dates = new Set(lines.map(({ block }) => dueOf(block)));
-  /** The chip, or the caret: where the menu opens. */
+  /** The chip, or the caret: where the menu opens. Asked for late too, once the note has closed. */
   const anchorRect = () => {
-    const chip = view.domAtPos(line.pos + 1).node;
-    const shown = (chip instanceof Element ? chip : chip.parentElement)
-      ?.closest('p, h1, h2, h3, h4, h5, h6')
-      ?.querySelector('.pm-due');
-    if (shown) return shown.getBoundingClientRect();
+    if (editor.isDestroyed) return new DOMRect();
     try {
+      const chip = view.domAtPos(places[0]! + 1).node;
+      const shown = (chip instanceof Element ? chip : chip.parentElement)
+        ?.closest('p, h1, h2, h3, h4, h5, h6')
+        ?.querySelector('.pm-due');
+      if (shown) return shown.getBoundingClientRect();
       const { left, top, bottom } = view.coordsAtPos(
         Math.min(at ?? view.state.selection.head, view.state.doc.content.size),
       );
