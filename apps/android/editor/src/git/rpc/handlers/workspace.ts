@@ -46,6 +46,7 @@ export function createWorkspaceHandlers(ctx: RpcContext): Record<WorkspaceOp, Op
         await ctx.notebook.search({
           q: textOf(args['q']),
           mode: 'full-text',
+          typing: true,
           ...(tag ? { tag } : {}),
           ...(folderId ? { folderId } : {}),
           ...(typeof after === 'number' ? { after } : {}),
@@ -65,9 +66,9 @@ export function createWorkspaceHandlers(ctx: RpcContext): Record<WorkspaceOp, Op
       for (const q of queries.slice(0, 1 + MAX_COLOUR_GROUPS)) {
         ids.push(
           q.trim()
-            ? (await ctx.notebook.search({ q, mode: 'full-text', every: true })).results.map(
-                (result) => result.id,
-              )
+            ? (
+                await ctx.notebook.search({ q, mode: 'full-text', every: true, typing: true })
+              ).results.map((result) => result.id)
             : [],
         );
       }
