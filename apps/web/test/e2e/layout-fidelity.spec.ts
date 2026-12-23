@@ -1,7 +1,7 @@
 // Pixel geometry: rows, titles and buttons that sit flush and keep their columns.
 import { BUILT_IN_THEMES } from '@penmoss/ui/theme';
 import { expect, type Page, test } from './fixtures';
-import { collectErrors, expectCleanLayout, newNote, ULID } from './support/app';
+import { collectErrors, expectCleanLayout, newNote, ULID, visit } from './support/app';
 
 const RUN = `h${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 // T53, items 8, fidelity.
@@ -524,13 +524,14 @@ test.describe('in Quanta, with a folder and two notes', () => {
     for (const theme of BUILT_IN_THEMES) {
       for (const mode of ['Light', 'Dark'] as const) {
         const label = `${theme.id} ${mode.toLowerCase()}`;
-        await page.goto('/settings/appearance');
+        // Moved to inside the app: 32 loads of the page are past what Chromium takes (PEN-421).
+        await visit(page, '/settings/appearance');
         const settings = page.getByTestId('appearance-settings');
         await settings.locator(`label.theme-card[data-theme-id="${theme.id}"]`).click();
         await settings.getByTestId('theme-mode').getByText(mode).click();
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme.id);
         await expect(page.locator('html')).toHaveAttribute('data-mode', mode.toLowerCase());
-        await page.goto('/');
+        await visit(page, '/');
         // Synced before measuring: on a slower machine the sync ended mid-check, and the row
         // redrawn then lost its hover (its tools hid) and its dot's shade.
         await expect(section(page, 'Quanta').getByTestId('section-sync')).toHaveAttribute(
