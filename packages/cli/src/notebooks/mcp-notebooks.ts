@@ -217,7 +217,7 @@ class Slot implements MeaningTarget {
   private loadLeftBehind(): Promise<void> {
     this.leftBehind ??= (async () => {
       const storage = new FileStorage(this.host.clones.dir(this.entry));
-      const saved = (await storage.load().catch(() => null))?.meta;
+      const saved = await storage.loadMeta().catch(() => null);
       if (saved && pendingCount(saved) > 0) this.pending = true;
     })();
     return this.leftBehind;

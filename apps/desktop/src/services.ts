@@ -9,12 +9,12 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { app, net, safeStorage, shell, systemPreferences, utilityProcess } from 'electron';
-import { nodeNotebooks } from '@penmoss/cli/node';
 import { limitsOf } from '@penmoss/analytics';
 import { analyticsBase, consentPath, eventsPath, readConsentFile } from '@penmoss/analytics/node';
 import { penmossHome as resolvePenmossHome } from '@penmoss/core/node/home';
 import { setMeaningEnabled } from '@penmoss/embed';
 import { AdminCheck, runHelper } from './admin-check';
+import { agentNotebooks, fromWorker, type CloneData, type CloneTask } from './agent-clone';
 import { AiProviders } from './ai-provider';
 import { Analytics, macFields, watchConsent } from './analytics';
 import { WorkerStore } from './analytics-store';
@@ -36,7 +36,7 @@ import { NativeHostInstaller } from './native-host-install';
 import { ReleaseNotes } from './release-notes';
 import { createSettingRecorder, type SettingRecorder } from './setting-events';
 import { createSealer } from './sealing';
-import { sshHostResolver } from '@penmoss/git-notebook/system-git';
+import { sshHostResolver, workerGits } from '@penmoss/git-notebook/system-git';
 import { Updates, updateMode } from './updater';
 
 /** Every request main makes for the page goes through Chromium's network stack, as it takes one. */
@@ -237,21 +237,26 @@ const cli = cliCommand({
   packaged: app.isPackaged,
   platform: process.platform,
 });
+const agentsHome = {
+  home: penmossHome,
+  ...(config.gitEnv ? { gitEnv: config.gitEnv } : {}),
+};
+const cloneWorker = (task: CloneTask) =>
+  new Worker(join(__dirname, 'agent-clone-worker.cjs'), {
+    workerData: { ...agentsHome, task } satisfies CloneData,
+  });
 export const localAgents = new LocalAgents({
   cli: cli.cli,
   oldCli: cli.old,
   home: config.testHome ?? homedir(),
   shell: userShell(),
   loginPath: loginPath.get,
-  notebooks: () =>
-    nodeNotebooks({
-      home: penmossHome,
-      env: process.env,
-      platform: process.platform,
-      ...(process.getuid ? { uid: process.getuid() } : {}),
-      ...(config.gitEnv ? { gitEnv: config.gitEnv } : {}),
-      terminal: () => false,
-    }),
+  notebooks: () => ({
+    ...agentNotebooks(agentsHome),
+    // A whole first sync each, never on the main thread (A2037).
+    add: (input) => fromWorker(cloneWorker({ add: input }), workerGits),
+    sync: (name) => fromWorker(cloneWorker({ sync: name }), workerGits),
+  }),
   notebook: (localId) => gitNotebooks.forAgent(localId),
   all: () => gitNotebooks.forAgents(),
   ownerCheck: (words) => adminCheck.confirmOwn(words),

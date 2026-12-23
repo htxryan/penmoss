@@ -303,6 +303,33 @@ describe.concurrent(
       expect((await cli.list()).map((each) => each.name)).toEqual(['notes-agent']);
     });
 
+    it('finishes the first sync of the clone it was making when the app ended', async ({ dir }) => {
+      const remote = bare(dir, 'half');
+      await seeded(dir, remote);
+      const entry = appEntry(remote);
+      const { service, home, registry } = agents(dir, {
+        entry,
+        all: () => [{ entry, token: null }],
+      });
+      await service.ensureAll();
+      const cli = cliNotebooks(join(home, '.penmoss'));
+      const made = await cli.list();
+      expect(made.map((each) => each.name)).toEqual(['notes-agent']);
+      // As the app leaves it when it ends during that sync: in the registry, its notebook's id
+      // and state not there yet.
+      const kept = JSON.parse(readFileSync(registry, 'utf8')) as {
+        notebooks: { localId: string; notebookId?: string; notebookName?: string }[];
+      };
+      const [half] = kept.notebooks;
+      delete half!.notebookId;
+      delete half!.notebookName;
+      writeFileSync(registry, JSON.stringify(kept));
+      rmSync(join(home, '.penmoss', 'git', half!.localId, 'state'), { recursive: true });
+      await service.ensureAll();
+      expect(await cli.list()).toEqual(made);
+      expect((await cli.status('notes-agent')).lastHead).not.toBeNull();
+    });
+
     it('tries again at once when the notebook’s settings change, not only after its wait', async ({
       dir,
     }) => {

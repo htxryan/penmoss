@@ -203,6 +203,37 @@ describe('NoteDirectory', () => {
     expect(directory.forNote('A').search('garden', 5)).toEqual([]);
   });
 
+  it('resolves a title again once a note is made, renamed or deleted, and not at an edit', () => {
+    const entry = (id: string, title: string, updatedAt = 1) => ({
+      id,
+      title,
+      excerpt: '',
+      updatedAt,
+      unsynced: false,
+      tags: [],
+    });
+    let list = [entry('A', 'Garden'), entry('B', 'Soil')];
+    const notes = {
+      list: () => list,
+      entry: (id: string) => list.find((each) => each.id === id),
+    } as unknown as Notes;
+    const { directory } = directoryFor(notes);
+    expect(directory.resolve('Compost')).toBeNull();
+    list = [entry('A', 'Garden', 2), entry('B', 'Soil')];
+    expect(directory.resolve('Compost')).toBeNull();
+    expect(directory.resolve('soil')).toBe('B');
+    list = [entry('A', 'Compost', 3), entry('B', 'Soil')];
+    expect(directory.resolve('Compost')).toBe('A');
+    expect(directory.resolve('Garden')).toBeNull();
+    // Two of a name: the newest, as the list has them.
+    list = [entry('C', 'Compost', 4), ...list];
+    expect(directory.resolve('Compost')).toBe('C');
+    list = [entry('A', 'Compost', 5), entry('C', 'Compost', 4), entry('B', 'Soil')];
+    expect(directory.resolve('Compost')).toBe('A');
+    list = [entry('B', 'Soil')];
+    expect(directory.resolve('Compost')).toBeNull();
+  });
+
   it('creates a note from a link, filed beside the linking note, without taking focus', async () => {
     const { notes } = setup();
     const { directory, register } = directoryFor(notes);

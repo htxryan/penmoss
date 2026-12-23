@@ -370,7 +370,13 @@ export class LocalAgents {
             this.options.log?.(`agents: could not rename ${clone.name}: ${cliMessage(error)}`),
         );
       }
-      if (clones.some((each) => each.writer.kind === 'agent' && ofNotebook(entry, each))) {
+      // The app quit, or crashed, during its automatic clone's first sync: a clone learns its
+      // notebook's id as that ends. It goes on now, not in an agent's first question (A2037).
+      const halfMade = automatic && automatic.notebookId === undefined ? automatic : null;
+      const agents = clones.filter(
+        (each) => each.writer.kind === 'agent' && ofNotebook(entry, each),
+      );
+      if (agents.some((each) => each !== halfMade)) {
         this.waits.delete(entry.localId);
         continue;
       }
@@ -379,12 +385,16 @@ export class LocalAgents {
       const settings = settingsOf(entry, token);
       const wait = this.waits.get(entry.localId);
       if (wait && wait.settings === settings && wait.until > now()) continue;
-      const name = agentCloneName(
-        entry.name,
-        AUTOMATIC_AGENT,
-        new Set(clones.map((each) => each.name)),
-      );
+      const name =
+        halfMade?.name ??
+        agentCloneName(entry.name, AUTOMATIC_AGENT, new Set(clones.map((each) => each.name)));
       try {
+        if (halfMade) {
+          await notebooks.sync(name);
+          this.waits.delete(entry.localId);
+          this.options.log?.(`agents: ${name} finished its first sync`);
+          continue;
+        }
         const added = await notebooks.add({
           remote: entry.remote,
           branch: entry.branch,
