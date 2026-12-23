@@ -56,7 +56,6 @@ it(`measures a notebook of ${SCALE_NOTES} notes`, async () => {
   heap('after the first sync');
   await step('sync, nothing new', () => engine.sync());
 
-  let decoded = -1;
   await step(
     'restart: open',
     async () => {
@@ -65,8 +64,9 @@ it(`measures a notebook of ${SCALE_NOTES} notes`, async () => {
     3,
   );
   await step('restart: first sync', () => engine.sync(), 1);
-  decoded = engine.replica.decodedCount;
-  budget(`scale ${SCALE_NOTES}: notes decoded by a restart`, decoded, null, { unit: 'notes' });
+  budget(`scale ${SCALE_NOTES}: notes decoded by a restart`, engine.replica.decodedCount, null, {
+    unit: 'notes',
+  });
   heap('after a restart');
 
   const ops = new NotebookOps(engine);

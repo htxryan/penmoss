@@ -89,11 +89,11 @@ test('measures the window on a big notebook @perf', async ({ browser }) => {
     }, title);
 
   await step('first open, until the tree shows', () => page.goto('/'), rows);
-  await step('first open, until all is synced', async () => undefined, synced);
+  await step('first open, until all is synced', () => Promise.resolve(), synced);
   await heap(page, 'after the first sync');
   page.setDefaultTimeout(STEP);
   await step('opened again, until the tree shows', () => page.reload(), rows);
-  await step('opened again, until synced', async () => undefined, synced);
+  await step('opened again, until synced', () => Promise.resolve(), synced);
   await heap(page, 'opened again');
 
   const notes = tree.locator('[data-key^="note:"]');
@@ -110,9 +110,7 @@ test('measures the window on a big notebook @perf', async ({ browser }) => {
   await step(
     'expand a folder',
     () => tree.getByRole('treeitem').first().click(),
-    async () => {
-      await page.waitForTimeout(0);
-    },
+    () => page.waitForTimeout(0),
   );
 
   await step(

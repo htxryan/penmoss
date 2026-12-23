@@ -9,7 +9,7 @@ on:
         default: '[1000, 10000, 50000]'
       parts:
         description: What to measure, as a JSON list
-        default: '["engine", "window"]'
+        default: '["engine", "window", "android"]'
   push:
     branches: [claude/project-thread-s1axs5]
 permissions:
@@ -23,7 +23,9 @@ jobs:
       fail-fast: false
       matrix:
         notes: ${{ fromJSON(inputs.sizes || '[1000, 10000, 50000]') }}
-        part: ${{ fromJSON(inputs.parts || '["window"]') }}
+        part: ${{ fromJSON(inputs.parts || '["engine", "window"]') }}
+        exclude:
+          - part: android
     env:
       PENMOSS_SCALE_NOTES: ${{ matrix.notes }}
       NODE_OPTIONS: --max-old-space-size=12000
@@ -78,3 +80,96 @@ jobs:
             scale.json
             apps/web/test-results/**/*.png
           retention-days: 90
+
+  android:
+    name: Scale (${{ matrix.notes }} notes, android)
+    if: contains(fromJSON(inputs.parts || '["window", "android"]'), 'android')
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        notes: ${{ fromJSON(inputs.sizes || '[1000, 10000, 50000]') }}
+    env:
+      PENMOSS_SCALE_NOTES: ${{ matrix.notes }}
+      ANDROID_SERIAL: emulator-5580
+      ANDROID_ADB_SERVER_PORT: '5050'
+    steps:
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/android-toolchain
+        with:
+          cache: restore
+          packages: platform-tools emulator system-images;android-37.0;google_apis;x86_64
+      - name: Where the notebook goes
+        run: echo "PENMOSS_SCALE_REPO=$RUNNER_TEMP/scale.git" >> "$GITHUB_ENV"
+      - name: The generated notebook
+        id: kept
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/scale.git
+          key: scale-2-${{ matrix.notes }}-${{ hashFiles('packages/git-notebook/perf/scale-notebook.ts', 'packages/test-kit/src/synthetic-vault.ts') }}
+      - name: Make the notebook
+        if: steps.kept.outputs.cache-hit != 'true'
+        env:
+          NODE_OPTIONS: --max-old-space-size=12000
+        run: pnpm --filter @penmoss/git-notebook scale perf/seed.perf.ts
+      - name: The app
+        run: |
+          task android:editor
+          cd apps/android && ./gradlew --console=plain :app:assembleDebug :app:assembleDebugAndroidTest && ./gradlew --stop
+      # Memory closer to a phone's than the test emulator's 3 GB.
+      - name: The emulator
+        run: |
+          bash .github/scripts/android-emulator.sh avd
+          sed -i 's/^hw.ramSize=.*/hw.ramSize=8192/; s/^disk.dataPartition.size=.*/disk.dataPartition.size=12G/' "$HOME/.android/avd/penmoss37-ci.avd/config.ini"
+          adb="$ANDROID_HOME/platform-tools/adb"
+          "$adb" start-server
+          ANDROID_AVD_HOME="$HOME/.android/avd" "$ANDROID_HOME/emulator/emulator" -avd penmoss37-ci -port 5580 -no-window -no-audio -no-boot-anim -no-snapshot \
+            -no-metrics -gpu swiftshader_indirect -feature -Vulkan -crash-report-mode disabled > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          adb="$ANDROID_HOME/platform-tools/adb"
+          timeout 400 "$adb" wait-for-device
+          for _ in $(seq 1 150); do [ "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done
+          "$adb" shell settings put global hide_error_dialogs 1
+          "$adb" shell svc power stayon true
+          "$adb" shell wm dismiss-keyguard
+          "$adb" logcat -G 16M
+          sleep 45
+      - name: Measure
+        run: |
+          adb="$ANDROID_HOME/platform-tools/adb"
+          find apps/android/app/build/outputs/apk -name '*.apk' | while read -r apk; do "$adb" install -r -t "$apk" < /dev/null; done
+          "$adb" shell cmd package compile -m speed -f app.penmoss.debug
+          tar -C "$RUNNER_TEMP" -cf "$RUNNER_TEMP/scale.tar" scale.git
+          "$adb" push "$RUNNER_TEMP/scale.tar" /data/local/tmp/scale.tar
+          "$adb" shell "run-as app.penmoss.debug sh -c 'mkdir -p files && tar -xf - -C files' < /data/local/tmp/scale.tar"
+          "$adb" shell rm /data/local/tmp/scale.tar
+          "$adb" shell am instrument -w -e class app.penmoss.scale.ScaleInstrumentedTest -e scaleNotes "$PENMOSS_SCALE_NOTES" \
+            "$("$adb" shell pm list instrumentation | tr -d '\r' | sed -n 's/^instrumentation:\(app.penmoss[^ ]*\).*/\1/p' | head -1)" | tee "$RUNNER_TEMP/instrument.txt"
+          grep -q '^OK' "$RUNNER_TEMP/instrument.txt"
+      - name: The numbers
+        if: always()
+        run: |
+          adb="$ANDROID_HOME/platform-tools/adb"
+          "$adb" logcat -d > "$RUNNER_TEMP/logcat.txt" || true
+          grep -hE '\[scale\]' "$RUNNER_TEMP/logcat.txt" || true
+          grep -ohE '\[budget\] scale .*' "$RUNNER_TEMP/logcat.txt" > "$RUNNER_TEMP/lines.txt" || true
+          cat "$RUNNER_TEMP/lines.txt"
+          node scripts/perf.mjs collect "$RUNNER_TEMP/lines.txt" > scale.json
+          node scripts/perf.mjs summary scale.json >> "$GITHUB_STEP_SUMMARY"
+          "$adb" emu kill || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: scale-android-${{ matrix.notes }}
+          path: |
+            scale.json
+            ${{ runner.temp }}/logcat.txt
+          retention-days: 30
