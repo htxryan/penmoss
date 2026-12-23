@@ -57,12 +57,14 @@ test('line symbols: Format menu items and keys toggle them; Edit line symbols op
     .toEqual(
       expect.arrayContaining([
         'editor.symbol1',
-        'editor.symbol9',
+        'editor.symbol7',
         'editor.symbolPicker',
         'app.symbols',
       ]),
     );
   const items = (await formatItems(app))!;
+  // A slot no symbol is in has nothing to do, so it isn't listed.
+  expect(items.some((item) => item.id === 'editor.symbol8')).toBe(false);
   // Named by the slot's glyph (T51 item 12, A940); slot 1 is the Checkbox (A1632).
   await expect
     .poll(async () => (await formatItems(app))?.find((item) => item.id === 'editor.symbol1')?.label)

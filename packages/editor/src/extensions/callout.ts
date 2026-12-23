@@ -62,13 +62,14 @@ const ALIASES: Record<string, (typeof CALLOUT_TYPES)[number]> = {
 };
 
 /** The style a callout type uses (`faq` looks like `question`; unknown types look like `note`). */
-function calloutStyle(type: string): string {
+export function calloutStyle(type: string): string {
   const lower = type.toLowerCase();
   if ((CALLOUT_TYPES as readonly string[]).includes(lower)) return lower;
   return ALIASES[lower] ?? 'note';
 }
 
-const label = capitalise;
+/** The name a callout's type shows by. */
+export const calloutLabel = capitalise;
 
 /**
  * A key for a toggle that survives reloads without a block ID (D2): its type,
@@ -137,7 +138,7 @@ class CalloutView implements NodeView {
     for (const type of CALLOUT_TYPES) {
       const option = document.createElement('option');
       option.value = type;
-      option.textContent = label(type);
+      option.textContent = calloutLabel(type);
       this.select.append(option);
     }
     this.select.addEventListener('change', () => this.setAttr('type', this.select.value));
@@ -190,12 +191,12 @@ class CalloutView implements NodeView {
     if (![...this.select.options].some((option) => option.value === type)) {
       const option = document.createElement('option');
       option.value = type;
-      option.textContent = label(type);
+      option.textContent = calloutLabel(type);
       this.select.append(option);
     }
     this.select.value = type;
     if (document.activeElement !== this.title) this.title.value = title;
-    this.title.placeholder = label(type);
+    this.title.placeholder = calloutLabel(type);
     this.fold.hidden = !this.foldable;
     this.fold.setAttribute('aria-expanded', String(this.open));
     this.fold.setAttribute('aria-label', this.open ? 'Collapse Toggle' : 'Expand Toggle');

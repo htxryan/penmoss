@@ -26,6 +26,7 @@
 @import './wikilink.css';
 @import './embeds.css';
 @import './base-embed.css';
+@import './read-only.css';
 @import './attachment.css';
 @import './outliner.css';
 @import './link-preview.css';

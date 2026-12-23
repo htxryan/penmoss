@@ -271,6 +271,35 @@ function linkClickPlugin(services: LinkServices): Plugin {
   });
 }
 
+/** What a link shows: its note, whether there is one, its label and its tooltip. */
+export interface ShownLink {
+  readonly noteId: string | null;
+  readonly state: 'resolved' | 'unresolved' | 'broken';
+  readonly label: string;
+  readonly tip: string;
+}
+
+export function shownLink(
+  ref: LinkRef,
+  services: Pick<LinkServices, 'title' | 'resolve'> | undefined,
+): ShownLink {
+  // A link written outside Penmoss names its note only by title until it is followed: the note
+  // it names, when there is one, so its tooltip and hover preview are right (PEN-369).
+  const noteId = ref.noteId ?? services?.resolve(ref.target.trim()) ?? null;
+  const title = noteId ? (services?.title(noteId) ?? null) : null;
+  const state = !noteId ? 'unresolved' : title === null ? 'broken' : 'resolved';
+  const tip =
+    state === 'broken'
+      ? `“${ref.target}” was deleted or is not on this device yet`
+      : state === 'unresolved'
+        ? `No note called “${ref.target}” yet`
+        : ref.alias || ref.heading
+          ? `${title}${ref.heading ? ` › ${ref.heading}` : ''}`
+          : '';
+  // Its label stays as written until then.
+  return { noteId, state, label: linkLabel(ref, ref.noteId ? title : null), tip };
+}
+
 /** One link: its current label, and whether its note exists. */
 class WikilinkView implements NodeView {
   readonly dom: HTMLAnchorElement;
@@ -307,14 +336,7 @@ class WikilinkView implements NodeView {
 
   private render(): void {
     const ref = linkRefOf(this.node.attrs);
-    // A link written outside Penmoss names its note only by title until it is followed: the note
-    // it names, when there is one, so its tooltip and hover preview are right (PEN-369).
-    const named = ref.noteId ? null : (this.services?.resolve(ref.target.trim()) ?? null);
-    const noteId = ref.noteId ?? named;
-    const title = noteId ? (this.services?.title(noteId) ?? null) : null;
-    const state = !noteId ? 'unresolved' : title === null ? 'broken' : 'resolved';
-    // Its label stays as written until then.
-    const label = linkLabel(ref, ref.noteId ? title : null);
+    const { noteId, state, label, tip } = shownLink(ref, this.services);
     if (this.dom.textContent !== label) this.dom.textContent = label;
     this.dom.dataset['state'] = state;
     if (noteId) {
@@ -327,13 +349,6 @@ class WikilinkView implements NodeView {
     // The section the app's hover preview shows (PEN-369).
     if (noteId && ref.heading) this.dom.dataset['heading'] = ref.heading;
     else delete this.dom.dataset['heading'];
-    this.dom.title =
-      state === 'broken'
-        ? `“${ref.target}” was deleted or is not on this device yet`
-        : state === 'unresolved'
-          ? `No note called “${ref.target}” yet: click to create it`
-          : ref.alias || ref.heading
-            ? `${title}${ref.heading ? ` › ${ref.heading}` : ''}`
-            : '';
+    this.dom.title = state === 'unresolved' ? `${tip}: click to create it` : tip;
   }
 }

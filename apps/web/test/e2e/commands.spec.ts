@@ -170,7 +170,7 @@ test('⌘E cycles recent notes like an app switcher', async ({ page }) => {
   // One tap goes straight back to the previous note (B), like an app switcher.
   await page.keyboard.press('ControlOrMeta+KeyE');
   await expect(page).toHaveURL(new RegExp(`/notes/${b}$`));
-  const switcher = page.getByRole('dialog', { name: 'Recent notes' });
+  const switcher = page.getByRole('dialog', { name: 'Recent Notes' });
   await expect(switcher).toBeHidden();
 
   // Hold the modifier, E twice, let go: two back (C was before B, then A).

@@ -92,6 +92,10 @@
   transform: rotate(90deg);
 }
 
+[dir='rtl'] > .pm-callout-header > .pm-callout-fold[aria-expanded='false']::before {
+  transform: rotate(180deg);
+}
+
 .pm-callout-fold:hover {
   background: var(--pm-hover);
 }

@@ -221,6 +221,7 @@
 .opt-add {
   display: flex;
   gap: 6px;
+  margin: 8px 0 1rem;
 }
 
 .opt-add > .input {

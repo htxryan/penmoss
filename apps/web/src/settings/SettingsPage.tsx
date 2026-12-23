@@ -85,12 +85,20 @@ export function SettingsPage({
   // Every notebook's notes, not only the Journal's: the last note may be in any (T62 item 10).
   const list = useEveryOpenNoteList();
   const nav = useRef<HTMLElement>(null);
-  // On a narrow window the sections are a row of tabs wider than the screen: the current one is
-  // scrolled into sight, so the last does not open with its tab out of view (T39).
+  // The current page is scrolled into sight in the list, so one opened from elsewhere (a command, a
+  // link, Search Settings) shows where it is: down the list, or, on a narrow window, along the row
+  // of tabs wider than the screen (T39).
   useLayoutEffect(() => {
     const row = nav.current;
     const tab = row?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!row || !tab || row.scrollWidth <= row.clientWidth) return;
+    if (!row || !tab) return;
+    if (row.scrollHeight > row.clientHeight) {
+      const top = tab.getBoundingClientRect().top - row.getBoundingClientRect().top;
+      const under = top + tab.offsetHeight - row.clientHeight;
+      if (top < 0) row.scrollTop += top - 16;
+      else if (under > 0) row.scrollTop += under + 16;
+    }
+    if (row.scrollWidth <= row.clientWidth) return;
     const start = tab.offsetLeft - row.offsetLeft;
     const end = start + tab.offsetWidth;
     if (start < row.scrollLeft) row.scrollLeft = start - 16;

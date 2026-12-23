@@ -16,15 +16,21 @@
  * writes to either document.
  */
 import { linkLabel, linkRefOf, sectionOf, type DocJson, type LinkRef } from '@penmoss/core/links';
+import type { PlainDate } from '@penmoss/core/periodic';
 import { parseWikiReference } from '@penmoss/core/wikilinks';
 import { InputRule, Node, type Attributes } from '@tiptap/core';
 import { DOMSerializer, type Node as PMNode, type Schema } from '@tiptap/pm/model';
 import { NodeSelection } from '@tiptap/pm/state';
 import type { EditorView, NodeView } from '@tiptap/pm/view';
+import type { NativeClipboardWriter } from '../clipboard/copy';
 import { openFile, type FileServices } from './attachment';
 import { BaseEmbedPanel, isBaseEmbedTarget, type BaseEmbedServices } from './base-embed';
+import { memoryFoldState } from './callout';
+import type { CodeBlockRenderers } from './code-preview';
 import { drawFootnotes } from './footnotes';
 import type { ImageServices } from './image';
+import { blockDirections } from './text-direction';
+import { dressReadOnly, embedMark, type LiveBlocks, type ReadOnlyOptions } from './read-only';
 import { notePath, openWhere, referenceText, type LinkServices, type OpenWhere } from './wikilink';
 
 /** Embeds inside embeds render this many levels deep; deeper ones show as links. */
@@ -88,6 +94,9 @@ export function embedExtension(
   images?: ImageServices,
   files?: FileServices,
   bases?: BaseEmbedServices,
+  codeBlocks?: CodeBlockRenderers,
+  nativeClipboard?: NativeClipboardWriter,
+  today?: () => PlainDate,
 ) {
   return Node.create({
     name: 'embed',
@@ -107,7 +116,12 @@ export function embedExtension(
       ({ node, view }) =>
         bases && isBaseEmbedTarget(node.attrs['target'] as string | null)
           ? new BaseFileEmbedView(node, view, bases, images)
-          : new EmbedView(node, view, services, images, files),
+          : new EmbedView(node, view, services, images, files, {
+              bases,
+              codeBlocks,
+              nativeClipboard,
+              today,
+            }),
     addInputRules() {
       return [
         new InputRule({
@@ -141,8 +155,9 @@ export function embedExtension(
             return false;
           }
           const ref = linkRefOf(selection.node.attrs);
-          if (!services || !ref.noteId) return false;
-          services.open(ref.noteId, ref.heading);
+          const noteId = ref.noteId ?? services?.resolve(ref.target.trim());
+          if (!services || !noteId) return false;
+          services.open(noteId, ref.heading);
           return true;
         },
       };
@@ -231,10 +246,16 @@ class EmbedView implements NodeView {
   private readonly watches = new Map<string, () => void>();
   /** Each title the last render showed, by note id. */
   private titles = new Map<string, string | null>();
+  /** Names the last render found no note for: one may be made, or arrive. */
+  private readonly unnamed = new Set<string>();
   /** Whether the last render had a note missing on this device. */
   private missing = false;
   /** Attachment images in the rendered content, given back on the next render. */
   private images: string[] = [];
+  /** What the rendered blocks keep going (a diagram, a base), stopped on the next render. */
+  private cleanups: (() => void)[] = [];
+  /** Which embedded toggles were opened or closed here, kept while the embed shows. */
+  private readonly folds = memoryFoldState();
   private renderId = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private destroyed = false;
@@ -245,6 +266,8 @@ class EmbedView implements NodeView {
     private readonly services: LinkServices | undefined,
     private readonly imageServices: ImageServices | undefined,
     private readonly files: FileServices | undefined,
+    private readonly blocks: Pick<LiveBlocks, 'bases' | 'codeBlocks' | 'nativeClipboard'> &
+      Pick<ReadOnlyOptions, 'today'>,
   ) {
     const doc = view.dom.ownerDocument;
     this.dom = doc.createElement('div');
@@ -253,18 +276,14 @@ class EmbedView implements NodeView {
     this.dom.dataset['testid'] = 'embed';
     const head = doc.createElement('div');
     head.className = 'pm-embed-head';
-    const mark = doc.createElement('span');
-    mark.className = 'pm-embed-mark';
-    mark.setAttribute('aria-hidden', 'true');
-    mark.textContent = '⧉';
     this.title = doc.createElement('a');
     this.title.className = 'pm-embed-title';
     this.title.dataset['event'] = 'editor.embed.open';
     this.title.addEventListener('click', (event) => {
       event.preventDefault();
-      this.openRef(linkRefOf(this.node.attrs), openWhere(event));
+      this.openRef(this.named(linkRefOf(this.node.attrs)), openWhere(event));
     });
-    head.append(mark, this.title);
+    head.append(embedMark(doc), this.title);
     this.body = doc.createElement('div');
     this.body.className = 'pm-embed-body';
     this.body.addEventListener('click', (event) => this.onBodyClick(event));
@@ -317,6 +336,11 @@ class EmbedView implements NodeView {
     for (const off of this.watches.values()) off();
     this.watches.clear();
     this.releaseImages();
+    this.stopBlocks();
+  }
+
+  private stopBlocks(): void {
+    for (const stop of this.cleanups.splice(0)) stop();
   }
 
   private setVisible(visible: boolean): void {
@@ -329,7 +353,7 @@ class EmbedView implements NodeView {
 
   /** The note list changed: render again only if a title shown changed, or a note may have arrived. */
   private listChanged(): void {
-    if (this.missing) {
+    if (this.missing || [...this.unnamed].some((name) => this.services?.resolve(name))) {
       this.schedule();
       return;
     }
@@ -355,7 +379,7 @@ class EmbedView implements NodeView {
   }
 
   private onBodyClick(event: MouseEvent): void {
-    const anchor = (event.target as Element | null)?.closest?.('a');
+    const anchor = (event.target as Element | null)?.closest?.('a, .pm-key-link');
     if (!anchor || !this.body.contains(anchor)) return;
     const noteId = anchor.getAttribute('data-note-id');
     const file = anchor.getAttribute('data-href');
@@ -379,16 +403,32 @@ class EmbedView implements NodeView {
     }
   }
 
+  /**
+   * An embed written outside Penmoss (an agent, an import) names its note only by title: the note
+   * of that name, when there is one, as a link does (PEN-369). The stored reference stays as it is.
+   */
+  private named(ref: LinkRef): LinkRef {
+    if (ref.noteId) return ref;
+    const noteId = this.services?.resolve(ref.target.trim()) ?? null;
+    return noteId ? { ...ref, noteId } : ref;
+  }
+
   private async render(): Promise<void> {
     const id = ++this.renderId;
-    const ref = linkRefOf(this.node.attrs);
+    const ref = this.named(linkRefOf(this.node.attrs));
+    this.unnamed.clear();
     const host = this.services?.noteId ?? null;
     const watched = new Set<string>();
     const doc = this.view.dom.ownerDocument;
     const fragment = doc.createDocumentFragment();
     const states: string[] = [];
-    const outcome = await this.renderInto(fragment, ref, host ? [host] : [], watched, states);
-    if (id !== this.renderId || this.destroyed) return;
+    const cleanups: (() => void)[] = [];
+    const chain = host ? [host] : [];
+    const outcome = await this.renderInto(fragment, ref, chain, watched, states, cleanups);
+    if (id !== this.renderId || this.destroyed) {
+      for (const stop of cleanups) stop();
+      return;
+    }
 
     this.title.textContent = linkLabel(ref, outcome.title);
     if (ref.noteId) this.title.href = notePath(ref.noteId);
@@ -401,7 +441,12 @@ class EmbedView implements NodeView {
     this.dom.dataset['state'] = outcome.state;
     if (ref.noteId) this.dom.dataset['noteId'] = ref.noteId;
     this.releaseImages();
+    this.stopBlocks();
+    this.cleanups = cleanups;
     this.body.replaceChildren(fragment);
+    for (const link of this.body.querySelectorAll<HTMLElement>('a[data-state="unresolved"]')) {
+      this.unnamed.add(link.dataset['target']?.trim() ?? '');
+    }
     this.loadImages();
     this.shown = watched;
     this.missing = states.includes('missing');
@@ -429,10 +474,12 @@ class EmbedView implements NodeView {
     chain: readonly string[],
     watched: Set<string>,
     states: string[],
+    cleanups: (() => void)[],
   ): Promise<{ state: string; title: string | null }> {
     const doc = this.view.dom.ownerDocument;
     const resolved = await resolveEmbed(ref, chain, this.services);
     states.push(resolved.kind);
+    if (resolved.kind === 'unresolved') this.unnamed.add(ref.target.trim());
     // Followed: notes shown here (a section, or a note without the heading, which may gain it).
     if (ref.noteId && (resolved.kind === 'section' || resolved.kind === 'no-heading')) {
       watched.add(ref.noteId);
@@ -442,7 +489,16 @@ class EmbedView implements NodeView {
       out.append(this.notice(doc, resolved, ref, title));
       return { state: resolved.kind, title };
     }
-    const content = renderBlocks(this.view.state.schema, resolved.blocks, doc);
+    const content = renderBlocks(this.view.state.schema, resolved.blocks, doc, {
+      links: this.services,
+      today: this.blocks.today,
+      live: {
+        ...this.blocks,
+        images: this.imageServices,
+        folds: this.folds,
+        onCleanup: (stop) => cleanups.push(stop),
+      },
+    });
     if (!content) {
       const message = doc.createElement('p');
       message.className = 'pm-embed-notice';
@@ -452,11 +508,13 @@ class EmbedView implements NodeView {
     }
     // Nested embeds: rendered in place, with this note added to their chain.
     for (const nested of [...content.querySelectorAll<HTMLElement>('div[data-embed]')]) {
-      const inner = linkRefOf({
-        noteId: nested.getAttribute('data-note-id'),
-        target: nested.getAttribute('data-target') ?? '',
-        heading: nested.getAttribute('data-heading'),
-      });
+      const inner = this.named(
+        linkRefOf({
+          noteId: nested.getAttribute('data-note-id'),
+          target: nested.getAttribute('data-target') ?? '',
+          heading: nested.getAttribute('data-heading'),
+        }),
+      );
       const box = doc.createElement('div');
       box.className = 'pm-embed pm-embed-nested';
       const head = doc.createElement('div');
@@ -466,11 +524,13 @@ class EmbedView implements NodeView {
         inner,
         inner.noteId ? this.services?.title(inner.noteId) : null,
       );
-      head.append(link);
+      link.className = 'pm-embed-title';
+      head.append(embedMark(doc), link);
       const body = doc.createElement('div');
       body.className = 'pm-embed-body';
       box.append(head, body);
-      const result = await this.renderInto(body, inner, [...chain, ref.noteId!], watched, states);
+      const around = [...chain, ref.noteId!];
+      const result = await this.renderInto(body, inner, around, watched, states, cleanups);
       box.dataset['state'] = result.state;
       nested.replaceWith(box);
     }
@@ -576,13 +636,14 @@ class EmbedView implements NodeView {
 /**
  * Top-level blocks as DOM, through the schema's own rendering, built in an
  * inert document (images do not load, nothing runs) and then adopted.
- * Images keep their path in `data-src` for the view to resolve. Null when
- * the blocks do not fit the schema.
+ * Images keep their path in `data-src` for the view to resolve. Drawn as the note
+ * itself is (`read-only.ts`). Null when the blocks do not fit the schema.
  */
 export function renderBlocks(
   schema: Schema,
   blocks: readonly DocJson[],
   target: Document,
+  options: ReadOnlyOptions = {},
 ): HTMLElement | null {
   let doc: PMNode;
   try {
@@ -599,6 +660,11 @@ export function renderBlocks(
   container.append(
     DOMSerializer.fromSchema(schema).serializeFragment(doc.content, { document: inert }),
   );
+  for (const [index, { dir, class: bidi }] of blockDirections(doc)) {
+    const block = container.children[index];
+    if (dir) block?.setAttribute('dir', dir);
+    if (bidi) block?.classList.add(bidi);
+  }
   drawFootnotes(container, doc);
   for (const img of container.querySelectorAll('img')) {
     img.setAttribute('data-src', img.getAttribute('src') ?? '');
@@ -620,5 +686,6 @@ export function renderBlocks(
   }
   const adopted = target.adoptNode(container);
   adopted.className = 'pm-embed-content';
+  dressReadOnly(adopted, options);
   return adopted;
 }

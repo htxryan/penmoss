@@ -114,6 +114,20 @@
     grid-row: 2;
   }
 
+  /* Its words under the tag's, and the tag level with its count and menu. */
+  .tags-desc-view {
+    padding-left: 0;
+  }
+
+  .tags-row > [role='cell']:not(.tags-desc-cell) {
+    min-height: var(--pm-control);
+  }
+
+  .tags-page-tools > .tags-page-filter {
+    flex-grow: 1;
+    max-width: none;
+  }
+
   .tags-head > [role='columnheader']:nth-child(4) {
     display: none;
   }

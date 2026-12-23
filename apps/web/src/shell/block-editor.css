@@ -8,6 +8,8 @@
   z-index: 115;
   inset: 0;
   display: grid;
+  /* No wider than the window: on a phone the bar's title is cut short, never its Done. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   background: var(--pm-bg);
   color: var(--pm-fg);

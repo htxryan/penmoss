@@ -6,7 +6,7 @@
  */
 import { sectionOf } from '@penmoss/core/links';
 import { isPluginKind } from '@penmoss/model/item';
-import { openWhere, renderBlocks } from '@penmoss/editor';
+import { codeBlockRenderers, openWhere, renderBlocks } from '@penmoss/editor';
 import { editorSchema } from '@penmoss/editor/schema';
 import {
   useContext,
@@ -24,7 +24,7 @@ import {
 } from '@penmoss/ui/link-preview-events';
 import { createPortal } from 'react-dom';
 import { useTrackedDialog } from '../../analytics';
-import { useFeatureOn } from '../../plugins';
+import { editorPluginServices, useFeatureOn } from '../../plugins';
 import { type GitSource, type Sources, SourcesContext } from '../../sources';
 import { HoverIntent } from './hover-intent';
 import { PagePreview } from './ItemPreview';
@@ -215,7 +215,7 @@ function LinkPreview({
 
   /** A link in the preview opens as the note's would; it never previews again. */
   const onBodyClick = (event: MouseEvent<HTMLDivElement>) => {
-    const anchor = (event.target as Element).closest<HTMLAnchorElement>('a');
+    const anchor = (event.target as Element).closest<HTMLElement>('a, .pm-key-link');
     if (!anchor) return;
     event.preventDefault();
     const noteId = anchor.dataset['noteId'];
@@ -223,7 +223,7 @@ function LinkPreview({
     if (noteId && directory) {
       directory.open(noteId, anchor.dataset['heading'] ?? null, openWhere(event));
     } else if (/^https?:/i.test(anchor.getAttribute('href') ?? '')) {
-      window.open(anchor.href, '_blank', 'noopener');
+      window.open(anchor.getAttribute('href')!, '_blank', 'noopener');
     } else return;
     onClose();
   };
@@ -292,6 +292,7 @@ function useNoteContent(target: PreviewTarget, source: GitSource | null): Loaded
   useEffect(() => {
     if (target.kind !== 'note') return;
     let cancelled = false;
+    const cleanups: (() => void)[] = [];
     const done = (value: Loaded) => {
       if (!cancelled) setLoaded({ key: target, value });
     };
@@ -307,20 +308,27 @@ function useNoteContent(target: PreviewTarget, source: GitSource | null): Loaded
       return;
     }
     void source.directory.body(target.noteId).then((body) => {
+      if (cancelled) return;
       const blocks = body ? (sectionOf(body, target.heading) ?? sectionOf(body, null)) : null;
       const content = blocks
-        ? renderBlocks(editorSchema(), blocks.slice(0, MAX_BLOCKS), document)
+        ? renderBlocks(editorSchema(), blocks.slice(0, MAX_BLOCKS), document, {
+            links: source.directory,
+            embedsAsLinks: true,
+            live: {
+              codeBlocks: codeBlockRenderers(editorPluginServices(source)),
+              onCleanup: (stop) => cleanups.push(stop),
+            },
+          })
         : null;
       if (content) {
         content.classList.add('ProseMirror');
-        for (const control of content.querySelectorAll('input, button, select, textarea')) {
-          control.setAttribute('disabled', '');
-        }
+        for (const box of content.querySelectorAll('input')) box.disabled = true;
       }
       done({ title, kind, content, missing: body === null });
     });
     return () => {
       cancelled = true;
+      for (const stop of cleanups) stop();
     };
   }, [target, source]);
   return loaded?.key === target ? loaded.value : null;

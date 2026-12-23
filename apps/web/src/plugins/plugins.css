@@ -146,10 +146,17 @@
 .new-item-describe {
   width: 100%;
   min-height: 6rem;
+  padding: 0.45rem 0.6rem;
+  line-height: var(--pm-leading-body);
   resize: vertical;
 }
 .new-item-send {
-  margin-top: 8px;
+  margin: 8px 0 1rem;
+}
+.new-item-send .comment-send > label {
+  color: var(--pm-fg);
+  font-size: var(--pm-text-item);
+  font-weight: var(--pm-weight-semibold);
 }
 /* Install's spinner while a plugin goes into the notebook (PEN-339). */
 .plugin-installing {

@@ -44,6 +44,15 @@
   transform: none;
 }
 
+/* A right-to-left line starts at the right: so does its gutter. */
+[dir='rtl'] .pm-fold-toggle {
+  transform: translateX(calc(100% + var(--pm-fold-shift)));
+}
+
+[dir='rtl'] .pm-fold-toggle[aria-expanded='false']::before {
+  transform: rotate(180deg);
+}
+
 .pm-fold-toggle:hover {
   background: var(--pm-hover);
   color: var(--pm-fg);

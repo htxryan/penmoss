@@ -164,7 +164,7 @@ export function indentCode(direction: 'in' | 'out'): Command {
 const BASE = 'base';
 
 /** Whether a code block is a base (PEN-375): ```` ```base ```` holds a base's YAML. */
-const isBaseBlock = (language: unknown): boolean =>
+export const isBaseBlock = (language: unknown): boolean =>
   typeof language === 'string' && language.trim().toLowerCase() === BASE;
 
 function languageOptions(select: HTMLSelectElement, renderers: CodeBlockRenderers | undefined) {
@@ -192,6 +192,35 @@ function pickerValue(language: string | null, renderers: CodeBlockRenderers | un
   return resolveLanguage(language)?.fence ?? language;
 }
 
+/** The name the picker shows for a language, where there is no picker (a block only read). */
+export function codeLanguageLabel(
+  language: string | null,
+  renderers: CodeBlockRenderers | undefined,
+): string {
+  if (!language) return 'Plain Text';
+  if (isBaseBlock(language)) return 'Base';
+  return codeBlockFor(renderers, language)?.title ?? resolveLanguage(language)?.label ?? language;
+}
+
+/** A code block's Copy button, which says so for a moment once `copy` has run. */
+export function copyCodeButton(doc: Document, copy: () => Promise<boolean>): HTMLButtonElement {
+  const button = doc.createElement('button');
+  button.type = 'button';
+  button.className = 'pm-code-copy';
+  button.textContent = 'Copy';
+  button.setAttribute('aria-label', 'Copy Code');
+  button.dataset['event'] = 'editor.code.copy';
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  button.addEventListener('click', () => {
+    void copy().then((ok) => {
+      button.textContent = ok ? 'Copied' : 'Copy failed';
+      if (timer !== null) clearTimeout(timer);
+      timer = setTimeout(() => (button.textContent = 'Copy'), 1500);
+    });
+  });
+  return button;
+}
+
 /**
  * The code block's DOM: a toolbar (language picker, copy button) above
  * `<pre><code>`, plus the picture of a block a plugin draws (PEN-389). Rendering never
@@ -201,8 +230,6 @@ class CodeBlockView implements NodeView {
   readonly dom: HTMLElement;
   readonly contentDOM: HTMLElement;
   private readonly select: HTMLSelectElement;
-  private readonly copy: HTMLButtonElement;
-  private copyTimer: ReturnType<typeof setTimeout> | null = null;
   private diagram: CodePreview | null = null;
   private readonly actions: HTMLElement;
   /** Stops following the plugins that draw code blocks (PEN-389). */
@@ -233,17 +260,13 @@ class CodeBlockView implements NodeView {
     languageOptions(this.select, renderers);
     this.select.addEventListener('change', () => this.setLanguage(this.select.value || null));
 
-    this.copy = document.createElement('button');
-    this.copy.type = 'button';
-    this.copy.className = 'pm-code-copy';
-    this.copy.textContent = 'Copy';
-    this.copy.setAttribute('aria-label', 'Copy Code');
-    this.copy.dataset['event'] = 'editor.code.copy';
-    this.copy.addEventListener('click', () => this.copyCode());
-
     const actions = document.createElement('div');
     actions.className = 'pm-code-actions';
-    actions.append(this.copy);
+    actions.append(
+      copyCodeButton(document, () =>
+        copyText(this.dom.ownerDocument, this.node.textContent, this.nativeClipboard),
+      ),
+    );
     this.actions = actions;
     toolbar.append(this.select, actions);
 
@@ -364,18 +387,6 @@ class CodeBlockView implements NodeView {
     this.view.focus();
   }
 
-  private copyCode() {
-    const text = this.node.textContent;
-    const done = (label: string) => {
-      this.copy.textContent = label;
-      if (this.copyTimer !== null) clearTimeout(this.copyTimer);
-      this.copyTimer = setTimeout(() => (this.copy.textContent = 'Copy'), 1500);
-    };
-    void copyText(this.dom.ownerDocument, text, this.nativeClipboard).then((ok) =>
-      done(ok ? 'Copied' : 'Copy failed'),
-    );
-  }
-
   update(node: PMNode): boolean {
     if (node.type !== this.node.type) return false;
     const drawn = codeBlockFor(this.renderers, node.attrs['language']);
@@ -403,7 +414,6 @@ class CodeBlockView implements NodeView {
   }
 
   destroy(): void {
-    if (this.copyTimer !== null) clearTimeout(this.copyTimer);
     this.diagram?.destroy();
     this.offPlugins?.();
     this.base?.panel.destroy();

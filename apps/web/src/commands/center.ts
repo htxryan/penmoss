@@ -80,7 +80,7 @@ export interface CommandScope {
   readonly all: ReadonlyMap<string, CommandDefinition>;
   setOff(ids: Iterable<string>): void;
   setExtra(definitions: readonly CommandDefinition[]): void;
-  setTitles(titles: (id: string) => string | undefined): void;
+  setTitles(titles: (id: string) => string | null | undefined): void;
   register(id: string, handler: CommandHandler): () => void;
   keysOf(id: string): readonly string[];
   isCustom(id: string): boolean;
@@ -131,6 +131,8 @@ export class CommandCenter implements CommandScope {
   /** The commands as defined, before any title the person's settings give them. */
   private readonly defined: ReadonlyMap<string, CommandDefinition>;
   private titled: ReadonlyMap<string, CommandDefinition>;
+  /** The commands with nothing to do now (`setTitles`). */
+  private idle: ReadonlySet<string> = new Set();
   /** Commands that come and go with plugins (Plugin API 2's editor actions, PEN-364). */
   private extra: ReadonlyMap<string, CommandDefinition> = new Map();
   private merged: ReadonlyMap<string, CommandDefinition> | null = null;
@@ -224,11 +226,14 @@ export class CommandCenter implements CommandScope {
 
   /**
    * Every command, with the titles `setTitles` gives some of them, and plugins' commands; not
-   * those of a feature whose plugin is off (`setOff`), so no palette, menu, shortcut or key has them.
+   * those of a feature whose plugin is off (`setOff`) or with nothing to do (`setTitles`), so no
+   * palette, menu, shortcut or key has them.
    */
   get definitions(): ReadonlyMap<string, CommandDefinition> {
     this.listed ??=
-      this.off.size > 0 ? new Map([...this.all].filter(([id]) => !this.off.has(id))) : this.all;
+      this.off.size > 0 || this.idle.size > 0
+        ? new Map([...this.all].filter(([id]) => !this.off.has(id) && !this.idle.has(id)))
+        : this.all;
     return this.listed;
   }
 
@@ -270,19 +275,25 @@ export class CommandCenter implements CommandScope {
 
   /**
    * Titles that follow the person's settings (T51 item 12, A940: "Toggle Symbol ★" for the
-   * symbol in slot 1): `titles` answers a command's title, or undefined for its own. Told
+   * symbol in slot 1): `titles` answers a command's title, undefined for its own, or null for
+   * one with nothing to do now (a slot no symbol is in), which is not listed until it has. Told
    * again whenever they may have changed; listeners hear only of a real change.
    */
-  setTitles(titles: (id: string) => string | undefined): void {
+  setTitles(titles: (id: string) => string | null | undefined): void {
     let changed = false;
     const next = new Map<string, CommandDefinition>();
+    const idle = new Set<string>();
     for (const [id, definition] of this.defined) {
-      const title = titles(id) ?? definition.title;
+      const asked = titles(id);
+      if (asked === null) idle.add(id);
+      if (idle.has(id) !== this.idle.has(id)) changed = true;
+      const title = asked ?? definition.title;
       if (title !== this.titled.get(id)?.title) changed = true;
       next.set(id, title === definition.title ? definition : { ...definition, title });
     }
     if (!changed) return;
     this.titled = next;
+    this.idle = idle;
     this.merged = null;
     this.listed = null;
     this.changed();

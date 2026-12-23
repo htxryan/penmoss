@@ -174,6 +174,18 @@ describe('due dates in a note (PEN-434)', () => {
     expect(duePickerOpen(editor)).toBe(false);
   });
 
+  it('takes a note closed as its menu opens', async () => {
+    const { editor, caretIn, run } = open([tasks(task('One 📅 2026-12-24'))]);
+    caretIn('One');
+    const thrown = vi.fn();
+    process.on('unhandledRejection', thrown);
+    run();
+    editor.destroy();
+    await new Promise((done) => setTimeout(done));
+    process.off('unhandledRejection', thrown);
+    expect(thrown).not.toHaveBeenCalled();
+  });
+
   it('is in the slash menu only in a task', () => {
     const { editor, caretIn } = open([p('Plain'), tasks(task('One'))]);
     const first = () => availableBlockItems(editor)[0]!.id;

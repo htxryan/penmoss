@@ -298,6 +298,7 @@ export function NoteView({
             <textarea
               ref={titleRef}
               className="doc-title"
+              dir="auto"
               rows={1}
               aria-label="Title"
               aria-multiline="false"

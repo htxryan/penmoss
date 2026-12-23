@@ -45,10 +45,11 @@ export interface CollabEditorOptions {
 export function createCollabEditor(options: CollabEditorOptions): CollabEditor {
   const replica = options.replica ?? createYjs14Replica();
   const ytype = replica.doc.get(NOTE_ROOT);
+  const isInline = (name: string): boolean => editor.schema.nodes[name]?.isInline === true;
   // An empty origin set tracks the sync plugin's own writes: only this editor's edits are undoable.
-  const undoManager = new Y.UndoManager(ytype, {
+  const undoManager: Y.UndoManager = new Y.UndoManager(ytype, {
     trackedOrigins: new Set(),
-    deleteFilter: keepsLastBlock(ytype),
+    deleteFilter: keepsLastBlock(ytype, isInline),
   });
 
   const YSync = Extension.create({
@@ -135,9 +136,14 @@ export function createCollabEditor(options: CollabEditorOptions): CollabEditor {
  * one (a list's item and its paragraph): only the text goes, so one Redo puts it back where
  * it was. So are the attributes those blocks were made with (a heading's level): without
  * them the editor wrote the defaults back, outside the step. A later change to an attribute
- * has an earlier value to its left, and is undone as usual.
+ * has an earlier value to its left, and is undone as usual. A formula, a hidden comment or a link
+ * to a note alone in that block is not one of its blocks: kept, it was there for good, and Undo
+ * stopped at it (A2022).
  */
-function keepsLastBlock(ytype: Y.Node): (item: Y.Item) => boolean {
+function keepsLastBlock(
+  ytype: Y.Node,
+  isInline: (name: string) => boolean,
+): (item: Y.Item) => boolean {
   interface Node {
     readonly parent: Node | null;
     readonly length: number;
@@ -153,6 +159,7 @@ function keepsLastBlock(ytype: Y.Node): (item: Y.Item) => boolean {
     const content: unknown = item.content;
     return !(
       content instanceof Y.ContentType &&
+      !isInline(String((content.type as { name?: unknown }).name)) &&
       parent !== null &&
       parent.length === 1 &&
       kept(parent)
