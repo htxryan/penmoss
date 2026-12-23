@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { RestoreNeedsFolder, type TrashEntry, useNoteList, useNotes } from '../notes';
 import { FOLDER_TRASH_DAYS } from '@penmoss/model/workspace';
 import { navigate, notePath } from '../router';
-import { ConfirmBlock } from '../shell';
+import { ConfirmBlock, useGrowingList } from '../shell';
 import {
   folderChoices,
   FolderPicker,
@@ -54,6 +54,8 @@ export function TrashView() {
     reload();
   }, [reload, list]);
 
+  const { drawn, end } = useGrowingList(entries.length, 'trash');
+
   const folderName = (entry: TrashEntry) => {
     if (entry.folderId === undefined) return null;
     if (entry.folderId === null) return 'the top level';
@@ -101,7 +103,7 @@ export function TrashView() {
         </div>
       ) : (
         <ul className="trash-list" aria-label="Deleted notes">
-          {entries.map((entry) => {
+          {entries.slice(0, drawn).map((entry) => {
             const from = folderName(entry);
             const title = displayTitle(entry.title);
             return (
@@ -214,6 +216,7 @@ export function TrashView() {
           })}
         </ul>
       )}
+      {end}
       {picking && pickerTree ? (
         <FolderPicker
           title={picking.title}

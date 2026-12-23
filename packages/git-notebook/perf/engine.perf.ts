@@ -3,7 +3,8 @@
  * server and Android's engine page all run them): a new device's first sync, syncs after it, a
  * restart, and every list and search, on the notebook `seed.perf.ts` made.
  */
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { Session } from 'node:inspector/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, expect, it } from 'vitest';
@@ -25,15 +26,37 @@ const heap = (name: string) => {
   });
 };
 
+/** `$PENMOSS_SCALE_PROFILES`: each step's CPU profile goes there, to see where its time went. */
+const profiles = process.env['PENMOSS_SCALE_PROFILES'];
+const session = new Session();
+if (profiles) session.connect();
+
+async function profiled(name: string, run: () => Promise<void>): Promise<void> {
+  if (!profiles) return run();
+  await session.post('Profiler.enable');
+  await session.post('Profiler.setSamplingInterval', { interval: 1000 });
+  await session.post('Profiler.start');
+  try {
+    await run();
+  } finally {
+    const { profile } = await session.post('Profiler.stop');
+    mkdirSync(profiles, { recursive: true });
+    const file = `engine-${name.replace(/\W+/g, '-')}.cpuprofile`;
+    writeFileSync(join(profiles, file), JSON.stringify(profile));
+  }
+}
+
 /** Runs `run` `times` times and records the median; a step that throws is noted, not the end. */
 async function step(name: string, run: (n: number) => unknown, times = 5): Promise<void> {
   try {
     const samples: number[] = [];
-    for (let n = 0; n < times; n += 1) {
-      const start = performance.now();
-      await run(n);
-      samples.push(performance.now() - start);
-    }
+    await profiled(name, async () => {
+      for (let n = 0; n < times; n += 1) {
+        const start = performance.now();
+        await run(n);
+        samples.push(performance.now() - start);
+      }
+    });
     record(name, median(samples));
   } catch (error) {
     failed.push(`${name}: ${String(error)}`);

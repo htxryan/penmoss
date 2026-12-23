@@ -34,6 +34,8 @@ export class NoteListCache {
   /** `refreshLocal`'s reads: how many started, and the latest one whose result is in `local`. */
   private localReads = 0;
   private localApplied = 0;
+  /** Notes read alone while a whole read was under way, and how many reads had started by then. */
+  private readonly readAlone = new Map<string, number>();
   /** A list refresh for another window's edits, at most once a second (T45). */
   private listTimer: ReturnType<typeof setTimeout> | null = null;
   /** Edit times held back from the list for up to a second (`noteChanged`). */
@@ -73,7 +75,17 @@ export class NoteListCache {
   applyLocalRead(read: number, metas: readonly NoteMeta[]): boolean {
     if (read < this.localApplied) return false;
     this.localApplied = read;
+    const before = this.local;
     this.local = new Map(metas.map((meta) => [meta.noteId, meta]));
+    // A note read alone since this read began is newer than what it holds.
+    for (const [id, since] of this.readAlone) {
+      if (since >= read) {
+        const meta = before.get(id);
+        if (meta) this.local.set(id, meta);
+        else this.local.delete(id);
+      }
+      if (since <= read) this.readAlone.delete(id);
+    }
     this.loaded = true;
     this.changed();
     return true;
@@ -83,11 +95,15 @@ export class NoteListCache {
     if (!store.getMeta) return;
     let listChanged = false;
     const ids = [...wanted];
+    const since = this.localReads;
     const metas =
       (await store.getMetas?.(ids)) ?? (await Promise.all(ids.map((id) => store.getMeta!(id))));
+    // A whole read that began later is applied already: it holds these as new or newer.
+    if (this.localApplied > since) return;
     for (const [i, id] of ids.entries()) {
       const meta = metas[i];
       const before = this.local.get(id);
+      if (this.localReads > this.localApplied) this.readAlone.set(id, since);
       if (meta) this.local.set(id, meta);
       else this.local.delete(id);
       if (!before || !meta || !sameListing(before, meta)) listChanged = true;
@@ -195,14 +211,15 @@ export class NoteListCache {
   }
 
   changed(): void {
-    const merged = mergeNotes(this.local.values(), this.live);
+    const merged = mergeNotes(this.local.values(), this.live, this.entries);
     const prevById = this.byId;
     const nextById = new Map<string, NoteListEntry>();
     const nextEntries: NoteListEntry[] = [];
     for (const candidate of merged) {
       if (this.deleted.has(candidate.id) || isReserved(candidate.id)) continue;
       const existing = prevById.get(candidate.id);
-      const stable = existing && sameEntry(existing, candidate) ? existing : candidate;
+      const stable =
+        existing && existing !== candidate && sameEntry(existing, candidate) ? existing : candidate;
       nextEntries.push(stable);
       nextById.set(stable.id, stable);
     }

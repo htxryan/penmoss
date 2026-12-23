@@ -112,6 +112,14 @@ class RoomSyncStore(
     }
 
     override suspend fun saveChanges(page: ChangesPage) = db.withTransaction {
+        // Asked for the whole page at once: a first sync asks this of every note there is, and one
+        // note at a time these questions took longer than what is written.
+        val heldRows = HashMap<String, HeldNoteRow>()
+        val pendingHere = HashSet<String>()
+        for (ids in page.notes.map { it.id }.chunked(MAX_IDS)) {
+            notes.held(ids).associateByTo(heldRows) { it.id }
+            pendingHere += updates.pendingAmong(ids)
+        }
         for (changed in page.notes) {
             if (changed.purged) {
                 // Deleted for good everywhere (T21): drop what the engine had, but never this
@@ -122,13 +130,13 @@ class RoomSyncStore(
                 trash.dropPurged(changed.id)
                 continue
             }
-            notes.insertIgnore(NoteEntity(changed.id))
-            // Read once a row (PEN-299): nothing below changes its pending edits, and 10,000 rows
-            // reading them three times each took seconds of a first sync.
-            val pending = updates.count(changed.id, UpdateEntity.PENDING) > 0
+            val before = heldRows[changed.id]
+            if (before == null) notes.insertIgnore(NoteEntity(changed.id))
+            val untouched = before?.untouched ?: true
+            // Nothing below changes its pending edits.
+            val pending = changed.id in pendingHere
             // A row from an engine older than T40 P5 carries no kind: what Room holds stands, as
             // the tree's rule is (review N2). Identity never changes, so a row with one is right.
-            val before = if (changed.kind == null || pending) notes.note(changed.id) else null
             val held = if (changed.kind == null) before else null
             val kind = if (held != null) held.kind else noteKind(changed.kind)
             val period = if (held != null) held.period else changed.period?.takeIf { kind != "note" }
@@ -138,25 +146,25 @@ class RoomSyncStore(
             // lists showed the note as Untitled until the next pass. The engine's comes once they
             // are sent.
             val ownTitle = if (pending) before?.title else null
-            notes.updateMetadata(
+            val landed = notes.updateMetadata(
                 changed.id, ownTitle ?: changed.title, changed.excerpt, changed.updatedAt, changed.clock,
                 changed.deleted, changed.seq, kind, period, changed.key,
-            )
+            ) > 0
             // Its tags (T40 P6): only from the row that landed, never an older one, and never over
             // the page's own while this phone has edits the engine lacks (review S5).
             // Its property values (B5), on the same terms: a base shows the engine's once the
             // phone's own edits are in it.
-            if (!pending && notes.note(changed.id)?.clock == changed.clock) {
-                index.saveTags(changed.id, changed.tags)
-                index.saveProperties(changed.id, changed.properties)
+            if (!pending && landed) {
+                if (!untouched || changed.tags.isNotEmpty()) index.saveTags(changed.id, changed.tags, held = !untouched)
+                if (!untouched || changed.properties.isNotEmpty()) index.saveProperties(changed.id, changed.properties, held = !untouched)
             }
-            trash.settleTrashChange(changed.id, changed.deleted, changed.seq)
+            if (before?.asked == true) trash.settleTrashChange(changed.id, changed.deleted, changed.seq)
             // Which notes it links to (T40 P7, A473). A note with edits not sent yet keeps what the
             // page reported of it: the index has not seen those edits.
-            if (!pending) index.replaceLinks(changed.id, changed.links, changed.unresolved)
+            if (!pending) index.replaceLinks(changed.id, changed.links, changed.unresolved, held = !untouched)
             // Moved to Trash elsewhere: a move made here is dropped, never applied on a restore (T38).
             // The query itself asks whether it is in Trash now.
-            notes.dropMoveIfDeleted(changed.id)
+            if (before?.asked == true) notes.dropMoveIfDeleted(changed.id)
         }
         // Two catch-ups may finish out of order (a pass and the open note's poll): never go back.
         if (page.clock > changesClock()) settings.put(SettingEntity(CHANGES_CLOCK, page.clock.toString()))
@@ -176,42 +184,50 @@ class RoomSyncStore(
         return ids.asSequence().filter { it !in skip }.take(limit).toList()
     }
 
-    override suspend fun content(noteId: String): NoteContent = db.withTransaction { contentOf(noteId) }
+    override suspend fun content(noteId: String): NoteContent = contents(listOf(noteId)).single()
 
-    override suspend fun contents(noteIds: List<String>): List<NoteContent> =
-        db.withTransaction { noteIds.map { contentOf(it) } }
-
-    private suspend fun contentOf(noteId: String): NoteContent {
-        val note = notes.note(noteId)
-        return NoteContent(
-            noteId = noteId,
-            cursor = note?.cursor,
-            epoch = note?.epoch,
-            syncedIds = updates.ids(noteId, UpdateEntity.SYNCED),
-            pending = updates.updates(noteId, UpdateEntity.PENDING).map { StoredUpdate(it.id, it.update, it.epoch) },
-            clock = note?.clock ?: 0,
-            contentClock = note?.contentClock ?: -1,
-            textHash = note?.textHash,
-            // Made here, never uploaded nor filed (T43, fix c): its first upload names its folder.
-            fileOnUpload = note?.takeIf { it.toFile && !it.checkFrom && it.fileKind == null && it.epoch == null && !it.deleted }
-                ?.let { InFolder(it.fileIn) },
-        )
+    /** Three questions for them all, not three a note: a first sync reads every note through here. */
+    override suspend fun contents(noteIds: List<String>): List<NoteContent> = db.withTransaction {
+        val held = notes.notes(noteIds).associateBy { it.id }
+        val synced = updates.ids(noteIds, UpdateEntity.SYNCED).groupBy({ it.noteId }, { it.id })
+        val pending = updates.updates(noteIds, UpdateEntity.PENDING).groupBy { it.noteId }
+        noteIds.map { contentOf(it, held[it], synced[it].orEmpty(), pending[it].orEmpty()) }
     }
 
-    override suspend fun saveExchange(result: ExchangeResult) = db.withTransaction { save(result) }
+    private fun contentOf(noteId: String, note: NoteEntity?, synced: List<Long>, pending: List<UpdateEntity>) = NoteContent(
+        noteId = noteId,
+        cursor = note?.cursor,
+        epoch = note?.epoch,
+        syncedIds = synced,
+        pending = pending.map { StoredUpdate(it.id, it.update, it.epoch) },
+        clock = note?.clock ?: 0,
+        contentClock = note?.contentClock ?: -1,
+        textHash = note?.textHash,
+        // Made here, never uploaded nor filed (T43, fix c): its first upload names its folder.
+        fileOnUpload = note?.takeIf { it.toFile && !it.checkFrom && it.fileKind == null && it.epoch == null && !it.deleted }
+            ?.let { InFolder(it.fileIn) },
+    )
+
+    override suspend fun saveExchange(result: ExchangeResult) = saveExchanges(listOf(result))
 
     override suspend fun saveExchanges(results: List<ExchangeResult>) = db.withTransaction {
-        for (result in results) save(result)
+        val ids = results.map { it.noteId }
+        val held = notes.notes(ids).associateBy { it.id }
+        val withRows = updates.notesWithRows(ids).toHashSet()
+        for (result in results) save(result, held[result.noteId], result.noteId in withRows)
     }
 
-    private suspend fun save(result: ExchangeResult) {
+    /**
+     * [row] is the note's row as it was before the reply (only `updates` changes until it is written
+     * below): its epoch is the copy this phone held, the one its edits were made on. [hasRows] says
+     * whether the phone held any update of it; most notes of a first sync have none.
+     */
+    private suspend fun save(result: ExchangeResult, row: NoteEntity?, hasRows: Boolean) {
         val id = result.noteId
-        notes.insertIgnore(NoteEntity(id))
-        // The row as it was before the reply (only `updates` changes until it is written below):
-        // its epoch is the copy this phone held, the one its edits were made on.
-        val note = notes.note(id)!!
+        if (row == null) notes.insertIgnore(NoteEntity(id))
+        val note = row ?: NoteEntity(id)
         val held = note.epoch
-        if (result.replaceAllSynced) {
+        if (result.replaceAllSynced && hasRows) {
             val replaced = result.kind == ExchangeResult.Kind.RESET || result.kind == ExchangeResult.Kind.GONE
             // A restore or a deletion replaced the copy this phone's edits were made on: what the
             // engine had of it stays as their base, so they can become a conflict copy (A306). Kept
@@ -223,7 +239,7 @@ class RoomSyncStore(
         if (result.conflictPending.isNotEmpty()) updates.markConflict(result.conflictPending, held)
         result.append?.let { updates.insert(UpdateEntity(noteId = id, state = UpdateEntity.SYNCED, update = it)) }
         // After a restore, edits made on the old copy since the request went out are kept apart too.
-        result.epoch?.let { updates.markStale(id, it) }
+        if (hasRows) result.epoch?.let { updates.markStale(id, it) }
         notes.updateContentState(
             id,
             cursor = when {
@@ -237,7 +253,7 @@ class RoomSyncStore(
         )
         // A copy withheld from the push (A886): what this reply kept apart joins it, never a
         // conflict copy of its own.
-        if (updates.count(id, UpdateEntity.WITHHELD) > 0) updates.withholdRest(id)
+        if (hasRows && updates.count(id, UpdateEntity.WITHHELD) > 0) updates.withholdRest(id)
         // Filed by its first upload (T43, fix c), as the filer marks a move filed: a move made
         // meanwhile (another fileIn) is still to file, from where this one put it.
         val filed = result.filed
@@ -248,6 +264,8 @@ class RoomSyncStore(
     }
 
     private companion object {
+        /** Ids in one question: under the 999 values older phones' SQLite takes. */
+        const val MAX_IDS = 500
         const val CHANGES_CLOCK = "changesClock"
         const val TREE_HASH = "treeHash"
         /** Set once a build whose [saveTree] keeps plugin item kinds has saved the tree. */

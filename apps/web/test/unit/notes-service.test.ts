@@ -2,6 +2,7 @@ import { isUlid } from '@penmoss/core/ids';
 import { KEY_MIGRATION_CASES } from '@penmoss/core/testing/key-migration-cases';
 import { periodicNoteId } from '@penmoss/core/periodic';
 import { readIdentity, readTitle, setTitle } from '@penmoss/model/note';
+import { setProperty } from '@penmoss/model/properties';
 import { frontmatterTags, setFrontmatterTag } from '@penmoss/model/tags';
 import { createThread } from '@penmoss/model/comments';
 import { createYjs14Replica } from '@penmoss/model/yjs14';
@@ -138,15 +139,28 @@ describe('Notes', () => {
     left.close();
   });
 
+  it('lists an open note’s new properties once another note is made', async () => {
+    const { notes, store } = setup();
+    await notes.start();
+    const first = notes.create();
+    const open = notes.openNote(first);
+    await open.ready;
+    setProperty(open.replica.doc, 'rating', 5);
+    await vi.waitFor(() => expect(store.records.get(first)?.properties).toEqual({ rating: 5 }));
+    // Still open here, as a tab keeps it: the next note's Add Property… suggests its names.
+    notes.create();
+    await vi.waitFor(() => expect(notes.entry(first)?.properties).toEqual({ rating: 5 }));
+    open.close();
+  });
+
   it('keeps a closed note’s title when an older read of the list ends after a newer one', async () => {
     const { notes, store } = setup();
     await notes.start();
-    // The first read after the note is made holds its untitled record, and ends last.
     const read = store.listMeta.bind(store);
     let release: () => void = () => undefined;
     const late = new Promise<void>((resolve) => (release = resolve));
     let first = true;
-    const listMeta = vi.spyOn(store, 'listMeta').mockImplementation(async () => {
+    vi.spyOn(store, 'listMeta').mockImplementation(async () => {
       const metas = await read();
       if (first) {
         first = false;
@@ -156,16 +170,17 @@ describe('Notes', () => {
     });
     const id = notes.create();
     await vi.waitFor(() => expect(store.records.get(id)).toBeDefined());
+    // A read of every note takes in the untitled record, and ends last.
+    const older = notes.refreshLocal();
     const open = notes.openNote(id);
     await open.ready;
     setTitle(open.replica.doc, 'Recent A');
     open.close();
     await vi.waitFor(() => expect(store.records.get(id)?.title).toBe('Recent A'));
-    // The closing write's read has landed and the live title is gone.
-    await vi.waitFor(() => expect(listMeta).toHaveBeenCalledTimes(2));
+    // The closing write's own read of the note has landed and the live title is gone.
     await vi.waitFor(() => expect(notes.list()[0]).toMatchObject({ id, title: 'Recent A' }));
     release();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await older;
     expect(notes.list()[0]).toMatchObject({ id, title: 'Recent A' });
   });
 

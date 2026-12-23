@@ -75,7 +75,7 @@ class BaseStoreTest {
     fun noteListsLeaveBasesOut() = runTest {
         reading()
         assertEquals(1, db.notes().liveCount())
-        assertEquals(listOf("dune"), db.notes().observeDirectory().first().map { it.id })
+        assertEquals(listOf("dune"), db.notes().directory().map { it.id })
     }
 
     @Test

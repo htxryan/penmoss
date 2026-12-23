@@ -18,6 +18,16 @@ interface NoteDao {
     @Query("SELECT * FROM notes WHERE id = :id")
     fun observe(id: String): Flow<NoteEntity?>
 
+    @Query("SELECT * FROM notes WHERE id IN (:ids)")
+    suspend fun notes(ids: List<String>): List<NoteEntity>
+
+    /** What [RoomSyncStore.saveChanges] asks of each note it is about to write. */
+    @Query(
+        "SELECT id, title, updatedAt, clock, contentClock, epoch, kind, period, " +
+            "(trashChange != 0 OR toFile = 1 OR checkFrom = 1) AS asked FROM notes WHERE id IN (:ids)",
+    )
+    suspend fun held(ids: List<String>): List<HeldNoteRow>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertIgnore(note: NoteEntity)
 
@@ -25,7 +35,8 @@ interface NoteDao {
      * Never moves a note back to older metadata (two catch-ups may finish out of order). While a
      * move to Trash or a restore asked here is under way (A430), the note stays as asked. [seq]
      * is the index row's seq, the newest this phone has seen (sent with a move to Trash, A431).
-     * [kind] and [period] are a daily or weekly note's identity from the index (T40 P5).
+     * [kind] and [period] are a daily or weekly note's identity from the index (T40 P5). Returns 1
+     * when the row landed, 0 when a newer one is held.
      */
     @Query(
         "UPDATE notes SET title = :title, excerpt = :excerpt, updatedAt = :updatedAt, clock = :clock, " +
@@ -45,7 +56,7 @@ interface NoteDao {
         kind: String,
         period: String?,
         noteKey: String? = null,
-    )
+    ): Int
 
     @Query("UPDATE notes SET noteKey = :noteKey WHERE id = :id")
     suspend fun updateNoteKey(id: String, noteKey: String?)
@@ -55,7 +66,7 @@ interface NoteDao {
         "SELECT noteKey FROM notes WHERE noteKey IS NOT NULL AND deleted = 0 AND gone = 0 " +
             "GROUP BY noteKey HAVING COUNT(*) > 1",
     )
-    fun observeConflictingKeys(): Flow<List<String>>
+    suspend fun conflictingKeys(): List<String>
 
     /** Live notes currently holding [noteKey] (for conflict banners and resolution). */
     @Query(
@@ -71,7 +82,7 @@ interface NoteDao {
             "SELECT noteKey FROM notes WHERE deleted = 0 AND gone = 0 AND noteKey IS NOT NULL " +
             "GROUP BY noteKey HAVING COUNT(*) > 1) ORDER BY noteKey, title, id",
     )
-    fun observeConflictingNotes(): Flow<List<NoteListRow>>
+    suspend fun conflictingNotes(): List<NoteListRow>
 
     /** A daily or weekly note's identity, from `tree` (T40 P5): the calendar marks on it. */
     @Query("UPDATE notes SET kind = :kind, period = :period WHERE id = :id")
@@ -372,7 +383,7 @@ interface NoteDao {
 
     /** The phone's notes for wikilinks (A303), newest first; bases are no link's target (PEN-27). */
     @Query("SELECT id, title, folderId, noteKey FROM notes WHERE deleted = 0 AND gone = 0 AND kind != 'base' ORDER BY updatedAt DESC, id")
-    fun observeDirectory(): Flow<List<DirectoryRow>>
+    suspend fun directory(): List<DirectoryRow>
 
     /** The phone's bases, for `![[` (PEN-375 B7), by title. */
     @Query("SELECT id, title, folderId, noteKey FROM notes WHERE deleted = 0 AND gone = 0 AND kind = 'base' ORDER BY title, id")
@@ -456,6 +467,21 @@ interface UpdateDao {
 
     @Query("SELECT id FROM updates WHERE noteId = :noteId AND state = :state ORDER BY id")
     suspend fun ids(noteId: String, state: Int): List<Long>
+
+    @Query("SELECT * FROM updates WHERE noteId IN (:noteIds) AND state = :state ORDER BY id")
+    suspend fun updates(noteIds: List<String>, state: Int): List<UpdateEntity>
+
+    /** The rows of [noteIds] in [state], by id only. */
+    @Query("SELECT id, noteId FROM updates WHERE noteId IN (:noteIds) AND state = :state ORDER BY id")
+    suspend fun ids(noteIds: List<String>, state: Int): List<UpdateIdRow>
+
+    /** Those of [noteIds] with any row at all: a note never fetched nor edited here has none. */
+    @Query("SELECT DISTINCT noteId FROM updates WHERE noteId IN (:noteIds)")
+    suspend fun notesWithRows(noteIds: List<String>): List<String>
+
+    /** Those of [noteIds] with edits not sent yet. */
+    @Query("SELECT DISTINCT noteId FROM updates WHERE state = 1 AND noteId IN (:noteIds)")
+    suspend fun pendingAmong(noteIds: List<String>): List<String>
 
     @Query("SELECT DISTINCT noteId FROM updates WHERE state = 1 LIMIT :limit")
     suspend fun notesWithPending(limit: Int): List<String>

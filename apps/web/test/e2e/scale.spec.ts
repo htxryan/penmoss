@@ -1,4 +1,5 @@
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { budget } from '../../../../scripts/budget.mjs';
 import { GitHost, macContext, PREVIEW, test, type Page } from './fixtures';
 import { GRAPH, NEW_NOTE } from './keys';
@@ -13,6 +14,9 @@ const NOTES = Number(process.env['PENMOSS_SCALE_NOTES'] ?? 0);
 /** The first open reads every note in; any later step taking this long is a failure to report. */
 const FIRST_OPEN = 25 * 60_000;
 const STEP = 3 * 60_000;
+
+/** `$PENMOSS_SCALE_PROFILES`: each step's CPU profile goes there, to see where its time went. */
+const PROFILES = process.env['PENMOSS_SCALE_PROFILES'];
 
 test.skip(!REPO, 'only with a generated notebook');
 
@@ -55,9 +59,14 @@ test('measures the window on a big notebook @perf', async ({ browser }) => {
   await watchLongTasks(page);
   page.on('pageerror', (error) => console.log(`[scale] page error: ${error.message}`));
 
+  const cdp = PROFILES ? await context.newCDPSession(page) : null;
+  await cdp?.send('Profiler.enable');
+  await cdp?.send('Profiler.setSamplingInterval', { interval: 1000 });
+
   const failed: string[] = [];
   /** Runs a step until `shown`, then lets the page go quiet, and reports both numbers. */
   const step = async (what: string, act: () => Promise<unknown>, shown: () => Promise<unknown>) => {
+    await cdp?.send('Profiler.start');
     try {
       await clearTasks(page).catch(() => undefined);
       const start = performance.now();
@@ -74,6 +83,11 @@ test('measures the window on a big notebook @perf', async ({ browser }) => {
       console.log(`[scale] FAILED ${what}: ${String(error).slice(0, 400)}`);
       await page.keyboard.press('Escape').catch(() => undefined);
     }
+    if (!cdp || !PROFILES) return;
+    const { profile } = await cdp.send('Profiler.stop');
+    mkdirSync(PROFILES, { recursive: true });
+    const file = `window-${what.replace(/\W+/g, '-')}.cpuprofile`;
+    writeFileSync(join(PROFILES, file), JSON.stringify(profile));
   };
   const tree = page.getByRole('tree', { name: 'Folders and notes' });
   const rows = () => tree.getByRole('treeitem').first().waitFor();
@@ -106,6 +120,11 @@ test('measures the window on a big notebook @perf', async ({ browser }) => {
     'open another note',
     () => notes.nth(3).click(),
     () => ready(),
+  );
+  await step(
+    'open Backlinks',
+    () => page.getByTestId('note-tab-backlinks').click(),
+    () => page.getByTestId('backlinks').waitFor(),
   );
   await step(
     'expand a folder',
@@ -189,6 +208,15 @@ test('measures the window on a big notebook @perf', async ({ browser }) => {
     () => quick.getByRole('option').filter({ hasText: 'Typed at scale' }).first().waitFor(),
   );
   await page.keyboard.press('Escape');
+
+  await page.keyboard.press('ControlOrMeta+KeyP');
+  await quick.getByRole('combobox').fill('Scale base');
+  await quick.getByRole('option').filter({ hasText: 'Scale base' }).first().waitFor();
+  await step(
+    'open a base over every note',
+    () => page.keyboard.press('Enter'),
+    () => page.getByTestId('base-count').waitFor(),
+  );
 
   for (const [what, path] of [
     ['Tags', '/tags'],

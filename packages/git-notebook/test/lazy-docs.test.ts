@@ -4,7 +4,7 @@
  * summary that does not match its stored doc (stale, of another version, damaged) is never used,
  * and whatever the summaries say, a sync pushes exactly what it pushes with every doc decoded.
  */
-import { setTitle } from '@penmoss/model/note';
+import { readTitle, setTitle } from '@penmoss/model/note';
 import { NOTE_ROOT } from '@penmoss/model/replica';
 import * as Y from '@y/y';
 import { describe, expect, it } from 'vitest';
@@ -16,6 +16,7 @@ import {
   type NotebookSnapshot,
 } from '../src';
 import { summarise } from '../src/summaries';
+import { GIT_ORIGIN } from '../src/yjs';
 import { testNotebook, type TestClone } from './support/notebooks';
 
 /** A copy of `storage` as an older Penmoss left it: the docs, and no summaries. */
@@ -324,6 +325,117 @@ describe('a replica of stored notes', () => {
     const without = new NotebookReplica(snapshot(notes), 103, () => 1);
     expect([...without.usedClientIds()].sort()).toEqual(expected);
     expect(without.decodedCount).toBe(0);
+  });
+
+  /** More notes than a replica keeps decoded, all just made and saved. */
+  async function many(count = 260) {
+    const storage = new MemoryStorage();
+    const replica = new NotebookReplica(null, 101, () => 1);
+    const ids = Array.from({ length: count }, (_, i) => `note-${String(i).padStart(4, '0')}`);
+    for (const id of ids) setTitle(replica.ensureNote(id), `Title ${id}`);
+    const held = replica.note(ids[0]!)!;
+    await replica.save(storage);
+    return { storage, replica, ids, held };
+  }
+
+  /** Reads every note but the first, and saves, until the first is the one used longest ago. */
+  async function useOthers({ storage, replica, ids }: Awaited<ReturnType<typeof many>>) {
+    for (let round = 0; round < 6; round++) {
+      for (const id of ids.slice(1)) replica.note(id);
+      replica.update({});
+      await replica.save(storage);
+    }
+  }
+
+  it('lets go of saved notes past the last few, which read as they were', async () => {
+    const { storage, replica, ids } = await many();
+    expect(replica.heldCount).toBe(200);
+    expect(replica.noteIds()).toEqual(ids);
+    expect([...replica.usedClientIds()]).toEqual([101]);
+    const before = replica.decodedCount;
+    expect(replica.summary(ids[1]!)?.title).toBe(`Title ${ids[1]}`);
+    expect(replica.decodedCount).toBe(before);
+    for (const id of ids) {
+      expect(readTitle(replica.note(id)!)).toBe(`Title ${id}`);
+    }
+    // Reading changed nothing: the next save writes nothing, and lets go of them again.
+    const saves = storage.saves;
+    replica.update({});
+    await replica.save(storage);
+    expect(storage.saves).toBe(saves + 1);
+    expect(replica.heldCount).toBe(200);
+  });
+
+  it('gives back the doc something still holds, and keeps a change made to it', async () => {
+    const { storage, replica, ids, held } = await many();
+    // Changed through the doc held since before it was let go of.
+    setTitle(held, 'Changed by its holder');
+    expect(replica.note(ids[0]!)).toBe(held);
+    expect(replica.state.dirty[ids[0]!]).toBeDefined();
+    await replica.save(storage);
+    const again = new NotebookReplica(storage.snapshot, 102, () => 1);
+    expect(readTitle(again.note(ids[0]!)!)).toBe('Changed by its holder');
+  });
+
+  it('keeps a note changed while a save was being written', async () => {
+    const { replica, ids } = await many();
+    for (const id of ids) replica.note(id);
+    setTitle(replica.note(ids[5]!)!, 'First');
+    const storage = new MemoryStorage();
+    const slow = {
+      ...storage,
+      save: async (change: Parameters<MemoryStorage['save']>[0]) => {
+        await Promise.resolve();
+        setTitle(replica.note(ids[5]!)!, 'Second');
+        return storage.save(change);
+      },
+    } as unknown as MemoryStorage;
+    await replica.save(slow);
+    expect(readTitle(replica.note(ids[5]!)!)).toBe('Second');
+    await replica.save(storage);
+    const bytes = storage.snapshot!.notes.get(ids[5]!)!;
+    const doc = new Y.Doc();
+    Y.applyUpdate(doc, bytes);
+    expect(readTitle(doc)).toBe('Second');
+  });
+
+  it('keeps a note whose content Yjs holds back', async () => {
+    const made = await many();
+    const { replica, ids } = made;
+    Y.applyUpdate(replica.note(ids[0]!)!, heldBack());
+    await useOthers(made);
+    expect(replica.heldCount).toBe(200);
+    expect(replica.hasPending(ids[0]!)).toBe(true);
+  });
+
+  it('keeps a note with a deletion of text it has not got yet', async () => {
+    const made = await many();
+    const { replica, ids } = made;
+    // Another writer adds a line and deletes it: the deletion comes first.
+    const other = new Y.Doc();
+    other.clientID = 7;
+    Y.applyUpdate(other, Y.encodeStateAsUpdate(replica.note(ids[0]!)!));
+    const updates: Uint8Array[] = [];
+    other.on('update', (update: Uint8Array) => updates.push(update));
+    const root = other.get(NOTE_ROOT);
+    root.insert(0, [new Y.Node('paragraph')]);
+    root.delete(0, 1);
+    const length = root.length;
+    Y.applyUpdate(replica.note(ids[0]!)!, updates[1]!, GIT_ORIGIN);
+    await useOthers(made);
+    Y.applyUpdate(replica.note(ids[0]!)!, updates[0]!, GIT_ORIGIN);
+    expect(replica.note(ids[0]!)!.get(NOTE_ROOT).length).toBe(length);
+  });
+
+  it('reads a note without keeping it decoded', () => {
+    const replica = new NotebookReplica(snapshot([[ID, plain('a', 11)]]), 101, () => 1);
+    const size = replica.read(ID, (doc) => doc.get(NOTE_ROOT).length);
+    expect(size).toBe(1);
+    expect(replica.heldCount).toBe(0);
+    expect(replica.read('nothing', () => 1)).toBeUndefined();
+    // One already open is read as it is, changes not saved yet included.
+    setTitle(replica.note(ID)!, 'Open');
+    expect(replica.read(ID, readTitle)).toBe('Open');
   });
 
   it('forgets a note dropped before it was decoded, its summary too', async () => {

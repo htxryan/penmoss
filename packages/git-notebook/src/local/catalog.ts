@@ -148,8 +148,14 @@ export class NoteCatalog {
     const rev = this.engine.replica.rev(id);
     const cached = this.cache.get(id);
     if (cached && cached.rev === rev && cached.folderId === folderId) return cached;
-    const doc = this.ops.note(id);
-    if (!doc) return null;
+    // Read and let go of: a list or the word index asks this of every note.
+    const info = this.engine.replica.read(id, (doc) => this.read(doc, id, rev, folderId));
+    if (!info) return null;
+    this.cache.set(id, info);
+    return info;
+  }
+
+  private read(doc: Y.Doc, id: string, rev: number, folderId: string | null): NoteInfo {
     const state = readNoteState(doc);
     const identity = readIdentity(doc);
     const created = identity.created ? Date.parse(identity.created) : 0;
@@ -161,7 +167,7 @@ export class NoteCatalog {
     const text =
       isPluginKind(identity.kind ?? 'note') && isItem(doc) ? itemSearchText(doc) : search.text;
     const picture = firstPicture(body);
-    const info: NoteInfo = {
+    return {
       id,
       rev,
       title: state.title,
@@ -190,8 +196,6 @@ export class NoteCatalog {
       properties: propertyValuesOf(doc),
       ...(picture ? { picture } : {}),
     };
-    this.cache.set(id, info);
-    return info;
   }
 
   /** The note as last described, without reading it again (search reads it after a refresh). */

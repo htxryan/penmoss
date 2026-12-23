@@ -126,6 +126,8 @@ export interface NoteText {
 
 /** How many records `listTexts` reads at once. */
 const TEXTS_PART = 200;
+/** How many records `listMeta` reads at once. */
+const METAS_PART = 2_000;
 
 function textOf(record: NoteRecord): NoteText {
   return {
@@ -567,10 +569,20 @@ export class NoteStore implements ReplicaStore, AttachmentStore {
     return (await promisify(store.getAllKeys())) as string[];
   }
 
-  /** Everything the note list needs at startup, read in one request without the update blobs. */
+  /**
+   * Everything the note list needs at startup, without the update blobs: in one transaction, some
+   * records at a time, since the page is held while each answer is unpacked (0.3 s for 50,000).
+   */
   async listMeta(): Promise<NoteMeta[]> {
     const store = this.db.transaction(META_STORE, 'readonly').objectStore(META_STORE);
-    return (await promisify(store.getAll())) as NoteMeta[];
+    const out: NoteMeta[] = [];
+    let range: IDBKeyRange | null = null;
+    for (;;) {
+      const metas = (await promisify(store.getAll(range, METAS_PART))) as NoteMeta[];
+      for (const meta of metas) out.push(meta);
+      if (metas.length < METAS_PART) return out;
+      range = IDBKeyRange.lowerBound(metas.at(-1)!.noteId, true);
+    }
   }
 
   /**

@@ -144,18 +144,32 @@ export function folderSubtree(folders: readonly FolderRecord[], folderId: string
  * unknown folder. Folder-scoped tokens are shown by it (T37).
  */
 export function folderPath(folders: readonly FolderRecord[], folderId: string): string | null {
+  return folderPaths(folders)(folderId);
+}
+
+/**
+ * `folderPath` for many folders or notes of one notebook: the folders are read once, and each path
+ * worked out once. Asked for each of 50,000 notes on its own, it took most of a base's query.
+ */
+export function folderPaths(folders: readonly FolderRecord[]): (folderId: string) => string | null {
   const parents = effectiveParents(folders);
-  if (!parents.has(folderId)) return null;
   const names = new Map(folders.map((folder) => [folder.id, folder.name]));
-  const path: string[] = [];
-  for (
-    let current: string | null = folderId;
-    current !== null;
-    current = parents.get(current) ?? null
-  ) {
-    path.unshift(names.get(current) ?? '');
-  }
-  return path.join('/');
+  const known = new Map<string, string | null>();
+  return (folderId) => {
+    let path = known.get(folderId);
+    if (path === undefined) {
+      const levels: string[] = [];
+      for (
+        let current: string | null = folderId;
+        current !== null;
+        current = parents.get(current) ?? null
+      ) {
+        levels.unshift(names.get(current) ?? '');
+      }
+      known.set(folderId, (path = parents.has(folderId) ? levels.join('/') : null));
+    }
+    return path;
+  };
 }
 
 export function buildTree(
@@ -163,6 +177,12 @@ export function buildTree(
   notes: readonly NoteEntry[],
   rootSortMode: SortMode = 'manual',
   rootTogether = false,
+  /**
+   * The tree before this one, for speed only: each folder's notes start in the order they had, so
+   * sorting them again compares neighbours, not everything. After one new note among 50,000,
+   * comparing every title held the page for a third of a second.
+   */
+  previous?: WorkspaceTree | null,
 ): WorkspaceTree {
   const parents = effectiveParents(folders);
   const nodes = new Map<string, FolderNode>();
@@ -186,10 +206,10 @@ export function buildTree(
   }
   for (const node of nodes.values()) {
     node.folders.sort(folderComparator(node.sortMode));
-    node.notes.sort(noteComparator(node.sortMode));
+    sortNotes(node.notes, node.sortMode, previous?.byId.get(node.id)?.notes);
   }
   rootFolders.sort(folderComparator(rootSortMode));
-  rootNotes.sort(noteComparator(rootSortMode));
+  sortNotes(rootNotes, rootSortMode, previous?.notes);
   return {
     rootSortMode,
     ...(rootTogether ? { rootTogether: true as const } : {}),
@@ -197,6 +217,23 @@ export function buildTree(
     notes: rootNotes,
     byId: nodes,
   };
+}
+
+/** Sorts `notes` in place, from the order `before` has them in when it is given. */
+function sortNotes(notes: NoteEntry[], mode: SortMode, before: readonly NoteEntry[] = []): void {
+  const now = new Map(before.length > 0 ? notes.map((note) => [note.id, note]) : []);
+  // A note listed twice would lose one of its entries: sorted from scratch.
+  if (now.size === notes.length) {
+    let at = 0;
+    for (const { id } of before) {
+      const note = now.get(id);
+      if (!note) continue;
+      notes[at++] = note;
+      now.delete(id);
+    }
+    for (const note of now.values()) notes[at++] = note;
+  }
+  notes.sort(noteComparator(mode));
 }
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });

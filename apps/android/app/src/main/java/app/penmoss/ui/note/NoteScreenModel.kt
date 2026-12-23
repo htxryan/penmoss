@@ -321,7 +321,7 @@ internal class NoteScreenModel(
         }
         screenScope.launch { EditorWebView.previewOpen.collect { previewOpen = it } }
         screenScope.launch { graph.store.settings.observePropertySchema().collect { propertySchema = it } }
-        screenScope.launch { graph.database.notes().observeConflictingKeys().collect { conflictingKeys = it } }
+        screenScope.launch { graph.store.editor.observeConflictingKeys().collect { conflictingKeys = it } }
     }
 
     /** Routes a message from the editor WebView across all note-screen listeners. */

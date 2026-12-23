@@ -73,6 +73,7 @@ class ScaleInstrumentedTest {
         val shown = ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_ALL_NOTEBOOKS, true))
         shown.onActivity { MainActivity.openNotebook(it, localId) }
         val opened = SystemClock.elapsedRealtime()
+        val sampler = if (InstrumentationRegistry.getArguments().getString("scaleProfile") == "true") Sampler().apply { start() } else null
         runBlocking {
             var listed = false
             while (true) {
@@ -83,9 +84,11 @@ class ScaleInstrumentedTest {
                 }
                 if (count >= notes && notebook.database.notes().missingIds(1).isEmpty()) break
                 check(SystemClock.elapsedRealtime() - opened < FIRST_SYNC_LIMIT_MS) { "the first sync gave up at $count notes" }
-                delay(200)
+                // Counting reads every note: asked often, it slows the sync it times.
+                delay(if (listed) 1_000 else 200)
             }
         }
+        sampler?.report()
         report("first sync, every note listed and read", SystemClock.elapsedRealtime() - opened)
         memory("after the first sync")
         step("sync, nothing new") { graph.git.syncNow(localId) }
@@ -146,6 +149,35 @@ class ScaleInstrumentedTest {
         fun stop(): Long {
             Looper.getMainLooper().setMessageLogging(null)
             return longest
+        }
+    }
+
+    /**
+     * Where the app's threads are, asked twenty times a second (`profiles` in the Scale workflow):
+     * the innermost frames of the app's own code, the most seen first.
+     */
+    private class Sampler : Thread("scale-sampler") {
+        private val seen = HashMap<String, Int>()
+        @Volatile private var going = true
+
+        override fun run() {
+            while (going) {
+                for ((thread, stack) in getAllStackTraces()) {
+                    if (thread === this || thread.state != State.RUNNABLE) continue
+                    val own = stack.filter { it.className.startsWith("app.penmoss") && "scale" !in it.className }.take(3)
+                    if (own.isEmpty()) continue
+                    val at = "${stack.first().className.substringAfterLast('.')}.${stack.first().methodName} < " +
+                        own.joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }
+                    seen.merge(at, 1, Int::plus)
+                }
+                sleep(50)
+            }
+        }
+
+        fun report() {
+            going = false
+            join()
+            for ((at, count) in seen.entries.sortedByDescending { it.value }.take(60)) Log.i(TAG, "[scale] sampled $count $at")
         }
     }
 

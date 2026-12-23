@@ -63,22 +63,13 @@ export function toMillis(value: unknown): number {
   return 0;
 }
 
-/** One entry per note, newest first. Live changes from open notes override the records. */
-export function mergeNotes(
-  local: Iterable<NoteMeta>,
-  live: ReadonlyMap<string, LiveNote> = new Map(),
-): NoteListEntry[] {
-  const byId = new Map<string, NoteListEntry>();
-  /** Deleted: hidden. */
-  const deleted = new Set<string>();
-  for (const meta of local) {
-    // The workspace document shares the store under a reserved key (T7); it is not a note.
-    if (meta.noteId === WORKSPACE_RECORD_KEY) continue;
-    if (meta.deleted) {
-      deleted.add(meta.noteId);
-      continue;
-    }
-    byId.set(meta.noteId, {
+/** Each record's entry: a record is replaced, never changed, so its entry stands for as long. */
+const entries = new WeakMap<NoteMeta, NoteListEntry>();
+
+function entryOf(meta: NoteMeta): NoteListEntry {
+  let entry = entries.get(meta);
+  if (!entry) {
+    entry = {
       id: meta.noteId,
       ...(meta.key ? { key: meta.key } : {}),
       title: meta.title,
@@ -90,7 +81,32 @@ export function mergeNotes(
       ...(meta.properties ? { properties: meta.properties } : {}),
       ...(meta.kind ? { kind: meta.kind } : {}),
       ...(meta.tasks?.length ? { tasks: meta.tasks } : {}),
-    });
+    };
+    entries.set(meta, entry);
+  }
+  return entry;
+}
+
+/**
+ * One entry per note, newest first. Live changes from open notes override the records. `before`
+ * is the last list, for speed only: from its order, one change among 50,000 notes sorts at once.
+ */
+export function mergeNotes(
+  local: Iterable<NoteMeta>,
+  live: ReadonlyMap<string, LiveNote> = new Map(),
+  before: readonly NoteListEntry[] = [],
+): NoteListEntry[] {
+  const byId = new Map<string, NoteListEntry>();
+  /** Deleted: hidden. */
+  const deleted = new Set<string>();
+  for (const meta of local) {
+    // The workspace document shares the store under a reserved key (T7); it is not a note.
+    if (meta.noteId === WORKSPACE_RECORD_KEY) continue;
+    if (meta.deleted) {
+      deleted.add(meta.noteId);
+      continue;
+    }
+    byId.set(meta.noteId, entryOf(meta));
   }
   for (const [id, change] of live) {
     if (deleted.has(id)) continue;
@@ -116,7 +132,15 @@ export function mergeNotes(
           : {}),
     });
   }
-  return [...byId.values()].sort(newestFirst);
+  const ordered: NoteListEntry[] = [];
+  for (const { id } of before) {
+    const entry = byId.get(id);
+    if (!entry) continue;
+    ordered.push(entry);
+    byId.delete(id);
+  }
+  for (const entry of byId.values()) ordered.push(entry);
+  return ordered.sort(newestFirst);
 }
 
 const newestFirst = (a: NoteListEntry, b: NoteListEntry) =>

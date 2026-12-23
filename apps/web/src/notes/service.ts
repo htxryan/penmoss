@@ -325,6 +325,20 @@ export class Notes {
   }
 
   /**
+   * Reads back a record this window just stored, and those of the notes open here: an open note's
+   * edits reach the list as its title, and its properties only through its record. Reading them
+   * all for it held a notebook of 50,000 notes for over half a second each time a note was made
+   * or closed.
+   */
+  private async refreshNote(id: string): Promise<void> {
+    const store = await this.localStore();
+    if (!store.getMeta || !this.listState.loaded) return this.refreshLocal();
+    const ids = new Set([id, ...[...this.open].map((note) => note.id)]);
+    await this.listState.applyPulledMeta(ids, store);
+    this.linksIndex.fillLinks();
+  }
+
+  /**
    * Whether `id` is a note of this source: on this device (trashed included) or made here this
    * session. Null while the local list is still being read. Opening an id nobody has would make
    * a new, empty note under it, so a link to one shows "Note Not Found" instead.
@@ -384,7 +398,7 @@ export class Notes {
       (await this.localStore()).update(id, (current) => (current ? null : record)),
     );
     this.writeTracker.track(id, written, record, () => this.opened);
-    void written.then(() => this.refreshLocal());
+    void written.then(() => this.refreshNote(id));
     return id;
   }
 
@@ -508,7 +522,7 @@ export class Notes {
       (await this.localStore()).update(id, (current) => (current ? null : record)),
     );
     this.writeTracker.track(id, written, record, () => this.opened);
-    void written.then(() => this.refreshLocal());
+    void written.then(() => this.refreshNote(id));
     return id;
   }
 
@@ -653,7 +667,7 @@ export class Notes {
     if (snapshot) this.writeTracker.track(note.id, written, snapshot, () => this.opened);
     // Once the closing write lands, the stored record is current: drop the live override.
     void written
-      .then(() => this.refreshLocal())
+      .then(() => this.refreshNote(note.id))
       .then(() => {
         if ([...this.open].some((other) => other.id === note.id)) return;
         if (this.listState.live.delete(note.id)) this.listState.changed();

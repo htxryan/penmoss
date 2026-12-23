@@ -128,25 +128,34 @@ export interface TagNode {
  */
 export function tagTree(notes: Iterable<readonly string[]>): TagNode[] {
   const counts = new Map<string, number>();
+  const count = (level: string) => counts.set(level, (counts.get(level) ?? 0) + 1);
+  // Each tag's levels, worked out once, not for every note with it.
+  const levelsOf = new Map<string, readonly string[]>();
+  const levels = (tag: string) => {
+    let known = levelsOf.get(tag);
+    if (!known) levelsOf.set(tag, (known = tagAncestors(tag)));
+    return known;
+  };
   for (const tags of notes) {
-    const levels = new Set(tags.flatMap(tagAncestors));
-    for (const level of levels) counts.set(level, (counts.get(level) ?? 0) + 1);
+    if (tags.length === 1) levels(tags[0]!).forEach(count);
+    else if (tags.length > 1) new Set(tags.flatMap(levels)).forEach(count);
+  }
+  const under = new Map<string | null, string[]>();
+  for (const tag of counts.keys()) {
+    const slash = tag.lastIndexOf('/');
+    // A top-level tag has no slash; slicing it to -1 would cut its last letter instead.
+    const parent = slash === -1 ? null : tag.slice(0, slash);
+    const siblings = under.get(parent);
+    if (siblings) siblings.push(tag);
+    else under.set(parent, [tag]);
   }
   const build = (parent: string | null): TagNode[] =>
-    [...counts.keys()]
-      .filter((tag) => {
-        const slash = tag.lastIndexOf('/');
-        // A top-level tag has no slash; slicing it to -1 would cut its last letter instead.
-        if (parent === null) return slash === -1;
-        return slash !== -1 && tag.slice(0, slash) === parent;
-      })
-      .sort()
-      .map((tag) => ({
-        tag,
-        name: tag.slice(tag.lastIndexOf('/') + 1),
-        count: counts.get(tag) ?? 0,
-        children: build(tag),
-      }));
+    (under.get(parent) ?? []).sort().map((tag) => ({
+      tag,
+      name: tag.slice(tag.lastIndexOf('/') + 1),
+      count: counts.get(tag) ?? 0,
+      children: build(tag),
+    }));
   return build(null);
 }
 

@@ -68,7 +68,7 @@ import {
 } from '@penmoss/core/properties';
 import { ulid } from '@penmoss/core/ids';
 import * as Y from '@y/y';
-import { folderPath } from '@penmoss/core/workspace';
+import { folderPath, folderPaths } from '@penmoss/core/workspace';
 import { readBase, writeBase } from '@penmoss/model/base';
 import { setTitle } from '@penmoss/model/note';
 import {
@@ -80,7 +80,12 @@ import {
   newNotePlace,
   newNoteProperties,
 } from '@penmoss/model/base-edit';
-import { addPropertyOptions, readPropertySchema, readWorkspace } from '@penmoss/model/workspace';
+import {
+  addPropertyOptions,
+  readFolders,
+  readPropertySchema,
+  readWorkspace,
+} from '@penmoss/model/workspace';
 import { storedNotePath } from '../names';
 import { LocalError, type NoteCatalog, type NoteInfo } from './catalog';
 import type { LocalNoteWrites } from './note-writes';
@@ -197,9 +202,10 @@ export class LocalBases {
    * source's notes, properties, lanes, picture and name, worked out as the Mac's dialog does.
    */
   guide(source: GuidedSource, choice?: GuidedChoice) {
-    const folders = readWorkspace(this.workspace).folders;
+    const folders = readFolders(this.workspace);
+    const pathOf = folderPaths(folders);
     const paths = folders
-      .map((folder) => folderPath(folders, folder.id))
+      .map((folder) => pathOf(folder.id))
       .filter((path): path is string => !!path);
     return guidedFacts(this.liveFiles(), paths, this.schema(), source, choice);
   }
@@ -211,14 +217,14 @@ export class LocalBases {
 
   /** The notes as a base's files, and the base's own file (`this`). */
   files(info: NoteInfo | null, thisId?: string): { files: BaseFile[]; self: BaseFile | null } {
-    const folders = readWorkspace(this.workspace).folders;
+    const pathOf = folderPaths(readFolders(this.workspace));
     const encoder = new TextEncoder();
     const asNote = (note: NoteInfo, path?: string | null): BaseNote => ({
       id: note.id,
       ...(note.key ? { key: note.key } : {}),
       title: note.title,
       kind: note.kind,
-      folderPath: (note.folderId && folderPath(folders, note.folderId)) || '',
+      folderPath: (note.folderId && pathOf(note.folderId)) || '',
       path: path ?? storedNotePath(this.workspace, note.id),
       createdAt: note.createdAt,
       updatedAt: note.updatedAt,
@@ -332,14 +338,14 @@ export class LocalBases {
     let baseId: string | null = null;
     let title = 'Base';
     if (typeof input.target === 'string') {
-      const folders = readWorkspace(this.workspace).folders;
+      const pathOf = folderPaths(readFolders(this.workspace));
       const bases = this.host.notes
         .live({ bases: true })
         .filter((info) => info.kind === 'base')
         .map((info) => ({
           id: info.id,
           title: info.title,
-          folder: (info.folderId && folderPath(folders, info.folderId)) || '',
+          folder: (info.folderId && pathOf(info.folderId)) || '',
         }));
       const found = findEmbeddedBase(input.target, bases);
       if (!found) return { kind: 'missing', target: input.target };
@@ -391,7 +397,7 @@ export class LocalBases {
 
   /** A base as agents see it: its title, its folder, and its views by name and layout. */
   private summary(info: NoteInfo, base: BaseDefinition) {
-    const folders = readWorkspace(this.workspace).folders;
+    const folders = readFolders(this.workspace);
     return {
       id: info.id,
       title: info.title,
@@ -483,8 +489,9 @@ export class LocalBases {
     const all = filterTree(base.filters);
     const mine = filterTree(view.filters);
     const snapshot = readWorkspace(this.workspace);
+    const pathOf = folderPaths(snapshot.folders);
     const folders = snapshot.folders
-      .map((folder) => ({ id: folder.id, path: folderPath(snapshot.folders, folder.id) ?? '' }))
+      .map((folder) => ({ id: folder.id, path: pathOf(folder.id) ?? '' }))
       .filter((folder) => folder.path !== '')
       .sort((a, b) => a.path.localeCompare(b.path));
     const place = newNotePlace(snapshot, base, view, info.id);
@@ -740,8 +747,7 @@ export class LocalBases {
     readonly guided?: GuidedChoice;
   }): string {
     const folderId = input.folderId;
-    const path =
-      folderId === null ? null : folderPath(readWorkspace(this.workspace).folders, folderId);
+    const path = folderId === null ? null : folderPath(readFolders(this.workspace), folderId);
     if (folderId !== null && path === null) {
       throw new LocalError(422, 'folder_not_found', 'No such folder');
     }

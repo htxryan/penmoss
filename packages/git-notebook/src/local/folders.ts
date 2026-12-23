@@ -5,7 +5,7 @@
 import { isPluginKind } from '@penmoss/model/plugin-kind';
 import { isUlid } from '@penmoss/core/ids';
 import {
-  folderPath,
+  folderPaths,
   folderSubtree,
   keyBetween,
   type FolderRecord,
@@ -70,6 +70,7 @@ export class LocalFolders {
 
   listFolder(input: { readonly folderId?: string; readonly path?: string }, limit = MAX_LISTED) {
     const folders = this.notes.folders();
+    const pathOf = folderPaths(folders);
     let folder: FolderRecord | null = null;
     if (input.folderId !== undefined) {
       folder = this.notes.folder(input.folderId) ?? null;
@@ -79,9 +80,7 @@ export class LocalFolders {
         .trim()
         .replace(/^\/+|\/+$/g, '')
         .toLowerCase();
-      folder =
-        folders.find((each) => (folderPath(folders, each.id) ?? '').toLowerCase() === wanted) ??
-        null;
+      folder = folders.find((each) => (pathOf(each.id) ?? '').toLowerCase() === wanted) ?? null;
       if (!folder)
         throw new LocalError(404, 'folder_not_found', `No folder “${input.path.trim()}”`);
     }
@@ -116,7 +115,7 @@ export class LocalFolders {
         ? {
             id: folder.id,
             name: folder.name,
-            path: folderPath(folders, folder.id) ?? folder.name,
+            path: pathOf(folder.id) ?? folder.name,
             ...(folder.keyPrefix ? { keyPrefix: folder.keyPrefix } : {}),
             ...(folder.keyFloor ? { keyFloor: folder.keyFloor } : {}),
             ...(folder.keyInherit === false ? { keyInherit: false } : {}),
@@ -125,7 +124,7 @@ export class LocalFolders {
       folders: children.map((each) => ({
         id: each.id,
         name: each.name,
-        path: folderPath(folders, each.id) ?? each.name,
+        path: pathOf(each.id) ?? each.name,
         ...(each.keyPrefix ? { keyPrefix: each.keyPrefix } : {}),
         ...(each.keyFloor ? { keyFloor: each.keyFloor } : {}),
         ...(each.keyInherit === false ? { keyInherit: false } : {}),

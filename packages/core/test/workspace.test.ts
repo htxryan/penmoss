@@ -175,6 +175,34 @@ describe('the folder tree', () => {
     expect(order('alpha')).toEqual(['n3', 'n2', 'n1']);
     expect(order('modified')).toEqual(['n1', 'n3', 'n2']);
   });
+
+  it('starts from the tree before, and ends where sorting afresh does', () => {
+    const notes = Array.from({ length: 400 }, (_, i) =>
+      note(`n${i}`, i % 3 ? 'f' : null, { title: `Note ${(i * 37) % 400}`, updatedAt: i }),
+    );
+    for (const mode of ['manual', 'alpha', 'modified'] as const) {
+      const folders = [folder('f', null, { sortMode: mode }), folder('g', null)];
+      const before = buildTree(folders, notes, mode);
+      // One renamed, one moved, one gone, one new, and one listed twice.
+      const after = notes
+        .filter((each) => each.id !== 'n10')
+        .map((each) =>
+          each.id === 'n20'
+            ? { ...each, title: 'Aardvark', updatedAt: 999 }
+            : each.id === 'n30'
+              ? { ...each, folderId: 'g' }
+              : each,
+        );
+      after.push(note('new', 'f', { title: 'Note 200b', updatedAt: 500 }));
+      expect(buildTree(folders, after, mode, false, before)).toEqual(
+        buildTree(folders, after, mode),
+      );
+      after.push(after[5]!);
+      expect(buildTree(folders, after, mode, false, before)).toEqual(
+        buildTree(folders, after, mode),
+      );
+    }
+  });
 });
 
 describe('folder subtrees (T22 search filters)', () => {

@@ -46,6 +46,8 @@ export default defineConfig(() => {
       headers: { 'Content-Security-Policy': contentSecurityPolicy() },
     },
     build: {
+      // A profile of a big notebook (the Scale workflow) names the code's own functions.
+      ...(process.env['PENMOSS_SCALE_PROFILES'] ? { minify: false } : {}),
       rollupOptions: {
         input: { main: page('./index.html') },
       },
