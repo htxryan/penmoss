@@ -79,6 +79,11 @@ export interface LocalSearchInput {
   readonly matchCase?: boolean;
   /** Every match, not a page of them: the graph's Filter and colour groups (PEN-379). */
   readonly every?: boolean;
+  /**
+   * Someone is typing it, so it finds what the Mac's Search does: the last word may be half typed,
+   * and a word is found inside a longer one (A1126). Agents and the CLI send whole words.
+   */
+  readonly typing?: boolean;
 }
 
 /** One note linking to another, by heading and embed, as `backlinks` lists it. */
@@ -280,8 +285,9 @@ export class LocalSearch {
     const words = (depth: number) =>
       mode === 'semantic'
         ? []
-        : this.index.search(parseQuery(query), {
+        : this.index.search(parseQuery(query, { prefixLast: input.typing === true }), {
             limit: depth,
+            infix: input.typing === true,
             filter: (doc) => accepts(doc.id, doc.tags, doc.updatedAt),
           });
     const wordResult = (hit: ReturnType<typeof words>[number]): LocalSearchResult => {
