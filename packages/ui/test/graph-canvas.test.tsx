@@ -26,7 +26,11 @@ let root: Root;
 let draws: number;
 let now: number;
 let frames: FrameRequestCallback[];
-let layout: { onmessage: ((event: unknown) => void) | null };
+let layout: {
+  onmessage: ((event: unknown) => void) | null;
+  postMessage: () => void;
+  terminate: () => void;
+};
 
 /** Runs the frames asked for so far, `ms` after the last. */
 const frame = (ms = 16) => {
@@ -38,7 +42,7 @@ const moved = (alpha = 0.5) =>
     data: { type: 'positions', xy: new Float64Array(COUNT * 2).fill(1), alpha },
   });
 
-beforeEach(async () => {
+beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   draws = 0;
@@ -49,14 +53,10 @@ beforeEach(async () => {
   vi.stubGlobal('cancelAnimationFrame', () => undefined);
   vi.stubGlobal(
     'Worker',
-    class {
-      onmessage = null;
-      constructor() {
-        layout = this;
-      }
-      postMessage() {}
-      terminate() {}
-    },
+    vi.fn(function () {
+      layout = { onmessage: null, postMessage: vi.fn(), terminate: vi.fn() };
+      return layout;
+    }),
   );
   const ctx = new Proxy(
     {},
@@ -71,7 +71,7 @@ beforeEach(async () => {
   );
   const host = document.body.appendChild(document.createElement('div'));
   root = createRoot(host);
-  await act(async () =>
+  act(() =>
     root.render(
       <GraphCanvas data={data} groups={[]} centre={null} onOpen={vi.fn()} label="Graph" />,
     ),
@@ -81,8 +81,8 @@ beforeEach(async () => {
   draws = 0;
 });
 
-afterEach(async () => {
-  await act(async () => root.unmount());
+afterEach(() => {
+  act(() => root.unmount());
   document.body.replaceChildren();
   vi.useRealTimers();
   vi.unstubAllGlobals();
