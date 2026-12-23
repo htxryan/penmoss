@@ -5,7 +5,6 @@
 import { useId, useState } from 'react';
 import { Palette } from '../commands';
 import { displayTitle } from '../notes';
-import { openedNotes, recentNotes } from '../sidebar';
 import { GroupHead, SettingRow } from '../settings/kit';
 import { useEveryOpenNoteList, useListed } from '../sources';
 import { useDevicePref } from '../device-pref';
@@ -90,7 +89,7 @@ export function OnLaunchSettings({ id }: { readonly id: string }) {
       {choosing ? (
         <Palette
           mode="homepage"
-          notes={recentNotes(list, openedNotes.read(), null, list.length)}
+          list={list}
           onRunCommand={() => setChoosing(false)}
           onOpenNote={(note) => {
             setHomepage(note);

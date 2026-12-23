@@ -441,7 +441,7 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
           <Palette
             key={overlay.mode}
             mode={overlay.mode}
-            notes={recentNotes(openList, openedNotes.read(), null, openList.length)}
+            list={openList}
             onClose={() => (overlay.mode === 'newTab' ? leaveNewTab() : close())}
             onOpenNote={overlay.mode === 'newTab' ? openInNewTab : openNote}
             onRunCommand={(id) => {

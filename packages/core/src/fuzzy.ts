@@ -59,11 +59,15 @@ export function fuzzyMatch(
   const positions: number[] = [];
   const score = foldedScore(q, charsOf(q), folded, positions);
   if (score === null) return null;
-  if (options.scattered === false && positions.length > 0 && !folded.includes(q)) {
-    const spread = positions.at(-1)! - positions[0]!;
-    if (spread > positions.length * 3 + 4) return null;
-  }
+  if (options.scattered === false && isScattered(positions, q, folded)) return null;
   return { score, indices: [...new Set(positions.map((at) => origin[at]!))] };
+}
+
+/** Whether a match's letters lie far apart, in a text that does not hold the query as it is. */
+function isScattered(positions: readonly number[], q: string, folded: string): boolean {
+  if (positions.length === 0) return false;
+  const spread = positions.at(-1)! - positions[0]!;
+  return spread > positions.length * 3 + 4 && !folded.includes(q);
 }
 
 /**
@@ -178,26 +182,48 @@ function rank<T>(
 ): T[] {
   if (limit <= 0) return [];
   const chars = charsOf(query);
-  const best = (a: Scored<T>, b: Scored<T>) => b.score - a.score || a.index - b.index;
-  let scored: Scored<T>[] = [];
-  // The worst score still wanted, once more than enough are kept: a list of eight suggestions
-  // never sorts every title.
-  let floor = -Infinity;
-  const enough = Math.max(limit * 8, 256);
-  for (let index = 0; index < items.length; index++) {
-    const item = items[index]!;
+  const best = new BestOf<T>(limit);
+  for (const item of items) {
     const score = foldedScore(query, chars, folded(item));
-    // One that only ties the worst came later in the list, so it ranks after it.
-    if (score === null || score <= floor) continue;
-    scored.push({ item, score, index });
-    if (scored.length < enough) continue;
-    scored = scored.sort(best).slice(0, limit);
-    floor = scored.at(-1)!.score;
+    if (score !== null) best.add(item, score);
   }
-  return scored
-    .sort(best)
-    .slice(0, limit)
-    .map((entry) => entry.item);
+  return best.take();
+}
+
+/**
+ * The `limit` best of the items added, best first; ties keep the order they were added in. A list
+ * of eight suggestions never sorts every title.
+ */
+export class BestOf<T> {
+  private scored: Scored<T>[] = [];
+  /** The worst score still wanted, once more than enough are kept. */
+  private floor = -Infinity;
+  private added = 0;
+  private readonly enough: number;
+
+  constructor(private readonly limit: number) {
+    this.enough = Math.max(limit * 8, 256);
+  }
+
+  add(item: T, score: number): void {
+    // One that only ties the worst came later, so it ranks after it.
+    if (score <= this.floor) return;
+    this.scored.push({ item, score, index: this.added++ });
+    if (this.scored.length < this.enough) return;
+    this.cut();
+    this.floor = this.scored.at(-1)!.score;
+  }
+
+  take(): T[] {
+    this.cut();
+    return this.scored.map((entry) => entry.item);
+  }
+
+  private cut(): void {
+    this.scored = this.scored
+      .sort((a, b) => b.score - a.score || a.index - b.index)
+      .slice(0, this.limit);
+  }
 }
 
 interface Scored<T> {
@@ -218,9 +244,25 @@ const MAX_FOLDED = 200_000;
  */
 export class FuzzyMatcher {
   private readonly folded = new Map<string, string>();
+  /** The last query asked of `score`, as it is matched. */
+  private asked = { query: '', q: '', chars: [] as readonly string[] };
+  private readonly positions: number[] = [];
 
   filter<T>(items: readonly T[], query: string, text: (item: T) => string, limit = Infinity): T[] {
     return rank(items, foldText(query.trim()), (item) => this.fold(text(item)), limit);
+  }
+
+  /** `fuzzyMatch`'s score with `scattered: false`: what a picker ranks thousands of rows by. */
+  score(query: string, text: string): number | null {
+    if (this.asked.query !== query) {
+      const q = foldText(query.trim());
+      this.asked = { query, q, chars: charsOf(q) };
+    }
+    const { q, chars } = this.asked;
+    const folded = this.fold(text);
+    this.positions.length = 0;
+    const score = foldedScore(q, chars, folded, this.positions);
+    return score === null || isScattered(this.positions, q, folded) ? null : score;
   }
 
   private fold(text: string): string {

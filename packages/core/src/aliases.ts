@@ -15,7 +15,8 @@ export const MAX_ALIASES = 20;
 /** A note's aliases from its properties: a list, or one text; trimmed, each once. */
 export function aliasesOf(properties: Readonly<Record<string, unknown>> | undefined): string[] {
   const value = properties?.[ALIASES_PROPERTY];
-  const raw = Array.isArray(value) ? value : value === undefined || value === null ? [] : [value];
+  if (value === undefined || value === null) return [];
+  const raw = Array.isArray(value) ? value : [value];
   const out: string[] = [];
   const seen = new Set<string>();
   for (const each of raw) {
