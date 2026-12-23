@@ -8,7 +8,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { ListEnd } from './ListEnd';
 
 /** Rows drawn at first, and added each time. */
-export const GROW_BY = 100;
+const GROW_BY = 100;
 
 /**
  * How many of `count` rows to draw, and what to draw after them. `list` names what is listed (a
