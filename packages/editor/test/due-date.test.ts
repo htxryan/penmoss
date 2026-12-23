@@ -11,7 +11,7 @@ const p = (...text: unknown[]) => ({
 const task = (text: unknown, checked = false, ...rest: unknown[]) => ({
   type: 'taskItem',
   attrs: { checked },
-  content: [p(...(Array.isArray(text) ? text : [text])), ...rest],
+  content: [p(...(Array.isArray(text) ? (text as unknown[]) : [text])), ...rest],
 });
 const tasks = (...items: unknown[]) => ({ type: 'taskList', content: items });
 
@@ -160,7 +160,7 @@ describe('due dates in a note (PEN-434)', () => {
     expect(lines()).toBe('First One 📅 2026-12-21|Two 📅 2026-12-23');
   });
 
-  it('closes for Back and for a press elsewhere, and says so', async () => {
+  it('closes for Back and for a press elsewhere, and says so', () => {
     const { editor, caretIn, run } = open([tasks(task('One'))]);
     caretIn('One');
     const heard = vi.fn();

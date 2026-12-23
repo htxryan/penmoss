@@ -69,7 +69,8 @@ interface Changed {
 }
 
 /** A row's place on the page, for the focus to come back to it. */
-const rowKey = ({ source, entry, task }: TaskRow) => `${source.id}:${entry.id}:${task.index}`;
+const keyOf = (sourceId: string, noteId: string, index: number) => `${sourceId}:${noteId}:${index}`;
+const rowKey = ({ source, entry, task }: TaskRow) => keyOf(source.id, entry.id, task.index);
 
 export function TasksPage() {
   const { all: sources } = useSourcesState();
@@ -234,12 +235,17 @@ export function TasksPage() {
   useEffect(() => {
     const key = moved.current;
     if (key === null) return;
-    const button = list.current?.querySelector<HTMLElement>(
-      `[data-row="${CSS.escape(key)}"] .tasks-due`,
-    );
-    if (!button) return;
-    moved.current = null;
-    if (document.activeElement === document.body) button.focus();
+    const place = `[data-row="${CSS.escape(key)}"]`;
+    // The list can be read again before the date is in it: the row it was in has the focus still.
+    const focused = document.activeElement;
+    if (focused?.closest(place)) return;
+    if (focused && focused !== document.body) moved.current = null;
+    else {
+      const button = list.current?.querySelector<HTMLElement>(`${place} .tasks-due`);
+      if (!button) return;
+      moved.current = null;
+      button.focus();
+    }
   }, [shownGroups]);
   const pickDue = async (row: TaskRow, due: string | null) => {
     const { source, entry, task } = row;
@@ -271,7 +277,10 @@ export function TasksPage() {
     setChanged(null);
     const { source, noteId, task, previousDue } = changed;
     if (previousDue === undefined) void toggle(source, noteId, task);
-    else void setDue(source, noteId, task, previousDue);
+    else {
+      moved.current = keyOf(source.id, noteId, task.index);
+      void setDue(source, noteId, task, previousDue);
+    }
   };
 
   const totalTasks = rows.length;

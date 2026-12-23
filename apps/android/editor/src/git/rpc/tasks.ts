@@ -77,7 +77,7 @@ function byNote(listed: readonly ListedTask[]) {
     [];
   for (const task of listed) {
     const last = groups.at(-1);
-    if (last?.id === task.noteId) last.items.push(task);
+    if (last && last.id === task.noteId) last.items.push(task);
     else groups.push({ id: task.noteId, title: task.noteTitle, items: [task] });
   }
   return groups;

@@ -127,7 +127,11 @@ export class DuePicker {
 
   private render(ask: DuePickerAsk): void {
     const choices = dueChoices(ask.today).map((choice) => {
-      const button = this.button('pm-due-choice', 'due.choice', () => this.pick(choice.date));
+      const button = this.button({
+        className: 'pm-due-choice',
+        event: 'due.choice',
+        run: () => this.pick(choice.date),
+      });
       button.append(choice.title, this.span('pm-due-detail', choice.detail));
       if (choice.date === ask.due) button.setAttribute('aria-current', 'true');
       return button;
@@ -135,9 +139,11 @@ export class DuePicker {
     this.renderMonth(ask);
     this.element.replaceChildren(...choices, this.rule(), this.month);
     if (ask.due !== null) {
-      const remove = this.button('pm-due-choice pm-due-remove', 'due.remove', () =>
-        this.pick(null),
-      );
+      const remove = this.button({
+        className: 'pm-due-choice pm-due-remove',
+        event: 'due.remove',
+        run: () => this.pick(null),
+      });
       remove.textContent = 'Remove Date';
       this.element.append(this.rule(), remove);
     }
@@ -148,11 +154,18 @@ export class DuePicker {
     const title = this.span('pm-due-month-title', monthTitle(year, month));
     title.id = `${this.id}-month`;
     title.setAttribute('aria-live', 'polite');
-    const step = (label: string, icon: 'chevL' | 'chevR', event: string, months: -1 | 1) => {
-      const button = this.button('pm-due-step', event, () => {
+    const step = (spec: {
+      readonly label: string;
+      readonly icon: 'chevL' | 'chevR';
+      readonly event: string;
+      readonly months: -1 | 1;
+    }) => {
+      const { label, icon, event, months } = spec;
+      const run = () => {
         this.show(addMonths(this.day, months));
         this.element.querySelector<HTMLElement>(`[data-event="${event}"]`)?.focus();
-      });
+      };
+      const button = this.button({ className: 'pm-due-step', event, run });
       button.setAttribute('aria-label', label);
       button.append(lineIcon(this.doc, icon, 14));
       return button;
@@ -161,8 +174,8 @@ export class DuePicker {
     head.className = 'pm-due-month-head';
     head.append(
       title,
-      step('Previous Month', 'chevL', 'due.previous-month', -1),
-      step('Next Month', 'chevR', 'due.next-month', 1),
+      step({ label: 'Previous Month', icon: 'chevL', event: 'due.previous-month', months: -1 }),
+      step({ label: 'Next Month', icon: 'chevR', event: 'due.next-month', months: 1 }),
     );
 
     const grid = this.doc.createElement('table');
@@ -181,7 +194,11 @@ export class DuePicker {
       const row = body.insertRow();
       for (const date of week) {
         const iso = date.toString();
-        const button = this.button('pm-due-day', 'due.day', () => this.pick(iso));
+        const button = this.button({
+          className: 'pm-due-day',
+          event: 'due.day',
+          run: () => this.pick(iso),
+        });
         button.textContent = String(date.day);
         button.dataset['date'] = iso;
         button.tabIndex = iso === this.day.toString() ? 0 : -1;
@@ -208,13 +225,17 @@ export class DuePicker {
     this.month.querySelector<HTMLElement>('.pm-due-day[tabindex="0"]')?.focus();
   }
 
-  private button(className: string, event: string, run: () => void): HTMLButtonElement {
+  private button(spec: {
+    readonly className: string;
+    readonly event: string;
+    readonly run: () => void;
+  }): HTMLButtonElement {
     const button = this.doc.createElement('button');
     button.type = 'button';
-    button.className = className;
+    button.className = spec.className;
     button.dataset['ui'] = 'item';
-    button.dataset['event'] = event;
-    button.addEventListener('click', run);
+    button.dataset['event'] = spec.event;
+    button.addEventListener('click', spec.run);
     return button;
   }
 

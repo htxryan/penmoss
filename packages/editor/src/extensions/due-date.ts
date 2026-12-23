@@ -75,12 +75,12 @@ function piecesOf(block: PMNode): InlinePiece[] {
       pieces.push({ text: child.text!, size: child.nodeSize, code });
       return;
     }
-    const { alias, title, target } = child.attrs as Record<string, unknown>;
+    const { alias, title, target } = child.attrs as Record<string, string | null>;
     const words =
       child.type.name === 'hardBreak'
         ? '\n'
         : child.type.name === 'wikilink'
-          ? String(alias || title || target || '')
+          ? alias || title || target || ''
           : '';
     pieces.push({ text: words, size: child.nodeSize });
   });

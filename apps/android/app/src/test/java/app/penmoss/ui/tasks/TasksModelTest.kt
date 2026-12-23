@@ -83,7 +83,7 @@ class TasksModelTest {
 
     @Test
     fun aLongTaskIsCutWhereItIsSaid() {
-        val said = tickedSaid(task(0).copy(text = "a".repeat(200))).text
+        val said = tickedSaid(task(0).copy(words = "a".repeat(200))).text
         assertEquals("Reopened “${"a".repeat(80)}…”.", said)
     }
 

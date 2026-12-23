@@ -140,6 +140,7 @@ test.describe('due dates (PEN-434)', () => {
       // Undo takes it away again.
       await page.getByTestId('tasks-undo').click();
       await expect(headings).toHaveText(['Overdue', 'Today', 'Later', 'No Due Date']);
+      await expect(row('Mend the gate').getByTestId('task-due')).toBeFocused();
 
       // Removed by the keyboard alone, from a task with a link in it.
       await row('Renew the').getByTestId('task-due').press('Enter');
@@ -197,7 +198,7 @@ test.describe('due dates (PEN-434)', () => {
     await picker.getByRole('button', { name: /^Next Week/ }).click();
     await expect(chips.nth(1)).not.toHaveAttribute('data-due');
 
-    await page.getByText('Mend the gate').click();
+    await page.getByText('Mend the gate', { exact: true }).click();
     await page.keyboard.press('End');
     await page.keyboard.type(' /due');
     await page.keyboard.press('Enter');

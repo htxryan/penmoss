@@ -1258,7 +1258,9 @@
       "title": "Set Due Date…",
       "area": "Editor",
       "scope": "editor",
-      "android": null
+      "android": {
+        "elsewhere": "Due Date… in the editor's + menu, a tap on a task's date, or the Tasks page (PEN-434)"
+      }
     },
     {
       "id": "editor.blockquote",
