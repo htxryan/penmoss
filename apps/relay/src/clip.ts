@@ -14,6 +14,7 @@
  * picture only while it has clipped a page that hour. A refusal is JSON, `{ ok: false, reason }`.
  */
 import { toBase64 } from '@penmoss/core/base64';
+import { bestEffort } from '@penmoss/core/best-effort';
 import { CLIP_LIMITS, isPageType, type ClipReason, type ClipRefusal } from '@penmoss/core/clip';
 import {
   CLIP_PICTURE_BYTES,
@@ -102,7 +103,11 @@ async function counted(
   const id = await digest(url);
   if (pages.includes(id)) return true;
   if (pages.length >= limit) return false;
-  await kv.put(key, JSON.stringify({ hour, pages: [...pages, id] }), { expirationTtl: 7200 });
+  // KV takes one write a second to a key: a page's pictures come together, and one that isn't
+  // counted is still fetched.
+  await bestEffort(
+    kv.put(key, JSON.stringify({ hour, pages: [...pages, id] }), { expirationTtl: 7200 }),
+  );
   return true;
 }
 

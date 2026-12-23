@@ -10,6 +10,10 @@ import { parseAttachmentPath } from '@penmoss/core/attachments';
 import { noteHeadings } from '@penmoss/core/search';
 import * as Y from '@y/y';
 import {
+  AI_DESCRIPTION_ATTR,
+  META_DESCRIPTION,
+  META_DESCRIPTION_ASK,
+  META_DESCRIPTION_OF,
   initNote,
   isDeleted,
   isoWithOffset,
@@ -37,6 +41,7 @@ import { isPluginKind } from './plugin-kind';
 
 export { LINKS_VERSION, linksField, needsLinks, needsValues, withoutLinks } from './record-types';
 import { isBaseAttr } from './base';
+import { copyThreads } from './comments/copy';
 import { NOTE_META } from './note';
 import { NOTE_ROOT } from './replica';
 import { META_TAG_PREFIX, noteTags } from './tags';
@@ -226,6 +231,11 @@ export interface NoteCopyOptions {
    * Copy Tags). Inline `#tags` are the body's text and always go.
    */
   readonly tags?: boolean;
+  /**
+   * The note itself moved to another notebook: it keeps when it was made, its comments, and its
+   * sequential key when `keepKey` allows it (a note there may have the same one).
+   */
+  readonly moved?: { readonly keepKey: (key: string) => boolean };
 }
 
 const COPY = / \(copy(?: (\d+))?\)$/;
@@ -246,6 +256,14 @@ export function copyTitle(title: string, titles: Iterable<string>): string {
   }
   return highest === 0 ? `${base} (copy)` : `${base} (copy ${highest + 1})`;
 }
+
+/** What `meta` holds of a note's description (`./description`), which a copy keeps. */
+const DESCRIPTION_ATTRS: ReadonlySet<string> = new Set([
+  META_DESCRIPTION,
+  META_DESCRIPTION_OF,
+  META_DESCRIPTION_ASK,
+  AI_DESCRIPTION_ATTR,
+]);
 
 /** The node types that point at another note by `noteId` (wikilinks and embeds). */
 const LINK_NODES = new Set(['wikilink', 'embed']);
@@ -281,9 +299,10 @@ function remapLinks(root: Y.Node, links: ReadonlyMap<string, string>): void {
 /**
  * A copy of a note as a new note (T68: Duplicate, #227, and a copy to another notebook, #230):
  * a new id and creation time, the title given, the body in fresh Yjs items (no shared history),
- * the frontmatter tags unless `tags` is false, and its properties (PEN-208); a base's copy is a
- * base with its definition (PEN-27). Comments stay with the original: they were
- * about that note.
+ * the frontmatter tags unless `tags` is false, its properties (PEN-208) and its description; one
+ * that `moved` keeps its creation time and may keep its key; a base's copy is a
+ * base with its definition (PEN-27). Comments stay with the original, as they were about that
+ * note, unless it `moved`: then the original is in Trash, and they go with it.
  */
 export function copyNote(state: Uint8Array, options: NoteCopyOptions): NoteRecord {
   const now = options.now ?? new Date();
@@ -296,21 +315,37 @@ export function copyNote(state: Uint8Array, options: NoteCopyOptions): NoteRecor
       // its files (PEN-296); every other copy is a note.
       const sourceKind = readIdentity(source).kind;
       const kind = sourceKind === 'base' || isPluginKind(sourceKind) ? sourceKind : 'note';
-      initNote(copy, { id, created: isoWithOffset(now), kind }, options.title);
+      const { created, key } = readIdentity(source);
+      initNote(
+        copy,
+        {
+          id,
+          created: (options.moved && created) || isoWithOffset(now),
+          kind,
+          ...(key && options.moved?.keepKey(key) ? { key } : {}),
+        },
+        options.title,
+      );
       const meta = copy.get(NOTE_META);
       if (options.tags !== false) {
         for (const [key, value] of source.get(NOTE_META).attrEntries()) {
           if (String(key).startsWith(META_TAG_PREFIX)) meta.setAttr(String(key), value);
         }
       }
-      // Properties always travel with the note (PEN-208): they are part of what it says.
+      // Properties always travel with the note (PEN-208), and its description and its own
+      // AI Descriptions value (PEN-161): they are part of what it says.
       for (const [key, value] of source.get(NOTE_META).attrEntries()) {
-        if (isPropertyAttr(String(key)) || isBaseAttr(String(key))) {
+        if (
+          isPropertyAttr(String(key)) ||
+          isBaseAttr(String(key)) ||
+          DESCRIPTION_ATTRS.has(String(key))
+        ) {
           meta.setAttr(String(key), value);
         }
       }
       copy.get(NOTE_ROOT).applyDelta(source.get(NOTE_ROOT).toDeltaDeep());
       if (isPluginKind(kind)) copyItemFiles(source, copy);
+      if (options.moved) copyThreads(source, copy);
       if (options.links && options.links.size > 0) remapLinks(copy.get(NOTE_ROOT), options.links);
     });
     return recordFromDoc(id, copy, { unsynced: true, updatedAt: now.getTime() });
@@ -331,8 +366,11 @@ export function noteAttachmentPaths(state: Uint8Array): string[] {
     for (const file of readItemFiles(doc))
       if (file.kind === 'attachment') found.add(file.attachment);
     walkDoc(bodyJson(doc), (node) => {
-      for (const value of Object.values(node.attrs ?? {})) {
-        if (typeof value === 'string' && parseAttachmentPath(value)) found.add(value);
+      // A mark's too: a drawing's picture is linked to its source, `[![…](x.svg)](x.excalidraw)`.
+      for (const { attrs } of [node, ...(node.marks ?? [])]) {
+        for (const value of Object.values(attrs ?? {})) {
+          if (typeof value === 'string' && parseAttachmentPath(value)) found.add(value);
+        }
       }
     });
     return [...found];

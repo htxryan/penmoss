@@ -69,6 +69,7 @@
     "./tooltips": "./src/settings/tooltips.ts",
     "./dad-jokes": "./src/ui-data/dad-jokes.ts",
     "./titles": "./src/titles.ts",
+    "./text-edit": "./src/text-edit.ts",
     "./invisible": "./src/invisible.ts",
     "./diff-apply": "./src/markdown/diff-apply.ts",
     "./feedback": "./src/github/feedback.ts",

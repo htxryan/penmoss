@@ -121,7 +121,10 @@ export function createWorkspaceHandlers(ctx: RpcContext): Record<WorkspaceOp, Op
       }
       return done(
         await ctx.write(() =>
-          ctx.notebook.takeBundle(bundle, folderId, { tags: args['tags'] !== false }),
+          ctx.notebook.takeBundle(bundle, folderId, {
+            tags: args['tags'] !== false,
+            moved: args['moved'] === true,
+          }),
         ),
       );
     },

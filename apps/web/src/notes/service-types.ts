@@ -86,6 +86,8 @@ export interface NoteRegistry {
   keyCounterFor?(
     folderId: string | null,
   ): { readonly folderId: string; readonly prefix: string; readonly floor: number } | null;
+  /** The highest number any counter of `prefix` has given out. */
+  keyFloor?(prefix: string): number;
   /** Monotonically raises a folder counter's floor when a key is issued. */
   raiseKeyFloor?(folderId: string, floor: number): void;
 }

@@ -98,18 +98,27 @@ interface RecordEntry {
 
 interface CollectionEntry {
   readonly nameBytes: number;
+  /** Every record with an attribute, those left of a deleted one (`hasCreated` false) too. */
   readonly records: Map<string, RecordEntry>;
+  /** How many of them are records: what is listed, counted and written out. */
+  shown: number;
   totalRecordBytes: number;
   totalBytes: number;
 }
 
+/**
+ * A record's bytes as written out; none for what an offline edit leaves of a record deleted on
+ * another device at the same time. Every write of a whole record gives it a created time, so one
+ * without is the edit's few fields, and the deletion stands.
+ */
 function recordTotalBytes(rec: RecordEntry): number {
+  if (!rec.hasCreated) return 0;
   const effectiveUpdatedBytes = rec.hasUpdated ? rec.updatedBytes : rec.createdBytes;
   return REC_SHELL_BYTES + rec.idBytes + rec.createdBytes + effectiveUpdatedBytes + rec.fieldsBytes;
 }
 
 function collectionTotalBytes(col: CollectionEntry): number {
-  const count = col.records.size;
+  const count = col.shown;
   if (count === 0) return 0;
   return COL_SHELL_BYTES + col.nameBytes + col.totalRecordBytes + (count - 1) * 2;
 }
@@ -137,6 +146,8 @@ export class PageDataIndex {
   private sharedTotalBytes = 0;
 
   private readonly collections = new Map<string, CollectionEntry>();
+  /** Collections with a record in them. */
+  private shownCollections = 0;
   private recordCount = 0;
   private allCollectionsBytes = 0;
 
@@ -225,6 +236,7 @@ export class PageDataIndex {
       col = {
         nameBytes: utf8Length(JSON.stringify(colName)),
         records: new Map(),
+        shown: 0,
         totalRecordBytes: 0,
         totalBytes: 0,
       };
@@ -249,10 +261,10 @@ export class PageDataIndex {
         totalBytes: 0,
       };
       col.records.set(id, rec);
-      this.recordCount += 1;
     }
 
     const oldRecBytes = rec.totalBytes;
+    const wasShown = rec.hasCreated;
     if (field === META_CREATED) {
       if (present) {
         const val = decodeJson(rawVal);
@@ -289,26 +301,24 @@ export class PageDataIndex {
       }
     }
 
-    if (!rec.hasCreated && !rec.hasUpdated && rec.fields.size === 0) {
-      col.records.delete(id);
-      this.recordCount -= 1;
-      col.totalRecordBytes -= oldRecBytes;
-    } else {
-      rec.totalBytes = recordTotalBytes(rec);
-      col.totalRecordBytes += rec.totalBytes - oldRecBytes;
+    if (rec.hasCreated !== wasShown) {
+      const more = rec.hasCreated ? 1 : -1;
+      if (col.shown === 0) this.shownCollections += 1;
+      col.shown += more;
+      if (col.shown === 0) this.shownCollections -= 1;
+      this.recordCount += more;
     }
+    rec.totalBytes = recordTotalBytes(rec);
+    col.totalRecordBytes += rec.totalBytes - oldRecBytes;
+    if (!rec.hasCreated && !rec.hasUpdated && rec.fields.size === 0) col.records.delete(id);
 
-    if (col.records.size === 0) {
-      this.collections.delete(colName);
-      this.allCollectionsBytes -= oldColBytes;
-    } else {
-      col.totalBytes = collectionTotalBytes(col);
-      this.allCollectionsBytes += col.totalBytes - oldColBytes;
-    }
+    col.totalBytes = collectionTotalBytes(col);
+    this.allCollectionsBytes += col.totalBytes - oldColBytes;
+    if (col.records.size === 0) this.collections.delete(colName);
   }
 
   get collectionCount(): number {
-    return this.collections.size;
+    return this.shownCollections;
   }
 
   get totalItems(): number {
@@ -318,7 +328,7 @@ export class PageDataIndex {
   serializedBytes(): number {
     const k = this.kvBytes.size;
     const s = this.sharedBytes.size;
-    const c = this.collections.size;
+    const c = this.shownCollections;
     if (k === 0 && s === 0 && c === 0) return 0;
 
     let bytes = OUTER_HEADER_BYTES + OUTER_FOOTER_BYTES;
@@ -331,13 +341,13 @@ export class PageDataIndex {
 
   stats(): PageDataStats {
     const collectionCounts: Record<string, number> = {};
-    for (const name of [...this.collections.keys()].sort()) {
-      collectionCounts[name] = this.collections.get(name)!.records.size;
+    for (const name of this.listCollections()) {
+      collectionCounts[name] = this.collections.get(name)!.shown;
     }
     return {
       keyCount: this.kvBytes.size,
       sharedKeyCount: this.sharedBytes.size,
-      collectionCount: this.collections.size,
+      collectionCount: this.shownCollections,
       recordCount: this.recordCount,
       collectionCounts,
       bytes: this.serializedBytes(),
@@ -345,23 +355,26 @@ export class PageDataIndex {
   }
 
   listCollections(): string[] {
-    return [...this.collections.keys()].sort();
+    return [...this.collections]
+      .filter(([, col]) => col.shown > 0)
+      .map(([name]) => name)
+      .sort();
   }
 
   hasRecord(collection: string, id: string): boolean {
-    return this.collections.get(collection)?.records.has(id) ?? false;
+    return this.collections.get(collection)?.records.get(id)?.hasCreated ?? false;
   }
 
   getRecord(collection: string, id: string): PageRecord | null {
     const rec = this.collections.get(collection)?.records.get(id);
-    return rec ? toPageRecord(rec) : null;
+    return rec?.hasCreated ? toPageRecord(rec) : null;
   }
 
   listRecords(collection: string): PageRecord[] {
     const col = this.collections.get(collection);
     if (!col) return [];
     const rows: PageRecord[] = [];
-    for (const rec of col.records.values()) rows.push(toPageRecord(rec));
+    for (const rec of col.records.values()) if (rec.hasCreated) rows.push(toPageRecord(rec));
     return rows;
   }
 

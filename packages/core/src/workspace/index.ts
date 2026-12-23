@@ -1,8 +1,11 @@
-export { compareOrder, isOrderKey, keyBetween, keysBetween } from './order';
+export { compareOrder, isOrderKey, keyBetween, keysBetween, orderAt } from './order';
 export {
   buildTree,
   compareNames,
+  compareFolders,
+  compareNotes,
   effectiveParents,
+  effectivePlaces,
   folderPath,
   folderPaths,
   folderSubtree,

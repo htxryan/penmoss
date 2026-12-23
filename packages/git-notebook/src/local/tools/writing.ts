@@ -316,7 +316,7 @@ export const WRITING_TOOLS: readonly ToolSpec[] = [
       'Move a note into a folder (folderId from list_folder), or to the top level with folderId null. The note keeps its id and links.',
     several:
       'Move a note into a folder (folderId from list_folder), or to the top level with folderId null. The note keeps its id and links. ' +
-      'A folder of another notebook, or toNotebook, moves it there: it becomes a new note with a new id (returned, with movedFrom), its pictures and files go too, and the original goes to Trash.',
+      'A folder of another notebook, or toNotebook, moves it there: it becomes a new note with a new id (returned, with movedFrom), its key, comments, pictures and files go too, and the original goes to Trash.',
     inputSchema: object(
       {
         id: ID,

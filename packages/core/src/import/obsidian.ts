@@ -90,8 +90,9 @@ export function importedBefore(
   const notes = new Map<string, string>();
   const folders = new Map<string, string>();
   for (const source of sources) {
-    notes.set(source.path, source.id);
-    let path = dirname(source.path);
+    const at = spelled(source.path);
+    notes.set(at, source.id);
+    let path = dirname(at);
     for (let folder = source.folder; folder !== null; folder = parentOf(folder)) {
       if (!folders.has(path)) folders.set(path, folder);
       if (path === '') break;
@@ -281,6 +282,20 @@ const basename = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 const withoutMd = (path: string) => path.replace(/\.md$/i, '');
 const extension = (path: string) => /\.([^./]+)$/.exec(path)?.[1]?.toLowerCase() ?? null;
 
+/**
+ * A name as people type it: `é` one letter. A disk may keep it as an `e` and an accent, which no
+ * link in the vault says.
+ */
+const spelled = (path: string) => path.normalize('NFC');
+/** Its `%20`s read, or as it is when a `%` encodes nothing (`100%`). */
+const decoded = (part: string): string => {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
+};
+
 /** `a/b/../c` as `a/c`; null when it climbs out of the vault. */
 function normalisePath(path: string): string | null {
   const out: string[] = [];
@@ -308,7 +323,7 @@ class PathIndex {
 
   constructor(paths: Iterable<[key: string, path: string]>) {
     for (const [key, path] of paths) {
-      const lower = key.toLowerCase();
+      const lower = spelled(key).toLowerCase();
       if (!this.exact.has(lower)) this.exact.set(lower, path);
       this.keys.set(path, lower);
       const name = basename(lower);
@@ -320,9 +335,9 @@ class PathIndex {
   }
 
   find(target: string, from: string): string | null {
-    const clean = target.trim().replace(/^\/+/, '');
+    const clean = spelled(target).trim().replace(/^\/+/, '');
     if (!clean) return null;
-    const relative = normalisePath(`${dirname(from)}/${clean}`);
+    const relative = normalisePath(`${dirname(spelled(from))}/${clean}`);
     if (relative !== null) {
       const found = this.exact.get(relative.toLowerCase());
       if (found) return found;
@@ -355,12 +370,7 @@ function localTarget(url: string): string | null {
   if (!url || url.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(url) || url.startsWith('//')) {
     return null;
   }
-  const path = url.split(/[?#]/)[0] ?? '';
-  try {
-    return decodeURIComponent(path);
-  } catch {
-    return path;
-  }
+  return decoded(url.split(/[?#]/)[0] ?? '');
 }
 
 /** `300` or `300x200`: Obsidian's size after `|` in a picture's embed. */
@@ -542,6 +552,12 @@ function importedBase(base: BaseDefinition, root: string, newId: () => string): 
 
 const decoder = new TextDecoder();
 
+/** A frontmatter `created` (ms): a day alone is that day here, not at Greenwich; null if no date. */
+function createdAt(text: string): number | null {
+  const at = Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(text.trim()) ? `${text.trim()}T00:00` : text);
+  return Number.isFinite(at) ? at : null;
+}
+
 /**
  * The plan for importing `vault`: what to make, what to copy, and what stays behind and why.
  * Reads every note, and each file a note shows or links (once).
@@ -586,7 +602,7 @@ export async function planObsidianImport(
   const fresh: VaultEntry[] = [];
   let skipped = 0;
   for (const entry of noteEntries) {
-    const old = before.notes.get(entry.path);
+    const old = before.notes.get(spelled(entry.path));
     if (old) {
       ids.set(entry.path, old);
       skipped++;
@@ -648,6 +664,7 @@ export async function planObsidianImport(
     } else if (frontmatter) {
       meta = readNoteMeta(frontmatter);
       const kept = new Set(['title', 'tags', 'created', 'description']);
+      if (meta.created && createdAt(meta.created) === null) kept.delete('created');
       for (const key of frontmatterKeys(frontmatter) ?? []) {
         if (!kept.has(key) && propertyNameProblem(key) !== null) {
           leftOut.push({ path: entry.path, reason: 'field', detail: key });
@@ -695,8 +712,20 @@ export async function planObsidianImport(
     out.set(href, bytes);
     stored.set(path, { href, image: isImageType(type) });
   }
-  for (const [path, entry] of fileEntries) {
-    if (used.has(path)) continue;
+  // Brought in by an earlier run, with the notes that name them: not left out by this one.
+  const others = new Set([...fileEntries.keys()].filter((path) => !used.has(path)));
+  if (skipped > 0 && others.size > 0) {
+    for (const entry of noteEntries) {
+      if (!before.notes.has(spelled(entry.path))) continue;
+      const markdown = spelled(decoder.decode(await vault.read(entry.path)));
+      for (const path of others) {
+        const name = spelled(basename(path));
+        if (markdown.includes(name) || markdown.includes(encodeURI(name))) others.delete(path);
+      }
+    }
+  }
+  for (const path of others) {
+    const entry = fileEntries.get(path)!;
     leftOut.push({ path, reason: entry.size > MAX_ATTACHMENT_BYTES ? 'large' : 'unused' });
   }
 
@@ -705,14 +734,14 @@ export async function planObsidianImport(
   const placed = new Map<string, string | null>();
   const place = (path: string): string | null => {
     if (placed.has(path)) return placed.get(path)!;
-    const existing = before.folders.get(path);
+    const existing = before.folders.get(spelled(path));
     if (existing) {
       placed.set(path, existing);
       return existing;
     }
     const parent = path === '' ? null : place(dirname(path));
     const key = folderKey(path);
-    folders.push({ key, name: path === '' ? vault.name : basename(path), parent });
+    folders.push({ key, name: path === '' ? vault.name : spelled(basename(path)), parent });
     placed.set(path, key);
     return key;
   };
@@ -728,13 +757,14 @@ export async function planObsidianImport(
         if (ext === null || ext === 'md') unresolved++;
       }
     });
-    const created = meta.created ? Date.parse(meta.created) : NaN;
     planned.push({
       id: ids.get(entry.path)!,
       path: entry.path,
       folder: place(dirname(entry.path)),
-      title: (meta.title ?? withoutMd(basename(entry.path))).replace(/[\r\n]+/g, ' ').trim(),
-      created: Number.isFinite(created) ? created : (entry.created ?? null),
+      title: (meta.title ?? spelled(withoutMd(basename(entry.path))))
+        .replace(/[\r\n]+/g, ' ')
+        .trim(),
+      created: (meta.created ? createdAt(meta.created) : null) ?? entry.created ?? null,
       body: schema.nodeFromJSON(body),
       tags: vaultTags(meta.tags),
       properties,
@@ -746,7 +776,7 @@ export async function planObsidianImport(
   const root = options.rootPath ?? vault.name;
   const bases: PlannedBase[] = [];
   for (const entry of baseEntries) {
-    if (before.notes.has(entry.path)) continue;
+    if (before.notes.has(spelled(entry.path))) continue;
     const { definition, problems } = parseBaseYaml(
       decoder.decode(await vault.read(entry.path)),
       options.newId,
@@ -760,7 +790,7 @@ export async function planObsidianImport(
       id: options.newId(),
       path: entry.path,
       folder: place(dirname(entry.path)),
-      title: basename(entry.path).replace(/\.base$/i, ''),
+      title: spelled(basename(entry.path)).replace(/\.base$/i, ''),
       created: entry.created ?? null,
       definition: base,
       notShown: base.views
@@ -824,7 +854,18 @@ export async function planObsidianImport(
     }
     if (node.type === 'image') {
       const file = storedFor(text(attrs, 'src'), from);
-      return file ? [{ ...node, attrs: { ...attrs, src: file.href } }] : [node];
+      // Its link, when it is one to a file: `[![…](plan.png)](plan.pdf)`.
+      const linked = marks?.map((mark) => {
+        const to = mark.type === 'link' ? storedFor(text(mark.attrs, 'href'), from) : null;
+        return to ? { ...mark, attrs: { ...mark.attrs, href: to.href } } : mark;
+      });
+      return [
+        {
+          ...node,
+          attrs: { ...attrs, ...(file ? { src: file.href } : {}) },
+          ...(linked ? { marks: linked } : {}),
+        },
+      ];
     }
     if (node.type === 'text' && marks?.some((mark) => mark.type === 'link')) {
       // `[text](paper.pdf)` and `[text](Other%20Note.md)`.
@@ -837,7 +878,7 @@ export async function planObsidianImport(
       if (extension(target) === 'md' || extension(target) === null) {
         const noteId = noteFor(target, from);
         if (!noteId) return [node];
-        const heading = href.includes('#') ? decodeURIComponent(href.split('#')[1]!) : null;
+        const heading = href.includes('#') ? decoded(href.split('#')[1]!) : null;
         return [
           rest({
             type: 'wikilink',
@@ -884,19 +925,20 @@ function fileTargets(node: DocJson): string[] {
     case 'wikilink':
       return attrs['noteId'] ? [] : [text(attrs, 'target')];
     case 'image':
-      return [text(attrs, 'src')];
+      return [text(attrs, 'src'), ...linkTargets(node)];
     case 'rawInline': {
       const match = /^!\[\[([^\]]+)\]\]$/.exec(text(attrs, 'markdown'));
       return match ? [parseWikiReference(match[1]!).target] : [];
     }
     case 'text':
-      return (node.marks ?? [])
-        .filter((mark) => mark.type === 'link')
-        .map((mark) => text(mark.attrs, 'href'));
+      return linkTargets(node);
     default:
       return [];
   }
 }
+
+const linkTargets = (node: DocJson): string[] =>
+  (node.marks ?? []).filter((mark) => mark.type === 'link').map((mark) => text(mark.attrs, 'href'));
 
 /** A node's or mark's text attribute, or `''`. */
 function text(attrs: Record<string, unknown> | undefined, name: string): string {

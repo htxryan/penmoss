@@ -62,7 +62,7 @@ const STEP_TAKE = step(TRANSFER_TAKE, true, async (notebook, args) => {
   const taken = await notebook.takeBundle(
     args['bundle'] as TransferBundle,
     (args['folderId'] as string | null | undefined) ?? null,
-    { tags: args['tags'] !== false },
+    { tags: args['tags'] !== false, moved: args['moved'] === true },
   );
   const refName = notebook.refNamer();
   return {
@@ -421,7 +421,7 @@ export class NotebookRouter {
     const taken = await this.one(
       to,
       STEP_TAKE,
-      { bundle, folderId: place, tags: spec.move || args['tags'] !== false },
+      { bundle, folderId: place, tags: spec.move || args['tags'] !== false, moved: spec.move },
       session,
       false,
     );

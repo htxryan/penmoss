@@ -458,6 +458,8 @@ export class Notes {
 
   /** Computes the next unused key for `prefix` given a counter `floor`. */
   nextKeyFor = (prefix: string, floor: number) => this.keys.nextKeyFor(prefix, floor);
+  /** Whether a note here, in Trash or not, has this key. */
+  hasKey = (key: string): boolean => this.keys.hasKey(key);
   /** Live duplicate key conflicts (`key -> conflicting live notes`). */
   keyConflicts = (): ReadonlyMap<string, readonly NoteListEntry[]> => this.keys.keyConflicts();
   /** Sets or clears a note's sequential key (open replica if loaded, else stored record). */
@@ -516,7 +518,11 @@ export class Notes {
    */
   addCopy(record: NoteRecord): string {
     const id = record.noteId;
-    this.listState.live.set(id, { title: record.title ?? '', updatedAt: record.updatedAt });
+    this.listState.live.set(id, {
+      title: record.title ?? '',
+      updatedAt: record.updatedAt,
+      ...(record.key ? { key: record.key } : {}),
+    });
     this.listState.changed();
     const written = untilStored(async () =>
       (await this.localStore()).update(id, (current) => (current ? null : record)),

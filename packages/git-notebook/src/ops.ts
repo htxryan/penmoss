@@ -29,7 +29,6 @@ import {
   parseNoteKey,
   planKeyMigration,
 } from '@penmoss/core/keys';
-import { keyBetween } from '@penmoss/core/workspace';
 import { periodicNote } from '@penmoss/model/periodic';
 import {
   initNote,
@@ -46,6 +45,7 @@ import { isPluginKind } from '@penmoss/model/plugin-kind';
 import { NOTE_ROOT } from '@penmoss/model/replica';
 import {
   createFolder,
+  endPosition,
   deleteFolder,
   fileJournalNote,
   mergeFolder,
@@ -61,6 +61,8 @@ import {
   registerNote,
   renameFolder,
   restoreFolder,
+  keyFloor,
+  raiseKeyFloors,
   setFolderKeys as setWorkspaceFolderKeys,
   setSetting,
 } from '@penmoss/model/workspace';
@@ -265,7 +267,7 @@ export class NotebookOps {
       ? normaliseKeyPrefix(explicitPrefix)
       : (counter?.config.prefix ?? null);
     if (!prefix) return null;
-    const floor = counter && counter.config.prefix === prefix ? counter.config.floor : 0;
+    const floor = keyFloor(readFolders(this.workspace), prefix);
     const existing: string[] = [];
     for (const noteId of this.engine.replica.noteIds()) {
       if (isPurged(this.workspace, noteId)) continue;
@@ -292,11 +294,7 @@ export class NotebookOps {
       throw new LocalError(400, 'invalid_request', noteKeyProblem(key) ?? 'Invalid note key');
     }
     setKey(doc, parsed.key);
-    for (const folder of readFolders(this.workspace)) {
-      if (folder.keyPrefix === parsed.prefix) {
-        raiseFolderKeyFloor(this.workspace, folder.id, parsed.number);
-      }
-    }
+    raiseKeyFloors(this.workspace, parsed.key);
     return parsed.key;
   }
 
@@ -515,7 +513,7 @@ export class NotebookOps {
     setDeleted(doc, false);
     // Back where it was; the top level when that folder is gone.
     if (entry.folderId !== null && !hasFolder(this.workspace, entry.folderId)) {
-      moveNote(this.workspace, id, null, keyBetween(null, null));
+      moveNote(this.workspace, id, null, endPosition(this.workspace, null, 'notes'));
       return { restored: true, folderId: null };
     }
     return { restored: true, folderId: entry.folderId };
@@ -524,11 +522,7 @@ export class NotebookOps {
   move(id: string, folderId: string | null): void {
     this.requireNote(id);
     this.requireFolder(folderId);
-    const siblings = readWorkspace(this.workspace)
-      .notes.filter((note) => note.folderId === folderId && note.id !== id)
-      .map((note) => note.position)
-      .sort();
-    moveNote(this.workspace, id, folderId, keyBetween(siblings.at(-1) ?? null, null));
+    moveNote(this.workspace, id, folderId, endPosition(this.workspace, folderId, 'notes'));
   }
 
   createFolder(input: {
@@ -546,8 +540,10 @@ export class NotebookOps {
     renameFolder(this.workspace, id, name);
   }
 
+  /** Into `parentId` (null: the top level), at its end without a `position`. */
   moveFolder(id: string, parentId: string | null, position?: string): void {
-    moveFolder(this.workspace, id, parentId, position ?? keyBetween(null, null));
+    const place = position ?? endPosition(this.workspace, parentId, 'folders');
+    moveFolder(this.workspace, id, parentId, place);
   }
 
   /**

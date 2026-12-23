@@ -68,6 +68,49 @@ export function keysBetween(before: string | null, after: string | null, count: 
   return keys;
 }
 
+/** Where an item goes in a manual order, and the siblings that need a new key for it to fit. */
+export interface OrderPlace {
+  readonly position: string;
+  /** Siblings to re-key with it, by their index: empty unless their keys left no room. */
+  readonly respace: ReadonlyArray<{ readonly index: number; readonly position: string }>;
+}
+
+/**
+ * The key that puts an item at `index` among `siblings` (in the order shown, itself left out).
+ * Neighbours whose keys cannot frame a new one (a tie, from two devices adding at the same spot,
+ * or a key no client could have made) are stepped past, and the siblings between get fresh keys
+ * with the item.
+ */
+export function orderAt(
+  siblings: ReadonlyArray<{ readonly position: string }>,
+  index: number,
+): OrderPlace {
+  const valid = (i: number) => i < 0 || i >= siblings.length || isOrderKey(siblings[i]!.position);
+  let lower = index - 1;
+  let upper = index;
+  for (;;) {
+    if (!valid(lower)) lower--;
+    else if (!valid(upper)) upper++;
+    else if (
+      lower >= 0 &&
+      upper < siblings.length &&
+      siblings[lower]!.position >= siblings[upper]!.position
+    ) {
+      upper++;
+    } else break;
+  }
+  const keys = keysBetween(
+    siblings[lower]?.position ?? null,
+    siblings[upper]?.position ?? null,
+    upper - lower,
+  );
+  const respace: Array<{ index: number; position: string }> = [];
+  for (let i = lower + 1; i < upper; i++) {
+    respace.push({ index: i, position: keys[i - lower - (i < index ? 1 : 0)]! });
+  }
+  return { position: keys[index - lower - 1]!, respace };
+}
+
 /** Compares by order key, then id, so every client shows the same order. */
 export function compareOrder(
   a: { readonly position: string; readonly id: string },

@@ -123,7 +123,8 @@ describe('planObsidianImport', () => {
     const plan = await planObsidianImport(vault(), { newId: counter() });
     const home = note(plan, 'Home.md');
     expect(home.tags).toEqual(['books', 'reading']);
-    expect(home.created).toBe(Date.parse('2025-03-14'));
+    // That day where this device is, not at Greenwich.
+    expect(home.created).toBe(new Date(2025, 2, 14).getTime());
     expect(home.description).toBe('Where the reading starts.');
     expect(home.properties).toEqual([
       { name: 'aliases', value: ['Start'] },
@@ -374,5 +375,71 @@ describe('planObsidianImport', () => {
         ['Books', 'F2'],
       ]),
     );
+  });
+});
+
+describe('what a vault may hold', () => {
+  const plan = (files: Record<string, string>) =>
+    planObsidianImport(
+      { ...vault(files), entries: vault(files).entries.slice(-Object.keys(files).length) },
+      {
+        newId: counter(),
+      },
+    );
+
+  it('takes a note whose link has a % that encodes nothing', async () => {
+    const { notes } = await plan({
+      'a.md': '[Growth](b.md#100%)\n',
+      'b.md': '# 100%\n',
+    });
+    expect(notes).toHaveLength(2);
+    expect(JSON.stringify(notes[0]!.body.toJSON())).toContain('"heading":"100%"');
+  });
+
+  it('finds a note and a picture whose names are spelled with combining accents', async () => {
+    const cafe = 'Cafe\u0301';
+    const made = await plan({
+      'a.md': 'See [[Caf\u00e9]] and ![[r\u00e9sum\u00e9.pdf]].\n',
+      [`${cafe}.md`]: 'x\n',
+      ['re\u0301sume\u0301.pdf']: '%PDF-1.7',
+    });
+    expect(made.unresolved).toBe(0);
+    expect(made.leftOut).toEqual([]);
+    expect(made.notes.map((each) => each.title)).toContain('Caf\u00e9');
+  });
+
+  it("keeps a date's day, wherever this device is", async () => {
+    const { notes } = await plan({ 'a.md': '---\ncreated: 2026-01-02\n---\nx\n' });
+    expect(new Date(notes[0]!.created!).getDate()).toBe(2);
+  });
+
+  it('says a created that is no date stayed behind', async () => {
+    const { leftOut } = await plan({ 'a.md': '---\ncreated: last spring\n---\nx\n' });
+    expect(leftOut).toEqual([{ path: 'a.md', reason: 'field', detail: 'created' }]);
+  });
+
+  it('brings the file a picture links to', async () => {
+    const { files, notes, leftOut } = await plan({
+      'a.md': '[![Plan](plan.png)](plan.pdf)\n',
+      'plan.pdf': '%PDF-1.7',
+      'plan.png': '\u0089PNG',
+    });
+    expect(leftOut).toEqual([]);
+    const href = [...files.keys()].find((path) => path.endsWith('.pdf'))!;
+    expect(serializeMarkdown({ frontmatter: null, doc: notes[0]!.body })).toContain(`(${href})`);
+  });
+
+  it('a second run does not say the files of the notes already here were left out', async () => {
+    const files = {
+      'a.md': '![](<my plan.png>) and [b](the%20list.pdf)\n',
+      'my plan.png': '\u0089PNG',
+      'the list.pdf': '%PDF-1.7',
+      'spare.png': '\u0089PNG',
+    };
+    const { leftOut } = await planObsidianImport(
+      { ...vault(files), entries: vault(files).entries.slice(-Object.keys(files).length) },
+      { newId: counter(), before: { notes: new Map([['a.md', 'N1']]), folders: new Map() } },
+    );
+    expect(leftOut).toEqual([{ path: 'spare.png', reason: 'unused' }]);
   });
 });

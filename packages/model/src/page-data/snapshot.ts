@@ -133,27 +133,48 @@ export function migrateLegacyInTx(doc: Y.Doc, origin: unknown): boolean {
   return true;
 }
 
-export function writeSnapshotInTx(doc: Y.Doc, snap: PageDataSnapshot): void {
-  const kv = kvRoot(doc, false);
-  for (const [k, v] of Object.entries(snap.kv)) {
-    kv.setAttr(k, encodeJson(v));
-  }
-  if (snap.shared) {
-    const sh = kvRoot(doc, true);
-    for (const [k, v] of Object.entries(snap.shared)) {
-      sh.setAttr(k, encodeJson(v));
-    }
-  }
-  const recs = recordsRoot(doc);
+/** Every attribute a snapshot is, by root. */
+function snapshotAttrs(
+  snap: PageDataSnapshot,
+): readonly (readonly [root: string, attrs: ReadonlyMap<string, string>])[] {
+  const encoded = (bag: Readonly<Record<string, unknown>>) =>
+    new Map(Object.entries(bag).map(([key, value]) => [key, encodeJson(value)]));
+  const records = new Map<string, string>();
   for (const [col, list] of Object.entries(snap.collections)) {
     for (const row of list) {
-      recs.setAttr(recordAttrKey(col, row.id, META_CREATED), encodeJson(row.createdAt));
-      recs.setAttr(recordAttrKey(col, row.id, META_UPDATED), encodeJson(row.updatedAt));
+      records.set(recordAttrKey(col, row.id, META_CREATED), encodeJson(row.createdAt));
+      records.set(recordAttrKey(col, row.id, META_UPDATED), encodeJson(row.updatedAt));
       for (const [f, v] of Object.entries(row)) {
         if (f === 'id' || f === 'createdAt' || f === 'updatedAt' || f.startsWith('_')) continue;
-        recs.setAttr(recordAttrKey(col, row.id, f), encodeJson(v));
+        records.set(recordAttrKey(col, row.id, f), encodeJson(v));
       }
     }
+  }
+  return [
+    [PAGE_DATA_KV_ROOT, encoded(snap.kv)],
+    [PAGE_DATA_SHARED_ROOT, encoded(snap.shared ?? {})],
+    [PAGE_DATA_RECORDS_ROOT, records],
+  ];
+}
+
+export function writeSnapshotInTx(doc: Y.Doc, snap: PageDataSnapshot): void {
+  for (const [name, attrs] of snapshotAttrs(snap)) {
+    const root = doc.get(name);
+    for (const [key, value] of attrs) root.setAttr(key, value);
+  }
+}
+
+/**
+ * Makes the page's data `snap`, writing only what differs: what another device changed meanwhile
+ * in the rest is merged, not written over.
+ */
+export function replaceSnapshotInTx(doc: Y.Doc, snap: PageDataSnapshot): void {
+  for (const [name, attrs] of snapshotAttrs(snap)) {
+    const root = doc.get(name);
+    for (const [key] of [...root.attrEntries()]) {
+      if (!attrs.has(String(key))) root.deleteAttr(String(key));
+    }
+    for (const [key, value] of attrs) if (root.getAttr(key) !== value) root.setAttr(key, value);
   }
 }
 
@@ -205,6 +226,8 @@ export function readPageData(doc: Y.Doc): PageDataSnapshot {
   const collections: Record<string, PageRecord[]> = {};
   for (const colName of [...colMap.keys()].sort()) {
     const rows = [...colMap.get(colName)!.values()]
+      // Without a created time it is what an edit left of a record deleted elsewhere (quota.ts).
+      .filter((record) => record['createdAt'] !== undefined)
       .map(finalizeRecord)
       .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     if (rows.length > 0) collections[colName] = rows;
