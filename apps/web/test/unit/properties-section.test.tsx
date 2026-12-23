@@ -127,6 +127,50 @@ describe('the Properties section (PEN-208)', () => {
     expect(value(host, 'rating').type).toBe('number');
   });
 
+  it('saves a number as it is left, and keeps the old one when it is half typed', () => {
+    const r = replica();
+    setProperty(r.doc, 'rating', 4);
+    const host = show(r);
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    const leave = (text: string, badInput: boolean) =>
+      act(() => {
+        const field = value(host, 'rating');
+        Object.defineProperty(field, 'validity', { configurable: true, value: { badInput } });
+        field.focus();
+        set.call(field, text);
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        field.blur();
+      });
+    leave('3', false);
+    expect(readProperties(r.doc)).toEqual([{ name: 'rating', value: 3 }]);
+    // “5e”: the browser says the field is empty, and that it holds something bad.
+    leave('', true);
+    expect(readProperties(r.doc)).toEqual([{ name: 'rating', value: 3 }]);
+    expect(value(host, 'rating').value).toBe('3');
+    leave('', false);
+    expect(readProperties(r.doc)[0]!.value).toBeNull();
+  });
+
+  it('takes a pasted list as its items, and leaves the last in the field', () => {
+    const r = replica();
+    setProperty(r.doc, 'shelves', ['fiction']);
+    const host = show(r);
+    const field = row(host, 'shelves').querySelector<HTMLInputElement>(
+      '[data-testid="property-list-add"]',
+    )!;
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    act(() => {
+      set.call(field, 'trees, fiction, , long reads');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(readProperties(r.doc)[0]!.value).toEqual(['fiction', 'trees']);
+    expect(field.value).toBe('long reads');
+    act(() => {
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    });
+    expect(readProperties(r.doc)[0]!.value).toEqual(['fiction', 'trees', 'long reads']);
+  });
+
   it('suggests the names other notes use that this one lacks', () => {
     const r = replica();
     setProperty(r.doc, 'author', 'Richard Powers');

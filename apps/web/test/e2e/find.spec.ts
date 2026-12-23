@@ -86,7 +86,7 @@ test('find scrolls the note to a match out of sight, and finds a link by its tit
   await expect(current).toBeInViewport();
   await field.fill('marrow');
   await expect(page.getByTestId('find-count')).toHaveText(/of 2$/);
-  for (const _ of [1, 2, 3]) {
+  for (let step = 0; step < 3; step += 1) {
     await field.press('Enter');
     await expect(current).toBeInViewport();
     await expect(field).toBeFocused();

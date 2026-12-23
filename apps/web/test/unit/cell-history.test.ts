@@ -18,7 +18,7 @@ beforeEach(() => {
   docs.clear();
   for (const id of ['dune', 'emma']) {
     const replica = createYjs14Replica();
-    initNote(replica.doc, id);
+    initNote(replica.doc, { id, created: '2026-12-02T09:00:00Z', kind: 'note' }, id);
     docs.set(id, replica);
   }
   setProperty(docs.get('dune')!.doc, 'rating', 5);

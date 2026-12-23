@@ -941,6 +941,9 @@ test('multi-select and bulk actions work across Table, Board and Cards (PEN-352)
   await bar.getByTestId('base-bulk-property').click();
   const propDialog = page.getByTestId('base-bulk-property-dialog');
   await expect(propDialog).toBeVisible();
+  // Set needs a value: an empty one would take the rating off both.
+  await propDialog.getByTestId('base-bulk-property-name').selectOption('rating');
+  await expect(propDialog.getByTestId('base-bulk-property-apply')).toBeDisabled();
   await propDialog.getByTestId('base-bulk-property-name').selectOption('status');
   await propDialog.getByRole('button', { name: 'To Read', exact: true }).click();
   await propDialog.getByTestId('base-bulk-property-apply').click();

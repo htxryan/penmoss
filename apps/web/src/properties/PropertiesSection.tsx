@@ -43,6 +43,7 @@ import { useWorkspace, useWorkspaceState } from '../workspace';
 import { EditOptionsDialog } from './EditOptions';
 import { useNoteList, useNotes } from '../notes';
 import { OptionChip, OptionPicker } from './OptionPicker';
+import { valueTyped } from './typed-value';
 import './properties-section.css';
 
 type SettableType = SettablePropertyType;
