@@ -1,6 +1,7 @@
 import { buildTree } from '@penmoss/core/workspace';
 import { initNote } from '@penmoss/model/note';
 import type { NoteRecord } from '@penmoss/model/record';
+import { setProperty } from '@penmoss/model/properties';
 import { setFrontmatterTag } from '@penmoss/model/tags';
 import { createYjs14Replica } from '@penmoss/model/yjs14';
 import { describe, expect, it } from 'vitest';
@@ -90,6 +91,7 @@ describe("Copy to Notebook's Copy Tags (A1353)", () => {
     const services = (own: boolean): NotebookServices =>
       ({
         notes: {
+          list: () => [],
           stateOf: (id: string) => Promise.resolve(own && id === 'n1' ? state : null),
           addCopy: (record: NoteRecord) => {
             added.push(record);
@@ -107,6 +109,8 @@ describe("Copy to Notebook's Copy Tags (A1353)", () => {
           carryFolder: () => undefined,
           deleteFolder: () => undefined,
           notebookOf: () => null,
+          getState: () => ({ snapshot: {} }),
+          carryPropertyTypes: () => undefined,
           apply: () => undefined,
         },
       }) as unknown as NotebookServices;
@@ -149,6 +153,7 @@ describe("Copy to Notebook's Copy Tags (A1353)", () => {
 
 describe('what a move to another notebook keeps', () => {
   const CREATED = '2026-11-13T09:00:00-06:00';
+  const STATUS = { type: 'select', options: [{ value: 'Done', colour: 'rose' }] } as const;
   const folder = { id: 'A', name: 'Work', parentId: null, position: 'a5' };
   const tree = buildTree(
     [{ ...folder, sortMode: 'alpha', keyPrefix: 'PEN', keyFloor: 9 }],
@@ -160,6 +165,7 @@ describe('what a move to another notebook keeps', () => {
     const replica = createYjs14Replica();
     const identity = { id: 'n1', created: CREATED, kind: 'note', key: 'PEN-7' } as const;
     initNote(replica.doc, identity, 'Plan');
+    setProperty(replica.doc, 'status', 'Done');
     const state = replica.encodeStateAsUpdate();
     replica.destroy();
     const added: NoteRecord[] = [];
@@ -175,6 +181,7 @@ describe('what a move to another notebook keeps', () => {
         stateOf: () => Promise.resolve(state),
         addCopy: (record: NoteRecord) => added.push(record),
         hasKey: () => keyTaken,
+        list: () => [],
         deleteNote: () => Promise.resolve(),
         attachments: { bytes: () => Promise.resolve(null), copyIn: () => Promise.resolve(true) },
       },
@@ -183,6 +190,8 @@ describe('what a move to another notebook keeps', () => {
         carryFolder: say('carryFolder'),
         registerNote: say('registerNote'),
         raiseKeyFloors: say('raiseKeyFloors'),
+        getState: () => ({ snapshot: { propertySchema: { status: STATUS } } }),
+        carryPropertyTypes: say('carryPropertyTypes'),
         deleteFolder: () => undefined,
         apply: () => undefined,
       },
@@ -205,6 +214,12 @@ describe('what a move to another notebook keeps', () => {
       ],
       ['registerNote', note.noteId, 'f', 'a7'],
       ['raiseKeyFloors', 'PEN-7'],
+      [
+        'carryPropertyTypes',
+        { status: STATUS },
+        [{ properties: { status: 'Done' }, base: null }],
+        [],
+      ],
     ]);
   });
 

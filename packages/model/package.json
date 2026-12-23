@@ -15,6 +15,7 @@
     "./property-bases": "./src/property-bases.ts",
     "./tasks": "./src/tasks.ts",
     "./properties": "./src/properties.ts",
+    "./property-carry": "./src/property-carry.ts",
     "./base": "./src/base.ts",
     "./item": "./src/item.ts",
     "./errors": "./src/errors.ts",

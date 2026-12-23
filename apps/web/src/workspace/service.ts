@@ -47,7 +47,9 @@ import {
   type TrashedFolder,
   type WorkspaceSnapshot,
 } from '@penmoss/model/workspace';
-import type { PropertySchemaEntry } from '@penmoss/core/properties';
+import type { PropertySchema, PropertySchemaEntry } from '@penmoss/core/properties';
+import type { NoteMeta } from '@penmoss/model/record';
+import { carryPropertyTypes, type CrossedNote } from '@penmoss/model/property-carry';
 import { isPurged, markPurged, unmarkPurged } from '@penmoss/git-notebook';
 import { createYjs14Replica, type Yjs14Replica } from '@penmoss/model/yjs14';
 import { LocalSettings } from './local-settings';
@@ -440,6 +442,15 @@ export class Workspace {
   /** Sets property `name`'s type and options in the notebook's schema (PEN-267); null removes it. */
   setPropertySchemaEntry(name: string, entry: PropertySchemaEntry | null): void {
     setPropertySchemaEntry(this.doc, name, entry);
+  }
+
+  /** Types the properties that came with `crossed` from a notebook whose schema is `from`. */
+  carryPropertyTypes(
+    from: PropertySchema,
+    crossed: readonly CrossedNote[],
+    here: readonly Pick<NoteMeta, 'properties'>[],
+  ): void {
+    carryPropertyTypes(this.doc, from, crossed, here);
   }
 
   /** Makes each of `values` an option of `name`'s Select or Multi-select (PEN-267, B6). */
