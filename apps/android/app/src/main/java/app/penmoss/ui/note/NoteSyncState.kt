@@ -7,10 +7,10 @@ import app.penmoss.sync.SyncStatus
 /** Where one note stands with its notebook engine (PL10, A429), from the phone's own state. */
 enum class NoteSyncState(val label: String, val explanation: String) {
     SYNCED("Synced", "Penmoss has every edit made to this note on this phone."),
-    SYNCING("Syncing", "This note's edits are being sent now."),
+    SYNCING("Syncing", "This note’s edits are being sent now."),
     WAITING("Waiting to Upload", "Edits or pictures made here are on this phone and go to Penmoss with the next sync."),
     PICTURES_FAILED("Pictures Failed", ""),
-    OFFLINE("Offline", "Penmoss can't be reached. This note is as it was last synced, and edits made here stay on this phone until it can be."),
+    OFFLINE("Offline", "Penmoss can’t be reached. This note is as it was last synced, and edits made here stay on this phone until it can be."),
     FAILING("Not Synced", "Penmoss answered with an error at the last sync. Edits made here stay on this phone and are tried again."),
 }
 

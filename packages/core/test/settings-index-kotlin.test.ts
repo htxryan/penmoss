@@ -162,7 +162,7 @@ function contractJson(): string {
     'Mode',
     'Copy Settings…',
     'What’s New',
-    "Today's Note",
+    'Today’s Note',
     'Add a Symbol or List Item',
     '  Show in the Menu Bar! ',
     'Note Font Size',

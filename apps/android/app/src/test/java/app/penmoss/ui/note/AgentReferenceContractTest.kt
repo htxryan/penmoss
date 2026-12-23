@@ -90,6 +90,6 @@ class AgentReferenceContractTest {
         assertEquals(AgentReference.COPIED, said)
         assertEquals("the text", clip!!.getItemAt(0).text.toString())
         val refused = AgentReference.copy(ApplicationProvider.getApplicationContext(), "the text") { throw SecurityException() }
-        assertEquals("Copying wasn't allowed here", refused)
+        assertEquals("Copying wasn’t allowed here", refused)
     }
 }

@@ -74,8 +74,8 @@ class KeystoreCommitKeys(private val alias: String = ALIAS) : CommitKeyStore {
             throw GitRefusal(
                 "signing",
                 when (type) {
-                    CommitKeyType.ED25519 -> "This phone's Keystore cannot make an Ed25519 key, so your signing key is unchanged. Make a P-256 key instead."
-                    CommitKeyType.P256 -> "This phone's Keystore could not make a signing key (${error.message}), so your signing key is unchanged."
+                    CommitKeyType.ED25519 -> "This phone’s Keystore cannot make an Ed25519 key, so your signing key is unchanged. Make a P-256 key instead."
+                    CommitKeyType.P256 -> "This phone’s Keystore could not make a signing key (${error.message}), so your signing key is unchanged."
                 },
             )
         }

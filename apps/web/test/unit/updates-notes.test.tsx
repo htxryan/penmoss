@@ -123,7 +123,7 @@ describe('Settings → Updates: release notes', () => {
   it('shows what an offered update brings above this version', async () => {
     await show(state({ current: '0.2.0', phase: 'available', version: '0.2.1' }), FILE);
     const offered = block('release-notes-offered');
-    expect(headings(offered)).toEqual(["What's New in 0.2.1", 'New', 'Fixed']);
+    expect(headings(offered)).toEqual(['What’s New in 0.2.1', 'New', 'Fixed']);
     expect(items(offered)).not.toContain('Android only.');
     expect(items(block('release-notes-current'))).toEqual(['Before 0.2.0.']);
     expect(offered?.compareDocumentPosition(block('release-notes-current')!)).toBe(
@@ -267,7 +267,7 @@ describe('the notice in the sidebar (PEN-135 item 10)', () => {
     await show(state({ current: '0.2.1', updatedFrom: '0.2.0' }), FILE, <SidebarNotice rail />);
     const icon = block('updated-notice') as HTMLButtonElement;
     expect(icon.tagName).toBe('BUTTON');
-    expect(icon.getAttribute('aria-label')).toBe("Updated to 0.2.1: What's New");
+    expect(icon.getAttribute('aria-label')).toBe('Updated to 0.2.1: What’s New');
     expect(icon.querySelector('.sb-update-badge')).not.toBeNull();
     act(() => icon.click());
     expect(acknowledged).toBe(1);

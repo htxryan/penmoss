@@ -144,7 +144,7 @@ data class GitOldCopies(val waiting: Int, val kept: Int, val withheld: Int = 0) 
 
     fun words(): String = buildList {
         if (waiting > 0) add(if (waiting == 1) "1 note from before the store was cleared is waiting for a sync" else "$waiting notes from before the store was cleared are waiting for a sync")
-        if (kept > 0) add(if (kept == 1) "1 copy couldn't be recovered" else "$kept copies couldn't be recovered")
+        if (kept > 0) add(if (kept == 1) "1 copy couldn’t be recovered" else "$kept copies couldn’t be recovered")
         if (withheld > 0) add(if (withheld == 1) "1 recovered copy is kept on this phone only" else "$withheld recovered copies are kept on this phone only")
     }.joinToString("; ")
 }

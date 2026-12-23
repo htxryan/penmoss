@@ -535,7 +535,7 @@
     },
     {
       "id": "journal.today",
-      "title": "Today's Note",
+      "title": "Today’s Note",
       "area": "Daily notes",
       "scope": "global",
       "android": {
@@ -544,7 +544,7 @@
     },
     {
       "id": "journal.thisWeek",
-      "title": "This Week's Note",
+      "title": "This Week’s Note",
       "area": "Daily notes",
       "scope": "global",
       "android": {

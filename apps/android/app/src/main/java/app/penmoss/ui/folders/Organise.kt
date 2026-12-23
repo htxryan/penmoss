@@ -201,7 +201,7 @@ fun TagSheet(
             }
             if (!editable) {
                 Text(
-                    "This note can't be changed here, so its tags can't either.",
+                    "This note can’t be changed here, so its tags can’t either.",
                     style = MaterialTheme.roles.help,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

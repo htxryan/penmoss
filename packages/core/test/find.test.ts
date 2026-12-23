@@ -30,6 +30,16 @@ describe('findPattern', () => {
     expect(matches('a+b a\\b', 'a\\b')).toEqual(['a\\b']);
   });
 
+  it('finds straight and curly quotes alike, unless Match Case or a pattern is on', () => {
+    const text = 'don’t, don\'t and “so” or "so"';
+    expect(matches(text, "don't")).toEqual(['don’t', "don't"]);
+    expect(matches(text, 'don’t')).toEqual(['don’t', "don't"]);
+    expect(matches(text, '"so"')).toEqual(['“so”', '"so"']);
+    expect(matches(text, "don't", { wholeWord: true })).toEqual(['don’t', "don't"]);
+    expect(matches(text, "don't", { matchCase: true })).toEqual(["don't"]);
+    expect(matches(text, "don't", { regex: true })).toEqual(["don't"]);
+  });
+
   it('Match Case', () => {
     expect(matches('Tomato tomato', 'tomato', { matchCase: true })).toEqual(['tomato']);
   });

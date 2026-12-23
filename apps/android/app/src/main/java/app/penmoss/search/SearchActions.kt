@@ -1,6 +1,6 @@
 package app.penmoss.search
 
-import java.text.Normalizer
+import app.penmoss.engine.search.NoteAliases
 
 /**
  * One action Search can run (T40 P6, FD6, A466): a web command's id and title, from
@@ -34,11 +34,8 @@ object SearchActions {
  */
 internal object Fuzzy {
     private const val BOUNDARY = "-_/.,:;()[]{}'\"#|"
-    private val MARKS = Regex("[\\u0300-\\u036f]")
-
-    /** Lower case without accents. */
-    private fun fold(text: String): String =
-        Normalizer.normalize(text, Normalizer.Form.NFD).replace(MARKS, "").lowercase()
+    /** Lower case without accents, curly quotes as straight ones: as core's `foldText`. */
+    private fun fold(text: String): String = NoteAliases.fold(text)
 
     private fun isBoundary(text: String, index: Int): Boolean =
         index == 0 || text[index - 1].let { it.isWhitespace() || it in BOUNDARY }

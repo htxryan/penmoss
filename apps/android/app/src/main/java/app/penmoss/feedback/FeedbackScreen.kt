@@ -403,7 +403,7 @@ private fun Description(description: String, editing: Boolean, problem: String?,
             if (it.text != emitted) changed(it.text)
         },
         enabled = editing,
-        label = { Text("What happened, or what you'd like") },
+        label = { Text("What happened, or what you’d like") },
         minLines = 6,
         isError = problem != null,
         supportingText = problem?.let { { Text(it) } } ?: { Text("Markdown: bold, italic, lists, links, code and quotes") },
@@ -496,7 +496,7 @@ private fun Screenshots(ui: FeedbackUi, actions: FeedbackActions, editing: Boole
     val shots = ui.draft.screenshots
     Label("Screenshots (${shots.size} of ${FeedbackLimits.SCREENSHOTS})")
     Text(
-        "PNG, JPEG, WebP or GIF, up to 10 MB each. They're made smaller before they're sent.",
+        "PNG, JPEG, WebP or GIF, up to 10 MB each. They’re made smaller before they’re sent.",
         style = MaterialTheme.roles.help,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -564,7 +564,7 @@ private fun CapturedContext(ui: FeedbackUi, actions: FeedbackActions, editing: B
         Icon(if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, contentDescription = null)
     }
     Text(
-        "Where you are and the note's details, never its text. This is exactly what's sent; untick a group to leave it out.",
+        "Where you are and the note’s details, never its text. This is exactly what’s sent; untick a group to leave it out.",
         style = MaterialTheme.roles.help,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

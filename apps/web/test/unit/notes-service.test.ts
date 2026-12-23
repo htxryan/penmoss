@@ -893,11 +893,11 @@ describe('Notes: offline-first replica (T8)', () => {
     expect(notes.syncState()).toMatchObject({ phase: 'synced', pending: 0 });
     git.set({ pending: new Set([id, 'workspace']) });
     expect(notes.syncState()).toMatchObject({ phase: 'syncing', pending: 1 });
-    git.set({ phase: 'stopped', detail: "Can't sign in to github.com" });
+    git.set({ phase: 'stopped', detail: 'Can’t sign in to github.com' });
     expect(notes.syncState()).toMatchObject({
       phase: 'stopped',
       reason: 'git',
-      detail: "Can't sign in to github.com",
+      detail: 'Can’t sign in to github.com',
     });
     git.set({ phase: 'offline', detail: null, pending: new Set() });
     expect(notes.syncState().phase).toBe('offline');

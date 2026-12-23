@@ -184,7 +184,7 @@ export interface EngineHostOptions {
 /** A failure in the Mac's words (A824): where changes wait, and where its settings are. */
 const MAC_FAILURE_WORDS: FailureWords = {
   kept: 'Changes stay on this device and go once it syncs.',
-  signIn: "Check git's credentials for it, or use a personal access token in Settings → Notebooks",
+  signIn: 'Check git’s credentials for it, or use a personal access token in Settings → Notebooks',
   email: 'set it as this notebook’s commit email in Settings → Notebooks, or as git’s user.email',
 };
 

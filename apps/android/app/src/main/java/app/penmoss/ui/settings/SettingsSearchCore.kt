@@ -30,7 +30,7 @@ internal object SettingsSearchCore {
         PhoneSettingSpec("shortcuts-on-home", "Shortcuts on Home", "Home", "home", "Tags, Today, This Week, Graph and Commands", null, listOf("hide", "sidebar", "buttons"), null),
         PhoneSettingSpec("sections", "Sections", "Home", "home", "Quick Access, Recent Notes and Notebooks, in your order", null, listOf("reorder", "sidebar"), null),
         PhoneSettingSpec("show-notebook-names", "Show Notebook Names", "Home", "home", "In Quick Access", null, listOf("quick access"), null),
-        PhoneSettingSpec("notes-in-the-sidebar", "Notes in the Sidebar", "Home", "home", "Quick Access's notes, one tap each", null, listOf("quick access", "drawer", "menu", "pinned"), null),
+        PhoneSettingSpec("notes-in-the-sidebar", "Notes in the Sidebar", "Home", "home", "Quick Access’s notes, one tap each", null, listOf("quick access", "drawer", "menu", "pinned"), null),
         PhoneSettingSpec("recent-notes", "Recent Notes", "Home", "home", "How many Home lists", null, listOf("recent count"), null),
         PhoneSettingSpec("note-width", "Note Width", "Note", "note", "The theme’s width or the full width", null, listOf("full width", "wide", "layout"), null),
         PhoneSettingSpec("on-launch", "On Launch", "Note", "note", "Last Session, Today’s Note, Homepage or New Note", null, listOf("startup", "start", "open at launch", "restore", "session", "default note"), "homepage"),

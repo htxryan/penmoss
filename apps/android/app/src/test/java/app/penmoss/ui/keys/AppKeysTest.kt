@@ -236,7 +236,7 @@ class AppKeysTest {
         val groups = commands.shortcutGroups()
         val items = groups.flatMap { group -> group.items.map { group.label.toString() to it.label.toString() } }
         assertTrue(items.toString(), items.any { it.second == "New Note" })
-        val today = groups.flatMap { it.items }.first { it.label == "Today's Note" }
+        val today = groups.flatMap { it.items }.first { it.label == "Today’s Note" }
         assertEquals(KeyEvent.KEYCODE_D, today.keycode)
         assertTrue(today.modifiers and KeyEvent.META_CTRL_ON != 0)
         // The editor's are listed only while a note is open.
@@ -253,7 +253,7 @@ class AppKeysTest {
         commands.register("journal.thisWeek", CommandHandler(run = {}))
         val items = commands.shortcutGroups().flatMap { it.items }
         assertFalse(items.toString(), items.any { it.label == "New Note" })
-        val week = items.first { it.label == "This Week's Note" }
+        val week = items.first { it.label == "This Week’s Note" }
         assertEquals(KeyEvent.KEYCODE_W, week.keycode)
         assertTrue(week.modifiers and KeyEvent.META_CTRL_ON != 0)
         assertTrue(comboTypes("Alt+N", Layout.GENERIC))

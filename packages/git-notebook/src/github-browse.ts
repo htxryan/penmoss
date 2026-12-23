@@ -345,7 +345,7 @@ export class GitHubBrowse {
         status: 0,
         error: {
           reason: 'offline',
-          message: "Can't reach GitHub. Check the connection, or type an address.",
+          message: 'Can’t reach GitHub. Check the connection, or type an address.',
         },
       };
     }

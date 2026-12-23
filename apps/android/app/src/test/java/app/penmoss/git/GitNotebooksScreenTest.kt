@@ -374,7 +374,7 @@ class GitNotebooksScreenTest {
                 )
             }
         }
-        compose.onNodeWithText("1 copy couldn't be recovered, “Broken”", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("1 copy couldn’t be recovered, “Broken”", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("“Draft (recovered)”", substring = true).assertIsDisplayed()
         compose.onNodeWithTag("gitRecoveredSave").performScrollTo().performClick()
         assertEquals(listOf(id), saved)
@@ -447,7 +447,7 @@ class GitNotebooksScreenTest {
         assertEquals(listOf(id), saved)
         compose.onNodeWithTag("gitRemove-$id").performScrollTo().performClick()
         compose.onNodeWithText(
-            "Lost too: 2 notes from before the store was cleared are waiting for a sync; 1 copy couldn't be recovered.",
+            "Lost too: 2 notes from before the store was cleared are waiting for a sync; 1 copy couldn’t be recovered.",
             substring = true,
         ).assertIsDisplayed()
         compose.onNodeWithTag("gitRemoveSave").performClick()

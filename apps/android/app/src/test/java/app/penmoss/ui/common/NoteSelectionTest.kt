@@ -190,17 +190,17 @@ class NoteSelectionTest {
         assertEquals(Said("Already in Garden.", SnackbarTone.Info), moveNotesAndSay(store, listOf("a", "b"), "garden", "Garden") {})
         // One the phone no longer lists stops none of the others.
         assertEquals(
-            Said("Moved 2 of 3 notes to Kitchen; 1 could not move: it isn't on this phone any more.", SnackbarTone.Error),
+            Said("Moved 2 of 3 notes to Kitchen; 1 could not move: it isn’t on this phone any more.", SnackbarTone.Error),
             moveNotesAndSay(store, listOf("a", "gone", "b"), "kitchen", "Kitchen") {},
         )
         assertEquals(Said("None of the 2 notes could move to Kitchen.", SnackbarTone.Error), moveNotesAndSay(store, listOf("x", "y"), "kitchen", "Kitchen") {})
         // Notes already there count as neither moved nor refused, as the web's moveSummary (review N1).
         assertEquals(
-            Said("Moved 1 of 3 notes to Kitchen; 1 could not move: it isn't on this phone any more.", SnackbarTone.Error),
+            Said("Moved 1 of 3 notes to Kitchen; 1 could not move: it isn’t on this phone any more.", SnackbarTone.Error),
             moveNotesAndSay(store, listOf("c", "gone", "a"), "kitchen", "Kitchen") {},
         )
         assertEquals(
-            Said("1 already in Kitchen; 1 could not move: it isn't on this phone any more.", SnackbarTone.Error),
+            Said("1 already in Kitchen; 1 could not move: it isn’t on this phone any more.", SnackbarTone.Error),
             moveNotesAndSay(store, listOf("a", "gone"), "kitchen", "Kitchen") {},
         )
         assertEquals(Said("Moved 1 note to Garden.", SnackbarTone.Done), moveNotesAndSay(store, listOf("b"), "garden", "Garden") {})
@@ -320,13 +320,13 @@ class NoteSelectionTest {
     @Test
     fun aMoveToAFolderNoLongerOnThePhoneSaysTheFolderIsGone() = runBlocking {
         filed()
-        assertEquals(Said("Kitchen isn't on this phone any more.", SnackbarTone.Error), moveNotesAndSay(store, listOf("a", "b"), "nowhere", "Kitchen") {})
-        assertEquals(Said("Kitchen isn't on this phone any more.", SnackbarTone.Error), moveNotesAndSay(store, listOf("b"), "nowhere", "Kitchen") {})
+        assertEquals(Said("Kitchen isn’t on this phone any more.", SnackbarTone.Error), moveNotesAndSay(store, listOf("a", "b"), "nowhere", "Kitchen") {})
+        assertEquals(Said("Kitchen isn’t on this phone any more.", SnackbarTone.Error), moveNotesAndSay(store, listOf("b"), "nowhere", "Kitchen") {})
         // One note's move, from its sheet: the folder's name is gone with it.
-        assertEquals(Said("That folder isn't on this phone any more.", SnackbarTone.Error), oneMoveSaid(NoteStore.Move.NO_FOLDER, "the folder"))
+        assertEquals(Said("That folder isn’t on this phone any more.", SnackbarTone.Error), oneMoveSaid(NoteStore.Move.NO_FOLDER, "the folder"))
         assertEquals(Said("Moved to Kitchen.", SnackbarTone.Done), oneMoveSaid(NoteStore.Move.MOVED, "Kitchen"))
         assertEquals(Said("Already in Kitchen.", SnackbarTone.Info), oneMoveSaid(NoteStore.Move.ALREADY_THERE, "Kitchen"))
-        assertEquals(Said("This note can't be moved.", SnackbarTone.Error), oneMoveSaid(NoteStore.Move.REFUSED, "Kitchen"))
+        assertEquals(Said("This note can’t be moved.", SnackbarTone.Error), oneMoveSaid(NoteStore.Move.REFUSED, "Kitchen"))
     }
 
     /** #137 (review N1): when no note can go to Trash, it says so instead of nothing. */
@@ -340,16 +340,16 @@ class NoteSelectionTest {
             snackbar.currentSnackbarData!!
         }
         val several = scope.moveNotesToTrashWithUndo(store, {}, snackbar, listOf("gone", "lost"), undoFor = 60_000)
-        val shown = showing("None of the 2 notes could move to Trash: they aren't on this phone any more")
+        val shown = showing("None of the 2 notes could move to Trash: they aren’t on this phone any more")
         assertEquals(null, shown.visuals.actionLabel)
         shown.dismiss()
         several.join()
         val one = scope.moveNotesToTrashWithUndo(store, {}, snackbar, listOf("gone"), undoFor = 60_000)
-        showing("This note can't be moved to Trash: it isn't on this phone any more").dismiss()
+        showing("This note can’t be moved to Trash: it isn’t on this phone any more").dismiss()
         one.join()
         // The one-note path (a note's sheet, Search) says it too.
         val single = scope.moveToTrashWithUndo(store, {}, snackbar, "gone", undoFor = 60_000)
-        showing("This note can't be moved to Trash: it isn't on this phone any more").dismiss()
+        showing("This note can’t be moved to Trash: it isn’t on this phone any more").dismiss()
         single.join()
         assertEquals(emptyList<String>(), store.trash.observeTrash().first().map { it.id })
     }

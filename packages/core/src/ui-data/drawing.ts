@@ -12,14 +12,14 @@ export const DRAWING_ALT = 'Excalidraw Diagram';
 
 /** A drawing whose scene file this device doesn't have yet. */
 export function drawingMissing(device: 'Mac' | 'phone'): string {
-  return `This drawing's file isn't on this ${device} yet`;
+  return `This drawing’s file isn’t on this ${device} yet`;
 }
 
-export const DRAWING_EDITOR_UNLOADED = "The drawing editor couldn't be loaded";
+export const DRAWING_EDITOR_UNLOADED = 'The drawing editor couldn’t be loaded';
 
-export const DRAWING_UNREADABLE = "This drawing's file couldn't be read";
+export const DRAWING_UNREADABLE = 'This drawing’s file couldn’t be read';
 
 /** A drawing that couldn't be saved, and why. */
 export function drawingNotSaved(error: unknown): string {
-  return `The drawing couldn't be saved: ${error instanceof Error ? error.message : String(error)}`;
+  return `The drawing couldn’t be saved: ${error instanceof Error ? error.message : String(error)}`;
 }

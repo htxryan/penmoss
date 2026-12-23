@@ -149,6 +149,6 @@ export function summarise(
   if (builtIn) return { ok: true, value: builtInSummary(builtIn, values) };
   return {
     ok: false,
-    error: { message: `There's no summary called “${name}”.`, start: 0, end: name.length },
+    error: { message: `There’s no summary called “${name}”.`, start: 0, end: name.length },
   };
 }

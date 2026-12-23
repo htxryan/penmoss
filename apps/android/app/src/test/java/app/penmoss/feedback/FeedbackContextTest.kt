@@ -134,7 +134,7 @@ class FeedbackContextTest {
         errors.report(java.io.IOException("could not read Secret merger plan"))
         val collector = FeedbackCollector(
             db, errors, names = { listOf("Secret merger plan", "Acme Work", "Clients Zeta") }, app = { app },
-            sync = { sync.copy(lastError = "Can't sign in to github.com/htxryan/acme-notes") }, gitNotebook = true,
+            sync = { sync.copy(lastError = "Can’t sign in to github.com/htxryan/acme-notes") }, gitNotebook = true,
         )
         val gitWhere = WhereFacts("/note/$id", "note", null, "the note's ⋮ menu", "Acme Work / Clients Zeta")
         val context = collector.collect(gitWhere, id, NoteExtras(created = "2026-10-01T09:00:00-05:00", words = 2, tags = listOf("confidential-tag"), plainText = "Quarterly numbers"))

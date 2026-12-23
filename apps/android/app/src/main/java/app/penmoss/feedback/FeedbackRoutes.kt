@@ -234,4 +234,4 @@ fun FeedbackOutboxRoute(graph: NotebookGraph, openForm: () -> Unit = {}) {
 }
 
 /** Why Edit did nothing: the form already holds another report. */
-const val DRAFT_IN_THE_WAY = "You're writing another report. Send or discard it first, then edit this one."
+const val DRAFT_IN_THE_WAY = "You’re writing another report. Send or discard it first, then edit this one."

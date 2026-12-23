@@ -158,10 +158,10 @@ export const APP_COMMAND_SPECS: readonly CommandSpec[] = [
   global('note.copyMarkdown', 'Copy Note as Markdown', 'Note'),
   global('note.copyRich', 'Copy Note as Rich Text', 'Note'),
   global('note.copyAgentReference', 'Copy Agent Reference', 'Note'),
-  global('journal.today', "Today's Note", 'Daily notes', ['Mod+D']),
+  global('journal.today', 'Today’s Note', 'Daily notes', ['Mod+D']),
   global(
     'journal.thisWeek',
-    "This Week's Note",
+    'This Week’s Note',
     'Daily notes',
     platform(['Mod+Alt+W'], ['Mod+Shift+W', 'Alt+W']),
   ),

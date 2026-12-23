@@ -431,7 +431,7 @@ internal class NoteScreenModel(
     private fun copyReference() {
         screenScope.launch {
             val reference = agentReferenceIn(graph, noteId)
-            controller.notify(reference?.let { AgentReference.copy(context, it) } ?: "This note isn't on this phone any more")
+            controller.notify(reference?.let { AgentReference.copy(context, it) } ?: "This note isn’t on this phone any more")
         }
     }
 

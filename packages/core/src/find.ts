@@ -38,7 +38,14 @@ export const MAX_FIND_QUERY = 1000;
 /** Matches found in one note at most; a count past it reads as "1,000+" (`findCountLabel`). */
 export const MAX_FIND_MATCHES = 1000;
 
-/** The pattern for `query` with `options`, or why there is none. */
+/** `source` with each quote or apostrophe matching its straight and curly forms alike. */
+const anyQuotes = (source: string): string =>
+  source.replace(/['‘’]/g, "['‘’]").replace(/["“”]/g, '["“”]');
+
+/**
+ * The pattern for `query` with `options`, or why there is none. Plain text finds "don’t" for
+ * "don't", as a browser's find does; Match Case and a regular expression take quotes as typed.
+ */
 export function findPattern(
   query: string,
   options: FindOptions = DEFAULT_FIND_OPTIONS,
@@ -46,6 +53,7 @@ export function findPattern(
   if (query.length === 0) return { kind: 'empty' };
   if (query.length > MAX_FIND_QUERY) return { kind: 'invalid' };
   let source = options.regex ? query : escapeRegExp(query);
+  if (!options.regex && !options.matchCase) source = anyQuotes(source);
   if (options.wholeWord) source = asWholeWord(source);
   try {
     return { kind: 'pattern', pattern: new RegExp(source, `gmu${options.matchCase ? '' : 'i'}`) };

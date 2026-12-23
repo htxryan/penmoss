@@ -224,7 +224,7 @@ export function UpdateNotice({ notice: shown }: { readonly notice: UpdateNoticeM
               onClick={shown.whatsNew}
               data-testid="updated-whats-new"
             >
-              What's New
+              What’s New
             </button>
           }
           onDismiss={shown.dismiss}
@@ -255,7 +255,7 @@ export function SidebarUpdateNotice({
   if (rail) {
     const label =
       notice.kind === 'updated'
-        ? `Updated to ${notice.version}: What's New`
+        ? `Updated to ${notice.version}: What’s New`
         : `${notice.text.replace(/\.$/, '')}: Settings → Updates`;
     return (
       <button
@@ -290,7 +290,7 @@ export function SidebarUpdateNotice({
         onClick={notice.whatsNew}
         data-testid="updated-whats-new"
       >
-        What's New
+        What’s New
       </button>
       <DismissNotice onClick={notice.dismiss} testId="updated-dismiss" />
     </div>

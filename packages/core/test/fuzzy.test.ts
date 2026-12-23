@@ -31,6 +31,18 @@ describe('fuzzy matching', () => {
     expect(fuzzyScore('bc', 'abc b')).not.toBeNull();
   });
 
+  it('matches straight and curly quotes alike, marking what matched', () => {
+    for (const [query, title] of [
+      ["ryan's l", 'Ryan’s List'],
+      ['ryan’s l', "Ryan's List"],
+      ['"so', '“So” Far'],
+    ] as const) {
+      expect(fuzzyScore(query, title), query).toBe(fuzzyScore(query, title.replace(/[’]/g, "'")));
+      expect(fuzzyScore(query, title), query).not.toBeNull();
+    }
+    expect(fuzzyMatch("ryan's", 'Ryan’s List')!.indices).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+
   it('keeps every item for an empty query, in order, up to the limit', () => {
     expect(fuzzyFilter(titles, '', (t) => t, 2)).toEqual(titles.slice(0, 2));
   });

@@ -369,7 +369,7 @@ internal fun BlockSheet(
             when {
                 items == null -> Unit
                 items.isEmpty() -> Text(
-                    if (purpose == BlockPurpose.INSERT && query.isEmpty()) "Nothing can be inserted here." else if (query.isEmpty()) "This can't be turned into another kind here." else "No blocks match.",
+                    if (purpose == BlockPurpose.INSERT && query.isEmpty()) "Nothing can be inserted here." else if (query.isEmpty()) "This can’t be turned into another kind here." else "No blocks match.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 16.dp).testTag("blockNone"),
                 )

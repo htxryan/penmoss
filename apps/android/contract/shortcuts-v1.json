@@ -419,14 +419,14 @@
     },
     {
       "id": "journal.today",
-      "title": "Today's Note",
+      "title": "Today’s Note",
       "area": "Daily notes",
       "scope": "global",
       "keys": ["Mod+D"]
     },
     {
       "id": "journal.thisWeek",
-      "title": "This Week's Note",
+      "title": "This Week’s Note",
       "area": "Daily notes",
       "scope": "global",
       "keys": ["Mod+Shift+W", "Alt+W"]

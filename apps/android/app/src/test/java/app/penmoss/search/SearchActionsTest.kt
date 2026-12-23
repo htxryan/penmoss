@@ -57,6 +57,8 @@ class SearchActionsTest {
         assertNull(Fuzzy.score("sx", "s" + "a".repeat(20) + "x"))
         // Accents fold, as in core's matcher.
         assertNotNull(Fuzzy.score("cafe", "Café Notes"))
+        // So do quotes: a keyboard types the straight one.
+        assertEquals(listOf("journal.today"), SearchActions.matching("today's").map { it.id })
         assertTrue(SearchActions.matching("  ").isEmpty())
     }
 }
