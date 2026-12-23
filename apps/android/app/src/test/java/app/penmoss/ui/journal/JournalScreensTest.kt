@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import app.penmoss.engine.bridge.FromEditor
 import app.penmoss.engine.bridge.PeriodKind
 import org.junit.Assert.assertEquals
@@ -18,6 +19,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import app.penmoss.ui.common.PenmossTheme
 import app.penmoss.ui.note.PeriodNavRow
 
@@ -63,6 +65,20 @@ class JournalScreensTest {
         // Today opens today's note, as the web calendar's Today button runs `journal.today`.
         click("journalToday")
         assertEquals(listOf("week:2026-10-19", "day:2026-10-21", "today"), events)
+    }
+
+    /** On its side a phone is shorter than six weeks: the last one scrolls into reach. */
+    @Config(qualifiers = "w891dp-h411dp-land")
+    @Test
+    fun theLastWeekIsReachableOnAPhoneOnItsSide() {
+        val days = mutableListOf<String>()
+        compose.setContent {
+            PenmossTheme {
+                JournalScreen("America/Chicago", JournalMarks(), onBack = {}, onOpenDay = { days += it }, onOpenWeek = {}, onOpenToday = {}, initial = JournalMonth(2026, 8))
+            }
+        }
+        compose.onNodeWithTag("journalDay-2026-08-31").performScrollTo().performClick()
+        assertEquals(listOf("2026-08-31"), days)
     }
 
     @Test

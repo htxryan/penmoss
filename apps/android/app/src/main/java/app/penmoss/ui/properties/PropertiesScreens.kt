@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
@@ -47,11 +48,13 @@ import app.penmoss.ui.common.BackButton
 import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.EmptyMessage
 import app.penmoss.ui.common.Items
-import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.ListFilterField
+import app.penmoss.ui.common.NameField
 import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.PenmossSnackbar
 import app.penmoss.ui.common.SheetAction
 import app.penmoss.ui.common.SheetTitle
+import app.penmoss.ui.common.counted
 import app.penmoss.ui.common.noteCount
 import app.penmoss.ui.common.roles
 import kotlinx.coroutines.launch
@@ -67,10 +70,13 @@ internal fun isChoice(type: String) = type == "select" || type == "multiselect"
 /** Properties' empty state, as the Mac's page says it. */
 internal const val NO_PROPERTIES = "No properties in this notebook yet."
 
+/** What stands there when the notebook did not answer: never that it has none. */
+internal const val PROPERTIES_UNREAD = "This notebook’s properties couldn’t be read. They show here once it answers."
+
 /**
  * Properties (PEN-377): every property the notebook's notes have, with its type and how many
- * notes have it, as the Mac's Properties page. A tap opens its menu: Change Type…, Show Notes,
- * Edit Options… (a Select's), Rename… and Delete…. [rows] null: still reading.
+ * notes have it, as the Mac's Properties page, with its filter and count. A tap opens its menu: Change Type…, Show Notes,
+ * Edit Options… (a Select's), Rename… and Delete…. [rows] null: still reading, or [unread].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,23 +85,38 @@ fun PropertiesScreen(
     onBack: () -> Unit,
     onMenu: (PropertyRow) -> Unit,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
+    unread: Boolean = false,
 ) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val key = query.trim()
+    val shown = remember(rows, key) { rows.orEmpty().filter { it.name.contains(key, ignoreCase = true) } }
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) { PenmossSnackbar(it) } },
         topBar = { TopAppBar(title = { Text("Properties") }, navigationIcon = { BackButton(onBack) }) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
+            if (!rows.isNullOrEmpty()) {
+                ListFilterField(query, { query = it }, hint = "Filter properties", tag = "propertiesFilter")
+                Text(
+                    (if (key.isEmpty()) "" else "${shown.size} of ") + counted(rows.size, "Property", "Properties"),
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("propertiesCount"),
+                    style = MaterialTheme.roles.meta,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                HorizontalDivider()
+            }
             when {
-                rows == null -> Unit
+                rows == null -> if (unread) EmptyMessage(PROPERTIES_UNREAD, Modifier.testTag("propertiesUnread"))
                 rows.isEmpty() -> EmptyMessage(NO_PROPERTIES, Modifier.testTag("propertiesEmpty"))
+                shown.isEmpty() -> EmptyMessage("No property matches “$key”.", Modifier.testTag("propertiesNone"))
                 else -> LazyColumn(Modifier.fillMaxWidth().testTag("propertyList")) {
-                    items(rows, key = { it.name }) { row ->
+                    items(shown, key = { it.name }) { row ->
                         Row(
                             Modifier
                                 .fillMaxWidth()
                                 .clickable(role = Role.Button, onClickLabel = "More Actions", onClick = trackedClick("properties.menu") { onMenu(row) })
                                 .semantics(mergeDescendants = true) { contentDescription = "${row.name}, ${propertyLine(row)}" }
-                                .padding(horizontal = 24.dp, vertical = 12.dp)
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
                                 .testTag("property-${row.name}"),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -139,10 +160,10 @@ internal fun PropertyMenuSheet(
         SheetTitle(row.name)
         Column(Modifier.fillMaxWidth().padding(bottom = 24.dp).testTag("propertyMenu")) {
             SheetAction("Change Type…", "propertyAction-type", "properties.change-type", tracked.done(onChangeType))
-            SheetAction("Show Notes", "propertyAction-notes", "properties.notes", tracked.done(onShowNotes))
+            if (row.notes > 0) SheetAction("Show Notes", "propertyAction-notes", "properties.notes", tracked.done(onShowNotes))
             if (isChoice(row.type)) SheetAction("Edit Options…", "propertyAction-options", "properties.edit-options", tracked.done(onEditOptions))
             SheetAction("Rename…", "propertyAction-rename", "properties.rename", tracked.done(onRename))
-            SheetAction("Delete…", "propertyAction-delete", "properties.delete", tracked.done(onDelete))
+            SheetAction("Delete…", "propertyAction-delete", "properties.delete", tracked.done(onDelete), danger = true)
         }
     }
 }
@@ -212,14 +233,13 @@ internal fun RenamePropertyDialog(row: PropertyRow, taken: Set<String>, onRename
         title = "Rename ${row.name}",
         content = {
             Column {
-                OutlinedTextField(
+                NameField(
                     value = value,
                     onValueChange = {
                         error = null
                         value = it
                     },
                     label = { Text("New name for ${row.name}") },
-                    singleLine = true,
                     isError = error != null,
                     modifier = Modifier.fillMaxWidth().testTag("propertyRenameField").typedLength("propertiesRename", "name", value),
                 )

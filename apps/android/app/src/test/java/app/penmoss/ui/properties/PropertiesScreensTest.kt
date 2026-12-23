@@ -50,6 +50,25 @@ class PropertiesScreensTest {
     }
 
     @Test
+    fun theFilterNarrowsTheListAndCountsWhatItFinds() {
+        compose.setContent { PenmossTheme { PropertiesScreen(rows, onBack = {}, onMenu = {}) } }
+        compose.onNodeWithTag("propertiesCount").assertTextEquals("2 Properties")
+        compose.onNodeWithTag("propertiesFilter").performTextInput("STAT")
+        compose.onNodeWithTag("propertiesCount").assertTextEquals("1 of 2 Properties")
+        compose.onNodeWithTag("property-status").assertIsDisplayed()
+        compose.onNodeWithTag("property-rating").assertDoesNotExist()
+        compose.onNodeWithTag("propertiesFilter").performTextInput("zz")
+        compose.onNodeWithTag("propertiesNone").assertIsDisplayed()
+    }
+
+    @Test
+    fun aNotebookThatDidNotAnswerIsNotSaidToHaveNone() {
+        compose.setContent { PenmossTheme { PropertiesScreen(null, onBack = {}, onMenu = {}, unread = true) } }
+        compose.onNodeWithTag("propertiesUnread").assertTextEquals(PROPERTIES_UNREAD)
+        compose.onNodeWithTag("propertiesEmpty").assertDoesNotExist()
+    }
+
+    @Test
     fun theMenuOffersEditOptionsOnlyForAChoice() {
         val picked = mutableListOf<String>()
         compose.setContent {

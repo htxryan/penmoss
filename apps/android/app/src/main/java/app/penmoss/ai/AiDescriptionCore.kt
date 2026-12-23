@@ -77,6 +77,11 @@ internal object AiDescriptionCore {
         "generateAll.missing.one" to "1 tag has no description.",
         "generateAll.missing.many" to "{count} tags have no description.",
         "generateAll.each" to "Each goes to your AI provider with its notes’ titles and descriptions, two at a time.",
+        "describeAll.counting" to "Counting the notes to describe…",
+        "describeAll.none" to "Every note here is described already, or AI Descriptions is off for it.",
+        "describeAll.one" to "1 note has no description, or has changed since its description.",
+        "describeAll.many" to "{count} notes have no description, or have changed since theirs.",
+        "describeAll.each" to "Each goes to your AI provider, two at a time.",
         "chooseProvider.body" to "Generating a description sends the tag’s notes to your AI provider. Choose one in Settings → AI Descriptions first.",
     )
 

@@ -111,18 +111,19 @@ internal fun AiDescriptionsRoute(host: SettingsHost, onBack: () -> Unit) {
         onSaveKey = { typed, done -> scope.launch { done(ai.saveKey(typed)) } },
         onTestKey = { done -> scope.launch { done(ai.testKey()) } },
         onRemoveKey = ai::removeKey,
-        onDescribeAll = { describeAllNotes(graph.gitIfAny) },
+        onDescribeAll = { countOnly -> describeAllNotes(graph.gitIfAny, countOnly) },
         onBack = onBack,
     )
 }
 
 /**
  * Describe All Notes (Settings → AI Descriptions): each notebook's Describe Notes Now, one after
- * another. How many notes go in all, or null when no notebook could start.
+ * another. How many notes go in all (with [countOnly], would go), or null when no notebook could
+ * say.
  */
-internal suspend fun describeAllNotes(hub: GitNotebookHub?): Int? {
+internal suspend fun describeAllNotes(hub: GitNotebookHub?, countOnly: Boolean): Int? {
     hub ?: return null
-    val counts = hub.list.value.map { view -> attempt { hub.graph(view.localId).api.describeAll(null) }.getOrNull() }
+    val counts = hub.list.value.map { view -> attempt { hub.graph(view.localId).api.describeAll(null, countOnly) }.getOrNull() }
     return if (counts.isNotEmpty() && counts.all { it == null }) null else counts.sumOf { it ?: 0 }
 }
 
@@ -132,6 +133,49 @@ fun describeAllWords(count: Int?): String = when (count) {
     0 -> "Nothing to describe: every note that’s On has a description."
     1 -> "Describing 1 note in the background."
     else -> "Describing $count notes in the background."
+}
+
+/** Describe All Notes: Describe Notes Now over every notebook (A1662), asked first, then how many go. */
+@Composable
+private fun DescribeAllNotes(ready: Boolean, provider: String, onDescribeAll: suspend (countOnly: Boolean) -> Int?) {
+    val scope = rememberCoroutineScope()
+    var said by remember { mutableStateOf<String?>(null) }
+    var describing by remember { mutableStateOf(false) }
+    var asking by remember { mutableStateOf(false) }
+    Text("Describe All Notes", Modifier.settingRow("describe-all-notes").padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp), style = MaterialTheme.roles.rowLabel)
+    if (provider == AiKeys.NONE) Help("Pick an AI provider below first.")
+    Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+        OutlinedButton(
+            onClick = trackedClick("settings.ai.describe-all") { asking = true },
+            enabled = ready && !describing,
+            modifier = Modifier.testTag("aiDescribeAll"),
+        ) { Text("Describe Notes Now…") }
+    }
+    if (asking) {
+        DescribeNotesDialog(
+            name = null,
+            ready = true,
+            count = { onDescribeAll(true) },
+            onStart = {
+                asking = false
+                describing = true
+                said = null
+                scope.launch {
+                    said = describeAllWords(onDescribeAll(false))
+                    describing = false
+                }
+            },
+            onDismiss = { asking = false },
+        )
+    }
+    said?.let {
+        Text(
+            it,
+            Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("aiDescribeAllSaid"),
+            style = MaterialTheme.roles.help,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 /**
@@ -162,12 +206,9 @@ fun AiDescriptionsScreen(
     onSaveKey: (String, (AiResult) -> Unit) -> Unit,
     onTestKey: ((AiResult) -> Unit) -> Unit,
     onRemoveKey: () -> Unit,
-    onDescribeAll: suspend () -> Int?,
+    onDescribeAll: suspend (countOnly: Boolean) -> Int?,
     onBack: () -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
-    var describeSaid by remember { mutableStateOf<String?>(null) }
-    var describing by remember { mutableStateOf(false) }
     SectionScreen("AI Descriptions", onBack, notice = if (enabled) null else SETTINGS_WAIT) {
         Text("Describe Notes", Modifier.settingRow("describe-notes").padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.roles.rowLabel)
         Segments(listOf("on" to "On", "off" to "Off"), if (global) "on" else "off", enabled, "aiGlobal", event = "settings.ai.global") { onGlobal(it == "on") }
@@ -189,30 +230,7 @@ fun AiDescriptionsScreen(
                 }
             }
         }
-        Text("Describe All Notes", Modifier.settingRow("describe-all-notes").padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp), style = MaterialTheme.roles.rowLabel)
-        if (provider == AiKeys.NONE) Help("Pick an AI provider below first.")
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-            OutlinedButton(
-                onClick = trackedClick("settings.ai.describe-all") {
-                    describing = true
-                    describeSaid = null
-                    scope.launch {
-                        describeSaid = describeAllWords(onDescribeAll())
-                        describing = false
-                    }
-                },
-                enabled = enabled && !describing && provider != AiKeys.NONE,
-                modifier = Modifier.testTag("aiDescribeAll"),
-            ) { Text("Describe Notes Now") }
-        }
-        describeSaid?.let {
-            Text(
-                it,
-                Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("aiDescribeAllSaid"),
-                style = MaterialTheme.roles.help,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        DescribeAllNotes(ready = enabled && provider != AiKeys.NONE, provider, onDescribeAll)
 
         GroupTitle("AI Provider", Modifier.settingRow("ai-provider"), deviceOnly = LocalSettings.isLocal(AiKeys.PROVIDER))
         Column(Modifier.selectableGroup()) {

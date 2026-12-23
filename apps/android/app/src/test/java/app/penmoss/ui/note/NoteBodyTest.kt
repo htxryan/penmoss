@@ -104,4 +104,12 @@ class NoteBodyTest {
         assertEquals(1, built.size)
         assertTrue(built.single().isAttachedToWindow)
     }
+
+    /** A phone on its side with the keyboard up has room for the words only without the bars above them. */
+    @Test
+    fun theBarsGiveWayOnlyWhileTypingOnAShortScreen() {
+        assertTrue(typingCramped(screenHeightDp = 411, keyboard = true))
+        assertEquals(false, typingCramped(screenHeightDp = 411, keyboard = false))
+        assertEquals(false, typingCramped(screenHeightDp = 914, keyboard = true))
+    }
 }

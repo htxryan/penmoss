@@ -46,6 +46,7 @@ import app.penmoss.ui.common.noteCount
 import app.penmoss.ui.common.rememberNow
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.settings.BadgeSettings
+import app.penmoss.ui.settings.DescribeNotesDialog
 import app.penmoss.ui.settings.GroupTitle
 import app.penmoss.ui.settings.Help
 import app.penmoss.ui.settings.SectionScreen
@@ -179,6 +180,7 @@ private fun StatusRow(row: GitRow, ui: GitNotebooksUi, actions: GitNotebooksActi
 private fun NotebookAiRow(id: String, name: String, actions: GitNotebooksActions) {
     var value by remember(id) { mutableStateOf<String?>(null) }
     var said by remember(id) { mutableStateOf<String?>(null) }
+    var asking by remember(id) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(id) { value = actions.aiSetting(id) ?: "inherit" }
     ListItem(
@@ -198,19 +200,28 @@ private fun NotebookAiRow(id: String, name: String, actions: GitNotebooksActions
     }
     Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
         TextButton(
-            onClick = trackedClick("folder.ai.describe-all") {
+            onClick = trackedClick("folder.ai.describe-all") { asking = true },
+            modifier = Modifier.testTag("gitAiDescribeAll-$id"),
+        ) { Text("Describe Notes Now…") }
+    }
+    if (asking) {
+        DescribeNotesDialog(
+            name = name,
+            ready = actions.aiReady(),
+            count = { actions.onDescribeAll(id, true) },
+            onStart = {
+                asking = false
                 scope.launch {
-                    val count = actions.onDescribeAll(id)
-                    said = when (count) {
+                    said = when (val count = actions.onDescribeAll(id, false)) {
                         null -> "Couldn’t start describing."
-                        0 -> "Nothing to describe: every note that’s On has a description, or no AI provider is set up."
+                        0 -> "Nothing to describe: every note that’s On has a description."
                         1 -> "Describing 1 note."
                         else -> "Describing $count notes."
                     }
                 }
             },
-            modifier = Modifier.testTag("gitAiDescribeAll-$id"),
-        ) { Text("Describe Notes Now") }
+            onDismiss = { asking = false },
+        )
     }
 }
 

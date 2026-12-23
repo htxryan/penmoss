@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSource } from '../sources';
 import { BatchDialog } from '../shell';
 import { windowDescriber, type DescriberSource } from './describer';
+import { AI_DESCRIPTION_COPY, describeNotesWords } from '@penmoss/core/ai-description';
 import { counted } from '@penmoss/core/words';
 
 /** Some of a notebook's notes, to describe. */
@@ -110,18 +111,9 @@ export function DescribeNotesDialog({
       onClose={onClose}
     >
       {total === null ? (
-        <p>Counting the notes to describe…</p>
-      ) : total === 0 ? (
-        <p data-testid="describe-all-count">
-          Every note here is described already, or AI Descriptions is off for it.
-        </p>
+        <p>{AI_DESCRIPTION_COPY['describeAll.counting']}</p>
       ) : (
-        <p data-testid="describe-all-count">
-          {total === 1
-            ? '1 note has no description, or has changed since its description.'
-            : `${total} notes have no description, or have changed since theirs.`}{' '}
-          Each goes to your AI provider, two at a time.
-        </p>
+        <p data-testid="describe-all-count">{describeNotesWords(total)}</p>
       )}
     </BatchDialog>
   );

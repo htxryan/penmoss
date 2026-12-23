@@ -49,7 +49,7 @@ describe('NotebookOps.kt (PEN-413)', () => {
   it('lists every operation in NOTEBOOK_OPS without drift', () => {
     const names = Object.keys(NOTEBOOK_OPS);
     expect(new Set(names).size).toBe(names.length);
-    expect(names.length).toBe(101);
+    expect(names.length).toBe(100);
     generated(KOTLIN, kotlin());
   });
 });

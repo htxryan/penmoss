@@ -14,6 +14,7 @@ import app.penmoss.engine.git.GitNotebookView
 import app.penmoss.engine.settings.Bookmark
 import app.penmoss.engine.settings.Bookmarks
 import app.penmoss.ui.common.FolderItem
+import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.LocalNoteKeys
 import app.penmoss.ui.folders.FolderAi
 import app.penmoss.ui.folders.FolderClash
@@ -24,6 +25,7 @@ import app.penmoss.ui.folders.FolderNameDialog
 import app.penmoss.ui.folders.FolderSheet
 import app.penmoss.ui.folders.MigrateKeysDialog
 import app.penmoss.ui.folders.NewFolderDialog
+import app.penmoss.ui.settings.DescribeNotesDialog
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -44,9 +46,18 @@ internal fun FolderSheetHost(root: RootUi, folder: FolderItem, others: List<GitN
     val keysOn = LocalNoteKeys.current
     var aiValue by remember(folder.id) { mutableStateOf<String?>(null) }
     LaunchedEffect(folder.id) { aiValue = root.sheets.loadFolderAi(folder.id) }
+    val menu = root.sheets.folderMenu
     FolderSheet(
         name = folder.name,
         folderId = folder.id,
+        onNewNoteIn = {
+            root.folderActing = null
+            root.choosing = Choosing.NewNote(folder.id)
+        }.takeIf { menu?.ofScreen == true },
+        onReorder = {
+            root.folderActing = null
+            root.folderReordering = folder.id
+        }.takeIf { menu?.canReorder == true },
         onNewFromTemplateHere = {
             root.folderActing = null
             root.templatePick = TemplatePick(folder.id)
@@ -117,9 +128,25 @@ internal fun FolderSheetHost(root: RootUi, folder: FolderItem, others: List<GitN
             },
             onDescribeAll = {
                 root.folderActing = null
-                root.describeAll(folder.id)
+                root.sheets.folderDescribing = folder
             },
         ),
+    )
+}
+
+/** Describe Notes Now in a folder (PEN-161): how many go to the AI provider, asked first. */
+@Composable
+internal fun FolderDescribeHost(root: RootUi, folder: FolderItem) {
+    val close = { root.sheets.folderDescribing = null }
+    DescribeNotesDialog(
+        name = Items.folderName(folder.name),
+        ready = root.graph.device.aiDescriptions.ready,
+        count = { root.sheets.countToDescribe(folder.id) },
+        onStart = {
+            close()
+            root.describeAll(folder.id)
+        },
+        onDismiss = close,
     )
 }
 

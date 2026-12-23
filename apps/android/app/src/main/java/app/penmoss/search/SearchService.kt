@@ -15,6 +15,9 @@ data class SearchRequest(
     val matchCase: Boolean = false,
 )
 
+/** Whether the filters list notes on their own, with nothing typed (the Mac's `browsable`). */
+val SearchFilters.browsable: Boolean get() = tag != null || folderId != null || updatedAfter != null
+
 /** One result, its matched words marked with U+0002…U+0003. */
 data class SearchResult(
     val id: String,
@@ -65,14 +68,15 @@ class SearchService(private val page: NotebookApi) {
 
     /** What a search found, and why it found nothing when the query could not be read. */
     suspend fun answer(request: SearchRequest): SearchAnswer {
-        if (request.input.isBlank()) return SearchAnswer(emptyList())
+        val browsing = request.input.isBlank()
+        if (browsing && !request.filters.browsable) return SearchAnswer(emptyList())
         val reply = page.searchNotes(
             request.input,
             matchCase = request.matchCase,
             folderId = request.filters.folderId,
             tag = request.filters.tag,
             after = request.filters.updatedAfter,
-            limit = request.limit,
+            limit = if (browsing) BROWSE_LIMIT else request.limit,
         )
         return SearchAnswer(
             reply.results.map {
@@ -88,5 +92,8 @@ class SearchService(private val page: NotebookApi) {
 
         /** Default maximum number of results returned for a single query. */
         const val DEFAULT_LIMIT = 30
+
+        /** The most notes filters alone list, as the engine's `BROWSE_LIMIT`. */
+        const val BROWSE_LIMIT = 200
     }
 }

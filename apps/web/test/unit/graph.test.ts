@@ -61,7 +61,7 @@ describe('graph input', () => {
     expect(groups).toEqual([
       { id: 'd', name: 'D' },
       { id: 'b', name: 'B' },
-      { id: null, name: 'Top level' },
+      { id: null, name: 'Top Level' },
     ]);
     expect(notes).toEqual([
       // A link to no note shows as unresolved (PEN-379).

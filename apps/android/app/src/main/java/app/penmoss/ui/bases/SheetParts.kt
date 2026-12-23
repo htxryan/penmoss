@@ -25,9 +25,12 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,7 +45,7 @@ import app.penmoss.engine.api.BaseScreenProperty
 import app.penmoss.engine.api.BaseScreenReply
 import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.DropdownMenu
-import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.NameField
 import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.SQUARE
 import app.penmoss.ui.common.SegmentLabel
@@ -50,6 +53,7 @@ import app.penmoss.ui.common.SheetTitle
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.history.HistoryRoute
+import kotlinx.coroutines.delay
 
 /** A sheet's title with its Done. */
 @Composable
@@ -138,10 +142,9 @@ internal fun RenameDialog(
         dismiss = { DialogButton("Cancel", event = "base.rename.cancel", onClick = onDismiss) },
     ) {
         Column {
-            OutlinedTextField(
+            NameField(
                 value = text,
                 onValueChange = { text = it.replace("\n", " ") },
-                singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { save() }),
                 modifier = Modifier.fillMaxWidth().testTag("baseRenameField").typedLength("baseRename", "name", text),
@@ -188,3 +191,23 @@ internal fun PropertyMenu(properties: List<BaseScreenProperty>, selected: String
         }
     }
 }
+
+/**
+ * Saves what is typed in a sheet's field a moment after the last change, so the `.base` file
+ * isn't written on every key, and at once when the sheet closes sooner.
+ */
+@Composable
+internal fun SaveTyped(text: String, saved: String, save: (String) -> Unit) {
+    val typed by rememberUpdatedState(text)
+    val held by rememberUpdatedState(saved)
+    val keep by rememberUpdatedState(save)
+    LaunchedEffect(text) {
+        if (typed == held) return@LaunchedEffect
+        delay(TYPED_SAVE_MS)
+        keep(typed)
+    }
+    DisposableEffect(Unit) { onDispose { if (typed != held) keep(typed) } }
+}
+
+/** How long typing rests before a sheet's field is saved. */
+internal const val TYPED_SAVE_MS = 400L

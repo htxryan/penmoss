@@ -29,14 +29,12 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.penmoss.ai.AiKeys
 import app.penmoss.analytics.trackedClick
 import app.penmoss.editor.EditorUiState
 import app.penmoss.editor.FormatState
 import app.penmoss.engine.bridge.InfoFootnote
 import app.penmoss.engine.settings.PluginFeatures
 import app.penmoss.ui.common.Items
-import app.penmoss.ui.common.LocalNoteKeys
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.graph.GRAPH_BATCH_MS
 import app.penmoss.ui.graph.GraphInput
@@ -47,7 +45,6 @@ import app.penmoss.ui.plugins.rememberFeatureOn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.serialization.json.JsonPrimitive
 
 // The note's panel and Info tab, and the note's body under the bars.
 /** The note panel over the note (T51, A936): its Metadata (the Info sheet), Comments, Version History and Local Graph. */
@@ -220,81 +217,18 @@ private fun FootnoteRow(footnote: InfoFootnote, tag: String, onOpen: () -> Unit)
 
 /** The panel's Metadata tab (LK5, LK6, A502, A656): pure UI wired to [NoteScreenModel] (PEN-412). */
 @Composable
-internal fun NoteInfoTab(note: NoteScreenModel) {
-    val graph = note.graph
-    val noteId = note.noteId
-    val directory by remember { graph.store.periodic.observeDirectory() }.collectAsStateWithLifecycle(emptyList())
-    val titles = remember(directory) { directory.associate { it.id to it.title.ifBlank { Items.UNTITLED } } }
-    val allTags by remember(noteId) { graph.store.index.observeTagsOf(noteId) }.collectAsStateWithLifecycle(emptyList())
-    val tags = note.tags
-    val info = note.info
-
-    LaunchedEffect(noteId, info?.ai, info?.description) {
-        note.refreshAiStatus()
-    }
-    val keysOn = LocalNoteKeys.current
-    val noteKey = note.placed?.noteKey?.takeIf { keysOn }
-
-    InfoSheet(
-        noteId = noteId,
-        rows = infoRows(note.crumbs.map { it.name }, info, note.placed?.updatedAt, saved = note.noteSync, counts = note.counts),
-        kind = infoKind(info),
-        noteKey = noteKey,
-        keyConflict = noteKey != null && noteKey in note.conflictingKeys,
-        onEditKey = if (keysOn && note.editable) ({ note.editingKey = true }) else null,
-        tags = tags,
-        inline = remember(allTags, tags) { inlineTags(allTags, tags) },
-        canTag = note.ready,
-        fields = info?.fields,
-        description = info?.let { known ->
-            val settings by graph.device.settings.collectAsStateWithLifecycle()
-            val key by graph.device.aiDescriptions.key.collectAsStateWithLifecycle()
-            DescriptionUi(
-                text = known.description,
-                by = known.descriptionBy,
-                ai = known.ai,
-                asks = known.descriptionAsks,
-                ready = key.saved && !key.refused && graph.device.aiDescriptions.provider == AiKeys.ANTHROPIC,
-                global = (settings.settings.values[AiKeys.GLOBAL] as? JsonPrimitive)?.content == "true",
-                editable = note.editable,
-                onText = note.controller::setDescription,
-                onAi = note.controller::setAiDescription,
-                onAnswer = note.controller::answerDescription,
-                effective = note.aiEffective,
-                describing = note.describing,
-                said = note.describeSaid,
-                onDescribeNow = note::describeNow,
-                aiOpen = note.aiOpen,
-                onAiOpen = note::toggleAiOpen,
-            )
-        },
-        properties = info?.let { known ->
-            PropertiesUi(
-                properties = known.properties,
-                editable = note.editable,
-                known = note::knownPropertyNames,
-                onSet = note::setProperty,
-                onRename = note.controller::renameProperty,
-                onRetype = note::retypeProperty,
-                onRemove = note.controller::removeProperty,
-                schema = note.propertySchema,
-                notebook = graph.name,
-                uses = note::propertyOptionUses,
-                onCreateOption = note::createPropertyOption,
-                onEditOptions = note::editPropertyOptions,
-            )
-        },
-        backlinks = null,
-        titleOf = { titles[it] },
-        onTags = { note.tagging = true },
-        onOpen = { id ->
-            note.closePanel()
-            note.nav.onOpenNote(id)
-        },
-        onDismiss = note::closePanel,
-        embedded = true,
-    )
-}
+internal fun NoteInfoTab(note: NoteScreenModel) = NoteDetailsSheet(
+    note.details,
+    info = note.info,
+    tags = note.tags,
+    placed = note.placed,
+    crumbs = note.crumbs,
+    editable = note.editable,
+    ready = note.ready,
+    counts = note.counts,
+    onDismiss = note::closePanel,
+    embedded = true,
+)
 
 /**
  * The note's slot: the [editor] and, over it, the progress bar and the state's message, or

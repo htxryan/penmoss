@@ -144,7 +144,7 @@ class TrashScreensTest {
     }
 
     @Test
-    fun aLongPressSheetOffersCopyAgentReferenceAfterRename() {
+    fun aLongPressSheetOffersCopyAgentReference() {
         // T52 item 4: Search's results keep their one-note sheet, with the reference in it.
         compose.setContent {
             PenmossTheme {
@@ -153,6 +153,34 @@ class TrashScreensTest {
         }
         compose.onNodeWithTag("noteAction-copyAgentReference").assertTextEquals("Copy Agent Reference").performClick()
         assertEquals(listOf("reference"), events)
+    }
+
+    @Test
+    fun aLongPressSheetHasTheMacsMenuInItsOrder() {
+        compose.setContent {
+            PenmossTheme {
+                NoteActionsSheet(
+                    "Soup",
+                    onRename = {},
+                    onMove = {},
+                    onTrash = {},
+                    onDismiss = {},
+                    onCopyAgentReference = {},
+                    onDuplicate = {},
+                    onTransfer = {},
+                    pinned = false,
+                    onPin = { events += "pin" },
+                    onTag = { add -> events += if (add) "add" else "remove" },
+                )
+            }
+        }
+        val order = listOf("copyAgentReference", "pin", "rename", "duplicate", "move", "moveToNotebook", "copyToNotebook", "addTag", "removeTag", "trash")
+        val tops = order.map { compose.onNodeWithTag("noteAction-$it").fetchSemanticsNode().positionInRoot.y }
+        assertEquals(tops.sorted(), tops)
+        compose.onNodeWithTag("noteAction-pin").assertTextEquals("Pin to Quick Access").performScrollTo().performClick()
+        compose.onNodeWithTag("noteAction-addTag").performScrollTo().performClick()
+        compose.onNodeWithTag("noteAction-removeTag").performScrollTo().performClick()
+        assertEquals(listOf("pin", "add", "remove"), events)
     }
 
     @Test

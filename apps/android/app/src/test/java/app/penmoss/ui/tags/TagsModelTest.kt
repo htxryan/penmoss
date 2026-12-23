@@ -39,7 +39,6 @@ class TagsModelTest {
     fun tearDown() = db.close()
 
     private val renamer = object : TagRenamer {
-        override suspend fun rename(from: String, to: String, noteIds: List<String>): List<String> = emptyList()
         override fun syncNow() = Unit
         override fun syncAfterRename() = Unit
     }

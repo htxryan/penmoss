@@ -77,6 +77,7 @@ class NotePlacement(
         val siblings = notes.inFolder(folderId).map { FolderTree.ReorderSibling(it.id, it.position) }
         val key = FolderTree.reorderKey(siblings, id, before, after)
         notes.place(id, folderId, key.position)
+        key.respace.forEach { (sibling, position) -> notes.place(sibling, folderId, position) }
         if (!note.toFile) notes.fileLater(id, folderId)
         notes.setPlace(id, key.before, key.after)
         true

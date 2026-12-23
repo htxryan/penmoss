@@ -50,6 +50,7 @@ import app.penmoss.ui.folders.folderRoutes
 import app.penmoss.ui.home.homeRoutes
 import app.penmoss.ui.note.AgentReference
 import app.penmoss.ui.note.agentReferenceIn
+import app.penmoss.ui.note.toggleQuickAccess
 import app.penmoss.ui.plugins.NewItemChoice
 import app.penmoss.ui.settings.SettingsRoutes
 import app.penmoss.ui.tags.TAG_UNDO_MS
@@ -122,6 +123,11 @@ internal class RootUi(
     var folderActing: FolderItem?
         get() = sheets.folderActing
         set(value) { sheets.folderActing = value }
+
+    /** The folder's menu from its own screen, whose ⋮ it is. */
+    fun openFolderMenu(folder: FolderItem, canReorder: Boolean) {
+        sheets.folderMenu = FolderMenu(folder, ofScreen = true, canReorder = canReorder)
+    }
     var folderKeyCounter: FolderItem?
         get() = sheets.folderKeyCounter
         set(value) { sheets.folderKeyCounter = value }
@@ -203,7 +209,6 @@ internal class RootUi(
     fun transfer(job: TransferJob, toLocalId: String, folder: String?, tags: Boolean) = sheets.transfer(job, toLocalId, folder, tags)
     fun moveNote(noteId: String, folder: String?) = sheets.moveNote(noteId, folder)
     fun moveNotes(picked: List<Picked>, folder: String?) = sheets.moveNotes(picked, folder)
-    fun askDeleteFolder(folderId: String) = sheets.askDeleteFolder(folderId)
 
     /** A long press on a note in a list starts selection mode (T42 on Android, NT26, A652). */
     fun startSelection(note: NoteItem) = selection.start(note)
@@ -346,6 +351,18 @@ internal fun RootNotices(root: RootUi) {
     }
 }
 
+/** Whether a note is in Quick Access, for its row's menus. */
+@Composable
+internal fun RootUi.pinnedNote(id: String): Boolean {
+    val settings by graph.device.settings.collectAsStateWithLifecycle()
+    return id in settings.settings.quickAccess
+}
+
+/** Pin to or Unpin from Quick Access, saying which. */
+internal fun RootUi.pinNote(id: String) {
+    say(Said(toggleQuickAccess(graph, id), SnackbarTone.Done))
+}
+
 /** Over the screen's own top bar while notes are chosen (A652); Back ends it first. */
 @Composable
 internal fun RootSelectionBar(root: RootUi, modifier: Modifier = Modifier) {
@@ -386,6 +403,12 @@ internal fun RootSelectionBar(root: RootUi, modifier: Modifier = Modifier) {
         },
         onDuplicate = { root.duplicate(selection.picked.single().id) },
         onTag = { add -> root.tagSelected(selection.picked, add) },
+        pinned = selection.picked.singleOrNull()?.let { root.pinnedNote(it.id) },
+        onPin = {
+            val note = selection.picked.single()
+            selection.clear()
+            root.pinNote(note.id)
+        },
         onTransfer = transferOffer(root)?.let { { move -> root.transferSelected(selection.picked, move) } },
     )
 }

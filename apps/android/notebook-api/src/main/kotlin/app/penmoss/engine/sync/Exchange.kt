@@ -47,6 +47,9 @@ data class ExchangeResult(
      */
     val filed: Filed? = null,
 ) {
+    /** The engine answered that it has no such note, and nothing was uploaded to make it. */
+    val nothingThere: Boolean get() = kind == Kind.APPLIED && epoch == null && append == null
+
     data class Filed(val asked: String?, val landed: String?)
 
     enum class Kind {

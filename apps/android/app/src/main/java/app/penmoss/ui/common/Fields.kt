@@ -5,15 +5,25 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField as MaterialOutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.material3.OutlinedTextField as MaterialOutlinedTextField
+import app.penmoss.engine.attempt
 
 /**
  * An outlined field's colours: Material's, filled with the theme's raised colour (`raised`,
@@ -134,3 +144,41 @@ fun OutlinedTextField(
     shape = shape,
     colors = colors,
 )
+
+/**
+ * The one name a dialog asks for, ready to type as the dialog opens: focused, with the keyboard up,
+ * and the name it has now selected, so typing replaces it and a tap places the cursor in it, as the
+ * Mac's rename fields.
+ */
+@Composable
+fun NameField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    label: @Composable (() -> Unit)? = null,
+    placeholder: @Composable (() -> Unit)? = null,
+    supportingText: @Composable (() -> Unit)? = null,
+    isError: Boolean = false,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+) {
+    var held by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(value, TextRange(0, value.length))) }
+    val field = if (held.text == value) held else held.copy(text = value)
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { attempt { focus.requestFocus() } }
+    OutlinedTextField(
+        value = field,
+        onValueChange = {
+            held = it
+            if (it.text != value) onValueChange(it.text)
+        },
+        modifier = modifier.focusRequester(focus),
+        label = label,
+        placeholder = placeholder,
+        supportingText = supportingText,
+        isError = isError,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        singleLine = true,
+    )
+}

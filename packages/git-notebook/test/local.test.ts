@@ -418,6 +418,28 @@ describe('the notes API, locally', () => {
     expect(notebook.tags()).toEqual({ tags: [{ name: 'lab', notes: 1 }] });
   });
 
+  it('lists the notes filters pass when nothing is typed, for someone at Search', async () => {
+    const { notebook } = await setup();
+    for (let i = 0; i < 60; i++) notebook.create(note(`Bed ${i}`, 'Raised', ['garden']));
+    notebook.create(note('Shopping', 'Milk and eggs'));
+    const browse = (tag: string | null, typing: boolean) =>
+      notebook.search({
+        q: '',
+        mode: 'full-text',
+        limit: 200,
+        tag,
+        folderId: null,
+        after: null,
+        before: null,
+        typing,
+      });
+    expect((await browse('garden', true)).results).toHaveLength(60);
+    expect((await browse('other', true)).results).toHaveLength(0);
+    // Nothing to find at all, or an agent's empty question: still refused.
+    expect(await refusal(() => browse(null, true))).toMatchObject({ status: 400 });
+    expect(await refusal(() => browse('garden', false))).toMatchObject({ status: 400 });
+  });
+
   it('keeps attachments for the next sync, which commits them (A828)', async () => {
     const { notebook, clone, nb } = await setup();
     const id = notebook.create(note('Pic', '## Photos\n')).reply.id;

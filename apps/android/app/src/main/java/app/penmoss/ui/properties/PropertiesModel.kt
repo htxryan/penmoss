@@ -32,6 +32,10 @@ internal class PropertiesModel(
 ) {
     var rows by mutableStateOf<List<PropertyRow>?>(null)
         private set
+
+    /** The notebook did not answer yet: not the same as having no properties. */
+    var unread by mutableStateOf(false)
+        private set
     var menu by mutableStateOf<PropertyRow?>(null)
     var typing by mutableStateOf<PropertyRow?>(null)
     var showing by mutableStateOf<PropertyRow?>(null)
@@ -46,14 +50,21 @@ internal class PropertiesModel(
     suspend fun load() {
         attempt { graph.api.listProperties() }
             .onSuccess { rows = it }
-            .onFailure { if (rows == null) rows = emptyList() }
+            .onFailure { unread = rows == null }
     }
 
     fun openNotes(row: PropertyRow) {
         menu = null
         showing = row
         showingNotes = null
-        scope.launch { showingNotes = attempt { graph.api.propertyNotes(row.name) }.getOrDefault(emptyList()) }
+        scope.launch {
+            attempt { graph.api.propertyNotes(row.name) }
+                .onSuccess { showingNotes = it }
+                .onFailure {
+                    showing = null
+                    failed("show the notes with ${row.name}", it)
+                }
+        }
     }
 
     fun openEditOptions(row: PropertyRow) {

@@ -9,6 +9,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +39,7 @@ import app.penmoss.ui.common.SnackbarTone
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.Toggle
 import app.penmoss.ui.common.roles
+import app.penmoss.ui.common.say
 import app.penmoss.ui.settings.DeviceOnlyHeadline
 import app.penmoss.ui.settings.GroupTitle
 import app.penmoss.ui.settings.Help
@@ -61,7 +64,8 @@ internal fun PluginsSettingsRoute(host: SettingsHost, onBack: () -> Unit) {
             if (host.notebook?.localId == view.localId) host.notebook else runCatching { hub.graph(view.localId) }.getOrNull()
         }
     }
-    var said by remember { mutableStateOf<Said?>(null) }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     // Same Plugins in Every Notebook (PEN-338): on, the primary's plugins are every notebook's.
     val same = hub?.samePlugins?.collectAsStateWithLifecycle()?.value ?: false
     val primaryId = remember(list) { hub?.journal() }
@@ -69,7 +73,7 @@ internal fun PluginsSettingsRoute(host: SettingsHost, onBack: () -> Unit) {
     val several = graphs.size > 1
     val every = same && several && primary != null
     val shown = if (every) listOfNotNull(primary) else graphs
-    SectionScreen("Plugins", onBack) {
+    SectionScreen("Plugins", onBack, snackbar = snackbar) {
         Column(Modifier.fillMaxWidth().testTag("pluginsSettings")) {
             if (graphs.isEmpty()) Help("No notebooks here yet.")
             if (several && hub != null && primary != null) {
@@ -88,12 +92,14 @@ internal fun PluginsSettingsRoute(host: SettingsHost, onBack: () -> Unit) {
             for (graph in shown) {
                 // The app's own features (Dad Jokes, Homepage) are the Primary Notebook's alone (PEN-389).
                 NotebookPlugins(graph, host.device, named = several, every = every, watched = graph !== host.notebook, primary = graph === primary) {
-                    said = it
+                    scope.launch {
+                        snackbar.currentSnackbarData?.dismiss()
+                        snackbar.say(it.text, it.tone, duration = SnackbarDuration.Long)
+                    }
                     hub?.pluginsChanged()
                 }
             }
             Help("Plugins in a notebook’s .penmoss/plugins folder show here on every device, each off until turned on.", Modifier.padding(top = 8.dp, bottom = 24.dp))
-            said?.let { Help(it.text, Modifier.testTag("pluginsSaid")) }
         }
     }
 }
