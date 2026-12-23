@@ -89,6 +89,7 @@ export {
   replaceExtracted,
   type ExtractTarget,
   type LeaveBehind,
+  type MentionMatcher,
   type MentionTarget,
   type Outgoing,
 } from './composer';

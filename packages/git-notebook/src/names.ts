@@ -200,11 +200,35 @@ function validName(name: unknown): name is string {
   );
 }
 
+/**
+ * What was worked out from a stored claim, and from a note's summary, kept with the object it was
+ * read from: a change to either makes a new one. Every name is assigned again whenever any note
+ * changes, and checking 50,000 of them took most of that.
+ */
+const readClaims = new WeakMap<object, NoteName | null>();
+const readBases = new WeakMap<NoteSummary, string>();
+
 /** A note's stored name, when it is a valid one. */
 function storedNoteName(node: unknown): NoteName | null {
   const value = stored(node, NOTE_NAME_ATTR);
-  if (!value || typeof value['base'] !== 'string' || !validName(value['name'])) return null;
-  return { base: value['base'], name: value['name'] };
+  if (!value) return null;
+  let claim = readClaims.get(value);
+  if (claim === undefined) {
+    const { base, name } = value;
+    claim = typeof base === 'string' && validName(name) ? { base, name } : null;
+    readClaims.set(value, claim);
+  }
+  return claim;
+}
+
+/** The name a note's key and title ask for. */
+function baseOf(held: NoteSummary): string {
+  let base = readBases.get(held);
+  if (base === undefined) {
+    base = noteName(prefixedTitle(held.key, held.title));
+    readBases.set(held, base);
+  }
+  return base;
 }
 
 /** A folder's stored directory name, when it is a valid one. */
@@ -309,7 +333,7 @@ export function assignNames(input: {
   for (const entry of live) {
     const held = summaries.get(entry.id)!;
     const title = held.title;
-    const base = noteName(prefixedTitle(held.key, title));
+    const base = baseOf(held);
     const kept = (committed.get(entry.id) ?? []).find((file) =>
       couldBeUniqueName(file, base, entry.id),
     );
@@ -382,7 +406,12 @@ export function claimWrites(named: Named, doc: Y.Doc, root: string = ''): ClaimW
     const node: unknown = registry.getAttr(id);
     if (!(node instanceof Y.Node)) continue;
     const value: NoteName = { base: name.base, name: name.name };
-    if (!same(stored(node, NOTE_NAME_ATTR), value)) {
+    const held = stored(node, NOTE_NAME_ATTR);
+    const kept =
+      held?.['base'] === value.base &&
+      held['name'] === value.name &&
+      Object.keys(held).length === 2;
+    if (!kept) {
       writes.push({ kind: 'note', id, attr: NOTE_NAME_ATTR, value });
     }
     const path = named.paths.get(id);

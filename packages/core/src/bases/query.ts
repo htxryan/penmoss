@@ -152,8 +152,17 @@ function findView(base: BaseDefinition, view?: string): BaseView | null {
   );
 }
 
-/** Finds a file by path (with or without `.md`) or by name, as wikilinks find notes. */
+/**
+ * Finds a file by path (with or without `.md`) or by name, as wikilinks find notes. The files are
+ * read the first time one is asked for: most bases follow no link, and reading 50,000 names for
+ * them took half of a query.
+ */
 function fileResolver(files: readonly BaseFile[]): (target: string) => BaseFile | null {
+  let find: ((target: string) => BaseFile | null) | null = null;
+  return (target) => (find ??= resolverOf(files))(target);
+}
+
+function resolverOf(files: readonly BaseFile[]): (target: string) => BaseFile | null {
   const byPath = new Map<string, BaseFile>();
   const byName = new Map<string, BaseFile>();
   const byKey = new Map<string, BaseFile>();
