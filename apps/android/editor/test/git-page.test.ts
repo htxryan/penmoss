@@ -764,7 +764,7 @@ describe('the notes server (A874)', () => {
     const changedBefore = phone.changed.count;
     const status = await settle(phone.app);
     expect(status.phase).toBe('offline');
-    expect(status.detail).toContain("Can't reach github.com");
+    expect(status.detail).toContain('Can’t reach github.com');
     expect(status.nextRetryAt).toBeGreaterThan(Date.now());
     expect(phone.changed.count).toBeGreaterThan(changedBefore);
     const changes = await phone.call('changes', { since: 0 });

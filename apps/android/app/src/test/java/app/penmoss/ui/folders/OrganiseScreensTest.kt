@@ -179,7 +179,7 @@ class OrganiseScreensTest {
         compose.onNodeWithTag("tag:soup").assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnClick))
         compose.onNodeWithTag("tagField").assertDoesNotExist()
         compose.onNodeWithTag("suggestion:inbox").assertDoesNotExist()
-        compose.onNodeWithText("This note can't be changed here", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("This note can’t be changed here", substring = true).assertIsDisplayed()
     }
 
     @Test

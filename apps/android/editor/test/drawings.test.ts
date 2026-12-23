@@ -65,7 +65,7 @@ vi.mock('@penmoss/plugins/frame', async (original) => {
         } catch (error) {
           options.actions.saving(false);
           options.ui.toast(
-            `The drawing couldn't be saved: ${error instanceof Error ? error.message : String(error)}`,
+            `The drawing couldn’t be saved: ${error instanceof Error ? error.message : String(error)}`,
             'error',
           );
         } finally {
@@ -323,7 +323,7 @@ describe('plugin blocks on Android (PEN-296 T10, PEN-189)', () => {
     expect(sent).toContainEqual(
       expect.objectContaining({
         type: 'notice',
-        message: "The drawing couldn't be saved: the export failed",
+        message: 'The drawing couldn’t be saved: the export failed',
       }),
     );
     host.handle({ v: 1, type: 'drawing', action: 'cancel' });
@@ -347,7 +347,7 @@ describe('plugin blocks on Android (PEN-296 T10, PEN-189)', () => {
     }
     expect(editors.closed).toBe(0);
     const notices = later.flatMap((each) => (each.type === 'notice' ? [each.message] : []));
-    expect(notices.some((each) => each.startsWith("The drawing couldn't be saved"))).toBe(true);
+    expect(notices.some((each) => each.startsWith('The drawing couldn’t be saved'))).toBe(true);
     // The drawing's last state, not the last message: a usage event may follow it.
     expect(later.filter((each) => each.type === 'drawing').at(-1)).toEqual({
       v: 1,
@@ -407,7 +407,7 @@ describe('plugin blocks on Android (PEN-296 T10, PEN-189)', () => {
     expect(sent).toContainEqual(
       expect.objectContaining({
         type: 'notice',
-        message: "This drawing's file isn't on this phone yet",
+        message: 'This drawing’s file isn’t on this phone yet',
       }),
     );
   });

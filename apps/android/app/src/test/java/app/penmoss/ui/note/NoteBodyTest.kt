@@ -28,7 +28,7 @@ class NoteBodyTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val missing = EditorUiState(EditorUiState.Phase.UNAVAILABLE, message = "This note isn't on the phone yet.", canRetry = true)
+    private val missing = EditorUiState(EditorUiState.Phase.UNAVAILABLE, message = "This note isn’t on the phone yet.", canRetry = true)
 
     @Test
     fun tryAgainOpensTheNoteOnTheSamePageAndBuildsNoOther() {

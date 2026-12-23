@@ -303,7 +303,7 @@ internal suspend fun moveNotesAndSay(store: NoteStore, ids: List<String>, folder
     val refused = gone + noFolder
     val already = ids.size - moved - refused
     val folderGone = "$folderName isn’t on this phone any more"
-    val notesGone = "${if (gone == 1) "it isn't" else "they aren't"} on this phone any more"
+    val notesGone = "${if (gone == 1) "it isn’t" else "they aren’t"} on this phone any more"
     // The folder can go part way through: then the notes after it could not move for that.
     val why = "$refused could not move: " + when {
         noFolder == 0 -> notesGone

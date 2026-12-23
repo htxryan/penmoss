@@ -150,7 +150,7 @@ class GitNotebooksScreenTest {
         compose.onNodeWithText("Make a New P-256 Signing Key?").assertExists()
         compose.onNodeWithTag("gitSigningKeyWords").assertTextContains("Work", substring = true)
             .assertTextContains("add its public key to GitHub", substring = true)
-            .assertTextContains("deletes this phone's signing key", substring = true)
+            .assertTextContains("deletes this phone’s signing key", substring = true)
         compose.onNodeWithTag("gitSigningKeyCancel").performClick()
         compose.onNodeWithTag("gitSigningKeyWords").assertDoesNotExist()
         assertEquals(emptyList<CommitKeyType>(), made)
