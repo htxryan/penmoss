@@ -8,15 +8,25 @@
 
 import { foldText } from './fold';
 
-const isBoundary = (text: string, index: number) =>
-  index === 0 || /[\s\-_/.,:;()[\]{}'"#|]/.test(text[index - 1]!);
+const BOUNDARY = /[\s\-_/.,:;()[\]{}'"#|]/;
+/** Whether each character seen so far ends a word: asked of every title on every keystroke. */
+const boundaries = new Map<number, boolean>();
+
+function isBoundary(text: string, index: number): boolean {
+  if (index === 0) return true;
+  const code = text.charCodeAt(index - 1);
+  let is = boundaries.get(code);
+  if (is === undefined) boundaries.set(code, (is = BOUNDARY.test(text[index - 1]!)));
+  return is;
+}
 
 /**
  * A score for `text` against `query` (higher is better), or null when the
  * query's characters do not all appear in order. An empty query scores 0.
  */
 export function fuzzyScore(query: string, text: string): number | null {
-  return foldedScore(foldText(query.trim()), foldText(text));
+  const q = foldText(query.trim());
+  return foldedScore(q, charsOf(q), foldText(text));
 }
 
 /** A match and where it is, for highlighting. */
@@ -47,7 +57,7 @@ export function fuzzyMatch(
   const q = foldText(query.trim());
   const { folded, origin } = foldMapped(text);
   const positions: number[] = [];
-  const score = foldedScore(q, folded, positions);
+  const score = foldedScore(q, charsOf(q), folded, positions);
   if (score === null) return null;
   if (options.scattered === false && positions.length > 0 && !folded.includes(q)) {
     const spread = positions.at(-1)! - positions[0]!;
@@ -91,11 +101,19 @@ export function highlightRuns(
   return runs;
 }
 
+/** The characters of a folded query to look for. */
+const charsOf = (q: string): readonly string[] => [...q].filter((char) => char !== ' ');
+
 /**
- * `fuzzyScore` for a query and text already folded (`fold`); `positions`, when given, gets the
- * matched offsets in `t`.
+ * `fuzzyScore` for a query (and its `charsOf`) and text already folded (`fold`); `positions`,
+ * when given, gets the matched offsets in `t`.
  */
-function foldedScore(q: string, t: string, positions?: number[]): number | null {
+function foldedScore(
+  q: string,
+  chars: readonly string[],
+  t: string,
+  positions?: number[],
+): number | null {
   if (q === '') return 0;
   if (t === q) {
     for (let i = 0; i < t.length; i++) if (t[i] !== ' ') positions?.push(i);
@@ -103,11 +121,11 @@ function foldedScore(q: string, t: string, positions?: number[]): number | null 
   }
   // Greedy, preferring word starts: for each query character, the next word
   // start holding it if there is one before a plain occurrence would be used.
-  const chars = [...q].filter((char) => char !== ' ');
   let score = 0;
   let from = 0;
   let previous = -2;
-  for (const [n, char] of chars.entries()) {
+  for (let n = 0; n < chars.length; n++) {
+    const char = chars[n]!;
     let at = t.indexOf(char, from);
     if (at === -1) return null;
     if (at !== previous + 1) {
@@ -158,17 +176,41 @@ function rank<T>(
   folded: (item: T) => string,
   limit: number,
 ): T[] {
-  const scored: { item: T; score: number; index: number }[] = [];
-  items.forEach((item, index) => {
-    const score = foldedScore(query, folded(item));
-    if (score !== null) scored.push({ item, score, index });
-  });
-  scored.sort((a, b) => b.score - a.score || a.index - b.index);
-  return scored.slice(0, limit).map((entry) => entry.item);
+  if (limit <= 0) return [];
+  const chars = charsOf(query);
+  const best = (a: Scored<T>, b: Scored<T>) => b.score - a.score || a.index - b.index;
+  let scored: Scored<T>[] = [];
+  // The worst score still wanted, once more than enough are kept: a list of eight suggestions
+  // never sorts every title.
+  let floor = -Infinity;
+  const enough = Math.max(limit * 8, 256);
+  for (let index = 0; index < items.length; index++) {
+    const item = items[index]!;
+    const score = foldedScore(query, chars, folded(item));
+    // One that only ties the worst came later in the list, so it ranks after it.
+    if (score === null || score <= floor) continue;
+    scored.push({ item, score, index });
+    if (scored.length < enough) continue;
+    scored = scored.sort(best).slice(0, limit);
+    floor = scored.at(-1)!.score;
+  }
+  return scored
+    .sort(best)
+    .slice(0, limit)
+    .map((entry) => entry.item);
 }
 
-/** Folded texts a matcher keeps; past this many it starts again (renames leave old ones behind). */
-const MAX_FOLDED = 50_000;
+interface Scored<T> {
+  readonly item: T;
+  readonly score: number;
+  readonly index: number;
+}
+
+/**
+ * Folded texts a matcher keeps; past this many it starts again (renames leave old ones behind).
+ * Well above the notes of a big notebook (50,000): below that, every keystroke folded them all.
+ */
+const MAX_FOLDED = 200_000;
 
 /**
  * `fuzzyFilter` for ranking the same texts on every keystroke (`[[`

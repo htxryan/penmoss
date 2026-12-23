@@ -116,7 +116,16 @@ export interface BuildContext {
   readonly random: () => number;
   /** Recompute every note's own file, not only changed ones. */
   readonly full: boolean;
+  /** Work was done since the last call (`SyncOptions.onProgress`). */
+  readonly progress?: () => void;
+  /** Another `APPLY_PART` notes are applied, and more follow (`SyncOptions.onApplied`). */
+  readonly applied?: () => Promise<void>;
 }
+
+/** How many logs are read at once when many changed (a first sync), unless one read is cheaper. */
+const READ_PART = 2_000;
+/** How many notes are applied before a client may show them, when more follow. */
+export const APPLY_PART = 500;
 
 /** The longest a build works without letting the page run. */
 const BREATHE_MS = 40;
@@ -204,6 +213,7 @@ export class Build {
    */
   private async breathe(): Promise<void> {
     if (now() - this.breathed < BREATHE_MS) return;
+    this.context.progress?.();
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
     this.breathed = now();
   }
@@ -446,12 +456,26 @@ export class Build {
         (byDoc.get(id) ?? []).map(([path]): [string, string] => [path, id]),
       ),
     ];
-    if (this.head && toApply.length > 0) {
-      const read = await this.readLogs(toApply.map(([path]) => path));
-      for (const [path, id] of toApply) {
-        await this.breathe();
-        const bytes = read.get(path);
-        if (bytes) this.apply(replica.ensureNote(id), path, bytes);
+    if (this.head) {
+      const size = this.git.wholeReads ? toApply.length : READ_PART;
+      let shown = 0;
+      let notes = 0;
+      for (let from = 0; from < toApply.length; from += size) {
+        const part = toApply.slice(from, from + size);
+        const read = await this.readLogs(part.map(([path]) => path));
+        for (const [i, [path, id]] of part.entries()) {
+          await this.breathe();
+          // A note's logs come together: it is shown once it has them all.
+          if (id !== toApply[from + i - 1]?.[1]) {
+            if (notes - shown >= APPLY_PART) {
+              await this.context.applied?.();
+              shown = notes;
+            }
+            notes++;
+          }
+          const bytes = read.get(path);
+          if (bytes) this.apply(replica.ensureNote(id), path, bytes);
+        }
       }
     }
     for (const [, id] of toApply) this.applied.add(id);

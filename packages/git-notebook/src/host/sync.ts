@@ -7,7 +7,10 @@
 import { NotebookError, type GitNotebookEngine } from '../engine';
 import { GitRefused, GitTransportError, privateEmailAdvice } from '../transport';
 
-/** The longest one sync may take before it is stopped and counted as offline (A859). */
+/**
+ * The longest a sync may go without getting anywhere before it is stopped and counted as offline
+ * (A859): each git call that answers, and each part of the notes read in, starts it again.
+ */
 export const SYNC_LIMIT_MS = 90_000;
 /**
  * As the window closes, the app quits or leaves the screen (A825, #170 F8, #174 review): how long

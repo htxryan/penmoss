@@ -157,6 +157,29 @@ describe('NoteStore', () => {
     expect((await store.get('n1'))?.text).toBe('kept');
   });
 
+  it('changes many records in one transaction, told once, or none when one throws', async () => {
+    const store = await openFresh();
+    await store.put(record('n1', { text: 'one' }));
+    const writes: (readonly string[])[] = [];
+    store.onWrite((ids) => writes.push(ids));
+    const written = await store.updateMany(['n1', 'n2', 'n3'], (id, current) =>
+      id === 'n3' ? null : { ...(current ?? record(id)), text: `${current?.text ?? 'new'}!` },
+    );
+    expect(written.map((each) => each.noteId)).toEqual(['n1', 'n2']);
+    expect(writes).toEqual([['n1', 'n2']]);
+    expect((await store.get('n1'))?.text).toBe('one!');
+    const metas = await store.getMetas(['n2', 'n3', 'n1']);
+    expect(metas.map((meta) => meta?.noteId)).toEqual(['n2', undefined, 'n1']);
+    await expect(
+      store.updateMany(['n1', 'n2'], (id, current) => {
+        if (id === 'n2') throw new Error('boom');
+        return { ...current!, text: 'lost' };
+      }),
+    ).rejects.toThrow('boom');
+    expect((await store.get('n1'))?.text).toBe('one!');
+    expect(writes).toHaveLength(1);
+  });
+
   it('reports a blocked upgrade and opens once the old connection closes', async () => {
     const name = `penmoss-blocked-${++dbCount}`;
     // An old tab without a versionchange handler holds version 1 open.

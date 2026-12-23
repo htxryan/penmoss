@@ -44,6 +44,21 @@ export interface DirectoryOptions {
   readonly subscribeKeys?: (listener: () => void) => () => void;
 }
 
+/** A note `[[` can suggest: the text it is ranked by, and its other names. */
+interface Target {
+  readonly entry: NoteListEntry;
+  readonly text: string;
+  readonly aliases: readonly string[];
+}
+
+interface Targets {
+  readonly entries: readonly NoteListEntry[];
+  readonly keys: boolean;
+  readonly notes: readonly Target[];
+  readonly keyed: readonly Target[];
+  readonly aliased: readonly Target[];
+}
+
 /** The app path of a note, at a heading when given. */
 export function noteHref(noteId: string, heading: string | null = null): string {
   const path = `/notes/${encodeURIComponent(noteId)}`;
@@ -91,15 +106,41 @@ export class NoteDirectory implements LinkServices {
     return entry ? displayTitle(entry.title) : null;
   }
 
+  /**
+   * What `[[` ranks, worked out once per state of the list: on every keystroke, over a big
+   * notebook, that took longer than the matching.
+   */
+  private targets(keys: boolean): Targets {
+    if (this.known?.entries === this.entries && this.known.keys === keys) return this.known;
+    const notes: Target[] = [];
+    for (const entry of this.entries) {
+      // A base is no link target (PEN-27): `[[` suggests notes.
+      if (entry.kind === 'base') continue;
+      const title = displayTitle(entry.title);
+      notes.push({
+        entry,
+        text: keys && entry.key ? `${entry.key} ${title}` : title,
+        aliases: aliasesOf(entry.properties),
+      });
+    }
+    this.known = {
+      entries: this.entries,
+      keys,
+      notes,
+      keyed: notes.filter((note) => note.entry.key),
+      aliased: notes.filter((note) => note.aliases.length > 0),
+    };
+    return this.known;
+  }
+
+  private known: Targets | null = null;
+
   search(query: string, limit: number): readonly NoteCandidate[] {
     this.list();
-    // A base is no link target (PEN-27): `[[` suggests notes.
-    const others = this.entries.filter(
-      (entry) => entry.id !== this.source && entry.kind !== 'base',
-    );
     const trimmed = query.trim().toUpperCase();
     // Keys find and label notes only while the Note Keys plugin is on (PEN-389).
     const keys = this.options.keysOn?.() ?? true;
+    const targets = this.targets(keys);
     const toCandidate = (entry: NoteListEntry, alias?: string): NoteCandidate => {
       const folder = this.options.folderOf(entry.id);
       const name = folder ? this.options.folderName(folder) : null;
@@ -111,34 +152,43 @@ export class NoteDirectory implements LinkServices {
         ...(alias ? { alias } : {}),
       };
     };
-    const keyMatches =
-      trimmed && keys
-        ? others.filter((entry) => entry.key && entry.key.startsWith(trimmed)).slice(0, limit)
-        : [];
-    const seen = new Set(keyMatches.map((entry) => entry.id));
-    // A note's other names (PEN-365): a typed alias offers its note, showing the alias.
-    const aliasMatches: { entry: NoteListEntry; alias: string }[] = [];
-    if (query.trim()) {
-      for (const entry of others) {
-        if (seen.has(entry.id) || aliasMatches.length + keyMatches.length >= limit) continue;
-        const aliases = aliasesOf(entry.properties);
-        const alias = aliases.length > 0 ? aliasHit(aliases, query) : null;
-        if (alias) aliasMatches.push({ entry, alias });
+    // Not the note itself, nor one found already.
+    const seen = new Set(this.source === null ? [] : [this.source]);
+    const found: NoteCandidate[] = [];
+    const take = (entry: NoteListEntry, alias?: string) => {
+      seen.add(entry.id);
+      found.push(toCandidate(entry, alias));
+    };
+    if (trimmed && keys) {
+      for (const { entry } of targets.keyed) {
+        if (found.length >= limit) break;
+        if (!seen.has(entry.id) && entry.key!.startsWith(trimmed)) take(entry);
       }
     }
-    for (const { entry } of aliasMatches) seen.add(entry.id);
-    const titleMatches = this.matcher.filter(
-      others.filter((entry) => !seen.has(entry.id)),
-      query,
-      (entry) =>
-        keys && entry.key ? `${entry.key} ${displayTitle(entry.title)}` : displayTitle(entry.title),
-      Math.max(0, limit - keyMatches.length - aliasMatches.length),
-    );
-    return [
-      ...keyMatches.map((entry) => toCandidate(entry)),
-      ...aliasMatches.map(({ entry, alias }) => toCandidate(entry, alias)),
-      ...titleMatches.map((entry) => toCandidate(entry)),
-    ];
+    // A note's other names (PEN-365): a typed alias offers its note, showing the alias.
+    if (trimmed) {
+      for (const { entry, aliases } of targets.aliased) {
+        if (found.length >= limit) break;
+        if (seen.has(entry.id)) continue;
+        const alias = aliasHit(aliases, query);
+        if (alias) take(entry, alias);
+      }
+    }
+    const wanted = limit - found.length;
+    if (wanted > 0) {
+      // As many more as were found already: those are ranked too, and left out here.
+      const titles = this.matcher.filter(
+        targets.notes,
+        query,
+        (note) => note.text,
+        wanted + seen.size,
+      );
+      for (const { entry } of titles) {
+        if (found.length >= limit) break;
+        if (!seen.has(entry.id)) take(entry);
+      }
+    }
+    return found;
   }
 
   /** Bases for `![[` (PEN-375): by name, or by path where two share one. */

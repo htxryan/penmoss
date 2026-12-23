@@ -26,6 +26,7 @@ import {
   WORKSPACE_PURGED_FROM,
   unmarkPurged,
 } from '../src';
+import { APPLY_PART } from '../src/engine/build';
 import { FORMAT } from '../src/layout';
 import { NOTEBOOK_ID, testNotebook, titles, type TestClone } from './support/notebooks';
 
@@ -979,5 +980,51 @@ describe('engine lifecycle edge cases', () => {
       new GitTransportError('timeout', 'The sync was stopped: it ran out of time.'),
     );
     expect(maintain).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a first sync of many notes', () => {
+  it('gives each part once it is applied and saved, and leaves the rest to its report', async () => {
+    const nb = testNotebook();
+    const a = await nb.open('A', { create: true });
+    const made = Array.from({ length: APPLY_PART + 20 }, (_, i) =>
+      a.ops.createNote({ title: `Note ${i}` }),
+    );
+    await a.engine.sync();
+
+    const b = await nb.open('B', { engine: { confirmDelivery: true } });
+    const parts: string[][] = [];
+    let saved = 0;
+    let progress = 0;
+    const report = await b.engine.sync({
+      onProgress: () => void progress++,
+      onApplied: () => {
+        const changes = b.engine.takeGitChanges();
+        parts.push([...changes.changed]);
+        expect(changes.workspaceChanged).toBe(true);
+        saved = b.storage.snapshot?.notes.size ?? 0;
+        // All but one are shown now; that one comes again.
+        b.engine.confirmGitChanges({ ...changes, changed: changes.changed.slice(1) });
+        return Promise.resolve();
+      },
+    });
+    expect(parts).toHaveLength(1);
+    expect(parts[0]).toHaveLength(APPLY_PART);
+    expect(saved).toBe(APPLY_PART);
+    expect(progress).toBeGreaterThan(2);
+    expect(report.changed).toHaveLength(21);
+    expect(report.changed).toContain(parts[0]![0]);
+    expect(new Set([...parts[0]!, ...report.changed])).toEqual(new Set(made));
+  });
+
+  it('a sync of a few notes gives its report only', async () => {
+    const nb = testNotebook();
+    const a = await nb.open('A', { create: true });
+    a.ops.createNote({ title: 'One' });
+    await a.engine.sync();
+    const b = await nb.open('B');
+    const onApplied = vi.fn(() => Promise.resolve());
+    expect((await b.engine.sync({ onApplied })).changed).toHaveLength(1);
+    expect(onApplied).not.toHaveBeenCalled();
   });
 });

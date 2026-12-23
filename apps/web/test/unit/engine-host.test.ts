@@ -135,6 +135,7 @@ async function setup(
     pushDelayS?: number;
     pullEveryMin?: number;
     onName?: (name: string) => void;
+    written?: (ids: readonly string[]) => Promise<void>;
   } = {},
 ) {
   const nb = testNotebook();
@@ -152,7 +153,7 @@ async function setup(
     secrets: new MemorySecrets(),
     kv: extra.kv ?? memoryEngineKv(),
     store: () => Promise.resolve(store),
-    written: () => Promise.resolve(),
+    written: extra.written ?? (() => Promise.resolve()),
     pushDelayS: extra.pushDelayS ?? 3600,
     pullEveryMin: extra.pullEveryMin ?? 60,
     // Read each time, so fake timers' clock is the host's too.
@@ -313,6 +314,69 @@ describe('Rename (Ryan’s review of PR #192)', () => {
 
 // PEN-20: a new browser, or a Mac's first clone, takes in every note at once. Each keeps the time
 // it was last edited, which lists sort by and show, not the time it arrived here.
+describe('a first open of a big notebook', () => {
+  it('shows notes while the rest sync, and keeps what a window changes meanwhile', async () => {
+    const told: { phase: string; ids: readonly string[] }[] = [];
+    let edited = '';
+    const kv = memoryEngineKv();
+    const { cli, host, store } = await setup({
+      kv,
+      written: async (ids) => {
+        told.push({ phase: host.status.phase, ids });
+        if (told.length > 1) return;
+        // A note shown before the sync ends, given a new title in a window.
+        edited = ids.find((id) => id !== 'workspace')!;
+        const replica = createYjs14Replica();
+        replica.applyUpdate((await store.get(edited))!.update);
+        setTitle(replica.doc, 'Changed here');
+        await store.put(recordFromDoc(edited, replica.doc, { unsynced: true, updatedAt: 1 }));
+        host.changed([edited]);
+      },
+    });
+    const ids = Array.from({ length: 520 }, (_, i) => cli.ops.createNote({ title: `Note ${i}` }));
+    await cli.engine.sync();
+    await host.start();
+    await host.idle();
+    expect(host.status.phase).toBe('synced');
+    expect(told[0]!.phase).toBe('syncing');
+    expect(told[0]!.ids).toHaveLength(501); // 500 notes and the workspace
+    const metas = new Map((await store.listMeta()).map((meta) => [meta.noteId, meta.title]));
+    for (const id of ids) expect(metas.has(id)).toBe(true);
+    expect(metas.get(edited)).toBe('Changed here');
+    // It goes to the branch at the next push, as any edit.
+    await host.syncNow();
+    await cli.engine.sync();
+    expect(readTitle(cli.engine.replica.note(edited)!)).toBe('Changed here');
+    // What was shown early is remembered as taken in.
+    const adopted = kv.map.get('adopted') as Record<string, string>;
+    expect(Object.keys(adopted)).toHaveLength(ids.length + 2);
+  });
+
+  it('a sync that fails part way keeps what it showed, and the next one finishes', async () => {
+    const kv = memoryEngineKv();
+    let cut = () => undefined as void;
+    const { cli, git, host, store } = await setup({
+      kv,
+      written: () => Promise.resolve(cut()),
+    });
+    const count = 520;
+    for (let i = 0; i < count; i++) cli.ops.createNote({ title: `Note ${i}` });
+    await cli.engine.sync();
+    // The notes are read; the network goes before their files are.
+    cut = () => void git.fail('read', new GitTransportError('network', 'gone'));
+    await host.start();
+    await host.idle();
+    expect(host.status.phase).toBe('offline');
+    expect((await store.listMeta()).length).toBeGreaterThan(count);
+    expect(Object.keys(kv.map.get('adopted') as object).length).toBeGreaterThan(count);
+    cut = () => undefined;
+    git.heal('read');
+    await host.syncNow();
+    expect(host.status.phase).toBe('synced');
+    expect(host.status.pending).toEqual([]);
+  });
+});
+
 describe('a note the repository brings keeps its edit time', () => {
   it('as its writers stamped it, on the first sync and after another device edits it', async () => {
     const { nb, cli, host, store } = await setup();

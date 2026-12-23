@@ -196,6 +196,14 @@ export class NoteStore implements ReplicaStore, AttachmentStore {
     return (await promisify(store.get(noteId))) as NoteMeta | undefined;
   }
 
+  /** `getMeta` for many notes, in one transaction. */
+  async getMetas(noteIds: readonly string[]): Promise<Array<NoteMeta | undefined>> {
+    const store = this.db.transaction(META_STORE, 'readonly').objectStore(META_STORE);
+    return (await Promise.all(noteIds.map((id) => promisify(store.get(id))))) as Array<
+      NoteMeta | undefined
+    >;
+  }
+
   /**
    * Calls `listener` after each committed write with the records it changed (a put, an update
    * that wrote, a delete), so other windows on the same database can read them at once (T45,
@@ -233,30 +241,45 @@ export class NoteStore implements ReplicaStore, AttachmentStore {
    * synchronous; if it throws, nothing is written.
    */
   async update(noteId: string, fn: RecordUpdater): Promise<NoteRecord | null> {
+    const [written] = await this.updateMany([noteId], (_id, current) => fn(current));
+    return written ?? null;
+  }
+
+  /**
+   * `update` for many records, in one transaction and told to `onWrite` once: a transaction each
+   * is most of what storing a big notebook costs. If `fn` throws for one, none is written.
+   */
+  async updateMany(
+    noteIds: readonly string[],
+    fn: (noteId: string, current: NoteRecord | undefined) => NoteRecord | null,
+  ): Promise<NoteRecord[]> {
+    const written: NoteRecord[] = [];
+    if (noteIds.length === 0) return written;
     const transaction = this.db.transaction([NOTES_STORE, META_STORE], 'readwrite');
     const finished = done(transaction);
-    let next: NoteRecord | null = null;
     let failure: unknown = null;
-    const request = transaction.objectStore(NOTES_STORE).get(noteId);
-    request.onsuccess = () => {
-      try {
-        next = fn(request.result as NoteRecord | undefined);
-        if (next && next.noteId !== noteId) {
-          throw new Error(`Record for ${next.noteId} under ${noteId}`);
+    const notes = transaction.objectStore(NOTES_STORE);
+    for (const noteId of noteIds) {
+      const request = notes.get(noteId);
+      request.onsuccess = () => {
+        try {
+          const next = fn(noteId, request.result as NoteRecord | undefined);
+          if (!next) return;
+          if (next.noteId !== noteId) throw new Error(`Record for ${next.noteId} under ${noteId}`);
+          write(transaction, next);
+          written.push(next);
+        } catch (error) {
+          failure ??= error;
+          transaction.abort();
         }
-        if (next) write(transaction, next);
-      } catch (error) {
-        failure = error;
-        transaction.abort();
-      }
-    };
+      };
+    }
     try {
       await finished;
     } catch (error) {
       throw failure ?? error;
     }
-    const written = next as NoteRecord | null;
-    if (written) this.wrote([written.noteId]);
+    this.wrote(written.map((record) => record.noteId));
     return written;
   }
 

@@ -97,6 +97,7 @@ const encodePath = (path: string) => path.split('/').map(encodeURIComponent).joi
 
 export class GitHubTransport implements GitTransport {
   readonly root: string;
+  readonly wholeReads = true;
   private readonly api: string;
   private readonly call: typeof fetch;
   private readonly blobs = new Map<string, Uint8Array>();

@@ -34,7 +34,7 @@ const TRANSPORT_OPS = [
   'maintain',
 ] as const satisfies readonly TransportMethod[];
 export type TransportOp = (typeof TRANSPORT_OPS)[number];
-type TransportMethod = Exclude<keyof GitTransport, 'root' | 'remoteHead'>;
+type TransportMethod = Exclude<keyof GitTransport, 'root' | 'remoteHead' | 'wholeReads'>;
 const EVERY_METHOD_LISTED: Exclude<TransportMethod, TransportOp> extends never ? true : never =
   true;
 void EVERY_METHOD_LISTED;
@@ -63,6 +63,8 @@ export class OpTransport implements GitTransport {
     private readonly run: OpCall,
     /** `docs/notes/` (with the slash) or ''. */
     readonly root: string,
+    /** What the host's own transport says (`GitTransport.wholeReads`). */
+    readonly wholeReads = false,
   ) {}
 
   private async call<T>(op: TransportOp, ...args: unknown[]): Promise<T> {

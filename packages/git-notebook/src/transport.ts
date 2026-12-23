@@ -32,6 +32,12 @@ export interface DirSnapshots {
 export interface GitTransport {
   /** The notebook's directory in the repository: '' or `docs/notes/`. */
   readonly root: string;
+  /**
+   * One read of every file is much cheaper here than several of some (GitHub's API takes them all
+   * from one tarball), so a first sync reads them at once. Otherwise it reads in parts, and shows
+   * each as it comes.
+   */
+  readonly wholeReads?: boolean;
   /** Fetches the branch; its head, or null while the branch does not exist (a new notebook). */
   fetch(): Promise<string | null>;
   /** Every file under `root` at `head`: path (from the repository's top) → git blob id. */

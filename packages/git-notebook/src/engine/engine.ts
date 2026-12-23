@@ -267,9 +267,10 @@ export class GitNotebookEngine {
   private async syncNow(options: SyncOptions): Promise<SyncReport> {
     // Stopped is stopped for the rest of this sync: no git call after it (a cancel that only
     // killed the git running then was lost between calls).
-    this.git = options.signal
-      ? stoppable(this.options.transport, options.signal)
-      : this.options.transport;
+    this.git =
+      options.signal || options.onProgress
+        ? watched(this.options.transport, options)
+        : this.options.transport;
     try {
       return await this.syncGuarded(options);
     } finally {
@@ -347,6 +348,17 @@ export class GitNotebookEngine {
           blobs: this.blobs,
           random: this.random,
           full: options.full === true || ensured.fresh,
+          ...(options.onProgress ? { progress: options.onProgress } : {}),
+          ...(options.onApplied
+            ? {
+                // On disk here before a client's store holds them: what this engine lacks there
+                // would be taken in as a window's own change (A851).
+                applied: async () => {
+                  await this.save();
+                  await options.onApplied!();
+                },
+              }
+            : {}),
         }).run();
         if (built.commit === null) {
           this.settleInfo(built.info);
@@ -463,19 +475,30 @@ export class GitNotebookEngine {
   }
 }
 
-/** `transport`, refusing every call once `signal` is aborted (a stopped sync stays stopped). */
-function stoppable(transport: GitTransport, signal: AbortSignal): GitTransport {
+/**
+ * `transport`, refusing every call once `signal` is aborted (a stopped sync stays stopped), and
+ * saying so (`onProgress`) as each call answers.
+ */
+function watched(
+  transport: GitTransport,
+  { signal, onProgress }: Pick<SyncOptions, 'signal' | 'onProgress'>,
+): GitTransport {
   return new Proxy(transport, {
     get(target, key, receiver) {
       const value: unknown = Reflect.get(target, key, receiver);
       if (typeof value !== 'function') return value;
       return (...args: unknown[]) => {
-        if (signal.aborted) {
+        if (signal?.aborted) {
           return Promise.reject(
             new GitTransportError('timeout', 'The sync was stopped: it ran out of time.'),
           );
         }
-        return (value as (...a: unknown[]) => unknown).apply(target, args);
+        const result = (value as (...a: unknown[]) => unknown).apply(target, args);
+        if (!onProgress || !(result instanceof Promise)) return result;
+        return result.then((answer: unknown) => {
+          onProgress();
+          return answer;
+        });
       };
     },
   });
