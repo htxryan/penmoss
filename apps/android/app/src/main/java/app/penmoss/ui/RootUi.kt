@@ -259,9 +259,9 @@ internal class RootUi(
 
     /**
      * [said] with Undo for [TAG_UNDO_MS], as the Mac's toast (a base's Set Property…); a press
-     * runs [undo], and what it says is said next.
+     * runs [undo], and what it says, if anything, is said next.
      */
-    fun sayUndoable(said: Said, undo: suspend () -> Said) {
+    fun sayUndoable(said: Said, undo: suspend () -> Said?) {
         screenScope.launch {
             snackbar.currentSnackbarData?.dismiss()
             val undone = withTimeoutOrNull(TAG_UNDO_MS) {
@@ -271,7 +271,7 @@ internal class RootUi(
                 snackbar.currentSnackbarData?.dismiss()
                 return@launch
             }
-            val back = undo()
+            val back = undo() ?: return@launch
             snackbar.say(back.text, back.tone)
         }
     }
