@@ -86,4 +86,11 @@ if (process.platform === 'darwin') {
       `[penmoss] the owner check was not built, admin changes will be refused: ${error}`,
     );
   }
+  // And minimizing without a Dock item: without it, windows minimize as macOS does it.
+  const { buildMinimizeAddon } = await import('./scripts/build-minimize-addon.mjs');
+  try {
+    buildMinimizeAddon();
+  } catch (error) {
+    console.warn(`[penmoss] the minimize addon was not built: ${error}`);
+  }
 }

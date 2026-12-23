@@ -36,6 +36,12 @@ interface DesktopConfig {
    */
   readonly authHelper: string | null;
   /**
+   * The addon that minimizes windows without a Dock item (dock-minimize.ts):
+   * `Contents/Resources/native/minimize.node` when packaged, `dist/native/minimize.node` in
+   * development on a Mac (build.mjs), and null elsewhere.
+   */
+  readonly minimizeAddon: string | null;
+  /**
    * The suite's stand-in answers every owner check, Touch ID's too (main's own checks ask Touch
    * ID first where the Mac has it, T50 A855): true only with `PENMOSS_TEST_AUTH_HELPER`.
    */
@@ -142,7 +148,9 @@ export function desktopConfig(options: {
     userData: dev('PENMOSS_USER_DATA') ?? null,
     devTools: !packaged,
     allowBasicTextStorage: dev('PENMOSS_TEST_BASIC_TEXT_STORAGE') === '1',
-    authHelper: authHelperPath(options, dev('PENMOSS_TEST_AUTH_HELPER')),
+    authHelper:
+      dev('PENMOSS_TEST_AUTH_HELPER') ?? nativePath(options, ['auth', 'Penmoss'], 'Penmoss'),
+    minimizeAddon: nativePath(options, ['native', 'minimize.node'], 'minimize.node'),
     testAuthHelper: dev('PENMOSS_TEST_AUTH_HELPER') !== undefined,
     gitEnv: ((file) => (file ? { GIT_CONFIG_GLOBAL: file, GIT_CONFIG_NOSYSTEM: '1' } : null))(
       dev('PENMOSS_TEST_GIT_CONFIG'),
@@ -177,19 +185,20 @@ function loopbackOrigin(value: string | undefined, name: string): string | null 
   return origin;
 }
 
-function authHelperPath(
+/** Where one of the Mac app's own native files is: `shipped` in Resources, `built` in dist/native. */
+function nativePath(
   options: {
     readonly packaged: boolean;
     readonly appPath: string;
     readonly resourcesPath?: string;
     readonly platform?: NodeJS.Platform;
   },
-  testHelper: string | undefined,
+  shipped: readonly string[],
+  built: string,
 ): string | null {
-  if (testHelper) return testHelper;
   if ((options.platform ?? process.platform) !== 'darwin') return null;
   if (options.packaged) {
-    return options.resourcesPath ? join(options.resourcesPath, 'auth', 'Penmoss') : null;
+    return options.resourcesPath ? join(options.resourcesPath, ...shipped) : null;
   }
-  return join(options.appPath, 'dist', 'native', 'Penmoss');
+  return join(options.appPath, 'dist', 'native', built);
 }

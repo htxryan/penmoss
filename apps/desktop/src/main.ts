@@ -50,7 +50,7 @@ import {
 } from 'electron';
 import { killLiveGit, watchGitProcesses } from '@penmoss/git-notebook/system-git';
 import { countBucket, durationBucket } from '@penmoss/analytics';
-import { clipboardGate, setMenus } from './app-menu';
+import { clipboardGate, setDockMenu, setMenus } from './app-menu';
 import { killBoundedGroups } from './bounded-exec';
 import { notifyOthers } from './broadcast';
 import { createCaptureHotkey } from './capture-hotkey';
@@ -119,6 +119,7 @@ import { createNoteWindow } from './windows/note-window';
 import {
   applyBackground,
   applyMode,
+  bringBack,
   keepOnTop,
   setMenuUpdater,
   startQuitting,
@@ -129,7 +130,7 @@ import { bestEffort } from '@penmoss/core/best-effort';
 
 // --- main-process controllers (acyclic composition) ---
 
-setMenuUpdater(setMenus);
+setMenuUpdater(setMenus, setDockMenu);
 
 const titleBarControl = createTitleBarController({
   state,
@@ -418,8 +419,7 @@ if (!app.requestSingleInstanceLock()) {
     if (state.quitting) return;
     const minimized = hasVisibleWindows ? null : windows.lastMinimized();
     if (minimized) {
-      minimized.restore();
-      minimized.focus();
+      bringBack(minimized);
       return;
     }
     if (!windows.main) createMainWindow();
@@ -478,21 +478,7 @@ if (!app.requestSingleInstanceLock()) {
   }
 }
 
-if (mac) {
-  void app.whenReady().then(() => {
-    app.dock?.setMenu(
-      Menu.buildFromTemplate([
-        {
-          label: 'Quick Capture',
-          click: () => {
-            analytics.record('menu', 'dock.capture', { source: 'context' });
-            showCapture();
-          },
-        },
-      ]),
-    );
-  });
-}
+if (mac) void app.whenReady().then(setDockMenu);
 
 // For the Playwright suite (main process only; pages cannot reach it). A packaged app has none.
 if (!app.isPackaged) {
@@ -504,6 +490,8 @@ if (!app.isPackaged) {
       hotkey: () => captureHotkey.current(),
       captureWindow,
       mainWindow: () => windows.main,
+      // The windows minimized without a Dock item (dock-minimize.ts).
+      hiddenMinimized: () => windows.hiddenMinimized(),
       noteWindows: () => windows.notes(),
       activeWindow: () => windows.active,
       config,

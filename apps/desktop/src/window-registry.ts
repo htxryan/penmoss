@@ -8,7 +8,9 @@
  *   launches (window-state.ts). Closing it leaves the note windows open; the Dock icon,
  *   Window → Penmoss or any page a note window cannot show makes it again.
  * - **Minimized windows:** with no window visible, the Dock icon restores the one minimized
- *   last (PEN-67), even when the main window is closed; the others stay minimized.
+ *   last (PEN-67), even when the main window is closed; the others stay minimized. On a Mac one
+ *   is hidden rather than in the Dock (dock-minimize.ts), so the Window menu and the Dock icon's
+ *   menu list them.
  * - **Note windows:** `/window/notes/<id>`, one note with no sidebar. They open 720×800,
  *   cascading from the window in front, are never saved in `window-state.json`, and are not
  *   restored after a relaunch.
@@ -89,7 +91,12 @@ interface Entry {
  * plain object in tests.
  */
 export class WindowRegistry<
-  W extends { readonly webContents: object; isDestroyed?(): boolean; isMinimized?(): boolean },
+  W extends {
+    readonly webContents: object;
+    isDestroyed?(): boolean;
+    isMinimized?(): boolean;
+    isVisible?(): boolean;
+  },
 > {
   private readonly entries = new Map<W, Entry>();
   /** Windows in the order they last came to the front, most recent last. */
@@ -173,15 +180,20 @@ export class WindowRegistry<
     this.order = [...this.order.filter((other) => other !== window), window];
   }
 
-  /** `window` was minimized (its `minimize` event). */
+  /** `window` was minimized: its `minimize` event, or hidden for it (dock-minimize.ts). */
   minimized(window: W): void {
     if (!this.entries.has(window) || this.entries.get(window)!.closing) return;
     this.minimizedOrder = [...this.minimizedOrder.filter((other) => other !== window), window];
   }
 
-  /** `window` is no longer minimized (its `restore` event). */
+  /** `window` is no longer minimized (its `restore` or `show` event). */
   restored(window: W): void {
     this.minimizedOrder = this.minimizedOrder.filter((other) => other !== window);
+  }
+
+  /** Whether `window` was minimized and has not been said to be back (`restored`). */
+  isAmongMinimized(window: W): boolean {
+    return this.minimizedOrder.includes(window);
   }
 
   /**
@@ -189,13 +201,23 @@ export class WindowRegistry<
    * the one the Dock icon brings back when no window is visible.
    */
   lastMinimized(): W | null {
-    for (let i = this.minimizedOrder.length - 1; i >= 0; i--) {
-      const window = this.minimizedOrder[i]!;
-      if (window.isDestroyed?.() === true) continue;
-      if (window.isMinimized?.() === false) continue;
-      return window;
-    }
-    return null;
+    return this.stillMinimized().at(-1) ?? null;
+  }
+
+  /**
+   * The minimized windows that are hidden rather than in the Dock (dock-minimize.ts), first
+   * minimized first: macOS lists the ones it minimized itself, and knows nothing of these.
+   */
+  hiddenMinimized(): W[] {
+    return this.stillMinimized().filter((window) => window.isMinimized?.() !== true);
+  }
+
+  private stillMinimized(): W[] {
+    return this.minimizedOrder.filter(
+      (window) =>
+        window.isDestroyed?.() !== true &&
+        (window.isMinimized?.() === true || window.isVisible?.() !== true),
+    );
   }
 
   /**

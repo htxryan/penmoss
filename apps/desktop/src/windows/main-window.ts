@@ -14,7 +14,14 @@ import {
   type WindowState,
 } from '../window-state';
 import { showFirst } from './capture-window';
-import { background, newTitleBar, storeBeforeClose, track, webPreferences } from './window-common';
+import {
+  background,
+  bringBack,
+  newTitleBar,
+  storeBeforeClose,
+  track,
+  webPreferences,
+} from './window-common';
 
 export function createMainWindow(path = '/'): BrowserWindow {
   const stateFile = dataFile('window-state.json');
@@ -115,8 +122,6 @@ export function openInMain(path: string | null): BrowserWindow {
   const window = main;
   // Sent once its page listens (T51, A945): a Quick Access note clicked while it loads opens.
   if (path) deliverToMain(window, { kind: 'path', path });
-  if (window.isMinimized()) window.restore();
-  window.show();
-  window.focus();
+  bringBack(window);
   return window;
 }
