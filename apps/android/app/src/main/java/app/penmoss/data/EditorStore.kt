@@ -114,6 +114,12 @@ class EditorStore(
      */
     fun observeList(): Flow<List<NoteListRow>> = db.throttled("notes") { notes.list() }.distinctUntilChanged()
 
+    /** Sequential keys two or more live notes share. */
+    fun observeConflictingKeys(): Flow<List<String>> = db.throttled("notes") { notes.conflictingKeys() }.distinctUntilChanged()
+
+    /** The live notes that share a sequential key. */
+    fun observeConflictingNotes(): Flow<List<NoteListRow>> = db.throttled("notes") { notes.conflictingNotes() }.distinctUntilChanged()
+
     /**
      * The notes pinned to Quick Access (T51, A946), in pin order: those the phone holds and are
      * not in Trash. A trashed note drops out without being unpinned.

@@ -7,6 +7,7 @@ import app.penmoss.engine.bridge.PageNote
 import app.penmoss.engine.search.NoteAliases
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
  * Notes the editor makes here (A303, T40 P5): a wikilink's new note, and daily and weekly notes,
@@ -25,7 +26,7 @@ class PeriodicNotes(
     /** The phone's notes, newest first, each with its folder's name and its aliases (PEN-365). */
     fun observeDirectory(): Flow<List<DirectoryEntry>> =
         combine(
-            notes.observeDirectory(),
+            db.throttled("notes") { notes.directory() }.distinctUntilChanged(),
             db.folders().observeAll(),
             db.search().observeAliasRows(),
         ) { rows, folders, aliasRows ->

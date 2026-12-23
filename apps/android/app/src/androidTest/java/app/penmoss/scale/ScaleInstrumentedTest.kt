@@ -84,7 +84,8 @@ class ScaleInstrumentedTest {
                 }
                 if (count >= notes && notebook.database.notes().missingIds(1).isEmpty()) break
                 check(SystemClock.elapsedRealtime() - opened < FIRST_SYNC_LIMIT_MS) { "the first sync gave up at $count notes" }
-                delay(200)
+                // Counting reads every note: asked often, it slows the sync it times.
+                delay(if (listed) 1_000 else 200)
             }
         }
         sampler?.report()

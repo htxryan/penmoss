@@ -122,7 +122,7 @@ internal fun NavGraphBuilder.homeRoutes(root: RootUi, sync: SyncLine) {
         val jokes = rememberFeatureOn(graph, PluginFeatures.DAD_JOKES)
         val joke = remember(jokes) { if (jokes) JokeDeck(HomeJokes.store(context)).draw(DadJokes.ALL) else "" }
         val keyConflictNotes by collectKept("keyConflicts") {
-            graph.database.notes().observeConflictingNotes().map { rows ->
+            graph.store.editor.observeConflictingNotes().map { rows ->
                 Items.notes(rows, System.currentTimeMillis())
             }.distinctUntilChanged().flowOn(Dispatchers.Default)
         }

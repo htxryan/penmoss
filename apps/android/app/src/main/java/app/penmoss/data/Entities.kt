@@ -423,6 +423,26 @@ data class NotePlacementRow(
     val period: String?,
 )
 
+/** What the phone holds of a note a `changes` row names ([NoteDao.held]). */
+data class HeldNoteRow(
+    val id: String,
+    val title: String,
+    val updatedAt: Long,
+    val clock: Long,
+    val contentClock: Long,
+    val epoch: String?,
+    val kind: String,
+    val period: String?,
+    /** A move, a move to Trash or a restore was asked here and is not settled. */
+    val asked: Boolean,
+) {
+    /** Never indexed, fetched nor sent: the phone holds no tags, properties or links of it. */
+    val untouched: Boolean get() = clock == 0L && updatedAt == 0L && contentClock < 0 && epoch == null
+}
+
+/** One stored update's id and note ([UpdateDao.ids]). */
+data class UpdateIdRow(val id: Long, val noteId: String)
+
 /** A base or copied row, as cleanup sees it (A309). */
 data class BaseRow(val id: Long, val noteId: String, val epoch: String?)
 

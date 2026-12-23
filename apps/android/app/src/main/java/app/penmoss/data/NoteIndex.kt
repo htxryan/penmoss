@@ -48,10 +48,10 @@ class NoteIndex(
     }
 
     /** The note's tags as `changes` last reported them. */
-    internal suspend fun saveTags(noteId: String, tags: List<String>) {
+    internal suspend fun saveTags(noteId: String, tags: List<String>, held: Boolean = true) {
         val now = tags.distinct().sorted()
-        if (search.tagsOf(noteId) != now) {
-            search.clearTags(noteId)
+        if (!held || search.tagsOf(noteId) != now) {
+            if (held) search.clearTags(noteId)
             search.addTags(now.map { NoteTagEntity(noteId, it) })
         }
     }
@@ -60,12 +60,14 @@ class NoteIndex(
      * The note's properties (B5), in order, each value kept as its JSON: a base's rows read them.
      * Nothing is written when they are as Room holds them.
      */
-    internal suspend fun saveProperties(noteId: String, properties: JsonObject) {
+    internal suspend fun saveProperties(noteId: String, properties: JsonObject, held: Boolean = true) {
         val now = properties.entries.mapIndexed { index, (name, value) ->
             NotePropertyEntity(noteId, name, index, PenmossJson.encodeToString(JsonElement.serializer(), value))
         }
-        if (search.propertiesOf(noteId) == now) return
-        search.clearProperties(noteId)
+        if (held) {
+            if (search.propertiesOf(noteId) == now) return
+            search.clearProperties(noteId)
+        }
         if (now.isNotEmpty()) search.addProperties(now)
     }
 
@@ -129,12 +131,14 @@ class NoteIndex(
     // --- links (T40 P7) ---
 
     /** Replaces the notes [noteId] links to (A473), never itself, and the [titles] of its links that hold no note (A2007). */
-    internal suspend fun replaceLinks(noteId: String, targets: Collection<String>, titles: Collection<String>) {
+    internal suspend fun replaceLinks(noteId: String, targets: Collection<String>, titles: Collection<String>, held: Boolean = true) {
         val links = db.noteLinks()
-        links.clearFrom(noteId)
-        links.insertAll(targets.filter { it != noteId }.distinct().map { NoteLinkEntity(noteId, it) })
-        links.clearTitlesFrom(noteId)
-        links.insertTitles(titles.map(::titleKey).filter { it.isNotEmpty() }.distinct().map { NoteTitleLinkEntity(noteId, it) })
+        if (held) links.clearFrom(noteId)
+        val to = targets.filter { it != noteId }.distinct().map { NoteLinkEntity(noteId, it) }
+        if (to.isNotEmpty()) links.insertAll(to)
+        if (held) links.clearTitlesFrom(noteId)
+        val named = titles.map(::titleKey).filter { it.isNotEmpty() }.distinct().map { NoteTitleLinkEntity(noteId, it) }
+        if (named.isNotEmpty()) links.insertTitles(named)
     }
 
     /**
@@ -170,7 +174,7 @@ class NoteIndex(
     /** What the graph is drawn from (T40 P7, LK7, LK8; A478): live notes, their links, the folders. */
     fun observeGraph(): Flow<GraphSource> =
         combine(
-            notes.observeDirectory(),
+            db.throttled("notes") { notes.directory() }.distinctUntilChanged(),
             db.noteLinks().observeAll(),
             db.folders().observeAll(),
             folders.observeRootSortMode(),
