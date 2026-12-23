@@ -130,6 +130,8 @@ export const EMPTY_META: NotebookMeta = {
 /** A whole saved notebook. */
 export interface NotebookSnapshot {
   readonly workspace: Uint8Array | null;
+  /** The WorkspaceDoc's updates since `workspace`, oldest first (`NotebookStorage.keepsLater`). */
+  readonly workspaceLater?: readonly Uint8Array[];
   readonly notes: ReadonlyMap<string, Uint8Array>;
   readonly meta: NotebookMeta;
   /**
@@ -141,7 +143,10 @@ export interface NotebookSnapshot {
 
 /** What changed since the last save: docs to write (null: delete) and the bookkeeping. */
 export interface NotebookChange {
+  /** The whole WorkspaceDoc, in place of what is stored and what came later. */
   readonly workspace: Uint8Array | null;
+  /** Or only its updates since the last save, to keep after the others. */
+  readonly workspaceLater?: readonly Uint8Array[];
   readonly notes: ReadonlyMap<string, Uint8Array | null>;
   readonly meta: NotebookMeta;
   /** Summaries to keep beside the docs (null: delete). A storage may keep none. */
@@ -160,12 +165,20 @@ export interface GitChanges {
 
 /** Where a device keeps a notebook (the CLI's files, the app's IndexedDB, memory in tests). */
 export interface NotebookStorage {
+  /**
+   * It keeps `workspaceLater` beside the whole WorkspaceDoc and gives both back. One change in a
+   * notebook of 50,000 notes is a few hundred bytes of a document that takes 0.2 s to encode.
+   */
+  readonly keepsLater?: boolean;
   load(): Promise<NotebookSnapshot | null>;
   save(change: NotebookChange): Promise<void>;
   /** An attachment's bytes (`<sha256>.<ext>`), when this device has them. */
   readAttachment(file: string): Promise<Uint8Array | null>;
   writeAttachment(file: string, bytes: Uint8Array): Promise<void>;
 }
+
+/** Updates of a small WorkspaceDoc are kept up to this many bytes before it is stored whole. */
+const LATER_BYTES = 64 * 1024;
 
 export class MemoryStorage implements NotebookStorage {
   snapshot: NotebookSnapshot | null = null;
@@ -271,6 +284,12 @@ export class NotebookReplica {
   /** Docs to write at the next save (null: removed). */
   private readonly unsaved = new Map<string, Y.Doc | null>();
   private workspaceUnsaved = false;
+  /** The WorkspaceDoc's updates since the last save. */
+  private workspaceNews: Uint8Array[] = [];
+  /** Bytes stored of the whole WorkspaceDoc; null when what is stored must be written whole. */
+  private wholeStored: number | null = null;
+  /** Bytes stored, and to store, of its updates since. */
+  private laterStored = 0;
   private workspaceUpdates = 0;
   private notesUpdates = 0;
   private metaUnsaved = false;
@@ -312,6 +331,11 @@ export class NotebookReplica {
     this.workspace = newDoc(clientID);
     // The saved docs hold this writer's own content under its id: loaded without Yjs re-iding them.
     if (snapshot?.workspace) applyKeepingId(this.workspace, snapshot.workspace, GIT_ORIGIN);
+    for (const update of snapshot?.workspaceLater ?? []) {
+      applyKeepingId(this.workspace, update, GIT_ORIGIN);
+      this.laterStored += update.byteLength;
+    }
+    this.wholeStored = snapshot?.workspace?.byteLength ?? null;
     this.watch(this.workspace, null);
     for (const [id, bytes] of snapshot?.notes ?? []) this.stored.set(id, bytes);
     for (const [id, summary] of snapshot?.summaries ?? []) {
@@ -757,14 +781,54 @@ export class NotebookReplica {
       const summary = doc ? this.summaryToStore(id, doc) : this.summaries.get(id);
       if (bytes && summary) summaries.set(id, storedSummary(summary, bytes));
     }
-    const workspace = this.workspaceUnsaved ? Y.encodeStateAsUpdate(this.workspace) : null;
+    const workspace = this.workspaceUnsaved
+      ? this.workspaceToSave(storage)
+      : ({ workspace: null } as const);
+    const unsaved = [...this.unsaved];
+    const summariesUnsaved = [...this.summariesUnsaved];
     this.unsaved.clear();
     this.summariesUnsaved.clear();
     this.workspaceUnsaved = false;
     this.metaUnsaved = false;
     this.meta = { ...this.state, revs: Object.fromEntries(this.revs) };
-    await storage.save({ workspace, notes, meta: this.meta, summaries });
+    try {
+      await storage.save({ ...workspace, notes, meta: this.meta, summaries });
+    } catch (error) {
+      // An update that isn't stored would leave the ones after it without what they build on.
+      this.wholeStored = null;
+      if (workspace.workspace || workspace.workspaceLater) this.workspaceUnsaved = true;
+      // The next save writes what this one didn't, and what changed meanwhile as it is by then.
+      for (const [id, doc] of unsaved) if (!this.unsaved.has(id)) this.unsaved.set(id, doc);
+      for (const id of summariesUnsaved) this.summariesUnsaved.add(id);
+      this.metaUnsaved = true;
+      throw error;
+    }
     this.letGo();
+  }
+
+  /**
+   * The WorkspaceDoc to store: its updates since the last save where the storage keeps them, or
+   * all of it once those are many, or when they may not be all it holds (content Yjs holds back
+   * raises no update).
+   */
+  private workspaceToSave(
+    storage: NotebookStorage,
+  ): Pick<NotebookChange, 'workspace' | 'workspaceLater'> {
+    const news = this.workspaceNews;
+    this.workspaceNews = [];
+    this.laterStored += news.reduce((total, update) => total + update.byteLength, 0);
+    if (
+      storage.keepsLater &&
+      this.wholeStored !== null &&
+      this.laterStored <= Math.max(LATER_BYTES, this.wholeStored / 8) &&
+      !hasPendingStructs(this.workspace)
+    ) {
+      return { workspace: null, workspaceLater: news };
+    }
+    const whole = Y.encodeStateAsUpdate(this.workspace);
+    this.wholeStored = whole.byteLength;
+    this.laterStored = 0;
+    return { workspace: whole };
   }
 
   /**
@@ -790,6 +854,7 @@ export class NotebookReplica {
       if (id === null) {
         this.workspaceUpdates++;
         this.workspaceUnsaved = true;
+        this.workspaceNews.push(update);
         if (origin === GIT_ORIGIN) this.workspaceFromGit = true;
         if (local) {
           this.update({

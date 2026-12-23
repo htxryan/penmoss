@@ -33,11 +33,13 @@ import { GitRefused, GitTransportError, type GitTransport } from '../transport';
 import { writerTrailer, type WriterKind, type WriterRecord } from '../writer';
 import {
   applyKeepingId,
+  contentIds,
   ENGINE_ORIGIN,
   forkDoc,
   freshClientId,
   GIT_ORIGIN,
   hasPendingStructs,
+  mayPurge,
   ownFile,
 } from '../yjs';
 import type { BlobReader } from './blobs';
@@ -136,6 +138,20 @@ const landedPurgesOf = new WeakMap<
   NotebookReplica,
   { readonly key: string; readonly ids: ReadonlySet<string> }
 >();
+
+/** Per replica: the content ids of the WorkspaceDoc's logs at the last head, by blob id. */
+const logIdsOf = new WeakMap<NotebookReplica, ReadonlyMap<string, Y.ContentIds>>();
+
+/** The content ids of the logs read. */
+const idsOf = (
+  logs: ReadonlyArray<readonly [string, string]>,
+  parts: ReadonlyMap<string, Uint8Array>,
+): Y.ContentIds[] =>
+  logs.flatMap(([path]) => {
+    const bytes = parts.get(path);
+    const ids = bytes && contentIds(bytes);
+    return ids ? [ids] : [];
+  });
 
 /** Per replica: the WorkspaceDoc's state and logs at head when it last had nothing to write. */
 const quietWorkspace = new WeakMap<NotebookReplica, string>();
@@ -404,10 +420,15 @@ export class Build {
       this.landedPurges = known.ids;
     } else {
       const atHead = await this.readLogs(paths);
-      const merged = new Y.Doc();
-      for (const bytes of atHead.values()) Y.applyUpdate(merged, bytes);
-      this.landedPurges = purgedIds(merged);
-      merged.destroy();
+      // Most notebooks have none, and then there is nothing to merge them for.
+      if ([...atHead.values()].some(mayPurge)) {
+        const merged = new Y.Doc();
+        for (const bytes of atHead.values()) Y.applyUpdate(merged, bytes);
+        this.landedPurges = purgedIds(merged);
+        merged.destroy();
+      } else {
+        this.landedPurges = new Set();
+      }
       landedPurgesOf.set(replica, { key, ids: this.landedPurges });
     }
     for (const id of this.landedPurges) {
@@ -648,8 +669,12 @@ export class Build {
         replica.summary(id);
       }
     }
+    // Each step from here to the claims takes up to a quarter of a second at 50,000 notes: the
+    // page runs between them, or one new note held it for a second.
+    await this.breathe();
     const named = fresh ? namesAt(replica, layout, this.purged, foreign) : knownNames.named;
     namesOf.set(replica, { key: namesKey, foreign, named });
+    await this.breathe();
     // The fork only when there is a claim to write (A1791): at 10,000 notes a fork of the
     // WorkspaceDoc took tens of milliseconds every sync, and most syncs claim nothing new.
     const writes =
@@ -657,10 +682,11 @@ export class Build {
         ? []
         : claimWrites(named, replica.workspace, layout.root);
     if (writes.length > 0) {
-      this.claimsDoc = forkDoc(replica.workspace, claimsId);
+      this.claimsDoc = await forkDoc(replica.workspace, claimsId, () => this.breathe());
       applyClaims(this.claimsDoc, writes, ENGINE_ORIGIN);
     }
     this.claims = writes.length;
+    await this.breathe();
     const headPath = headPaths(foreign);
     const touched = new Set<string>();
     for (const path of this.changed) {
@@ -783,14 +809,12 @@ export class Build {
         this.ownLogUnread = true;
         continue;
       }
-      const next = ownFile(
-        Y.encodeStateAsUpdate(doc),
-        logs.map(([path]) => parts.get(path)).filter((bytes): bytes is Uint8Array => !!bytes),
-        mine ? (parts.get(mine[0]) ?? null) : null,
-      );
+      const idsAtHead = docKey === '' ? this.workspaceLogIds(logs, parts) : idsOf(logs, parts);
+      const next = ownFile(doc, idsAtHead, mine ? (parts.get(mine[0]) ?? null) : null);
       if (next) {
-        changes.set(ownPath(docKey), next);
+        changes.set(ownPath(docKey), next.bytes);
         if (docKey !== '') touchedNotes.add(docKey);
+        else await this.keepOwnLogIds(next, mine?.[0]);
       } else if (docKey === '' && workspaceKey !== null) {
         quietWorkspace.set(replica, workspaceKey);
       }
@@ -806,6 +830,38 @@ export class Build {
         'A note brought back after the store was cleared could not be written, so nothing was pushed; your changes are kept.',
       );
     }
+  }
+
+  /**
+   * The content ids of the WorkspaceDoc's logs at head, kept by blob id: most writers' stay as they
+   * are from sync to sync, and one of 50,000 notes takes a quarter of a second to read.
+   */
+  private workspaceLogIds(
+    logs: ReadonlyArray<readonly [string, string]>,
+    parts: ReadonlyMap<string, Uint8Array>,
+  ): Y.ContentIds[] {
+    const before = logIdsOf.get(this.replica);
+    const kept = new Map<string, Y.ContentIds>();
+    for (const log of logs) {
+      const blob = this.files.get(log[0]);
+      if (blob === undefined) continue;
+      const ids = before?.get(blob) ?? idsOf([log], parts)[0];
+      if (ids) kept.set(blob, ids);
+    }
+    logIdsOf.set(this.replica, kept);
+    return [...kept.values()];
+  }
+
+  /** The ids of the WorkspaceDoc's log this commit writes, for the next sync, which finds it at head. */
+  private async keepOwnLogIds(
+    { bytes, added }: { readonly bytes: Uint8Array; readonly added: Y.ContentIds },
+    pathAtHead: string | undefined,
+  ): Promise<void> {
+    const known = logIdsOf.get(this.replica);
+    const atHead = pathAtHead && known?.get(this.files.get(pathAtHead) ?? '');
+    if (pathAtHead && !atHead) return;
+    const ids = atHead ? Y.mergeContentIds([atHead, added]) : added;
+    logIdsOf.set(this.replica, new Map([...(known ?? []), [await gitBlobSha(bytes), ids]]));
   }
 
   /**

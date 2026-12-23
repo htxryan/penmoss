@@ -107,6 +107,16 @@ export { coverageNotice };
 /** `{ description }` when there is one, so results without one stay as they were. */
 const described = (description: string | null | undefined) => (description ? { description } : {});
 
+/** How long `warm` works before it lets other calls in. */
+const WARM_SLICE_MS = 12;
+
+/** What `warm` takes. */
+export interface WarmOptions {
+  readonly pause: () => Promise<void>;
+  readonly stopped: () => boolean;
+  readonly now?: () => number;
+}
+
 export class LocalSearch {
   private readonly index = new LocalSearchIndex();
   private readonly indexed = new Map<string, number>();
@@ -121,26 +131,8 @@ export class LocalSearch {
     const liveList = this.notes.live({ items: true });
     let matched = 0;
     for (const note of liveList) {
-      const prev = this.indexed.get(note.id);
-      if (prev !== undefined) {
-        matched += 1;
-        if (prev === note.rev) continue;
-        this.index.remove(note.id);
-      }
-      const doc: LocalSearchDocument = {
-        id: note.id,
-        title: note.title,
-        body: note.key ? `${note.key}\n${note.text}` : note.text,
-        tags: note.tags,
-        headings: note.headings,
-        ...(note.tasks.length ? { tasks: note.tasks } : {}),
-        updatedAt: note.updatedAt,
-      };
-      this.index.add(doc);
-      this.indexed.set(note.id, note.rev);
-      const otherNames = isPluginKind(note.kind) ? [] : aliasesOf(note.properties);
-      if (otherNames.length > 0) this.aliases.set(note.id, otherNames);
-      else this.aliases.delete(note.id);
+      if (this.indexed.has(note.id)) matched += 1;
+      this.take(note);
     }
     if (matched < this.indexed.size) {
       const liveIds = new Set(liveList.map((note) => note.id));
@@ -152,6 +144,46 @@ export class LocalSearch {
         }
       }
     }
+  }
+
+  /** Indexes a note as it is now, unless it is already. */
+  private take(note: NoteInfo): void {
+    if (this.indexed.get(note.id) === note.rev) return;
+    const doc: LocalSearchDocument = {
+      id: note.id,
+      title: note.title,
+      body: note.key ? `${note.key}\n${note.text}` : note.text,
+      tags: note.tags,
+      headings: note.headings,
+      ...(note.tasks.length ? { tasks: note.tasks } : {}),
+      updatedAt: note.updatedAt,
+    };
+    // Replaces what was indexed for it.
+    this.index.add(doc);
+    this.indexed.set(note.id, note.rev);
+    const otherNames = isPluginKind(note.kind) ? [] : aliasesOf(note.properties);
+    if (otherNames.length > 0) this.aliases.set(note.id, otherNames);
+    else this.aliases.delete(note.id);
+  }
+
+  /**
+   * Reads and indexes the notes ahead of the first search, awaiting `pause` between slices, until
+   * it is done (true) or `stopped`. A search meanwhile does the rest itself, and puts right what
+   * changed or went since (`refresh`).
+   */
+  async warm(options: WarmOptions): Promise<boolean> {
+    const now = options.now ?? (() => performance.now());
+    let began = now();
+    for (const { id, folderId } of this.notes.entries()) {
+      if (now() - began >= WARM_SLICE_MS) {
+        await options.pause();
+        if (options.stopped()) return false;
+        began = now();
+      }
+      const note = this.notes.describe(id, folderId);
+      if (note && !note.deleted && note.kind !== 'base') this.take(note);
+    }
+    return true;
   }
 
   useMeaning(meaning: LocalMeaning | null): void {

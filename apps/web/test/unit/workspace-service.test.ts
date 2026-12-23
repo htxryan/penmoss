@@ -49,6 +49,34 @@ describe('Workspace', () => {
     expect(state.snapshot.notes).toMatchObject([{ id: '01NOTE', folderId: projects }]);
   });
 
+  it('hears of changes again once restored, and stores them', async () => {
+    const store = memoryNotes();
+    const first = setup(store).workspace;
+    await first.start();
+    first.createFolder('Projects', null);
+    await first.flush();
+
+    const second = setup(store).workspace;
+    // One made while the stored tree is still being read, and one after.
+    const starting = second.start();
+    second.createFolder('Early', null);
+    await starting;
+    const names = () => second.getState().snapshot.folders.map((folder) => folder.name);
+    expect(names().sort()).toEqual(['Early', 'Projects']);
+    second.createFolder('Late', null);
+    expect(names().sort()).toEqual(['Early', 'Late', 'Projects']);
+    await second.flush();
+
+    const third = setup(store).workspace;
+    await third.start();
+    expect(
+      third
+        .getState()
+        .snapshot.folders.map((folder) => folder.name)
+        .sort(),
+    ).toEqual(['Early', 'Late', 'Projects']);
+  });
+
   it('never lists the workspace record as a note', async () => {
     const store = memoryNotes();
     const { workspace } = setup(store);

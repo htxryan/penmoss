@@ -133,6 +133,7 @@ export function serveEngine(port: FramePort, storage: PageStorage): Channel {
         ...(typeof input['closingSyncMs'] === 'number'
           ? { closingSyncMs: input['closingSyncMs'] }
           : {}),
+        ...(typeof input['warmDelayMs'] === 'number' ? { warmDelayMs: input['warmDelayMs'] } : {}),
         transport,
         secrets,
         kv,

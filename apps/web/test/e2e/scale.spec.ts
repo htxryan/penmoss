@@ -199,6 +199,17 @@ test('measures the window on a big notebook @perf', async ({ browser }) => {
     () => field.fill('ba'),
     () => results.first().waitFor(),
   );
+  await step(
+    'search, no match again',
+    () => field.fill('zzzznothing'),
+    () => results.first().waitFor({ state: 'detached' }),
+  );
+  // No note has the last letter as a word, so the words before it are searched again (A2017).
+  await step(
+    'search, a common word and a letter no note has',
+    () => field.fill('ba ж'),
+    () => results.first().waitFor(),
+  );
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
 

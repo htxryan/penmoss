@@ -118,7 +118,17 @@ data class CaptureUi(
     /** A page will be saved: always a new note in Inbox, so the destination rests. */
     val clipping: Boolean
         get() = link != null && (pageText || screenshot)
+
+    /** The sheet once Settings is read: what the person chose meanwhile stays (`picks`). */
+    fun startedFrom(picks: CapturePicks, destination: String, pageText: Boolean, screenshot: Boolean): CaptureUi = copy(
+        destination = picks.destination ?: destination,
+        pageText = picks.pageText ?: pageText,
+        screenshot = picks.screenshot ?: screenshot,
+    )
 }
+
+/** What the person chose on this sheet (kept through rotation); null: as Settings starts it. */
+data class CapturePicks(val destination: String? = null, val pageText: Boolean? = null, val screenshot: Boolean? = null)
 
 /**
  * The capture sheet (T34, A340): over the app it was opened from, the text to

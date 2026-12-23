@@ -115,6 +115,7 @@ function fakeApp(options: {
   const cancels = { count: 0 };
   const statuses: GitSyncStatus[] = [];
   const changed = { count: 0 };
+  const logs: string[] = [];
   /** What the page handed Room to keep aside (A886): each copy withheld from the push. */
   const withheld: Array<{
     noteId: string;
@@ -202,6 +203,7 @@ function fakeApp(options: {
   apps.push(app);
   app.on('status', (status) => statuses.push(status as GitSyncStatus));
   app.on('changed', () => changed.count++);
+  app.on('log', (line) => logs.push(String(line)));
   const kv = memoryEngineKv();
   serveEngine(pagePort, { open: () => Promise.resolve(kv), forget: () => Promise.resolve() });
   /** One of the app's calls to the notebook (A1753, A1984), as `{ ok, code, json }`. */
@@ -220,7 +222,20 @@ function fakeApp(options: {
       json: { error: { code, message, keys, settings } } as Record<string, unknown>,
     };
   };
-  return { app, call, purges, restores, cancels, statuses, changed, base, kv, withheld, keeps };
+  return {
+    app,
+    call,
+    purges,
+    restores,
+    cancels,
+    statuses,
+    changed,
+    logs,
+    base,
+    kv,
+    withheld,
+    keeps,
+  };
 }
 
 /** The app's `git.listDir` and `git.readBlobs` (A1789), as JGitTransport answers them. */
@@ -293,6 +308,53 @@ describe('frames (A873)', () => {
     expect(() => decodeFrame(encodeFrame({ k: 'x', a: new Uint8Array([1]) }).slice(0, -1))).toThrow(
       FrameError,
     );
+  });
+});
+
+describe('search made ready (A2019)', () => {
+  const open = (front: boolean) => ({
+    notebookId: NOTEBOOK,
+    name: 'Work',
+    create: true,
+    host: 'github.com',
+    label: 'Penmoss for Android (Pixel)',
+    front,
+    warmDelayMs: 10,
+  });
+
+  it('once the app is in front, and not before', async () => {
+    const phone = fakeApp({ remote: new MemoryRemote() });
+    await phone.app.call('open', open(false));
+    expect((await settle(phone.app)).phase).toBe('synced');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(phone.logs).toEqual([]);
+    await phone.app.call('front', { front: true });
+    await vi.waitFor(() => expect(phone.logs).toEqual([expect.stringMatching(/^search ready in/)]));
+  });
+
+  it('on a new phone, only after its first sync', async () => {
+    const remote = new MemoryRemote();
+    const mac = fakeApp({ remote });
+    await mac.app.call('open', open(false));
+    expect((await settle(mac.app)).phase).toBe('synced');
+    let down = true;
+    const phone = fakeApp({
+      remote,
+      transport: (base) => {
+        const fetch = base.fetch.bind(base);
+        base.fetch = () =>
+          down ? Promise.reject(new GitTransportError('network', 'No network')) : fetch();
+        return base;
+      },
+    });
+    const ready = () => phone.logs.filter((line) => line.startsWith('search ready'));
+    await phone.app.call('open', { ...open(true), create: false });
+    expect((await settle(phone.app)).phase).toBe('offline');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(ready()).toEqual([]);
+    down = false;
+    expect((await settle(phone.app)).phase).toBe('synced');
+    await vi.waitFor(() => expect(ready()).toHaveLength(1));
   });
 });
 

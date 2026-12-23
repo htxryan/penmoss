@@ -145,8 +145,18 @@ export class Workspace {
       replica: this.replica,
       store: this.store,
       mergeRecords,
+      restoring: (apply) => {
+        off();
+        try {
+          apply();
+        } finally {
+          off = this.replica.onUpdate(changed);
+          changed();
+        }
+      },
     });
-    this.replica.onUpdate(() => this.update({ snapshot: readWorkspace(this.replica.doc) }));
+    const changed = () => this.update({ snapshot: readWorkspace(this.replica.doc) });
+    let off = this.replica.onUpdate(changed);
     this.state = { snapshot: readWorkspace(this.replica.doc), loaded: false };
   }
 
