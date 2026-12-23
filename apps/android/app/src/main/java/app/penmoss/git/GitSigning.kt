@@ -63,7 +63,7 @@ internal fun NewSigningKey(
     }
     ConfirmDialog(
         title = "Make ${if (ed25519) "an Ed25519" else "a New P-256"} Signing Key?",
-        body = "This deletes this phone's signing key and makes $kind key in its place, for every git notebook on this phone. $who " +
+        body = "This deletes this phone’s signing key and makes $kind key in its place, for every git notebook on this phone. $who " +
             "Its commits show Unverified on GitHub until you add its public key to GitHub as a signing key (Settings → SSH and GPG keys); remove the old key there afterwards. Nothing in the repositories changes.",
         confirmLabel = "Make the Key",
         confirmEvent = "settings.git-notebooks.signing-key.new.confirm",
@@ -118,7 +118,7 @@ internal fun SigningKey(ui: GitNotebooksUi, actions: GitNotebooksActions) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Signing Key", style = MaterialTheme.roles.groupHead)
         Text(
-            "Made in this phone's Keystore; it never leaves the phone. Add it to GitHub as a signing key (Settings → SSH and GPG keys → New SSH key, Key type: Signing Key), with your commit email verified on your account, so its commits show Verified.",
+            "Made in this phone’s Keystore; it never leaves the phone. Add it to GitHub as a signing key (Settings → SSH and GPG keys → New SSH key, Key type: Signing Key), with your commit email verified on your account, so its commits show Verified.",
             style = MaterialTheme.roles.help,
         )
         Text(key, Modifier.fillMaxWidth().testTag("gitSigningKey"), style = MaterialTheme.roles.code)
@@ -128,7 +128,7 @@ internal fun SigningKey(ui: GitNotebooksUi, actions: GitNotebooksActions) {
             TextButton(onClick = trackedClick("settings.git-notebooks.signing-key.new-ed25519") { making = CommitKeyType.ED25519 }, Modifier.testTag("gitSigningKeyNewEd25519")) { Text("Make an Ed25519 Key") }
         }
         Text(
-            "Make a New Key is P-256, which every phone's Keystore has; Ed25519 works where this phone's Keystore has it, and your key stays as it is where it does not.",
+            "Make a New Key is P-256, which every phone’s Keystore has; Ed25519 works where this phone’s Keystore has it, and your key stays as it is where it does not.",
             style = MaterialTheme.roles.help,
         )
     }

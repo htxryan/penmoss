@@ -113,7 +113,7 @@ describe('dates', () => {
   });
 
   it('refuses text that is not a duration after a date', () => {
-    expect(problem('now() - "soon"').message).toMatch(/isn't a duration/);
+    expect(problem('now() - "soon"').message).toMatch(/isn’t a duration/);
     expect(ev('now().date() + " is the day"')).toBe('2026-12-03 is the day');
   });
 });

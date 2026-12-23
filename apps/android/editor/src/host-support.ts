@@ -104,7 +104,7 @@ export const SELECTION_COUNT_MS = 150;
 export const SOURCE_DELAY_MS = 50;
 
 /** What the page says when the app's clipboard write fails, as the web says it. */
-export const COPY_REFUSED = "Copying wasn't allowed here";
+export const COPY_REFUSED = 'Copying wasn’t allowed here';
 
 /** The Block menu's actions: the shared editor commands (T40 P8, ED5). */
 export const BLOCK_COMMANDS: Record<BlockAction, string> = {

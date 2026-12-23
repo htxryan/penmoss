@@ -63,7 +63,7 @@ describe('notesView', () => {
   it('shows what a stable update brings: after this build, up to the offered one', () => {
     const view = notesView(FILE, '0.2.0', '0.2.1');
     if (view.status !== 'ok') throw new Error(view.status);
-    expect(view.offered?.title).toBe("What's New in 0.2.1");
+    expect(view.offered?.title).toBe('What’s New in 0.2.1');
     expect(read(view.offered)?.flatMap(([, texts]) => texts)).toEqual([
       'Release notes in the app.',
       'Search ranks titles first.',
@@ -124,7 +124,7 @@ describe('notesView', () => {
   it('shows what an Alpha update brings, build by build', () => {
     const view = notesView(FILE, '0.2.2-alpha.1183', '0.2.2-alpha.1185');
     if (view.status !== 'ok') throw new Error(view.status);
-    expect(view.offered?.title).toBe("What's New in Build 1185");
+    expect(view.offered?.title).toBe('What’s New in Build 1185');
     expect(view.offered?.builds).toBe(true);
     expect(read(view.offered)).toEqual([['Fixed', ['Daily notes open on the right day.']]]);
   });

@@ -245,7 +245,7 @@ class SearchScreensTest {
     @Test
     fun saysNoNotesMatchOnlyWhenNoActionMatchesEither() {
         compose.setContent { PenmossTheme { SearchScreen("week", {}, answer(), onBack = {}, onOpen = {}, actions = searchActionsFor("week", false)) } }
-        compose.onNodeWithText("This Week's Note").assertIsDisplayed()
+        compose.onNodeWithText("This Week’s Note").assertIsDisplayed()
         compose.onNodeWithText("No notes match “week”").assertDoesNotExist()
     }
 

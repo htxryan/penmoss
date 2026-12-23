@@ -263,7 +263,7 @@ class Evaluator {
       this.fail(cached.error.message, at);
     }
     const formulas = this.ctx.formulas ?? {};
-    if (!Object.hasOwn(formulas, name)) this.fail(`There's no formula called “${name}”.`, at);
+    if (!Object.hasOwn(formulas, name)) this.fail(`There’s no formula called “${name}”.`, at);
     if (this.stack.includes(name)) {
       this.fail(
         `Circular formula: ${[...this.stack.slice(this.stack.indexOf(name)), name].join(' → ')}.`,
@@ -382,7 +382,7 @@ class Evaluator {
       return key >= 0 && key < items.length ? items[key]! : null;
     }
     if (typeof key === 'string') return this.field(object, key, node);
-    return this.fail(`${capital(word(object))} can't be read by ${word(key)}.`, node.index);
+    return this.fail(`${capital(word(object))} can’t be read by ${word(key)}.`, node.index);
   }
 
   private call(
@@ -409,7 +409,7 @@ class Evaluator {
     if (callee.type === 'name') {
       if (callee.name === 'if') return this.ifCall(node, vars);
       const global = own(GLOBALS, callee.name);
-      if (!global) this.fail(`There's no function called “${callee.name}”.`, callee);
+      if (!global) this.fail(`There’s no function called “${callee.name}”.`, callee);
       return global(invocation(callee.name));
     }
     if (callee.type !== 'member') return this.fail('Only a function can be called.', callee);
@@ -450,7 +450,7 @@ class Evaluator {
       const d = value as DurationValue;
       return duration(-d.months, -d.ms);
     }
-    return this.fail(`${capital(word(value))} can't be negative.`, node);
+    return this.fail(`${capital(word(value))} can’t be negative.`, node);
   }
 
   private binary(
@@ -534,7 +534,7 @@ class Evaluator {
       if (by && (operator === '+' || operator === '-'))
         return addDuration(d, by, operator === '+' ? 1 : -1);
       if (rt === 'string' && operator === '-') {
-        this.fail(`“${right as string}” isn't a duration, such as "1d" or "2 hours".`, at);
+        this.fail(`“${right as string}” isn’t a duration, such as "1d" or "2 hours".`, at);
       }
     }
     if (lt === 'duration' && rt === 'date' && operator === '+') {
@@ -549,7 +549,7 @@ class Evaluator {
       }
       if (rt === 'number' && (operator === '*' || operator === '/')) {
         const n = right as number;
-        if (operator === '/' && n === 0) this.fail("A duration can't be divided by 0.", at);
+        if (operator === '/' && n === 0) this.fail('A duration can’t be divided by 0.', at);
         const scale = operator === '*' ? n : 1 / n;
         return duration(Math.round(d.months * scale), Math.round(d.ms * scale));
       }
@@ -568,7 +568,7 @@ class Evaluator {
       '%': 'divided by',
     }[operator];
     const [first, second] = operator === '-' ? [right, left] : [left, right];
-    return this.fail(`${capital(word(first))} can't be ${verb} ${word(second)}.`, at);
+    return this.fail(`${capital(word(first))} can’t be ${verb} ${word(second)}.`, at);
   }
 }
 

@@ -257,7 +257,7 @@ describe('a base’s rows (PEN-268)', () => {
       expect.objectContaining({
         where: 'formula',
         name: 'stars',
-        message: "There's no formula called “stars”.",
+        message: 'There’s no formula called “stars”.',
       }),
     ]);
     // `this` is the base, or the note it is seen beside.

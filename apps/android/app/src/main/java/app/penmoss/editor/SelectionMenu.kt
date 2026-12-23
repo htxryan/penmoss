@@ -228,7 +228,7 @@ object NoteClipboard {
         set: ((ClipData) -> Unit)? = null,
     ): String? {
         val manager = context.getSystemService(ClipboardManager::class.java)
-        val write = set ?: manager?.let { it::setPrimaryClip } ?: return "Copying wasn't allowed here"
+        val write = set ?: manager?.let { it::setPrimaryClip } ?: return "Copying wasn’t allowed here"
         // A long note as rich text can pass Binder's 1 MB limit (review S2): the text alone, then a word.
         if (runCatching { write(clipData(clip)) }.isFailure) {
             if (clip.html == null || runCatching { write(ClipData.newPlainText(LABEL, clip.text)) }.isFailure) return TOO_LARGE
@@ -247,7 +247,7 @@ object NoteClipboard {
     }
 
     /** What a copy too large for the clipboard says. */
-    const val TOO_LARGE = "That's too much to copy here. Copy less of the note."
+    const val TOO_LARGE = "That’s too much to copy here. Copy less of the note."
 
     /** What a rich copy too large for the clipboard says when its text went instead. */
     const val TEXT_ONLY = "Copied as text: the rich text was too large to copy."

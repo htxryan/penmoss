@@ -17,8 +17,8 @@ With a hardware keyboard on Android, or in a [browser](/docs/browser/) on Window
 | Quick Open Note…               | ⌘P      | Ctrl+P                  |
 | Search Notes…                  | ⌘⇧F     | Ctrl+Shift+F            |
 | Switch to a Recent Note        | ⌘E      | Ctrl+E                  |
-| Today's Note                   | ⌘D      | Ctrl+D                  |
-| This Week's Note               | ⌘⌥W     | Alt+W, Ctrl+Shift+W     |
+| Today’s Note                   | ⌘D      | Ctrl+D                  |
+| This Week’s Note               | ⌘⌥W     | Alt+W, Ctrl+Shift+W     |
 | Graph                          | ⌘⌥G     | Ctrl+Shift+G            |
 | Preview a Link (point at it)   | Hold ⌘  | Hold Ctrl               |
 | Back / Forward                 | ⌘[ / ⌘] | Alt+← / Alt+→           |

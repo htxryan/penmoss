@@ -232,7 +232,7 @@ class EditorToolsTest {
         compose.onNodeWithTag("block-paragraph").assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
         compose.onNodeWithTag("block-heading1").assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, false))
         choices = BlockChoices(BlockPurpose.TURN_INTO, "", emptyList())
-        compose.onNodeWithTag("blockNone").assertTextEquals("This can't be turned into another kind here.")
+        compose.onNodeWithTag("blockNone").assertTextEquals("This can’t be turned into another kind here.")
     }
 
     @Test

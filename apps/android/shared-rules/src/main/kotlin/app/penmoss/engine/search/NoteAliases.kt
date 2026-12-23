@@ -15,8 +15,15 @@ object NoteAliases {
     private val MARKS = Regex("\\p{M}+")
     private val WORDS = Regex("[^\\p{L}\\p{N}]+")
 
-    /** Text folded as core folds it: accents dropped, lower case. */
-    fun fold(text: String): String = MARKS.replace(Normalizer.normalize(text, Normalizer.Form.NFD), "").lowercase()
+    private val APOSTROPHES = Regex("[‘’]")
+    private val QUOTES = Regex("[“”]")
+
+    /** Text folded as core's `foldText` folds it: accents dropped, curly quotes straight, lower case. */
+    fun fold(text: String): String =
+        MARKS.replace(Normalizer.normalize(text, Normalizer.Form.NFD), "")
+            .replace(APOSTROPHES, "'")
+            .replace(QUOTES, "\"")
+            .lowercase()
 
     /** The aliases in a property's value as stored (its JSON). */
     fun of(valueJson: String?): List<String> {

@@ -880,7 +880,7 @@ describe('what Status says when a sync fails (A824, A859)', () => {
       failure: 'auth: “Can’t sign in to <host>”, with the token way out',
       error: new GitTransportError('auth', 'Authentication failed'),
       phase: 'stopped',
-      words: "Can't sign in to github.com",
+      words: 'Can’t sign in to github.com',
       also: { code: 'auth' },
     },
     {
@@ -894,7 +894,7 @@ describe('what Status says when a sync fails (A824, A859)', () => {
       failure: 'no network: “Can’t reach <host>”',
       error: new GitTransportError('network', 'x'),
       phase: 'offline',
-      words: "Can't reach github.com",
+      words: 'Can’t reach github.com',
       also: {},
     },
     {

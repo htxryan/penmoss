@@ -102,7 +102,7 @@ class RootSnackbarTest {
             says { root.deleteFolder(FolderItem(garden, "Kitchen")) },
         )
         // A folder gone meanwhile is said as an error.
-        assertEquals(Said("That folder isn't on this phone any more.", SnackbarTone.Error), says { root.renameFolder("gone", "Shed") })
+        assertEquals(Said("That folder isn’t on this phone any more.", SnackbarTone.Error), says { root.renameFolder("gone", "Shed") })
         assertEquals(null, ShadowToast.getTextOfLatestToast())
     }
 

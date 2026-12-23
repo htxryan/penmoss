@@ -474,7 +474,7 @@ class ScreensTest {
     @Test
     fun aMessageOffersItsAction() {
         var tried = 0
-        compose.setContent { PenmossTheme { CenteredMessage("This note isn't on the phone yet.", action = "Try again" to { tried++ }) } }
+        compose.setContent { PenmossTheme { CenteredMessage("This note isn’t on the phone yet.", action = "Try again" to { tried++ }) } }
         compose.onNodeWithTag("messageAction").assertTextEquals("Try again").performClick()
         assertEquals(1, tried)
     }

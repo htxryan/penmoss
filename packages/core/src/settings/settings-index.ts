@@ -733,7 +733,7 @@ export const PHONE_SETTINGS_INDEX: readonly PhoneSettingIndexSpec[] = [
     ['reorder', 'sidebar'],
   ),
   phoneEntry('Show Notebook Names', 'Home', 'home', 'In Quick Access', ['quick access']),
-  phoneEntry('Notes in the Sidebar', 'Home', 'home', "Quick Access's notes, one tap each", [
+  phoneEntry('Notes in the Sidebar', 'Home', 'home', 'Quick Access’s notes, one tap each', [
     'quick access',
     'drawer',
     'menu',

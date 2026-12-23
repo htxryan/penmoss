@@ -105,7 +105,7 @@ export function describeFailure(
           status: {
             phase: 'offline',
             code: error.code,
-            detail: `Can't reach ${host}. ${kept}`,
+            detail: `Can’t reach ${host}. ${kept}`,
             hostMessage,
           },
           log: false,
@@ -115,7 +115,7 @@ export function describeFailure(
           status: {
             phase: 'stopped',
             code: 'auth',
-            detail: `Can't sign in to ${host}. ${words.signIn}. ${kept}`,
+            detail: `Can’t sign in to ${host}. ${words.signIn}. ${kept}`,
             hostMessage,
           },
           log: false,

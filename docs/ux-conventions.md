@@ -17,6 +17,7 @@ A design for Penmoss (a plan's mockups, a prototype, a deck, a page of the site)
 - **Title Case** for every title, heading, button, menu item, tab and dialog name, and every field label, legend, column heading, confirmation question, status or state name, chip, and filter or funnel value (A1645). Articles, conjunctions and short prepositions stay lower case unless first or last ("Move to Folder", "Keep at Most", "Sign In with GitHub"); a verb's particle is capitalised ("Sign In Again"); "ID", never "Id". Sentences, hints and help text stay in sentence case. The UI audit checks labels with `scripts/title-case.cjs`.
 - **People's names for things**, never raw ids, enum values or keys ("Claude Code", not `claude-code`).
 - **British spelling** in the interface: colour, licence, organise.
+- **Curly quotes and apostrophes** in the interface: “Today’s Note”, not "Today's Note". Matching takes either (A2015).
 - Short action names on buttons, such as **Restore**, **Revert** and **Copy**. The full name goes in the tooltip and the accessible name.
 - An action that opens something more (a dialog, a picker) ends with **…**.
 - **No noise labels** (PEN-318). A control's name is enough. Add help text only when someone would get it wrong without it. No sentence that describes what a setting does, where it syncs, how a preview is drawn or what a choice means; no theme or option descriptions; no page subtitles; no (i) buttons on a page. A line that reports something that just happened, or a live state such as a notebook's sync status, is fine.

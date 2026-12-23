@@ -101,7 +101,7 @@ test('the menu bar icon: on by default, off and on from Settings → Quick Captu
         label: 'Quick Capture',
         ...(registered ? { accelerator } : {}),
       },
-      { id: 'tray.today', label: "Open Today's Journal" },
+      { id: 'tray.today', label: 'Open Today’s Journal' },
       '-',
     ]);
   expect((await trayMenu(app))?.at(-1)).toEqual({ id: 'tray.open', label: 'Open Penmoss' });

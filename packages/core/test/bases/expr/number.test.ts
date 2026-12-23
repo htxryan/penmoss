@@ -50,10 +50,10 @@ describe('numbers', () => {
 
   it('refuses arithmetic that makes no sense, pointing at it', () => {
     expect(problem('pages * genres')).toEqual({
-      message: "A number can't be multiplied by a list.",
+      message: 'A number can’t be multiplied by a list.',
       at: 'pages * genres',
     });
-    expect(problem('true - 1').message).toBe("A number can't be taken from a checkbox.");
+    expect(problem('true - 1').message).toBe('A number can’t be taken from a checkbox.');
   });
 });
 

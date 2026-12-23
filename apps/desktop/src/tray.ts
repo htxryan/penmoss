@@ -91,7 +91,7 @@ export function trayMenuTemplate(
   }));
   return [
     capture,
-    { id: 'tray.today', label: "Open Today's Journal", click: () => actions.today() },
+    { id: 'tray.today', label: 'Open Today’s Journal', click: () => actions.today() },
     { type: 'separator' },
     ...(notes.length > 0 ? [...notes, { type: 'separator' as const }] : []),
     { id: 'tray.open', label: 'Open Penmoss', click: () => actions.showMain() },

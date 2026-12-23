@@ -109,7 +109,7 @@ export abstract class HostNotes extends HostEditing {
     if (!open.comments) {
       // The app's list of sessions (T60) is no request of Ryan's: nothing to say.
       if (message.type === 'commentSessions') return;
-      this.notice(message.noteId, "This note can't take comments here.");
+      this.notice(message.noteId, 'This note can’t take comments here.');
       return;
     }
     open.comments.handle(message);
@@ -311,7 +311,7 @@ export abstract class HostNotes extends HostEditing {
       compactedPending = compact(message.pending);
     } catch (error) {
       replica.destroy();
-      this.fail(noteId, `The note's stored data could not be read: ${String(error)}`);
+      this.fail(noteId, `The note’s stored data could not be read: ${String(error)}`);
       return;
     }
 
