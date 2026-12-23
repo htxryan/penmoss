@@ -23,6 +23,7 @@ import app.penmoss.ui.RootUi
 import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.NoteItem
 import app.penmoss.ui.common.SnackbarTone
+import app.penmoss.ui.common.collectKept
 import app.penmoss.ui.common.say
 import app.penmoss.ui.leave
 import app.penmoss.ui.open
@@ -147,7 +148,7 @@ internal fun TagsRoute(
     merging?.let { from ->
         MergeTagDialog(
             from = from,
-            tree = tree,
+            tree = tree.orEmpty(),
             notes = noteTags,
             descriptions = descriptions,
             unsent = unsent,
@@ -174,9 +175,9 @@ internal const val TAG_UNDO_MS = 8_000L
 /** A tag's notes' route (TG2). */
 @Composable
 internal fun TaggedRoute(graph: NotebookGraph, tag: String, onBack: () -> Unit, onOpen: (String) -> Unit, onNoteLongPress: (NoteItem) -> Unit) {
-    val notes by remember(graph, tag) {
+    val notes by collectKept("tagged", tag) {
         graph.store.index.observeTagged(tag).map { Items.notes(it, System.currentTimeMillis()) }.distinctUntilChanged().flowOn(Dispatchers.Default)
-    }.collectAsStateWithLifecycle(emptyList())
+    }
     TaggedNotesScreen(tag, notes, onBack, onOpen, onNoteLongPress)
 }
 

@@ -31,6 +31,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -941,6 +942,7 @@ class NoteEditorControllerTest {
         kind: PeriodKind = PeriodKind.DAILY,
         day: String? = null,
         waitMs: Long = 60_000,
+        salt: suspend () -> String = { "01JBNOTEBOOK000000000000A1" },
     ) = NoteEditorController(
         "periodic",
         store,
@@ -954,6 +956,7 @@ class NoteEditorControllerTest {
         onPeriodicMade = { made += it },
         onPageError = { pageErrors += it },
         periodicWaitMs = waitMs,
+        periodicSalt = salt,
     )
 
     private fun seedSettings() = runBlocking {
@@ -1011,6 +1014,48 @@ class NoteEditorControllerTest {
             FromEditor.CreatedPeriodic(PageNote("d1", "2026-10-21", "U1"), PeriodKind.DAILY, "2026-10-21", "2026-10-21"),
         )
         assertEquals(1, runBlocking { db.updates().updates("d1", UpdateEntity.PENDING).size })
+    }
+
+    /** The note made here is the one the Mac makes (A820): named with the notebook's salt, past the purged (A828). */
+    @Test
+    fun asksForThePeriodsNoteUnderTheNotebooksSalt() {
+        runBlocking {
+            store.periodic.addPeriodicNote(PageNote("p1", "2026-10-21", "U1"), "daily", "2026-10-21", "daily", "2026-10-21")
+            db.notes().markGone("p1")
+        }
+        val controller = periodicController(day = "2026-10-21")
+        page(controller, FromEditor.Ready)
+        waitFor { sent.filterIsInstance<ToEditor.CreatePeriodic>().isNotEmpty() }
+        val asked = sent.filterIsInstance<ToEditor.CreatePeriodic>().single()
+        assertEquals("01JBNOTEBOOK000000000000A1", asked.salt)
+        assertEquals(listOf("p1"), asked.purged)
+    }
+
+    @Test
+    fun neverGuessesTheSaltOfThePeriodsNote() {
+        val controller = periodicController(salt = { error("not cloned") })
+        page(controller, FromEditor.Ready)
+        waitFor { controller.state.value.phase == EditorUiState.Phase.UNAVAILABLE }
+        assertEquals("The note could not be made.", controller.state.value.message)
+        assertEquals(emptyList<ToEditor>(), sent.filterIsInstance<ToEditor.CreatePeriodic>())
+    }
+
+    /** A day written on this phone before its notes took the notebook's salt opens that note, not a new empty one. */
+    @Test
+    fun opensTheNoteThePhoneAlreadyHasForThePeriodUnderAnOlderId() {
+        runBlocking {
+            store.periodic.addPeriodicNote(PageNote("older", "2026-10-21", "U1"), "daily", "2026-10-21", "daily", "2026-10-21")
+        }
+        val controller = periodicController(day = "2026-10-21")
+        page(controller, FromEditor.Ready)
+        waitFor { sent.filterIsInstance<ToEditor.CreatePeriodic>().isNotEmpty() }
+        page(
+            controller,
+            FromEditor.CreatedPeriodic(PageNote("salted", "2026-10-21", "U2"), PeriodKind.DAILY, "2026-10-21", "2026-10-21"),
+        )
+        waitFor { made.isNotEmpty() }
+        assertEquals(listOf("older"), made.toList())
+        assertNull(runBlocking { store.editor.note("salted") })
     }
 
     @Test

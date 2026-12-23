@@ -11,6 +11,7 @@ import { fromBase64, toBase64 } from 'lib0/buffer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as core from '@penmoss/core';
 import { periodicNote } from '@penmoss/model/periodic';
+import { periodicNoteId } from '@penmoss/core/periodic';
 import { EDIT_IDLE_MS, EDIT_MAX_WAIT_MS, EditorHost, TEXT_IDLE_MS } from '../src/host';
 import { openLightbox, openLightboxNow } from '@penmoss/editor';
 import { capNoteText } from '@penmoss/core/note-text';
@@ -822,6 +823,34 @@ describe('periodic notes (T40 P5)', () => {
       periodic('daily', null, Date.parse('2026-10-21T13:10:00Z'), 'America/Chicago', '## Other\n'),
     );
     expect((await madeOf(otherSent)).note.update).not.toBe(expected.update);
+  });
+
+  it('names the note with the notebook salt, as the Mac and the browser do', async () => {
+    const at = Date.parse('2026-10-21T13:10:00Z');
+    const salt = '01JBNOTEBOOK000000000000A1';
+    const own = periodicNoteId('daily', '2026-10-21', salt);
+    const { host, sent } = page();
+    host.handle({ ...periodic('daily', null, at), salt });
+    const answer = await madeOf(sent);
+    expect(answer.note.id).toBe(own);
+    expect(own).not.toBe(periodicNoteId('daily', '2026-10-21'));
+    const doc = bytesOf(answer.note.update);
+    expect(readTitle(doc)).toBe('2026-10-21');
+    // The imported workspace's notebook has an empty salt: the workspace's own ids (A1021).
+    const { host: imported, sent: importedSent } = page();
+    imported.handle({ ...periodic('daily', null, at), salt: '' });
+    expect((await madeOf(importedSent)).note.id).toBe(periodicNoteId('daily', '2026-10-21'));
+  });
+
+  it('takes the next salt for a day whose note was deleted for good (A828)', async () => {
+    const salt = '01JBNOTEBOOK000000000000A1';
+    const { host, sent } = page();
+    host.handle({
+      ...periodic('daily', '2026-10-21', Date.parse('2026-10-21T13:10:00Z')),
+      salt,
+      purged: [periodicNoteId('daily', '2026-10-21', salt)],
+    });
+    expect((await madeOf(sent)).note.id).toBe(periodicNoteId('daily', '2026-10-21', `${salt}#2`));
   });
 
   it('reads today in the synced time zone, never the phone zone', async () => {

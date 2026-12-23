@@ -383,6 +383,14 @@ class ScreensTest {
         compose.onNodeWithText("This folder is empty.").assertIsDisplayed()
     }
 
+    /** Not yet read is not empty: saying so flashed on every way back from a note. */
+    @Test
+    fun aFolderStillBeingReadDoesNotSayItIsEmpty() {
+        compose.setContent { PenmossTheme { FolderScreen("Garden", emptyList(), emptyList(), {}, {}, {}, loaded = false) } }
+        compose.onNodeWithText("Garden").assertIsDisplayed()
+        compose.onNodeWithText("This folder is empty.").assertDoesNotExist()
+    }
+
     @Test
     fun rowsAreButtons() {
         compose.setContent { PenmossTheme { NoteList(listOf(note("a", "A")), onOpen = {}) } }

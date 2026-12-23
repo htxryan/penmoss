@@ -73,11 +73,13 @@ class GitSource internal constructor(private val hub: GitNotebookHub, val localI
                 (
                     hub.makeGraph?.invoke(localId, entry.notebookId, entry.name) ?: run {
                         val api = GitNotebookApi(asks) { engine() }
-                        NotebookGraph(hub.context, hub.main(), PenmossDatabase.open(hub.context, GitNotebookHub.databaseName(localId)), localId, entry.notebookId, entry.name, api)
+                        NotebookGraph(hub.context, hub.main(), PenmossDatabase.open(hub.context, GitNotebookHub.databaseName(localId)), localId, entry.notebookId, entry.name, api, salt = { hub.notebooks.salt(localId) })
                     }
                 ).also { graph ->
                         graph.sync.start()
                         made = graph
+                        // A notebook added before its salt was kept reads it once, ahead of Today.
+                        if (entry.salt == null) hub.io.launch { attempt { hub.notebooks.salt(localId) } }
                     }
             }
         }

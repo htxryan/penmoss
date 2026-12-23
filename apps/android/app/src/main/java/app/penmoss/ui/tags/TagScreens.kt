@@ -80,7 +80,8 @@ internal fun descriptionLine(description: String): String {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun TagsScreen(
-    tree: List<TagNode>,
+    /** Every tag; null while the phone's index is still being read. */
+    tree: List<TagNode>?,
     onBack: () -> Unit,
     onOpenTag: (String) -> Unit,
     /** A long press: the tag's menu. */
@@ -103,7 +104,7 @@ fun TagsScreen(
                 title = { Text("Tags") },
                 navigationIcon = { BackButton(onBack) },
                 actions = {
-                    if (onGenerateAll != null && tree.isNotEmpty()) {
+                    if (onGenerateAll != null && !tree.isNullOrEmpty()) {
                         TextButton(onClick = trackedClick("tags.generate-all", onGenerateAll), modifier = Modifier.testTag("tagsGenerateAll")) { Text("Generate All…") }
                     }
                 },
@@ -111,6 +112,7 @@ fun TagsScreen(
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
+            if (tree == null) return@Column
             if (tree.isEmpty()) {
                 // The Mac's Tags page's empty state, its heading and line as one (as Trash's, A895).
                 EmptyMessage(NO_TAGS, Modifier.testTag("tagsEmpty"))
@@ -190,13 +192,14 @@ internal const val NO_TAGS = "No tags yet. Tag a note with #name in its text, an
 /**
  * A tag's notes (T40 P6, TG2): those tagged with it or a tag under it, newest first, from the
  * phone's own index, offline too. The top bar names the tag; Back is the web's "All notes".
+ * [notes] null: still reading.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TaggedNotesScreen(tag: String, notes: List<NoteItem>, onBack: () -> Unit, onOpen: (String) -> Unit, onNoteLongPress: ((NoteItem) -> Unit)? = null) {
+fun TaggedNotesScreen(tag: String, notes: List<NoteItem>?, onBack: () -> Unit, onOpen: (String) -> Unit, onNoteLongPress: ((NoteItem) -> Unit)? = null) {
     // Selection mode (A652): a chosen note the tag stops listing is let go (review S2), and the
     // bar under the selection bar is out of TalkBack's reach (review S4).
-    if (onNoteLongPress != null) KeepSelectionShown(notes)
+    if (onNoteLongPress != null && notes != null) KeepSelectionShown(notes)
     Scaffold(
         topBar = {
             TopAppBar(
@@ -204,7 +207,7 @@ fun TaggedNotesScreen(tag: String, notes: List<NoteItem>, onBack: () -> Unit, on
                 title = {
                     Column {
                         Text("#$tag", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(noteCount(notes.size), style = MaterialTheme.roles.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (notes != null) Text(noteCount(notes.size), style = MaterialTheme.roles.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 },
                 navigationIcon = { BackButton(onBack) },
@@ -212,6 +215,7 @@ fun TaggedNotesScreen(tag: String, notes: List<NoteItem>, onBack: () -> Unit, on
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
+            if (notes == null) return@Box
             if (notes.isEmpty()) EmptyMessage("No notes use this tag.") else NoteList(notes = notes, onOpen = onOpen, onLongPress = onNoteLongPress, selectable = true)
         }
     }

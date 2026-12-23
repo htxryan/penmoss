@@ -96,6 +96,7 @@ import app.penmoss.ui.common.SheetAction
 import app.penmoss.ui.common.SheetIconAction
 import app.penmoss.ui.common.SheetSubmenu
 import app.penmoss.ui.common.SheetTitle
+import app.penmoss.ui.common.collectKept
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.home.FolderScreen
 import app.penmoss.ui.keys.FolderCommands
@@ -634,7 +635,7 @@ internal fun NavGraphBuilder.folderRoutes(root: RootUi) {
             newPage = { root.newPage(folderId) },
             newFromTemplate = { root.templatePick = TemplatePick(folderId) },
         )
-        val contents by remember(folderId) {
+        val read by collectKept("folder", folderId) {
             combine(graph.store.editor.observeList(), graph.store.folders.observeFolders(), graph.store.folders.observeRootSortMode()) { notes, folders, mode ->
                 val folder = folders.firstOrNull { it.id == folderId }
                 val name = folder?.name ?: "Folder"
@@ -652,7 +653,8 @@ internal fun NavGraphBuilder.folderRoutes(root: RootUi) {
                     keyInherit = folder?.keyInherit ?: true,
                 )
             }.distinctUntilChanged().flowOn(Dispatchers.Default)
-        }.collectAsStateWithLifecycle(FolderView("", emptyList(), emptyList(), "manual", null, 0))
+        }
+        val contents = read ?: FolderView("", emptyList(), emptyList(), "manual", null, 0)
         // Left however it is (its Back, the system Back or a predictive back): `tree collapse`.
         val leaving = folderId?.let { rememberFolderLeaving(nav, entry, it, contents.depth) }
         var showKeyCounter by remember { mutableStateOf(false) }
@@ -700,6 +702,7 @@ internal fun NavGraphBuilder.folderRoutes(root: RootUi) {
             onReorder = { root.folderReordering = if (it) folderId else null },
             onMoveFolder = root::reorderFolder,
             onMoveNote = root::reorderNote,
+            loaded = read != null,
         )
         if (showKeyCounter && folderId != null) {
             FolderKeysDialog(

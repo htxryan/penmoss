@@ -396,6 +396,25 @@ class NoteStoreTest {
         assertEquals(2, store.editor.unsentCount())
     }
 
+    /** A day's note deleted for good leaves its id known (A828), so the day's next note takes another. */
+    @Test
+    fun aPurgedDailyNoteLeavesATombstoneInNoList() = runTest {
+        store.saveChanges(
+            ChangesPage(1, notes = listOf(ChangedNote("d", 1, kind = "daily", period = "2026-10-21"), ChangedNote("n", 1))),
+        )
+        assertEquals("d", store.periodic.heldElsewhere("salted", "daily", "2026-10-21"))
+        assertNull(store.periodic.heldElsewhere("d", "daily", "2026-10-21"))
+        // The Mac's copy of the day in Trash: the one still in the lists opens, and nothing comes back.
+        store.saveChanges(ChangesPage(1, notes = listOf(ChangedNote("mac", 1, kind = "daily", period = "2026-10-21", deleted = true))))
+        assertEquals("d", store.periodic.heldElsewhere("mac", "daily", "2026-10-21"))
+        assertEquals(emptyList<String>(), store.periodic.purged())
+        store.saveChanges(ChangesPage(2, notes = listOf(ChangedNote("d", 2, purged = true), ChangedNote("n", 2, purged = true))))
+        assertEquals(listOf("d"), store.periodic.purged())
+        assertNull(store.editor.note("n"))
+        assertEquals(emptyList<String>(), store.editor.observeList().first().map { it.id })
+        assertNull(store.periodic.heldElsewhere("salted", "daily", "2026-10-21"))
+    }
+
     @Test
     fun aPurgeKeepsWhatTheServerHadForTheEditsLeft() = runTest {
         syncedAt("apart", "e1", "SERVER")

@@ -156,6 +156,8 @@ class NoteEditorController(
      * the notebook syncs now, skipping the push delay.
      */
     private val onCommentSent: () -> Unit = {},
+    /** The salt of the notebook's derived ids (A820), which the period's note is named with. */
+    internal val periodicSalt: suspend () -> String = { "" },
 ) {
     internal val mutableState = MutableStateFlow(EditorUiState())
     val state: StateFlow<EditorUiState> = mutableState.asStateFlow()

@@ -31,6 +31,8 @@ enum class HomePage(val title: String?) {
 data class HomeUi(
     /** The page shown (A1608). */
     val page: HomePage = HomePage.NOTES,
+    /** The page's rows have been read. Until they are, Home shows neither rows nor "No notes yet". */
+    val loaded: Boolean = true,
     /** The notebook's top-level notes, under its folders on the notes list (A1608). */
     val notes: List<NoteItem> = emptyList(),
     val recent: List<NoteItem> = emptyList(),
