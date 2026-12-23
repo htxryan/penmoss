@@ -80,6 +80,13 @@ echo "gradlew $*" >>"$STUB_LOG"
 echo "gradle-env ANDROID_SERIAL=$ANDROID_SERIAL ANDROID_ADB_SERVER_PORT=$ANDROID_ADB_SERVER_PORT" >>"$STUB_LOG"
 # STUB_DIALOG_FAILS: the first test run meets the launcher's "isn't responding" dialog and two of
 # its tests fail (their results as Gradle writes them); a later run passes, unless set to "always".
+# STUB_BUILD_FAILS: the build stops, saying this: on its first run, or on every one ("always: …").
+case "$*" in *assembleDebugAndroidTest*)
+  if [ -n "\${STUB_BUILD_FAILS:-}" ]; then
+    builds=$(( $(cat "$STUB_DIR/builds" 2>/dev/null || echo 0) + 1 )); echo $builds >"$STUB_DIR/builds"
+    case "$builds$STUB_BUILD_FAILS" in 1*|*always:*) echo "$STUB_BUILD_FAILS" >&2; exit 1 ;; esac
+  fi ;;
+esac
 case "$*" in *connectedDebugAndroidTest*)
   if [ -n "\${STUB_DIALOG_FAILS:-}" ]; then
     runs=$(( $(cat "$STUB_DIR/test-runs" 2>/dev/null || echo 0) + 1 )); echo $runs >"$STUB_DIR/test-runs"
@@ -411,6 +418,29 @@ describe(
       assert.equal(r.calls.filter((c) => c.includes(':app:connectedDebugAndroidTest')).length, 1);
       assert.ok(r.calls.includes('adb -s emulator-5580 emu kill'));
       assert.equal(f.emulatorRunning(), false);
+    });
+
+    it('builds again when a repository did not give it a plugin, and only then', async () => {
+      const builds = (/** @type {string[]} */ calls) =>
+        calls.filter((call) => /^gradlew .*assembleDebugAndroidTest/.test(call)).length;
+      const missing =
+        "Plugin Repositories (could not resolve plugin artifact 'org.jetbrains.kotlin.jvm')";
+      for (const [says, status, count] of /** @type {const} */ ([
+        [missing, 0, 2],
+        [`always: ${missing}`, 1, 3],
+        ['e: Transfer.kt:246:18 Unresolved reference', 1, 1],
+      ])) {
+        const f = fixture();
+        await f.makeAvd();
+        const result = await f.run(['test'], {
+          PENMOSS_EMULATOR_BUILD: '1',
+          PENMOSS_EMULATOR_TICK: '0.01',
+          STUB_BUILD_FAILS: says,
+        });
+        assert.equal(result.status, status, result.stdout);
+        assert.equal(builds(result.calls), count, says);
+        assert.equal(f.emulatorRunning(), false);
+      }
     });
 
     it('runs the tests that failed again, once, when a dialog took the focus while they ran (PEN-298)', async () => {
