@@ -83,6 +83,12 @@
 }
 .bx-num .bx-hsort {
   justify-content: flex-end;
+  /* As far from the edge as the numbers below it. */
+  padding-right: 10px;
+}
+/* The filter button leads a number's heading, so the heading ends where its numbers do. */
+.bx-num .bx-hfilter {
+  order: -1;
 }
 .bx-hsort:hover,
 .bx-hsort:focus-visible {

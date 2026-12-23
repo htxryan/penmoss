@@ -1,3 +1,12 @@
+// The shared styles before every module: a component's own stylesheet loads with it, so it comes
+// after them and wins a tie, whichever part of the app first shows it.
+import '@penmoss/ui/app/theme/defaults.css';
+import './styles.css';
+import '@penmoss/editor/styles.css';
+import './notes/links.css';
+import './search/search.css';
+import './feedback/feedback.css';
+import './theme/theme.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
@@ -14,13 +23,6 @@ import { followKeyboard, installModalFocusTrap } from './shell';
 import { deviceStorage } from './device-pref';
 import { installClickTracking, installTypedTracking } from './analytics';
 import { installMainTabs, shownLayoutNotes } from './tabs';
-import '@penmoss/ui/app/theme/defaults.css';
-import './styles.css';
-import '@penmoss/editor/styles.css';
-import './notes/links.css';
-import './search/search.css';
-import './feedback/feedback.css';
-import './theme/theme.css';
 import { hasTabs, isNoteWindowPath, navigate, openPath, startHistory } from './router';
 import { openNoteWindow, setStoreBeforeNoteWindow, StorePuller, storeSync } from './window';
 import { browserThemeEnvironment, ThemeContext, ThemeController, ThemeProvider } from './theme';

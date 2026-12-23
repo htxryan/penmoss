@@ -54,7 +54,7 @@ object FeedbackValidation {
     fun title(title: String): String = Js.trim(Js.collapseSpaces(title))
 
     fun problems(draft: FeedbackDraft): List<Problem> = buildList {
-        if (FeedbackType.of(draft.type) == null) add(Problem(Field.TYPE, "Choose Bug report or Feature request."))
+        if (FeedbackType.of(draft.type) == null) add(Problem(Field.TYPE, "Choose Bug Report or Feature Request."))
         if (draft.priority == null || draft.priority !in FeedbackPriority.all) add(Problem(Field.PRIORITY, "Choose a priority."))
         val title = title(draft.title)
         if (title.isEmpty()) add(Problem(Field.TITLE, "Give it a title."))

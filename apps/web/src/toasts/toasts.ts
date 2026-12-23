@@ -191,6 +191,8 @@ export function useHeldTimeout(
   onExpire: () => void,
 ): (held: boolean) => void {
   const [held, setHeld] = useState(false);
+  // A toast taken away under the pointer (its Undo, its Dismiss) never says the pointer left it.
+  if (!shown && held) setHeld(false);
   const expire = useEffectEvent(onExpire);
   useEffect(() => {
     if (!shown || held) return;

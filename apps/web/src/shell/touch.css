@@ -121,6 +121,13 @@
   }
 }
 
+/* A phone or tablet has no shortcut keys to press. */
+@media (hover: none) and (pointer: coarse) {
+  .key-hint {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sidebar,
   .notes-app[data-drawer='open'] .sidebar,

@@ -211,9 +211,9 @@ test.describe.serial('T28: a custom theme', () => {
     await settings.locator('label.theme-card[data-theme-id="nord"]').click();
     await expect(html(page)).toHaveAttribute('data-theme', 'nord');
 
-    // Built-ins are read-only: Customize… duplicates Nord, and the copy is chosen and open in
+    // Built-ins are read-only: Customise… duplicates Nord, and the copy is chosen and open in
     // the editor, beside the same preview Appearance shows (PEN-146).
-    await settings.getByRole('button', { name: 'Customize Nord…' }).click();
+    await settings.getByRole('button', { name: 'Customise Nord…' }).click();
     const editor = page.getByTestId('custom-theme-editor');
     await expect(editor).toBeVisible();
     await expect(html(page)).toHaveAttribute('data-theme', /^custom-/);
@@ -241,7 +241,7 @@ test.describe.serial('T28: a custom theme', () => {
     await muted.fill(NORD.light.muted);
     await expect(report).toContainText('passes WCAG AA');
 
-    // Back to Appearance: the theme is a card like the built-ins, and Customize… opens it again.
+    // Back to Appearance: the theme is a card like the built-ins, and Customise… opens it again.
     await editor.screenshot({ path: join(dir, 'theme-editor-desktop.png') });
     await page.getByTestId('theme-editor-done').click();
     await expect(editor).toBeHidden();
@@ -256,7 +256,7 @@ test.describe.serial('T28: a custom theme', () => {
     // On a desktop only Settings' content scrolls (T51, A942).
     await page.evaluate(() => document.querySelector('.settings-content')?.scrollTo(0, 0));
     await page.screenshot({ path: join(dir, 'appearance-desktop.png') });
-    await settings.getByRole('button', { name: `Customize ${name}…` }).click();
+    await settings.getByRole('button', { name: `Customise ${name}…` }).click();
     await expect(editor).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
     await page.evaluate(() => window.scrollTo(0, 0));

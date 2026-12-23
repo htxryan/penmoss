@@ -110,8 +110,8 @@ export const FEEDBACK_TYPES = ['bug', 'feature'] as const;
 export type FeedbackType = (typeof FEEDBACK_TYPES)[number];
 
 export const FEEDBACK_TYPE_LABELS: Readonly<Record<FeedbackType, string>> = {
-  bug: 'Bug report',
-  feature: 'Feature request',
+  bug: 'Bug Report',
+  feature: 'Feature Request',
 };
 
 export const FEEDBACK_PRIORITIES = [1, 2, 3, 4] as const;

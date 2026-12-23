@@ -31,7 +31,7 @@ const MODES: ReadonlyArray<{ mode: ThemeMode; label: string; icon: IconName }> =
  * Settings → Appearance (T28; PEN-146's Live Preview Studio): how Penmoss looks, in three groups
  * on the Settings tab, and the app itself (`AppPreview`), redrawn as they change, on the Preview
  * tab (`PreviewTabs`, A1633). Theme: the mode
- * (Light, Dark, System), the theme (eight built-ins and the user's own) and Customize…, which
+ * (Light, Dark, System), the theme (eight built-ins and the user's own) and Customise…, which
  * opens the theme editor on a copy of a built-in. Text: the fonts (T51 item 16, A944) and Show
  * Tooltips After (A1247, from Display) and Dad Jokes (the empty window's heading). Window, the Mac app's only and this Mac's own: the
  * compact title bar (T47, A724). The rest is the Primary Notebook's settings (A827), so it
@@ -129,7 +129,7 @@ export function AppearanceSettings() {
                 />
               ))}
             </div>
-            <div className="settings-action-row" data-setting="customize-theme">
+            <div className="settings-action-row" data-setting="customise-theme">
               <button
                 type="button"
                 className="btn"
@@ -139,7 +139,7 @@ export function AppearanceSettings() {
                 onClick={customize}
               >
                 <Icon name="brush" size={14} />
-                {`Customize ${state.theme.name}…`}
+                {`Customise ${state.theme.name}…`}
               </button>
               <span className="settings-help">
                 {builtIn

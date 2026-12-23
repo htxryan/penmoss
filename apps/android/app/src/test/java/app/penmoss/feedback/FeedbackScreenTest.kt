@@ -134,7 +134,7 @@ class FeedbackScreenTest {
         compose.onNodeWithTag("feedbackProblems")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, androidx.compose.ui.semantics.LiveRegionMode.Assertive))
             .assertIsDisplayed()
-        compose.onNodeWithText("Choose Bug report or Feature request.").assertIsDisplayed()
+        compose.onNodeWithText("Choose Bug Report or Feature Request.").assertIsDisplayed()
         compose.onNodeWithText("Choose a priority.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("feedbackTitle").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
         assertTrue(sent.isEmpty())

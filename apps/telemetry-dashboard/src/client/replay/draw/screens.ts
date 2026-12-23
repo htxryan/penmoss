@@ -155,7 +155,7 @@ export function settingsScreen(draw: Draw): string {
           )
         : '',
       // Appearance's Theme group as AppearanceSettings lays it out: Mode, then the theme cards,
-      // then Customize, so the page is its real height and a recorded scroll lands where it did.
+      // then Customise, so the page is its real height and a recorded scroll lands where it did.
       page === 'appearance' && group.name === 'Theme'
         ? appearanceTheme(draw, group.rows.filter((row) => row.label === 'Mode').map(settingRow))
         : h('div', { class: 'settings-group', role: 'group' }, ...group.rows.map(settingRow)),
@@ -267,7 +267,7 @@ const PREVIEW_TAB_PAGES = new Set(['appearance', 'sidebar', 'note']);
 
 /**
  * Appearance's Theme group: the Mode row, the built-in themes' cards as ThemeCard draws them (the
- * one drawn checked), then Customize. Hand-written markup, under O1's exception.
+ * one drawn checked), then Customise. Hand-written markup, under O1's exception.
  */
 function appearanceTheme(draw: Draw, modeRows: readonly string[]): string {
   const shown = themeOf(draw.frame);
@@ -343,12 +343,12 @@ function appearanceTheme(draw: Draw, modeRows: readonly string[]): string {
     ) +
     h(
       'div',
-      { class: 'settings-action-row', 'data-setting': 'customize-theme' },
+      { class: 'settings-action-row', 'data-setting': 'customise-theme' },
       h(
         'button',
         { type: 'button', class: 'btn', tabindex: -1 },
         icon(draw, 'brush', 14),
-        text(`Customize ${shown.name}…`),
+        text(`Customise ${shown.name}…`),
       ),
       h('span', { class: 'settings-help' }, 'Edits a copy, which syncs to your other devices.'),
     )

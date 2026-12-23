@@ -11,10 +11,11 @@ import { isPluginKind } from '@penmoss/model/plugin-kind';
 import { toggleTaskInDoc } from '@penmoss/model/tasks';
 import { Select } from '@penmoss/ui/controls/Select';
 import { Icon } from '@penmoss/ui/icons';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { addressOf } from '../address';
 import type { NoteListEntry } from '../notes';
 import { linkHandler } from '../router';
+import { Segmented, type SegmentedOption } from '../shell';
 import { type GitSource, useSourcesState } from '../sources';
 import { showToast } from '../toasts';
 import './tasks.css';
@@ -25,14 +26,15 @@ interface NoteTaskGroup {
   readonly tasks: readonly ExtractedTask[];
 }
 
-const STATUS_OPTIONS: readonly { readonly value: TaskStatusFilter; readonly label: string }[] = [
-  { value: 'open', label: 'Open' },
-  { value: 'completed', label: 'Completed' },
-  { value: 'all', label: 'All' },
+const STATUS_OPTIONS: readonly SegmentedOption<TaskStatusFilter>[] = [
+  { value: 'open', label: 'Open', testId: 'tasks-status-open' },
+  { value: 'completed', label: 'Completed', testId: 'tasks-status-completed' },
+  { value: 'all', label: 'All', testId: 'tasks-status-all' },
 ];
 
 export function TasksPage() {
   const { all: sources } = useSourcesState();
+  const id = useId();
   const [tick, setTick] = useState(0);
   const [notebookId, setNotebookId] = useState('');
   const [status, setStatus] = useState<TaskStatusFilter>('open');
@@ -134,22 +136,15 @@ export function TasksPage() {
               ))}
             </Select>
           ) : null}
-          <div className="tasks-status" role="group" aria-label="Status" data-testid="tasks-status">
-            {STATUS_OPTIONS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                className={status === option.value ? 'tasks-seg on' : 'tasks-seg'}
-                aria-pressed={status === option.value}
-                data-ui="option"
-                data-event="tasks.filter.status"
-                data-testid={`tasks-status-${option.value}`}
-                onClick={() => setStatus(option.value)}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            name={`${id}-status`}
+            label="Status"
+            value={status}
+            options={STATUS_OPTIONS}
+            event="tasks.filter.status"
+            testId="tasks-status"
+            onChange={setStatus}
+          />
           <label className="tags-filter tags-page-filter tasks-filter">
             <Icon name="search" size={14} />
             <input

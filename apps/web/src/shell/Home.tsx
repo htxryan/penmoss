@@ -33,11 +33,17 @@ export function Home() {
         </h2>
         <p data-testid="empty-hint">
           Open a note or create one with <strong>New Note</strong>
-          {newNoteKeys[0] ? ` (${formatCombo(newNoteKeys[0])})` : ''}.
+          {newNoteKeys[0] ? (
+            <span className="key-hint"> ({formatCombo(newNoteKeys[0])})</span>
+          ) : null}
+          .
         </p>
         <p data-testid="empty-hint">
           Or open the <strong>Command Palette</strong>
-          {paletteKeys[0] ? ` (${formatCombo(paletteKeys[0])})` : ''}.
+          {paletteKeys[0] ? (
+            <span className="key-hint"> ({formatCombo(paletteKeys[0])})</span>
+          ) : null}
+          .
         </p>
       </div>
     </div>

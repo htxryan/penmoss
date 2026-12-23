@@ -101,7 +101,7 @@ test('files an issue from the sidebar, beside a note, with screenshots and conte
 
   // Sending without a type, priority and title names each.
   await form.getByTestId('feedback-send').click();
-  await expect(form.getByText('Choose Bug report or Feature request.')).toBeVisible();
+  await expect(form.getByText('Choose Bug Report or Feature Request.')).toBeVisible();
   await expect(form.getByText('Choose a priority.')).toBeVisible();
   await expect(form.getByText('Give it a title.')).toBeVisible();
 

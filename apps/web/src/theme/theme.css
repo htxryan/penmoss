@@ -254,7 +254,7 @@ fieldset:disabled .theme-card {
   background: var(--sw-accent);
 }
 
-/* The theme editor, opened from Appearance's Customize… in place of the page (PEN-146). */
+/* The theme editor, opened from Appearance's Customise… in place of the page (PEN-146). */
 .theme-editor {
   margin-top: 0.5rem;
 }
