@@ -61,13 +61,13 @@ describe('the settings index (PEN-146)', () => {
 });
 
 describe('searchSettings (PEN-146)', () => {
-  it('finds the three fonts for “font”, in the page’s order, then Customize Theme by its help', () => {
+  it('finds the three fonts for “font”, in the page’s order, then Customise Theme by its help', () => {
     const found = searchSettings('font');
     expect(found.map((match) => match.entry.label)).toEqual([
       'Interface Font',
       'Note Font',
       'Note Font Size',
-      'Customize Theme',
+      'Customise Theme',
     ]);
     expect(found.map((match) => match.place)).toEqual([
       'Appearance › Text',

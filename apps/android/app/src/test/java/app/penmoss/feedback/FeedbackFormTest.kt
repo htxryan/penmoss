@@ -20,7 +20,7 @@ class FeedbackFormTest {
     fun typePriorityAndTitleAreRequiredWithNoDefault() {
         assertEquals(listOf(Field.TYPE, Field.PRIORITY, Field.TITLE), FeedbackValidation.problems(draft).map { it.field })
         assertEquals(
-            "Can’t send yet: choose Bug report or Feature request; choose a priority; give it a title.",
+            "Can’t send yet: choose Bug Report or Feature Request; choose a priority; give it a title.",
             FeedbackValidation.summary(FeedbackValidation.problems(draft)),
         )
         val filled = draft.copy(type = "bug", priority = 2, title = "  Sync \n stalls  ")

@@ -21,7 +21,7 @@ import {
 import { counted } from '@penmoss/core/words';
 import { readProperty, removeProperty, setProperty } from '@penmoss/model/properties';
 import { Icon } from '@penmoss/ui/icons';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { moveNotes, tagNotes, trashNotes, useNoteList, useNotes } from '../notes';
 import { ConfirmDialog, Menu, MenuItem } from '../shell';
 import { TagNotesDialog, type TagNotesTarget } from '../tags';
@@ -40,6 +40,22 @@ interface BulkUndoRecord {
 }
 
 const UNDO_MS = 8000;
+
+/** Keeps the bar's height in `--bx-bulkbar-height` while it shows, so toasts stay above it. */
+function useBarHeight(bar: HTMLElement | null): void {
+  useEffect(() => {
+    if (!bar) return;
+    const root = document.documentElement.style;
+    const observer = new ResizeObserver(() =>
+      root.setProperty('--bx-bulkbar-height', `${bar.offsetHeight}px`),
+    );
+    observer.observe(bar);
+    return () => {
+      observer.disconnect();
+      root.removeProperty('--bx-bulkbar-height');
+    };
+  }, [bar]);
+}
 
 export function BulkBar({
   activeId,
@@ -65,6 +81,8 @@ export function BulkBar({
   const [trashing, setTrashing] = useState(false);
   const [undoRecord, setUndoRecord] = useState<BulkUndoRecord | null>(null);
   const tree = useFolderTree(moving)?.tree ?? null;
+  const [bar, setBar] = useState<HTMLDivElement | null>(null);
+  useBarHeight(bar);
 
   const noteTagsById = useMemo(() => new Map(list.map((entry) => [entry.id, entry.tags])), [list]);
   const allNoteTags = useMemo(() => list.map((entry) => entry.tags), [list]);
@@ -149,6 +167,7 @@ export function BulkBar({
     <>
       {selectedIds.length > 0 ? (
         <div
+          ref={setBar}
           className="bx-bulkbar"
           role="region"
           aria-label="Bulk Actions"

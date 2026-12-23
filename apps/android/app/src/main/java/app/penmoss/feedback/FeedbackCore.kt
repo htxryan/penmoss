@@ -44,8 +44,8 @@ internal object FeedbackCore {
 
     /** The types, by wire name, with their words. */
     val TYPES: Map<String, String> = linkedMapOf(
-        "bug" to "Bug report",
-        "feature" to "Feature request",
+        "bug" to "Bug Report",
+        "feature" to "Feature Request",
     )
 
     /** The priorities’ words, P1 first. */

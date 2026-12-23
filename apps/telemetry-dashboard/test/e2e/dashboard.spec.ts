@@ -1331,7 +1331,7 @@ test.describe('Playback, drawn at twice the pixels', () => {
       .poll(() => pb.frame.locator('.settings-content').evaluate((node) => node.scrollTop))
       .toBeGreaterThan(0);
     // The page is drawn at its real height and order (the Settings and Preview tabs, Mode, the
-    // theme cards, Customize, Text, Window), so 0.42 lands where it does in the app: at 1,440 ×
+    // theme cards, Customise, Text, Window), so 0.42 lands where it does in the app: at 1,440 ×
     // 900 the app's Text heading is then about two thirds of the way down the window (0.72 in
     // the web app, about 0.68 on the Mac, whose Window group makes the page longer).
     await expect(pb.frame.locator('.settings-tabs .settings-tab[aria-selected="true"]')).toHaveText(

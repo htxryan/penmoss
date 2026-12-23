@@ -389,7 +389,7 @@ test('every control on screen has its own id or a reason (PEN-175 ac1)', async (
   await visit(page, '/settings/privacy/data');
   await check(page, 'settings/privacy/data');
   await visit(page, '/settings/appearance');
-  await page.getByRole('button', { name: /^Customize / }).click();
+  await page.getByRole('button', { name: /^Customise / }).click();
   await expect(page.getByTestId('custom-theme-editor')).toBeVisible();
   await check(page, 'settings/appearance · theme editor');
 

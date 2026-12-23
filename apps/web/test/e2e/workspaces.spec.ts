@@ -96,6 +96,17 @@ test('workspaces: save, open with Undo, replace, rename, delete', async ({ page 
   await expect(panes(page)).toHaveCount(1);
   await shows(focused(page), GAMMA);
 
+  // Undo took that toast away under the pointer: the next one still goes by itself.
+  await palette(page, 'Workspaces');
+  await dialog(page).getByTestId('workspace-open').first().click();
+  await expect(toast).toBeVisible();
+  await page.mouse.move(5, 5);
+  await expect(toast).toBeHidden({ timeout: 15_000 });
+  await palette(page, 'Close Pane');
+  await expect(panes(page)).toHaveCount(1);
+  await row(page, GAMMA).click();
+  await shows(focused(page), GAMMA);
+
   // A name already kept asks first, in a dialog of its own: Cancel keeps it, Replace replaces it.
   await palette(page, 'Save Workspace');
   await page.keyboard.type('two up');

@@ -19,6 +19,37 @@
   flex-wrap: wrap;
 }
 
+/* How many notes have it: a button that lists them, drawn as the count it is. */
+.tags-count {
+  min-width: 1.75rem;
+  padding: 0.2rem 0.4rem;
+  border: 0;
+  background: none;
+  color: var(--pm-fg);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  text-decoration: underline;
+  text-decoration-color: var(--pm-border-strong);
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.tags-count:hover:not(:disabled) {
+  background: var(--pm-hover);
+  text-decoration-color: currentcolor;
+}
+
+.tags-count:disabled {
+  color: var(--pm-muted);
+  text-decoration: none;
+  cursor: default;
+}
+
+.tags-row > .tags-count-cell:has(> .tags-count) {
+  padding-right: 0.1rem;
+}
+
 .props-actions {
   justify-content: flex-end;
   gap: 0.25rem;
@@ -51,7 +82,8 @@
 
 @media (width <= 640px) {
   .tags-row.props-row {
-    grid-template-columns: minmax(0, 1fr) 6.5rem 2.5rem calc(var(--pm-control-sm) * 2 + 0.25rem);
+    align-items: center;
+    grid-template-columns: minmax(0, 1fr) 6.5rem 2.75rem calc(var(--pm-hit) * 2 + 0.25rem);
   }
 
   .tags-row.props-row > :nth-child(4) {

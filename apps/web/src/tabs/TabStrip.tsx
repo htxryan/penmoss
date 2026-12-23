@@ -42,9 +42,11 @@ export function TabMark({ face }: { readonly face: TabFace }) {
           ? 'hash'
           : face.kind === 'properties'
             ? 'properties'
-            : face.kind === 'settings'
-              ? 'gear'
-              : 'warning';
+            : face.kind === 'tasks'
+              ? 'checklist'
+              : face.kind === 'settings'
+                ? 'gear'
+                : 'warning';
   return <Icon name={icon} size={16} />;
 }
 

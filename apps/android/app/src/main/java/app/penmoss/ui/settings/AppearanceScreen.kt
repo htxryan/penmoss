@@ -98,7 +98,7 @@ private val MODE_ICONS = mapOf("light" to SettingsIcons.Sun, "dark" to SettingsI
 
 /**
  * Appearance (ST3, ST4, ST11): two tabs (Ryan's pick, option 3, 18 Nov 2026; A1619). Settings
- * holds only the controls: Theme (the mode, the theme cards and Customize…) and Text (the fonts
+ * holds only the controls: Theme (the mode, the theme cards and Customise…) and Text (the fonts
  * and size); Note Width is on Settings → Note, as on the Mac (A1634). Preview holds the app as it
  * will look (Home's own shortcut row and the note's own editor page, inert, A1564) and the fonts
  * at their real size (A1582). A choice applies at once, to the native screens, the system bars,
@@ -150,8 +150,8 @@ fun AppearanceScreen(
         ThemeGrid(themes, chosen, enabled, onTheme)
         if (editor != null) {
             // One button for both (PEN-146): a built-in is duplicated first, your own opens as it is.
-            FilledTonalButton(onClick = trackedClick("settings.appearance.customize-theme", editor.onOpen), enabled = enabled, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).settingRow("customize-theme").testTag("customizeTheme")) {
-                Text("Customize ${editor.name}…")
+            FilledTonalButton(onClick = trackedClick("settings.appearance.customize-theme", editor.onOpen), enabled = enabled, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).settingRow("customise-theme").testTag("customizeTheme")) {
+                Text("Customise ${editor.name}…")
             }
         }
         if (fonts != null) GroupTitle("Text", deviceOnly = LocalSettings.isLocal(SettingKeys.INTERFACE_FONT))

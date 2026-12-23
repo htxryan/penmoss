@@ -38,7 +38,7 @@ function setup() {
         </ThemeProvider>
       </InSources>,
     );
-  /** The theme editor alone, as Customize… opens it. */
+  /** The theme editor alone, as Customise… opens it. */
   const renderEditor = () => {
     const resolved = resolveThemeSettings(workspace.settings());
     return renderToString(
@@ -78,8 +78,8 @@ describe('Settings → Appearance (T28)', () => {
       expect(html).toContain(theme.name);
     }
     expect(html).toMatch(/checked="" value="penmoss"/);
-    // Customize… copies a built-in and opens the editor on the copy (PEN-146).
-    expect(html).toContain('Customize Penmoss…');
+    // Customise… copies a built-in and opens the editor on the copy (PEN-146).
+    expect(html).toContain('Customise Penmoss…');
     // Nothing in the section is disabled (Back and Forward, in the bar above, may be: T51).
     expect(html.slice(html.indexOf('class="settings-content"'))).not.toContain('disabled=""');
   });
@@ -93,7 +93,7 @@ describe('Settings → Appearance (T28)', () => {
     for (const id of [
       'mode',
       'theme',
-      'customize-theme',
+      'customise-theme',
       'interface-font',
       'note-font',
       'note-font-size',
@@ -113,8 +113,8 @@ describe('Settings → Appearance (T28)', () => {
     const { render, renderEditor, workspace, controller } = setup();
     duplicateAndChoose(workspace, NORD);
     controller.setSettings(workspace.settings());
-    // The page offers to customize the copy; Customize… opens the editor in its place.
-    expect(render('/settings/appearance')).toContain('Customize Nord copy…');
+    // The page offers to customize the copy; Customise… opens the editor in its place.
+    expect(render('/settings/appearance')).toContain('Customise Nord copy…');
     const html = renderEditor();
     expect(html).toContain('data-testid="custom-theme-editor"');
     // Beside the same preview Appearance shows (one renderer).
