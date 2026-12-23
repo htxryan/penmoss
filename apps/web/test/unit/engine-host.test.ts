@@ -21,7 +21,7 @@ import { recordFromDoc } from '@penmoss/model/records';
 import { createYjs14Replica } from '@penmoss/model/yjs14';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { testNotebook } from '@penmoss/git-notebook/testing/notebooks';
-import { FRONT_PULL_GAP_MS, memoryEngineKv } from '@penmoss/git-notebook/host';
+import { EngineStorage, FRONT_PULL_GAP_MS, memoryEngineKv } from '@penmoss/git-notebook/host';
 import {
   describeMacFailure as describeFailure,
   GitEngineHost,
@@ -348,8 +348,7 @@ describe('a first open of a big notebook', () => {
     await cli.engine.sync();
     expect(readTitle(cli.engine.replica.note(edited)!)).toBe('Changed here');
     // What was shown early is remembered as taken in.
-    const adopted = kv.map.get('adopted') as Record<string, string>;
-    expect(Object.keys(adopted)).toHaveLength(ids.length + 2);
+    expect((await new EngineStorage(kv).adopted()).size).toBe(ids.length + 2);
   });
 
   it('a sync that fails part way keeps what it showed, and the next one finishes', async () => {
@@ -368,7 +367,7 @@ describe('a first open of a big notebook', () => {
     await host.idle();
     expect(host.status.phase).toBe('offline');
     expect((await store.listMeta()).length).toBeGreaterThan(count);
-    expect(Object.keys(kv.map.get('adopted') as object).length).toBeGreaterThan(count);
+    expect((await new EngineStorage(kv).adopted()).size).toBeGreaterThan(count);
     cut = () => undefined;
     git.heal('read');
     await host.syncNow();

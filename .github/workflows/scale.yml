@@ -14,6 +14,9 @@ on:
         description: Record where each step's time goes (slower, and the window's code is not minified)
         type: boolean
         default: false
+      commit:
+        description: An earlier commit to measure the same way, to compare with (default, the branch)
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -35,6 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.commit || github.sha }}
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -109,6 +113,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.commit || github.sha }}
           persist-credentials: false
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/android-toolchain
@@ -160,6 +165,9 @@ jobs:
           "$adb" push "$RUNNER_TEMP/scale.tar" /data/local/tmp/scale.tar
           "$adb" shell "run-as app.penmoss.debug sh -c 'mkdir -p files && tar -xf - -C files' < /data/local/tmp/scale.tar"
           "$adb" shell rm /data/local/tmp/scale.tar
+          # The emulator draws in software: the sync dot's pulse alone kept both its processors busy,
+          # which a phone's graphics chip does for next to nothing.
+          "$adb" shell settings put global animator_duration_scale 0
           [ "$PROFILES" = true ] && { "$adb" shell top -b -d 10 -m 12 > "$RUNNER_TEMP/top.txt" & }
           "$adb" shell am instrument -w -e scaleProfile "$PROFILES" -e class app.penmoss.scale.ScaleInstrumentedTest -e scaleNotes "$PENMOSS_SCALE_NOTES" \
             "$("$adb" shell pm list instrumentation | tr -d '\r' | sed -n 's/^instrumentation:\(app.penmoss[^ ]*\).*/\1/p' | head -1)" | tee "$RUNNER_TEMP/instrument.txt"
