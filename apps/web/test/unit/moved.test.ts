@@ -32,7 +32,7 @@ function fixture() {
     const { folders, notes } = readWorkspace(doc);
     return buildTree(
       folders,
-      notes.map((note) => ({ ...note, title: note.id === 'n1' ? 'Dune' : '' })),
+      notes.map((note) => ({ ...note, title: note.id === 'n1' ? 'Dune' : '', updatedAt: 0 })),
       'manual',
       false,
     );

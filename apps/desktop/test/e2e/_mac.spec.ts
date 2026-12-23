@@ -92,7 +92,7 @@ test('mac', async () => {
     await shot('02-first-run-choose');
     print('focus in first run', await focus());
     await page.reload();
-    await firstRunPasteUrl(page, `file://${seeded.remote}`);
+    await firstRunPasteUrl(page, seeded.remote);
     await page.locator('#app-sidebar').waitFor({ timeout: 60_000 });
     await shot('03-home');
   });
