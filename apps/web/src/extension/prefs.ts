@@ -228,19 +228,17 @@ export function useExtensionKeys(): Readonly<Record<ExtensionCommand, string>> {
   useEffect(() => {
     let alive = true;
     const read = () =>
-      void pageBrowserApi()
-        ?.commands?.getAll()
-        .then((all) => {
-          if (!alive) return;
-          const shortcut = (name: ExtensionCommand) =>
-            all.find((command) => command.name === name)?.shortcut || 'Not Set';
-          setKeys({
-            'open-panel': shortcut('open-panel'),
-            _execute_action: shortcut('_execute_action'),
-            'clip-page': shortcut('clip-page'),
-          });
-        })
-        .catch(() => undefined);
+      void bestEffort(async () => {
+        const all = await pageBrowserApi()?.commands?.getAll();
+        if (!alive || !all) return;
+        const shortcut = (name: ExtensionCommand) =>
+          all.find((command) => command.name === name)?.shortcut || 'Not Set';
+        setKeys({
+          'open-panel': shortcut('open-panel'),
+          _execute_action: shortcut('_execute_action'),
+          'clip-page': shortcut('clip-page'),
+        });
+      });
     read();
     // Changed on the browser's own page: read again on the way back.
     window.addEventListener('focus', read);

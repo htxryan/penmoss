@@ -42,7 +42,7 @@ export interface BackgroundController {
   readonly handlers: ExtensionMessageHandlers;
   handleMessage(message: unknown): Promise<unknown>;
   handleContextMenuClick: ReturnType<typeof createClipController>['handleContextMenuClick'];
-  handleCommand(command: string): Promise<void>;
+  handleCommand(command: string, windowId?: number): Promise<void>;
 }
 
 /** Composes the extension background worker for both MV3 runtime wiring and unit tests. */
