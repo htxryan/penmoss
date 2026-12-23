@@ -87,6 +87,8 @@ export class SelectionToolbar {
   private readonly extractButton: HTMLButtonElement;
   private readonly copyMenu: HTMLDivElement;
   private readonly linkForm: HTMLDivElement;
+  /** Opened from the toolbar by keyboard: Escape goes back to it. Else (⌘K, a click), to the note. */
+  private linkFromToolbar = false;
   private readonly linkInput: HTMLInputElement;
   private readonly linkText: HTMLInputElement;
   private readonly linkError: HTMLSpanElement;
@@ -294,7 +296,7 @@ export class SelectionToolbar {
         } else if (event.key === 'Escape') {
           event.preventDefault();
           event.stopPropagation();
-          this.closeLink(true);
+          this.closeLink(this.linkFromToolbar);
         }
       });
       row.append(name, input);
@@ -429,6 +431,7 @@ export class SelectionToolbar {
     const { from, to } = this.linkRange();
     this.linkText.value = this.editor.state.doc.textBetween(from, to, ' ');
     this.linkError.textContent = '';
+    this.linkFromToolbar = this.element.contains(this.element.ownerDocument.activeElement);
     this.linkForm.hidden = false;
     // A button under a pointer that has not moved since the form opened is not hovered yet
     // (#225): clicking Link leaves the pointer where Remove then appears.
@@ -549,10 +552,11 @@ export class SelectionToolbar {
   }
 
   private closeLink(returnToToolbar: boolean) {
+    // The toolbar's buttons show again first: one that is hidden can't take the focus.
+    delete this.element.dataset['mode'];
     if (returnToToolbar) this.linkButton.focus();
     else this.backToNote();
     this.linkForm.hidden = true;
-    delete this.element.dataset['mode'];
     this.refresh();
   }
 

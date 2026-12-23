@@ -17,7 +17,7 @@ import type { NoteListEntry } from '../notes';
 import { linkHandler } from '../router';
 import { Segmented, type SegmentedOption } from '../shell';
 import { type GitSource, useSourcesState } from '../sources';
-import { showToast } from '../toasts';
+import { ActionToast, showToast, ToastSlot, useHeldTimeout } from '../toasts';
 import './tasks.css';
 
 interface NoteTaskGroup {
@@ -32,6 +32,17 @@ const STATUS_OPTIONS: readonly SegmentedOption<TaskStatusFilter>[] = [
   { value: 'all', label: 'All', testId: 'tasks-status-all' },
 ];
 
+/** How long Undo stays after a tick took a task out of the list. */
+const TICKED_MS = 6000;
+
+/** A task a tick just took out of the list (Open or Completed shows only its own). */
+interface Ticked {
+  readonly source: GitSource;
+  readonly noteId: string;
+  /** The task as it is now. */
+  readonly task: ExtractedTask;
+}
+
 export function TasksPage() {
   const { all: sources } = useSourcesState();
   const id = useId();
@@ -39,6 +50,8 @@ export function TasksPage() {
   const [notebookId, setNotebookId] = useState('');
   const [status, setStatus] = useState<TaskStatusFilter>('open');
   const [query, setQuery] = useState('');
+  const [ticked, setTicked] = useState<Ticked | null>(null);
+  const setHeld = useHeldTimeout(ticked, TICKED_MS, () => setTicked(null));
 
   useEffect(() => {
     const bump = () => setTick((n) => n + 1);
@@ -90,12 +103,24 @@ export function TasksPage() {
           expectedText: task.text,
         });
       });
+      return true;
     } catch (error) {
       showToast({
         text: `Couldn’t update task: ${error instanceof Error ? error.message : String(error)}`,
         tone: 'error',
       });
+      return false;
     }
+  };
+  const tickTask = async (source: GitSource, noteId: string, task: ExtractedTask) => {
+    const done = await toggle(source, noteId, task);
+    if (!done || status === 'all') return;
+    setTicked({ source, noteId, task: { ...task, checked: !task.checked } });
+  };
+  const undo = () => {
+    if (!ticked) return;
+    setTicked(null);
+    void toggle(ticked.source, ticked.noteId, ticked.task);
   };
 
   const countLabel =
@@ -167,6 +192,34 @@ export function TasksPage() {
         </div>
       </div>
 
+      <ToastSlot>
+        {ticked ? (
+          <ActionToast
+            tone="done"
+            testId="tasks-ticked-toast"
+            data-event="tasks.toast.dismiss"
+            icon={<Icon name="check" />}
+            actions={
+              <button
+                type="button"
+                className="toast-action"
+                data-ui="submit"
+                data-event="tasks.toast.undo"
+                data-testid="tasks-undo"
+                onClick={undo}
+              >
+                Undo
+              </button>
+            }
+            onDismiss={() => setTicked(null)}
+            onHold={setHeld}
+          >
+            <span role="status">
+              {ticked.task.checked ? 'Completed' : 'Reopened'} “<bdi>{ticked.task.text}</bdi>”.
+            </span>
+          </ActionToast>
+        ) : null}
+      </ToastSlot>
       <div className="tags-page-scroll tasks-scroll" data-testid="tasks-scroll">
         {groups.length === 0 ? (
           <div className="empty-state compact" data-testid="tasks-empty">
@@ -249,7 +302,7 @@ export function TasksPage() {
                             }
                             data-event="tasks.toggle"
                             data-testid="task-checkbox"
-                            onChange={() => void toggle(source, entry.id, task)}
+                            onChange={() => void tickTask(source, entry.id, task)}
                           />
                           <a
                             className="tasks-item-link"

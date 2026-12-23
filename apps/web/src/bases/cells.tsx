@@ -102,7 +102,7 @@ function FieldCell({
   return (
     <input
       ref={input}
-      className="input bx-cellinput"
+      className={type === 'number' ? 'input bx-cellinput bx-num' : 'input bx-cellinput'}
       aria-label={label}
       data-event="base.cell.field"
       autoFocus

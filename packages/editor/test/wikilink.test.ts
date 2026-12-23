@@ -46,6 +46,28 @@ describe('[[ completion', () => {
     expect(markdownOf(collab)).toBe('See [[Garden plan]] today\n');
   });
 
+  it('starts again from the best match as the words change, and keeps the row otherwise', () => {
+    const links = fakeLinks({ n1: 'Meeting in the garden', n2: 'Garden plan' });
+    const collab = openEditor([paragraph()], { links: links.services });
+    const { view } = collab.editor;
+    type(view, '[[');
+    const menu = linkMenuOf(collab.editor)!;
+    const highlighted = () =>
+      menu.element.querySelector('[aria-selected="true"] .pm-slash-label')?.textContent;
+    expect(highlighted()).toBe('Meeting in the garden');
+
+    type(view, 'garden');
+    expect(menu.shown.map((option) => 'id' in option && option.id)).toEqual(['n2', 'n1', false]);
+    expect(highlighted()).toBe('Garden plan');
+
+    // A note edited elsewhere draws the list again; the row the arrows chose stays.
+    press(view, 'ArrowDown');
+    links.touch();
+    expect(highlighted()).toBe('Meeting in the garden');
+    press(view, 'Enter');
+    expect(linksIn(collab)[0]).toMatchObject({ noteId: 'n1' });
+  });
+
   it('offers to create a note when no title matches, offline from the registry', () => {
     const { services } = fakeLinks(notes);
     const collab = openEditor([paragraph()], { links: services });

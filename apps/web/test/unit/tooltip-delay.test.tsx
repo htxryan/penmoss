@@ -209,6 +209,16 @@ describe('the tooltip layer (PEN-70)', () => {
     expect(tooltip()).toBeNull();
   });
 
+  it('does not flash a focus tooltip on the opener when Enter picks an item from its menu', () => {
+    renderLayer();
+    vi.spyOn(first, 'matches').mockImplementation((selector) => selector === ':focus-visible');
+    act(() => {
+      second.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      first.focus();
+    });
+    expect(tooltip()).toBeNull();
+  });
+
   it('does not flash a focus tooltip when Escape or pointerdown restores focus synchronously or asynchronously', () => {
     renderLayer();
     vi.spyOn(first, 'matches').mockImplementation((selector) => selector === ':focus-visible');

@@ -60,6 +60,16 @@
   line-height: normal;
 }
 
+/* While it is edited, the field alone shows the focus. */
+.pm-math.is-editing {
+  outline: none;
+}
+
+.pm-math-field:focus {
+  outline: 2px solid var(--pm-focus);
+  outline-offset: -1px;
+}
+
 .pm-math-block .pm-math-field {
   box-sizing: border-box;
   width: 100%;

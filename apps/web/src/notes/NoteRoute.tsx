@@ -1,40 +1,12 @@
-import {
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useSyncExternalStore,
-  type ComponentProps,
-} from 'react';
+import { useContext, useEffect, useRef, useSyncExternalStore, type ComponentProps } from 'react';
 import { linkHandler } from '../router';
 import { AppBar, TitleBarLead } from '../shell';
-import { useAllSources } from '../sources';
+import { useAllSources, useAnySyncing } from '../sources';
 import { useNotes } from './hooks';
 import { BaseRoute } from '../bases';
 import { NoteView } from './NoteView';
 import { isPluginKind } from '@penmoss/model/item';
 import { PluginItemRoute } from '../plugins';
-
-/** Tracks whether any open git notebook is currently starting or syncing (PEN-351). */
-function useAnySyncing(): boolean {
-  const { all } = useAllSources();
-  const subscribe = useCallback(
-    (onChange: () => void) => {
-      const offs = all.map((source) => source.feed.subscribe(onChange));
-      return () => offs.forEach((off) => off());
-    },
-    [all],
-  );
-  const snapshot = useCallback(
-    () =>
-      all.some((source) => {
-        const phase = source.feed.status.phase;
-        return phase === 'starting' || phase === 'syncing';
-      }),
-    [all],
-  );
-  return useSyncExternalStore(subscribe, snapshot, () => false);
-}
 
 /**
  * A note's page, once the id is known to be a note (B12): a mistyped or stale

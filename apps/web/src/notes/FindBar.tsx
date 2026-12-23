@@ -73,10 +73,16 @@ export function FindBar({
   useEffect(() => {
     if (request.focus === false) return;
     const field = request.replace && target.editable ? replaceField : findField;
-    requestAnimationFrame(() => {
+    const take = () => {
+      if (document.activeElement === field.current) return;
       field.current?.focus();
       field.current?.select();
-    });
+    };
+    // At once, so a letter typed right after the keys is the query's; and again once what opened
+    // it (the palette, a menu) has given the focus back.
+    if (document.activeElement === field.current) field.current?.select();
+    take();
+    requestAnimationFrame(take);
   }, [request, target]);
 
   // Search as the query or the options change.

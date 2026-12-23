@@ -31,6 +31,7 @@ export {
   useNoteSource,
   useShownGitStatus,
   useSource,
+  useAnySyncing,
   useSourcesRegistry,
   useSourcesState,
 } from './hooks';

@@ -15,6 +15,8 @@ export const TABS_CLICKS: readonly string[] = [
   'panes.drop.right',
   'panes.drop.top',
   'panes.stack.spine',
+  'part.reload',
+  'part.retry',
   'search.action',
   'search.clear',
   'search.filter.date',

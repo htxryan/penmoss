@@ -5,6 +5,7 @@ import { ports } from '../../scripts/ports.mjs';
 import { contentSecurityPolicy } from '@penmoss/host-api/csp';
 import { shippedPlugins } from '@penmoss/plugins/vite';
 import { frameDevServer } from './frame-dev-server';
+import { sharedStylesFirst } from './shared-styles-first';
 
 const page = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
@@ -18,7 +19,9 @@ export default defineConfig(() => {
     // The plugins shipped with the app, as files of its own (PEN-296 P11): Pages, and Excalidraw
     // with its fonts (PEN-28). Left out of the browser extension build (PEN-254, A1900) so the
     // extension zip stays small without 13 MB of Excalidraw CJK fonts.
-    plugins: isExtension ? [react()] : [react(), shippedPlugins(), frameDevServer()],
+    plugins: isExtension
+      ? [react(), sharedStylesFirst()]
+      : [react(), sharedStylesFirst(), shippedPlugins(), frameDevServer()],
     resolve: {
       alias: [
         {
