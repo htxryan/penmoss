@@ -115,6 +115,7 @@ describe('EditorHost', () => {
           { key: 'created', value: '2026-10-23T10:00:00-05:00' },
         ],
         links: [],
+        unresolved: [],
         description: null,
         descriptionBy: null,
         ai: 'inherit',

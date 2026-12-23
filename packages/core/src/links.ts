@@ -250,11 +250,11 @@ function cutWord(text: string, side: 'start' | 'end'): string {
 }
 
 /** The most titles kept of a note's links with no note, and the longest one kept (A2007). */
-export const MAX_TITLE_LINKS = 200;
-export const MAX_TITLE_LINK_CHARS = 300;
+const MAX_TITLE_LINKS = 200;
+const MAX_TITLE_LINK_CHARS = 300;
 
 /** A title as links with no note match it: whatever its case, without the space around it (A303). */
-export const titleKey = (title: string): string => title.trim().toLowerCase();
+const titleKey = (title: string): string => title.trim().toLowerCase();
 
 /** The titles of the links that hold no note, as written, each once whatever its case, in order. */
 export function titleLinks(links: Iterable<Pick<LinkRef, 'noteId' | 'target'>>): string[] {
