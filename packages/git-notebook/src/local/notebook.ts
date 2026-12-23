@@ -604,6 +604,10 @@ export class LocalNotebook {
     return this.tasker.toggleTask(id, input);
   }
 
+  setTaskDue(id: string, input: Parameters<LocalTasks['setTaskDue']>[1]) {
+    return this.tasker.setTaskDue(id, input);
+  }
+
   // --- folders & settings ---
 
   listFolder(input: Parameters<LocalFolders['listFolder']>[0], limit?: number) {

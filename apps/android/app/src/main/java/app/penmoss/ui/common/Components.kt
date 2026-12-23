@@ -374,7 +374,7 @@ fun SheetTitle(text: String, modifier: Modifier = Modifier, padded: Boolean = tr
  * One action in a long-press sheet (a note's, a folder's, a tag's): a full-width row of the
  * action's name, tapped to run [onClick], counted as [event] and found by tests as [tag]. A
  * choice among several ([checked] not null, as a property's types) shows a check by the chosen
- * one, as the Mac's menu does.
+ * one, as the Mac's menu does. [detail] is said quietly at the row's end, as a day beside "Tomorrow".
  */
 @Composable
 fun SheetAction(
@@ -385,6 +385,7 @@ fun SheetAction(
     checked: Boolean? = null,
     /** In the danger colour, as the Mac's menus have what deletes. */
     danger: Boolean = false,
+    detail: String? = null,
 ) {
     if (checked == null) {
         Text(
@@ -411,7 +412,8 @@ fun SheetAction(
         Box(Modifier.width(32.dp)) {
             if (checked) Icon(Icons.Default.Check, contentDescription = null, Modifier.size(20.dp))
         }
-        Text(text, style = MaterialTheme.roles.rowLabel)
+        Text(text, Modifier.weight(1f), style = MaterialTheme.roles.rowLabel)
+        if (detail != null) Text(detail, style = MaterialTheme.roles.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

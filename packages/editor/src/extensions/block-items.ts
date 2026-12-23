@@ -18,6 +18,7 @@ import {
   type PluginBlock,
 } from './plugin-block';
 import { canHaveSymbols, lineSymbolsOf, openSymbolPicker } from './line-symbols';
+import { canSetDue, openDuePicker } from './due-date';
 import { editFormulaAt } from './math';
 import { insertFootnote } from './footnotes';
 import { tableFromHeaders } from './table';
@@ -597,6 +598,19 @@ function templateItem(pick: () => void): BlockItem {
   };
 }
 
+/**
+ * Due Date… (PEN-434) as a block item, first where the caret is in a task: the typed `/query`
+ * goes, then the due date menu opens. Like Template…, it makes no command of its own: Set Due
+ * Date… (`editor.dueDate`) is.
+ */
+const DUE_DATE_ITEM: BlockItem = {
+  id: 'dueDate',
+  label: 'Due Date…',
+  keywords: ['deadline', 'schedule', 'task', 'calendar', 'day'],
+  icon: '◷',
+  insert: (context) => start(context).run() && openDuePicker(context.editor),
+};
+
 const INSERT_COMMAND_PREFIX = 'editor.insert.';
 
 /**
@@ -652,7 +666,7 @@ function activeLanguage(editor: Editor): string | null {
   return null;
 }
 
-/** Every item, with the plugins' code blocks and blocks after Toggle, and Template… last. */
+/** Every item: Due Date… first in a task, plugins' blocks after Toggle, and Template… last. */
 function itemsWithBlocks(editor: Editor): readonly BlockItem[] {
   const blocks = [
     ...drawnBlocks(editor).flatMap((block) =>
@@ -660,11 +674,12 @@ function itemsWithBlocks(editor: Editor): readonly BlockItem[] {
     ),
     ...blockTypesOf(editor).map(blockItem),
   ];
+  const head = canSetDue(editor) ? [DUE_DATE_ITEM] : [];
   const pick = templatePickerOf(editor);
   const tail = pick ? [templateItem(pick)] : [];
-  if (blocks.length === 0) return tail.length > 0 ? [...BLOCK_ITEMS, ...tail] : BLOCK_ITEMS;
+  if (blocks.length + head.length + tail.length === 0) return BLOCK_ITEMS;
   const at = BLOCK_ITEMS.findIndex((item) => item.id === 'toggle') + 1;
-  return [...BLOCK_ITEMS.slice(0, at), ...blocks, ...BLOCK_ITEMS.slice(at), ...tail];
+  return [...head, ...BLOCK_ITEMS.slice(0, at), ...blocks, ...BLOCK_ITEMS.slice(at), ...tail];
 }
 
 /** The items to offer for the caret's position and the editor's services. */

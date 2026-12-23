@@ -178,6 +178,20 @@ describe('hidden comments (PEN-366)', () => {
     expect(roundTrip(inline)).toBe(inline);
   });
 
+  it('adds no closing line to a comment never closed in a list item or a footnote', () => {
+    for (const markdown of [
+      '- %%\n- b\n- %%\n',
+      '[^1]: %%\n\n[^2]: %%\n',
+      '- a\n\n  %%\n  hidden\n\n  still hidden\n',
+    ]) {
+      expect(roundTrip(markdown)).toBe(markdown);
+    }
+    expect(roundTrip('- %%\n\n- b\n')).not.toContain('%%\n\n\n');
+    expect(roundTrip('***\n\n[^1]: %%\n\n[^2]: %%\n\n[^note]: %%\n')).toBe(
+      '***\n\n[^1]: %%\n\n[^2]: %%\n\n[^note]: %%\n',
+    );
+  });
+
   it('keeps a lone %% in text as written', () => {
     for (const value of ['100%% sure', '%%', 'x%', 'a %%% b']) {
       const doc = schema.node('doc', null, [schema.node('paragraph', null, [schema.text(value)])]);

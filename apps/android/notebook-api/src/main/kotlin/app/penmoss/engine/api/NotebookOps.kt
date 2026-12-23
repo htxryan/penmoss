@@ -102,6 +102,7 @@ object NotebookOps {
     const val GRAPH_MATCHES = "graphMatches"
     const val LIST_TASKS = "listTasks"
     const val TOGGLE_TASK = "toggleTask"
+    const val SET_TASK_DUE = "setTaskDue"
     const val TRANSFER_BUNDLE = "transferBundle"
     const val TRANSFER_TAKE = "transferTake"
     const val TRANSFER_REMOVE = "transferRemove"
@@ -203,6 +204,7 @@ object NotebookOps {
         GRAPH_MATCHES,
         LIST_TASKS,
         TOGGLE_TASK,
+        SET_TASK_DUE,
         TRANSFER_BUNDLE,
         TRANSFER_TAKE,
         TRANSFER_REMOVE,

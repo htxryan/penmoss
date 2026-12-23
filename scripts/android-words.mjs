@@ -272,6 +272,17 @@ const WORDS = {
     'No other note to open.',
     'No note in this folder yet.',
   ],
+  // The Tasks page's due dates (PEN-434): how it is sorted, a row's date, the due date menu, Undo.
+  'Due Dates': [
+    'Sort By',
+    'By Note',
+    'By Due Date',
+    'Add Date to “{}”',
+    'Due {}, “{}”',
+    '“{}” is due {}.',
+    '“{}” has no due date.',
+    'Untitled task',
+  ],
 };
 
 /**

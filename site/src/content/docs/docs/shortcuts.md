@@ -84,6 +84,7 @@ Saved workspaces (**Window → Workspaces…**) are kept on this device only.
 | Heading 1 to 6               | ⌘⌥1 to ⌘⌥6              | Ctrl+Shift+1 to Ctrl+Shift+6 |
 | Bulleted / Numbered List     | ⌘⇧8 / ⌘⇧7               | Ctrl+Shift+8 / Ctrl+Shift+7  |
 | Checklist                    | ⌘⇧9                     | Ctrl+Shift+9                 |
+| Set Due Date…                | ⌘⇧D                     | Ctrl+Shift+D                 |
 | Quote                        | ⌘⇧B                     | Ctrl+Shift+B                 |
 | Code Block                   | ⌘⌥C                     | Alt+C                        |
 | Move Block Up / Down         | ⌥⇧↑ / ⌥⇧↓               | Alt+Shift+↑ / Alt+Shift+↓    |
