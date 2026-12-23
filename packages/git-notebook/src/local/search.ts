@@ -300,7 +300,7 @@ export class LocalSearch {
     // Operators or filters and no words (PEN-378): every note passing, newest first.
     if (!query) {
       const results = this.notes
-        .live({ items: input.typing === true })
+        .live({ items: true })
         .filter((note) => accepts(note.id, note.tags, note.updatedAt))
         .sort((a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : 1))
         .slice(0, limit)

@@ -6,6 +6,7 @@
  * by then the frame has heard what it missed, maps its change over that and sends it again.
  * The frame never gets the file's Yjs (A1820), only its text.
  */
+import { cutsPair, textEdit } from '@penmoss/core/text-edit';
 import { checkItemRoom, ItemFileError, readItemText } from '@penmoss/model/item';
 import { FrameError, type Handler, type StartedFrame } from '@penmoss/plugin-runner/host';
 import * as Y from '@y/y';
@@ -23,15 +24,22 @@ interface Open {
 
 /** The one replacement that turns `before` into `after`: their common start and end kept. */
 export function spanChange(before: string, after: string): FileChange | null {
-  if (before === after) return null;
-  let start = 0;
-  const max = Math.min(before.length, after.length);
-  while (start < max && before[start] === after[start]) start++;
-  let end = 0;
-  while (end < max - start && before[before.length - 1 - end] === after[after.length - 1 - end]) {
-    end++;
-  }
-  return [start, before.length - end, after.slice(start, after.length - end)];
+  const edit = textEdit(before, after);
+  return edit && [edit.from, edit.to, edit.insert];
+}
+
+/**
+ * `changes` as Yjs can take them: a frame that counts by UTF-16 units may cut an emoji in half,
+ * and then the whole change goes as one edit that doesn't.
+ */
+function wholeCharacters(
+  before: string,
+  after: string,
+  changes: readonly FileChange[],
+): readonly FileChange[] {
+  if (!changes.some(([from, to]) => cutsPair(before, from) || cutsPair(before, to))) return changes;
+  const change = spanChange(before, after);
+  return change ? [change] : [];
 }
 
 /** Checked changes: in order, not overlapping, inside a text of `length`. */
@@ -142,7 +150,7 @@ export function liveFiles(
         checkItemRoom(doc, path, next.length);
         doc.transact(() => {
           // Last first, so each change's offsets still hold.
-          for (const [from, to, insert] of [...changes].reverse()) {
+          for (const [from, to, insert] of [...wholeCharacters(before, next, changes)].reverse()) {
             if (to > from) node.delete(from, to - from);
             if (insert) node.insert(from, insert);
           }

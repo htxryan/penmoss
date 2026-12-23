@@ -4,11 +4,12 @@
  * A note's id belongs to one notebook (A826), so a note that crosses is a new note: its body,
  * title and tags copied under a new id (`copyNote`), the images and files it shows copied into
  * the other notebook, and links between notes that cross together pointed at the copies. A move
- * then puts the originals in Trash in the notebook they came from, where they can be restored.
+ * then puts the originals in Trash in the notebook they came from, where they can be restored; its
+ * notes keep when they were made and their keys, as the engine's `take` does for agents.
  */
 import { mainTabs } from '../tabs';
 import { ulid } from '@penmoss/core/ids';
-import type { FolderNode, WorkspaceTree } from '@penmoss/core/workspace';
+import { isOrderKey, type FolderNode, type WorkspaceTree } from '@penmoss/core/workspace';
 import { copyNote, copyTitle, noteAttachmentPaths } from '@penmoss/model/records';
 
 /** Shared with the notebook engine, which duplicates for Android and agents too (PEN-217). */
@@ -20,10 +21,10 @@ import { counted } from '@penmoss/core/words';
 
 /** What a copy needs of a notebook: its notes and its folder tree. */
 export interface NotebookServices {
-  readonly notes: Pick<Notes, 'stateOf' | 'addCopy' | 'deleteNote' | 'attachments'>;
+  readonly notes: Pick<Notes, 'stateOf' | 'addCopy' | 'deleteNote' | 'attachments' | 'hasKey'>;
   readonly workspace: Pick<
     Workspace,
-    'createFolder' | 'registerNote' | 'setSortMode' | 'deleteFolder' | 'apply'
+    'createFolder' | 'registerNote' | 'carryFolder' | 'raiseKeyFloors' | 'deleteFolder' | 'apply'
   >;
 }
 
@@ -116,6 +117,8 @@ interface PlannedNote {
   readonly title: string;
   /** The folder it goes in, as a key of `folderIds` (null: the destination itself). */
   readonly parent: string | null;
+  /** Its place among its siblings when its folder crosses with it. */
+  readonly position?: string;
 }
 
 interface PlannedFolder {
@@ -146,13 +149,15 @@ export async function transfer(options: {
   const tags = mode === 'move' || options.tags !== false;
   const folders: PlannedFolder[] = [];
   const notes: PlannedNote[] = [];
-  const planNote = (id: string, title: string, parent: string | null) =>
-    notes.push({ id, copyId: ulid(now().getTime()), title, parent });
+  const kept = (parent: string | null, position: string) =>
+    parent !== null && isOrderKey(position) ? { position } : {};
+  const planNote = (id: string, title: string, parent: string | null, position = '') =>
+    notes.push({ id, copyId: ulid(now().getTime()), title, parent, ...kept(parent, position) });
   const planFolder = (folder: FolderNode, parent: string | null) => {
     folders.push({ folder, parent });
     for (const child of childrenOf(tree, folder.id)) {
       if (child.kind === 'folder') planFolder(child.folder, folder.id);
-      else planNote(child.note.id, child.note.title, folder.id);
+      else planNote(child.note.id, child.note.title, folder.id, child.note.position);
     }
   };
   const top = topItems(tree, options.items);
@@ -168,8 +173,9 @@ export async function transfer(options: {
   // Folders first, parents before children (the walk's order), so every note has its place.
   const folderIds = new Map<string | null, string | null>([[null, folderId]]);
   for (const { folder, parent } of folders) {
-    const id = to.workspace.createFolder(folder.name, folderIds.get(parent) ?? null);
-    if (folder.sortMode !== 'manual') to.workspace.setSortMode(id, folder.sortMode);
+    const { position } = kept(parent, folder.position);
+    const id = to.workspace.createFolder(folder.name, folderIds.get(parent) ?? null, position);
+    to.workspace.carryFolder(id, folder, { moved: mode === 'move' });
     folderIds.set(folder.id, id);
   }
 
@@ -194,9 +200,11 @@ export async function transfer(options: {
       now: now(),
       links,
       tags,
+      ...(mode === 'move' ? { moved: { keepKey: (key: string) => !to.notes.hasKey(key) } } : {}),
     });
     to.notes.addCopy(record);
-    to.workspace.registerNote(note.copyId, place);
+    to.workspace.registerNote(note.copyId, place, note.position);
+    if (record.key) to.workspace.raiseKeyFloors(record.key);
     copied.push(note.id);
   }
 

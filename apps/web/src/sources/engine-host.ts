@@ -447,12 +447,18 @@ export class GitEngineHost {
     if (ids && ids.length > 0 && theirs?.length === 0) return;
     if (theirs === null) this.named = null;
     else if (this.named) for (const id of theirs) this.named.add(id);
+    let failed = false;
     this.adopting ??= Promise.resolve()
       .then(() => this.adoptStored())
-      .catch((error: unknown) => this.options.log?.('could not take in stored changes', error))
+      .catch((error: unknown) => {
+        failed = true;
+        this.options.log?.('could not take in stored changes', error);
+        // Tried again by the next sync, which waits longer after each failure.
+        this.scheduler.schedulePush();
+      })
       .finally(() => {
         this.adopting = null;
-        if (this.named === null || this.named.size > 0) this.changed([]);
+        if (!failed && (this.named === null || this.named.size > 0)) this.changed([]);
       });
   }
 
@@ -557,6 +563,22 @@ export class GitEngineHost {
     const store = await this.options.store();
     const named = this.named;
     this.named = new Set();
+    try {
+      await this.adoptNamed(engine, store, named);
+    } catch (error) {
+      // Not all taken in (the disk refused a write): the next look takes these too, not only
+      // what is stored after it.
+      if (named === null) this.named = null;
+      else for (const id of named) (this.named as Set<string> | null)?.add(id);
+      throw error;
+    }
+  }
+
+  private async adoptNamed(
+    engine: GitNotebookEngine,
+    store: LocalNotes,
+    named: ReadonlySet<string> | null,
+  ): Promise<void> {
     const ids = named ? [...named] : await allRecordIds(store);
     let any = false;
     await engine.exclusive(async () => {

@@ -101,6 +101,26 @@ export function effectiveParents(folders: readonly FolderRecord[]): Map<string, 
   return parent;
 }
 
+/**
+ * Folders and notes with the places the tree shows them in: a folder whose parent is missing or
+ * that a cycle was broken at, and a note whose folder is missing, are at the top level.
+ */
+export function effectivePlaces<
+  F extends FolderRecord,
+  N extends { readonly folderId: string | null },
+>(folders: readonly F[], notes: readonly N[]): { folders: F[]; notes: N[] } {
+  const parents = effectiveParents(folders);
+  return {
+    folders: folders.map((folder) => {
+      const parentId = parents.get(folder.id) ?? null;
+      return parentId === folder.parentId ? folder : { ...folder, parentId };
+    }),
+    notes: notes.map((note) =>
+      note.folderId === null || parents.has(note.folderId) ? note : { ...note, folderId: null },
+    ),
+  };
+}
+
 /** True when `candidateId` is `folderId` or lies below it: moving folderId there would loop. */
 export function isWithin(
   folders: readonly FolderRecord[],
@@ -205,10 +225,10 @@ export function buildTree(
     (folder ? folder.notes : rootNotes).push(note);
   }
   for (const node of nodes.values()) {
-    node.folders.sort(folderComparator(node.sortMode));
+    node.folders.sort(compareFolders(node.sortMode));
     sortNotes(node.notes, node.sortMode, previous?.byId.get(node.id)?.notes);
   }
-  rootFolders.sort(folderComparator(rootSortMode));
+  rootFolders.sort(compareFolders(rootSortMode));
   sortNotes(rootNotes, rootSortMode, previous?.notes);
   return {
     rootSortMode,
@@ -233,7 +253,7 @@ function sortNotes(notes: NoteEntry[], mode: SortMode, before: readonly NoteEntr
     }
     for (const note of now.values()) notes[at++] = note;
   }
-  notes.sort(noteComparator(mode));
+  notes.sort(compareNotes(mode));
 }
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
@@ -245,12 +265,23 @@ const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'bas
 export const compareNames = (a: string, b: string): number => collator.compare(a, b);
 
 /** Subfolders: manual order in manual mode, otherwise by name (folders have no modified time). */
-function folderComparator(mode: SortMode): (a: FolderRecord, b: FolderRecord) => number {
+export function compareFolders(
+  mode: SortMode,
+): (
+  a: Pick<FolderRecord, 'id' | 'name' | 'position'>,
+  b: Pick<FolderRecord, 'id' | 'name' | 'position'>,
+) => number {
   if (mode === 'manual') return compareOrder;
   return (a, b) => compareNames(a.name, b.name) || (a.id < b.id ? -1 : 1);
 }
 
-function noteComparator(mode: SortMode): (a: NoteEntry, b: NoteEntry) => number {
+/** Notes in a folder sorted by `mode`, as every client shows them. */
+export function compareNotes(
+  mode: SortMode,
+): (
+  a: Pick<NoteEntry, 'id' | 'title' | 'position' | 'updatedAt'>,
+  b: Pick<NoteEntry, 'id' | 'title' | 'position' | 'updatedAt'>,
+) => number {
   switch (mode) {
     case 'manual':
       return compareOrder;

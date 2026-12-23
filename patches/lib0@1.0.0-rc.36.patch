@@ -1,0 +1,42 @@
+diff --git a/src/delta/delta.js b/src/delta/delta.js
+index 1edbf4af4c6d7867256b514baca4002d51bf9ab7..b2a9b6127f4e66fb3836d1cdffa621c14c0eb8d0 100644
+--- a/src/delta/delta.js
++++ b/src/delta/delta.js
+@@ -4229,6 +4229,14 @@ const sameStyle = (a, b) => fun.equalityDeep(a.format, b.format) && fun.equality
+  */
+ const sameItem = (x, y) => $deltaAny.check(x) ? $deltaAny.check(y) && x.fingerprint === y.fingerprint : fun.equalityDeep(x, y)
+ 
++/**
++ * Whether the boundary before index `i` of `s` falls between the two halves of a surrogate pair.
++ *
++ * @param {string} s
++ * @param {number} i
++ */
++const cutsPair = (s, i) => i > 0 && i < s.length && (s.charCodeAt(i - 1) & 0xfc00) === 0xd800 && (s.charCodeAt(i) & 0xfc00) === 0xdc00
++
+ /**
+  * Count the equal units of `a` and `b` after `ai` / `bi` units were already consumed from the walked end
+  * (the start, or the end when `back`), at most `max`. Text runs are compared as native string equality of
+@@ -4259,6 +4267,12 @@ const commonUnits = (a, ai, b, bi, max, back) => {
+         step = n >> 1
+       }
+     }
++    // never cut a surrogate pair: Yjs replaces each half of a split one with U+FFFD
++    if (k > 0) {
++      const p1 = back ? aEnd - k : ai + k
++      const p2 = back ? bEnd - k : bi + k
++      if (cutsPair(s1, p1) || cutsPair(s2, p2)) k--
++    }
+   } else {
+     const c1 = /** @type {InsertOp<any>} */ (a).insert
+     const c2 = /** @type {InsertOp<any>} */ (b).insert
+@@ -4486,7 +4500,8 @@ export const diff = (d1, d2, options = {}) => {
+     let changeset = [{ index: prefixLen, insert: cs2, remove: cs1 }]
+     changeset = diffChangesetWithSeparator(changeset, /[\n]+/g, leftmostIndex)
+     changeset = diffChangesetWithSeparator(changeset, patience.smartSplitRegex, leftmostIndex)
+-    changeset = diffChangesetWithSeparator(changeset, /./g, leftmostIndex)
++    // by code point (`u`): a surrogate pair is one character, never two
++    changeset = diffChangesetWithSeparator(changeset, /./gu, leftmostIndex)
+     applyChangesetToDelta(d, changeset, c, prefixLen, n - suffixLen, options)
+     applyAttrDiff(d, d1, d2, options)
+   }

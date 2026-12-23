@@ -468,11 +468,12 @@ class GitNotebookApi(
     override suspend fun transferBundle(notes: List<String>, folders: List<String>): JsonObject =
         read(NotebookOps.TRANSFER_BUNDLE, TransferBundleReply.serializer(), transferItems(notes, folders)).bundle
 
-    override suspend fun transferTake(bundle: JsonObject, folderId: String?, tags: Boolean): TakenBundle =
+    override suspend fun transferTake(bundle: JsonObject, folderId: String?, tags: Boolean, moved: Boolean): TakenBundle =
         read(NotebookOps.TRANSFER_TAKE, TakenBundle.serializer()) {
             put("bundle", bundle)
             put("folderId", nullable(folderId))
             put("tags", tags)
+            put("moved", moved)
         }
 
     override suspend fun transferRemove(notes: List<String>, folders: List<String>): RemovedItems =

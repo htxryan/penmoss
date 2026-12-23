@@ -7,7 +7,7 @@ description: Organise notes in notebooks, folders and nested tags, and keep the 
 
 Search covers every notebook. Links, embeds, tags and the graph stay inside one.
 
-**Move to Notebook…** and **Copy to Notebook…** put notes and folders in another notebook as new notes, with their pictures and files. A move puts the originals in Trash. On Android, long-press the note or folder.
+**Move to Notebook…** and **Copy to Notebook…** put notes and folders in another notebook as new notes, with their pictures and files. A move also keeps each note's date, key and comments, and puts the originals in Trash. On Android, long-press the note or folder.
 
 ### Obsidian Vaults
 

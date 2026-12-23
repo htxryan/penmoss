@@ -285,8 +285,8 @@ export class LocalNotebook {
   attach(input: Parameters<LocalAttachments['attach']>[0]) {
     return this.files.attach(input);
   }
-  keepAttachment(sha256: string, bytes: Uint8Array, ext: string) {
-    return this.files.keepAttachment(sha256, bytes, ext);
+  keepAttachment(sha256: string, bytes: Uint8Array, ext: string, noteId?: string) {
+    return this.files.keepAttachment(sha256, bytes, ext, noteId);
   }
   attachmentBySha(sha256: string): Promise<Uint8Array | null> {
     return this.files.attachmentBySha(sha256);
@@ -303,7 +303,7 @@ export class LocalNotebook {
   takeBundle(
     bundle: TransferBundle,
     folderId: string | null,
-    options: { readonly tags?: boolean } = {},
+    options: { readonly tags?: boolean; readonly moved?: boolean } = {},
   ): Promise<TakenBundle> {
     return this.transfer.take(bundle, folderId, options);
   }

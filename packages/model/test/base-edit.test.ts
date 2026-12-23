@@ -1,7 +1,7 @@
 import type { BaseDefinition } from '@penmoss/core/bases';
 import * as Y from '@y/y';
 import { describe, expect, it } from 'vitest';
-import { readBase, writeBase } from '../src/base';
+import { readBase, setView, writeBase } from '../src/base';
 import { BaseChangeError, applyBaseChange, findView } from '../src/base-edit';
 import { restoreContent } from '../src/history';
 import { initNote } from '../src/note';
@@ -164,5 +164,19 @@ describe('restoring a base version (PEN-311 item 11)', () => {
     expect(restoreContent(doc, version)).toBe(true);
     expect(readBase(doc).views.map((view) => view.name)).toEqual(['Table', 'By Status']);
     expect(readBase(doc).filters).toEqual({ and: ['file.inFolder("Reading")'] });
+  });
+});
+
+describe('views two devices added at once', () => {
+  it('still take one between them', () => {
+    const one = base();
+    const two = new Y.Doc();
+    Y.applyUpdate(two, Y.encodeStateAsUpdate(one));
+    // Both go last, with one order key.
+    setView(one, { id: 'v3', type: 'table', name: 'Mine' });
+    setView(two, { id: 'v4', type: 'table', name: 'Theirs' });
+    Y.applyUpdate(one, Y.encodeStateAsUpdate(two));
+    setView(one, { id: 'v5', type: 'cards', name: 'Between' }, null, 'v4');
+    expect(readBase(one).views.map((view) => view.id)).toEqual(['v1', 'v2', 'v3', 'v5', 'v4']);
   });
 });

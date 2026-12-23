@@ -65,19 +65,6 @@ function isChromeHost(): boolean {
   return Boolean(g.chrome) && !g.browser;
 }
 
-function formatBlockquote(selection: string): string {
-  return selection
-    .trim()
-    .split(/\r?\n/)
-    .map((line) => `> ${line}`)
-    .join('\n');
-}
-
-function makeLinkLine(title: string, url: string): string {
-  const cleanTitle = title.trim().replace(/[[\]]/g, '');
-  return cleanTitle ? `[${cleanTitle}](${url})` : url;
-}
-
 export function ExtensionClip({
   initialPending,
   onSaved,
@@ -197,8 +184,7 @@ export function ExtensionClip({
           const [capture] = await Promise.all([import('@penmoss/model/capture')]);
           const period = today(workspace.settings(), now).toString();
           const noteId = await openPeriodic(notes, workspace, 'daily', period, { navigate: false });
-          const link = makeLinkLine(action.title, action.url);
-          const md = action.selection ? `${link}\n\n${formatBlockquote(action.selection)}` : link;
+          const md = capture.selectionMarkdown(action, action.selection ?? '');
           await notes.editNote(noteId, (doc) => {
             capture.appendMarkdown(doc, md, false);
           });
@@ -219,11 +205,9 @@ export function ExtensionClip({
             import('@penmoss/model/capture'),
             import('@penmoss/model/properties'),
           ]);
-          const link = makeLinkLine(action.title, action.url);
           const parts = [
             noteText.trim(),
-            link,
-            action.selection ? formatBlockquote(action.selection) : '',
+            capture.selectionMarkdown(action, action.selection ?? ''),
           ].filter(Boolean);
           const noteId = notes.create(now, {
             title: action.title.trim() || action.url,
@@ -262,7 +246,11 @@ export function ExtensionClip({
           workspace.fileInInbox(noteId);
           await Promise.all([
             notes.editNote(noteId, (doc) => {
-              capture.appendMarkdown(doc, makeLinkLine(action.title, linkUrl), true);
+              capture.appendMarkdown(
+                doc,
+                capture.linkMarkdown({ title: action.title, url: linkUrl }),
+                true,
+              );
               if (linkUrl) properties.setProperty(doc, 'source', linkUrl);
             }),
             workspace.flush(),
@@ -283,7 +271,11 @@ export function ExtensionClip({
           const picUrl = action.srcUrl || action.url;
           const clipHost = desktop()?.clip;
           if (!picUrl || !clipHost) throw new ClipError('network');
-          const fetched = await clipHost.picture(picUrl);
+          // A picture written into the page itself (`data:`) has no address to fetch.
+          const inline = /^data:image\/[\w.+-]+;base64,(.+)$/s.exec(picUrl)?.[1];
+          const fetched = inline
+            ? { ok: true as const, bytes: base64ToBytes(inline) }
+            : await clipHost.picture(picUrl);
           if (!fetched.ok) throw new ClipError(fetched.reason, fetched.status);
           const stored = await notes.attachments.add(new Uint8Array(fetched.bytes));
           const [capture, properties] = await Promise.all([
@@ -295,7 +287,7 @@ export function ExtensionClip({
             focus: false,
           });
           workspace.fileInInbox(noteId);
-          const body = `${action.url ? `${makeLinkLine(action.title, action.url)}\n\n` : ''}![](${stored.path})`;
+          const body = `${action.url ? `${capture.linkMarkdown(action)}\n\n` : ''}![](${stored.path})`;
           await Promise.all([
             notes.editNote(noteId, (doc) => {
               capture.appendMarkdown(doc, body, true);

@@ -9,7 +9,6 @@ import { MAX_NOTE_MARKDOWN_BYTES } from '@penmoss/core/obsidian';
 import type { PeriodKind } from '@penmoss/core/periodic';
 import { optionValuesOf } from '@penmoss/core/properties';
 import { formatBytes } from '@penmoss/core/words';
-import { compareOrder, keyBetween } from '@penmoss/core/workspace';
 import {
   applyPlan,
   baseConflict,
@@ -36,6 +35,7 @@ import type { NotebookOps } from '../ops';
 import { isPurged } from '../purge';
 import { fail, LocalError, type NoteCatalog } from './catalog';
 import type { LocalNoteReader } from './note-content';
+import { respaceSiblings, siblingPlace } from './sibling-place';
 
 /** Every edit's reply (A123): no server versions here, so `version` is null. */
 export interface LocalEditReply {
@@ -54,20 +54,6 @@ export const CREATE_RETRY_WINDOW_MS = 10 * 60_000;
 
 const encoder = new TextEncoder();
 const utf8 = (text: string) => encoder.encode(text).byteLength;
-
-/** An order key immediately before or after an anchor among siblings, else at the end (NT7). */
-function orderKey(
-  siblings: ReadonlyArray<{ readonly id: string; readonly position: string }>,
-  place: { readonly before?: string; readonly after?: string } | undefined,
-): string {
-  const anchor = place?.before ?? place?.after ?? null;
-  const at = anchor === null ? -1 : siblings.findIndex((sibling) => sibling.id === anchor);
-  if (at < 0) return keyBetween(siblings.at(-1)?.position ?? null, null);
-  if (place?.before !== undefined) {
-    return keyBetween(at > 0 ? siblings[at - 1]!.position : null, siblings[at]!.position);
-  }
-  return keyBetween(siblings[at]!.position, siblings[at + 1]?.position ?? null);
-}
 
 export interface CreateNoteInput {
   readonly title?: string | undefined;
@@ -340,7 +326,9 @@ export class LocalNoteWrites {
     }
     if ('fromFolderId' in options && entry) {
       const from = options.fromFolderId ?? null;
-      if (entry.folderId !== folderId && entry.folderId !== from) {
+      // The apps show a note whose folder is gone at the top level, and say so.
+      const shown = this.notes.shownFolder(entry.folderId);
+      if (entry.folderId !== folderId && entry.folderId !== from && shown !== from) {
         throw new LocalError(
           409,
           'note_moved',
@@ -348,14 +336,16 @@ export class LocalNoteWrites {
         );
       }
     }
-    const siblings = snapshot.notes
-      .filter((note) => note.folderId === folderId && note.id !== id)
-      .sort(compareOrder);
-    const position = orderKey(siblings, options.place);
-    if (!entry) registerNote(this.workspace, { id, folderId, position });
-    else if (entry.folderId !== folderId || options.place !== undefined) {
-      moveWorkspaceNote(this.workspace, id, folderId, position);
-    }
+    // A sibling that is not there (moved since) means the end.
+    const place = (siblingPlace(this.notes.tree(), 'note', id, folderId, options.place) ??
+      siblingPlace(this.notes.tree(), 'note', id, folderId, undefined))!;
+    this.workspace.transact(() => {
+      if (!entry) registerNote(this.workspace, { id, folderId, position: place.position });
+      else if (entry.folderId !== folderId || options.place !== undefined) {
+        moveWorkspaceNote(this.workspace, id, folderId, place.position);
+      } else return;
+      respaceSiblings(this.workspace, folderId, place);
+    });
     return { id, folderId };
   }
 

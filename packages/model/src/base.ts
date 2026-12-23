@@ -17,7 +17,7 @@ import {
   type BaseView,
   type JsonValue,
 } from '@penmoss/core/bases';
-import { keyBetween } from '@penmoss/core/workspace';
+import { keyBetween, orderAt } from '@penmoss/core/workspace';
 import * as Y from '@y/y';
 import { NOTE_META, readIdentity } from './note';
 
@@ -115,8 +115,16 @@ function setPart<T>(
       if (before === null) order = keyBetween(list.at(-1)?.o ?? null, null);
     } else {
       const at = list.findIndex((each) => each.key === before);
-      const next = list[at];
-      order = keyBetween(at > 0 ? list[at - 1]!.o : null, next ? next.o : null);
+      // Two parts added on two devices may share a key: those in the way take their own.
+      const place = orderAt(
+        list.map((each) => ({ position: each.o })),
+        at < 0 ? list.length : at,
+      );
+      order = place.position;
+      for (const { index, position } of place.respace) {
+        const { key: other, v } = list[index]!;
+        meta.setAttr(`${PREFIX[part]}${other}`, { v, o: position });
+      }
     }
   }
   const entry: Entry<T> = { v: value, o: order };
