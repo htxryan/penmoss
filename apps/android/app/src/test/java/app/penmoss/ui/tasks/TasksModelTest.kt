@@ -4,10 +4,12 @@ import app.penmoss.engine.api.TaskItem
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -48,6 +50,37 @@ class TasksModelTest {
         model.toggle(model.tasks[0], true)
         assertFalse(model.tasks[0].checked)
         assertEquals("The task changed on another device.", model.said.first().text)
+    }
+
+    /** A tick in Open takes the task away, so it is offered back; in All it stays, and nothing is said. */
+    @Test
+    fun aTickThatTakesATaskAwayCanBeUndone() = runTest(UnconfinedTestDispatcher()) {
+        var saved = listOf(task(0), task(1))
+        val model = TasksModel(
+            list = { status, _ -> saved.filter { status == "all" || it.checked == (status == "completed") } },
+            tick = { task, checked -> saved = saved.map { if (it.index == task.index) it.copy(checked = checked) else it } },
+            scope = backgroundScope,
+        )
+        val left = mutableListOf<TaskItem>()
+        backgroundScope.launch { model.left.collect(left::add) }
+        model.reload()
+        model.toggle(model.tasks[0], true)
+        assertEquals(listOf(1), model.tasks.map { it.index })
+        assertEquals("Completed “Task 0”.", tickedSaid(left.single()).text)
+        assertNull(model.undo(left.single()))
+        assertEquals(listOf(0, 1), model.tasks.map { it.index })
+        assertFalse(model.tasks[0].checked)
+
+        model.status = "all"
+        model.reload()
+        model.toggle(model.tasks[0], true)
+        assertEquals(1, left.size)
+    }
+
+    @Test
+    fun aLongTaskIsCutWhereItIsSaid() {
+        val said = tickedSaid(task(0).copy(text = "a".repeat(200))).text
+        assertEquals("Reopened “${"a".repeat(80)}…”.", said)
     }
 
     /** Ticked and cleared again before the first save lands: the box stays as it was left. */
