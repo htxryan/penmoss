@@ -104,6 +104,8 @@ export interface PaletteProps {
   readonly mode: PaletteMode;
   /** The notes to choose from, in any order: they are listed most recently used first. */
   readonly list: readonly NoteListEntry[];
+  /** The note on screen: no use offering it before anything is typed. */
+  readonly currentId?: string | null;
   readonly onRunCommand: (id: string) => void;
   /** `where`: a new tab, behind (⌘↩) or in front (⇧⌘↩), PEN-140; else this one. */
   readonly onOpenNote: (id: string, where?: TabIntent) => void;
@@ -116,7 +118,14 @@ export interface PaletteProps {
  * combobox: the input keeps focus, ↑/↓ move the active option
  * (`aria-activedescendant`), Enter runs it, Esc closes.
  */
-export function Palette({ mode, list, onRunCommand, onOpenNote, onClose }: PaletteProps) {
+export function Palette({
+  mode,
+  list,
+  currentId = null,
+  onRunCommand,
+  onOpenNote,
+  onClose,
+}: PaletteProps) {
   const notes = useMemo(() => recentNotes(list, openedNotes.read(), null, list.length), [list]);
   const registry = usePluginRegistry();
   const commands = useCommands();
@@ -174,7 +183,8 @@ export function Palette({ mode, list, onRunCommand, onOpenNote, onClose }: Palet
         : [];
     const q = query.trim();
     if (!q) {
-      const recent = notes.slice(0, mode === 'all' ? RECENT_IN_PALETTE : MAX_RESULTS);
+      const others = notes.length > 1 ? notes.filter((note) => note.id !== currentId) : notes;
+      const recent = others.slice(0, mode === 'all' ? RECENT_IN_PALETTE : MAX_RESULTS);
       const noteItems = recent.map((note): Item => ({
         kind: 'note',
         key: `note:${note.id}`,
@@ -260,7 +270,7 @@ export function Palette({ mode, list, onRunCommand, onOpenNote, onClose }: Palet
       }, best);
     }
     return found.take().map((item) => item());
-  }, [commands, version, framesVersion, registry, mode, notes, query]);
+  }, [commands, version, framesVersion, registry, mode, notes, currentId, query]);
 
   const choose = (item: Item | undefined, where?: TabIntent) => {
     if (!item) return;

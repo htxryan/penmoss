@@ -1,9 +1,10 @@
 /* Trash (T21). */
 .trash {
   box-sizing: border-box;
-  width: min(44rem, 100%);
+  /* The column Tags, Properties and Tasks share: 57rem of content, a gutter each side. */
+  width: min(60rem, 100%);
   margin: 0 auto;
-  padding: 3rem 1.5rem;
+  padding: 2.5rem 1.5rem 4rem;
 }
 
 .trash h2 {

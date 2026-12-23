@@ -56,7 +56,7 @@ export function CaptureHotkeySetting() {
   if (!bridge || !current) return null;
   const unset = !current.accelerator;
   const help = unset
-    ? ' None is set.'
+    ? ' No shortcut is set.'
     : current.registered
       ? current.certain
         ? null

@@ -81,7 +81,7 @@
 .bx-cardfields {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 5px;
 }
 .bx-cardfield {
   color: var(--pm-muted);

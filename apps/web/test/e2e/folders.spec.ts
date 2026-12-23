@@ -409,6 +409,14 @@ test('a context menu on notes, a selection and folders: Move, Trash with Undo, R
   await one.click();
   await two.click({ modifiers: ['Shift'] });
   await two.dragTo(page.getByTestId('tree-root-drop'));
+  // A drop in another folder offers Undo, which puts them back where they were.
+  await expect(page.getByTestId('moved-toast')).toContainText('Moved 2 notes to the top level');
+  await page.getByTestId('moved-undo').click();
+  for (const each of [one, two, three]) await expect(each).toHaveAttribute('aria-level', '2');
+  await expect(page.getByTestId('moved-toast')).toHaveCount(0);
+  await one.click();
+  await two.click({ modifiers: ['Shift'] });
+  await two.dragTo(page.getByTestId('tree-root-drop'));
   await expect(one).toHaveAttribute('aria-level', '1');
   await expect(two).toHaveAttribute('aria-level', '1');
   await expect(three).toHaveAttribute('aria-level', '2');

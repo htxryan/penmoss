@@ -12,4 +12,5 @@ export { FolderPicker } from './FolderPicker';
 export { FolderTree } from './FolderTree';
 export { ImportObsidianDialog } from './ImportObsidianDialog';
 export { RecoveredNotice } from './RecoveredNotice';
+export { MovedToast } from './MovedToast';
 export { TreeActions } from './TreeActions';
