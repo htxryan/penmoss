@@ -379,31 +379,65 @@ export interface Outgoing {
 }
 
 /**
- * A matcher for every note's names at once (PEN-373): built once per state of the note list,
- * so finding the mentions in a note is one pass over its text, not one per note.
+ * Every note's names (PEN-373): built once per state of the note list. A note's text is matched
+ * against the names whose first word it holds, not all of them: one pattern of 50,000 titles held
+ * the page for 0.4 s each time the Links panel was read.
  */
 export interface MentionMatcher {
-  readonly pattern: RegExp | null;
   readonly byName: ReadonlyMap<string, readonly MentionTarget[]>;
+  /** The names by the first word of each, as `wordKey` writes it. */
+  readonly byFirstWord: ReadonlyMap<string, readonly string[]>;
 }
 
-export function mentionMatcher(targets: readonly MentionTarget[]): MentionMatcher {
-  const byName = new Map<string, MentionTarget[]>();
-  for (const target of targets) {
+/** Whole words, as `mentionPattern` bounds them. */
+const WORDS = /[\p{L}\p{N}_]+/gu;
+/** A word in one case, whichever letters it was written with (`ſ` is an `s`, `ς` a `σ`). */
+const wordKey = (word: string) => word.toLowerCase().toUpperCase();
+
+/** The names of `matcher` that `texts` may hold: those whose first word is a word of them. */
+function namesFor(matcher: MentionMatcher, texts: readonly string[]): string[] {
+  const words = new Set<string>();
+  for (const text of texts) {
+    for (const [word] of text.matchAll(WORDS)) words.add(wordKey(word));
+  }
+  return [...words].flatMap((word) => matcher.byFirstWord.get(word) ?? []);
+}
+
+/** Each target's names as they are matched, and the first word of each: a target never changes. */
+const matched = new WeakMap<MentionTarget, ReadonlyArray<readonly [name: string, first: string]>>();
+
+function matchedNames(target: MentionTarget) {
+  let known = matched.get(target);
+  if (!known) {
     const names = new Set(
       [target.title, ...target.names]
         .map((name) => name.trim())
         .filter((name) => LETTER.test(name))
         .map((name) => name.toLocaleLowerCase()),
     );
-    for (const name of names) {
-      const list = byName.get(name) ?? [];
-      list.push(target);
-      byName.set(name, list);
+    known = [...names].map((name) => [name, wordKey(name.match(WORDS)![0])] as const);
+    matched.set(target, known);
+  }
+  return known;
+}
+
+export function mentionMatcher(targets: readonly MentionTarget[]): MentionMatcher {
+  const byName = new Map<string, MentionTarget[]>();
+  const byFirstWord = new Map<string, string[]>();
+  for (const target of targets) {
+    for (const [name, first] of matchedNames(target)) {
+      const same = byName.get(name);
+      if (same) {
+        same.push(target);
+        continue;
+      }
+      byName.set(name, [target]);
+      const names = byFirstWord.get(first);
+      if (names) names.push(name);
+      else byFirstWord.set(first, [name]);
     }
   }
-  if (byName.size === 0) return { pattern: null, byName };
-  return { pattern: mentionPattern([...byName.keys()], 'giu'), byName };
+  return { byName, byFirstWord };
 }
 
 /**
@@ -415,6 +449,7 @@ export function mentionMatcher(targets: readonly MentionTarget[]): MentionMatche
 export function outgoingOf(doc: PMNode, selfId: string, matcher: MentionMatcher): Outgoing {
   const links = new Map<string, { noteId: string | null; target: string; count: number }>();
   const counts = new Map<string, { target: MentionTarget; count: number }>();
+  const texts: string[] = [];
   doc.descendants((node, pos) => {
     if (node.type.name === 'wikilink' || node.type.name === 'embed') {
       const noteId = (node.attrs['noteId'] as string | null) ?? null;
@@ -426,17 +461,20 @@ export function outgoingOf(doc: PMNode, selfId: string, matcher: MentionMatcher)
       else links.set(key, { noteId, target, count: 1 });
       return false;
     }
-    if (!node.isText || !matcher.pattern) return true;
-    if (!linkable(doc, pos, node)) return false;
-    for (const match of (node.text ?? '').matchAll(matcher.pattern)) {
+    if (!node.isText) return true;
+    if (linkable(doc, pos, node)) texts.push(node.text ?? '');
+    return false;
+  });
+  const pattern = mentionPattern(namesFor(matcher, texts), 'giu');
+  for (const text of pattern ? texts : []) {
+    for (const match of text.matchAll(pattern!)) {
       for (const target of matcher.byName.get(match[0].toLocaleLowerCase()) ?? []) {
         const entry = counts.get(target.id);
         if (entry) entry.count++;
         else counts.set(target.id, { target, count: 1 });
       }
     }
-    return false;
-  });
+  }
   const linked = new Set([...links.values()].map((link) => link.noteId));
   const mentions = [...counts.values()]
     .filter(({ target }) => target.id !== selfId && !linked.has(target.id))

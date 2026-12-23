@@ -54,6 +54,13 @@ class ScaleInstrumentedTest {
         }.onFailure { Log.i(TAG, "[scale] FAILED $what: $it") }
     }
 
+    /** Samples the app's threads from now, when the run asked for it. */
+    private fun sampler() =
+        if (InstrumentationRegistry.getArguments().getString("scaleProfile") == "true") Sampler().apply { start() } else null
+
+    /** What the app's own process has used of a core so far; the page's renderer is another process. */
+    private fun cpu() = "app ${android.os.Process.getElapsedCpuTime() / 1000} s of a core"
+
     private fun memory(whenIs: String) = report("the app's memory $whenIs", Debug.getPss() / 1000, "MB")
 
     @Test
@@ -73,11 +80,19 @@ class ScaleInstrumentedTest {
         val shown = ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_ALL_NOTEBOOKS, true))
         shown.onActivity { MainActivity.openNotebook(it, localId) }
         val opened = SystemClock.elapsedRealtime()
-        val sampler = if (InstrumentationRegistry.getArguments().getString("scaleProfile") == "true") Sampler().apply { start() } else null
+        val sampler = sampler()
         runBlocking {
             var listed = false
+            var line = 0L
             while (true) {
                 val count = store.editor.noteCount()
+                val since = SystemClock.elapsedRealtime() - opened
+                if (sampler != null && since - line >= TIMELINE_MS) {
+                    line = since
+                    val unread = notebook.database.notes().missingIds(notes).size
+                    Log.i(TAG, "[scale] at ${since / 1000} s: $count listed, $unread not read, ${cpu()}")
+                    sampler.report(TIMELINE_TOP)
+                }
                 if (!listed && count > 0) {
                     listed = true
                     report("first sync, until the first notes are listed", SystemClock.elapsedRealtime() - opened)
@@ -88,7 +103,7 @@ class ScaleInstrumentedTest {
                 delay(if (listed) 1_000 else 200)
             }
         }
-        sampler?.report()
+        sampler?.stop(TIMELINE_TOP)
         report("first sync, every note listed and read", SystemClock.elapsedRealtime() - opened)
         memory("after the first sync")
         step("sync, nothing new") { graph.git.syncNow(localId) }
@@ -121,6 +136,7 @@ class ScaleInstrumentedTest {
         LastPlace.write(context, LastPlace(localId, LastPlace.Kind.NOTES))
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClass(context, MainActivity::class.java)
         held.start()
+        val sampler = sampler()
         val start = SystemClock.elapsedRealtime()
         return ActivityScenario.launch<MainActivity>(intent).use { scenario: ActivityScenario<out Activity> ->
             val screen = OnScreen.of(scenario)
@@ -128,6 +144,8 @@ class ScaleInstrumentedTest {
                 screen.nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == "noteList" && it.children.isNotEmpty() }
             }
             val took = SystemClock.elapsedRealtime() - start
+            Log.i(TAG, "[scale] a launch took $took ms")
+            sampler?.stop(TIMELINE_TOP * 2)
             SystemClock.sleep(3_000)
             took to held.stop()
         }
@@ -166,23 +184,31 @@ class ScaleInstrumentedTest {
                     if (thread === this || thread.state != State.RUNNABLE) continue
                     val own = stack.filter { it.className.startsWith("app.penmoss") && "scale" !in it.className }.take(3)
                     if (own.isEmpty()) continue
-                    val at = "${stack.first().className.substringAfterLast('.')}.${stack.first().methodName} < " +
+                    val at = "${if (thread === Looper.getMainLooper().thread) "main: " else ""}${stack.first().className.substringAfterLast('.')}.${stack.first().methodName} < " +
                         own.joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }
-                    seen.merge(at, 1, Int::plus)
+                    synchronized(seen) { seen.merge(at, 1, Int::plus) }
                 }
                 sleep(50)
             }
         }
 
-        fun report() {
+        /** What was seen since the last report: a sync's parts differ, and a whole one hides them. */
+        fun report(top: Int) {
+            val now = synchronized(seen) { seen.toList().also { seen.clear() } }
+            for ((at, count) in now.sortedByDescending { it.second }.take(top)) Log.i(TAG, "[scale] sampled $count $at")
+        }
+
+        fun stop(top: Int) {
             going = false
             join()
-            for ((at, count) in seen.entries.sortedByDescending { it.value }.take(60)) Log.i(TAG, "[scale] sampled $count $at")
+            report(top)
         }
     }
 
     private companion object {
         const val TAG = "Scale"
         const val FIRST_SYNC_LIMIT_MS = 60 * 60_000L
+        const val TIMELINE_MS = 15_000L
+        const val TIMELINE_TOP = 12
     }
 }
