@@ -135,11 +135,23 @@
 /*
  * A note narrower than the bar (the panel open beside it, a note window): it wrapped item by item,
  * a week's next week alone on a third line under the days, a day's under its date (A988). Now a
- * day's date gives way, ending in an ellipsis, so its bar stays one line; a week's previous and
+ * day's date is its short form (Wed 23 Dec), so its bar stays one line; a week's previous and
  * next weeks share the first line, at its ends, and the days take the second. A phone has its
  * own grid (below).
  */
+.period-short {
+  display: none;
+}
+
 @container (max-width: 38.5rem) {
+  .period-long {
+    display: none;
+  }
+
+  .period-short {
+    display: inline;
+  }
+
   .period-nav > .period-label {
     flex: 1 1 0;
     min-width: 0;

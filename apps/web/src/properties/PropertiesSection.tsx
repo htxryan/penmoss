@@ -13,7 +13,6 @@ import {
   withOptions,
   PROPERTY_TYPE_NAMES,
   PROPERTY_TYPES,
-  propertyFromInput,
   propertyNameMessage,
   propertyNameProblem,
   propertyTypeOf,
@@ -101,13 +100,13 @@ function FieldValue({
         : local || (shown === '' && type === 'datetime')
           ? 'datetime-local'
           : 'text';
-  const commit = () => {
-    if (draft === null) return;
-    const text = draft.trim();
+  const commit = (field: HTMLInputElement) => {
+    if (draft === null && !field.validity.badInput) return;
+    const text = (draft ?? '').trim();
     setDraft(null);
-    if (text === shown) return;
     // Read as core reads every app's fields: what can't be one (a Number that isn't) is dropped.
-    const value = propertyFromInput(type, text);
+    const value = valueTyped(type, text, field);
+    if (text === shown) return;
     if (value !== undefined) onSave(value);
   };
   return (
@@ -120,7 +119,7 @@ function FieldValue({
       value={draft ?? shown}
       step={type === 'number' ? 'any' : undefined}
       onChange={(event) => setDraft(event.target.value)}
-      onBlur={commit}
+      onBlur={(event) => commit(event.currentTarget)}
       onKeyDown={(event) => {
         if (event.key === 'Enter') {
           event.preventDefault();
@@ -145,10 +144,14 @@ function ListValue({
   onSave: (value: PropertyValue) => void;
 }) {
   const [draft, setDraft] = useState('');
+  const addAll = (texts: readonly string[]) => {
+    const fresh = texts.map((text) => text.trim()).filter((text) => text !== '');
+    const next = [...new Set([...items, ...fresh])];
+    if (fresh.some((text) => !items.includes(text))) onSave(next);
+  };
   const add = () => {
-    const item = draft.trim();
     setDraft('');
-    if (item && !items.includes(item)) onSave([...items, item]);
+    addAll([draft]);
   };
   return (
     <div className="prop-list">
@@ -180,11 +183,11 @@ function ListValue({
         data-testid="property-list-add"
         value={draft}
         onChange={(event) => {
-          const text = event.target.value;
-          if (text.endsWith(',')) {
-            setDraft(text.slice(0, -1));
-            queueMicrotask(add);
-          } else setDraft(text);
+          // Each comma ends an item, typed or pasted (“one, two, three”).
+          const parts = event.target.value.split(',');
+          const last = parts.pop() ?? '';
+          setDraft(parts.length > 0 ? last.trimStart() : last);
+          if (parts.length > 0) addAll(parts);
         }}
         onBlur={add}
         onKeyDown={(event) => {

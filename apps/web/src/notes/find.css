@@ -55,6 +55,11 @@
   outline: none;
 }
 
+/* Close, at the bar's end, is its only ×. */
+.find-field::-webkit-search-cancel-button {
+  display: none;
+}
+
 .find-field:focus-visible {
   box-shadow: inset 0 0 0 2px var(--pm-focus);
 }

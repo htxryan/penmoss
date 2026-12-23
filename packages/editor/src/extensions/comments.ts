@@ -32,6 +32,7 @@ import {
   setThreadAnchor,
   type CommentAnchor,
 } from '@penmoss/model/comments';
+import { linkLabel, linkRefOf } from '@penmoss/core/links';
 import { Extension, type Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, type EditorState, type Transaction } from '@tiptap/pm/state';
@@ -300,6 +301,10 @@ function pastSymbols(state: EditorState, pos: number): number {
   return pos < textStart ? textStart : pos;
 }
 
+/** A link in a quote reads as its label, as agents' quotes read it (`bodyText`). */
+const leafWords = (leaf: PMNode): string =>
+  leaf.type.name === 'wikilink' ? linkLabel(linkRefOf(leaf.attrs), null) : ' ';
+
 /** The visible text between two positions: blocks on their own lines, each without its symbols. */
 function visibleText(state: EditorState, from: number, to: number): string {
   const lines: string[] = [];
@@ -310,7 +315,7 @@ function visibleText(state: EditorState, from: number, to: number): string {
     const run = runAt(state.doc.resolve(start), symbols);
     const textFrom = Math.max(from, start + (run?.end ?? 0));
     const textTo = Math.min(to, pos + node.nodeSize - 1);
-    lines.push(textTo > textFrom ? state.doc.textBetween(textFrom, textTo, '\n', ' ') : '');
+    lines.push(textTo > textFrom ? state.doc.textBetween(textFrom, textTo, '\n', leafWords) : '');
     return false;
   });
   return lines.join('\n');

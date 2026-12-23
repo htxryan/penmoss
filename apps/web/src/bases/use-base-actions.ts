@@ -17,13 +17,14 @@ import {
   optionValuesOf,
 } from '@penmoss/core/properties';
 import { folderByPath, newNotePlace, newNoteProperties } from '@penmoss/model/base-edit';
-import { removeProperty, setProperty } from '@penmoss/model/properties';
 import type { WorkspaceSnapshot } from '@penmoss/model/workspace';
+import type { RefObject } from 'react';
 import { moveNotes, useNoteList, useNotes } from '../notes';
 import { navigate, notePath } from '../router';
 import { usePaneGroup, useTabs } from '../tabs';
 import { showToast } from '../toasts';
 import { useWorkspace } from '../workspace';
+import { type CellChange, useCellHistory } from './cell-history';
 import { fillNewNote } from './new-note';
 
 export function useBaseActions({
@@ -32,12 +33,15 @@ export function useBaseActions({
   view,
   snapshot,
   schema,
+  page,
 }: {
   readonly id: string;
   readonly base: BaseDefinition;
   readonly view: BaseView | undefined;
   readonly snapshot: WorkspaceSnapshot;
   readonly schema: PropertySchema;
+  /** The base's page, whose ⌘Z undoes what was changed in it. */
+  readonly page: RefObject<HTMLElement | null>;
 }) {
   const notes = useNotes();
   const workspace = useWorkspace();
@@ -45,20 +49,22 @@ export function useBaseActions({
   const tabs = useTabs();
   const paneGroup = usePaneGroup();
 
-  const saveCell = (noteId: string, name: string, value: PropertyValue, type: PropertyType) => {
-    if (isChoiceType(type)) workspace.addPropertyOptions(name, optionValuesOf(value));
-    notes
-      .editNote(noteId, (noteDoc) =>
-        setProperty(noteDoc, name, value, null, type === 'other' ? undefined : type),
-      )
-      .catch((error: unknown) =>
-        showToast({
-          text: `Couldn’t change ${name}: ${error instanceof Error ? error.message : String(error)}`,
-          tone: 'error',
-          testId: 'base-cell-error',
-        }),
-      );
+  const failed = (what: string) => (error: unknown) =>
+    showToast({
+      text: `Couldn’t change ${what}: ${error instanceof Error ? error.message : String(error)}`,
+      tone: 'error',
+      testId: 'base-cell-error',
+    });
+  const history = useCellHistory(notes, page, failed('it back'));
+  const change = (changes: readonly CellChange[]) => {
+    for (const { name, value, type } of changes) {
+      if (value !== undefined && isChoiceType(type))
+        workspace.addPropertyOptions(name, optionValuesOf(value));
+    }
+    if (changes.length > 0) history.change(notes, changes).catch(failed(changes[0]!.name));
   };
+  const saveCell = (noteId: string, name: string, value: PropertyValue, type: PropertyType) =>
+    change([{ noteId, name, value, type }]);
 
   const openRow = (noteId: string, where: 'here' | 'tab') => {
     if (where === 'tab' && tabs) tabs.open(notePath(noteId), false, paneGroup);
@@ -87,9 +93,9 @@ export function useBaseActions({
     else navigate(notePath(noteId));
   };
 
-  // A Board's card moved to another lane: the lanes' property set (or removed, for the None
-  // lane), or the note moved to the lane's folder.
-  const moveCard = (fileId: string, lane: Lane) => {
+  // Cards moved to another lane: the lanes' property set (or removed, for the None lane), or the
+  // notes moved to the lane's folder.
+  const moveCards = (fileIds: readonly string[], lane: Lane) => {
     const by = view?.groupBy?.property;
     if (!by) return;
     const kind = laneKind(by);
@@ -97,30 +103,15 @@ export function useBaseActions({
       const path = lane.key === null ? '' : String(lane.label);
       const folderId = path === '' ? null : (folderByPath(snapshot, path) ?? undefined);
       if (folderId === undefined) return;
-      moveNotes(workspace, list, [fileId], folderId, { silentSuccess: true });
+      moveNotes(workspace, list, fileIds, folderId, { silentSuccess: true });
       return;
     }
     if (kind !== 'property') return;
     const name = by.startsWith('note.') ? by.slice(5) : by;
-    const value = laneValue(lane.key);
-    if (value === null) {
-      void notes.editNote(fileId, (noteDoc) => removeProperty(noteDoc, name));
-      return;
-    }
-    saveCell(fileId, name, value, schema[name]?.type ?? 'other');
+    const value = laneValue(lane.key) ?? undefined;
+    change(fileIds.map((noteId) => ({ noteId, name, value, type: schema[name]?.type ?? 'other' })));
   };
-
-  const moveCards = (fileIds: readonly string[], lane: Lane) => {
-    const by = view?.groupBy?.property;
-    if (by && laneKind(by) === 'folder') {
-      const path = lane.key === null ? '' : String(lane.label);
-      const folderId = path === '' ? null : (folderByPath(snapshot, path) ?? undefined);
-      if (folderId === undefined) return;
-      moveNotes(workspace, list, fileIds, folderId, { silentSuccess: true });
-      return;
-    }
-    for (const fileId of fileIds) moveCard(fileId, lane);
-  };
+  const moveCard = (fileId: string, lane: Lane) => moveCards([fileId], lane);
 
   // New Note in a Board's lane: with the lane's value, or in the lane's folder.
   const newNoteIn = (lane: Lane) => {

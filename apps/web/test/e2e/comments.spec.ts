@@ -129,6 +129,9 @@ test('threads on a passage and at a point: reply, resolve, reopen, the filter, a
   await expect(popover(page).getByTestId('comment-floating-thread')).toBeVisible();
   await expect(page.getByTestId('comment-reply')).toBeFocused();
   await page.getByTestId('comment-reply').fill('Or cut it');
+  // A click elsewhere leaves a half-written reply where it is.
+  await page.getByTestId('note-title').click();
+  await expect(page.getByTestId('comment-reply')).toHaveValue('Or cut it');
   await page.getByTestId('comment-reply-send').click();
   await page.keyboard.press('Escape');
   await expect(popover(page)).toHaveCount(0);

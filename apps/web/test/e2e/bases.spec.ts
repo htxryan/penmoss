@@ -528,6 +528,27 @@ test('the Table edits notes in place, from the mouse and the keyboard, and git h
   await page.keyboard.type('1');
   await page.keyboard.press('Escape');
   await expect(cell(page, 'Piranesi', 'rating')).toHaveText('4.5');
+  // Half a number is not an empty one: the rating stays.
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.type('5e');
+  await page.keyboard.press('Enter');
+  await expect(cell(page, 'Piranesi', 'rating')).toHaveText('4.5');
+  await expect(cell(page, 'Piranesi', 'rating')).toBeFocused();
+
+  // Tab saves and goes on to the next cell; ⌘Z puts the value back, ⇧⌘Z makes the change again.
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.type('2');
+  await page.keyboard.press('Tab');
+  await expect(cell(page, 'Piranesi', 'author')).toBeFocused();
+  await expect(cell(page, 'Piranesi', 'rating')).toHaveText('2');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(cell(page, 'Piranesi', 'rating')).toHaveText('4.5');
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(cell(page, 'Piranesi', 'rating')).toHaveText('2');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(cell(page, 'Piranesi', 'rating')).toHaveText('4.5');
   await expect(page.getByTestId('base-summaries')).toContainText('Average: 3.63');
 
   // In git: the note's file holds the new values, and the base's file its view.

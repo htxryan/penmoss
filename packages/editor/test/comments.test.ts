@@ -3,6 +3,7 @@
  * points drawn from them through typing, remote edits and block moves, and the same text lit
  * up for a thread the server anchored from a quote.
  */
+import type { JSONContent } from '@tiptap/core';
 import { NOTE_ROOT } from '@penmoss/model/replica';
 import {
   anchorForQuote,
@@ -369,6 +370,33 @@ describe('a new thread’s place, for the floating composer (T52 item 5)', () =>
     const point = selectionAnchor(view.state)!;
     const at = anchorRange(view.state, point.anchor)!;
     expect(at.to).toBe(at.from);
+  });
+});
+
+describe('a new thread’s quote', () => {
+  it('reads a link as its label, as an agent’s does', () => {
+    const link = (alias: string | null): JSONContent => ({
+      type: 'wikilink',
+      attrs: { noteId: null, target: 'Dune', heading: null, alias },
+    });
+    const collab = openEditor(
+      [
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: 'Read ' },
+            link(null),
+            { type: 'text', text: ' and ' },
+            link('the sequel'),
+            { type: 'text', text: '.' },
+          ],
+        },
+      ],
+      { comments: true },
+    );
+    const { view } = collab.editor;
+    select(view, 1, view.state.doc.child(0).nodeSize - 1);
+    expect(selectionAnchor(view.state)!.quote).toBe('Read Dune and the sequel.');
   });
 });
 

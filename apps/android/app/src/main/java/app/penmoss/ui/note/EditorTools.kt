@@ -317,7 +317,7 @@ internal fun FindBar(
             if (confirming && canReplace) {
                 ConfirmDialog(
                     title = if (state.count == 1) "Replace 1 Match?" else "Replace All ${state.count} Matches?",
-                    body = "Each becomes “$replacement”. Undo takes them all back.",
+                    body = (if (replacement.isEmpty()) "Each is taken out of the note." else "Each becomes “$replacement”.") + " Undo takes them all back.",
                     confirmLabel = "Replace All",
                     confirmEvent = "editor.find.replace-all-confirm",
                     cancelEvent = "editor.find.replace-all-cancel",
