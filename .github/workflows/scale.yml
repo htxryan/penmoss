@@ -22,9 +22,8 @@ permissions:
 jobs:
   measure:
     name: Scale (${{ matrix.notes }} notes, ${{ matrix.part }})
-    if: contains(fromJSON(inputs.parts), 'engine') || contains(fromJSON(inputs.parts), 'window') || contains(fromJSON(inputs.parts), 'mac')
-    # The Mac app on a Mac: GitHub's are virtual machines, where its suite may open windows (W10).
-    runs-on: ${{ matrix.part == 'mac' && 'macos-latest' || 'ubuntu-latest' }}
+    if: contains(fromJSON(inputs.parts), 'engine') || contains(fromJSON(inputs.parts), 'window')
+    runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
       fail-fast: false
@@ -33,6 +32,7 @@ jobs:
         part: ${{ fromJSON(inputs.parts) }}
         exclude:
           - part: android
+          - part: mac
     env:
       PENMOSS_SCALE_NOTES: ${{ matrix.notes }}
       NODE_OPTIONS: --max-old-space-size=12000
@@ -81,9 +81,6 @@ jobs:
       - name: The app's window
         if: matrix.part == 'window'
         run: pnpm --filter @penmoss/web exec playwright test --project=timed --retries=0 scale.spec.ts
-      - name: The Mac app
-        if: matrix.part == 'mac'
-        run: task desktop:test -- --retries=0 scale.spec.ts
       - name: The numbers
         if: always()
         run: |
@@ -97,8 +94,85 @@ jobs:
           path: |
             scale.json
             apps/web/test-results/**/*.png
-            apps/desktop/test-results/**/*.png
             profiles
+          retention-days: 90
+
+  # Made on Linux: a Mac runner takes over ten minutes to, and git gives up on the push.
+  notebook:
+    name: Scale (${{ matrix.notes }} notes, the notebook for mac)
+    if: contains(fromJSON(inputs.parts), 'mac')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        notes: ${{ fromJSON(inputs.sizes) }}
+    env:
+      PENMOSS_SCALE_NOTES: ${{ matrix.notes }}
+      NODE_OPTIONS: --max-old-space-size=12000
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Where the notebook goes
+        run: echo "PENMOSS_SCALE_REPO=$RUNNER_TEMP/scale.git" >> "$GITHUB_ENV"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/scale.git
+          key: scale-2-${{ matrix.notes }}-${{ hashFiles('packages/git-notebook/perf/scale-notebook.ts', 'packages/test-kit/src/synthetic-vault.ts') }}
+      - name: Make the notebook, unless it was kept
+        run: |
+          pnpm --filter @penmoss/git-notebook scale perf/seed.perf.ts
+          tar -C "$RUNNER_TEMP" -cf scale.tar scale.git
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notebook-${{ matrix.notes }}
+          path: scale.tar
+          retention-days: 1
+
+  # The Mac app on a Mac: GitHub's are virtual machines, where its suite may open windows (W10).
+  mac:
+    name: Scale (${{ matrix.notes }} notes, mac)
+    needs: notebook
+    runs-on: macos-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        notes: ${{ fromJSON(inputs.sizes) }}
+    env:
+      PENMOSS_SCALE_NOTES: ${{ matrix.notes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: notebook-${{ matrix.notes }}
+          path: ${{ runner.temp }}
+      - name: Where the notebook and the numbers go
+        run: |
+          tar -C "$RUNNER_TEMP" -xf "$RUNNER_TEMP/scale.tar"
+          echo "PENMOSS_SCALE_REPO=$RUNNER_TEMP/scale.git" >> "$GITHUB_ENV"
+          echo "PENMOSS_PERF_OUT=$RUNNER_TEMP/perf.jsonl" >> "$GITHUB_ENV"
+      - name: Measure
+        run: task desktop:test -- --retries=0 scale.spec.ts
+      - name: The numbers
+        if: always()
+        run: |
+          touch "$PENMOSS_PERF_OUT"
+          node scripts/perf.mjs collect "$PENMOSS_PERF_OUT" > scale.json
+          node scripts/perf.mjs summary scale.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: scale-mac-${{ matrix.notes }}
+          path: |
+            scale.json
+            apps/desktop/test-results/**/*.png
           retention-days: 90
 
   android:

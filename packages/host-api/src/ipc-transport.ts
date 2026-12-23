@@ -4,10 +4,12 @@
  * browser, the relay (PEN-198, GitHub's API). The host checks each call's arguments (A855). The
  * page never reaches a git host and never holds a token.
  */
-import { OpTransport } from '@penmoss/git-notebook';
+import { OpTransport, sending, type PushOutcome } from '@penmoss/git-notebook';
 import type { HostGit } from './git';
 
 export class IpcGitTransport extends OpTransport {
+  private tell: (() => void) | null = null;
+
   constructor(
     private readonly git: HostGit,
     private readonly localId: string,
@@ -15,6 +17,22 @@ export class IpcGitTransport extends OpTransport {
     root: string,
   ) {
     super((op, args) => git.op(localId, op, args), root);
+  }
+
+  reportTo(tell: (() => void) | null): void {
+    this.tell = tell;
+  }
+
+  override commit(
+    head: string | null,
+    changes: ReadonlyMap<string, Uint8Array | null>,
+    message: string,
+  ): Promise<string | null> {
+    return sending(this.tell, super.commit(head, changes, message));
+  }
+
+  override push(commit: string): Promise<PushOutcome> {
+    return sending(this.tell, super.push(commit));
   }
 
   /** Stops every git of this notebook now (A852); resolves once main has stopped them. */

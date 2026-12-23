@@ -9,7 +9,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
-import { useNoteList } from '../notes';
+import { useDeferredNoteList } from '../notes';
 import { IconValue, useItemIcon } from '../icons';
 import { SectionHead, useStoredCollapse } from '../shell';
 import { useShowTag } from '../search';
@@ -32,7 +32,7 @@ export const TAGS_COLLAPSED_KEY = 'penmoss.sidebar.tags';
  * changes in.
  */
 export function TagPane({ tools }: { readonly tools?: ReactNode } = {}) {
-  const list = useNoteList();
+  const list = useDeferredNoteList();
   const showTag = useShowTag();
   const tree = useMemo(() => tagTree(list.map((entry) => entry.tags)), [list]);
   const known = useMemo(() => new Set(list.flatMap((entry) => entry.tags)), [list]);

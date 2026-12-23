@@ -67,9 +67,7 @@ const watchMain = ({ app }: Launched) =>
   });
 
 async function start(userData?: string): Promise<Launched> {
-  // Not the workflow's own room for Node: the app runs with what it gives itself.
-  const env = { NODE_OPTIONS: '' };
-  const launched = await launch(userData ? { userData, env } : { env });
+  const launched = await launch(userData ? { userData } : {});
   await watchMain(launched);
   await mainBounds(launched.app, { x: 0, y: 0, width: 1280, height: 800 });
   return launched;

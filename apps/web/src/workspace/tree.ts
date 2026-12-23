@@ -10,7 +10,7 @@ import { buildTree } from '@penmoss/core/workspace';
 import { useMemo } from 'react';
 import { folderTrail, type NoteListEntry, useNoteList } from '../notes';
 import { useWorkspace, useWorkspaceState } from './hooks';
-import { mergeRegistry, type MergedNotes } from './model';
+import { mergeRegistry, registeredNotes, type MergedNotes } from './model';
 import type { Workspace } from './service';
 import type { WorkspaceSnapshot } from '@penmoss/model/workspace';
 
@@ -71,18 +71,14 @@ export function useFolderTree(enabled: boolean): FolderTreeData | null {
 /** The folder note `id` sits in, or null at the top level. */
 export function useNoteFolderId(id: string): string | null {
   const { snapshot } = useWorkspaceState();
-  return snapshot.notes.find((entry) => entry.id === id)?.folderId ?? null;
+  return registeredNotes(snapshot).get(id)?.folderId ?? null;
 }
 
 /** The folders note `id` sits in, outermost first; empty at the top level. */
 export function useNoteFolders(id: string): readonly string[] {
   const { snapshot } = useWorkspaceState();
   return useMemo(
-    () =>
-      folderTrail(
-        snapshot.folders,
-        snapshot.notes.find((entry) => entry.id === id)?.folderId ?? null,
-      ),
+    () => folderTrail(snapshot.folders, registeredNotes(snapshot).get(id)?.folderId ?? null),
     [snapshot, id],
   );
 }

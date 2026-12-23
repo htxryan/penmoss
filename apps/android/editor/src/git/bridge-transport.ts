@@ -5,6 +5,7 @@
  */
 import {
   refusalError,
+  sending,
   type CommitInfo,
   type DirSnapshots,
   type GitTransport,
@@ -36,6 +37,8 @@ const pairs = (value: unknown): Array<[string, unknown]> =>
     : [];
 
 export class BridgeTransport implements GitTransport {
+  private tell: (() => void) | null = null;
+
   constructor(
     private readonly channel: Channel,
     readonly root: string,
@@ -47,6 +50,10 @@ export class BridgeTransport implements GitTransport {
     } catch (error) {
       throw translated(error);
     }
+  }
+
+  reportTo(tell: (() => void) | null): void {
+    this.tell = tell;
   }
 
   async fetch(): Promise<string | null> {
@@ -151,12 +158,13 @@ export class BridgeTransport implements GitTransport {
     changes: ReadonlyMap<string, Uint8Array | null>,
     message: string,
   ): Promise<string | null> {
-    const commit = await this.call('commit', [head, [...changes], message]);
+    const commit = await sending(this.tell, this.call('commit', [head, [...changes], message]));
     return typeof commit === 'string' ? commit : null;
   }
 
   async push(commit: string): Promise<PushOutcome> {
-    return (await this.call('push', [commit])) === 'rejected' ? 'rejected' : 'pushed';
+    const outcome = await sending(this.tell, this.call('push', [commit]));
+    return outcome === 'rejected' ? 'rejected' : 'pushed';
   }
 
   async log(

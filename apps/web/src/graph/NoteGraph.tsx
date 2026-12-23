@@ -9,8 +9,8 @@ import { GraphCanvas } from '@penmoss/ui/graph/GraphCanvas';
 import { buildGraph, DEFAULT_FILTERS, type ColourGroup } from '@penmoss/ui/graph/model';
 import { Select } from '@penmoss/ui/controls/Select';
 import { Icon } from '@penmoss/ui/icons';
-import { useId, useMemo, useState } from 'react';
-import { displayTitle, useNoteList, useNotes } from '../notes';
+import { useDeferredValue, useId, useMemo, useState } from 'react';
+import { displayTitle, useDeferredNoteList, useNotes } from '../notes';
 import { navigate, notePath } from '../router';
 import { devicePref, useDevicePref } from '../device-pref';
 import { useWorkspaceState } from '../workspace';
@@ -37,8 +37,8 @@ const depthPref = devicePref(DEPTH_KEY, {
 export function NoteGraph({ noteId }: { readonly noteId: string }) {
   const notes = useNotes();
   // The list changes whenever a note's title or content does; links are read with it.
-  const list = useNoteList();
-  const { snapshot } = useWorkspaceState();
+  const list = useDeferredNoteList();
+  const snapshot = useDeferredValue(useWorkspaceState().snapshot);
   const [cache] = useState(() => new GraphInputCache());
   const [depth, setDepth] = useDevicePref(depthPref);
   const depthId = useId();

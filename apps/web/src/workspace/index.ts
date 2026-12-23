@@ -3,7 +3,7 @@ export { useCopyTagsDefault } from './copy-tags-state';
 export { getDragSession } from './drag-session';
 export { useWorkspace, useWorkspaceState } from './hooks';
 export { localSettings } from './local-settings';
-export { folderChoices, planMoveTo } from './model';
+export { folderChoices, planMoveTo, registeredNotes } from './model';
 export { revealFolder } from './reveal-folder';
 export { moveSummary } from './selection';
 export { Workspace, type RestorePlace } from './service';

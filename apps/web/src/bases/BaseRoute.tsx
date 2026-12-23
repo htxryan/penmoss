@@ -28,11 +28,11 @@ import { Icon } from '@penmoss/ui/icons';
 import type * as Y from '@y/y';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useItemNoteCommands, useNoteList } from '../notes';
+import { useDeferredNoteList, useItemNoteCommands } from '../notes';
 import { usePluginRegistry } from '../plugins';
 import { AppBar, InlineNameField } from '../shell';
 import { useStripEnd } from '../tabs';
-import { useWorkspace, useWorkspaceState } from '../workspace';
+import { registeredNotes, useWorkspace, useWorkspaceState } from '../workspace';
 import { BaseActionsMenu } from './BaseActionsMenu';
 import { BaseEditOptions } from './BaseEditOptions';
 import { BaseColumns } from './BasePanel';
@@ -91,7 +91,7 @@ function BasePage({
 }) {
   const workspace = useWorkspace();
   const { snapshot } = useWorkspaceState();
-  const list = useNoteList();
+  const list = useDeferredNoteList();
   const files = useBaseFiles();
   const schema: PropertySchema = useMemo(
     () => snapshot.propertySchema ?? {},
@@ -115,7 +115,7 @@ function BasePage({
 
   // `this` in the base's formulas: the base's own file.
   const self = useMemo((): BaseFile => {
-    const folderId = snapshot.notes.find((note) => note.id === id)?.folderId ?? null;
+    const folderId = registeredNotes(snapshot).get(id)?.folderId ?? null;
     const folder = folderId ? (folderPath(snapshot.folders, folderId) ?? '') : '';
     const name = `${displayTitle(title)}.base`;
     return {

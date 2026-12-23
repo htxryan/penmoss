@@ -18,6 +18,7 @@ export * from './purge';
 export * from './render';
 export * from './summaries';
 export * from './replica';
+export { sending } from './sending';
 export * from './sessions';
 export * from './transport';
 export * from './identity';

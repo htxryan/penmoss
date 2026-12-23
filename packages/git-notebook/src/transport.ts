@@ -82,7 +82,7 @@ export interface GitTransport {
   remoteHead?(): Promise<string | null>;
   /** Housekeeping after a sync (A822: the clone's `git gc --auto`); optional. */
   maintain?(): Promise<void>;
-  /** Whom one long call tells that it is still going on (a big download); null for no one. */
+  /** Whom one long call tells that it is still going on (a big download, a big push); null for no one. */
   reportTo?(tell: (() => void) | null): void;
 }
 

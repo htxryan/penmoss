@@ -30,10 +30,10 @@ import {
   type Backlinks as BacklinksData,
 } from './backlinks';
 import { noteHref } from './directory';
-import { useNoteList, useNotes } from './hooks';
+import { useDeferredNoteList, useNoteEntry, useNotes } from './hooks';
 import { showToast } from '../toasts';
 import { useDirectory } from './directory-hooks';
-import { displayTitle } from './list';
+import { displayTitle, type NoteListEntry } from './list';
 
 /** How long the list must be quiet before the panel asks again (never before its first look). */
 const RELOAD_DELAY_MS = 800;
@@ -42,7 +42,7 @@ const RELOAD_DELAY_MS = 800;
 const OUTGOING_DELAY_MS = 300;
 
 /** Matches the names of a list's notes, kept as titles and aliases change. */
-function notesMatcher(): (list: ReturnType<typeof useNoteList>) => MentionMatcher {
+function notesMatcher(): (list: readonly NoteListEntry[]) => MentionMatcher {
   const matched = new MentionNames();
   const targets = new Map<string, MentionTarget>();
   let matcher = matched.change([], []);
@@ -94,7 +94,7 @@ function matcherFor(notes: ReturnType<typeof useNotes>) {
 function useOutgoing(
   noteId: string,
   editor: Editor | null,
-  list: ReturnType<typeof useNoteList>,
+  list: readonly NoteListEntry[],
   localLinks: () => ReturnType<ReturnType<typeof useNotes>['localLinks']>,
 ): Outgoing {
   const notes = useNotes();
@@ -148,11 +148,11 @@ export function BacklinksPanel({
 }) {
   const notes = useNotes();
   const directory = useDirectory();
-  const list = useNoteList();
+  const list = useDeferredNoteList();
   const [loaded, setLoaded] = useState<{ id: string; data: BacklinksData } | null>(null);
   const [tick, setTick] = useState(0);
 
-  const own = list.find((entry) => entry.id === noteId);
+  const own = useNoteEntry(noteId);
   const title = own ? displayTitle(own.title) : '';
   // Its other names (PEN-365): a mention of any is an unlinked mention.
   const aliases = aliasesOf(own?.properties);

@@ -4,6 +4,7 @@
  */
 import { useMemo, useSyncExternalStore } from 'react';
 import { folderTrail } from '../notes';
+import { registeredNotes } from '../workspace';
 import { parseRoute } from '../router';
 import {
   type GitSource,
@@ -115,7 +116,7 @@ export function describeTabs(
       const { snapshot } = source.workspace.getState();
       folders = folderTrail(
         snapshot.folders,
-        snapshot.notes.find((entry) => entry.id === note)?.folderId ?? null,
+        registeredNotes(snapshot).get(note)?.folderId ?? null,
       );
     }
     return {
