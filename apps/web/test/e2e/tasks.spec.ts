@@ -49,6 +49,16 @@ test('Tasks view lists open tasks, toggles inline, filters by status/query, and 
   await expect(page.getByTestId('tasks-count')).toHaveText('2 Open');
   await expect(page.getByTestId('task-row')).toHaveCount(2);
 
+  // A tick made by mistake is taken back from its toast; the second one stays.
+  await expect(page.getByTestId('tasks-ticked-toast')).toContainText(
+    'Completed “Ship relay links”',
+  );
+  await page.getByTestId('tasks-undo').click();
+  await expect(page.getByTestId('tasks-count')).toHaveText('3 Open');
+  await expect(page.getByTestId('tasks-ticked-toast')).toHaveCount(0);
+  await relayRow.getByTestId('task-checkbox').click();
+  await expect(page.getByTestId('tasks-count')).toHaveText('2 Open');
+
   await page.getByTestId('tasks-status-completed').click();
   await expect(page.getByTestId('tasks-count')).toHaveText('2 Completed');
   await expect(page.getByTestId('tasks-groups')).toContainText('Ship relay links');

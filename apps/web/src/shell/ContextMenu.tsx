@@ -50,11 +50,12 @@ export function ContextMenu({
   useLayoutEffect(() => {
     if (!place) return;
     const menu = ref.current;
-    (
-      menu?.querySelector<HTMLElement>('[aria-checked="true"]:not([disabled])') ??
-      menu?.querySelector<HTMLElement>(MENU_ITEMS) ??
-      menu
-    )?.focus();
+    const first = menu?.querySelector<HTMLElement>(MENU_ITEMS);
+    // A menu of choices starts on the one chosen; any other, on its first item.
+    const chosen = first?.hasAttribute('aria-checked')
+      ? menu?.querySelector<HTMLElement>('[aria-checked="true"]:not([disabled])')
+      : null;
+    (chosen ?? first ?? menu)?.focus();
   }, [place]);
 
   useOutsidePress([ref, anchor], onClose, { capture: true });

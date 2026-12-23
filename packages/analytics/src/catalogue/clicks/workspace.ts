@@ -176,6 +176,8 @@ export const WORKSPACE_CLICKS: readonly string[] = [
   'tasks.filter.status',
   'tasks.open',
   'tasks.open-note',
+  'tasks.toast.dismiss',
+  'tasks.toast.undo',
   'tasks.toggle',
   'trash.choose-folder',
   'trash.choose-folder.cancel',

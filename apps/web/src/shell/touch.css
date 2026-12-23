@@ -1,4 +1,7 @@
-/* Touch (T36, A183): 44 px targets on phones and wherever the pointer is a finger. */
+/*
+ * Touch (T36, A183): 44 px targets on phones and wherever the pointer is a finger. `:root` puts
+ * the shared controls' sizes here above a component's own, whose stylesheet comes later (A2005).
+ */
 @media (max-width: 700px), (pointer: coarse) {
   /* No keyboard hints where there is no keyboard; deep folders keep room for their names,
      indented up to six levels as on Android (A363) (T39 review). */
@@ -14,12 +17,12 @@
     padding-inline-start: calc(0.6rem + min(var(--depth), 6) * 0.9rem);
   }
 
-  .btn,
+  :root .btn,
   .btn.quiet {
     height: var(--pm-hit);
   }
 
-  .icon-btn,
+  :root .icon-btn,
   .tree-actions .icon-btn,
   .calendar-nav .icon-btn,
   .tag-edit,
@@ -96,7 +99,7 @@
   }
 
   /* 16 px text keeps mobile browsers from zooming into a field. */
-  .input,
+  :root .input:not(textarea),
   .pm-select:not(.pm-select-sm),
   .app-shell input:not([type]),
   .tree-input,

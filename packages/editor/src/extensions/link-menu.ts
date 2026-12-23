@@ -183,9 +183,11 @@ export class LinkMenu {
   }
 
   update(props: SuggestionProps<LinkOption, LinkOption>): void {
+    const was = this.query;
     this.range = props.range;
     this.query = parseLinkQuery(props.text);
-    this.refresh();
+    // New words start again from the best match; the row chosen for the old ones isn't kept.
+    this.refresh(JSON.stringify(was) === JSON.stringify(this.query));
   }
 
   close(): void {
@@ -205,10 +207,11 @@ export class LinkMenu {
     return this.listbox.keydown(event);
   }
 
-  private refresh(): void {
+  /** Shows the options again; `keep` leaves the highlight on the option it was on. */
+  private refresh(keep = true): void {
     const query = this.query;
     if (!query) return;
-    const previous = this.listbox.selected;
+    const previous = keep ? this.listbox.selected : undefined;
     // First, so the options say what is known of the note's headings now ('loading', or none).
     if (query.heading !== null) this.loadHeadings(query);
     const options = linkOptions(query, this.services, this.headings);

@@ -32,6 +32,13 @@
   box-shadow: var(--pm-ring);
 }
 
+/* 16 px text on touch, as every field has: smaller makes a mobile browser zoom into it. */
+@media (max-width: 700px), (pointer: coarse) {
+  .capture-text {
+    font-size: var(--pm-text-field);
+  }
+}
+
 .capture-foot {
   display: flex;
   flex-wrap: wrap;

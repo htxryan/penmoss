@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useTrackedDialog } from '../analytics';
 
 /**
@@ -6,7 +6,7 @@ import { useTrackedDialog } from '../analytics';
  * `showModal`, whose form submits to `onSubmit`; Escape cancels. Its body and buttons are the
  * caller's (a `.confirm-actions` row, Cancel first, the action as the form's submit). Opening
  * focuses its first control, or the one marked `data-autofocus` (React's `autoFocus` comes before
- * `showModal`, which moves the focus again).
+ * `showModal`, which moves the focus again); closing gives the focus back to what had it.
  */
 export function ConfirmDialog({
   title,
@@ -36,6 +36,13 @@ export function ConfirmDialog({
       dialog.showModal();
       dialog.querySelector<HTMLElement>('[data-autofocus]')?.focus();
     }
+  }, []);
+  // The browser gives the focus back on `close`, not to a dialog only taken off the page.
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    return () => {
+      if (dialog?.open) dialog.close();
+    };
   }, []);
   return (
     <dialog

@@ -11,6 +11,11 @@
   line-height: normal;
 }
 
+.pm-inline-text-field:focus {
+  outline: 2px solid var(--pm-focus);
+  outline-offset: -1px;
+}
+
 /*
  * Footnotes (PEN-362): references are numbers, raised, in the link colour; one with no
  * definition shows as written, dashed. Definitions carry their number and ↩ in a gutter.
