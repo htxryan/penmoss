@@ -85,7 +85,7 @@ describe('shared MCP tool definitions', () => {
 
   it('derives handlers, routing, spanning and freshness metadata from each ToolSpec (PEN-405)', () => {
     const tools = localTools();
-    expect(tools.length).toBe(59);
+    expect(tools.length).toBe(60);
     for (const tool of tools) {
       expect(typeof tool.handler, tool.name).toBe('function');
       if (tool.transfer) expect(tool.route, tool.name).toBeDefined();

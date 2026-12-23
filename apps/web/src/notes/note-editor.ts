@@ -48,6 +48,7 @@ import {
 } from './title-field';
 import { symbolShortcutOf } from '@penmoss/editor/commands';
 import { bestEffort } from '@penmoss/core/best-effort';
+import { today } from '../journal';
 
 /**
  * Focuses the body at the caret just placed in it (the title's ↓ or Enter, a note opened for its
@@ -319,6 +320,7 @@ export function useNoteEditor({
               tableWidths: storedTableWidths(id, deviceStorage()),
               links,
               ...(bases ? { bases } : {}),
+              ...(source ? { today: () => today(source.workspace.settings()) } : {}),
               // Line symbols (T44): the synced list, Settings → Symbols, and each slot's keys.
               symbols,
               // Comment threads (T48): their passages, and the selection toolbar's Comment.

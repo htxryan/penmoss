@@ -16,6 +16,7 @@
  * writes to either document.
  */
 import { linkLabel, linkRefOf, sectionOf, type DocJson, type LinkRef } from '@penmoss/core/links';
+import type { PlainDate } from '@penmoss/core/periodic';
 import { parseWikiReference } from '@penmoss/core/wikilinks';
 import { InputRule, Node, type Attributes } from '@tiptap/core';
 import { DOMSerializer, type Node as PMNode, type Schema } from '@tiptap/pm/model';
@@ -95,6 +96,7 @@ export function embedExtension(
   bases?: BaseEmbedServices,
   codeBlocks?: CodeBlockRenderers,
   nativeClipboard?: NativeClipboardWriter,
+  today?: () => PlainDate,
 ) {
   return Node.create({
     name: 'embed',
@@ -118,6 +120,7 @@ export function embedExtension(
               bases,
               codeBlocks,
               nativeClipboard,
+              today,
             }),
     addInputRules() {
       return [
@@ -263,7 +266,8 @@ class EmbedView implements NodeView {
     private readonly services: LinkServices | undefined,
     private readonly imageServices: ImageServices | undefined,
     private readonly files: FileServices | undefined,
-    private readonly blocks: Pick<LiveBlocks, 'bases' | 'codeBlocks' | 'nativeClipboard'>,
+    private readonly blocks: Pick<LiveBlocks, 'bases' | 'codeBlocks' | 'nativeClipboard'> &
+      Pick<ReadOnlyOptions, 'today'>,
   ) {
     const doc = view.dom.ownerDocument;
     this.dom = doc.createElement('div');
@@ -487,6 +491,7 @@ class EmbedView implements NodeView {
     }
     const content = renderBlocks(this.view.state.schema, resolved.blocks, doc, {
       links: this.services,
+      today: this.blocks.today,
       live: {
         ...this.blocks,
         images: this.imageServices,

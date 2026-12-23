@@ -496,6 +496,7 @@ describe('an embed’s blocks look as the note’s own (A2031)', () => {
       '```ts\nconst x = 1;\n```',
       'With $x^2$, [[Garden]] and [[Nowhere]].',
       '$$\ny\n$$',
+      '- [ ] water 📅 2020-01-02\n- [x] plant 📅 2020-01-02\n- buy 📅 2020-01-02',
     ].join('\n\n'),
   ).doc.toJSON() as DocJson;
   const shown = async () => {
@@ -538,5 +539,7 @@ describe('an embed’s blocks look as the note’s own (A2031)', () => {
     expect(body.querySelector('.pm-math-inline .pm-math-output')).not.toBeNull();
     expect(body.querySelector('.pm-math-block .pm-math-output')).not.toBeNull();
     expect(body.textContent).not.toContain('$');
+    const due = [...body.querySelectorAll<HTMLElement>('.pm-due')];
+    expect(due.map((chip) => chip.dataset['due'])).toEqual(['late', undefined]);
   });
 });

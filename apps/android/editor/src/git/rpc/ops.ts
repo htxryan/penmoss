@@ -133,12 +133,13 @@ export const NOTEBOOK_OPS = {
   attachmentSize: { domain: 'capture' },
   attachment: { domain: 'capture', returnsBytes: true },
 
-  // workspace (12)
+  // workspace (13)
   searchNotes: { domain: 'workspace' },
   graphExtras: { domain: 'workspace' },
   graphMatches: { domain: 'workspace' },
   listTasks: { domain: 'workspace' },
   toggleTask: { domain: 'workspace' },
+  setTaskDue: { domain: 'workspace' },
   transferBundle: { domain: 'workspace' },
   transferTake: { domain: 'workspace' },
   transferRemove: { domain: 'workspace' },

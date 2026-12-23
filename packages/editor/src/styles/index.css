@@ -21,6 +21,7 @@
 @import './drag-handle.css';
 @import './folding.css';
 @import './symbols.css';
+@import './due-date.css';
 @import './inline-atoms.css';
 @import './wikilink.css';
 @import './embeds.css';

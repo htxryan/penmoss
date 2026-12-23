@@ -142,6 +142,7 @@ export const COMMAND_NAMES: readonly string[] = [
   'editor.bulletList',
   'editor.orderedList',
   'editor.taskList',
+  'editor.dueDate',
   'editor.blockquote',
   'editor.codeBlock',
   'editor.hiddenComment',

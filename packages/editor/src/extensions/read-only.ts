@@ -8,11 +8,15 @@
  */
 import { keyMentionRanges } from '@penmoss/core/keys';
 import { linkLabel, linkRefOf } from '@penmoss/core/links';
+import type { PlainDate } from '@penmoss/core/periodic';
 import { inlineTagRanges } from '@penmoss/core/tags';
+import { dueIn } from '@penmoss/core/task-due';
+import { findCheckboxSymbol } from '@penmoss/core/tasks';
 import { copyText, type NativeClipboardWriter } from '../clipboard/copy';
 import { BaseEmbedPanel, isBaseEmbedTarget, type BaseEmbedServices } from './base-embed';
 import { calloutLabel, calloutStyle, memoryFoldState, type FoldState } from './callout';
 import { codeLanguageLabel, copyCodeButton, isBaseBlock } from './code-block';
+import { deviceToday } from './due-date';
 import { codeBlockFor, CodePreview, type CodeBlockRenderers } from './code-preview';
 import { codeHighlighter, resolveLanguage, type CodeToken } from './highlight';
 import type { ImageServices } from './image';
@@ -36,6 +40,8 @@ export interface LiveBlocks {
 export interface ReadOnlyOptions {
   /** The note registry: whether a link's note exists, and its title now. */
   readonly links?: Pick<LinkServices, 'title' | 'resolve' | 'resolveKey' | 'hasKeys'> | undefined;
+  /** Today, which a task's due date is late or not by (PEN-434); this device's without. */
+  readonly today?: (() => PlainDate) | undefined;
   readonly live?: LiveBlocks | undefined;
   /** Another note's embed shows as a link to it, where it isn't drawn (a preview, a version). */
   readonly embedsAsLinks?: boolean;
@@ -49,7 +55,7 @@ export function dressReadOnly(container: HTMLElement, options: ReadOnlyOptions =
     dressLink(link, options.links);
   }
   for (const line of container.querySelectorAll<HTMLElement>('p, h1, h2, h3, h4, h5, h6, th, td')) {
-    markWords(line, options.links);
+    markWords(line, options);
   }
   for (const formula of container.querySelectorAll<HTMLElement>('[data-type$="-math"]')) {
     dressFormula(formula);
@@ -149,8 +155,15 @@ interface Marked {
   readonly dress: (span: HTMLElement) => void;
 }
 
-/** `#tags` and note keys in a line, as the editor's own decorations mark them. */
-function markWords(line: HTMLElement, links: ReadOnlyOptions['links']): void {
+/** Whether a line is a task's, by its item's box or its own ☐, and that task is done. */
+function taskOf(line: HTMLElement): { readonly checked: boolean } | null {
+  const item = line.matches('li[data-checked] > div > :first-child') ? line.closest('li') : null;
+  if (item) return { checked: item.dataset['checked'] === 'true' };
+  return line.matches('th, td') ? null : findCheckboxSymbol(line.textContent ?? '');
+}
+
+/** `#tags`, note keys and a task's due date in a line, as the editor's own decorations mark them. */
+function markWords(line: HTMLElement, { links, today }: ReadOnlyOptions): void {
   const texts: { node: Text; at: number }[] = [];
   let words = '';
   /** The same, with links blanked: a key in one is the link's own. */
@@ -180,6 +193,18 @@ function markWords(line: HTMLElement, links: ReadOnlyOptions['links']): void {
       };
       marks.push({ index, length, dress });
     }
+  }
+  const due = words.includes('📅') ? dueIn(words) : null;
+  const task = due && taskOf(line);
+  if (task) {
+    const now = (today ?? deviceToday)().toString();
+    const dress = (span: HTMLElement) => {
+      span.className = `pm-due ${READ_ONLY}`;
+      if (!task.checked && due.date <= now) {
+        span.dataset['due'] = due.date === now ? 'today' : 'late';
+      }
+    };
+    marks.push({ index: due.from, length: due.to - due.from, dress });
   }
   if (links?.resolveKey && links.hasKeys?.() !== false) {
     for (const { index, length, key } of keyMentionRanges(unlinked)) {

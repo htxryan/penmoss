@@ -44,6 +44,15 @@
   flex: 1;
 }
 
+.tasks-group-name {
+  flex: 1;
+  margin: 0;
+}
+
+.tasks-group-head[data-late] .tasks-group-name {
+  color: var(--pm-danger);
+}
+
 .tasks-note-link:hover {
   color: var(--pm-accent);
   text-decoration: underline;
@@ -64,7 +73,7 @@
 
 .tasks-item {
   display: flex;
-  align-items: flex-start;
+  align-items: baseline;
   gap: 0.625rem;
   padding: 0.5rem 0.75rem;
   border-bottom: 1px solid var(--pm-border-soft);
@@ -79,6 +88,7 @@
 }
 
 .tasks-check {
+  align-self: flex-start;
   width: 1rem;
   height: 1rem;
   margin-top: 0.125rem;
@@ -116,4 +126,96 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A task's due date (PEN-434), opening the due date menu. */
+.tasks-due {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 0.3rem;
+  align-items: center;
+  min-height: 1.5rem;
+  margin: -0.125rem -0.375rem -0.125rem 0;
+  padding: 0 0.375rem;
+  border: 0;
+  background: none;
+  color: var(--pm-muted);
+  font: inherit;
+  font-size: var(--pm-text-meta);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tasks-due:hover,
+.tasks-due[aria-expanded='true'] {
+  background: var(--pm-hover);
+  color: var(--pm-fg);
+}
+
+.tasks-due[data-due='today'] {
+  color: var(--pm-accent);
+  font-weight: var(--pm-weight-semibold);
+}
+
+.tasks-due[data-due='late'] {
+  color: var(--pm-danger);
+}
+
+/* Add Date shows on the row pointed at or focused; where nothing hovers, its icon always does. */
+@media (hover: hover) {
+  .tasks-due[data-none] {
+    opacity: 0;
+  }
+
+  .tasks-item:hover .tasks-due[data-none],
+  .tasks-item:focus-within .tasks-due[data-none],
+  .tasks-due[data-none][aria-expanded='true'] {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 700px), (pointer: coarse) {
+  .tasks-item {
+    align-items: center;
+    padding-block: 0;
+  }
+
+  .tasks-item-link {
+    flex-direction: column;
+    gap: 0;
+    justify-content: center;
+    min-height: 2.75rem;
+    padding-block: 0.375rem;
+  }
+
+  .tasks-item-heading {
+    max-width: 100%;
+  }
+
+  .tasks-check {
+    align-self: center;
+    margin-top: 0;
+  }
+
+  .tasks-tools .pm-select {
+    flex: 1 1 8.5rem;
+    min-height: 2.75rem;
+  }
+
+  /* As wide as the row, so its edge is the Select's. */
+  .tasks-tools > .tasks-filter {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  .tasks-due {
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    margin-block: 0;
+  }
+
+  .tasks-due[data-none] > span {
+    display: none;
+  }
 }

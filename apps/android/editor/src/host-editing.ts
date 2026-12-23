@@ -6,7 +6,9 @@
 import {
   availableBlockItems,
   canTurnInto,
+  closeDuePicker,
   closeSymbolPicker,
+  duePickerOpen,
   EDITOR_COMMANDS,
   formatBarState,
   filterBlockItems,
@@ -154,7 +156,7 @@ export abstract class HostEditing extends HostServices {
   /** Back while a menu is open closes the menu, as Escape does (A302). */
   protected dismiss(): void {
     const editor = this.current?.collab?.editor;
-    if (editor && closeSymbolPicker(editor)) {
+    if (editor && (closeSymbolPicker(editor) || closeDuePicker(editor))) {
       this.scheduleState();
       return;
     }
@@ -172,7 +174,8 @@ export abstract class HostEditing extends HostServices {
 
   protected menuOpen(): boolean {
     const editor = this.current?.collab?.editor;
-    if (editor && !editor.isDestroyed && symbolPickerOpen(editor)) return true;
+    if (editor && !editor.isDestroyed && (symbolPickerOpen(editor) || duePickerOpen(editor)))
+      return true;
     return this.elements.root.ownerDocument.querySelector('.pm-slash-menu') !== null;
   }
 

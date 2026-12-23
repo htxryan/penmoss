@@ -522,7 +522,8 @@ class MdastToDoc {
   /**
    * The markdown for a node the schema does not model. Top-level and
    * single-line nodes are sliced from the source verbatim; nested multi-line
-   * nodes would carry their containers' prefixes, so they are re-serialised.
+   * nodes would carry their containers' prefixes, so they are re-serialised
+   * (an unclosed comment is its opening line and its text).
    */
   private raw(node: Nodes, topLevel: boolean): string {
     const start = node.position?.start.offset;
@@ -531,6 +532,8 @@ class MdastToDoc {
       const slice = this.source.slice(start, end);
       if (topLevel || !slice.includes('\n')) return slice;
     }
+    // Its handler would write the closing line this comment never had.
+    if (node.type === 'commentBlock') return `%%\n${node.value}`.replace(/\n+$/, '');
     const root = { type: 'root' as const, children: [node as RootContent] };
     return toMarkdown(root, toMarkdownOptions).replace(/\n+$/, '');
   }
