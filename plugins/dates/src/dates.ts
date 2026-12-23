@@ -3,6 +3,7 @@
  * how it goes into the note. Plain functions of the phrase and today (in the notebook's time
  * zone), so the same words give the same day on every device.
  */
+import { writtenDue } from '@penmoss/core/task-due';
 import {
   addDays,
   addMonths,
@@ -14,8 +15,8 @@ import {
   type PlainDate,
 } from '@penmoss/core/periodic';
 
-/** How a date goes into the note (the Insert As setting). */
-export type DateForm = 'link' | 'iso' | 'long';
+/** How a date goes into the note (the Insert As setting), or a task's due date (`@due friday`). */
+export type DateForm = 'link' | 'iso' | 'long' | 'due';
 
 export interface DateOption {
   /** What the list shows: `Next Friday`. */
@@ -249,6 +250,7 @@ export function parseDate(phrase: string, today: PlainDate, monthFirst = false):
 export function formatDate(date: PlainDate, form: DateForm): string {
   if (form === 'iso') return date.toString();
   if (form === 'long') return longDate(date);
+  if (form === 'due') return writtenDue(date);
   return `[[${date.toString()}]]`;
 }
 
@@ -278,6 +280,7 @@ const MOST = 8;
  * What the list offers for `query` (what follows `@`): the day it names, if it names one, then
  * the phrases it begins; with nothing typed, Today, Yesterday and Tomorrow, as Obsidian's Natural Language Dates. Each inserts the
  * date in `form`; the day the query names also offers the ISO date when that isn't `form`.
+ * `due` and a day (`@due friday`) offers the same days as a task's due date (PEN-434).
  */
 export function dateOptions(
   query: string,
@@ -290,6 +293,12 @@ export function dateOptions(
   },
 ): DateOption[] {
   const typed = query.trim().toLowerCase().replace(/\s+/g, ' ');
+  if (context.form !== 'due' && /^due(?: |$)/.test(typed)) {
+    return dateOptions(typed.slice(4), { ...context, form: 'due' }).map((option) => ({
+      ...option,
+      title: `Due ${option.title}`,
+    }));
+  }
   const out: DateOption[] = [];
   const seen = new Set<string>();
   const add = (parsed: Parsed) => {
@@ -305,14 +314,15 @@ export function dateOptions(
   const exact = typed ? parseDate(typed, context.today, context.monthFirst) : null;
   if (exact) {
     add(exact);
-    if (context.form !== 'iso')
+    if (context.form !== 'iso' && context.form !== 'due')
       out.push({
         title: `${exact.title}, as Text`,
         detail: exact.date.toString(),
         insert: exact.date.toString(),
       });
   }
-  const timeAsked = typed && ('now'.startsWith(typed) || 'time'.startsWith(typed));
+  const timeAsked =
+    context.form !== 'due' && typed && ('now'.startsWith(typed) || 'time'.startsWith(typed));
   for (const phrase of typed
     ? PHRASES.filter((each) => each.startsWith(typed))
     : PHRASES.slice(0, 3)) {

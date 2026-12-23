@@ -791,13 +791,49 @@ data class TaskItem(
     val checked: Boolean = false,
     val text: String = "",
     val heading: String? = null,
+    /** The [TaskHead] it is under. */
+    val head: String = "",
+    /** [text] without its due date: what a list shows. */
+    val words: String = text,
+    /** `2026-12-24` (PEN-434), and as a list says it: `Tomorrow`, `Fri 25 Dec`. */
+    val due: String? = null,
+    val dueLabel: String? = null,
+    /** Due before today, or today, and not done. */
+    val late: Boolean = false,
+    val dueToday: Boolean = false,
 )
+
+/** A heading on the Tasks page, a note's or a due section's, and how many tasks are under it. */
+@Serializable
+data class TaskHead(val id: String, val title: String = "", val count: Int = 0)
+
+/** A day the due date sheet offers: `Tomorrow`, `2026-12-24`, `Thu 24 Dec`. */
+@Serializable
+data class DueChoice(val title: String, val date: String, val detail: String = "")
 
 @Serializable
 data class TaskListReply(
     val tasks: List<TaskItem> = emptyList(),
+    /** The headings of [tasks], in order. */
+    val heads: List<TaskHead> = emptyList(),
     val total: Int = 0,
+    /** There are more than [tasks]. */
     val truncated: Boolean = false,
+    val choices: List<DueChoice> = emptyList(),
+    /** Today in the notebook's time zone. */
+    val today: String = "",
+)
+
+/** What `setTaskDue` did (PEN-434): the task as it is now, and the due date it had. */
+@Serializable
+data class TaskDueReply(
+    val changed: Boolean = false,
+    val index: Int = 0,
+    val text: String = "",
+    val due: String? = null,
+    val previous: String? = null,
+    /** [due] in a sentence after “due”: `tomorrow`, `on Fri 25 Dec`. */
+    val said: String? = null,
 )
 
 @Serializable

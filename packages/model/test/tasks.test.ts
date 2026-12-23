@@ -72,7 +72,9 @@ describe('toggleTaskInDoc', () => {
   });
 
   it('ticks a task with a link in it, whose words the list gives', () => {
-    const doc = makeNote('- [ ] First\n- [ ] Call [[Harbour Museum|the museum]] today\n\n☐ See [[Plan]]');
+    const doc = makeNote(
+      '- [ ] First\n- [ ] Call [[Harbour Museum|the museum]] today\n\n☐ See [[Plan]]',
+    );
     for (const task of extractTasks(bodyJson(doc)).slice(1)) {
       expect(
         toggleTaskInDoc(doc, { index: task.index, checked: true, expectedText: task.text }).toggled,
@@ -151,7 +153,9 @@ describe('setTaskDueInDoc (PEN-434)', () => {
   });
 
   it('leaves marks as they are: a new date has none, a changed one keeps its own', () => {
-    const doc = makeNote('- [ ] **Ship**\n- [ ] **Rest 📅 2026-12-01**\n- [ ] Read `📅 2026-12-01`');
+    const doc = makeNote(
+      '- [ ] **Ship**\n- [ ] **Rest 📅 2026-12-01**\n- [ ] Read `📅 2026-12-01`',
+    );
     for (const index of [0, 1, 2]) setTaskDueInDoc(doc, { index, due: '2026-12-24' });
     expect(bodyMarkdown(doc)).toBe(
       '- [ ] **Ship** 📅 2026-12-24\n- [ ] **Rest 📅 2026-12-24**\n- [ ] Read `📅 2026-12-01` 📅 2026-12-24\n',
@@ -160,7 +164,9 @@ describe('setTaskDueInDoc (PEN-434)', () => {
 
   it('finds a task that moved by its text, and changes nothing when none matches', () => {
     const doc = makeNote('- [ ] First\n- [ ] Target');
-    expect(setTaskDueInDoc(doc, { index: 0, due: '2026-12-24', expectedText: 'Target' }).index).toBe(1);
+    expect(
+      setTaskDueInDoc(doc, { index: 0, due: '2026-12-24', expectedText: 'Target' }).index,
+    ).toBe(1);
     const missed = setTaskDueInDoc(doc, { index: 5, due: '2026-12-24' });
     expect(missed).toMatchObject({ changed: false, previous: null });
     expect(missed.kind).toBeUndefined();

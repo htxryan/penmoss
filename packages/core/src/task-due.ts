@@ -139,7 +139,13 @@ export function placedDueEdits(pieces: readonly InlinePiece[], due: string | nul
   const spans = pieces.map(({ text, size, code }) => {
     // Code and a node that reads as nothing stand as characters that no date holds.
     const shown = code ? 'x'.repeat(text.length) : text || '\uFFFC';
-    const span = { at: line.length, length: shown.length, place, size, node: shown.length !== size };
+    const span = {
+      at: line.length,
+      length: shown.length,
+      place,
+      size,
+      node: shown.length !== size,
+    };
     line += shown;
     place += size;
     return span;
@@ -235,6 +241,12 @@ export function dueLabel(due: string, today: PlainDate): string {
   const date = parsePlainDate(due);
   if (!date) return due;
   return date.year === today.year ? shortDay(date) : shortDate(date);
+}
+
+/** A due date in a sentence after “due”: `today`, `on Fri 25 Dec`. */
+export function dueSaid(due: string, today: PlainDate): string {
+  const label = dueLabel(due, today);
+  return label.includes(' ') ? `on ${label}` : label.toLowerCase();
 }
 
 /** One day the due date menu offers above its month. */

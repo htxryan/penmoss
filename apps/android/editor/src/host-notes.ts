@@ -5,6 +5,7 @@
 import { type Props } from '@penmoss/analytics';
 import { extractLinks, titleLinks, type LinkRef, linkRefOf } from '@penmoss/core/links';
 import { capNoteText, MAX_NOTE_HEADINGS_BYTES } from '@penmoss/core/note-text';
+import { todayIn } from '@penmoss/core/periodic';
 import { noteHeadings } from '@penmoss/core/search';
 import { findHeading } from '@penmoss/core/line-symbols';
 import {
@@ -458,6 +459,8 @@ export abstract class HostNotes extends HostEditing {
           foldState: this.foldState(noteId),
           // Column widths (PEN-364): this phone's, in the page's own storage.
           tableWidths: storedTableWidths(noteId, pageStorage()),
+          // Due dates (PEN-434): late and today by the notebook's day.
+          today: () => todayIn(this.editorPlugins.timeZone(), this.now()),
           // Line symbols (T44, A747): the synced list, the picker's Edit symbols… opening
           // Settings → Symbols, and a hardware keyboard's shortcut for each.
           symbols: this.symbolSource,

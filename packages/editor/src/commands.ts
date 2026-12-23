@@ -34,6 +34,7 @@ import type { ImageServices } from './extensions/image';
 import type { FileServices } from './extensions/attachment';
 import { commentsEnabled, requestComment } from './extensions/comments';
 import { openSymbolPicker, readDOMSelection, toggleSymbolIn } from './extensions/line-symbols';
+import { openDuePicker } from './extensions/due-date';
 import { comboFromKeymapName, formatCombo } from './keys';
 import type { LineSymbol } from '@penmoss/core/line-symbols';
 import { isApplePlatform } from './keys';
@@ -190,6 +191,18 @@ const FORMATTING: readonly EditorCommand[] = [
     keys: ['Mod+Shift+9'],
     area: 'Editor',
     run: ({ editor }) => chain(editor).toggleTaskList().run(),
+  },
+  {
+    // PEN-434: for the task at the caret, or every task in the selection.
+    id: 'editor.dueDate',
+    title: 'Set Due Date…',
+    keys: ['Mod+Shift+D'],
+    area: 'Editor',
+    run: ({ editor, source }) => {
+      // A key is read before the browser says where the caret went (T44): read it now.
+      if (source === 'key') readDOMSelection(editor.view);
+      return openDuePicker(editor);
+    },
   },
   {
     id: 'editor.blockquote',

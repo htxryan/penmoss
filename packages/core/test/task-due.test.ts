@@ -14,6 +14,7 @@ import {
   placedDueEdits,
   taskDue,
   taskWords,
+  dueSaid,
 } from '../src/task-due.js';
 import { extractTasks } from '../src/tasks.js';
 
@@ -121,7 +122,9 @@ describe('a date’s place in a line of runs and inline nodes', () => {
 
   it('counts an inline node as one place, whatever it reads as', () => {
     const line = [text('Call '), node('Harbour Museum'), text(' 📅 2026-12-01')];
-    expect(placedDueEdits(line, '2026-12-24')).toEqual([{ from: 10, to: 20, insert: '2026-12-24' }]);
+    expect(placedDueEdits(line, '2026-12-24')).toEqual([
+      { from: 10, to: 20, insert: '2026-12-24' },
+    ]);
     expect(placedDueEdits(line, null)).toEqual([{ from: 6, to: 20, insert: '' }]);
   });
 
@@ -194,4 +197,11 @@ describe('tasks by due date', () => {
     // On a Monday, next week is seven days on.
     expect(dueChoices(plainDate(2026, 12, 28))[2]!.date).toBe('2027-01-04');
   });
+});
+
+it('says a due date in a sentence', () => {
+  const today = plainDate(2026, 12, 23);
+  expect(dueSaid('2026-12-24', today)).toBe('tomorrow');
+  expect(dueSaid('2026-12-22', today)).toBe('yesterday');
+  expect(dueSaid('2026-12-25', today)).toBe('on Fri 25 Dec');
 });

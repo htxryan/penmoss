@@ -12,6 +12,7 @@ Type `/` for the slash menu of every block.
 | `#` to `######` and a space                                         | A heading                                                     |
 | `-` or `1.` and a space                                             | A bulleted or numbered list                                   |
 | `[ ]` and a space                                                   | A checklist item                                              |
+| `📅 2026-12-24` in a checklist item                                 | Its [due date](#due-dates)                                    |
 | `>` and a space                                                     | A quote                                                       |
 | ` ``` ` and an optional language, then Enter                        | A code block; ` ```mermaid ` draws a diagram                  |
 | `---`                                                               | A divider                                                     |
@@ -27,6 +28,10 @@ Type `/` for the slash menu of every block.
 
 - **Callouts:** `> [!note] Title`, with a type such as `tip`, `warning` or `danger`.
 - **Toggles:** a callout that folds: `> [!note]-` starts folded, `> [!note]+` open.
+
+## Due dates
+
+`/due` in a checklist item, or ⌘⇧D (Ctrl+Shift+D elsewhere), sets its due date. The date is text in the item, `📅 2026-12-24`, the format of Obsidian's Tasks plugin; `[due:: 2026-12-24]` is read too. **Tasks** in the sidebar lists the checklist items of every note, **By Note** or **By Due Date**.
 
 ## Tables
 

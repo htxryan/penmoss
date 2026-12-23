@@ -80,6 +80,7 @@ import app.penmoss.engine.api.TagChanges
 import app.penmoss.engine.api.TagList
 import app.penmoss.engine.api.TagRenameReply
 import app.penmoss.engine.api.TagsToDescribe
+import app.penmoss.engine.api.TaskDueReply
 import app.penmoss.engine.api.TaskListReply
 import app.penmoss.engine.api.ToggleTaskReply
 import app.penmoss.engine.api.TakenBundle
@@ -589,11 +590,20 @@ class GitNotebookApi(
             put("add", add)
         }.notes
 
-    override suspend fun listTasks(status: String, query: String?, limit: Int?): TaskListReply =
+    override suspend fun listTasks(status: String, query: String?, limit: Int?, sort: String): TaskListReply =
         read(NotebookOps.LIST_TASKS, TaskListReply.serializer()) {
             put("status", status)
             if (query != null) put("query", query)
             if (limit != null) put("limit", limit)
+            put("sort", sort)
+        }
+
+    override suspend fun setTaskDue(noteId: String, index: Int, due: String?, expectedText: String?): TaskDueReply =
+        read(NotebookOps.SET_TASK_DUE, TaskDueReply.serializer()) {
+            put("id", noteId)
+            put("index", index)
+            put("due", due)
+            if (expectedText != null) put("expectedText", expectedText)
         }
 
     override suspend fun toggleTask(noteId: String, index: Int, checked: Boolean?, expectedText: String?): ToggleTaskReply =

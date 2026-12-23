@@ -40,7 +40,7 @@ A personal notes app Ryan fully owns: Notion-level polish on plain markdown docu
 
 ### Not in scope
 
-Fully native editors; importers other than Obsidian's (Apple Notes, Notion; A1760); public sharing, publishing and live co-editing; end-to-end encryption; in-app AI features beyond AI Descriptions (a short description per note, for agents, A1656); Notion-style databases (relations, rollups, rows that aren't notes; bases over notes are in scope, A1768); tasks and reminders (Todoist owns those); custom CSS; iOS, Windows and Linux apps; a Penmoss server.
+Fully native editors; importers other than Obsidian's (Apple Notes, Notion; A1760); public sharing, publishing and live co-editing; end-to-end encryption; in-app AI features beyond AI Descriptions (a short description per note, for agents, A1656); Notion-style databases (relations, rollups, rows that aren't notes; bases over notes are in scope, A1768); reminders, repeating tasks and task projects (Todoist owns those; a checklist item's due date is in scope, A2020); custom CSS; iOS, Windows and Linux apps; a Penmoss server.
 
 ## Shape
 

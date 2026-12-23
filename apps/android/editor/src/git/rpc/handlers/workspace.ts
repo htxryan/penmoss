@@ -1,8 +1,10 @@
 /**
- * Workspace, search, graph, tasks, transfers, settings, and agent sessions RPC handlers (12 ops)
+ * Workspace, search, graph, tasks, transfers, settings, and agent sessions RPC handlers (13 ops)
  * for Android's engine page (PEN-413).
  */
+import { todayIn } from '@penmoss/core/periodic';
 import { isNotebookSetting } from '@penmoss/core/settings';
+import { dueSaid } from '@penmoss/core/task-due';
 import { bundleFromJson, bundleToJson } from '@penmoss/git-notebook/local';
 import { isActive, offeredSessions, readAgentSessions } from '@penmoss/model/agent-sessions';
 import { deviceSettings, writeSetting } from '@penmoss/model/workspace';
@@ -17,6 +19,7 @@ import {
   type OpHandler,
   type RpcContext,
 } from '../context';
+import { phoneTasks } from '../tasks';
 
 export type WorkspaceOp =
   | 'searchNotes'
@@ -24,6 +27,7 @@ export type WorkspaceOp =
   | 'graphMatches'
   | 'listTasks'
   | 'toggleTask'
+  | 'setTaskDue'
   | 'transferBundle'
   | 'transferTake'
   | 'transferRemove'
@@ -79,12 +83,17 @@ export function createWorkspaceHandlers(ctx: RpcContext): Record<WorkspaceOp, Op
       const status =
         rawStatus === 'completed' || rawStatus === 'all' ? rawStatus : ('open' as const);
       const query = typeof args['query'] === 'string' ? args['query'] : undefined;
-      const limit = typeof args['limit'] === 'number' ? args['limit'] : undefined;
+      // Every task is read, for the headings' counts; the phone is given the first of them.
+      const { tasks } = ctx.notebook.listTasks({
+        status,
+        limit: Number.MAX_SAFE_INTEGER,
+        ...(query !== undefined ? { query } : {}),
+      });
       return done(
-        ctx.notebook.listTasks({
-          status,
-          ...(query !== undefined ? { query } : {}),
-          ...(limit !== undefined ? { limit } : {}),
+        phoneTasks(tasks, {
+          byDueDate: args['sort'] === 'due',
+          limit: typeof args['limit'] === 'number' ? args['limit'] : 200,
+          today: todayIn(ctx.ops.timeZone()),
         }),
       );
     },
@@ -104,6 +113,23 @@ export function createWorkspaceHandlers(ctx: RpcContext): Record<WorkspaceOp, Op
           }),
         ),
       );
+    },
+
+    setTaskDue: async (args) => {
+      const id = noteIdOf(args);
+      const { index, due, expectedText } = args;
+      if (due !== null && typeof due !== 'string') {
+        return refusal('invalid_request', 'due must be a day or null');
+      }
+      const set = await ctx.write(() =>
+        ctx.notebook.setTaskDue(id, {
+          index: typeof index === 'number' ? index : -1,
+          due,
+          ...(typeof expectedText === 'string' ? { expectedText } : {}),
+        }),
+      );
+      const said = set.due === null ? null : dueSaid(set.due, todayIn(ctx.ops.timeZone()));
+      return done({ ...set, said });
     },
 
     transferBundle: async (args) => {

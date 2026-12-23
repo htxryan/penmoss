@@ -133,6 +133,24 @@ describe('dateOptions', () => {
     expect(long[0]!.insert).toBe('Friday 18 December 2026');
   });
 
+  it('offers a task’s due date for @due, by any day it knows', () => {
+    expect(dateOptions('due', context).map((option) => option.title)).toEqual([
+      'Due Today',
+      'Due Yesterday',
+      'Due Tomorrow',
+    ]);
+    expect(dateOptions('Due  tom', context)).toEqual([
+      { title: 'Due Tomorrow', detail: 'Fri 18 Dec 2026', insert: '📅 2026-12-18' },
+    ]);
+    // Whatever Insert As is, the date is written as due dates are; no text or time is offered.
+    expect(dateOptions('due 24 dec', { ...context, form: 'long' })).toEqual([
+      expect.objectContaining({ insert: '📅 2026-12-24' }),
+    ]);
+    expect(dateOptions('due now', context)).toEqual([]);
+    expect(dateOptions('due due friday', context)).toEqual([]);
+    expect(dateOptions('dues', context)).toEqual([]);
+  });
+
   it('offers nothing for words that name no day', () => {
     expect(dateOptions('xyz', context)).toEqual([]);
   });

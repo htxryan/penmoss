@@ -81,6 +81,7 @@ const TOOL_ORDER: readonly string[] = [
   'tag_note',
   'list_tasks',
   'toggle_task',
+  'set_task_due',
 ];
 
 /** Every built-in tool except the comment tools (`commentToolDefinitions`), in list order. */

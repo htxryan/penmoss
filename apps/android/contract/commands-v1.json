@@ -1254,6 +1254,13 @@
       }
     },
     {
+      "id": "editor.dueDate",
+      "title": "Set Due Date…",
+      "area": "Editor",
+      "scope": "editor",
+      "android": null
+    },
+    {
       "id": "editor.blockquote",
       "title": "Quote",
       "area": "Editor",
