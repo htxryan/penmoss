@@ -28,6 +28,7 @@ import {
   type NotebookAnswer,
   type OpHandler,
   type RpcContext,
+  type RpcState,
 } from '../context';
 
 const CHANGES_PAGE = 200;
@@ -120,8 +121,22 @@ export function createSyncHandlers(ctx: RpcContext): Record<SyncOp, OpHandler> {
     return hash === since ? { hash, unchanged: true } : { hash, ...payload };
   };
 
+  /** What the last scan read, and the state it left: until one moves, a scan finds nothing. */
+  let scanned: { replica: object; workspace: number; notes: number; state: RpcState } | null = null;
+
   const scan = async (): Promise<void> => {
     const state = ctx.getState();
+    const replica = ctx.engine.replica;
+    if (
+      scanned !== null &&
+      scanned.state === state &&
+      scanned.replica === replica &&
+      scanned.workspace === replica.workspaceVersion &&
+      scanned.notes === replica.notesVersion
+    ) {
+      return;
+    }
+    const versions = { workspace: replica.workspaceVersion, notes: replica.notesVersion };
     let clock = state.clock;
     const notes: Record<string, { rev: number; clock: number }> = { ...state.notes };
     const gone: Record<string, number> = { ...state.gone };
@@ -143,27 +158,38 @@ export function createSyncHandlers(ctx: RpcContext): Record<SyncOp, OpHandler> {
       delete notes[id];
       moved = true;
     }
-    if (!moved) return;
-    await ctx.saveState({ ...state, clock, notes, gone });
+    const next = moved ? { ...state, clock, notes, gone } : state;
+    if (moved) await ctx.saveState(next);
+    scanned = { replica, ...versions, state: next };
+  };
+
+  /**
+   * Every change by its clock, sorted once per state: a phone takes a first sync in pages of
+   * `CHANGES_PAGE`, and reading the whole notebook for each made that quadratic.
+   */
+  let listed: { state: RpcState; rows: Array<{ id: string; clock: number }> } | null = null;
+
+  const rowsOf = (state: RpcState) => {
+    if (listed?.state === state) return listed.rows;
+    const rows: Array<{ id: string; clock: number }> = [];
+    for (const [id, entry] of Object.entries(state.notes)) rows.push({ id, clock: entry.clock });
+    for (const [id, clock] of Object.entries(state.gone)) rows.push({ id, clock });
+    rows.sort((a, b) => a.clock - b.clock);
+    listed = { state, rows };
+    return rows;
   };
 
   const changes = async (since: number) => {
     await scan();
     const state = ctx.getState();
-    const rows: Array<{ id: string; clock: number }> = [];
-    for (const [id, entry] of Object.entries(state.notes)) {
-      if (entry.clock > since) rows.push({ id, clock: entry.clock });
+    const rows = rowsOf(state);
+    let from = 0;
+    for (let high = rows.length; from < high;) {
+      const mid = (from + high) >> 1;
+      if (rows[mid]!.clock > since) high = mid;
+      else from = mid + 1;
     }
-    for (const [id, clock] of Object.entries(state.gone)) {
-      if (clock > since) rows.push({ id, clock });
-    }
-    rows.sort((a, b) => a.clock - b.clock);
-    const page = rows.slice(0, CHANGES_PAGE);
-    const filed = new Map(
-      page.length === 0
-        ? []
-        : readWorkspace(ctx.workspace).notes.map((note) => [note.id, note.folderId]),
-    );
+    const page = rows.slice(from, from + CHANGES_PAGE);
     const notes = page.map(({ id, clock }) => {
       if (state.gone[id] !== undefined) {
         return {
@@ -179,7 +205,7 @@ export function createSyncHandlers(ctx: RpcContext): Record<SyncOp, OpHandler> {
           tags: [],
         };
       }
-      const info = ctx.notebook.describe(id, filed.get(id) ?? null);
+      const info = ctx.notebook.describe(id);
       if (!info) {
         return {
           id,
@@ -226,7 +252,7 @@ export function createSyncHandlers(ctx: RpcContext): Record<SyncOp, OpHandler> {
           : { properties: info.properties }),
       };
     });
-    const hasMore = rows.length > CHANGES_PAGE;
+    const hasMore = rows.length - from > CHANGES_PAGE;
     return { clock: hasMore ? (page.at(-1)?.clock ?? since) : state.clock, hasMore, notes };
   };
 
