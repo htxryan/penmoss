@@ -15,7 +15,7 @@ Share text, a link or pictures to **Penmoss** from any app, or add the **Capture
 
 ## In a browser
 
-With the [Browser Extension](/docs/extension/), press **⌥⇧N** (**Alt+Shift+N**) to capture, or **⌥⇧S** (**Alt+Shift+S**) to clip the current page.
+With the [Browser Extension](/docs/extension/), press **⌥⇧N** (**Alt+Shift+Q**) to capture, or **⌥⇧S** (**Alt+Shift+S**) to clip the current page.
 
 ## A web page
 

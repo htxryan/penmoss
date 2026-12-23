@@ -256,6 +256,24 @@ export function linkLabel(ref: LinkRef, title: string | null): string {
   return ref.heading ? `${name} › ${ref.heading}` : name;
 }
 
+/**
+ * `text` (`noteText`) with the words its links show blanked, every other character where it was:
+ * for finding what a note says outside its links (an unlinked mention).
+ */
+export function outsideLinks(text: string, links: readonly NoteLink[]): string {
+  let out = text;
+  let from = 0;
+  for (const link of links) {
+    if (link.embed) continue;
+    const label = linkLabel(link, null);
+    const at = label ? out.indexOf(label, from) : -1;
+    if (at === -1) continue;
+    from = at + label.length;
+    out = out.slice(0, at) + '\uFFFC'.repeat(label.length) + out.slice(from);
+  }
+  return out;
+}
+
 /** A context as plain text, each link shown with `title` (its current title, or null when unknown). */
 export function contextText(
   context: readonly ContextPart[],

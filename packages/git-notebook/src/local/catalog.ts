@@ -75,6 +75,8 @@ export interface NoteInfo {
    */
   readonly agentDescription: string | null;
   readonly text: string;
+  /** The start of its prose (`bodyExcerpt`), as lists show it. */
+  readonly excerpt: string;
   readonly headings: string;
   /** The body's heading sections: what meaning embeds (A1154). */
   readonly sections: readonly NoteSection[];
@@ -150,6 +152,9 @@ export class NoteCatalog {
     const body = state.body.toJSON() as DocJson;
     // Search's parts only: the markdown is never read here (PEN-299).
     const search = noteSearchParts(state.body, body);
+    // A plugin's item is found by its files' words (PEN-296 T5).
+    const text =
+      isPluginKind(identity.kind ?? 'note') && isItem(doc) ? itemSearchText(doc) : search.text;
     const picture = firstPicture(body);
     const info: NoteInfo = {
       id,
@@ -167,9 +172,8 @@ export class NoteCatalog {
         state.description && readDescriptionOf(doc) !== null && needsDescription(doc)
           ? null
           : (state.description ?? null),
-      // A plugin's item is found by its files' words (PEN-296 T5).
-      text:
-        isPluginKind(identity.kind ?? 'note') && isItem(doc) ? itemSearchText(doc) : search.text,
+      text,
+      excerpt: search.excerpt || noteExcerpt(text),
       headings: search.headings,
       sections: search.sections,
       deleted: isDeleted(doc),
@@ -444,7 +448,7 @@ export class NoteCatalog {
       title: note.title,
       tags: note.tags,
       description: note.agentDescription,
-      excerpt: noteExcerpt(note.text),
+      excerpt: note.excerpt,
       updatedAt: note.updatedAt,
     };
   }

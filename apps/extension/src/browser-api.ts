@@ -64,7 +64,9 @@ export interface BrowserApi extends ClipBrowserApi {
     create?(createProperties: { readonly url: string }): Promise<{ readonly id?: number }>;
   };
   readonly commands?: {
-    onCommand: { addListener(listener: (command: string) => void): void };
+    onCommand: {
+      addListener(listener: (command: string, tab?: { readonly windowId?: number }) => void): void;
+    };
   };
   readonly sidePanel?: {
     open(options: { readonly windowId: number }): Promise<void>;

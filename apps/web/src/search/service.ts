@@ -176,6 +176,7 @@ function documentOf(text: NoteText): LocalSearchDocument {
     headings: text.headings,
     ...(text.tasks?.length ? { tasks: text.tasks } : {}),
     updatedAt: text.updatedAt,
+    ...(text.linksVersion !== undefined ? { readAt: text.linksVersion } : {}),
   };
 }
 
@@ -188,6 +189,7 @@ function documentOfRecord(record: NoteRecord): LocalSearchDocument {
     headings: record.headings ?? '',
     ...(record.tasks?.length ? { tasks: record.tasks } : {}),
     updatedAt: record.updatedAt,
+    ...(record.linksVersion !== undefined ? { readAt: record.linksVersion } : {}),
   };
 }
 
@@ -619,7 +621,11 @@ export class SearchService {
         drop(meta.noteId);
         continue;
       }
-      if (this.indexed.get(meta.noteId) === meta.updatedAt) {
+      // Indexed as it is, and not from a record filled in since (its text read again).
+      if (
+        this.indexed.get(meta.noteId) === meta.updatedAt &&
+        index.get(meta.noteId)?.readAt === meta.linksVersion
+      ) {
         present.add(meta.noteId);
         continue;
       }

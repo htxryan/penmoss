@@ -19,7 +19,9 @@ import {
   type MeaningIndex,
   type MeaningNote,
 } from '@penmoss/core/search';
+import { outsideLinks } from '@penmoss/core/links';
 import { tagMatches } from '@penmoss/core/tags';
+import { mentionPattern } from '@penmoss/core/whole-word';
 import { folderPath, folderSubtree, type FolderRecord } from '@penmoss/core/workspace';
 import { LocalSearchIndex, type LocalSearchDocument } from '@penmoss/model/local-index';
 import { isPluginKind } from '@penmoss/model/plugin-kind';
@@ -260,7 +262,7 @@ export class LocalSearch {
         .slice(0, limit)
         .map((note) => {
           const line = operatorSnippet(parsed.operators, target(note), { matchCase });
-          return brief(note, line ?? note.text.replace(/\s+/g, ' ').trim().slice(0, 200));
+          return brief(note, line ?? note.excerpt);
         });
       return { mode: 'full-text', results, ...problem };
     }
@@ -455,11 +457,19 @@ export class LocalSearch {
       .filter(Boolean);
     if (names.length > 0) this.refresh();
     const found = new Set<string>();
+    // Not one that says it only as another note's link.
+    const says = (other: string, words: string): boolean => {
+      const note = this.notes.cached(other);
+      const pattern = mentionPattern([words], 'iu');
+      if (!note || !pattern || !pattern.test(note.text)) return true;
+      return pattern.test(outsideLinks(note.text, note.links));
+    };
     for (const words of names) {
       if (unlinked.length >= 20) break;
       for (const hit of this.index.search(parseQuery(`"${words}"`), {
         limit: 20,
-        filter: (doc) => doc.id !== id && !linkers.has(doc.id) && !found.has(doc.id),
+        filter: (doc) =>
+          doc.id !== id && !linkers.has(doc.id) && !found.has(doc.id) && says(doc.id, words),
       })) {
         if (unlinked.length >= 20) break;
         found.add(hit.id);

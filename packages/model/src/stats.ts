@@ -11,12 +11,30 @@
  *   blocks not.
  * - Reading time is words at 230 a minute, rounded, and at least a minute.
  */
+import { linkLabel, linkRefOf } from '@penmoss/core/links';
 import { counted } from '@penmoss/core/words';
 
 /** The part of a ProseMirror document the counts read. */
 export interface TextDoc {
   readonly content: { readonly size: number };
-  textBetween(from: number, to: number, blockSeparator?: string, leafText?: string): string;
+  textBetween(
+    from: number,
+    to: number,
+    blockSeparator?: string,
+    leafText?: (leaf: TextLeaf) => string,
+  ): string;
+}
+
+/** An inline node with no text of its own. */
+interface TextLeaf {
+  readonly type: { readonly name: string };
+  readonly attrs: Readonly<Record<string, unknown>>;
+}
+
+/** A link counts as the words it shows, and a line break parts the words around it. */
+function leafWords(leaf: TextLeaf): string {
+  if (leaf.type.name === 'wikilink') return linkLabel(linkRefOf(leaf.attrs), null);
+  return leaf.type.name === 'hardBreak' ? '\n' : '';
 }
 
 export interface TextStats {
@@ -43,7 +61,7 @@ export function textStats(text: string): TextStats {
 
 /** The text of `doc` between two positions (the whole body by default), blocks on their own lines. */
 export function docText(doc: TextDoc, from = 0, to = doc.content.size): string {
-  return doc.textBetween(from, to, '\n');
+  return doc.textBetween(from, to, '\n', leafWords);
 }
 
 /** `1,204 words`, `1 word`. */

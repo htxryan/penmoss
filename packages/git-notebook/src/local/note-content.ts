@@ -3,7 +3,6 @@
  * (A121) and read_note's view (A150), with the notes it links to (A1656).
  */
 import { findSection } from '@penmoss/core/diff-apply';
-import { noteExcerpt } from '@penmoss/core/note-text';
 import { bodyText, headingRefs, unsupportedNotice } from '@penmoss/model/edit-engine';
 import { readNoteState, renderNote } from '@penmoss/model/markdown';
 import { changedAtOf } from '../render';
@@ -210,7 +209,7 @@ export class LocalNoteReader {
         title: note.title,
         kind: note.kind,
         period: note.period,
-        excerpt: noteExcerpt(note.text),
+        excerpt: note.excerpt,
         createdAt: note.createdAt,
         updatedAt: note.updatedAt,
         seq: note.rev,

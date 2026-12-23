@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { schema } from '@penmoss/core/schema';
 import { gitSaveStatus } from '../../src/notes/save-status';
 import {
   charactersLabel,
@@ -44,7 +45,7 @@ describe('word and character counts', () => {
   });
 
   it('reads a document’s text with blocks on their own lines', () => {
-    const calls: unknown[] = [];
+    const calls: unknown[][] = [];
     const doc = {
       content: { size: 10 },
       textBetween: (...args: unknown[]) => {
@@ -53,9 +54,23 @@ describe('word and character counts', () => {
       },
     };
     expect(docText(doc)).toBe('a\nb');
-    expect(calls).toEqual([[0, 10, '\n']]);
+    expect(calls[0]!.slice(0, 3)).toEqual([0, 10, '\n']);
     docText(doc, 2, 4);
-    expect(calls[1]).toEqual([2, 4, '\n']);
+    expect(calls[1]!.slice(0, 3)).toEqual([2, 4, '\n']);
+  });
+
+  it('counts a link as the words it shows, and parts the words around a line break', () => {
+    const { nodes } = schema;
+    const doc = nodes.doc.create(null, [
+      nodes.paragraph.create(null, [
+        schema.text('Ask '),
+        nodes.wikilink.create({ target: 'Bob Smith' }),
+        nodes.hardBreak.create(),
+        schema.text('today'),
+      ]),
+    ]);
+    expect(docText(doc)).toBe('Ask Bob Smith\ntoday');
+    expect(textStats(docText(doc))).toMatchObject({ words: 4, characters: 18 });
   });
 
   it('counts a 10,000-word note (how fast is a budget: note-stats.budget.test.ts)', () => {

@@ -9,6 +9,7 @@ import * as Y from '@y/y';
 import { describe, expect, it } from 'vitest';
 import {
   createNoteThread,
+  isNoteThread,
   createThread,
   itemAnchor,
   itemPlaceLabel,
@@ -163,6 +164,8 @@ describe('threads on an item’s files', () => {
     expect(now(doc, 't-el')).toMatchObject({ lost: false, fromLine: 2 });
     const placed = orderThreads(doc, readThreads(doc));
     expect(placed.find((each) => each.thread.id === 't-made')!.anchor.orphaned).toBe(false);
+    // On its element, never on the page as a whole.
+    expect(isNoteThread(readThread(doc, 't-made')!)).toBe(false);
   });
 
   it('list after the item’s whole threads, by file and line', () => {

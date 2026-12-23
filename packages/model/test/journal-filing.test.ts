@@ -50,6 +50,19 @@ describe('fileJournalNote', () => {
     );
   });
 
+  it('uses a Journal folder already there, and the folders in it, by name', () => {
+    const doc = new Y.Doc();
+    createFolder(doc, { id: 'own', name: 'journal', parentId: null });
+    createFolder(doc, { id: 'own-year', name: '2026', parentId: 'own' });
+    // One inside another folder is not the notebook's Journal.
+    createFolder(doc, { id: 'work', name: 'Work', parentId: null });
+    createFolder(doc, { id: 'work-journal', name: 'Journal', parentId: 'work' });
+    fileJournalNote(doc, 'day', 'daily', '2026-10-22', SALT);
+    const made = folders(doc).filter((folder) => !/^(own|work)/.test(folder.id));
+    expect(made).toEqual([{ id: '000000000002BAF9RM6YWV5S38', name: '10', parentId: 'own-year' }]);
+    expect(readWorkspace(doc).notes.find((note) => note.id === 'day')?.folderId).toBe(made[0]!.id);
+  });
+
   it('keeps the unsalted ids for the notebook imported from the personal workspace', () => {
     for (const salt of [undefined, '']) {
       const doc = new Y.Doc();

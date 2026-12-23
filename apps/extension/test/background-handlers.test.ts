@@ -116,6 +116,13 @@ describe('createBackgroundController message handlers', () => {
     // Open side panel via Chrome sidePanel + windows
     expect(await controller.handleMessage({ type: 'penmoss:openPanel' })).toEqual({ ok: true });
     expect(openSidePanelMock).toHaveBeenCalledWith({ windowId: 42 });
+    // Refused (no click or key behind it): said, not hidden.
+    openSidePanelMock.mockRejectedValueOnce(new Error('user gesture'));
+    expect(await controller.handleMessage({ type: 'penmoss:openPanel' })).toEqual({ ok: false });
+    // The shortcut opens it at once, in its tab's window: waiting for anything first loses the key.
+    openSidePanelMock.mockClear();
+    void controller.handleCommand('open-panel', 7);
+    expect(openSidePanelMock).toHaveBeenCalledWith({ windowId: 7 });
 
     // Clip active tab + permission check + scheme validation
     expect(await controller.handleMessage({ type: 'penmoss:clip:readActiveTab' })).toMatchObject({

@@ -13,6 +13,7 @@ import { AI_DESCRIPTION_FRONTMATTER } from '@penmoss/core/ai-description';
 import { parseAttachmentPath } from '@penmoss/core/attachments';
 import { blocksOf, reuseBlocks } from '@penmoss/core/diff-apply';
 import type { DocJson } from '@penmoss/core/links';
+import { bodyExcerpt, noteText } from '@penmoss/core/note-text';
 import { noteHeadings, noteSections, type NoteSection } from '@penmoss/core/search';
 import { baseYaml } from '@penmoss/core/bases';
 import { isBase, readBase } from './base';
@@ -190,8 +191,13 @@ export function mirrorMarkdown(
 export function noteSearchParts(
   body: PMNode,
   json: DocJson = body.toJSON() as DocJson,
-): { text: string; headings: string; sections: NoteSection[] } {
-  return { text: blockText(body), headings: noteHeadings(json), sections: noteSections(json) };
+): { text: string; excerpt: string; headings: string; sections: NoteSection[] } {
+  return {
+    text: noteText(json),
+    excerpt: bodyExcerpt(json),
+    headings: noteHeadings(json),
+    sections: noteSections(json),
+  };
 }
 
 /**
@@ -372,16 +378,4 @@ function textLines(node: DeltaJson, out: string[]): void {
 
 function emptyDoc(): PMNode {
   return schema.node('doc', null, [schema.node('paragraph')]);
-}
-
-function blockText(doc: PMNode): string {
-  const lines: string[] = [];
-  doc.descendants((node) => {
-    if (node.isTextblock) {
-      lines.push(node.textContent);
-      return false;
-    }
-    return true;
-  });
-  return lines.filter(Boolean).join('\n');
 }
