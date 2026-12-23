@@ -81,6 +81,7 @@ const MCP_TO_CLI: Readonly<Record<string, ParityEntry>> = {
   // Tasks
   list_tasks: { cli: 'tasks ls' },
   toggle_task: { cli: 'tasks toggle' },
+  set_task_due: { cli: 'tasks due' },
 
   // Plugins
   list_plugins: { cli: 'plugin ls' },

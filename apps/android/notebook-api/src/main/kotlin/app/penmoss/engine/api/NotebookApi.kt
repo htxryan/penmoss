@@ -357,13 +357,20 @@ interface NotebookApi {
      */
     suspend fun tagNotes(ids: List<String>, tag: String, add: Boolean): List<String> = throw UnsupportedOperationException("tagNotes")
 
-    /** Lists tasks (checklist items and checkbox line symbols) across notes in this notebook (PEN-214). */
-    suspend fun listTasks(status: String = "open", query: String? = null, limit: Int? = null): TaskListReply =
+    /**
+     * Lists tasks (checklist items and checkbox line symbols) across notes in this notebook
+     * (PEN-214), by note, or by due date with [sort] `due` (PEN-434).
+     */
+    suspend fun listTasks(status: String = "open", query: String? = null, limit: Int? = null, sort: String = "note"): TaskListReply =
         throw UnsupportedOperationException("listTasks")
 
     /** Toggles one task in place in [noteId] without rewriting the rest of the note (PEN-214). */
     suspend fun toggleTask(noteId: String, index: Int, checked: Boolean? = null, expectedText: String? = null): ToggleTaskReply =
         throw UnsupportedOperationException("toggleTask")
+
+    /** Sets one task's due date in [noteId] to [due] (`2026-12-24`), or removes it (PEN-434). */
+    suspend fun setTaskDue(noteId: String, index: Int, due: String?, expectedText: String? = null): TaskDueReply =
+        throw UnsupportedOperationException("setTaskDue")
 
     /** The Undo of a [changeTags]: the notes and descriptions put back. */
     suspend fun undoTagChange(undo: String): TagChangeReply = throw UnsupportedOperationException("undoTagChange")

@@ -70,9 +70,11 @@ import { FootnoteDefinition, FootnoteReference, InlineFootnote } from './extensi
 import { CommentBlock, HiddenComment } from './extensions/hidden-comment';
 import { FocusSelection } from './extensions/focus-selection';
 import { fixedSymbols, LineSymbols, type SymbolSource } from './extensions/line-symbols';
+import { DueDate } from './extensions/due-date';
 import { PluginSuggest, type PluginEditorServices } from './extensions/plugin-suggest';
 import { ListZoom } from './extensions/list-zoom';
 import type { LineSymbol } from '@penmoss/core/line-symbols';
+import type { PlainDate } from '@penmoss/core/periodic';
 
 /** TipTap's task item, its checkbox carrying the click id Android's editor page records too. */
 const TrackedTaskItem = TaskItem.extend({
@@ -230,6 +232,8 @@ export interface NoteExtensionsOptions {
   readonly onEditSymbols?: () => void;
   /** A symbol slot's shortcut as shown on keycaps, for the picker (T44). */
   readonly symbolShortcut?: (index: number) => string | null;
+  /** Today in the notebook's time zone, for due dates (PEN-434); this device's without. */
+  readonly today?: () => PlainDate;
   /** Comment threads (T48): highlights, and the toolbar's Comment button. Off by default. */
   readonly comments?: boolean;
   /**
@@ -448,6 +452,7 @@ export function noteExtensions(options: NoteExtensionsOptions = {}): AnyExtensio
       onEditSymbols: options.onEditSymbols,
       shortcutOf: options.symbolShortcut,
     }),
+    DueDate.configure({ today: options.today }),
     PluginSuggest.configure({ services: options.plugins, links: options.links }),
     ListZoom,
     Templates.configure({ pick: options.pickTemplate, extract: options.extract === true }),
