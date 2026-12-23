@@ -124,6 +124,24 @@ export interface NoteText {
   readonly linksVersion?: number;
 }
 
+/** How many records `listTexts` reads at once. */
+const TEXTS_PART = 200;
+
+function textOf(record: NoteRecord): NoteText {
+  return {
+    noteId: record.noteId,
+    title: toMeta(record).title,
+    text: record.text,
+    headings: record.headings ?? '',
+    tags: record.tags ?? [],
+    ...(record.tasks?.length ? { tasks: record.tasks } : {}),
+    updatedAt: record.updatedAt,
+    deleted: record.deleted ?? false,
+    ...(record.kind && record.kind !== 'note' ? { kind: record.kind } : {}),
+    ...(record.linksVersion !== undefined ? { linksVersion: record.linksVersion } : {}),
+  };
+}
+
 export class NoteStore implements ReplicaStore, AttachmentStore {
   private closed = false;
   /** This connection's own key part for `putOnUnload`: two pages going at once never collide. */
@@ -558,33 +576,26 @@ export class NoteStore implements ReplicaStore, AttachmentStore {
   /**
    * Every note's title and text, for searches over the local replica (T16
    * unlinked mentions while offline). Reads the whole store: use sparingly.
+   * With `noteIds`, only those notes' that are here.
    */
-  async listTexts(): Promise<NoteText[]> {
-    const store = this.db.transaction(NOTES_STORE, 'readonly').objectStore(NOTES_STORE);
+  async listTexts(noteIds?: readonly string[]): Promise<NoteText[]> {
+    const store = () => this.db.transaction(NOTES_STORE, 'readonly').objectStore(NOTES_STORE);
+    if (noteIds) {
+      const notes = store();
+      const records = await Promise.all(noteIds.map((id) => promisify(notes.get(id))));
+      return (records as Array<NoteRecord | undefined>).flatMap((record) =>
+        record ? [textOf(record)] : [],
+      );
+    }
+    // Some at a time: a cursor takes a turn of the page for each note.
     const out: NoteText[] = [];
-    await new Promise<void>((resolve, reject) => {
-      const cursor = store.openCursor();
-      cursor.onerror = () => reject(cursor.error ?? new Error('IndexedDB cursor failed'));
-      cursor.onsuccess = () => {
-        const current = cursor.result;
-        if (!current) return resolve();
-        const record = current.value as NoteRecord;
-        out.push({
-          noteId: record.noteId,
-          title: toMeta(record).title,
-          text: record.text,
-          headings: record.headings ?? '',
-          tags: record.tags ?? [],
-          ...(record.tasks?.length ? { tasks: record.tasks } : {}),
-          updatedAt: record.updatedAt,
-          deleted: record.deleted ?? false,
-          ...(record.kind && record.kind !== 'note' ? { kind: record.kind } : {}),
-          ...(record.linksVersion !== undefined ? { linksVersion: record.linksVersion } : {}),
-        });
-        current.continue();
-      };
-    });
-    return out;
+    let range: IDBKeyRange | null = null;
+    for (;;) {
+      const records = (await promisify(store().getAll(range, TEXTS_PART))) as NoteRecord[];
+      for (const record of records) out.push(textOf(record));
+      if (records.length < TEXTS_PART) return out;
+      range = IDBKeyRange.lowerBound(records.at(-1)!.noteId, true);
+    }
   }
 
   /** The database's name (tests and diagnostics). */

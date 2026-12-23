@@ -61,10 +61,11 @@ export function useSourcesSearch(sourcesState: SourcesState): SourcesSearch {
     () => () => gitSearches.release(new Set(registry.getState().all.map((source) => source.id))),
     [gitSearches, registry],
   );
-  // In the Mac app, every notebook's search starts now, so the embedding service is fed its notes
-  // from launch rather than from the first search (T77).
+  // Every notebook's search starts soon after the window does, not at the first search: a big
+  // notebook's index takes seconds to read, and in the Mac app the embedding service is fed its
+  // notes from launch (T77).
   useEffect(() => {
-    if (!desktop()?.meaning || desktop()?.window !== 'main') return;
+    if (desktop()?.window !== 'main') return;
     const timer = setTimeout(() => {
       search.refresh().catch((error: unknown) => {
         console.warn('[search] could not read this device’s notes', error);

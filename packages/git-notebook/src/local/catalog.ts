@@ -26,7 +26,12 @@ import { needsDescription, readDescriptionOf } from '@penmoss/model/description'
 import { isDeleted, readIdentity } from '@penmoss/model/note';
 import { propertyTypesOf, propertyValuesOf } from '@penmoss/model/properties';
 import type { PropertyType, PropertyValue } from '@penmoss/core/properties';
-import { noteFolderOf, readWorkspace, type WorkspaceSnapshot } from '@penmoss/model/workspace';
+import {
+  noteEntry,
+  noteFolderOf,
+  readWorkspace,
+  type WorkspaceSnapshot,
+} from '@penmoss/model/workspace';
 import { isItem, itemSearchText } from '@penmoss/model/item';
 import { isPluginKind } from '@penmoss/model/plugin-kind';
 import * as Y from '@y/y';
@@ -227,9 +232,8 @@ export class NoteCatalog {
   /** A note this notebook holds, or `invalid_request` / `not_found`. */
   require(id: string): { doc: Y.Doc; info: NoteInfo } {
     if (!NOTE_ID.test(id)) throw new LocalError(400, 'invalid_request', 'Invalid note id');
-    const { workspace, purged } = this.snapshot();
-    const entry = workspace.notes.find((note) => note.id === id);
-    const info = entry && !purged.has(id) ? this.info(id, entry.folderId) : null;
+    const entry = isPurged(this.workspace, id) ? null : noteEntry(this.workspace, id);
+    const info = entry && this.info(id, entry.folderId);
     if (!info) throw new LocalError(404, 'not_found', 'No such note');
     return { doc: this.ops.note(id)!, info };
   }
@@ -371,9 +375,38 @@ export class NoteCatalog {
 
   /** Live notes whose sequential key matches `key` (exact canonical form). */
   notesByKey(key: string): ReadonlyArray<{ id: string; title: string; updatedAt: number }> {
-    return this.live()
-      .filter((note) => note.key === key)
-      .map((note) => ({ id: note.id, title: note.title, updatedAt: note.updatedAt }));
+    return (this.idsByKey().get(key) ?? []).flatMap((id) => {
+      const entry = isPurged(this.workspace, id) ? null : noteEntry(this.workspace, id);
+      const note = entry && this.info(id, entry.folderId);
+      return note?.key === key && !note.deleted
+        ? [{ id: note.id, title: note.title, updatedAt: note.updatedAt }]
+        : [];
+    });
+  }
+
+  private keyed: {
+    readonly replica: object;
+    readonly notes: number;
+    readonly ids: ReadonlyMap<string, readonly string[]>;
+  } | null = null;
+
+  /** Each key's notes, from their summaries, worked out again only when a note changed. */
+  private idsByKey(): ReadonlyMap<string, readonly string[]> {
+    const replica = this.engine.replica;
+    if (this.keyed?.replica === replica && this.keyed.notes === replica.notesVersion) {
+      return this.keyed.ids;
+    }
+    const ids = new Map<string, string[]>();
+    for (const id of replica.noteIds()) {
+      const summary = replica.summary(id);
+      // As `live` lists them: never a base or a plugin's item.
+      if (!summary?.key || summary.deleted || summary.base || isPluginKind(summary.kind)) continue;
+      const list = ids.get(summary.key);
+      if (list) list.push(id);
+      else ids.set(summary.key, [id]);
+    }
+    this.keyed = { replica, notes: replica.notesVersion, ids };
+    return ids;
   }
 
   /**

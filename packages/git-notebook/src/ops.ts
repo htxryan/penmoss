@@ -54,6 +54,9 @@ import {
   NOTEBOOK_MAP,
   raiseFolderKeyFloor,
   readSettings,
+  hasFolder,
+  noteEntry,
+  readFolders,
   readWorkspace,
   registerNote,
   renameFolder,
@@ -132,7 +135,7 @@ export class NotebookOps {
   /** A note that exists, is registered, and is not purged. */
   requireNote(id: string): Y.Doc {
     const doc = this.note(id);
-    if (!doc || !readWorkspace(this.workspace).notes.some((note) => note.id === id)) {
+    if (!doc || !noteEntry(this.workspace, id)) {
       throw new LocalError(404, 'not_found', 'No such note');
     }
     return doc;
@@ -140,7 +143,7 @@ export class NotebookOps {
 
   requireFolder(id: string | null): void {
     if (id === null) return;
-    if (!readWorkspace(this.workspace).folders.some((folder) => folder.id === id)) {
+    if (!hasFolder(this.workspace, id)) {
       throw new LocalError(422, 'folder_not_found', 'No such folder');
     }
   }
@@ -244,9 +247,7 @@ export class NotebookOps {
 
   /** Effective key counter for `folderId` (walking up ancestors). */
   folderKeyCounter(folderId: string | null) {
-    const folders = new Map(
-      readWorkspace(this.workspace).folders.map((folder) => [folder.id, folder]),
-    );
+    const folders = new Map(readFolders(this.workspace).map((folder) => [folder.id, folder]));
     return effectiveFolderKeyConfig(folderId, folders);
   }
 
@@ -291,7 +292,7 @@ export class NotebookOps {
       throw new LocalError(400, 'invalid_request', noteKeyProblem(key) ?? 'Invalid note key');
     }
     setKey(doc, parsed.key);
-    for (const folder of readWorkspace(this.workspace).folders) {
+    for (const folder of readFolders(this.workspace)) {
       if (folder.keyPrefix === parsed.prefix) {
         raiseFolderKeyFloor(this.workspace, folder.id, parsed.number);
       }
@@ -455,7 +456,7 @@ export class NotebookOps {
     // every device skips the same purged ids, so they still agree on it.
     const salt = periodicSalt(kind, period, this.salt, (id) => isPurged(this.workspace, id));
     const note = periodicNote({ parseMarkdown }, kind, period, template, salt);
-    const registered = readWorkspace(this.workspace).notes.some((entry) => entry.id === note.id);
+    const registered = noteEntry(this.workspace, note.id) !== null;
     let created = false;
     let restoredFromTrash = false;
     const existing = this.note(note.id);
@@ -493,7 +494,7 @@ export class NotebookOps {
 
   trash(id: string): { alreadyInTrash: boolean; folderId: string | null; deletedAt: number } {
     const doc = this.requireNote(id);
-    const entry = readWorkspace(this.workspace).notes.find((note) => note.id === id)!;
+    const entry = noteEntry(this.workspace, id)!;
     if (isDeleted(doc)) {
       const at: unknown = doc.get('meta').getAttr('deletedAt');
       return {
@@ -509,12 +510,11 @@ export class NotebookOps {
 
   restore(id: string): { restored: boolean; folderId: string | null } {
     const doc = this.requireNote(id);
-    const entry = readWorkspace(this.workspace).notes.find((note) => note.id === id)!;
+    const entry = noteEntry(this.workspace, id)!;
     if (!isDeleted(doc)) return { restored: false, folderId: entry.folderId };
     setDeleted(doc, false);
     // Back where it was; the top level when that folder is gone.
-    const folders = new Set(readWorkspace(this.workspace).folders.map((folder) => folder.id));
-    if (entry.folderId !== null && !folders.has(entry.folderId)) {
+    if (entry.folderId !== null && !hasFolder(this.workspace, entry.folderId)) {
       moveNote(this.workspace, id, null, keyBetween(null, null));
       return { restored: true, folderId: null };
     }
@@ -556,8 +556,7 @@ export class NotebookOps {
    * them back. A note the notebook doesn't hold is left out.
    */
   deleteFolder(id: string, trashNotes: readonly string[] = []) {
-    const held = new Set(readWorkspace(this.workspace).notes.map((note) => note.id));
-    const trashedNotes = trashNotes.filter((noteId) => held.has(noteId));
+    const trashedNotes = trashNotes.filter((noteId) => noteEntry(this.workspace, noteId));
     for (const noteId of trashedNotes) this.trash(noteId);
     return deleteFolder(this.workspace, id, null, { now: this.clock(), trashedNotes });
   }
@@ -579,9 +578,9 @@ export class NotebookOps {
     const done = restoreFolder(this.workspace, id, null, {
       keepOut: (noteId) => isPurged(this.workspace, noteId),
     });
-    const held = new Set(readWorkspace(this.workspace).notes.map((note) => note.id));
     for (const noteId of done.trashedNotes) {
-      if (held.has(noteId) && !isPurged(this.workspace, noteId)) this.restore(noteId);
+      if (noteEntry(this.workspace, noteId) && !isPurged(this.workspace, noteId))
+        this.restore(noteId);
     }
     return done;
   }

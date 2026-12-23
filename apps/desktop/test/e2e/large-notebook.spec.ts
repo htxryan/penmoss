@@ -87,10 +87,16 @@ test('a large notebook: the graph in a worker, the tree drawn in part, a restart
     timeout: 120_000,
   });
   await expect
-    .poll(() => tree(first).evaluate((element) => element.getBoundingClientRect().height), {
-      timeout: 120_000,
-    })
-    .toBeGreaterThan(NOTES * 20);
+    .poll(
+      () =>
+        tree(first).evaluate((element) => {
+          const row = element.querySelector('[role="treeitem"]')!;
+          return element.getBoundingClientRect().height / row.getBoundingClientRect().height;
+        }),
+      { timeout: 120_000 },
+    )
+    // All of them, not only the first 500 a first launch shows (A2004).
+    .toBeGreaterThan(NOTES - 0.1);
   expect(await tree(first).getByRole('treeitem').count()).toBeLessThan(200);
 
   // The graph: laid out by the worker from `app://`, it settles with every note placed.

@@ -5,8 +5,9 @@
  *
  * Terms come from `@penmoss/core/search`, which cuts, folds and stems text
  * as FTS5's `porter unicode61 remove_diacritics 2` does. The dictionary is
- * MiniSearch's radix tree (`SearchableMap`: incremental inserts and deletes,
- * fast prefix walks); each term holds, per note, its count in each column.
+ * a Map, with MiniSearch's radix tree beside it (`SearchableMap`: incremental
+ * inserts and deletes, fast prefix walks); each term holds, per note, its count
+ * in each column.
  * Scoring is FTS5's bm25 (fts5_aux.c) over those counts with the shared
  * column weights, so scores match FTS5's to rounding. MiniSearch's own
  * `search()` is not used: its per-field BM25+ ranks differently from FTS5,
@@ -22,9 +23,9 @@
  * `title:` clauses count the title column only and `-` clauses leave notes
  * out, as FTS5's column filters and NOT do (A117).
  *
- * Startup (A119): `addAll` builds in slices and `snapshot`/`restore` save the
- * index as plain arrays (IndexedDB stores them by structured clone), so
- * opening search neither tokenises every note again nor blocks the page.
+ * Startup (A119): `addAll` builds in slices and `parts`/`restore` save the
+ * index as plain arrays, some at a time (IndexedDB stores them by structured
+ * clone), so opening search neither tokenises every note again nor blocks the page.
  */
 import {
   BM25_B,
@@ -95,23 +96,27 @@ export interface SliceOptions {
 }
 
 /**
- * The saved form of an index. `format` changes whenever tokenising, stemming
- * or posting packing changes, so an old snapshot is rebuilt, never misread.
+ * One part of an index as saved: some of its notes, terms or words, as plain arrays
+ * (structured-clone safe). A big notebook's index saved whole held the page for seconds.
  */
-export interface LocalIndexSnapshot {
-  readonly format: number;
-  readonly nextNumber: number;
+export interface LocalIndexPart {
   /** [number, document, row size in tokens]. */
-  readonly docs: ReadonlyArray<readonly [number, LocalSearchDocument, number]>;
+  readonly docs?: ReadonlyArray<readonly [number, LocalSearchDocument, number]>;
   /** [term, [number, packed counts, number, packed counts, …]]. */
-  readonly terms: ReadonlyArray<readonly [string, readonly number[]]>;
+  readonly terms?: ReadonlyArray<readonly [string, readonly number[]]>;
   /** [word as written (folded), notes holding it] (A680). */
-  readonly words: ReadonlyArray<readonly [string, number]>;
+  readonly words?: ReadonlyArray<readonly [string, number]>;
 }
 
-/** 2: the words as written, for completions (A680). 3: each note's tasks (PEN-378).
- * 4: the words links show, and `readAt`. */
-const LOCAL_INDEX_FORMAT = 4;
+/**
+ * The saved parts' format. It changes whenever tokenising, stemming or posting packing changes, so
+ * an old index is built again, never misread. 2: the words as written, for completions (A680).
+ * 3: each note's tasks (PEN-378). 4: the words links show, and `readAt`. 5: saved in parts.
+ */
+export const LOCAL_INDEX_FORMAT = 5;
+/** Notes, or counts of notes, in one saved part. */
+const PART_NOTES = 1_000;
+const PART_COUNTS = 50_000;
 /** The shortest term matched inside longer words (A1126): shorter ones match too much. */
 const MIN_INFIX_LENGTH = 3;
 /** How many words holding a term inside them it matches, the most common first (A1126). */
@@ -177,8 +182,53 @@ function columnsOf(doc: LocalSearchDocument): string[] {
   return FTS_COLUMNS.map((column) => searchText(values[column]));
 }
 
+/**
+ * The notes holding a term, by their numbers, with each one's packed counts: two arrays in
+ * ascending order. A note is always added under a number above every other, so adding appends; a
+ * Map per term was most of what building the index of a big notebook took.
+ */
+class Postings {
+  readonly numbers: number[] = [];
+  readonly packed: number[] = [];
+
+  add(number: number, packed: number): void {
+    this.numbers.push(number);
+    this.packed.push(packed);
+  }
+
+  private at(number: number): number {
+    let low = 0;
+    let high = this.numbers.length - 1;
+    while (low <= high) {
+      const mid = (low + high) >> 1;
+      const found = this.numbers[mid]!;
+      if (found === number) return mid;
+      if (found < number) low = mid + 1;
+      else high = mid - 1;
+    }
+    return -1;
+  }
+
+  has(number: number): boolean {
+    return this.at(number) !== -1;
+  }
+
+  delete(number: number): void {
+    const at = this.at(number);
+    if (at === -1) return;
+    this.numbers.splice(at, 1);
+    this.packed.splice(at, 1);
+  }
+
+  get size(): number {
+    return this.numbers.length;
+  }
+}
+
 export class LocalSearchIndex {
-  private readonly terms = new SearchableMap<Map<number, number>>();
+  private readonly terms = new Map<string, Postings>();
+  /** The same terms, for prefix walks (written only when a term comes or goes). */
+  private readonly termTree = new SearchableMap<Postings>();
   /** Each word as written (folded, not stemmed) and how many notes hold it (A680). */
   private readonly wordNotes = new Map<string, number>();
   /** The same words, for prefix walks (written only when a word comes or goes). */
@@ -186,6 +236,7 @@ export class LocalSearchIndex {
   private readonly entries = new Map<number, Entry>();
   private readonly numbers = new Map<string, number>();
   private nextNumber = 1;
+  private changes = 0;
   private totalTokens = 0;
 
   get size(): number {
@@ -217,7 +268,7 @@ export class LocalSearchIndex {
     const [token] = tokenize(word, { stem: false });
     if (!token || this.terms.has(stemTerm(token.term))) return false;
     // A word typed past its stem (`happin`) starts a word as written, not a term (A680).
-    return this.terms.atPrefix(token.term).size > 0 || this.words.atPrefix(token.term).size > 0;
+    return this.termTree.atPrefix(token.term).size > 0 || this.words.atPrefix(token.term).size > 0;
   }
 
   /** Every indexed document. */
@@ -236,88 +287,117 @@ export class LocalSearchIndex {
     }
   }
 
-  /** The index as plain arrays, to save (structured-clone safe). */
-  snapshot(): LocalIndexSnapshot {
-    const docs: Array<readonly [number, LocalSearchDocument, number]> = [];
-    for (const [number, entry] of this.entries) docs.push([number, entry.doc, entry.length]);
-    const terms: Array<readonly [string, number[]]> = [];
+  /**
+   * The index in parts, to save. The index must not change while they are taken: a caller that
+   * lets the page run between them starts again if it did (`version`).
+   */
+  *parts(): Generator<LocalIndexPart, void, void> {
+    let docs: Array<readonly [number, LocalSearchDocument, number]> = [];
+    for (const [number, entry] of this.entries) {
+      docs.push([number, entry.doc, entry.length]);
+      if (docs.length < PART_NOTES) continue;
+      yield { docs };
+      docs = [];
+    }
+    yield { docs };
+    let terms: Array<readonly [string, number[]]> = [];
+    let counts = 0;
     for (const [term, postings] of this.terms) {
       const flat: number[] = [];
-      for (const [number, packed] of postings) flat.push(number, packed);
+      for (let i = 0; i < postings.size; i++) flat.push(postings.numbers[i]!, postings.packed[i]!);
       terms.push([term, flat]);
+      counts += postings.size;
+      if (counts < PART_COUNTS) continue;
+      yield { terms };
+      terms = [];
+      counts = 0;
     }
-    const words = [...this.wordNotes];
-    return { format: LOCAL_INDEX_FORMAT, nextNumber: this.nextNumber, docs, terms, words };
+    yield { terms };
+    let words: Array<readonly [string, number]> = [];
+    for (const word of this.wordNotes) {
+      words.push(word);
+      if (words.length < PART_COUNTS) continue;
+      yield { words };
+      words = [];
+    }
+    yield { words };
   }
 
-  /** An index from a saved snapshot, restored in slices; null for another format or none. */
+  /** Raised by every change to the index. */
+  get version(): number {
+    return this.changes;
+  }
+
+  /** An index from its saved parts, restored in slices; null when one is missing. */
   static async restore(
-    value: unknown,
+    parts: AsyncIterable<LocalIndexPart | undefined> | Iterable<LocalIndexPart | undefined>,
     options: SliceOptions = {},
   ): Promise<LocalSearchIndex | null> {
-    const saved = value as Partial<LocalIndexSnapshot> | null | undefined;
-    if (
-      !saved ||
-      saved.format !== LOCAL_INDEX_FORMAT ||
-      !(saved.docs instanceof Array) ||
-      !(saved.terms instanceof Array) ||
-      !(saved.words instanceof Array)
-    ) {
-      return null;
-    }
-    const snapshot = saved as LocalIndexSnapshot;
     const slice = (options.slice ?? DEFAULT_SLICE) * 10;
     const pause = options.yield ?? nextTurn;
     const index = new LocalSearchIndex();
     let count = 0;
-    for (const [number, doc, length] of snapshot.docs) {
-      index.entries.set(number, { doc, columns: columnsOf(doc), length });
-      index.numbers.set(doc.id, number);
-      index.totalTokens += length;
-      if (++count % slice === 0) await pause();
+    for await (const part of parts) {
+      if (!part) return null;
+      for (const [number, doc, length] of part.docs ?? []) {
+        index.entries.set(number, { doc, columns: columnsOf(doc), length });
+        index.numbers.set(doc.id, number);
+        index.totalTokens += length;
+        index.nextNumber = number + 1;
+        if (++count % slice === 0) await pause();
+      }
+      for (const [term, flat] of part.terms ?? []) {
+        const postings = new Postings();
+        for (let i = 0; i + 1 < flat.length; i += 2) postings.add(flat[i]!, flat[i + 1]!);
+        index.terms.set(term, postings);
+        index.termTree.set(term, postings);
+        if (++count % slice === 0) await pause();
+      }
+      for (const [word, notes] of part.words ?? []) {
+        index.wordNotes.set(word, notes);
+        index.words.set(word, true);
+        if (++count % slice === 0) await pause();
+      }
     }
-    for (const [term, flat] of snapshot.terms) {
-      const postings = new Map<number, number>();
-      for (let i = 0; i + 1 < flat.length; i += 2) postings.set(flat[i]!, flat[i + 1]!);
-      index.terms.set(term, postings);
-      if (++count % slice === 0) await pause();
-    }
-    for (const [word, notes] of snapshot.words) {
-      index.wordNotes.set(word, notes);
-      index.words.set(word, true);
-      if (++count % slice === 0) await pause();
-    }
-    index.nextNumber = snapshot.nextNumber;
     return index;
   }
 
   /** Adds a note, replacing what was indexed for it. */
   add(doc: LocalSearchDocument): void {
     this.remove(doc.id);
+    this.changes++;
     const number = this.nextNumber++;
     const columns = columnsOf(doc);
     const counts = new Map<string, number[]>();
-    const words = new Set<string>();
+    /** Each word's counts: its term's. */
+    const words = new Map<string, number[]>();
     let length = 0;
     columns.forEach((text, column) => {
       for (const { term: word } of tokenize(text, { stem: false })) {
-        const term = stemTerm(word);
-        let perColumn = counts.get(term);
-        if (!perColumn) counts.set(term, (perColumn = FTS_COLUMNS.map(() => 0)));
+        let perColumn = words.get(word);
+        if (!perColumn) {
+          const term = stemTerm(word);
+          perColumn = counts.get(term);
+          if (!perColumn) counts.set(term, (perColumn = FTS_COLUMNS.map(() => 0)));
+          words.set(word, perColumn);
+        }
         perColumn[column]!++;
-        words.add(word);
         length++;
       }
     });
-    for (const word of words) {
+    for (const word of words.keys()) {
       const notes = this.wordNotes.get(word) ?? 0;
       this.wordNotes.set(word, notes + 1);
       if (notes === 0) this.words.set(word, true);
     }
     for (const [term, perColumn] of counts) {
       let postings = this.terms.get(term);
-      if (!postings) this.terms.set(term, (postings = new Map<number, number>()));
-      postings.set(number, pack(perColumn));
+      if (!postings) {
+        postings = new Postings();
+        this.terms.set(term, postings);
+        this.termTree.set(term, postings);
+      }
+      postings.add(number, pack(perColumn));
     }
     this.numbers.set(doc.id, number);
     this.entries.set(number, { doc, columns, length });
@@ -327,16 +407,21 @@ export class LocalSearchIndex {
   remove(id: string): void {
     const number = this.numbers.get(id);
     if (number === undefined) return;
+    this.changes++;
     const entry = this.entries.get(number)!;
     const words = new Set<string>();
     for (const text of entry.columns) {
       for (const { term: word } of tokenize(text, { stem: false })) {
+        if (words.has(word)) continue;
         words.add(word);
         const term = stemTerm(word);
         const postings = this.terms.get(term);
         if (!postings) continue;
         postings.delete(number);
-        if (postings.size === 0) this.terms.delete(term);
+        if (postings.size === 0) {
+          this.terms.delete(term);
+          this.termTree.delete(term);
+        }
       }
     }
     for (const word of words) {
@@ -353,7 +438,9 @@ export class LocalSearchIndex {
   }
 
   clear(): void {
+    this.changes++;
     this.terms.clear();
+    this.termTree.clear();
     this.wordNotes.clear();
     this.words.clear();
     this.entries.clear();
@@ -474,8 +561,10 @@ export class LocalSearchIndex {
   /** Each note holding the term (or a term it prefixes), with its weighted count. */
   private termHits(term: string, prefix: boolean, column: number | null): Map<number, number> {
     const hits = new Map<number, number>();
-    const add = (postings: Map<number, number>) => {
-      for (const [number, packed] of postings) {
+    const add = ({ numbers, packed: counts }: Postings) => {
+      for (let i = 0; i < numbers.length; i++) {
+        const number = numbers[i]!;
+        const packed = counts[i]!;
         const value = column === null ? weighted(packed) : weightedIn(packed, column);
         if (value > 0) hits.set(number, (hits.get(number) ?? 0) + value);
       }
@@ -485,7 +574,7 @@ export class LocalSearchIndex {
       if (postings) add(postings);
       return hits;
     }
-    for (const [, postings] of this.terms.atPrefix(term)) add(postings);
+    for (const [, postings] of this.termTree.atPrefix(term)) add(postings);
     return hits;
   }
 
@@ -498,9 +587,9 @@ export class LocalSearchIndex {
     const hits = new Map<number, number>();
     const lists = words.map((word) => this.terms.get(word));
     if (lists.some((list) => !list)) return hits;
-    const postings = lists as Array<Map<number, number>>;
+    const postings = lists as Postings[];
     const smallest = postings.reduce((a, b) => (b.size < a.size ? b : a));
-    for (const number of smallest.keys()) {
+    for (const number of smallest.numbers) {
       if (!postings.every((list) => list.has(number))) continue;
       let columns = cache.get(number);
       if (!columns) {

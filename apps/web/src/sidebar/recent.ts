@@ -84,14 +84,13 @@ export function recentNotes(
   current: string | null,
   limit = 9,
 ): NoteListEntry[] {
-  const recency = (entry: NoteListEntry) => Math.max(opened.get(entry.id) ?? 0, entry.updatedAt);
-  const sorted = [...list].sort(
-    (a, b) =>
-      Number(b.id === current) - Number(a.id === current) ||
-      recency(b) - recency(a) ||
-      (a.id < b.id ? 1 : -1),
-  );
-  return sorted.slice(0, limit);
+  // Each note's time once, not at every comparison: Quick Open orders the whole notebook.
+  const timed = list.map((entry) => ({
+    entry,
+    at: entry.id === current ? Infinity : Math.max(opened.get(entry.id) ?? 0, entry.updatedAt),
+  }));
+  timed.sort((a, b) => (a.at === b.at ? (a.entry.id < b.entry.id ? 1 : -1) : b.at - a.at));
+  return timed.slice(0, limit).map(({ entry }) => entry);
 }
 
 /**

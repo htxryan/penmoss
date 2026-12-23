@@ -203,9 +203,9 @@ describe('the offline index (T22)', () => {
   });
 
   it('saves to a plain snapshot and restores in slices, searching exactly as before', async () => {
-    const snapshot = structuredClone(local.snapshot());
+    const parts = structuredClone([...local.parts()]);
     let yields = 0;
-    const restored = await LocalSearchIndex.restore(snapshot, {
+    const restored = await LocalSearchIndex.restore(parts, {
       slice: 7,
       yield: () => {
         yields++;
@@ -220,9 +220,11 @@ describe('the offline index (T22)', () => {
     }
     restored!.remove('pests');
     expect(restored!.search(parseQuery('aphids'))).toEqual([]);
-    // Another format (a tokenizer change) is not restored: the index is built again.
-    expect(await LocalSearchIndex.restore({ ...snapshot, format: -1 })).toBeNull();
-    expect(await LocalSearchIndex.restore(undefined)).toBeNull();
+    // A note added after a restore is found, and put after the others.
+    restored!.add({ ...docs[0]!, id: 'after', title: 'Zanzibar' });
+    expect(restored!.search(parseQuery('zanzibar')).map((hit) => hit.id)).toEqual(['after']);
+    // With a part missing it is not restored: the index is built again.
+    expect(await LocalSearchIndex.restore([...parts.slice(1), undefined])).toBeNull();
 
     const built = new LocalSearchIndex();
     let slices = 0;
@@ -381,12 +383,10 @@ describe('partly typed words (#120, A680)', () => {
   });
 
   it('keeps the words through a snapshot, and forgets a removed note’s', async () => {
-    const restored = await LocalSearchIndex.restore(structuredClone(local.snapshot()));
+    const restored = await LocalSearchIndex.restore(structuredClone([...local.parts()]));
     expect(restored!.search(parseQuery('generati*'))).toEqual(
       local.search(parseQuery('generati*')),
     );
-    // A snapshot from before the words (format 1) is built again.
-    expect(await LocalSearchIndex.restore({ ...local.snapshot(), format: 1 })).toBeNull();
     restored!.remove('joy');
     expect(restored!.search(parseQuery('happin*'))).toEqual([]);
     expect(restored!.unfinished('happin')).toBe(false);

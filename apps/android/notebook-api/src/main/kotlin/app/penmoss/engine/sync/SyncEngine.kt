@@ -43,8 +43,11 @@ class SyncEngine(
         var retried = 0
         val skip = mutableSetOf<String>()
         var batches = 0
+        // Asked for several batches at once: each question reads past every note already here.
+        val waiting = ArrayDeque<String>()
         while (batches < maxBatches) {
-            val due = store.dueIds(BATCH_NOTES, prefetch, skip)
+            if (waiting.isEmpty()) waiting += store.dueIds(BATCH_NOTES * DUE_BATCHES, prefetch, skip)
+            val due = List(minOf(BATCH_NOTES, waiting.size)) { waiting.removeFirst() }
             if (due.isEmpty()) return SyncReport(treeChanged, notesChanged, exchanged, retried, complete = true)
             // Search runs on the notebook's engine page (A1997), so sync no longer asks for plain text.
             val results = exchange(due, withText = false)
@@ -181,6 +184,9 @@ class SyncEngine(
     companion object {
         /** Notes per `batch` request (the engine's limit). */
         const val BATCH_NOTES = 50
+
+        /** Batches whose notes are asked for at once. */
+        private const val DUE_BATCHES = 10
 
         /** Batches per pass: 2,000 notes, so a first sync of a large vault spreads over passes. */
         const val MAX_BATCHES = 40
