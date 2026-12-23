@@ -16,11 +16,18 @@ import { WORKSPACE_RECORD_KEY } from '@penmoss/model/workspace';
 /** What the app needs from local storage; NoteStore (IndexedDB) implements it. */
 export interface LocalNotes extends ReplicaStore, AttachmentStore {
   update(noteId: string, fn: RecordUpdater): Promise<NoteRecord | null>;
+  /** `update` for many records at once, in one transaction; gives what was written. */
+  updateMany?(
+    noteIds: readonly string[],
+    fn: (noteId: string, current: NoteRecord | undefined) => NoteRecord | null,
+  ): Promise<NoteRecord[]>;
   listMeta(): Promise<NoteMeta[]>;
   /** Removes a record (a note deleted for good, T21). */
   delete?(noteId: string): Promise<void>;
   /** One note's list metadata (another window stored it, T45). */
   getMeta?(noteId: string): Promise<NoteMeta | undefined>;
+  /** `getMeta` for many notes in one read, in `noteIds`' order. */
+  getMetas?(noteIds: readonly string[]): Promise<Array<NoteMeta | undefined>>;
   /** Tells `listener` which records each committed write changed (T45, A711). */
   onWrite?(listener: (noteIds: readonly string[]) => void): () => void;
   /** Every note's text (offline unlinked mentions, T16). */

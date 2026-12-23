@@ -160,7 +160,16 @@ export class AndroidGitHost {
       ...(options.syncLimitMs !== undefined ? { syncLimitMs: options.syncLimitMs } : {}),
       ...(options.closingSyncMs !== undefined ? { closingSyncMs: options.closingSyncMs } : {}),
       ...(options.onlineSettleMs !== undefined ? { onlineSettleMs: options.onlineSettleMs } : {}),
-      run: (signal) => this.engine!.sync({ signal }),
+      run: (signal) =>
+        this.engine!.sync({
+          signal,
+          onProgress: () => this.scheduler.progress(),
+          // A first sync of a big notebook fills the lists in as it goes.
+          onApplied: () => {
+            this.options.onChanged();
+            return Promise.resolve();
+          },
+        }),
       cancel: () => this.options.transport.cancel(),
       onStart: () => {
         this.set({ phase: 'syncing', since: this.now() });

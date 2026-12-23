@@ -173,6 +173,8 @@ export interface HostNotebookList {
 export interface HostGit extends HostNotebookList {
   writerSecret(localId: string, value?: string): Promise<GitAnswer<string | null> | null>;
   readonly writers?: HostWriters;
+  /** Reads of many files are cheapest as one (the relay, over GitHub's API): `GitTransport.wholeReads`. */
+  readonly wholeReads?: boolean;
   /** One transport call for the engine (A836): the host checks its arguments first. */
   op(localId: string, op: string, args: readonly unknown[]): Promise<GitAnswer<unknown> | null>;
   /** Stops every git of the notebook now (a sync out of time, A852); resolves once stopped. */

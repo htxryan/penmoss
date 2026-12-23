@@ -95,6 +95,8 @@ export class SyncScheduler<TReport> {
   private pullEveryMin: number;
   private pullEnabled: boolean;
   private closingRun: Promise<void> | null = null;
+  /** Starts the running sync's limit again (`progress`); null: none runs, or its limit is fixed. */
+  private renew: (() => void) | null = null;
   /** Sticky flag for `beforeClose`: a plain pause (`false`) never cancels, unless upgraded to `true`. */
   private closingCancels = false;
   private readonly now: () => number;
@@ -227,7 +229,8 @@ export class SyncScheduler<TReport> {
     const limit =
       limitMs ??
       (reason === 'closing' ? this.closingMs() : (this.options.syncLimitMs ?? SYNC_LIMIT_MS));
-    this.syncing = this.runSync(limit, asked).finally(() => {
+    const renewable = limitMs === undefined && reason !== 'closing';
+    this.syncing = this.runSync(limit, asked, renewable).finally(() => {
       this.syncing = null;
       if (this.again && !this.stopped) {
         const runAsked = this.againAsked;
@@ -237,6 +240,15 @@ export class SyncScheduler<TReport> {
       }
     });
     return this.syncing;
+  }
+
+  /**
+   * The sync running got somewhere: its limit counts from now again (A859), so a first sync of a
+   * big notebook, which takes minutes, is stopped only once the host goes quiet. A sync given a
+   * limit of its own, or closing, keeps it.
+   */
+  progress(): void {
+    this.renew?.();
   }
 
   /** Resolves once no sync (or follow-up sync, or extra idle work) is in flight. */
@@ -297,7 +309,7 @@ export class SyncScheduler<TReport> {
     return this.options.closingSyncMs ?? CLOSING_SYNC_MS;
   }
 
-  private async runSync(limitMs: number, asked: boolean): Promise<void> {
+  private async runSync(limitMs: number, asked: boolean, renewable: boolean): Promise<void> {
     if (!this.options.isReady()) return;
     if (!asked && this.offlineNow()) {
       this.options.onOffline();
@@ -320,18 +332,26 @@ export class SyncScheduler<TReport> {
       const report = await Promise.race([
         sync,
         new Promise<never>((_, reject) => {
-          timer = setTimeout(() => {
-            stop.abort();
-            void bestEffort(Promise.resolve(this.options.cancel())).then(() =>
-              reject(new SyncTimeout(limitMs)),
-            );
-          }, limitMs);
+          const wait = () => {
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+              this.renew = null;
+              stop.abort();
+              void bestEffort(Promise.resolve(this.options.cancel())).then(() =>
+                reject(new SyncTimeout(limitMs)),
+              );
+            }, limitMs);
+          };
+          wait();
+          if (renewable) this.renew = wait;
         }),
       ]);
+      this.renew = null;
       clearTimeout(timer);
       await this.options.onDeliver(report);
       this.finishLanded(report);
     } catch (error) {
+      this.renew = null;
       clearTimeout(timer);
       if (error instanceof SyncTimeout && sync) {
         void sync.then(

@@ -81,6 +81,9 @@ export class EngineStorage implements NotebookStorage {
   }
 }
 
+/** How many entries one read of the database takes. */
+const ENTRIES_PART = 2_000;
+
 /** The engine's database for a notebook. */
 export const engineDbName = (notebookId: string) => `penmoss-git-engine-${notebookId}`;
 
@@ -112,18 +115,26 @@ export async function idbEngineKv(name: string): Promise<EngineKv> {
     entries: (prefix) =>
       new Promise((resolve, reject) => {
         const out: Array<[string, unknown]> = [];
-        const range = IDBKeyRange.bound(prefix, `${prefix}￿`);
-        const request = db.transaction('kv').objectStore('kv').openCursor(range);
-        request.onsuccess = () => {
-          const cursor = request.result;
-          if (!cursor) {
-            resolve(out);
-            return;
-          }
-          if (typeof cursor.key === 'string') out.push([cursor.key, cursor.value as unknown]);
-          cursor.continue();
+        const store = db.transaction('kv').objectStore('kv');
+        const end = `${prefix}￿`;
+        // Many at a time: a cursor's turn per entry took seconds at 50,000 notes.
+        const next = (from: string, open: boolean) => {
+          const range = IDBKeyRange.bound(from, end, open);
+          const keys = store.getAllKeys(range, ENTRIES_PART);
+          const values = store.getAll(range, ENTRIES_PART);
+          const failed = (request: IDBRequest) => () =>
+            reject(request.error ?? new Error('IndexedDB read failed'));
+          keys.onerror = failed(keys);
+          values.onerror = failed(values);
+          values.onsuccess = () => {
+            for (const [i, key] of keys.result.entries()) {
+              out.push([key as string, values.result[i] as unknown]);
+            }
+            if (keys.result.length < ENTRIES_PART) resolve(out);
+            else next(keys.result.at(-1) as string, true);
+          };
         };
-        request.onerror = () => reject(request.error ?? new Error('IndexedDB read failed'));
+        next(prefix, false);
       }),
     write: async (puts, deletes = []) => {
       const transaction = db.transaction('kv', 'readwrite');

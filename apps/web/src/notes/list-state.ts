@@ -82,8 +82,11 @@ export class NoteListCache {
   async applyPulledMeta(wanted: ReadonlySet<string>, store: LocalNotes): Promise<void> {
     if (!store.getMeta) return;
     let listChanged = false;
-    for (const id of wanted) {
-      const meta = await store.getMeta(id);
+    const ids = [...wanted];
+    const metas =
+      (await store.getMetas?.(ids)) ?? (await Promise.all(ids.map((id) => store.getMeta!(id))));
+    for (const [i, id] of ids.entries()) {
+      const meta = metas[i];
       const before = this.local.get(id);
       if (meta) this.local.set(id, meta);
       else this.local.delete(id);
