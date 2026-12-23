@@ -8,6 +8,9 @@
 import { readTitle } from '@penmoss/model/note';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  ARCHIVE_OP,
+  ARCHIVE_TYPE,
+  ArchiveTransport,
   GitNotebookEngine,
   MemorySecrets,
   MemoryStorage,
@@ -93,6 +96,47 @@ describe('git through the relay', () => {
     }
   });
 
+  it('passes a commit’s tarball on as it comes, for a notebook too big to list', async () => {
+    const mac = await nb.open('Mac', { create: true });
+    for (let i = 0; i < 30; i++) mac.ops.createNote({ title: `Note ${i}`, markdown: `body ${i}` });
+    await mac.engine.sync();
+    github.settings.listLimit = 10;
+
+    const session = await signedIn();
+    const download = async (commit: string) => {
+      const response = await call(`/app/git/${KEY}`, {
+        method: 'POST',
+        headers: { ...ownHeaders(session), 'content-type': 'application/octet-stream' },
+        body: encodeWire({ op: ARCHIVE_OP, args: [commit] }),
+      });
+      expect(response.status).toBe(200);
+      expect(response.headers.get('content-type')).toBe(ARCHIVE_TYPE);
+      return response.body!;
+    };
+    const browser = await GitNotebookEngine.open({
+      transport: new ArchiveTransport(relayTransport(session), download, {
+        load: () => Promise.resolve(null),
+        save: () => Promise.resolve(),
+      }),
+      storage: new MemoryStorage(),
+      secrets: new MemorySecrets(),
+      writer: { kind: 'device', label: 'Chrome on Windows' },
+      clock: nb.clock,
+      newId: nb.newId,
+    });
+    await browser.sync();
+    expect(titles({ engine: browser } as unknown as Parameters<typeof titles>[0])).toHaveLength(30);
+    const downloads = () => github.calls.filter((each) => each.includes('/tarball/')).length;
+    expect(downloads()).toBe(1);
+
+    nb.tick();
+    new NotebookOps(browser, nb.clock, nb.newId).createNote({ title: 'Typed here', markdown: 'x' });
+    await browser.sync();
+    await mac.engine.sync();
+    expect(titles(mac)).toContain('Typed here');
+    expect(downloads()).toBe(1);
+  });
+
   it('refuses a call without the session, from another page, or for a notebook not served', async () => {
     const session = await signedIn();
     const body = encodeWire({ op: 'fetch', args: [] });
@@ -118,6 +162,18 @@ describe('git through the relay', () => {
       body: encodeWire({ op: 'constructor', args: [] }),
     });
     expect(unknown.status).toBe(400);
+    expect(github.calls).toEqual([]);
+
+    // A commit's tarball is asked for the same way, and only of a commit.
+    const notCommit = await call(`/app/git/${KEY}`, {
+      method: 'POST',
+      headers: own,
+      body: encodeWire({ op: ARCHIVE_OP, args: ['main'] }),
+    });
+    expect(decodeWire(new Uint8Array(await notCommit.arrayBuffer()))).toMatchObject({
+      ok: false,
+      error: { message: 'Not a commit id.' },
+    });
     expect(github.calls).toEqual([]);
 
     // A refusal from GitHub comes back as git's own error, with a 200.

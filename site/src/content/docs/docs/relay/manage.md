@@ -68,23 +68,25 @@ A drawing Claude makes or changes shows a placeholder picture until an app redra
 - **One owner.** A relay serves one GitHub account.
 - **Connectors over the web.** A client whose sign-in returns to a `https` address in `ALLOWED_REDIRECT_HOSTS` can connect. Clients that sign in through `localhost`, such as Claude Code or Cursor, can't: [connect them on your Mac](/docs/agents/connect/).
 - **100 MB per sync** from a browser.
+- **About 20,000 notes** in a notebook Claude uses through the relay. A bigger one still opens in a browser.
 - **60 web pages an hour** clipped from a browser.
 - **GitHub's hourly limit** on each App's requests. Adding many notebooks at once can use it up for a while.
 
 ## If something goes wrong
 
-| You see                                                | What to do                                                                                                                                 |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| **This Relay Isn't Set Up**                            | Open the relay's address and finish **Set Up This Relay**. If the page says `OWNER_GITHUB_LOGIN` is wrong, [fix it](#change-its-settings). |
-| **This App Isn't the Owner's**                         | The App was made by another GitHub account, or `OWNER_GITHUB_LOGIN` is still `your-github-login`. Fix the owner and try again.             |
-| **This Setup Expired**                                 | Setup must finish within an hour, in one browser. Start again from **Create GitHub App…**.                                                 |
-| **This Relay Is Set Up**                               | It has an App already. Delete the extra App you just made on GitHub.                                                                       |
-| **This Relay Isn't Yours**                             | You're signed in to GitHub as another account. Sign out of GitHub, then sign in as the owner.                                              |
-| **This App Can't Connect**                             | The client's sign-in returns to a site not in `ALLOWED_REDIRECT_HOSTS`.                                                                    |
-| **This Extension Can't Connect**                       | The extension's ID is not in `ALLOWED_EXTENSION_IDS`. Add it in `wrangler.jsonc` if you built your own extension.                          |
-| **This Sign-In Expired**                               | Sign in again.                                                                                                                             |
-| A notebook can't reach its repository                  | Install the App on that repository, or give the notebook a token with **Replace Token…**.                                                  |
-| **GitHub's limit on this relay's requests is used up** | Wait the minutes it names, then try again (**Retry** in Add Notebook).                                                                     |
-| **The App Isn't in This Relay** (at `/app`)            | [Update the relay](#update-your-relay).                                                                                                    |
-| **That change is too big**                             | An edit from a browser was over 100 MB. Add large files from the Mac or phone.                                                             |
-| Claude says the connector failed                       | Remove the connector in Claude, and add it again with the address from the Notebooks page.                                                 |
+| You see                                                  | What to do                                                                                                                                 |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| **This Relay Isn't Set Up**                              | Open the relay's address and finish **Set Up This Relay**. If the page says `OWNER_GITHUB_LOGIN` is wrong, [fix it](#change-its-settings). |
+| **This App Isn't the Owner's**                           | The App was made by another GitHub account, or `OWNER_GITHUB_LOGIN` is still `your-github-login`. Fix the owner and try again.             |
+| **This Setup Expired**                                   | Setup must finish within an hour, in one browser. Start again from **Create GitHub App…**.                                                 |
+| **This Relay Is Set Up**                                 | It has an App already. Delete the extra App you just made on GitHub.                                                                       |
+| **This Relay Isn't Yours**                               | You're signed in to GitHub as another account. Sign out of GitHub, then sign in as the owner.                                              |
+| **This App Can't Connect**                               | The client's sign-in returns to a site not in `ALLOWED_REDIRECT_HOSTS`.                                                                    |
+| **This Extension Can't Connect**                         | The extension's ID is not in `ALLOWED_EXTENSION_IDS`. Add it in `wrangler.jsonc` if you built your own extension.                          |
+| **This Sign-In Expired**                                 | Sign in again.                                                                                                                             |
+| A notebook can't reach its repository                    | Install the App on that repository, or give the notebook a token with **Replace Token…**.                                                  |
+| **GitHub's limit on this relay's requests is used up**   | Wait the minutes it names, then try again (**Retry** in Add Notebook).                                                                     |
+| **The App Isn't in This Relay** (at `/app`)              | [Update the relay](#update-your-relay).                                                                                                    |
+| **That change is too big**                               | An edit from a browser was over 100 MB. Add large files from the Mac or phone.                                                             |
+| **The repository has too many files for GitHub to list** | Claude can't use a notebook this big through a relay. [Connect Claude on your Mac](/docs/agents/connect/) instead.                         |
+| Claude says the connector failed                         | Remove the connector in Claude, and add it again with the address from the Notebooks page.                                                 |

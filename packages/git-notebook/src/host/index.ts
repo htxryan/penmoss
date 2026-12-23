@@ -4,6 +4,7 @@
  * `EngineKv`), the shared `SyncScheduler`, and the sync's cadence, bounds and failure wording.
  */
 export * from './engine-store';
+export { KvListings } from './listings';
 export {
   describeFailure,
   FRONT_PULL_GAP_MS,

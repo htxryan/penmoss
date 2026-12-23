@@ -46,6 +46,8 @@ export interface GitTransport {
   sizes?(head: string, paths: readonly string[]): Promise<ReadonlyMap<string, number>>;
   /** Paths under `root` that differ between two commits; null when `from` is not known here. */
   changed(from: string, to: string): Promise<readonly string[] | null>;
+  /** `changed`, each path with its blob id at `to` (null: gone). Only GitHub's API has it. */
+  changedFiles?(from: string, to: string): Promise<ReadonlyMap<string, string | null> | null>;
   /** The bytes of `paths` at `head`, fetched in one go (a path not there is left out). */
   read(head: string, paths: readonly string[]): Promise<ReadonlyMap<string, Uint8Array>>;
   /**
@@ -80,6 +82,8 @@ export interface GitTransport {
   remoteHead?(): Promise<string | null>;
   /** Housekeeping after a sync (A822: the clone's `git gc --auto`); optional. */
   maintain?(): Promise<void>;
+  /** Whom one long call tells that it is still going on (a big download); null for no one. */
+  reportTo?(tell: (() => void) | null): void;
 }
 
 /** Why a git call failed, for Status and the CLI (A824: refusals keep the host's message). */
@@ -106,6 +110,8 @@ export type GitErrorCode =
   | 'timeout'
   /** git's configuration sends the push to another URL than the notebook's remote (a rewrite). */
   | 'redirected'
+  /** The host can't list the repository's files in one answer: there are too many. */
+  | 'unlisted'
   /** Anything else git reported. */
   | 'git';
 
@@ -134,6 +140,7 @@ const GIT_ERROR_CODES: ReadonlySet<string> = new Set<GitErrorCode>([
   'git_missing',
   'timeout',
   'redirected',
+  'unlisted',
   'git',
 ]);
 

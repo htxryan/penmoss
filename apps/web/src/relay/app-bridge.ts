@@ -113,15 +113,33 @@ export function appDesktop(options: Options): PenmossDesktop {
     : 'Shared Computer';
   const inFlight = new Map<string, Set<AbortController>>();
 
-  const op = async (localId: string, name: string, args: readonly unknown[]) => {
+  const started = (localId: string) => {
     const controller = new AbortController();
     const running = inFlight.get(localId) ?? new Set();
     inFlight.set(localId, running.add(controller));
+    return { signal: controller.signal, done: () => running.delete(controller) };
+  };
+
+  const op = async (localId: string, name: string, args: readonly unknown[]) => {
+    const { signal, done } = started(localId);
     try {
-      return await client.gitOp(localId, name, args, controller.signal);
+      return await client.gitOp(localId, name, args, signal);
     } finally {
-      running.delete(controller);
+      done();
     }
+  };
+
+  /** Being read until its stream ends, so a cancel stops the download too. */
+  const archive: NonNullable<HostGit['archive']> = async (localId, commit) => {
+    const { signal, done } = started(localId);
+    const answer = await client.gitArchive(localId, commit, signal);
+    if (!answer.ok) {
+      done();
+      return answer;
+    }
+    const passed = new TransformStream<Uint8Array, Uint8Array>();
+    void bestEffort(answer.value.pipeTo(passed.writable)).finally(done);
+    return { ok: true, value: passed.readable };
   };
 
   const writer = <T>(localId: string, request: Record<string, unknown>) =>
@@ -152,8 +170,6 @@ export function appDesktop(options: Options): PenmossDesktop {
   });
 
   const git: HostGit = {
-    // The relay reads GitHub's API, a tarball for many files.
-    wholeReads: true,
     list: async () => (await relay.notebooks()).map((each) => appNotebook(each, !browser)),
     onChange: (listener) => {
       return changed.subscribe(listener);
@@ -173,6 +189,7 @@ export function appDesktop(options: Options): PenmossDesktop {
       },
     },
     op,
+    archive,
     cancel: (localId) => {
       for (const controller of inFlight.get(localId) ?? []) controller.abort();
       return Promise.resolve(null);

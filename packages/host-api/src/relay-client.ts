@@ -17,7 +17,7 @@ import {
   type ClipRefusal,
   type ClipRenderAnswer,
 } from '@penmoss/core/clip';
-import { decodeWire, encodeWire, placeKey } from '@penmoss/git-notebook';
+import { ARCHIVE_OP, ARCHIVE_TYPE, decodeWire, encodeWire, placeKey } from '@penmoss/git-notebook';
 import type { DesktopFrameRequest } from './frames';
 import type { GitAnswer, GitNotebookInfo, RelayNotebookInfo } from './git';
 import type { AppSession, ExtensionTokenSummary } from './relay-bridge';
@@ -138,6 +138,12 @@ interface RelayAppClient {
     args: readonly unknown[],
     signal?: AbortSignal,
   ): Promise<GitAnswer<unknown>>;
+  /** A commit's tarball, as the relay passes it on from GitHub (A2016). */
+  gitArchive(
+    localId: string,
+    commit: string,
+    signal?: AbortSignal,
+  ): Promise<GitAnswer<ReadableStream<Uint8Array>>>;
   writerCall<T = unknown>(
     localId: string,
     browser: string | null,
@@ -201,15 +207,18 @@ export function createRelayAppClient(options: RelayAppClientOptions): RelayAppCl
     }
   };
 
+  const gitPost = (localId: string, wireBytes: Uint8Array, signal?: AbortSignal) =>
+    http(
+      urlFor(`/app/git/${encodeURIComponent(localId)}`),
+      requestInit('POST', authHeaders({ 'content-type': 'application/octet-stream' }), {
+        body: new Uint8Array(wireBytes),
+        ...(signal ? { signal } : {}),
+      }),
+    );
+
   const gitWire: RelayAppClient['gitWire'] = async (localId, wireBytes, signal) => {
     try {
-      const response = await http(
-        urlFor(`/app/git/${encodeURIComponent(localId)}`),
-        requestInit('POST', authHeaders({ 'content-type': 'application/octet-stream' }), {
-          body: new Uint8Array(wireBytes),
-          ...(signal ? { signal } : {}),
-        }),
-      );
+      const response = await gitPost(localId, wireBytes, signal);
       return { status: response.status, bytes: new Uint8Array(await response.arrayBuffer()) };
     } catch {
       return null;
@@ -273,6 +282,18 @@ export function createRelayAppClient(options: RelayAppClientOptions): RelayAppCl
       const got = await gitWire(localId, encodeWire({ op: name, args }), signal);
       if (!got) return signal?.aborted ? CANCELLED_ANSWER : OFFLINE_ANSWER;
       return decodeWire(got.bytes) as GitAnswer<unknown>;
+    },
+
+    gitArchive: async (localId, commit, signal) => {
+      try {
+        const wire = encodeWire({ op: ARCHIVE_OP, args: [commit] });
+        const response = await gitPost(localId, wire, signal);
+        const tarball = response.headers.get('content-type') === ARCHIVE_TYPE;
+        if (tarball && response.body) return { ok: true, value: response.body };
+        return decodeWire(new Uint8Array(await response.arrayBuffer())) as GitAnswer<never>;
+      } catch {
+        return signal?.aborted ? CANCELLED_ANSWER : OFFLINE_ANSWER;
+      }
     },
 
     writerCall: async <T>(

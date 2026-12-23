@@ -271,9 +271,11 @@ export class GitNotebookEngine {
       options.signal || options.onProgress
         ? watched(this.options.transport, options)
         : this.options.transport;
+    this.options.transport.reportTo?.(options.onProgress ?? null);
     try {
       return await this.syncGuarded(options);
     } finally {
+      this.options.transport.reportTo?.(null);
       this.git = this.options.transport;
     }
   }
