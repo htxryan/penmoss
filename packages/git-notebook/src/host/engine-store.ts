@@ -22,6 +22,8 @@ export interface EngineKv {
 
 const META = 'meta';
 const WORKSPACE = 'workspace';
+/** The WorkspaceDoc's updates since `workspace` was written, oldest first (A2018). */
+const WORKSPACE_LATER = 'workspace:later';
 const NOTE = 'note:';
 /** A note's summary beside its doc (A1792), written in the same transaction. */
 const SUMMARY = 'summary:';
@@ -102,6 +104,9 @@ export class EngineStorage implements NotebookStorage {
   private readonly revs: NoteValues<number>;
   private readonly mdIds: NoteValues<string>;
   private readonly taken: NoteValues<string>;
+  readonly keepsLater = true;
+  /** What `WORKSPACE_LATER` holds. */
+  private workspaceLater: readonly Uint8Array[] = [];
 
   constructor(private readonly kv: EngineKv) {
     this.revs = new NoteValues(kv, REVS);
@@ -116,6 +121,8 @@ export class EngineStorage implements NotebookStorage {
     const revs = (await this.revs.load()) ?? meta.revs;
     const mdIds = (await this.mdIds.load()) ?? meta.mdIds;
     const workspace = (await this.kv.get(WORKSPACE)) as Uint8Array | undefined;
+    const later = (await this.kv.get(WORKSPACE_LATER)) as readonly Uint8Array[] | undefined;
+    this.workspaceLater = later ?? [];
     const notes = new Map<string, Uint8Array>();
     for (const [key, value] of await this.kv.entries(NOTE)) {
       if (value instanceof Uint8Array) notes.set(key.slice(NOTE.length), value);
@@ -124,7 +131,13 @@ export class EngineStorage implements NotebookStorage {
     for (const [key, value] of await this.kv.entries(SUMMARY)) {
       summaries.set(key.slice(SUMMARY.length), value);
     }
-    return { workspace: workspace ?? null, notes, meta: { ...meta, revs, mdIds }, summaries };
+    return {
+      workspace: workspace ?? null,
+      workspaceLater: this.workspaceLater,
+      notes,
+      meta: { ...meta, revs, mdIds },
+      summaries,
+    };
   }
 
   async save(change: NotebookChange): Promise<void> {
@@ -136,7 +149,14 @@ export class EngineStorage implements NotebookStorage {
       ...mdIds.puts,
     ];
     const deletes: string[] = [];
-    if (change.workspace) puts.push([WORKSPACE, change.workspace]);
+    let workspaceLater = this.workspaceLater;
+    if (change.workspace) {
+      workspaceLater = [];
+      puts.push([WORKSPACE, change.workspace], [WORKSPACE_LATER, workspaceLater]);
+    } else if (change.workspaceLater) {
+      workspaceLater = [...workspaceLater, ...change.workspaceLater];
+      puts.push([WORKSPACE_LATER, workspaceLater]);
+    }
     for (const [id, bytes] of change.notes) {
       if (bytes) puts.push([`${NOTE}${id}`, bytes]);
       else deletes.push(`${NOTE}${id}`);
@@ -146,6 +166,7 @@ export class EngineStorage implements NotebookStorage {
       else deletes.push(`${SUMMARY}${id}`);
     }
     await this.kv.write(puts, deletes);
+    this.workspaceLater = workspaceLater;
     revs.stored();
     mdIds.stored();
   }
