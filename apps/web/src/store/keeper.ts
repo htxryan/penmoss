@@ -35,6 +35,12 @@ export interface ReplicaSnapshot {
 }
 
 export interface ReplicaKeeperOptions {
+  /**
+   * Called to restore the replica: runs `apply` with its own update listener off, and reads the
+   * document once after. While anything listens, Yjs encodes the restored update again to hand it
+   * over, a quarter of the pause as a notebook of 50,000 notes opens.
+   */
+  readonly restoring?: (apply: () => void) => void;
   readonly noteId: string;
   readonly replica: Replica;
   readonly store?: ReplicaStore;
@@ -151,10 +157,14 @@ export class ReplicaKeeper {
   private describeStale = false;
   private closing: Promise<void> | null = null;
   private readonly listeners = createEmitter();
-  private readonly offUpdate: () => void;
+  private offUpdate: () => void;
 
   constructor(private readonly options: ReplicaKeeperOptions) {
-    this.offUpdate = options.replica.onUpdate((update, origin, info) =>
+    this.offUpdate = this.listen();
+  }
+
+  private listen(): () => void {
+    return this.options.replica.onUpdate((update, origin, info) =>
       this.handleReplicaUpdate(update, origin, info),
     );
   }
@@ -196,7 +206,17 @@ export class ReplicaKeeper {
 
   /** Restores the replica from a snapshot (a record, or state whose write is still in flight). */
   restore(snapshot: ReplicaSnapshot): void {
-    this.options.replica.applyUpdate(snapshot.update, LOAD_ORIGIN);
+    const apply = () => this.options.replica.applyUpdate(snapshot.update, LOAD_ORIGIN);
+    if (this.options.restoring) {
+      this.options.restoring(() => {
+        this.offUpdate();
+        try {
+          apply();
+        } finally {
+          if (!this.finished) this.offUpdate = this.listen();
+        }
+      });
+    } else apply();
     this.lastRev = snapshot.rev;
     if (snapshot.updatedAt !== undefined) this.contentAt = snapshot.updatedAt;
     this.unsynced = snapshot.unsynced;

@@ -37,6 +37,7 @@ import { LocalPropertyChanges, type PropertyRenamed } from './property-changes';
 import { LocalPropertySchema } from './property-schema';
 import {
   LocalSearch,
+  type WarmOptions,
   type LocalMeaning,
   type LocalSearchAnswer,
   type LocalSearchInput,
@@ -339,6 +340,11 @@ export class LocalNotebook {
 
   search(input: LocalSearchInput): Promise<LocalSearchAnswer> {
     return this.searcher.search(input);
+  }
+
+  /** Gets search ready before it is asked (`LocalSearch.warm`). */
+  warmSearch(options: WarmOptions): Promise<boolean> {
+    return this.searcher.warm(options);
   }
 
   backlinks(id: string) {

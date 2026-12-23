@@ -130,10 +130,17 @@ export interface HostOptions {
   readonly onlineSettleMs?: number;
   /** Tests shorten CLOSING_SYNC_MS. */
   readonly closingSyncMs?: number;
+  /** Tests shorten WARM_DELAY_MS. */
+  readonly warmDelayMs?: number;
   readonly log?: (message: string) => void;
   /** AI Descriptions (PEN-161): the app's settings and its call; none, nothing is described. */
   readonly ai?: AiPort;
 }
+
+/** How long the app has been in front before search is made ready: opening it comes first. */
+const WARM_DELAY_MS = 2_000;
+
+const nextTurn = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 export class AndroidGitHost {
   private engine: GitNotebookEngine | null = null;
@@ -144,10 +151,20 @@ export class AndroidGitHost {
   private fetched = false;
   private readonly now: () => number;
   private readonly offs: Array<() => void> = [];
+  private notebook: LocalNotebook | null = null;
+  private front: boolean;
+  /** The store held no notebook when it opened: its first sync brings the notes. */
+  private fresh = false;
+  /** Search is ready: nothing the repository brought since is waiting to be indexed. */
+  private warm = false;
+  /** It was ready once since the page opened: said in the log once. */
+  private warmed = false;
+  private warming: ReturnType<typeof setTimeout> | null = null;
   private describer: NotebookDescriber | null = null;
 
   constructor(private readonly options: HostOptions) {
     this.now = options.now ?? Date.now;
+    this.front = options.front;
     this.scheduler = new SyncScheduler<SyncReport>({
       isReady: () => this.engine !== null,
       hasPending: () => this.engine !== null && pendingOf(this.engine).length > 0,
@@ -221,10 +238,12 @@ export class AndroidGitHost {
     this.engine = engine;
     const ops = new NotebookOps(engine, this.now);
     const notebook = new LocalNotebook(ops, this.now, () => this.syncNow('now'));
+    this.notebook = notebook;
     const saved = (await this.options.kv.get(RPC_STATE_KEY)) as RpcState | undefined;
     // A store without the dispatcher's bookkeeping is a new one: a new epoch, so the phone's copies
     // are replaced from git, never merged into nothing (A1735).
     const fresh = !(saved && typeof saved.epoch === 'string');
+    this.fresh = fresh;
     const state = saved && typeof saved.epoch === 'string' ? saved : emptyState();
     if (!saved) await this.options.kv.write([[RPC_STATE_KEY, state]]);
     const hooks: RpcHooks = {
@@ -287,6 +306,7 @@ export class AndroidGitHost {
     }
     this.set({});
     this.scheduler.start();
+    this.warmSoon();
     return { epoch: state.epoch, fresh, persisted };
   }
 
@@ -362,7 +382,39 @@ export class AndroidGitHost {
 
   /** The app came to the front (a pull, at most every 30 s) or left it (the pull timer stops). */
   setFront(front: boolean): void {
+    this.front = front;
     this.scheduler.setPullEnabled(front);
+    if (front) this.warmSoon();
+  }
+
+  /**
+   * Makes search ready while the app is in front (A2019): the notes are read and indexed in short
+   * slices. Left to the first search, that took 8 to 10 s of a phone with 50,000 notes. After a
+   * first sync, not during it. Leaving the app stops it, and coming back goes on from there.
+   */
+  private warmSoon(): void {
+    if (this.warm || this.warming || !this.front || (this.fresh && !this.fetched)) return;
+    this.warming = setTimeout(() => {
+      const began = performance.now();
+      this.warm = true;
+      this.notebook!.warmSearch({
+        pause: nextTurn,
+        stopped: () => !this.front || this.warming === null,
+      })
+        .then((done) => {
+          if (!done) this.warm = false;
+          else if (!this.warmed) {
+            this.warmed = true;
+            this.options.log?.(`search ready in ${Math.round(performance.now() - began)} ms`);
+          }
+        })
+        // The first search does the work itself, and says what is wrong.
+        .catch((error: unknown) => this.options.log?.(`search not made ready: ${String(error)}`))
+        .finally(() => {
+          this.warming = null;
+          this.warmSoon();
+        });
+    }, this.options.warmDelayMs ?? WARM_DELAY_MS);
   }
 
   /**
@@ -387,6 +439,7 @@ export class AndroidGitHost {
     readonly workspaceChanged: boolean;
     readonly purged: readonly string[];
   }): void {
+    if (changes.changed.length > 0) this.warm = false;
     if (changes.changed.length > 0 || changes.workspaceChanged || changes.purged.length > 0) {
       this.options.onChanged();
     }
@@ -408,6 +461,7 @@ export class AndroidGitHost {
       head: report.head,
     });
     this.describer?.synced();
+    this.warmSoon();
   }
 
   private failed(error: unknown, nextRetryAt: number): void {
@@ -440,6 +494,9 @@ export class AndroidGitHost {
   }
 
   stop(): void {
+    this.front = false;
+    if (this.warming) clearTimeout(this.warming);
+    this.warming = null;
     this.scheduler.stop();
     this.describer?.stop();
     for (const off of this.offs.splice(0)) off();

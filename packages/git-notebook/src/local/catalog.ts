@@ -227,6 +227,11 @@ export class NoteCatalog {
     return this.all(options).filter((note) => !note.deleted);
   }
 
+  /** Every registered note's id and folder, as the workspace has them now. */
+  entries(): ReadonlyArray<{ readonly id: string; readonly folderId: string | null }> {
+    return this.snapshot().workspace.notes;
+  }
+
   /** The ids of the notes this notebook holds (in Trash or not), which short references name. */
   heldIds(): string[] {
     const { workspace, purged } = this.snapshot();

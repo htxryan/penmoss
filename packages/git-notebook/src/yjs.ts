@@ -109,10 +109,19 @@ export function newDoc(clientID?: number): Y.Doc {
   return doc;
 }
 
-/** A copy of `doc` under its own client id: changes to it reach `doc` only when applied. */
-export function forkDoc(doc: Y.Doc, clientID: number): Y.Doc {
+/**
+ * A copy of `doc` under its own client id: changes to it reach `doc` only when applied. `breathe`
+ * lets the page run between encoding it and reading it in.
+ */
+export async function forkDoc(
+  doc: Y.Doc,
+  clientID: number,
+  breathe: () => Promise<void>,
+): Promise<Y.Doc> {
+  const update = Y.encodeStateAsUpdate(doc);
+  await breathe();
   const fork = newDoc(clientID);
-  applyKeepingId(fork, Y.encodeStateAsUpdate(doc), null);
+  applyKeepingId(fork, update, null);
   return fork;
 }
 

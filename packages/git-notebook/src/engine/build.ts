@@ -669,8 +669,12 @@ export class Build {
         replica.summary(id);
       }
     }
+    // Each step from here to the claims takes up to a quarter of a second at 50,000 notes: the
+    // page runs between them, or one new note held it for a second.
+    await this.breathe();
     const named = fresh ? namesAt(replica, layout, this.purged, foreign) : knownNames.named;
     namesOf.set(replica, { key: namesKey, foreign, named });
+    await this.breathe();
     // The fork only when there is a claim to write (A1791): at 10,000 notes a fork of the
     // WorkspaceDoc took tens of milliseconds every sync, and most syncs claim nothing new.
     const writes =
@@ -678,10 +682,11 @@ export class Build {
         ? []
         : claimWrites(named, replica.workspace, layout.root);
     if (writes.length > 0) {
-      this.claimsDoc = forkDoc(replica.workspace, claimsId);
+      this.claimsDoc = await forkDoc(replica.workspace, claimsId, () => this.breathe());
       applyClaims(this.claimsDoc, writes, ENGINE_ORIGIN);
     }
     this.claims = writes.length;
+    await this.breathe();
     const headPath = headPaths(foreign);
     const touched = new Set<string>();
     for (const path of this.changed) {
