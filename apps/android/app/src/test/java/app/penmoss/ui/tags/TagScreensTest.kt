@@ -19,6 +19,8 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.penmoss.engine.api.ApiException
+import app.penmoss.engine.api.TagChange
+import app.penmoss.engine.api.TagChangeReply
 import app.penmoss.engine.notes.TagTree
 import app.penmoss.ui.common.NoteItem
 import app.penmoss.ui.common.PenmossTheme
@@ -63,6 +65,30 @@ class TagScreensTest {
     }
 
     @Test
+    fun filtersByNameOrDescriptionAndSortsAsTheMac() {
+        val means = mapOf("soup" to "Recipes to keep", "area/garden" to "Beds")
+        compose.setContent { PenmossTheme { TagsScreen(tree, onBack = {}, onOpenTag = {}, onMenu = {}, descriptions = means) } }
+        compose.onNodeWithTag("tagsCount").assertTextEquals("4 Tags")
+        // A tag under another shows by its full name, though its parent is closed and not a match.
+        compose.onNodeWithTag("tagsFilter").performTextInput("#Cook")
+        compose.onNodeWithTag("tagsCount").assertTextEquals("1 of 4 Tags")
+        compose.onNodeWithText("#area/cooking").assertIsDisplayed()
+        compose.onNodeWithTag("tag-soup").assertDoesNotExist()
+        compose.onNodeWithTag("tagsFilter").performTextClearance()
+        compose.onNodeWithTag("tagsFilter").performTextInput("recipes")
+        compose.onNodeWithTag("tag-soup").assertIsDisplayed()
+        compose.onNodeWithTag("tagsFilter").performTextClearance()
+        compose.onNodeWithTag("tagsFilter").performTextInput("xyz")
+        compose.onNodeWithTag("tagsNone").assertTextEquals("No tag matches “xyz”.")
+        // Sorted by the notes on each, then the other way round, at every level.
+        val counted = TagTree.build(listOf(listOf("a/x", "b"), listOf("b", "a/y"), listOf("b", "a/y")))
+        fun order(sort: TagSort) = tagRows(sortedTags(counted, sort), setOf("a")).map { it.first.tag }
+        assertEquals(listOf("a", "a/x", "a/y", "b"), order(TagSort()))
+        assertEquals(listOf("b", "a", "a/y", "a/x"), sortedTags(TagTree.build(listOf(listOf("a/x", "b"), listOf("b", "a/y"), listOf("b", "a/y"), listOf("b"))), TagSort(byNotes = true)).let { tagRows(it, setOf("a")) }.map { it.first.tag })
+        assertEquals(listOf("b", "a", "a/y", "a/x"), order(TagSort(up = false)))
+    }
+
+    @Test
     fun saysHowToMakeATagWhenThereIsNone() {
         compose.setContent { PenmossTheme { TagsScreen(emptyList(), onBack = {}, onOpenTag = {}, onMenu = {}, onGenerateAll = {}) } }
         // Nothing to describe: no Generate All….
@@ -104,10 +130,9 @@ class TagScreensTest {
         assertEquals(TagRenameCheck.Same, checkTagRename("soup", "#SOUP", known))
         assertEquals(TagRenameCheck.Invalid("A tag is letters, digits, - and _, with / for levels, and no spaces."), checkTagRename("soup", "two words", known))
         assertEquals(TagRenameCheck.Invalid("#soup cannot move inside itself."), checkTagRename("soup", "soup/hot", known))
-        assertEquals("Renamed #soup to #stew in 1 note", tagRenamedMessage("soup", "stew", merge = false, notes = 1))
-        assertEquals("Merged #soup into #area/cooking in 3 notes", tagRenamedMessage("soup", "area/cooking", merge = true, notes = 3))
-        assertEquals("A tag cannot move inside itself", tagRenameError(ApiException("invalid_request", "A tag cannot move inside itself")))
-        assertEquals("The notebook didn’t answer. Try renaming again.", tagRenameError(IOException("offline")))
+        assertEquals("Renamed #soup to #stew in 1 note.", TagChangeWords.renamed("soup", "stew", notes = 1))
+        assertEquals("A tag cannot move inside itself", TagChangeWords.failed(ApiException("invalid_request", "A tag cannot move inside itself")))
+        assertEquals("The notebook didn’t answer. Try again.", TagChangeWords.failed(IOException("offline")))
     }
 
     @Test
@@ -189,13 +214,19 @@ class TagScreensTest {
                 // An edit on a note no tag list here names: it may have typed #soup offline.
                 store.editor.addPending("b", "EDIT", "e1")
             }
-            val renamed = mutableListOf<Triple<String, String, List<String>>>()
+            val renamed = mutableListOf<TagChange>()
+            val undone = mutableListOf<String>()
             var synced = 0
             var resynced = 0
             val renamer = object : TagRenamer {
-                override suspend fun rename(from: String, to: String, noteIds: List<String>): List<String> {
-                    renamed += Triple(from, to, noteIds)
-                    return noteIds
+                override suspend fun change(changes: List<TagChange>): TagChangeReply {
+                    renamed += changes
+                    return TagChangeReply(notes = listOf("a"), undo = "1")
+                }
+
+                override suspend fun undo(undo: String): TagChangeReply {
+                    undone += undo
+                    return TagChangeReply(notes = listOf("a"))
                 }
 
                 override fun syncNow() {
@@ -206,7 +237,7 @@ class TagScreensTest {
                     resynced++
                 }
             }
-            compose.setContent { PenmossTheme { TagsRoute(store, renamer, onBack = {}, onOpenTag = {}) } }
+            compose.setContent { PenmossTheme { TagsRoute(store, renamer, onBack = {}, onOpenTag = {}, undoFor = 600_000) } }
             compose.waitUntil(5_000) { compose.onAllNodesWithTag("tag-soup").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("tag-soup").performTouchInput { longClick() }
             compose.onNodeWithTag("tagAction-rename").performClick()
@@ -221,10 +252,13 @@ class TagScreensTest {
             compose.onNodeWithTag("tagRenameField").performTextInput("stew")
             compose.onNodeWithTag("tagRenameConfirm").performClick()
             compose.waitUntil(5_000) { compose.onAllNodesWithTag("tag-stew").fetchSemanticsNodes().isNotEmpty() }
-            assertEquals(listOf(Triple("soup", "stew", listOf("a"))), renamed)
+            assertEquals(listOf(TagChange("soup", "stew")), renamed)
             assertEquals(1, resynced)
             compose.onNodeWithTag("tag-soup").assertDoesNotExist()
-            compose.onNodeWithText("Renamed #soup to #stew in 1 note").assertIsDisplayed()
+            compose.onNodeWithText("Renamed #soup to #stew in 1 note.").assertIsDisplayed()
+            // With the Mac's Undo.
+            compose.onNodeWithText("Undo").performClick()
+            compose.waitUntil(5_000) { undone == listOf("1") }
         } finally {
             db.close()
         }

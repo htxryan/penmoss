@@ -54,7 +54,7 @@ class GraphInputTest {
         )
         // Manual order: Projects before Areas, then the top level, as the lists show them.
         assertEquals(
-            listOf(GraphGroup("projects", "Projects"), GraphGroup("areas", "Areas"), GraphGroup(null, "Top level")),
+            listOf(GraphGroup("projects", "Projects"), GraphGroup("areas", "Areas"), GraphGroup(null, "Top Level")),
             model.message.groups,
         )
         // The search field names an untitled note as the lists do.

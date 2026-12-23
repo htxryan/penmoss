@@ -195,10 +195,7 @@ export function drawGraph(
   for (const node of labelled(nodes, state, width, height)) {
     const sx = node.x * k + x;
     const sy = (node.y + node.radius) * k + y + 3;
-    const text =
-      node.node.label.length > MAX_LABEL
-        ? `${node.node.label.slice(0, MAX_LABEL - 1)}…`
-        : node.node.label;
+    const text = labelText(node);
     ctx.globalAlpha = near && !near.has(node.node.id) ? 0.3 : 1;
     ctx.strokeStyle = colors.labelHalo;
     ctx.lineWidth = 3;
@@ -269,10 +266,65 @@ export function labelled(
   }
   // The Text Fade Threshold: fewer labels the higher it is, more the lower.
   const scale = labelScale(state.display?.textFade ?? 1);
-  if (near || nodes.length <= LABEL_ALL * scale) return [...others, ...shown];
-  const cap = Math.round((k >= 2.5 ? 400 : k >= 1.2 ? 120 : 40) * scale);
   others.sort((a, b) => b.node.degree - a.node.degree);
-  return [...others.slice(0, cap), ...shown];
+  const all = near !== null || nodes.length <= LABEL_ALL * scale;
+  const cap = all ? others.length : Math.round((k >= 2.5 ? 400 : k >= 1.2 ? 120 : 40) * scale);
+  return [...clear(others, shown, state.transform, cap), ...shown];
+}
+
+/** A label's size on screen, near enough to tell whether two would lie over each other. */
+const LABEL_CHAR = 6;
+const LABEL_HEIGHT = 13;
+
+/** The label drawn for a node: a long name is cut. */
+function labelText(node: LayoutNode): string {
+  const { label } = node.node;
+  return label.length > MAX_LABEL ? `${label.slice(0, MAX_LABEL - 1)}…` : label;
+}
+
+/**
+ * Those of `nodes` whose names lie over no other's, the earlier (busier) one kept: names drawn
+ * over each other can't be read, in a phone on its side above all. Zooming in parts them, so the
+ * rest show then. The names in `first` are always drawn, so the others make way for them. At most
+ * `cap` are kept.
+ */
+function clear(
+  nodes: readonly LayoutNode[],
+  first: readonly LayoutNode[],
+  { x, y, k }: Transform,
+  cap: number,
+): LayoutNode[] {
+  // Placed names by the row they start in, so each is compared only with those beside it.
+  const rows = new Map<number, Array<{ left: number; right: number; top: number }>>();
+  const place = (node: LayoutNode, always: boolean): boolean => {
+    const half = (labelText(node).length * LABEL_CHAR) / 2;
+    const centre = node.x * k + x;
+    const top = (node.y + node.radius) * k + y;
+    const box = { left: centre - half, right: centre + half, top };
+    const row = Math.floor(top / LABEL_HEIGHT);
+    if (!always) {
+      for (const at of [row - 1, row, row + 1]) {
+        for (const other of rows.get(at) ?? []) {
+          if (
+            box.left < other.right &&
+            box.right > other.left &&
+            Math.abs(top - other.top) < LABEL_HEIGHT
+          ) {
+            return false;
+          }
+        }
+      }
+    }
+    (rows.get(row) ?? rows.set(row, []).get(row)!).push(box);
+    return true;
+  };
+  for (const node of first) place(node, true);
+  const kept: LayoutNode[] = [];
+  for (const node of nodes) {
+    if (kept.length >= cap) break;
+    if (place(node, false)) kept.push(node);
+  }
+  return kept;
 }
 
 /** The node under a point in graph coordinates (within its radius plus `slop`), or null. */

@@ -9,7 +9,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasAnyChild
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -18,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.performScrollToNode
 import androidx.room.Room
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -137,6 +137,8 @@ class NoteRouteWiringTest {
         app.useGraph(main)
         val notebook = TestGraphs.addNotebook(app, main, "Notes")
         graph = main.git.graph(notebook)
+        // Listed, its text not here yet: a note the phone has no row for offers no Info and no menu.
+        runBlocking { graph.database.notes().insertIgnore(NoteEntity(garden, clock = 1, contentClock = 0)) }
         scenario = ActivityScenario.launch(TestGraphs.opening(app, notebook, note = garden))
         await { hooks != null }
     }
@@ -177,26 +179,23 @@ class NoteRouteWiringTest {
     }
 
     @Test
-    fun theInfoSheetSaysTheNotesLengthAsThePageCountedIt() {
+    fun theMetadataTabSaysTheNotesCountsAsThePageCountedThem() {
         openGarden()
-        // The page's counts once typing pauses (T40 P8, NT24): the sheet's Length row (NT23).
+        // The page's counts once typing pauses (T40 P8, NT24): the sheet's rows (NT23).
         scenario!!.onActivity {
             hooks!!.onMessage(
                 """{"v":1,"type":"counts","noteId":"$garden","words":1204,"characters":6780,"minutes":5,"selection":null}""",
             )
         }
         compose.onNodeWithTag("noteInfo").performClick()
-        await { compose.onAllNodes(hasTestTag("infoRow-Length")).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("infoRow-Length").assert(hasAnyChild(hasText("1,204 words · 6,780 characters · 5 min read")))
-        // The save status beside it, in the sync icon's words (NT24). Both from one read of the
-        // screen: the status can change between two (it did on CI), and the row and the icon
-        // change together.
-        val (icons, rows) = compose.onAllNodes(hasContentDescription("Sync: ", substring = true) or hasTestTag("infoRow-Saved"))
-            .fetchSemanticsNodes()
-            .partition { it.config.getOrNull(SemanticsProperties.TestTag) != "infoRow-Saved" }
-        val icon = icons.single().config.getOrNull(SemanticsProperties.ContentDescription)!!.single().removePrefix("Sync: ")
-        val saved = rows.single().children.flatMap { child -> child.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } }
-        assertTrue("The Saved row says $saved, the sync icon $icon", icon in saved)
+        // Under Tags, Properties and Description, as on the Mac: scrolled to first.
+        await { compose.onAllNodes(hasTestTag("infoList")).fetchSemanticsNodes().isNotEmpty() }
+        for ((row, value) in listOf("Words" to "1,204", "Characters" to "6,780", "Reading Time" to "5 min")) {
+            compose.onNodeWithTag("infoList").performScrollToNode(hasTestTag("infoRow-$row"))
+            compose.onNodeWithTag("infoRow-$row").assert(hasAnyChild(hasText(value)))
+        }
+        // The sync icon has the save status; there is no row for it.
+        compose.onNodeWithTag("infoRow-Saved").assertDoesNotExist()
     }
 
     /** Review R3: the page hears the person is typing while the soft keyboard is down but a hardware one is in use. */

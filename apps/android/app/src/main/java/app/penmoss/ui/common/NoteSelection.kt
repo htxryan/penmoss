@@ -17,6 +17,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -108,6 +109,11 @@ internal fun KeepSelectionShown(notes: List<NoteItem>) {
 internal fun Modifier.underSelectionBar(): Modifier =
     if (LocalNoteSelection.current?.active == true) clearAndSetSemantics {} else this
 
+/** Whether notes are being chosen here: the + gives way, as the bar's actions are the ones to use. */
+@Composable
+@ReadOnlyComposable
+internal fun choosingNotes(): Boolean = LocalNoteSelection.current?.active == true
+
 /** The selection the lists' rows join while it is active; null where a list has none. */
 val LocalNoteSelection = staticCompositionLocalOf<NoteSelection?> { null }
 
@@ -122,7 +128,7 @@ internal fun moveTitle(picked: List<Picked>): String =
 /**
  * The contextual bar over the screen while notes are chosen: ✕, the count, Move, Move to Trash,
  * and, for one note, New Note Here and New Folder Here (beside it, in its folder: T53 item 12),
- * Rename, Duplicate and Copy Agent Reference (T52 item 4) in its ⋮ menu, with Move to Notebook…
+ * Copy Agent Reference (T52 item 4), Pin to Quick Access, Rename and Duplicate in its ⋮ menu, with Move to Notebook…
  * and Copy to Notebook… for one note or several when there is another notebook (PEN-217).
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -145,6 +151,9 @@ fun SelectionBar(
     onTransfer: ((move: Boolean) -> Unit)? = null,
     /** Add Tag… or Remove Tag… on the notes chosen (PEN-311 item 1); none offered when null. */
     onTag: ((add: Boolean) -> Unit)? = null,
+    /** Whether the one note chosen is in Quick Access, and pinning or unpinning it; none offered when null. */
+    pinned: Boolean? = null,
+    onPin: () -> Unit = {},
 ) {
     val name = selectionName(picked)
     TopAppBar(
@@ -154,7 +163,7 @@ fun SelectionBar(
         },
         title = {
             // Read out as notes are added or taken out.
-            Text("${picked.size} selected", Modifier.testTag("selectionCount").semantics { liveRegion = LiveRegionMode.Polite })
+            Text("${picked.size} Selected", Modifier.testTag("selectionCount").semantics { liveRegion = LiveRegionMode.Polite })
         },
         actions = {
             IconButton(onClick = trackedClick("selection.move", onMove), modifier = Modifier.testTag("selectionMove")) { Icon(FolderIcon, contentDescription = "Move $name to a folder") }
@@ -163,117 +172,35 @@ fun SelectionBar(
                 val one = picked.size == 1
                 var more by remember { mutableStateOf(false) }
                 IconButton(onClick = trackedClick("selection.more") { more = true }, modifier = Modifier.testTag("selectionMore")) { Icon(Icons.Default.MoreVert, contentDescription = "More Actions") }
-                DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
-                    // New's Note and Folder, beside the note, as the Mac's (PEN-341).
-                    if (one && (onNewNoteHere != null || onNewFolderHere != null)) {
-                        DropdownSubmenu("New", "selectionNew", event = "selection.more.new") {
-                            onNewNoteHere?.let { new ->
-                                DropdownIconItem(SettingsIcons.Note, "Note", "selectionNewNote", event = "selection.more.new-note") {
-                                    more = false
-                                    new()
-                                }
-                            }
-                            onNewFolderHere?.let { new ->
-                                DropdownIconItem(SettingsIcons.FolderPlus, "Folder", "selectionNewFolder", event = "selection.more.new-folder") {
-                                    more = false
-                                    new()
-                                }
-                            }
-                        }
-                    }
-                    if (one && (onNewNoteHere != null || onNewFolderHere != null)) HorizontalDivider()
+                val close = { more = false }
+                DropdownMenu(expanded = more, onDismissRequest = close) {
+                    // The Mac's menu for a note's row, in its order.
                     if (one) {
-                        DropdownMenuItem(
-                            text = { Text("Rename") },
-                            onClick = trackedClick("selection.more.rename") {
-                                more = false
-                                onRename()
-                            },
-                            modifier = Modifier.testTag("selectionRename"),
-                        )
-                    }
-                    if (one && onDuplicate != null) {
-                        DropdownMenuItem(
-                            text = { Text(TransferWords.DUPLICATE) },
-                            onClick = trackedClick("tree.note-menu.duplicate") {
-                                more = false
-                                onDuplicate()
-                            },
-                            modifier = Modifier.testTag("selectionDuplicate"),
-                        )
-                    }
-                    // Set Icon… and Remove Icon while the Icons plugin is on (PEN-371), after Duplicate as on the Mac.
-                    val icons = LocalItemIcons.current
-                    if (one && "note" in icons.targets) {
-                        val note = picked.first()
-                        val has = icons.of("note", note.id) != null
-                        DropdownMenuItem(
-                            text = { Text(if (has) "Change Icon…" else "Set Icon…") },
-                            onClick = trackedClick("item-icon.set") {
-                                more = false
-                                ItemIconRequests.ask("note", note.id, note.title)
-                            },
-                            modifier = Modifier.testTag("selectionSetIcon"),
-                        )
-                        if (has) {
-                            DropdownMenuItem(
-                                text = { Text("Remove Icon") },
-                                onClick = trackedClick("item-icon.remove") {
-                                    more = false
-                                    icons.set("note", note.id, null)
-                                },
-                                modifier = Modifier.testTag("selectionRemoveIcon"),
+                        if (onNewNoteHere != null || onNewFolderHere != null) SelectionNew(onNewNoteHere, onNewFolderHere, close)
+                        onCopyAgentReference?.let { MoreItem("Copy Agent Reference", "selectionCopyAgentReference", "selection.more.copy-agent-reference", close, it) }
+                        if (pinned != null) {
+                            MoreItem(
+                                if (pinned) "Unpin from Quick Access" else "Pin to Quick Access",
+                                "selectionPin",
+                                if (pinned) "tree.note-menu.quick-access.unpin" else "tree.note-menu.quick-access.pin",
+                                close,
+                                onPin,
                             )
                         }
+                        MoreItem("Rename", "selectionRename", "selection.more.rename", close, onRename)
+                        onDuplicate?.let { MoreItem(TransferWords.DUPLICATE, "selectionDuplicate", "tree.note-menu.duplicate", close, it) }
+                        SelectionIcon(picked.first(), close)
                     }
                     // Move to Notebook… and Copy to Notebook…, after Move to Folder… as on the Mac (PEN-217).
                     if (onTransfer != null) {
                         val noun = if (one) null else "${picked.size} Notes"
-                        DropdownMenuItem(
-                            text = { Text(TransferWords.menu(move = true, noun)) },
-                            onClick = trackedClick("tree.transfer.move") {
-                                more = false
-                                onTransfer(true)
-                            },
-                            modifier = Modifier.testTag("selectionMoveToNotebook"),
-                        )
-                        DropdownMenuItem(
-                            text = { Text(TransferWords.menu(move = false, noun)) },
-                            onClick = trackedClick("tree.transfer.copy") {
-                                more = false
-                                onTransfer(false)
-                            },
-                            modifier = Modifier.testTag("selectionCopyToNotebook"),
-                        )
+                        MoreItem(TransferWords.menu(move = true, noun), "selectionMoveToNotebook", "tree.transfer.move", close) { onTransfer(true) }
+                        MoreItem(TransferWords.menu(move = false, noun), "selectionCopyToNotebook", "tree.transfer.copy", close) { onTransfer(false) }
                     }
                     // Add Tag… and Remove Tag…, as the Mac's sidebar menu (PEN-311 item 1).
                     if (onTag != null) {
-                        DropdownMenuItem(
-                            text = { Text("Add Tag…") },
-                            onClick = trackedClick("tree.note-menu.add-tag") {
-                                more = false
-                                onTag(true)
-                            },
-                            modifier = Modifier.testTag("selectionAddTag"),
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Remove Tag…") },
-                            onClick = trackedClick("tree.note-menu.remove-tag") {
-                                more = false
-                                onTag(false)
-                            },
-                            modifier = Modifier.testTag("selectionRemoveTag"),
-                        )
-                    }
-                    if (one && onCopyAgentReference != null) {
-                        DropdownMenuItem(
-                            text = { Text("Copy Agent Reference") },
-                            onClick = trackedClick("selection.more.copy-agent-reference") {
-                                more = false
-                                onCopyAgentReference()
-                            },
-                            modifier = Modifier.testTag("selectionCopyAgentReference"),
-                        )
+                        MoreItem("Add Tag…", "selectionAddTag", "tree.note-menu.add-tag", close) { onTag(true) }
+                        MoreItem("Remove Tag…", "selectionRemoveTag", "tree.note-menu.remove-tag", close) { onTag(false) }
                     }
                 }
             }
@@ -285,6 +212,49 @@ fun SelectionBar(
             actionIconContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         ),
     )
+}
+
+/** One item of the bar's ⋮ menu: it closes the menu, then does [action], counted as [event]. */
+@Composable
+private fun MoreItem(label: String, tag: String, event: String, close: () -> Unit, action: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(label) },
+        onClick = trackedClick(event) {
+            close()
+            action()
+        },
+        modifier = Modifier.testTag(tag),
+    )
+}
+
+/** New's Note and Folder, beside the note, as the Mac's (PEN-341). */
+@Composable
+private fun SelectionNew(onNote: (() -> Unit)?, onFolder: (() -> Unit)?, close: () -> Unit) {
+    DropdownSubmenu("New", "selectionNew", event = "selection.more.new") {
+        onNote?.let { new ->
+            DropdownIconItem(SettingsIcons.Note, "Note", "selectionNewNote", event = "selection.more.new-note") {
+                close()
+                new()
+            }
+        }
+        onFolder?.let { new ->
+            DropdownIconItem(SettingsIcons.FolderPlus, "Folder", "selectionNewFolder", event = "selection.more.new-folder") {
+                close()
+                new()
+            }
+        }
+    }
+    HorizontalDivider()
+}
+
+/** Set Icon… and Remove Icon while the Icons plugin is on (PEN-371), after Duplicate as on the Mac. */
+@Composable
+private fun SelectionIcon(note: Picked, close: () -> Unit) {
+    val icons = LocalItemIcons.current
+    if ("note" !in icons.targets) return
+    val has = icons.of("note", note.id) != null
+    MoreItem(if (has) "Change Icon…" else "Set Icon…", "selectionSetIcon", "item-icon.set", close) { ItemIconRequests.ask("note", note.id, note.title) }
+    if (has) MoreItem("Remove Icon", "selectionRemoveIcon", "item-icon.remove", close) { icons.set("note", note.id, null) }
 }
 
 /**

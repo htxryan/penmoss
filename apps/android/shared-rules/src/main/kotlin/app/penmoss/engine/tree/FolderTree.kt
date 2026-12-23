@@ -76,16 +76,21 @@ object FolderTree {
     data class ReorderSibling(val id: String, val position: String)
 
     /** An optimistic order key and the normalized anchors to send as `place` (NT7). */
-    data class ReorderKey(val position: String, val before: String?, val after: String?)
+    data class ReorderKey(
+        val position: String,
+        val before: String?,
+        val after: String?,
+        /** Siblings to re-key with it, by id: empty unless their keys left no room. */
+        val respace: Map<String, String> = emptyMap(),
+    )
 
     /**
      * The key for moving [exclude] among [siblings] (its current siblings, itself included):
      * immediately before or after the anchor, as asked. A missing or foreign anchor means the
      * end (so a stale view never writes a stale key); `before` wins when both are given.
      *
-     * The bounds are the nearest valid keys around the insertion point: the phone's own
-     * optimistic keys (an end key pasted past the last row) still sort, but the engine could
-     * never have made them, so they cannot bound a new key.
+     * The phone's own optimistic keys (an end key pasted past the last row) still sort, but the
+     * engine could never have made them, so they cannot bound a new key.
      */
     fun reorderKey(siblings: List<ReorderSibling>, exclude: String, before: String?, after: String?): ReorderKey {
         val others = siblings.filter { it.id != exclude }.sortedWith { a, b -> compareOrder(a.position, a.id, b.position, b.id) }
@@ -97,24 +102,31 @@ object FolderTree {
             anchorAfter != null -> others.indexOfFirst { it.id == anchorAfter } + 1
             else -> others.size
         }
-        var lo: String? = null
-        for (i in index - 1 downTo 0) {
-            val position = others[i].position
-            if (OrderKeys.isValid(position)) {
-                lo = position
-                break
-            }
+        val (position, respace) = orderAt(others, index)
+        return ReorderKey(position, anchorBefore, if (anchorBefore == null) anchorAfter ?: others.lastOrNull()?.id else null, respace)
+    }
+
+    /**
+     * The key that puts an item at [index] among [siblings], in the order shown, and new keys for
+     * the siblings that left it no room (core's `orderAt`): neighbours whose keys cannot frame a new
+     * one, a tie from two devices adding at the same spot or a key no client could have made, are
+     * stepped past, and those between get fresh keys with the item.
+     */
+    private fun orderAt(siblings: List<ReorderSibling>, index: Int): Pair<String, Map<String, String>> {
+        fun framed(i: Int) = i !in siblings.indices || OrderKeys.isValid(siblings[i].position)
+        var lower = index - 1
+        var upper = index
+        while (true) {
+            if (!framed(lower)) lower--
+            else if (!framed(upper)) upper++
+            else if (lower >= 0 && upper < siblings.size && siblings[lower].position >= siblings[upper].position) upper++
+            else break
         }
-        var hi: String? = null
-        for (i in index until others.size) {
-            val position = others[i].position
-            if (OrderKeys.isValid(position)) {
-                hi = position
-                break
-            }
-        }
-        val position = OrderKeys.keyBetween(lo, hi)
-        return ReorderKey(position, anchorBefore, if (anchorBefore == null) anchorAfter ?: others.lastOrNull()?.id else null)
+        val end = siblings.getOrNull(upper)?.position
+        val keys = mutableListOf<String>()
+        repeat(upper - lower) { keys += OrderKeys.keyBetween(keys.lastOrNull() ?: siblings.getOrNull(lower)?.position, end) }
+        val respace = (lower + 1 until upper).associate { siblings[it].id to keys[it - lower - if (it < index) 1 else 0] }
+        return keys[index - lower - 1] to respace
     }
 
     private const val UNTITLED = "Untitled"

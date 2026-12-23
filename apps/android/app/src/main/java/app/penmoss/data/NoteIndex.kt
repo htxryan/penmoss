@@ -76,13 +76,6 @@ class NoteIndex(
         search.propertiesOf(noteId).associate { it.name to PenmossJson.parseToJsonElement(it.value) },
     )
 
-    /**
-     * A tag renamed on the engine (TG3, review S5): [from] becomes [to] here at once, the tags
-     * under it too (`a/x` becomes `b/x`), on [noteIds] (the notes the engine named). The rows a
-     * later `changes` lands correct it.
-     */
-    suspend fun renameTagLocally(from: String, to: String, noteIds: List<String>) = changeTagLocally(from, to, noteIds)
-
     /** Each tag on [noteIds] and how many of them have it (Remove Tag…, PEN-311 item 1). */
     suspend fun tagCounts(noteIds: List<String>): Map<String, Int> =
         if (noteIds.isEmpty()) emptyMap() else search.tagsOfNotes(noteIds).distinct().groupingBy { it.tag }.eachCount()

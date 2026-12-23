@@ -88,7 +88,7 @@ export function graphInput(
   const tree = buildTree(source.folders, [], source.rootSortMode);
   const groups: GraphGroup[] = [
     ...tree.folders.map((folder) => ({ id: folder.id, name: folder.name })),
-    { id: null, name: 'Top level' },
+    { id: null, name: 'Top Level' },
   ];
   return { notes, groups };
 }

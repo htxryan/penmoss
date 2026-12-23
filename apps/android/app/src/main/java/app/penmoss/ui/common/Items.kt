@@ -96,7 +96,7 @@ object Items {
     }
 
     /**
-     * A folder path as the bars show it: "Projects › Penmoss", or Top level. Each name is isolated
+     * A folder path as the bars show it: "Projects › Penmoss", or Top Level. Each name is isolated
      * (FSI…PDI) so a name with a bidi override can't reorder the others (T39 pass 3 review, A907).
      */
     fun pathText(names: List<String>): String =
@@ -137,7 +137,10 @@ object Items {
         return out
     }
 
-    const val TOP_LEVEL = "Top level"
+    const val TOP_LEVEL = "Top Level"
+
+    /** The same place inside a sentence: "Moved to the top level." */
+    const val THE_TOP_LEVEL = "the top level"
 
     /**
      * Every folder as the move picker shows it (T40 P4, NT5), except [exclude] and the folders

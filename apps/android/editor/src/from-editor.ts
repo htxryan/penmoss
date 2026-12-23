@@ -58,7 +58,7 @@ interface InfoFootnote {
 }
 
 /** One frontmatter field as the web's Info panel shows it (T40 P7, NT23): its key and value. */
-export interface InfoField {
+interface InfoField {
   readonly key: string;
   readonly value: string;
 }

@@ -112,7 +112,7 @@ class NoteSelectionTest {
             SemanticsMatcher("long press named Select") { it.config.getOrElseNullable(SemanticsActions.OnLongClick) { null }?.label == "Select" },
         )
         compose.onNodeWithText("Soup").performTouchInput { longClick() }
-        compose.onNodeWithTag("selectionCount").assertTextEquals("1 selected")
+        compose.onNodeWithTag("selectionCount").assertTextEquals("1 Selected")
         // One note: Rename too, in the bar's ⋮.
         compose.onNodeWithTag("selectionMore").performClick()
         compose.onNodeWithTag("selectionRename").performClick()
@@ -121,10 +121,10 @@ class NoteSelectionTest {
         compose.onNodeWithText("Bread").performClick()
         compose.onNodeWithText("Tea").performClick()
         assertEquals(listOf("a"), opened)
-        compose.onNodeWithTag("selectionCount").assertTextEquals("3 selected")
+        compose.onNodeWithTag("selectionCount").assertTextEquals("3 Selected")
         compose.onNodeWithTag("selectionMore").assertDoesNotExist()
         compose.onNodeWithText("Tea").performClick()
-        compose.onNodeWithTag("selectionCount").assertTextEquals("2 selected")
+        compose.onNodeWithTag("selectionCount").assertTextEquals("2 Selected")
         // Each row is a checkbox for TalkBack, with its state.
         compose.onNodeWithTag("noteChosen:c", useUnmergedTree = true).assertIsDisplayed()
         val row = compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox).and(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Off)))
@@ -352,6 +352,27 @@ class NoteSelectionTest {
         showing("This note can’t be moved to Trash: it isn’t on this phone any more").dismiss()
         single.join()
         assertEquals(emptyList<String>(), store.trash.observeTrash().first().map { it.id })
+    }
+
+    /** The Mac's row menu has it too: one note is pinned from the list, without opening it. */
+    @Test
+    fun oneNoteIsPinnedToQuickAccessFromItsMoreMenu() {
+        var pinned by mutableStateOf<Boolean?>(false)
+        var picked by mutableStateOf(listOf(Picked("a", "Soup")))
+        compose.setContent {
+            PenmossTheme {
+                SelectionBar(picked, onClose = {}, onMove = {}, onTrash = {}, onRename = {}, onTag = {}, pinned = pinned, onPin = { pinned = pinned != true })
+            }
+        }
+        compose.onNodeWithTag("selectionMore").performClick()
+        compose.onNodeWithTag("selectionPin").assertTextEquals("Pin to Quick Access").performClick()
+        compose.onNodeWithTag("selectionMore").performClick()
+        compose.onNodeWithTag("selectionPin").assertTextEquals("Unpin from Quick Access").performClick()
+        // Several notes: none is pinned at once, as on the Mac.
+        picked = listOf(Picked("a", "Soup"), Picked("b", "Bread"))
+        pinned = null
+        compose.onNodeWithTag("selectionMore").performClick()
+        compose.onNodeWithTag("selectionPin").assertDoesNotExist()
     }
 
     /** T53 item 12, PEN-341: one note's ⋮ menu starts with New's Note and Folder, beside it. */

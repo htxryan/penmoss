@@ -65,7 +65,7 @@ export function AppBar({
                       <bdi>{part}</bdi>
                     </Fragment>
                   ))
-                : (notebook ?? 'Top level')}
+                : (notebook ?? 'Top Level')}
             </span>
           </p>
         </>

@@ -430,7 +430,7 @@ class FolderScreensTest {
     }
 
     @Test
-    fun aFolderSortsRenamesAndDeletes() {
+    fun aFolderSortsAndOpensItsMenu() {
         val events = mutableListOf<String>()
         compose.setContent {
             PenmossTheme {
@@ -444,10 +444,7 @@ class FolderScreensTest {
                     subtitle = "Projects",
                     sortMode = "manual",
                     onSort = { events += "sort:$it" },
-                    onNewFolder = { events += "new" },
-                    onRenameFolder = { events += "rename" },
-                    onMoveFolderTo = { events += "moveto" },
-                    onDeleteFolder = { events += "delete" },
+                    onMore = { events += "menu" },
                 )
             }
         }
@@ -455,17 +452,36 @@ class FolderScreensTest {
         compose.onNodeWithTag("folderSort").performClick()
         compose.onNodeWithTag("sort-modified").performClick()
         compose.onNodeWithTag("folderMore").performClick()
-        // New opens its items under it (PEN-341): Folder is one of them.
-        compose.onNodeWithTag("folderNewMenu").performClick()
-        compose.onNodeWithTag("folderNew").assertTextEquals("Folder").performClick()
-        compose.onNodeWithTag("folderMore").performClick()
-        compose.onNodeWithText("Rename Folder").performClick()
-        compose.onNodeWithTag("folderMore").performClick()
-        compose.onNodeWithText("Move To…").performClick()
-        compose.onNodeWithTag("folderMore").performClick()
-        compose.onNodeWithText("Reorder").performClick()
-        compose.onNodeWithTag("folderMore").performClick()
-        compose.onNodeWithText("Move to Trash…").performClick()
-        assertEquals(listOf("sort:modified", "new", "rename", "moveto", "delete"), events)
+        assertEquals(listOf("sort:modified", "menu"), events)
+    }
+
+    @Test
+    fun theFoldersMenuIsTheMacsInItsOrderAndItsOwnScreenAddsReorder() {
+        val events = mutableListOf<String>()
+        compose.setContent {
+            PenmossTheme {
+                FolderSheet(
+                    "Work",
+                    onRename = { events += "rename" },
+                    onNewSubfolder = {},
+                    onMove = { events += "move" },
+                    onDelete = { events += "delete" },
+                    onDismiss = {},
+                    bookmarked = false,
+                    onBookmark = { events += "pin" },
+                    onTag = {},
+                    onRandomNote = {},
+                    onNewNoteIn = { events += "newNoteIn" },
+                    onReorder = { events += "reorder" },
+                )
+            }
+        }
+        val order = listOf("new", "newNoteIn", "move", "quickAccess", "random", "reorder", "rename", "addTag", "removeTag", "delete")
+        val tops = order.map { compose.onNodeWithTag("folderAction-$it").fetchSemanticsNode().positionInRoot.y }
+        assertEquals(tops.sorted(), tops)
+        for (tag in listOf("newNoteIn", "move", "quickAccess", "reorder", "rename", "delete")) {
+            compose.onNodeWithTag("folderAction-$tag").performScrollTo().performClick()
+        }
+        assertEquals(listOf("newNoteIn", "move", "pin", "reorder", "rename", "delete"), events)
     }
 }

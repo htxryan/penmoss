@@ -14,6 +14,7 @@ import { writeContract } from '@penmoss/test-kit/contracts';
 import { resolve } from 'node:path';
 import {
   AI_DESCRIPTION_COPY,
+  describeNotesWords,
   AI_DESCRIPTION_GLOBAL_SETTING,
   AI_DESCRIPTION_MODEL_SETTING,
   AI_DESCRIPTION_NOTEBOOK_SETTING,
@@ -90,7 +91,7 @@ describe('AI Descriptions', () => {
     expect(generated(KOTLIN, kotlin())).toBe(kotlin());
   });
 
-  it('contract v1 holds Generate All’s sentence for a few counts', () => {
+  it('contract v1 holds Generate All’s and Describe Notes Now’s sentences for a few counts', () => {
     const expected = {
       version: 1,
       generateAll: [0, 1, 2].flatMap((count) =>
@@ -100,6 +101,7 @@ describe('AI Descriptions', () => {
           words: generateAllTagsWords(count, replace),
         })),
       ),
+      describeNotes: [0, 1, 2].map((count) => ({ count, words: describeNotesWords(count) })),
     };
     writeContract(resolve(import.meta.dirname, '../../contract/ai-descriptions-v1.json'), expected);
     expect(contract).toEqual(expected);

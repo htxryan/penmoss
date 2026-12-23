@@ -489,7 +489,7 @@ test('the Info panel: tags edited there, the description, details with the id, a
   // No tags row under the title any more: the chips are in the panel.
   await expect(page.locator('.doc [data-testid="note-tags"]')).toHaveCount(0);
   const panel = info(page);
-  await expect(panel.getByTestId('info-folder')).toHaveText('Top level');
+  await expect(panel.getByTestId('info-folder')).toHaveText('Top Level');
   await expect(panel.getByTestId('info-created')).not.toHaveText('Unknown');
   // The frontmatter shown nowhere else, the id, is a row of Details (PEN-161).
   await expect(panel.getByTestId('info-id')).toHaveText(id);

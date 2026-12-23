@@ -224,6 +224,9 @@ class RoomSyncStore(
      */
     private suspend fun save(result: ExchangeResult, row: NoteEntity?, hasRows: Boolean) {
         val id = result.noteId
+        // The engine has no such note (a link to one deleted for good, or mistyped): a row for it
+        // would stand on Home as an undated “Untitled”.
+        if (row == null && result.nothingThere) return
         if (row == null) notes.insertIgnore(NoteEntity(id))
         val note = row ?: NoteEntity(id)
         val held = note.epoch

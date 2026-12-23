@@ -14,10 +14,13 @@ import app.penmoss.engine.bridge.CommentFromEditor
 import app.penmoss.engine.bridge.CommentToEditor
 import app.penmoss.engine.bridge.DraftSource
 import app.penmoss.ui.common.Items
-import app.penmoss.ui.common.shortWhen
+import app.penmoss.ui.note.ID_ROW
 import app.penmoss.ui.note.InfoRow
 import app.penmoss.ui.note.InfoSheet
 import app.penmoss.ui.note.NoteCommentsSheet
+import app.penmoss.ui.note.editedLabel
+import app.penmoss.ui.note.folderLabel
+import app.penmoss.ui.note.notebookRow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
@@ -120,27 +123,19 @@ private fun baseComments(graph: NotebookGraph, baseId: String, scope: CoroutineS
     return BaseComments(sheet) { attempt { graph.api.baseThreads(baseId) }.onSuccess(show) }
 }
 
-/** A base's Metadata (PEN-311 item 11): its folder, when it was edited, and its id. */
+/** A base's Metadata (PEN-311 item 11): its notebook, its folder, when it was edited, and its id. */
 @Composable
 internal fun BaseInfoSheet(graph: NotebookGraph, baseId: String, onDismiss: () -> Unit) {
     val entity by remember(baseId) { graph.store.editor.observeNote(baseId) }.collectAsStateWithLifecycle(null)
     val folders by remember { graph.store.folders.observeFolders() }.collectAsStateWithLifecycle(emptyList())
     val path = Items.folderPath(folders, entity?.folderId).map { it.name }
-    val edited = entity?.updatedAt ?: 0L
     InfoSheet(
-        noteId = baseId,
         rows = listOf(
-            InfoRow("Folder", if (path.isEmpty()) "Top level" else path.joinToString(" / ")),
-            InfoRow("Edited", if (edited == 0L) "—" else shortWhen(edited, System.currentTimeMillis())),
-            InfoRow("ID", baseId),
+            InfoRow("Folder", folderLabel(path)),
+            InfoRow("Edited", editedLabel(entity?.updatedAt)),
+            InfoRow(ID_ROW, baseId),
         ),
-        tags = emptyList(),
-        canTag = false,
-        fields = null,
-        backlinks = null,
-        titleOf = { null },
-        onTags = {},
-        onOpen = {},
+        notebook = notebookRow(graph),
         onDismiss = onDismiss,
         base = true,
     )

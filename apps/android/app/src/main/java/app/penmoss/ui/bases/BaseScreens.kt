@@ -255,7 +255,7 @@ private fun BaseBulkTopBar(
                         modifier = Modifier.testTag("baseBulkMove"),
                     )
                     DropdownMenuItem(
-                        text = { Text("Move to Trash") },
+                        text = { Text("Move to Trash", color = MaterialTheme.colorScheme.error) },
                         onClick = trackedClick("base.bulk.trash") {
                             more = false
                             onSheet(BaseSheet.BulkTrash)

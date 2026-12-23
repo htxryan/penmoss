@@ -646,6 +646,7 @@ class NoteEditorController(
         const val COMPACT_AT = 32
         internal const val TAG = "PenmossEditor"
         internal const val GONE_MESSAGE = "This note was deleted for good."
-        private const val MISSING_MESSAGE = "This note isn’t on the phone yet. Connect to the internet to open it."
+        internal const val MISSING_MESSAGE =
+            "This note isn’t on this phone. It may have been deleted for good, or not have synced yet."
     }
 }

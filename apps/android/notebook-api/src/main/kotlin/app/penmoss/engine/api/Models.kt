@@ -758,10 +758,6 @@ data class RemovedItems(val notes: List<String> = emptyList(), val folders: List
 @Serializable
 data class TransferBundleReply(val bundle: kotlinx.serialization.json.JsonObject)
 
-/** `renameTag`'s answer (T24; T40 P6, TG3): the rename started, and the notes it covers. */
-@Serializable
-data class TagRenameReply(val from: String, val to: String, val notes: List<String> = emptyList())
-
 /** One change on the Tags screen (PEN-216): [from] renamed or merged into [to], or deleted when [to] is null. */
 @Serializable
 data class TagChange(val from: String, val to: String?)

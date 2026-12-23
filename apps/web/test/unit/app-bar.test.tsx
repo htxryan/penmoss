@@ -8,7 +8,7 @@ import { CommandsContext } from '../../src/commands/hooks';
 import { AppBar } from '../../src/shell/AppBar';
 
 // The phone's app bar on a note shows where it is (A907); a note at the top level names its
-// notebook (T52), not "Top level".
+// notebook (T52), not "Top Level".
 
 let root: Root;
 let host: HTMLDivElement;
@@ -45,7 +45,7 @@ describe('the app bar’s place for a note', () => {
     expect(render(['Work', 'Projects'], 'Personal')).toBe('Work › Projects');
   });
 
-  it('says Top level only when it knows no notebook', () => {
-    expect(render([])).toBe('Top level');
+  it('says Top Level only when it knows no notebook', () => {
+    expect(render([])).toBe('Top Level');
   });
 });

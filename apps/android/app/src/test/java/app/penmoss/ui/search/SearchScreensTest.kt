@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.penmoss.search.SearchResult
+import app.penmoss.search.SearchService
 import app.penmoss.ui.RecentSwitch
 import app.penmoss.ui.RecentSwitcher
 import app.penmoss.ui.common.FolderChoice
@@ -172,7 +173,7 @@ class SearchScreensTest {
                     onOpen = {},
                     filters = filters,
                     onFilters = { filters = it },
-                    folderChoices = listOf(FolderChoice(null, "Top level", 0), FolderChoice("p", "Projects", 0), FolderChoice("pm", "Penmoss", 1, "Projects")),
+                    folderChoices = listOf(FolderChoice(null, "Top Level", 0), FolderChoice("p", "Projects", 0), FolderChoice("pm", "Penmoss", 1, "Projects")),
                     tags = tagOptions(listOf("area/cooking", "project")),
                     now = { 10 * 86_400_000L },
                 )
@@ -211,6 +212,24 @@ class SearchScreensTest {
         // While the next answer comes, the last one's count stays.
         assertEquals("1 result", searchStatus("x", SearchView(listOf(one), searching = true, answered = true)))
         assertEquals("No results", searchStatus("x", answer()))
+        assertEquals("Type to search every note, or run a saved search.", searchStatus("", SearchView(), saves = true))
+        // Filters alone list notes, as on the Mac, and never count more than there is room for.
+        val tagged = SearchFilterUi(tag = "garden")
+        assertEquals("1 note tagged #garden", searchStatus("", answer(one), tagged))
+        val full = SearchView(List(SearchService.BROWSE_LIMIT) { one }, searching = false, answered = true)
+        assertEquals("The notes edited last", searchStatus("", full, tagged))
+    }
+
+    @Test
+    fun filtersAloneListNotes() {
+        var view by mutableStateOf(answer(SearchResult("r", "Raised beds", "", "")))
+        compose.setContent {
+            PenmossTheme { SearchScreen("", {}, view, onBack = {}, onOpen = {}, filters = SearchFilterUi(tag = "garden")) }
+        }
+        compose.onNodeWithText("Raised beds").assertIsDisplayed()
+        compose.onNodeWithText("Narrow it with", substring = true).assertDoesNotExist()
+        view = answer()
+        compose.onNodeWithText("No notes match these filters").assertIsDisplayed()
     }
 
     @Test

@@ -15,7 +15,6 @@ export type TaxonomyOp =
   | 'undoPropertyChange'
   | 'addPropertyOptions'
   | 'tags'
-  | 'renameTag'
   | 'changeTags'
   | 'undoTagChange'
   | 'setTagDescription'
@@ -55,16 +54,6 @@ export function createTaxonomyHandlers(ctx: RpcContext): Record<TaxonomyOp, OpHa
       return done(await ctx.write(() => ctx.notebook.addPropertyOptions(name, values)));
     },
     tags: () => done(ctx.notebook.tags()),
-    renameTag: async (args) =>
-      done(
-        await ctx.write(() =>
-          ctx.notebook.renameTag({
-            from: textOf(args['from']),
-            to: textOf(args['to']),
-            merge: true,
-          }),
-        ),
-      ),
     changeTags: async (args) => {
       const raw = Array.isArray(args['changes']) ? (args['changes'] as unknown[]) : [];
       const changes = raw.map((each) => {

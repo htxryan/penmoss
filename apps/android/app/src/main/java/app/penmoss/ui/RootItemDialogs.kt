@@ -5,6 +5,7 @@ import app.penmoss.engine.git.GitNotebookView
 import app.penmoss.ui.bases.NewBaseAsk
 import app.penmoss.ui.bases.NewBaseSheet
 import app.penmoss.ui.common.NoteItem
+import app.penmoss.ui.common.Picked
 import app.penmoss.ui.plugins.NewItemDialog
 import app.penmoss.ui.trash.NoteActionsSheet
 
@@ -48,6 +49,16 @@ internal fun NoteActionsHost(root: RootUi, note: NoteItem, others: List<GitNoteb
                 root.acting = null
                 root.transferNote(note, move)
             }
+        },
+        pinned = root.pinnedNote(note.id),
+        onPin = {
+            root.acting = null
+            root.pinNote(note.id)
+        },
+        noteId = note.id,
+        onTag = { add ->
+            root.acting = null
+            root.tagSelected(listOf(Picked(note.id, note.title)), add)
         },
     )
 }

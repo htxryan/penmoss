@@ -1039,7 +1039,7 @@ test('Move to folder… files the open note from the keyboard', async ({ page })
   const picker = page.getByRole('dialog', { name: `Move “${title}” to a folder` });
   await expect(picker).toBeVisible();
   // Where the note is now is marked, and typing finds a folder by its path.
-  await expect(picker.getByRole('option', { name: /Top level/ })).toHaveAttribute(
+  await expect(picker.getByRole('option', { name: /Top Level/ })).toHaveAttribute(
     'aria-current',
     'location',
   );

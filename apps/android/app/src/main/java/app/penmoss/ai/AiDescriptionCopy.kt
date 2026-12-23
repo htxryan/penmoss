@@ -2,11 +2,11 @@ package app.penmoss.ai
 
 /**
  * The words the Mac and the phone say about descriptions (A1677, A1646): each prompt's warning
- * without the token that carries the text, Generate All's confirmation and Choose an AI
- * Provider's body. Core's `AI_DESCRIPTION_COPY` keeps them once for both, generated into
- * [AiDescriptionCore] (PEN-222); `AiDescriptionsContractTest` replays [generateAllWords] for a few
- * counts from `apps/android/contract/ai-descriptions-v1.json`. A `{count}` is filled in by
- * [generateAllWords].
+ * without the token that carries the text, what Generate All and Describe Notes Now ask, and
+ * Choose an AI Provider's body. Core's `AI_DESCRIPTION_COPY` keeps them once for both, generated into
+ * [AiDescriptionCore] (PEN-222); `AiDescriptionsContractTest` replays both for a few
+ * counts from `apps/android/contract/ai-descriptions-v1.json`. A `{count}` is filled in
+ * here.
  */
 object AiDescriptionCopy {
     val TEXT: Map<String, String> = AiDescriptionCore.COPY
@@ -21,6 +21,13 @@ object AiDescriptionCopy {
             else -> if (count == 1) "generateAll.missing.one" else "generateAll.missing.many"
         }
         return "${text(lead).replace("{count}", count.toString())} ${text("generateAll.each")}"
+    }
+
+    /** What Describe Notes Now says it sends, before anything is (core's `describeNotesWords`). */
+    fun describeNotesWords(count: Int): String {
+        if (count == 0) return text("describeAll.none")
+        val lead = text(if (count == 1) "describeAll.one" else "describeAll.many")
+        return "${lead.replace("{count}", count.toString())} ${text("describeAll.each")}"
     }
 }
 

@@ -33,7 +33,7 @@ class SearchFolderFilterInstrumentedTest {
     @Test
     fun theFolderFilterListsAllFoldersAndTheFolders() {
         val choices = listOf(
-            FolderChoice(null, "Top level", 0),
+            FolderChoice(null, "Top Level", 0),
             FolderChoice("p", "Projects", 0),
             FolderChoice("pm", "Parser", 1, "Projects"),
             FolderChoice("a", "Archive", 0),

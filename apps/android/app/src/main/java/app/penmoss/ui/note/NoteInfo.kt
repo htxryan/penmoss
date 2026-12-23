@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -25,7 +26,6 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
@@ -72,7 +72,6 @@ import app.penmoss.engine.api.PenmossJson
 import app.penmoss.engine.attempt
 import app.penmoss.engine.bridge.BridgeProtocol
 import app.penmoss.engine.bridge.FromEditor
-import app.penmoss.engine.bridge.InfoField
 import app.penmoss.engine.notes.BacklinkLists
 import app.penmoss.engine.notes.Backlinks
 import app.penmoss.engine.notes.ContextPart
@@ -92,9 +91,11 @@ import app.penmoss.ui.common.shortWhen
 import app.penmoss.ui.settings.Segments
 import app.penmoss.ui.settings.SettingsIcons
 import java.io.IOException
+import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -104,11 +105,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /*
- * The note's Info sheet on the phone (T40 P7, NT23, LK5, LK6; A474, A475): the web's Info panel
- * (`apps/web/src/notes/NoteInfo.tsx`) as a bottom sheet, adapted because a side panel does not
- * fit a phone. Its details, its tags, its frontmatter as the page reads it from the note's own
- * document, then the backlinks and unlinked mentions in the web's words. Counts and the save
- * status are P8's (NT24): the top bar's sync icon has the save status already.
+ * The note's Metadata and Links on the phone (T40 P7, NT23, LK5, LK6; A474, A475): the Mac's
+ * Metadata tab (`apps/web/src/notes/NoteInfo.tsx`), in the same order, as a tab of the note's
+ * panel or a sheet of its own; then the backlinks and unlinked mentions in the web's words. The
+ * top bar's sync icon has the save status (NT24).
  */
 
 /**
@@ -145,28 +145,47 @@ internal fun createdLabel(iso: String?, now: Long = System.currentTimeMillis(), 
 }
 
 /**
- * The details as the web's Info panel lists them: folder, created, edited, saved and length (a
- * git notebook has no Notebook row, A912). [saved] is the note's sync state, in
- * the top bar's sync icon's words (NT24); [counts] the page's (T40 P8), an ellipsis until it has
- * counted.
+ * The details as the Mac's Metadata tab lists them, after its Notebook and Key: folder, created,
+ * edited, the counts, a plugin's note facts (Token Count's, PEN-389) and the id. [counts] are the
+ * page's (T40 P8), an ellipsis until it has counted; a plugin's item has none ([counted]).
  */
 internal fun infoRows(
+    noteId: String,
     folders: List<String>,
     info: FromEditor.NoteInfo?,
     editedAt: Long?,
     now: Long = System.currentTimeMillis(),
-    saved: NoteSync? = null,
     counts: NoteCounts? = null,
-): List<InfoRow> {
-    // No Kind row: a periodic note's label is at the top of the sheet (A572, A653).
-    return listOfNotNull(
-        InfoRow("Folder", if (folders.isEmpty()) "Top level" else folders.joinToString(" / ")),
-        InfoRow("Created", if (info == null) "…" else createdLabel(info.created, now)),
-        InfoRow("Edited", if (editedAt == null || editedAt == 0L) "—" else shortWhen(editedAt, now)),
-        InfoRow("Saved", saved?.label ?: "…"),
-        InfoRow("Length", counts?.label ?: "…"),
-    ) + counts?.fields.orEmpty().map { InfoRow(it.title, it.text) } // Token Count's (PEN-389)
+    counted: Boolean = true,
+): List<InfoRow> = buildList {
+    // No Kind row: a periodic note's label is at the top of the sheet (A572, A653); and no Saved
+    // row: the top bar's sync icon has it, as the Mac's status bar does (T62 item 5).
+    add(InfoRow("Folder", folderLabel(folders)))
+    add(InfoRow("Created", if (info == null) "…" else createdLabel(info.created, now)))
+    add(InfoRow("Edited", editedLabel(editedAt, now)))
+    if (counted) {
+        add(InfoRow("Words", counts?.let { grouped(it.words) } ?: "…"))
+        add(InfoRow("Characters", counts?.let { grouped(it.characters) } ?: "…"))
+        add(InfoRow("Reading Time", counts?.let { if (it.minutes > 0) "${it.minutes} min" else "—" } ?: "…"))
+        counts?.fields.orEmpty().forEach { add(InfoRow(it.title, it.text)) }
+    }
+    add(InfoRow(ID_ROW, noteId))
 }
+
+/** Where a note or a base is, outermost folder first. */
+internal fun folderLabel(folders: List<String>): String = if (folders.isEmpty()) "Top Level" else folders.joinToString(" / ")
+
+/** When it was last edited, or a dash when the phone doesn't know. */
+internal fun editedLabel(editedAt: Long?, now: Long = System.currentTimeMillis()): String =
+    if (editedAt == null || editedAt == 0L) "—" else shortWhen(editedAt, now)
+
+private fun grouped(count: Int): String = NumberFormat.getIntegerInstance(Locale.ENGLISH).format(count)
+
+/** The id's row, whose value can be selected and copied. */
+internal const val ID_ROW = "ID"
+
+/** The Key row, while Note Keys is on: [key], copied by a tap as on the Mac, and [onEdit]. */
+data class InfoKey(val key: String?, val conflict: Boolean, val onCopy: (String) -> Unit, val onEdit: (() -> Unit)?)
 
 /**
  * The note's inline `#tags` (A502, A656): those [all] has (Room's, frontmatter and inline) that
@@ -341,25 +360,20 @@ internal fun InfoButton(linked: Int, onClick: () -> Unit) {
 }
 
 /**
- * The Info sheet (NT23): half height first, dragged to full. [titleOf] gives a linked note's
- * current title, for the links in the text around each backlink; [onOpen] opens a note (the
- * sheet closes first).
+ * The Metadata sheet (NT23): half height first, dragged to full. In the Mac's order (Layout A,
+ * PEN-161): Tags, Properties, Description, then Details. A daily or weekly note's label is first.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun InfoSheet(
-    noteId: String,
     rows: List<InfoRow>,
-    tags: List<String>?,
-    canTag: Boolean,
-    fields: List<InfoField>?,
-    /** The notes linking here; null leaves them out (the panel's Backlinks tab has them, PEN-311). */
-    backlinks: BacklinksUi?,
-    titleOf: (String) -> String?,
-    onTags: () -> Unit,
-    onOpen: (String) -> Unit,
     onDismiss: () -> Unit,
-    now: Long = System.currentTimeMillis(),
+    /** Its frontmatter tags; null until the page says. */
+    tags: List<String>? = null,
+    canTag: Boolean = false,
+    onTags: () -> Unit = {},
+    /** The notebook's name, once there are several ([notebookRow]). */
+    notebook: String? = null,
     /** A daily or weekly note's label and period, shown first (A572, A653); null for any other note. */
     kind: InfoKind? = null,
     /** The note panel's Metadata tab (T51, A936), named by its tab, not a sheet of its own. */
@@ -370,12 +384,10 @@ internal fun InfoSheet(
     description: DescriptionUi? = null,
     /** Its properties (PEN-208 T3), between Tags and Description as on the Mac; null leaves them out. */
     properties: PropertiesUi? = null,
-    /** A base's Metadata (PEN-311 item 11): its details alone, with no tags or frontmatter. */
+    /** A base's Metadata (PEN-311 item 11): its details alone. */
     base: Boolean = false,
-    /** Sequential note key and edit callback (when not a base). */
-    noteKey: String? = null,
-    keyConflict: Boolean = false,
-    onEditKey: (() -> Unit)? = null,
+    /** Its sequential key; null while Note Keys is off, and for a base. */
+    key: InfoKey? = null,
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     SheetOrPanel(embedded, onDismiss, sheet, "infoSheet") {
@@ -383,116 +395,111 @@ internal fun InfoSheet(
             Modifier.fillMaxWidth().navigationBarsPadding().testTag("infoList"),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            if (!embedded) item { SheetHeading("Info", large = true) }
-            if (kind != null) {
-                item {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp).testTag("infoKind"),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+            if (!embedded) item { SheetHeading("Metadata", large = true) }
+            if (kind != null) item { KindLine(kind) }
+            if (!base) {
+                item { SheetHeading("Tags") }
+                item { TagsLine(tags, inline, canTag, onTags) }
+                inlineTagsLine(if (tags == null) emptyList() else inline)?.let { line ->
+                    item {
                         Text(
-                            kind.label,
-                            Modifier
-                                .background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.small)
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            style = MaterialTheme.roles.item,
-                        )
-                        kind.period?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.roles.help) }
-                    }
-                }
-            }
-            if (!base && onEditKey != null) {
-                item {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 4.dp)
-                            .testTag("infoRow-Key"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            "Key",
-                            Modifier.weight(LABEL_SHARE),
+                            line,
+                            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp).testTag("infoInlineTags"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.roles.body,
                         )
-                        Row(
-                            Modifier.weight(1f - LABEL_SHARE),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            if (noteKey != null) {
-                                KeyChip(noteKey, conflict = keyConflict)
-                            } else {
-                                Text("None", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.roles.body)
-                            }
-                            TextButton(
-                                onClick = trackedClick("note.info.key-edit", onEditKey),
-                                modifier = Modifier.testTag("infoEditKey"),
-                            ) {
-                                Text(if (noteKey != null) "Edit" else "Set Key")
-                            }
-                        }
                     }
-                }
-            }
-            val rowLabels = rows.map { it.label }
-            items(rows) { row ->
-                InfoPair(
-                    row.label,
-                    row.value,
-                    rowLabels,
-                    MaterialTheme.roles.body,
-                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp).testTag("infoRow-${row.label}"),
-                )
-            }
-            if (!base) item { SheetHeading("Tags") }
-            if (!base) item {
-                FlowRow(
-                    Modifier.fillMaxWidth().padding(horizontal = 24.dp).testTag("infoTags"),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    when {
-                        tags == null -> Text("Opening the note…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        // Inline tags only: the line below lists them, so not "No tags yet." (A502).
-                        tags.isEmpty() && inline.isEmpty() ->
-                            Text("No tags yet.", Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        else -> tags.forEach { tag -> Text("#$tag", Modifier.padding(vertical = 12.dp), style = MaterialTheme.roles.body) }
-                    }
-                    if (canTag) {
-                        AssistChip(onClick = trackedClick("note.info.edit-tags", onTags), label = { Text("Edit Tags…") }, modifier = Modifier.testTag("infoEditTags"))
-                    }
-                }
-            }
-            if (!base) inlineTagsLine(if (tags == null) emptyList() else inline)?.let { line ->
-                item {
-                    Text(
-                        line,
-                        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp).testTag("infoInlineTags"),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.roles.body,
-                    )
                 }
             }
             if (properties != null) item { PropertiesSection(properties) }
             if (description != null) descriptionItems(description)
-            if (!base) item { SheetHeading("Frontmatter") }
-            val fieldKeys = fields.orEmpty().map { it.key }
-            items(fields.orEmpty()) { field ->
-                InfoPair(
-                    field.key,
-                    field.value,
-                    fieldKeys,
-                    MaterialTheme.roles.meta,
-                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 2.dp).testTag("frontmatter-${field.key}"),
-                )
+            detailItems(notebook, key, rows)
+        }
+    }
+}
+
+/** A daily or weekly note's label and its period. */
+@Composable
+private fun KindLine(kind: InfoKind) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp).testTag("infoKind"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            kind.label,
+            Modifier
+                .background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.small)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            style = MaterialTheme.roles.item,
+        )
+        kind.period?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.roles.help) }
+    }
+}
+
+/** The frontmatter tags, with Edit Tags…. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TagsLine(tags: List<String>?, inline: List<String>, canTag: Boolean, onTags: () -> Unit) {
+    FlowRow(
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp).testTag("infoTags"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        when {
+            tags == null -> Text("Opening the note…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Inline tags only: the line below lists them, so not "No tags yet." (A502).
+            tags.isEmpty() && inline.isEmpty() ->
+                Text("No tags yet.", Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else -> tags.forEach { tag -> Text("#$tag", Modifier.padding(vertical = 12.dp), style = MaterialTheme.roles.body) }
+        }
+        if (canTag) {
+            AssistChip(onClick = trackedClick("note.info.edit-tags", onTags), label = { Text("Edit Tags…") }, modifier = Modifier.testTag("infoEditTags"))
+        }
+    }
+}
+
+/** Details, as the Mac's: Notebook, Key, then [rows]. */
+private fun LazyListScope.detailItems(notebook: String?, key: InfoKey?, rows: List<InfoRow>) {
+    item { SheetHeading("Details") }
+    val all = listOfNotNull(notebook?.let { InfoRow("Notebook", it) }) + rows
+    val labels = all.map { it.label } + listOfNotNull("Key".takeIf { key != null })
+    val pair: @Composable (InfoRow) -> Unit = { row ->
+        InfoPair(row.label, row.value, labels, MaterialTheme.roles.body, Modifier.detailRow(row.label))
+    }
+    if (notebook != null) item { pair(all.first()) }
+    if (key != null) item { KeyRow(key) }
+    items(rows) { row -> if (row.label == ID_ROW) SelectionContainer { pair(row) } else pair(row) }
+}
+
+private fun Modifier.detailRow(label: String) = fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp).testTag("infoRow-$label")
+
+@Composable
+private fun KeyRow(key: InfoKey) {
+    Row(
+        Modifier.detailRow("Key"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "Key",
+            Modifier.weight(LABEL_SHARE),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.roles.body,
+        )
+        Row(
+            Modifier.weight(1f - LABEL_SHARE),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (key.key != null) {
+                KeyChip(key.key, conflict = key.conflict, event = "note.info.key-copy", onClick = { key.onCopy(key.key) })
+            } else {
+                Text("None", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.roles.body)
             }
-            if (backlinks != null) {
-                item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
-                backlinksItems(noteId, backlinks, titleOf, onOpen, now)
+            key.onEdit?.let { edit ->
+                TextButton(onClick = trackedClick("note.info.key-edit", edit), modifier = Modifier.testTag("infoEditKey")) {
+                    Text(if (key.key != null) "Edit" else "Set Key")
+                }
             }
         }
     }

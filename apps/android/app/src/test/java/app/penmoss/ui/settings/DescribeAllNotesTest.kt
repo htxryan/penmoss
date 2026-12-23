@@ -1,5 +1,6 @@
 package app.penmoss.ui.settings
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.penmoss.ai.AiDescriptionCopy
 import app.penmoss.ai.AiKeyState
 import app.penmoss.ai.AiKeys
 import app.penmoss.ui.common.PenmossTheme
@@ -27,6 +29,7 @@ class DescribeAllNotesTest {
     val compose = createComposeRule()
 
     private var asked = 0
+    private var counted = 0
 
     private fun show(provider: String, answer: Int?) {
         compose.setContent {
@@ -51,8 +54,8 @@ class DescribeAllNotesTest {
                     onSaveKey = { _, _ -> },
                     onTestKey = {},
                     onRemoveKey = {},
-                    onDescribeAll = {
-                        asked++
+                    onDescribeAll = { countOnly ->
+                        if (countOnly) counted++ else asked++
                         answer
                     },
                     onBack = {},
@@ -70,12 +73,47 @@ class DescribeAllNotesTest {
     }
 
     @Test
-    fun describesEveryNotebooksNotesAndSaysHowMany() {
+    fun asksFirstThenDescribesEveryNotebooksNotesAndSaysHowMany() {
         show(AiKeys.ANTHROPIC, 5)
         compose.onNodeWithTag("aiDescribeAll").performScrollTo().assertIsEnabled().performClick()
         compose.waitForIdle()
+        // Nothing goes to the AI provider until the count is read and agreed to, as on the Mac.
+        assertEquals(1 to 0, counted to asked)
+        compose.onNodeWithText("Describe All Notes?").assertIsDisplayed()
+        compose.onNodeWithTag("describeNotesCount").assertTextEquals(AiDescriptionCopy.describeNotesWords(5))
+        compose.onNodeWithTag("describeNotesStart").assertTextEquals("Describe 5 Notes").performClick()
+        compose.waitForIdle()
         assertEquals(1, asked)
         compose.onNodeWithTag("aiDescribeAllSaid").performScrollTo().assertTextEquals("Describing 5 notes in the background.")
+    }
+
+    @Test
+    fun cancelSendsNothing() {
+        show(AiKeys.ANTHROPIC, 5)
+        compose.onNodeWithTag("aiDescribeAll").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitForIdle()
+        assertEquals(0, asked)
+        compose.onNodeWithTag("describeNotesStart").assertDoesNotExist()
+    }
+
+    @Test
+    fun withNothingToDescribeThereIsNothingToStart() {
+        show(AiKeys.ANTHROPIC, 0)
+        compose.onNodeWithTag("aiDescribeAll").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("describeNotesCount").assertTextEquals(AiDescriptionCopy.text("describeAll.none"))
+        compose.onNodeWithTag("describeNotesStart").assertIsNotEnabled()
+    }
+
+    @Test
+    fun saysWhenItCannotCountOrHasNoProvider() {
+        assertEquals("Couldn’t count the notes. Try again once the notebook is open.", describeNotesBody(NotesToDescribe.Unknown, ready = true))
+        assertEquals(
+            "No AI provider on this phone. Set one up in Settings → AI Descriptions.",
+            describeNotesBody(NotesToDescribe.Counting, ready = false),
+        )
     }
 
     @Test

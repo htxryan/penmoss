@@ -3,12 +3,14 @@ package app.penmoss.ui.note
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -93,9 +95,9 @@ class NoteInfoTest {
 
     @Test
     fun theDetailsReadAsTheWebsInfoPanel() {
-        val rows = infoRows(listOf("Projects", "Garden"), info, editedAt = NOW - 60_000, now = NOW)
+        val rows = infoRows(noteId, listOf("Projects", "Garden"), info, editedAt = NOW - 60_000, now = NOW)
         // No Kind row since T42 (A572, A653): a periodic note's label is at the top instead.
-        assertEquals(listOf("Folder", "Created", "Edited", "Saved", "Length"), rows.map { it.label })
+        assertEquals(listOf("Folder", "Created", "Edited", "Words", "Characters", "Reading Time", "ID"), rows.map { it.label })
         assertEquals("Projects / Garden", rows[0].value)
         assertEquals(shortWhen(ZonedDateTime.parse("2026-10-23T10:00:00-05:00").toInstant().toEpochMilli(), NOW), rows[1].value)
         assertEquals(InfoKind("Daily note", "2026-10-23"), infoKind(info))
@@ -104,23 +106,25 @@ class NoteInfoTest {
         assertEquals(null, infoKind(info.copy(kind = "note", period = null)))
         assertEquals(null, infoKind(info.copy(kind = "meeting")))
         assertEquals(null, infoKind(null))
-        val plain = infoRows(emptyList(), info.copy(kind = "note", period = null, created = null), editedAt = null, now = NOW)
-        // Before the page has counted and the sync state is known, ellipses, as the web's.
-        assertEquals(listOf("Top level", "Unknown", "—", "…", "…"), plain.map { it.value })
+        val plain = infoRows(noteId, emptyList(), info.copy(kind = "note", period = null, created = null), editedAt = null, now = NOW)
+        // Before the page has counted, ellipses, as the web's.
+        assertEquals(listOf("Top Level", "Unknown", "—", "…", "…", "…", noteId), plain.map { it.value })
         val counted = infoRows(
-            emptyList(), info, NOW, NOW,
-            saved = NoteSync(NoteSyncState.WAITING),
-            counts = NoteCounts(words = 1, characters = 5, minutes = 0, selection = null),
+            noteId, emptyList(), info, NOW, NOW,
+            counts = NoteCounts(words = 1204, characters = 6780, minutes = 5, selection = null),
         )
-        // The sync icon's words, and the web's status-bar counts (no reading time under a minute).
-        assertEquals("Waiting to Upload", counted[3].value)
-        assertEquals("1 word · 5 characters", counted[4].value)
-        // A plugin's note facts (Token Count's, PEN-389) follow Length, each under its own label.
+        // One row for each count, as the Mac's; under a minute reads as a dash.
+        assertEquals(listOf("1,204", "6,780", "5 min"), counted.subList(3, 6).map { it.value })
+        val short = infoRows(noteId, emptyList(), info, NOW, NOW, counts = NoteCounts(1, 5, 0, null))
+        assertEquals("—", short[5].value)
+        // A plugin's item has no text of its own to count.
+        assertEquals(listOf("Folder", "Created", "Edited", "ID"), infoRows(noteId, emptyList(), info, NOW, NOW, counted = false).map { it.label })
+        // A plugin's note facts (Token Count's, PEN-389) follow the counts, each under its own label.
         val tokens = infoRows(
-            emptyList(), info, NOW, NOW,
+            noteId, emptyList(), info, NOW, NOW,
             counts = NoteCounts(1, 5, 0, null, listOf(app.penmoss.engine.bridge.NoteFieldValue("Token Count", "2"))),
         )
-        assertEquals(InfoRow("Token Count", "2"), tokens.last())
+        assertEquals(InfoRow("Token Count", "2"), tokens[tokens.size - 2])
         assertEquals(counted.size + 1, tokens.size)
         // A date the phone cannot read is shown as written; before the page says, an ellipsis.
         assertEquals("yesterday-ish", createdLabel("yesterday-ish", NOW))
@@ -129,7 +133,7 @@ class NoteInfoTest {
             assertEquals("Oct 25", createdLabel("2026-10-25", NOW, ZoneId.of(zone)))
             assertEquals("Oct 25, 2025", createdLabel("2025-10-25", NOW, ZoneId.of(zone)))
         }
-        assertEquals("…", infoRows(emptyList(), null, null, NOW)[1].value)
+        assertEquals("…", infoRows(noteId, emptyList(), null, null, NOW)[1].value)
     }
 
     @Test
@@ -157,18 +161,12 @@ class NoteInfoTest {
                 PenmossTheme {
                     Box(Modifier.width(width)) {
                         InfoSheet(
-                            noteId = noteId,
                             // The longest label a row may have, as a Notebook row's on the web.
-                            rows = listOf(InfoRow("Notebook", "Personal")) + infoRows(listOf("Plans"), info, NOW, NOW),
+                            rows = listOf(InfoRow("Notebook", "Personal")) + infoRows(noteId, listOf("Plans"), info, NOW, NOW),
                             tags = emptyList(),
                             canTag = false,
-                            fields = listOf(InfoField("lastReviewed", "2026-10-01")),
-                            backlinks = BacklinksUi(loading = false, view = BacklinksView(emptyList(), emptyList(), BacklinksSource.ENGINE)),
-                            titleOf = { null },
                             onTags = {},
-                            onOpen = {},
                             onDismiss = {},
-                            now = NOW,
                             embedded = true,
                         )
                     }
@@ -188,17 +186,11 @@ class NoteInfoTest {
         compose.setContent {
             PenmossTheme {
                 InfoSheet(
-                    noteId = noteId,
-                    rows = infoRows(emptyList(), info, NOW, NOW),
+                    rows = infoRows(noteId, emptyList(), info, NOW, NOW),
                     tags = emptyList(),
                     canTag = true,
-                    fields = emptyList(),
-                    backlinks = BacklinksUi(loading = false, view = BacklinksView(emptyList(), emptyList(), BacklinksSource.ENGINE)),
-                    titleOf = { null },
                     onTags = {},
-                    onOpen = {},
                     onDismiss = {},
-                    now = NOW,
                     inline = listOf("t51test"),
                 )
             }
@@ -379,44 +371,76 @@ class NoteInfoTest {
     }
 
     @Test
-    fun theSheetShowsDetailsTagsFrontmatterAndBacklinksAndOpensThem() {
+    fun theSheetIsTheMacsMetadataInItsOrder() {
         val events = mutableListOf<String>()
-        val view = BacklinksView(
-            linked = listOf(linked("review", 20, listOf(ContextPart.Text("See "), ContextPart.Link(LinkRef(noteId, "Garden", null, null))))),
-            unlinked = listOf(UnlinkedNote("shop", "Shopping", listOf(SnippetPart("the ", false), SnippetPart("garden", true)))),
-            source = BacklinksSource.ENGINE,
-        )
         compose.setContent {
             PenmossTheme {
                 InfoSheet(
-                    noteId = noteId,
-                    rows = infoRows(listOf("Projects"), info, NOW, NOW),
+                    rows = infoRows(noteId, listOf("Projects"), info, NOW, NOW),
                     tags = listOf("garden", "plans"),
                     canTag = true,
-                    fields = info.fields,
-                    backlinks = BacklinksUi(loading = false, view = view),
-                    titleOf = { if (it == noteId) "Garden" else null },
                     onTags = { events += "tags" },
-                    onOpen = { events += "open:$it" },
                     onDismiss = { events += "dismiss" },
-                    now = NOW,
+                    notebook = "Personal",
                     kind = infoKind(info),
+                    key = InfoKey("PEN-7", conflict = false, onCopy = { events += "copy:$it" }, onEdit = { events += "edit" }),
                 )
             }
         }
-        compose.onNodeWithText("Projects").assertExists()
         // The label first, with its period, and no Kind row (A572, A653).
         compose.onNodeWithTag("infoKind").assertExists()
         compose.onNodeWithText("Daily note").assertExists()
         compose.onNodeWithText("2026-10-23").assertExists()
         compose.onNodeWithTag("infoRow-Kind").assertDoesNotExist()
+        // Then Tags, above Details.
         compose.onNodeWithText("#garden").assertExists()
         val list = compose.onNodeWithTag("infoList")
-        // One line lower with the label (A653): scrolled into the sheet's view first.
         list.performScrollToNode(hasTestTag("infoEditTags"))
         compose.onNodeWithTag("infoEditTags").performClick()
-        list.performScrollToNode(hasTestTag("frontmatter-tags"))
-        compose.onNodeWithText("[garden, plans]").assertExists()
+        // Details: the notebook and the key first, the id last; the key copies with a tap.
+        for (row in listOf("Notebook", "Key", "Folder", "Created", "Edited", "Words", "Characters", "Reading Time", "ID")) {
+            list.performScrollToNode(hasTestTag("infoRow-$row"))
+            compose.onNodeWithTag("infoRow-$row", useUnmergedTree = true).assertExists()
+        }
+        list.performScrollToNode(hasTestTag("infoRow-Key"))
+        compose.onNodeWithText("PEN-7").performClick()
+        compose.onNodeWithTag("infoEditKey").performClick()
+        assertEquals(listOf("tags", "copy:PEN-7", "edit"), events)
+        // The top bar's icon says whether it is saved, and the file's other fields are Properties.
+        compose.onNodeWithTag("infoRow-Saved").assertDoesNotExist()
+        compose.onNodeWithText("Frontmatter").assertDoesNotExist()
+    }
+
+    @Test
+    fun aBasesSheetIsItsDetailsAlone() {
+        compose.setContent {
+            PenmossTheme { InfoSheet(rows = listOf(InfoRow("Folder", "Top Level"), InfoRow(ID_ROW, "b1")), onDismiss = {}, base = true) }
+        }
+        compose.onNodeWithText("Metadata").assertExists()
+        compose.onNodeWithText("Details").assertExists()
+        compose.onNodeWithText("b1").assertExists()
+        compose.onNodeWithText("Tags").assertDoesNotExist()
+    }
+
+    private fun showBacklinks(view: BacklinksView, onOpen: (String) -> Unit = {}) = compose.setContent {
+        PenmossTheme {
+            LazyColumn(Modifier.testTag("links")) {
+                backlinksItems(noteId, BacklinksUi(loading = false, view = view), titleOf = { if (it == noteId) "Garden" else null }, onOpen = onOpen, now = NOW)
+            }
+        }
+    }
+
+    @Test
+    fun theLinksTabShowsBacklinksWithTheirTextAndOpensThem() {
+        val events = mutableListOf<String>()
+        showBacklinks(
+            BacklinksView(
+                linked = listOf(linked("review", 20, listOf(ContextPart.Text("See "), ContextPart.Link(LinkRef(noteId, "Garden", null, null))))),
+                unlinked = listOf(UnlinkedNote("shop", "Shopping", listOf(SnippetPart("the ", false), SnippetPart("garden", true)))),
+                source = BacklinksSource.ENGINE,
+            ),
+        ) { events += "open:$it" }
+        val list = compose.onNodeWithTag("links")
         list.performScrollToNode(hasText("Backlinks 1"))
         list.performScrollToNode(hasTestTag("linked-review"))
         compose.onNodeWithText("See Garden").assertExists()
@@ -424,32 +448,13 @@ class NoteInfoTest {
         list.performScrollToNode(hasTestTag("unlinked-shop"))
         compose.onNodeWithText("Unlinked Mentions 1").assertExists()
         compose.onNodeWithTag("unlinked-shop").performClick()
-        assertEquals(listOf("tags", "open:review", "open:shop"), events)
+        assertEquals(listOf("open:review", "open:shop"), events)
     }
 
     @Test
-    fun theSheetSaysSoWhenNothingLinksHere() {
-        compose.setContent {
-            PenmossTheme {
-                InfoSheet(
-                    noteId = noteId,
-                    rows = infoRows(emptyList(), info, NOW, NOW),
-                    tags = emptyList(),
-                    canTag = false,
-                    fields = emptyList(),
-                    backlinks = BacklinksUi(loading = false, view = BacklinksView(emptyList(), emptyList(), BacklinksSource.LOCAL)),
-                    titleOf = { null },
-                    onTags = {},
-                    onOpen = {},
-                    onDismiss = {},
-                    now = NOW,
-                )
-            }
-        }
-        val list = compose.onNodeWithTag("infoList")
-        // An ordinary note: no label.
-        compose.onNodeWithTag("infoKind").assertDoesNotExist()
-        compose.onNodeWithText("No tags yet.").assertExists()
+    fun theLinksTabSaysSoWhenNothingLinksHere() {
+        showBacklinks(BacklinksView(emptyList(), emptyList(), BacklinksSource.LOCAL))
+        val list = compose.onNodeWithTag("links")
         list.performScrollToNode(hasTestTag("noLinkedMentions"))
         compose.onNodeWithText("No other notes link here yet.").assertExists()
         compose.onNodeWithTag("backlinksNote").assertExists()
