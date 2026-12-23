@@ -215,7 +215,7 @@ export function Composer({
     if (document.activeElement === sendButton.current) field.current?.focus();
   };
   return (
-    <div className="comment-composer">
+    <div className="comment-composer" data-typed={body.trim() === initial.trim() ? undefined : ''}>
       <textarea
         ref={field}
         className="input"

@@ -6,6 +6,7 @@ import {
   longDate,
   parseIsoWeek,
   parsePlainDate,
+  shortDay,
   weekDays,
 } from '@penmoss/core/periodic';
 import type { Yjs14Replica } from '@penmoss/model/yjs14';
@@ -67,7 +68,11 @@ export function PeriodNav({ replica }: { replica: Yjs14Replica | null }) {
           <Icon name="chevL" size={14} />
           {addDays(date, -1).toString()}
         </button>
-        <span className="period-label">{longDate(date)}</span>
+        <span className="period-label">
+          <span className="period-long">{longDate(date)}</span>
+          {/* A bar too narrow for it (journal.css). */}
+          <span className="period-short">{shortDay(date)}</span>
+        </span>
         <button
           type="button"
           className="btn quiet"

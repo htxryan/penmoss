@@ -192,12 +192,14 @@ function BasePage({
     [layoutResult, view, titles, id, title],
   );
 
+  const page = useRef<HTMLElement>(null);
   const { saveCell, openRow, openInTab, newNote, moveCard, moveCards, newNoteIn } = useBaseActions({
     id,
     base,
     view,
     snapshot,
     schema,
+    page,
   });
 
   // What a note's actions do, for a base (the same commands as the palette's).
@@ -228,7 +230,12 @@ function BasePage({
   return (
     <>
       {stripEnd ? createPortal(actions, stripEnd) : null}
-      <section className="bx-page" aria-label={displayTitle(title)} data-testid="base-page">
+      <section
+        ref={page}
+        className="bx-page"
+        aria-label={displayTitle(title)}
+        data-testid="base-page"
+      >
         <div className="bx-head">
           {renaming ? (
             <BaseNameField

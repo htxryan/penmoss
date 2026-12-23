@@ -5,7 +5,7 @@ description: >-
   cache from actions/cache, and the Android SDK (.github/actions/android-sdk).
 inputs:
   cache:
-    description: "`save` restores Gradle's downloads and build cache and saves them after the job; `restore` only restores them (the android job saves them)"
+    description: "`save` restores Gradle's downloads and build cache and, on main, saves them after the job; `restore` only restores them (the android job saves them)"
     default: save
   robolectric:
     description: "'true': Robolectric's Android jars (~/.m2) are cached with Gradle's"
@@ -53,13 +53,15 @@ runs:
         key: gradle-${{ runner.os }}-${{ hashFiles('apps/android/**/*.gradle.kts', 'apps/android/gradle/libs.versions.toml', 'apps/android/gradle/wrapper/gradle-wrapper.properties') }}
         restore-keys: gradle-${{ runner.os }}-
 
-    # Gradle's build cache (A1524): the classes and test results of the newest run, saved by every
-    # run under a key of its own, so a pull request that leaves the Kotlin alone compiles nothing,
+    # Gradle's build cache (A1524): the classes and test results of main's newest run, saved under a
+    # key of its own, so a pull request that leaves the Kotlin alone compiles nothing,
     # and a test whose inputs (its classes, the contracts, the engine page: A8) are unchanged comes
     # from the cache. A run restores its own job's newest entry, else the android job's. Gradle
-    # drops entries no build has used for 7 days.
+    # drops entries no build has used for 7 days. Saved by main only, like the downloads (A2043):
+    # three pull requests' 2.5 GB entries pushed the downloads out of the 10 GB, every job then
+    # fetched everything, and one that Maven refused failed the run.
     - name: Cache Gradle's build cache
-      if: inputs.cache == 'save'
+      if: inputs.cache == 'save' && github.ref == 'refs/heads/main'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.gradle/caches/build-cache-1
@@ -69,12 +71,14 @@ runs:
           gradle-build-${{ runner.os }}-android-
 
     - name: Restore Gradle's build cache
-      if: inputs.cache == 'restore'
+      if: inputs.cache == 'restore' || github.ref != 'refs/heads/main'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.gradle/caches/build-cache-1
-        key: gradle-build-${{ runner.os }}-android-${{ github.run_id }}-${{ github.run_attempt }}
-        restore-keys: gradle-build-${{ runner.os }}-android-
+        key: gradle-build-${{ runner.os }}-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: |
+          gradle-build-${{ runner.os }}-${{ github.job }}-
+          gradle-build-${{ runner.os }}-android-
 
     - uses: ./.github/actions/android-sdk
       with:

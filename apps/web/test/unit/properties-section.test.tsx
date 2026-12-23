@@ -82,6 +82,12 @@ const row = (host: HTMLElement, name: string) =>
 const value = (host: HTMLElement, name: string) =>
   row(host, name).querySelector<HTMLInputElement>('[data-testid="property-value"]')!;
 
+/** Sets a field's text past React's own tracking of it, as typing does. */
+function typeInto(field: HTMLInputElement, text: string): void {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, text);
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
 describe('the Properties section (PEN-208)', () => {
   it('shows only Add Property… when the note has none', () => {
     const host = show(replica());
@@ -125,6 +131,46 @@ describe('the Properties section (PEN-208)', () => {
     act(() => void setProperty(r.doc, 'rating', null, null, 'number'));
     // An empty Number is still a Number field.
     expect(value(host, 'rating').type).toBe('number');
+  });
+
+  it('saves a number as it is left, and keeps the old one when it is half typed', () => {
+    const r = replica();
+    setProperty(r.doc, 'rating', 4);
+    const host = show(r);
+    const leave = (text: string, badInput: boolean) =>
+      act(() => {
+        const field = value(host, 'rating');
+        Object.defineProperty(field, 'validity', { configurable: true, value: { badInput } });
+        field.focus();
+        typeInto(field, text);
+        field.blur();
+      });
+    leave('3', false);
+    expect(readProperties(r.doc)).toEqual([{ name: 'rating', value: 3 }]);
+    // “5e”: the browser says the field is empty, and that it holds something bad.
+    leave('', true);
+    expect(readProperties(r.doc)).toEqual([{ name: 'rating', value: 3 }]);
+    expect(value(host, 'rating').value).toBe('3');
+    leave('', false);
+    expect(readProperties(r.doc)[0]!.value).toBeNull();
+  });
+
+  it('takes a pasted list as its items, and leaves the last in the field', () => {
+    const r = replica();
+    setProperty(r.doc, 'shelves', ['fiction']);
+    const host = show(r);
+    const field = row(host, 'shelves').querySelector<HTMLInputElement>(
+      '[data-testid="property-list-add"]',
+    )!;
+    act(() => {
+      typeInto(field, 'trees, fiction, , long reads');
+    });
+    expect(readProperties(r.doc)[0]!.value).toEqual(['fiction', 'trees']);
+    expect(field.value).toBe('long reads');
+    act(() => {
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    });
+    expect(readProperties(r.doc)[0]!.value).toEqual(['fiction', 'trees', 'long reads']);
   });
 
   it('suggests the names other notes use that this one lacks', () => {
