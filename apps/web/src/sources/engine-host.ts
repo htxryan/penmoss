@@ -139,6 +139,9 @@ const REPLY_PULL_MS = 10_000;
 /** …for this long, or until the thread's delivery is replied. */
 const REPLY_WATCH_MS = 10 * 60_000;
 
+/** How many records go into the store in one transaction: a window's own write waits for it. */
+const WRITE_PART = 100;
+
 export interface EngineHostOptions {
   readonly notebookId: string;
   readonly name: string;
@@ -207,6 +210,13 @@ export class GitEngineHost {
   private stopped = false;
   /** Records named by a window since the last adopt (null: read every record). */
   private named: Set<string> | null = new Set();
+  /** Records this host is writing: the store's word of them is not a window's change. */
+  private readonly writing = new Set<string>();
+  /** `adopted` changed since it was stored. */
+  private adoptedUnsaved = false;
+  /** Records a sync in progress wrote that the window is not told of yet, and how many it was. */
+  private untold: string[] = [];
+  private told = 0;
   private adopting: Promise<void> | null = null;
   private readonly now: () => number;
   private readonly offs: Array<() => void> = [];
@@ -236,7 +246,12 @@ export class GitEngineHost {
       ...(options.closingSyncMs !== undefined ? { closingSyncMs: options.closingSyncMs } : {}),
       ...(options.onlineSettleMs !== undefined ? { onlineSettleMs: options.onlineSettleMs } : {}),
       beforeSync: () => this.adoptStored(),
-      run: (signal) => this.engine!.sync({ signal }),
+      run: (signal) =>
+        this.engine!.sync({
+          signal,
+          onProgress: () => this.scheduler.progress(),
+          onApplied: () => this.showApplied(this.engine!),
+        }),
       cancel: () => this.options.transport.cancel?.(),
       onStart: () => {
         // What the last failure said stays until this one lands; `stoppedAt` stays too (R2-7).
@@ -425,8 +440,10 @@ export class GitEngineHost {
   changed(ids: readonly string[] | null): void {
     // Before the engine is open there is nothing to take them into: `start` reads every record.
     if (this.stopped || !this.engine) return;
-    if (ids === null) this.named = null;
-    else if (this.named) for (const id of ids) this.named.add(id);
+    const theirs = ids?.filter((id) => !this.writing.delete(id)) ?? null;
+    if (ids && ids.length > 0 && theirs?.length === 0) return;
+    if (theirs === null) this.named = null;
+    else if (this.named) for (const id of theirs) this.named.add(id);
     this.adopting ??= Promise.resolve()
       .then(() => this.adoptStored())
       .catch((error: unknown) => this.options.log?.('could not take in stored changes', error))
@@ -547,7 +564,7 @@ export class GitEngineHost {
         if (this.take(engine, record)) any = true;
       }
       await engine.save();
-      await this.storage.setAdopted(this.adopted);
+      await this.saveAdopted();
     });
     this.set(
       any && this.scheduler.offlineNow() && !this.scheduler.isSyncing ? this.offlineStatus() : {},
@@ -579,6 +596,7 @@ export class GitEngineHost {
       return false;
     }
     this.adopted.set(id, revOf(record));
+    this.adoptedUnsaved = true;
     if (this.unreadable.delete(id)) this.set({ unreadable: [...this.unreadable] });
     return changed;
   }
@@ -633,6 +651,8 @@ export class GitEngineHost {
   private async deliver(engine: GitNotebookEngine): Promise<void> {
     const changes = engine.takeGitChanges();
     if (changes.changed.length === 0 && !changes.workspaceChanged && changes.purged.length === 0) {
+      await this.saveAdopted();
+      await this.tellWritten();
       return;
     }
     await this.writeBack(engine, changes);
@@ -640,42 +660,102 @@ export class GitEngineHost {
 
   /** What the repository changed goes into the store, so every window shows it. */
   private async writeBack(engine: GitNotebookEngine, report: GitChanges): Promise<void> {
+    const written = await this.writeChanged(engine, report, (id, current) => {
+      // A window's change stored since the engine last looked is taken in first (synchronous),
+      // so the record written holds it too and nothing is skipped.
+      if (this.adopted.get(id) !== revOf(current)) this.take(engine, current);
+      // A window's copy that could not be read stays as it is, never written over (A886).
+      return !this.unreadable.has(id);
+    });
     const store = await this.options.store();
-    const written: string[] = [];
-    const ids = [...report.changed, ...(report.workspaceChanged ? [WORKSPACE_RECORD_KEY] : [])];
-    for (const id of ids) {
-      const doc = id === WORKSPACE_RECORD_KEY ? engine.replica.workspace : engine.replica.note(id);
-      if (!doc) continue;
-      let wrote: NoteRecord | null = null;
-      await store.update(id, (current) => {
-        // A window's change stored since the engine last looked is taken in first (synchronous),
-        // so the record written holds it too and nothing is skipped.
-        if (current && this.adopted.get(id) !== revOf(current)) this.take(engine, current);
-        // A window's copy that could not be read stays as it is, never written over (A886).
-        if (current && this.unreadable.has(id)) return null;
-        wrote = recordFromDoc(id, doc, {
-          unsynced: current?.unsynced ?? false,
-          updatedAt: editedAt(id, doc, current) ?? this.now(),
-        });
-        return wrote;
-      });
-      if (wrote) {
-        this.adopted.set(id, revOf(wrote));
-        written.push(id);
-      }
-    }
     for (const id of report.purged) {
       await store.delete?.(id);
       this.adopted.delete(id);
+      this.adoptedUnsaved = true;
       written.push(id);
     }
     await engine.exclusive(async () => {
       // The store holds it all now: not given again.
       engine.confirmGitChanges(report);
       await engine.save();
-      await this.storage.setAdopted(this.adopted);
+      await this.saveAdopted();
     });
-    if (written.length > 0) await this.options.written(written);
+    this.untold.push(...written);
+    await this.tellWritten();
+  }
+
+  /**
+   * During a sync that brings many notes (a first one): what it applied so far goes into the
+   * store, so the notebook fills in as it comes rather than showing nothing until the end. The
+   * engine has it saved already. A record a window changed meanwhile is left to `writeBack`,
+   * which takes that change in; so is a note deleted for good.
+   */
+  private async showApplied(engine: GitNotebookEngine): Promise<void> {
+    const changes = engine.takeGitChanges();
+    const written = await this.writeChanged(
+      engine,
+      changes,
+      (id, current) => this.adopted.get(id) === revOf(current),
+    );
+    engine.confirmGitChanges({
+      changed: written.filter((id) => id !== WORKSPACE_RECORD_KEY),
+      workspaceChanged: written.includes(WORKSPACE_RECORD_KEY),
+      purged: [],
+    });
+    this.untold.push(...written);
+    // The window reads its whole list again each time it is told: as many again as it was told of
+    // before, so that costs the same however big the notebook is.
+    if (this.untold.length >= this.told / 2) await this.tellWritten();
+    this.scheduler.progress();
+  }
+
+  /** Writes these changes into the store; `may` says whether a record there may be written over. */
+  private async writeChanged(
+    engine: GitNotebookEngine,
+    changes: GitChanges,
+    may: (id: string, current: NoteRecord) => boolean,
+  ): Promise<string[]> {
+    const store = await this.options.store();
+    const written: string[] = [];
+    const record = (id: string, current: NoteRecord | undefined): NoteRecord | null => {
+      if (current && !may(id, current)) return null;
+      const doc = id === WORKSPACE_RECORD_KEY ? engine.replica.workspace : engine.replica.note(id);
+      if (!doc) return null;
+      return recordFromDoc(id, doc, {
+        unsynced: current?.unsynced ?? false,
+        updatedAt: editedAt(id, doc, current) ?? this.now(),
+      });
+    };
+    const ids = [...changes.changed, ...(changes.workspaceChanged ? [WORKSPACE_RECORD_KEY] : [])];
+    for (let from = 0; from < ids.length; from += WRITE_PART) {
+      const part = ids.slice(from, from + WRITE_PART);
+      for (const id of part) this.writing.add(id);
+      try {
+        for (const wrote of await updateMany(store, part, record)) {
+          this.adopted.set(wrote.noteId, revOf(wrote));
+          this.adoptedUnsaved = true;
+          written.push(wrote.noteId);
+        }
+      } finally {
+        for (const id of part) this.writing.delete(id);
+      }
+    }
+    return written;
+  }
+
+  /** Stores what the engine has taken in, when that changed: one value for the whole notebook. */
+  private async saveAdopted(): Promise<void> {
+    if (!this.adoptedUnsaved) return;
+    this.adoptedUnsaved = false;
+    await this.storage.setAdopted(this.adopted);
+  }
+
+  /** Shows this window what was written to the store since it was last told. */
+  private async tellWritten(): Promise<void> {
+    const ids = this.untold;
+    this.untold = [];
+    this.told += ids.length;
+    if (ids.length > 0) await this.options.written(ids);
   }
 
   private failed(error: unknown, nextRetryAt: number): void {
@@ -714,6 +794,21 @@ export class GitEngineHost {
   get engineForTests(): GitNotebookEngine | null {
     return this.engine;
   }
+}
+
+/** `LocalNotes.updateMany`, or one at a time in a store without it. */
+async function updateMany(
+  store: LocalNotes,
+  ids: readonly string[],
+  fn: (id: string, current: NoteRecord | undefined) => NoteRecord | null,
+): Promise<NoteRecord[]> {
+  if (store.updateMany) return store.updateMany(ids, fn);
+  const written: NoteRecord[] = [];
+  for (const id of ids) {
+    const wrote = await store.update(id, (current) => fn(id, current));
+    if (wrote) written.push(wrote);
+  }
+  return written;
 }
 
 /** A record's version as the engine remembers it (records from before `rev` by their time). */

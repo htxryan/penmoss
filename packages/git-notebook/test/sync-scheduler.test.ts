@@ -287,6 +287,33 @@ describe('SyncScheduler', () => {
     h.scheduler.stop();
   });
 
+  it('counts the limit from the last progress, except as it closes (A859)', async () => {
+    const h = createHarness({ syncLimitMs: 1_000 });
+    const p = h.scheduler.syncNow('now');
+    for (let i = 0; i < 5; i += 1) {
+      await vi.advanceTimersByTimeAsync(900);
+      h.scheduler.progress();
+    }
+    expect(h.state.cancels).toBe(0);
+    await vi.advanceTimersByTimeAsync(1_000);
+    await p;
+    expect(h.state.cancels).toBe(1);
+    expect(h.state.failed[0]!.error).toBeInstanceOf(SyncTimeout);
+    // Nothing runs: nothing to start again.
+    h.scheduler.progress();
+    h.scheduler.stop();
+
+    // A sync given its own limit (Android's background run) keeps it.
+    const own = createHarness({ syncLimitMs: 60_000 });
+    const q = own.scheduler.syncNow('background', 1_000);
+    await vi.advanceTimersByTimeAsync(900);
+    own.scheduler.progress();
+    await vi.advanceTimersByTimeAsync(100);
+    await q;
+    expect(own.state.cancels).toBe(1);
+    own.scheduler.stop();
+  });
+
   it('respects beforeClose cancelOnTimeout (Mac quit vs Android plain pause + sticky upgrade)', async () => {
     // Plain pause (cancelOnTimeout = false) never cancels an in-flight push at the closing limit.
     const android = createHarness({ syncLimitMs: 10_000, closingSyncMs: 500 });

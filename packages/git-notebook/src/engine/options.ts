@@ -80,6 +80,14 @@ export interface SyncOptions {
    * running). Changes are kept, as after any failure.
    */
   readonly signal?: AbortSignal;
+  /**
+   * As a sync that brings many notes goes on: another part of them is applied and saved, so a
+   * client can show them before the rest (`takeGitChanges`, `confirmGitChanges`; never
+   * `exclusive`, the sync holds it). What it does not confirm is in the report as usual.
+   */
+  readonly onApplied?: () => Promise<void>;
+  /** The sync did some work since it last said so: it is slow, not stuck (A859). */
+  readonly onProgress?: () => void;
   /** Test hook: between building a commit and pushing it (throw to crash there). */
   readonly beforePush?: (commit: string) => void | Promise<void>;
   /** Test hook: once the push landed, before the engine records it (throw to lose it). */

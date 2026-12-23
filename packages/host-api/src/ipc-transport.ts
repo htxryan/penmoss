@@ -14,7 +14,7 @@ export class IpcGitTransport extends OpTransport {
     /** `docs/notes/` (with the slash) or ''. */
     root: string,
   ) {
-    super((op, args) => git.op(localId, op, args), root);
+    super((op, args) => git.op(localId, op, args), root, git.wholeReads ?? false);
   }
 
   /** Stops every git of this notebook now (A852); resolves once main has stopped them. */

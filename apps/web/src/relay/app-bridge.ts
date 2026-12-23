@@ -152,6 +152,8 @@ export function appDesktop(options: Options): PenmossDesktop {
   });
 
   const git: HostGit = {
+    // The relay reads GitHub's API, a tarball for many files.
+    wholeReads: true,
     list: async () => (await relay.notebooks()).map((each) => appNotebook(each, !browser)),
     onChange: (listener) => {
       return changed.subscribe(listener);

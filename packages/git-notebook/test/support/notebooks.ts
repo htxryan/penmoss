@@ -75,7 +75,12 @@ export function testNotebook(
       /** More engine options (a log size cap, a deliberate bug). */
       readonly engine?: Pick<
         EngineOptions,
-        'maxLogBytes' | 'mutation' | 'log' | 'retireWriterAfterIds' | 'maxActorBytes'
+        | 'maxLogBytes'
+        | 'mutation'
+        | 'log'
+        | 'retireWriterAfterIds'
+        | 'maxActorBytes'
+        | 'confirmDelivery'
       >;
     } = {},
   ): Promise<TestClone> => {
