@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { menuTemplate, toAccelerator, type MenuModel } from '../../src/menu';
+import { menuTemplate, parseMenus, toAccelerator, type MenuModel } from '../../src/menu';
 
 describe('menu accelerators', () => {
   it('turns registry combinations into Electron accelerators', () => {
@@ -31,6 +31,29 @@ describe('menu accelerators', () => {
       ],
     },
   ];
+
+  it('puts items that name a submenu in one, where the first of them is', () => {
+    const item = (id: string, submenu?: string) => ({
+      id,
+      title: id,
+      keys: [],
+      ...(submenu ? { submenu } : {}),
+    });
+    const model = parseMenus([
+      { label: 'Insert', groups: [[item('a'), item('b', 'More'), item('c'), item('d', 'More')]] },
+    ]);
+    const insert = menuTemplate(model!, {
+      platform: 'darwin',
+      appName: 'Penmoss',
+      devTools: false,
+      onCommand: () => undefined,
+    }).find((menu) => menu.label === 'Insert')!.submenu as Electron.MenuItemConstructorOptions[];
+    expect(insert.map((each) => each.label)).toEqual(['a', 'More', 'c']);
+    const more = insert[1]!.submenu as Electron.MenuItemConstructorOptions[];
+    expect(more.map((each) => each.id)).toEqual(['b', 'd']);
+    const bad = [{ ...item('a'), submenu: 1 }];
+    expect(parseMenus([{ label: 'Insert', groups: [bad] }])).toBeNull();
+  });
 
   it('surrounds the page’s command menus with the system’s own items on a Mac', () => {
     const chosen: Array<[string, string | null]> = [];

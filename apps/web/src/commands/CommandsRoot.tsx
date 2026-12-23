@@ -56,6 +56,7 @@ import {
   folderChoices,
   FolderPicker,
   ImportObsidianDialog,
+  MovedToast,
   useFolderTree,
   useWorkspace,
 } from '../workspace';
@@ -426,6 +427,7 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
       <FeatureCommands />
       <ItemIconPicker />
       <TrashedToast />
+      <MovedToast />
       <FeedbackToasts />
       {renderOverlay()}
     </>
@@ -442,6 +444,7 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
             key={overlay.mode}
             mode={overlay.mode}
             list={openList}
+            currentId={overlay.mode === 'newTab' ? null : currentNoteId}
             onClose={() => (overlay.mode === 'newTab' ? leaveNewTab() : close())}
             onOpenNote={overlay.mode === 'newTab' ? openInNewTab : openNote}
             onRunCommand={(id) => {

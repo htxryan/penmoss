@@ -1032,9 +1032,16 @@ describe('the first run (A1030, First Run C)', () => {
     const { git } = macGit();
     const sources = new Sources({ git, makeGit: fakeSource() });
     await sources.load();
+    const done = vi.fn();
+    Object.assign(window, {
+      penmossDesktop: { git, capture: { done } } as unknown as PenmossDesktop,
+    });
     render(sources, true);
     expect($('first-run-capture')).not.toBeNull();
     expect($('first-run')).toBeNull();
+    // Escape closes the window, as it does with a notebook.
+    act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
+    expect(done).toHaveBeenCalledWith(false);
   });
 
   it('opens the app at once when there is a notebook, its root the Journal notebook', async () => {

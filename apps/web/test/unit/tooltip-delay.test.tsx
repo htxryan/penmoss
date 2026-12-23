@@ -120,6 +120,19 @@ describe('the tooltip layer (PEN-70)', () => {
     expect(tooltip()).toBeNull();
   });
 
+  it('lets the pointer through frames while a control is hovered, so leaving into one is seen', () => {
+    renderLayer();
+    const through = () => 'tipHover' in document.documentElement.dataset;
+    expect(through()).toBe(false);
+    hover(first);
+    expect(through()).toBe(true);
+    wait(1000);
+    expect(tooltip()).not.toBeNull();
+    hover(document.body);
+    expect(tooltip()).toBeNull();
+    expect(through()).toBe(false);
+  });
+
   it('uses each chosen delay, and a change applies to the next hover (AC4)', () => {
     renderLayer();
     for (const delay of [500, 1500, 2000]) {

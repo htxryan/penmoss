@@ -245,6 +245,8 @@ export const WORKSPACE_CLICKS: readonly string[] = [
   'tree.open',
   'tree.reorder.done',
   'tree.sort-order.choose',
+  'tree.toast.dismiss',
+  'tree.toast.undo',
   'tree.toggle',
   'tree.transfer.copy',
   'tree.transfer.copy-tags',

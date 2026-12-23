@@ -28,6 +28,7 @@ import { isToggleClick, toggled, treeNoteClick } from './selection';
 import { folderTreeOf, useFolderTree } from './tree';
 import { useTreeCommands } from './tree-commands';
 import { findRow, rowElement } from './tree-dom';
+import { offerMoveUndo } from './moved';
 import { useTreeDrop } from './tree-drop';
 import { onTreeKeyDown } from './tree-keys';
 import { useTreeSelection } from './tree-selection';
@@ -394,6 +395,7 @@ export function FolderTree({
       if (plan.type === 'move') actions.setDialog({ kind: 'clash', plan, existing });
     },
     onCrossNotebookDrop: actions.handleCrossNotebookDrop,
+    onMoved: (before) => offerMoveUndo(workspace, before, freshTree()),
     onMessage: actions.say,
     focusRow,
   });

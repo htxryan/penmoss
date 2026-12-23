@@ -158,11 +158,11 @@ export function AgentActivitySettings() {
         </p>
       ))}
       {sources.length === 0 ? (
-        <p className="muted" data-testid="agent-activity-empty">
+        <p className="muted settings-help" data-testid="agent-activity-empty">
           No notebooks on this Mac yet.
         </p>
       ) : shown.length === 0 ? (
-        <p className="muted" data-testid="agent-activity-empty">
+        <p className="muted settings-help" data-testid="agent-activity-empty">
           {reading
             ? 'Reading the branches…'
             : items.length === 0

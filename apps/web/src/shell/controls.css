@@ -481,6 +481,11 @@
 }
 
 /* Tooltips (T36, A189): one layer, after a control's data-tip (shell/Tooltip.tsx). */
+/* While a control's tooltip waits or shows, so the pointer moving off it into a page is seen. */
+:root[data-tip-hover] iframe {
+  pointer-events: none;
+}
+
 .tooltip {
   position: fixed;
   z-index: 120;

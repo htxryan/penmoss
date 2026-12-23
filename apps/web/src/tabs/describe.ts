@@ -183,14 +183,15 @@ export function useTabFaces(state: TabsState | null, look: BadgeLook): TabFace[]
           : entry.title,
       ]),
     );
-    // As its page says: a stale link, or a note deleted for good, once every notebook is read.
-    const gone = (id: string) =>
-      !syncing && registry.sourceOfNote(id)?.notes.knows(id) === false
-        ? 'Note Not Found'
-        : undefined;
+    // One in Trash keeps its title; else as its page says: a stale link, or a note deleted for good, once every notebook is read.
+    const unlisted = (id: string) => {
+      const notes = registry.sourceOfNote(id)?.notes;
+      if (notes?.knows(id)) return notes.localTrash().find((entry) => entry.id === id)?.title;
+      return !syncing && notes?.knows(id) === false ? 'Note Not Found' : undefined;
+    };
     return describeTabs(state, {
       sourceOf: (id) => registry.sourceOfNote(id),
-      titleOf: (id) => titles.get(id) ?? gone(id),
+      titleOf: (id) => titles.get(id) ?? unlisted(id),
       look,
     });
   }, [state, list, registry, look, keyed, syncing]);

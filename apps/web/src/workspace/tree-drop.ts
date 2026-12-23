@@ -42,6 +42,7 @@ import {
   type MovePlan,
   type Row,
 } from './model';
+import { placesOf, type Place } from './moved';
 import { rowElement } from './tree-dom';
 
 /** Where a drop would land now: on a row, on the top level, or nowhere. */
@@ -239,6 +240,7 @@ export function useTreeDrop({
   freshTree,
   onClash,
   onCrossNotebookDrop,
+  onMoved,
   onMessage,
   focusRow,
 }: {
@@ -259,6 +261,8 @@ export function useTreeDrop({
   onClash: (plan: MovePlan, existing: FolderNode) => void;
   /** Items dragged from another open notebook into `folderId` (null: top level) of this notebook. */
   onCrossNotebookDrop: (session: DragSession, folderId: string | null) => void;
+  /** A drop moved something: where each item was before it. */
+  onMoved: (before: readonly Place[]) => void;
   /** User-facing status/error toast. */
   onMessage: (text: string, tone?: ToastTone) => void;
   focusRow: (key: string) => void;
@@ -491,6 +495,7 @@ export function useTreeDrop({
     }
 
     const { items, primary, draggingKeys } = active;
+    const before = placesOf(tree, items);
     if (items.length === 1) {
       const item = items[0]!;
       const plan = planDrop(tree, item, resolved);
@@ -499,7 +504,10 @@ export function useTreeDrop({
         onClash(plan, existing);
         return;
       }
-      if (run(plan)) focusRow(rowKey(item));
+      if (run(plan)) {
+        onMoved(before);
+        focusRow(rowKey(item));
+      }
       return;
     }
 
@@ -533,7 +541,10 @@ export function useTreeDrop({
     } else if (clashes.length > 1) {
       onMessage(`Skipped ${clashes.length} folders whose names already exist there.`, 'error');
     }
-    if (moved) focusRow(rowKey(primary));
+    if (moved) {
+      onMoved(before);
+      focusRow(rowKey(primary));
+    }
   };
 
   const onDragLeave = (event: DragEvent<HTMLElement>) => {

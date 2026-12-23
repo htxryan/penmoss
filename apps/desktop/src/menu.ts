@@ -23,6 +23,8 @@ interface MenuItemModel {
    * Absent: a plain item.
    */
   readonly checked?: boolean;
+  /** The submenu it sits in, where its group's first item with the same one is. */
+  readonly submenu?: string;
 }
 
 export interface MenuModel {
@@ -114,7 +116,10 @@ export function parseMenus(value: unknown): MenuModel[] | null {
       if (total > MENU_LIMITS.total) return null;
       const items: MenuItemModel[] = [];
       for (const item of group as unknown[]) {
-        const { id, title, keys, enabled, checked } = (item ?? {}) as Record<string, unknown>;
+        const { id, title, keys, enabled, checked, submenu } = (item ?? {}) as Record<
+          string,
+          unknown
+        >;
         if (
           !text(id) ||
           !text(title) ||
@@ -122,7 +127,8 @@ export function parseMenus(value: unknown): MenuModel[] | null {
           keys.length > MENU_LIMITS.keys ||
           !keys.every((k) => text(k, 40)) ||
           (enabled !== undefined && typeof enabled !== 'boolean') ||
-          (checked !== undefined && typeof checked !== 'boolean')
+          (checked !== undefined && typeof checked !== 'boolean') ||
+          (submenu !== undefined && !text(submenu))
         ) {
           return null;
         }
@@ -132,6 +138,7 @@ export function parseMenus(value: unknown): MenuModel[] | null {
           keys: keys as string[],
           ...(enabled === false ? { enabled: false } : {}),
           ...(typeof checked === 'boolean' ? { checked } : {}),
+          ...(typeof submenu === 'string' ? { submenu } : {}),
         });
       }
       parsed.push(items);
@@ -147,22 +154,43 @@ function commandItems(
   items: readonly MenuItemModel[],
   options: TemplateOptions,
 ): MenuItemConstructorOptions[] {
-  return items.map((item) => {
-    const accelerator = item.keys[0] ? toAccelerator(item.keys[0]) : null;
-    return {
-      id: item.id,
-      label: item.title,
-      ...(accelerator ? { accelerator } : {}),
-      // Greyed out when it cannot run now; its keys then reach the page, which does nothing.
-      enabled: item.enabled !== false,
-      // A checkbox shows the page's state; a click ticks it at once, and the page sends the
-      // real state back with its next menus.
-      ...(item.checked !== undefined ? { type: 'checkbox' as const, checked: item.checked } : {}),
-      // `event` is missing when something calls `click()` itself (VoiceOver, tests).
-      click: (_menuItem, _window, event?: Partial<Electron.KeyboardEvent>) =>
-        options.onCommand(item.id, event?.triggeredByAccelerator ? accelerator : null),
-    };
-  });
+  const out: MenuItemConstructorOptions[] = [];
+  const submenus = new Map<string, MenuItemConstructorOptions[]>();
+  for (const item of items) {
+    const built = commandItem(item, options);
+    if (item.submenu === undefined) {
+      out.push(built);
+      continue;
+    }
+    const inside = submenus.get(item.submenu);
+    if (inside) {
+      inside.push(built);
+      continue;
+    }
+    const submenu = [built];
+    submenus.set(item.submenu, submenu);
+    // An id like every item's, from its name.
+    const id = `submenu.${item.submenu.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+    out.push({ id, label: item.submenu, submenu });
+  }
+  return out;
+}
+
+function commandItem(item: MenuItemModel, options: TemplateOptions): MenuItemConstructorOptions {
+  const accelerator = item.keys[0] ? toAccelerator(item.keys[0]) : null;
+  return {
+    id: item.id,
+    label: item.title,
+    ...(accelerator ? { accelerator } : {}),
+    // Greyed out when it cannot run now; its keys then reach the page, which does nothing.
+    enabled: item.enabled !== false,
+    // A checkbox shows the page's state; a click ticks it at once, and the page sends the
+    // real state back with its next menus.
+    ...(item.checked !== undefined ? { type: 'checkbox' as const, checked: item.checked } : {}),
+    // `event` is missing when something calls `click()` itself (VoiceOver, tests).
+    click: (_menuItem, _window, event?: Partial<Electron.KeyboardEvent>) =>
+      options.onCommand(item.id, event?.triggeredByAccelerator ? accelerator : null),
+  };
 }
 
 /** Groups joined by separators. */
