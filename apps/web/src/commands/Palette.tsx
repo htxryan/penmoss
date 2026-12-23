@@ -190,7 +190,7 @@ export function Palette({
         key: `note:${note.id}`,
         note,
         match: { score: 0, indices: [] },
-        group: 'Recent notes',
+        group: 'Recent Notes',
       }));
       const commandItems = runnable.map((command): Item => ({
         kind: 'command',

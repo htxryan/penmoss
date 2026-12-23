@@ -25,6 +25,7 @@ import {
   PickerField,
   PickerListbox,
   usePickerList,
+  useReturnFocus,
 } from '../../shell';
 import { PluginRows } from './PluginRows';
 import type { GitSource } from '../../sources';
@@ -74,6 +75,7 @@ export function InstallFromGitHub({
   /** A new plugin is in the notebook: Settings asks to turn it on here (PEN-339). */
   readonly onInstalled?: (plugin: RegisteredPlugin) => void;
 }) {
+  useReturnFocus();
   const github = desktop()?.github ?? null;
   const [stage, setStage] = useState<Stage>(
     start.at === 'pick' ? { at: 'pick' } : { at: 'loading', repo: start.repo },

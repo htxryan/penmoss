@@ -66,6 +66,7 @@ import { hostWords, isOpen, useAllSources } from '../sources';
 import './first-run.css';
 import './first-run-steps.css';
 import { bestEffort } from '@penmoss/core/best-effort';
+import { useReturnFocus } from '../shell';
 
 /** Renders `children` once there is a notebook; the first run (or a wait) until then. */
 export function FirstRunGate({
@@ -172,6 +173,7 @@ export function AddNotebook({
   /** Where a set-up notebook opens; the notebook's page in Settings unless given (the relay's). */
   onAdded?: (notebookId: string | null) => void;
 }) {
+  useReturnFocus();
   useEffect(() => {
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;

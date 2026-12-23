@@ -57,10 +57,13 @@
   background: color-mix(in oklab, var(--pm-shadow-color) 30%, transparent);
 }
 
-.confirm h2 {
+/* `:root`, so a page's own rule for its title (Tags, Settings) never sizes a dialog opened there. */
+:root .confirm h2 {
   margin: 0 0 0.5rem;
   font-size: var(--pm-text-dialog-title);
   font-weight: var(--pm-weight-dialog-title);
+  line-height: var(--pm-leading-dialog-title);
+  letter-spacing: normal;
 }
 
 .confirm p {

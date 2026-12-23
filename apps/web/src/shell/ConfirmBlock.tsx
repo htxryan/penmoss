@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { useReturnFocus } from './use-return-focus';
 
 /**
  * An inline confirmation's frame (PEN-137, A938 amended): the question in Title Case on its own
@@ -8,7 +9,8 @@ import { useEffect, useRef, type ReactNode } from 'react';
  *
  * Given `onCancel`, it asks as a destructive question does (Privacy's, CommentsPanel's Delete
  * Thread): focus moves to its Cancel (the `data-ui="dismiss"` button) as it opens, scrolled into
- * view, and Escape cancels, so nothing is deleted by a stray key.
+ * view, and Escape cancels, so nothing is deleted by a stray key. The button that asked has the
+ * focus again once it is answered.
  */
 export function ConfirmBlock({
   title,
@@ -27,6 +29,7 @@ export function ConfirmBlock({
 }) {
   const block = useRef<HTMLDivElement>(null);
   const cancels = onCancel !== undefined;
+  useReturnFocus(cancels);
   useEffect(() => {
     if (!cancels) return;
     const cancel = block.current?.querySelector<HTMLElement>('[data-ui="dismiss"]');

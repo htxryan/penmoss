@@ -59,6 +59,14 @@ function MarkdownSource({
     if (element.textContent !== body) element.textContent = body;
   }, [body]);
 
+  // The focus was in the note, which this hides: the text takes it, from its start.
+  useEffect(() => {
+    const focused = document.activeElement;
+    if (focused === null || focused === document.body || focused.getClientRects().length === 0) {
+      bodyRef.current?.focus({ preventScroll: true });
+    }
+  }, []);
+
   const flush = () => {
     if (timer.current !== null) clearTimeout(timer.current);
     timer.current = null;

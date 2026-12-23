@@ -7,6 +7,7 @@ body {
   background: var(--pm-bg);
   color: var(--pm-fg);
   font-family: var(--pm-font, system-ui, sans-serif);
+  font-size: var(--pm-text-item, 0.8125rem);
 }
 #map {
   position: absolute;
@@ -81,4 +82,27 @@ body {
 }
 .keep:hover {
   background: var(--pm-hover);
+}
+/* MapLibre's own buttons (zoom, its credits) are white with rounded corners: the app's instead. */
+.maplibregl-ctrl-group,
+.maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact {
+  border-radius: 0;
+  background: var(--pm-raised);
+  color: var(--pm-fg);
+}
+.maplibregl-ctrl-group:not(:empty) {
+  box-shadow: 0 0 0 1px var(--pm-border);
+}
+.maplibregl-ctrl-group button + button {
+  border-top-color: var(--pm-border);
+}
+.maplibregl-ctrl-group button:not(:disabled):hover {
+  background: var(--pm-hover);
+}
+.maplibregl-ctrl-attrib a {
+  color: var(--pm-fg);
+}
+:root[data-dark] .maplibregl-ctrl button .maplibregl-ctrl-icon,
+:root[data-dark] .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
 }

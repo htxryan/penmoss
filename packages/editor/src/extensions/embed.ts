@@ -141,8 +141,9 @@ export function embedExtension(
             return false;
           }
           const ref = linkRefOf(selection.node.attrs);
-          if (!services || !ref.noteId) return false;
-          services.open(ref.noteId, ref.heading);
+          const noteId = ref.noteId ?? services?.resolve(ref.target.trim());
+          if (!services || !noteId) return false;
+          services.open(noteId, ref.heading);
           return true;
         },
       };
@@ -231,6 +232,8 @@ class EmbedView implements NodeView {
   private readonly watches = new Map<string, () => void>();
   /** Each title the last render showed, by note id. */
   private titles = new Map<string, string | null>();
+  /** Names the last render found no note for: one may be made, or arrive. */
+  private readonly unnamed = new Set<string>();
   /** Whether the last render had a note missing on this device. */
   private missing = false;
   /** Attachment images in the rendered content, given back on the next render. */
@@ -262,7 +265,7 @@ class EmbedView implements NodeView {
     this.title.dataset['event'] = 'editor.embed.open';
     this.title.addEventListener('click', (event) => {
       event.preventDefault();
-      this.openRef(linkRefOf(this.node.attrs), openWhere(event));
+      this.openRef(this.named(linkRefOf(this.node.attrs)), openWhere(event));
     });
     head.append(mark, this.title);
     this.body = doc.createElement('div');
@@ -329,7 +332,7 @@ class EmbedView implements NodeView {
 
   /** The note list changed: render again only if a title shown changed, or a note may have arrived. */
   private listChanged(): void {
-    if (this.missing) {
+    if (this.missing || [...this.unnamed].some((name) => this.services?.resolve(name))) {
       this.schedule();
       return;
     }
@@ -379,9 +382,20 @@ class EmbedView implements NodeView {
     }
   }
 
+  /**
+   * An embed written outside Penmoss (an agent, an import) names its note only by title: the note
+   * of that name, when there is one, as a link does (PEN-369). The stored reference stays as it is.
+   */
+  private named(ref: LinkRef): LinkRef {
+    if (ref.noteId) return ref;
+    const noteId = this.services?.resolve(ref.target.trim()) ?? null;
+    return noteId ? { ...ref, noteId } : ref;
+  }
+
   private async render(): Promise<void> {
     const id = ++this.renderId;
-    const ref = linkRefOf(this.node.attrs);
+    const ref = this.named(linkRefOf(this.node.attrs));
+    this.unnamed.clear();
     const host = this.services?.noteId ?? null;
     const watched = new Set<string>();
     const doc = this.view.dom.ownerDocument;
@@ -433,6 +447,7 @@ class EmbedView implements NodeView {
     const doc = this.view.dom.ownerDocument;
     const resolved = await resolveEmbed(ref, chain, this.services);
     states.push(resolved.kind);
+    if (resolved.kind === 'unresolved') this.unnamed.add(ref.target.trim());
     // Followed: notes shown here (a section, or a note without the heading, which may gain it).
     if (ref.noteId && (resolved.kind === 'section' || resolved.kind === 'no-heading')) {
       watched.add(ref.noteId);
@@ -452,11 +467,13 @@ class EmbedView implements NodeView {
     }
     // Nested embeds: rendered in place, with this note added to their chain.
     for (const nested of [...content.querySelectorAll<HTMLElement>('div[data-embed]')]) {
-      const inner = linkRefOf({
-        noteId: nested.getAttribute('data-note-id'),
-        target: nested.getAttribute('data-target') ?? '',
-        heading: nested.getAttribute('data-heading'),
-      });
+      const inner = this.named(
+        linkRefOf({
+          noteId: nested.getAttribute('data-note-id'),
+          target: nested.getAttribute('data-target') ?? '',
+          heading: nested.getAttribute('data-heading'),
+        }),
+      );
       const box = doc.createElement('div');
       box.className = 'pm-embed pm-embed-nested';
       const head = doc.createElement('div');

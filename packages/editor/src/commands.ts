@@ -396,13 +396,17 @@ const SYMBOL_COMMAND = /^editor\.symbol([1-9])$/;
 
 /**
  * A symbol command's title for the person's list (T51 item 12, A940): "Toggle Symbol ★" for
- * the glyph in its slot; undefined for any other command, and for a slot the list does not
- * fill (its own title, "Toggle Symbol 4", stands).
+ * the glyph in its slot; null for a slot the list does not fill, whose command does nothing;
+ * undefined for any other command.
  */
-export function symbolCommandTitle(id: string, symbols: readonly LineSymbol[]): string | undefined {
+export function symbolCommandTitle(
+  id: string,
+  symbols: readonly LineSymbol[],
+): string | null | undefined {
   const slot = SYMBOL_COMMAND.exec(id)?.[1];
-  const symbol = slot === undefined ? undefined : symbols[Number(slot) - 1];
-  if (!symbol) return undefined;
+  if (slot === undefined) return undefined;
+  const symbol = symbols[Number(slot) - 1];
+  if (!symbol) return null;
   // A list item slot is named by what it is: "Toggle Checkbox" (A1632).
   return symbol.kind ? `Toggle ${symbol.name}` : `Toggle Symbol ${symbol.glyph}`;
 }

@@ -1,0 +1,91 @@
+# Temporary (never merged): walks the web app on GitHub's machines, from this branch only.
+name: Polish review
+on:
+  push:
+    branches: [claude/project-thread-9x8xf7]
+permissions:
+  contents: read
+concurrency:
+  group: polish-review
+  cancel-in-progress: true
+jobs:
+  monkey:
+    name: Monkey (${{ matrix.first }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        first: [1000, 2000, 3000, 4000]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - env:
+          PENMOSS_MONKEY_REPORT: '1'
+          PENMOSS_MONKEY_RUNS: '900'
+          PENMOSS_MONKEY_FIRST: ${{ matrix.first }}
+        run: cd packages/editor && pnpm exec vitest run test/monkey.test.ts 2>&1 | tee monkey.txt
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: monkey-${{ matrix.first }}
+          path: packages/editor/monkey.txt
+          retention-days: 7
+  specs:
+    name: Specs
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/browser-suite
+        with:
+          run: >-
+            pnpm --filter @penmoss/web exec playwright test --trace off --reporter=line
+            dialog-fidelity.spec.ts a11y.spec.ts commands.spec.ts
+          run-minutes: '40'
+  walk:
+    name: Walk (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: editor, run: editor }
+          - { name: light-wide, run: 'screens commands', plugins: 1 }
+          - { name: light-phone, run: 'screens commands', w: 390, h: 844, plugins: 1 }
+    env:
+      TZ: America/Chicago
+      LIVE_RUN: pre ${{ matrix.run }}
+      LIVE_PART: ${{ matrix.part || 0 }}
+      LIVE_PARTS: '4'
+      LIVE_SCHEME: ${{ matrix.scheme || 'light' }}
+      LIVE_W: ${{ matrix.w || 1280 }}
+      LIVE_H: ${{ matrix.h || 800 }}
+      LIVE_PLUGINS: ${{ matrix.plugins || 0 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # The Mac's own font isn't here; Inter is close to its widths, the image's fallback isn't.
+      - run: |
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -y -q fonts-inter fonts-noto-cjk fonts-noto-color-emoji fonts-symbola fonts-noto-core > /dev/null
+          mkdir -p ~/.config/fontconfig
+          printf '%s' '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig><alias binding="same"><family>system-ui</family><prefer><family>Inter</family></prefer></alias><alias binding="same"><family>sans-serif</family><prefer><family>Inter</family></prefer></alias></fontconfig>' > ~/.config/fontconfig/fonts.conf
+          fc-cache -f; fc-match sans-serif; fc-match system-ui
+      - uses: ./.github/actions/browser-suite
+        with:
+          run: bash apps/web/test/e2e/_live/run.sh
+          run-minutes: '50'
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: walk-${{ matrix.name }}
+          path: live-out/
+          retention-days: 7

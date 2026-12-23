@@ -108,6 +108,12 @@
   font-weight: var(--pm-weight-dialog-title);
 }
 
+/* The buttons keep one row on a phone; a long title is what wraps. */
+.dlg-title > .row {
+  flex: none;
+  flex-wrap: nowrap;
+}
+
 .dlg-title .muted {
   display: inline-flex;
   gap: 0.35rem;

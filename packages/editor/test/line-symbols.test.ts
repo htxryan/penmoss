@@ -892,7 +892,7 @@ describe('symbols in table cells (T52 item 2)', () => {
 });
 
 describe('the symbol commands’ titles (T51 item 12, A940)', () => {
-  it('name each slot by its glyph, and leave an empty slot and other commands alone', () => {
+  it('name each slot by its glyph, an empty one by nothing, and leave other commands alone', () => {
     expect(EDITOR_COMMANDS.find((each) => each.id === 'editor.symbol1')?.title).toBe(
       'Toggle Symbol 1',
     );
@@ -901,7 +901,7 @@ describe('the symbol commands’ titles (T51 item 12, A940)', () => {
     expect(symbolCommandTitle('editor.symbol5', DEFAULT_SYMBOLS)).toBe('Toggle Symbol 💡');
     // Strikethrough closes the defaults (A1679); the slot after it is empty.
     expect(symbolCommandTitle('editor.symbol7', DEFAULT_SYMBOLS)).toBe('Toggle Strikethrough');
-    expect(symbolCommandTitle('editor.symbol8', DEFAULT_SYMBOLS)).toBeUndefined();
+    expect(symbolCommandTitle('editor.symbol8', DEFAULT_SYMBOLS)).toBeNull();
     expect(symbolCommandTitle('editor.symbolPicker', DEFAULT_SYMBOLS)).toBeUndefined();
     expect(symbolCommandTitle('editor.bold', DEFAULT_SYMBOLS)).toBeUndefined();
   });

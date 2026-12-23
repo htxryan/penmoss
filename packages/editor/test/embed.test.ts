@@ -180,6 +180,30 @@ describe('embed view', () => {
     expect(embed().querySelector('.pm-embed-title')!.textContent).toBe('Allotment › Harvest');
   });
 
+  it('finds a note named only by its title, now or once it is there, and leaves the reference', async () => {
+    const fake = fakeLinks(
+      { g: 'Garden' },
+      {},
+      { noteId: 'host', bodies: { g: doc(para(text('Raised beds.')), embedOf(null, 'Shed')) } },
+    );
+    const collab = openEditor([embedOf(null, 'garden')], { links: fake.services });
+    await settle();
+    const embed = () => collab.editor.view.dom.querySelector<HTMLElement>('[data-testid="embed"]')!;
+    expect(embed().textContent).toContain('Raised beds.');
+    expect(embed().dataset['noteId']).toBe('g');
+    // One inside it whose note isn't there yet, then is.
+    expect(embed().textContent).toContain('No note called “Shed” yet.');
+    fake.rename('s', 'Shed');
+    await settle();
+    expect(embed().textContent).not.toContain('No note called');
+    embed().querySelector<HTMLElement>('.pm-embed-title')!.click();
+    expect(fake.services.open).toHaveBeenCalledWith('g', null, undefined);
+    expect(collab.editor.getJSON().content[0].attrs).toMatchObject({
+      noteId: null,
+      target: 'garden',
+    });
+  });
+
   it('renders nested embeds, and shows a cycle as a link instead', async () => {
     const fake = fakeLinks(
       { host: 'Weekly', a: 'Alpha', b: 'Beta' },

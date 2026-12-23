@@ -80,13 +80,13 @@ export function RecentSwitcher({
       onClose={onClose}
     >
       <div className="dlg-title">
-        <h2 id={`${id}-title`}>Recent notes</h2>
+        <h2 id={`${id}-title`}>Recent Notes</h2>
         <span className="muted">
           <Kbd combo={combo} /> again to move on · let go to open
         </span>
       </div>
       {/* The list takes the keys: with many recent notes its options overflow it. */}
-      <PickerListbox picker={picker} label="Recent notes" focus>
+      <PickerListbox picker={picker} label="Recent Notes" focus>
         {notes.length === 0 ? (
           <p className="dlg-empty">No notes yet.</p>
         ) : (

@@ -53,6 +53,7 @@ export async function startMap(
   /** The pins' places last fitted to, so new rows don't move a map someone has moved. */
   let fitted = '';
   let dark = penmoss.theme?.dark === true;
+  doc.documentElement.toggleAttribute('data-dark', dark);
 
   function say(text: string | null): void {
     note.hidden = text === null;
@@ -190,6 +191,7 @@ export async function startMap(
     const next = (theme as { dark?: boolean }).dark === true;
     if (next === dark || !map) return;
     dark = next;
+    doc.documentElement.toggleAttribute('data-dark', dark);
     map.setStyle(dark ? STYLES.dark : STYLES.light);
   });
 

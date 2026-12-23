@@ -7,7 +7,7 @@
   padding: 2.5rem 1.5rem 4rem;
 }
 
-.trash h2 {
+.trash > h2 {
   margin: 0 0 0.25rem;
   font-size: var(--pm-text-page-title);
   line-height: var(--pm-leading-page-title);
@@ -58,7 +58,7 @@
   padding: 2.5rem var(--tags-gutter) 0;
 }
 
-.tags-page h2 {
+.tags-page-top h2 {
   margin: 0 0 0.75rem;
   font-size: var(--pm-text-page-title);
   line-height: var(--pm-leading-page-title);

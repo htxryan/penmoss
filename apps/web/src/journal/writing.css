@@ -104,6 +104,12 @@
   resize: vertical;
 }
 
+/* From its button's start: at its end the menu ran under the page's edge and was cut. */
+.wr-placeholder-menu .menu {
+  right: auto;
+  left: 0;
+}
+
 .wr-placeholder-menu .menu-item .muted {
   margin-left: 0.5rem;
   font-size: var(--pm-text-meta);
