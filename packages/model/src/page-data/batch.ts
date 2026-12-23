@@ -17,6 +17,7 @@ import {
   normalizeImportedPayload,
   readLegacyFile,
   readPageData,
+  replaceSnapshotInTx,
   writeSnapshotInTx,
 } from './snapshot';
 import {
@@ -186,7 +187,7 @@ export function applyPageDataBatch(
       const addedKeysById = new Map<string, string[]>();
       for (const add of colAdds) {
         addedIds.push(add.id);
-        putRecordInTx(recs, colName, add.id, add.entries, now);
+        putRecordInTx(doc, colName, add.id, add.entries, now);
         if (colDeletes.length > 0) {
           const keys = addedKeysById.get(add.id) ?? [];
           keys.push(
@@ -247,8 +248,7 @@ export function importPageDataJson(doc: Y.Doc, jsonText: string, origin: unknown
   const beforeSnap = readPageData(doc);
   const snap = normalizeImportedPayload(parsed);
   doc.transact(() => {
-    clearCrdtRootsInTx(doc);
-    writeSnapshotInTx(doc, snap);
+    replaceSnapshotInTx(doc, snap);
     if (readItemText(doc, PAGE_DATA_FILE) !== null) {
       deleteItemFile(doc, PAGE_DATA_FILE, origin);
     }
@@ -256,10 +256,7 @@ export function importPageDataJson(doc: Y.Doc, jsonText: string, origin: unknown
   try {
     assertQuota(doc);
   } catch (err) {
-    doc.transact(() => {
-      clearCrdtRootsInTx(doc);
-      writeSnapshotInTx(doc, beforeSnap);
-    }, origin);
+    doc.transact(() => replaceSnapshotInTx(doc, beforeSnap), origin);
     throw err;
   }
   return true;

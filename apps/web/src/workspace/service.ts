@@ -21,9 +21,11 @@ import {
   addPropertyOptions,
   fileJournalNote,
   inboxFolder,
+  carryFolder,
   mergeFolder,
   moveFolder,
   moveNote,
+  raiseKeyFloors,
   readFolderTrash,
   mergedSettings,
   readWorkspace,
@@ -40,6 +42,7 @@ import {
   unregisterNote,
   WORKSPACE_RECORD_KEY,
   writeSetting,
+  type CarriedFolder,
   type FolderRestore,
   type TrashedFolder,
   type WorkspaceSnapshot,
@@ -243,10 +246,13 @@ export class Workspace {
     return this.replica.doc;
   }
 
-  /** Creates a folder at the end of `parentId` (null: top level) and returns its id. */
-  createFolder(name: string, parentId: string | null): string {
+  /**
+   * Creates a folder at the end of `parentId` (null: top level), or at `position` there, and
+   * returns its id.
+   */
+  createFolder(name: string, parentId: string | null, position?: string): string {
     const id = ulid();
-    createFolder(this.doc, { id, name, parentId });
+    createFolder(this.doc, { id, name, parentId, ...(position ? { position } : {}) });
     return id;
   }
 
@@ -290,6 +296,16 @@ export class Workspace {
     setFolderKeys(this.doc, folderId, config);
   }
 
+  /** Gives a folder that crossed from another notebook what it had there (see `carryFolder`). */
+  carryFolder(folderId: string, from: CarriedFolder, options: { readonly moved: boolean }): void {
+    carryFolder(this.doc, folderId, from, options);
+  }
+
+  /** Raises every counter of the key's prefix to its number. */
+  raiseKeyFloors(key: string): void {
+    raiseKeyFloors(this.doc, key);
+  }
+
   /** Monotonically raises a folder's key counter floor when a higher key is issued. */
   raiseFolderKeyFloor(folderId: string, floor: number): void {
     raiseFolderKeyFloor(this.doc, folderId, floor);
@@ -311,11 +327,15 @@ export class Workspace {
   /**
    * Files a new note at the end of `folderId` (null: the top level). A folder that is gone gives
    * way to the nearest folder above it still in the tree (T43 review B2, A757); with no place
-   * known the note is filed where it was meant to go.
+   * known the note is filed where it was meant to go. `position`: its place there, not the end.
    */
-  registerNote(id: string, folderId: string | null): void {
+  registerNote(id: string, folderId: string | null, position?: string): void {
     const place = fallbackFolder(this.doc, folderId);
-    registerNote(this.doc, { id, folderId: 'folderId' in place ? place.folderId : folderId });
+    registerNote(this.doc, {
+      id,
+      folderId: 'folderId' in place ? place.folderId : folderId,
+      ...(position ? { position } : {}),
+    });
   }
 
   /** Files a conflict copy (A1735) beside its original: the same folder. */

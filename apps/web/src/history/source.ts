@@ -56,7 +56,7 @@ export interface HistoryDetail {
   readonly diff: DiffOp[];
 }
 export interface HistoryConflict {
-  readonly part: 'body' | 'title';
+  readonly part: 'body' | 'title' | 'property' | 'base';
   readonly ours: readonly string[];
   readonly theirs: readonly string[];
 }
@@ -235,9 +235,10 @@ export function gitHistory(source: GitSource, notes: Notes, noteId: string): His
     },
     revert: async (version) => {
       await ownerFirst(true);
-      if (!(await reader().commitOf(noteId, version))) throw missing();
+      const found = await reader().commitOf(noteId, version);
+      if (!found) throw missing();
       await saveCurrentFirst();
-      const pair = await reader().revertPair(noteId, version);
+      const pair = await reader().revertPair(noteId, version, found.commit.id);
       if (!pair) throw missing();
       let result: HistoryChange = { changed: false, conflicts: [] };
       try {

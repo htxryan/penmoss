@@ -4,7 +4,10 @@
  * three-way merge, as new changes that sync. Over a real engine and the in-memory transport,
  * two devices and an agent; the local MCP's tools give the server's shapes.
  */
-import { bodyMarkdown } from '@penmoss/model/markdown';
+import { readBase, setFilters, setView } from '@penmoss/model/base';
+import { bodyMarkdown, versionMarkdown } from '@penmoss/model/markdown';
+import { readDescription } from '@penmoss/model/note';
+import { readProperties } from '@penmoss/model/properties';
 import { NOTE_ROOT } from '@penmoss/model/replica';
 import * as Y from '@y/y';
 import { describe, expect, it, vi } from 'vitest';
@@ -151,6 +154,100 @@ describe('restore and revert (A80, A81)', () => {
     expect(reverted.conflicts).toHaveLength(1);
     expect(reverted.conflicts[0]).toMatchObject({ part: 'body' });
     expect(bodyMarkdown(a.engine.replica.note(id)!)).toContain('agent line (checked by Ryan)');
+  });
+});
+
+describe('what History shows and undoes beyond the text', () => {
+  const synced = (clone: TestClone) =>
+    new LocalNotebook(clone.ops, Date.now, async () => {
+      await clone.engine.sync();
+    });
+
+  it('an agent’s change to properties shows in its version and is reverted, later ones kept', async () => {
+    const { a, agent, id } = await threeWriters();
+    synced(a).edit(id, { op: 'properties', properties: { status: 'Draft', rating: 3 } }, null);
+    await a.engine.sync();
+    await agent.engine.sync();
+    synced(agent).edit(id, { op: 'properties', properties: { status: 'Done', due: 'soon' } }, null);
+    await agent.engine.sync();
+    await a.engine.sync();
+    const notebook = synced(a);
+    notebook.edit(id, { op: 'properties', properties: { rating: 5, due: 'later' } }, null);
+    await a.engine.sync();
+    const agents = (await notebook.versions(id)).versions.find((v) => v.id === 5)!;
+    expect(agents.summary).toBe('Properties changed');
+    expect((await notebook.versionDetail(id, 5)).markdown).toContain('status: Done');
+    const reverted = await notebook.revertVersion(id, 5);
+    expect(reverted.changed).toBe(true);
+    expect(reverted.conflicts).toMatchObject([
+      { part: 'property', ours: ['due: later'], theirs: [] },
+    ]);
+    expect(readProperties(a.engine.replica.note(id)!)).toEqual([
+      { name: 'status', value: 'Draft' },
+      { name: 'rating', value: 5 },
+      { name: 'due', value: 'later' },
+    ]);
+  });
+
+  it('a description someone wrote shows, and is reverted and restored', async () => {
+    const { a, id } = await threeWriters();
+    const notebook = synced(a);
+    const describe = async (description: string) => {
+      notebook.edit(id, { op: 'properties', description }, null);
+      await a.engine.sync();
+    };
+    await describe('About beds');
+    await describe('About seeds');
+    const said = async () => (await notebook.versionDetail(id, 5)).diff;
+    expect((await notebook.versions(id)).versions[0]!.summary).toBe('Description changed');
+    expect(await said()).toContainEqual({ op: 'add', line: 'description: About seeds' });
+    const now = () => readDescription(a.engine.replica.note(id)!);
+    await notebook.revertVersion(id, 5);
+    expect(now()).toBe('About beds');
+    await notebook.restoreVersion(id, 5);
+    expect(now()).toBe('About seeds');
+    // A version from before anyone described it takes none away.
+    await notebook.restoreVersion(id, 1);
+    expect(now()).toBe('About seeds');
+  });
+
+  it('a change to a base’s view is reverted, and the views added since stay', async () => {
+    const { a } = await threeWriters();
+    const notebook = synced(a);
+    const base = notebook.createBase({ folderId: null, title: 'Reading' });
+    await a.engine.sync();
+    const doc = a.engine.replica.note(base)!;
+    const first = readBase(doc).views[0]!;
+    setView(doc, { ...first, name: 'Renamed' });
+    setFilters(doc, 'rating > 3');
+    await a.engine.sync();
+    setView(doc, { id: 'later', name: 'Later', type: 'table' });
+    await a.engine.sync();
+    expect((await notebook.revertVersion(base, 2)).changed).toBe(true);
+    const now = readBase(doc);
+    expect(now.views.map((view) => view.name)).toEqual([first.name, 'Later']);
+    expect(now.filters).toBeUndefined();
+  });
+
+  it('a version keeps its number, and is the one restored, past the thousand History lists', async () => {
+    const { a, id } = await threeWriters();
+    const transport = a.engine.transport;
+    const log = transport.log.bind(transport);
+    // As a note with more versions than are listed: the log gives only the newest three.
+    vi.spyOn(transport, 'log').mockImplementation(async (options) =>
+      (await log(options)).slice(0, 3),
+    );
+    const notebook = synced(a);
+    const [, second] = (await notebook.versions(id)).versions;
+    expect(second!.id).toBe(2);
+    const text = (await notebook.versionDetail(id, 2)).markdown;
+    append(a, id, 'one more');
+    await notebook.restoreVersion(id, 2);
+    expect(versionMarkdown(a.engine.replica.note(id)!)).toBe(text);
+    await a.engine.sync();
+    const after = (await notebook.versions(id)).versions;
+    expect(after.map((v) => v.id)).toEqual([5, 4, 3]);
+    expect((await notebook.versions(id)).versions[2]!.commit).toBe(after[2]!.commit);
   });
 });
 

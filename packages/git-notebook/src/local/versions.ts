@@ -100,14 +100,21 @@ export class LocalVersions {
     }
   }
 
-  async restoreVersion(id: string, version: number, commit?: string) {
-    this.notes.writable(id);
-    await this.saveCurrentFirst(id);
-    const { doc } = this.notes.writable(id);
+  /** The version's commit, found before anything is saved: saving makes a newer version. */
+  private async commitNamed(id: string, version: number, commit?: string): Promise<string> {
     const found = await this.history.commitOf(id, version, commit);
     if (!found) throw new LocalError(404, 'version_not_found', 'No such version');
-    const old = await this.history.docAt(id, found.commit.id);
+    return found.commit.id;
+  }
+
+  async restoreVersion(id: string, version: number, commit?: string) {
+    this.notes.writable(id);
+    const named = await this.commitNamed(id, version, commit);
+    const old = await this.history.docAt(id, named);
     try {
+      // Saved last, so an edit made while the version was read is saved too.
+      await this.saveCurrentFirst(id);
+      const { doc } = this.notes.writable(id);
       const changed = restoreContent(doc, old);
       if (changed) this.notes.remember(id, doc);
       return { id, version: null, changed };
@@ -118,11 +125,12 @@ export class LocalVersions {
 
   async revertVersion(id: string, version: number, commit?: string) {
     this.notes.writable(id);
-    await this.saveCurrentFirst(id);
-    const { doc } = this.notes.writable(id);
-    const pair = await this.history.revertPair(id, version, commit);
+    const named = await this.commitNamed(id, version, commit);
+    const pair = await this.history.revertPair(id, version, named);
     if (!pair) throw new LocalError(404, 'version_not_found', 'No such version');
     try {
+      await this.saveCurrentFirst(id);
+      const { doc } = this.notes.writable(id);
       const rev = this.engine.replica.rev(id);
       let conflicts: ReturnType<typeof revertChange>['conflicts'] = [];
       try {

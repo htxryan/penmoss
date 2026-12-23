@@ -5,14 +5,16 @@
 import { isPluginKind } from '@penmoss/model/plugin-kind';
 import { isUlid } from '@penmoss/core/ids';
 import {
+  compareFolders,
+  compareNotes,
   folderPaths,
   folderSubtree,
-  keyBetween,
   type FolderRecord,
   type SortMode,
 } from '@penmoss/core/workspace';
 import { readFolderTrash, readWorkspace, setSortMode } from '@penmoss/model/workspace';
 import { LocalError, type NoteCatalog } from './catalog';
+import { respaceSiblings, siblingPlace } from './sibling-place';
 
 /** The most notes one folder listing returns. */
 const MAX_LISTED = 200;
@@ -85,30 +87,23 @@ export class LocalFolders {
         throw new LocalError(404, 'folder_not_found', `No folder “${input.path.trim()}”`);
     }
     const parentId = folder?.id ?? null;
-    const sortMode: SortMode = folder
-      ? folder.sortMode
-      : readWorkspace(this.workspace).rootSortMode;
+    const sortMode: SortMode = folder ? folder.sortMode : this.notes.tree().rootSortMode;
     const children = folders.filter((each) => each.parentId === parentId);
     // A folder's bases are listed with its notes, named as bases (PEN-27).
     const notes = this.notes
       .live({ bases: true, items: true })
       .filter((note) => note.folderId === parentId);
-    const positions = new Map(
-      readWorkspace(this.workspace).notes.map((note) => [note.id, note.position]),
-    );
-    const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
-    children.sort(
-      sortMode === 'alpha'
-        ? byName
-        : (a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : 0),
-    );
-    notes.sort(
-      sortMode === 'alpha'
-        ? (a, b) => a.title.localeCompare(b.title)
-        : sortMode === 'modified'
-          ? (a, b) => b.updatedAt - a.updatedAt
-          : (a, b) => ((positions.get(a.id) ?? '') < (positions.get(b.id) ?? '') ? -1 : 1),
-    );
+    const positions = new Map(this.notes.tree().notes.map((note) => [note.id, note.position]));
+    children.sort(compareFolders(sortMode));
+    const byMode = compareNotes(sortMode);
+    const placed = notes.map((note) => ({
+      id: note.id,
+      title: note.title,
+      updatedAt: note.updatedAt,
+      position: positions.get(note.id) ?? 'a0',
+      note,
+    }));
+    notes.splice(0, notes.length, ...placed.sort(byMode).map((each) => each.note));
     const shown = limit > 0 ? notes.slice(0, limit) : [];
     return {
       folder: folder
@@ -176,6 +171,7 @@ export class LocalFolders {
         name: folder.name,
       });
     }
+    // Where the apps show it (`tree`): a folder whose parent is gone is at the top level.
     if (patch.expectParent && (patch.expectedParentId ?? null) !== folder.parentId) {
       throw new LocalError(409, 'folder_moved', 'The folder moved since', {
         parentId: folder.parentId,
@@ -197,35 +193,18 @@ export class LocalFolders {
         );
       }
     }
-    let position: string | undefined;
-    const sibling = patch.place?.before ?? patch.place?.after;
-    if (sibling !== undefined) {
-      const siblings = this.notes
-        .folders()
-        .filter((each) => each.parentId === parentId && each.id !== id)
-        .sort((a, b) => (a.position < b.position ? -1 : 1));
-      const at = siblings.findIndex((each) => each.id === sibling);
-      if (at < 0) throw new LocalError(422, 'folder_not_found', 'The sibling folder is not there');
-      position =
-        patch.place?.before !== undefined
-          ? keyBetween(siblings[at - 1]?.position ?? null, siblings[at]!.position)
-          : keyBetween(siblings[at]!.position, siblings[at + 1]?.position ?? null);
-    }
-    const ops = this.notes.ops;
-    if (name !== undefined && name !== folder.name) ops.renameFolder(id, name);
-    if (patch.changeParent || position !== undefined) {
-      if (patch.changeParent && position === undefined && parentId !== folder.parentId) {
-        const last = this.notes
-          .folders()
-          .filter((each) => each.parentId === parentId)
-          .map((each) => each.position)
-          .sort()
-          .at(-1);
-        position = keyBetween(last ?? null, null);
-      }
-      if (position !== undefined || parentId !== folder.parentId) {
-        ops.moveFolder(id, parentId, position ?? folder.position);
-      }
+    const beside =
+      patch.place?.before !== undefined || patch.place?.after !== undefined
+        ? patch.place
+        : undefined;
+    const place = siblingPlace(this.notes.tree(), 'folder', id, parentId, beside);
+    if (!place) throw new LocalError(422, 'folder_not_found', 'The sibling folder is not there');
+    if (name !== undefined && name !== folder.name) this.notes.ops.renameFolder(id, name);
+    if (beside || parentId !== folder.parentId) {
+      this.workspace.transact(() => {
+        this.notes.ops.moveFolder(id, parentId, place.position);
+        respaceSiblings(this.workspace, parentId, place);
+      });
     }
     if (patch.sortMode !== undefined) setSortMode(this.workspace, id, patch.sortMode);
     return folderReply(this.notes.folder(id)!);

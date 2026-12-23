@@ -20,15 +20,25 @@ import {
   type ObsidianPlan,
   type Vault,
 } from '@penmoss/core/obsidian';
-import { folderPath, keyBetween, type SortMode } from '@penmoss/core/workspace';
+import {
+  compareOrder,
+  folderPath,
+  isOrderKey,
+  keyBetween,
+  type SortMode,
+} from '@penmoss/core/workspace';
 import { obsidianBundle, readObsidianSource } from '@penmoss/model/obsidian';
 import { copyNote, copyTitle, noteAttachmentPaths } from '@penmoss/model/records';
 import {
+  aiOf,
+  carryFolder,
+  keyAttrsOf,
+  moveFolder,
+  raiseKeyFloors,
   readPropertySchema,
   readWorkspace,
   registerNote,
   setPropertySchemaEntry,
-  setSortMode,
 } from '@penmoss/model/workspace';
 import * as Y from '@y/y';
 import { LocalError, type NoteCatalog } from './catalog';
@@ -103,7 +113,8 @@ export class LocalTransfer {
    * Trash stay behind. Refused when a named note or folder is not here, or a note is in Trash.
    */
   async bundle(items: TransferItems): Promise<TransferBundle> {
-    const snapshot = readWorkspace(this.workspace);
+    // Where the apps show each: what is at the top there, and a loop of folders, crosses as shown.
+    const snapshot = this.notes.tree();
     // A folder's bases go with it (PEN-27).
     const live = new Map(
       this.notes.live({ bases: true, items: true }).map((note) => [note.id, note]),
@@ -123,10 +134,11 @@ export class LocalTransfer {
       }
       return false;
     };
-    const ordered = <T extends { readonly position: string }>(list: T[]) =>
-      list.sort((a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : 0));
+    const ordered = <T extends { readonly id: string; readonly position: string }>(list: T[]) =>
+      list.sort(compareOrder);
     const folders: BundleFolder[] = [];
     const notes: BundleNote[] = [];
+    const positions = new Map(snapshot.notes.map((note) => [note.id, note.position]));
     const addNote = (id: string, parent: string | null) => {
       const { doc } = this.notes.require(id);
       notes.push({
@@ -134,11 +146,23 @@ export class LocalTransfer {
         title: live.get(id)?.title ?? '',
         parent,
         state: Y.encodeStateAsUpdate(doc),
+        ...(parent === null ? {} : { position: positions.get(id) ?? 'a0' }),
       });
     };
     const addFolder = (id: string, parent: string | null) => {
       const folder = byId.get(id)!;
-      folders.push({ id, name: folder.name, parent, sortMode: folder.sortMode });
+      folders.push({
+        id,
+        name: folder.name,
+        parent,
+        sortMode: folder.sortMode,
+        ...(parent === null ? {} : { position: folder.position }),
+        ...(folder.together ? { together: true as const } : {}),
+        ...(folder.aiDescription ? { aiDescription: folder.aiDescription } : {}),
+        ...(folder.keyPrefix ? { keyPrefix: folder.keyPrefix } : {}),
+        ...(folder.keyFloor ? { keyFloor: folder.keyFloor } : {}),
+        ...(folder.keyInherit === false ? { keyInherit: false } : {}),
+      });
       for (const child of ordered(snapshot.folders.filter((each) => each.parentId === id))) {
         addFolder(child.id, id);
       }
@@ -177,12 +201,20 @@ export class LocalTransfer {
    * order: folders first, parents before children, then the files, then each note under a new
    * id, links between them pointed at the copies. `tags` false leaves the notes' frontmatter
    * tags behind (A1353: Copy Tags); a move always keeps them. A `fresh` note (an import's) goes
-   * in as it is, under its own id; a parent that isn't in the bundle is a folder here.
+   * in as it is, under its own id; a parent that isn't in the bundle is a folder here. What a
+   * folder that crosses holds keeps its order there.
    */
   async take(
     bundle: TransferBundle,
     folderId: string | null,
-    options: { readonly tags?: boolean } = {},
+    options: {
+      readonly tags?: boolean;
+      /**
+       * The originals go to Trash after: the notes keep when they were made and their keys (but one
+       * a note here has already), the folders their key counters.
+       */
+      readonly moved?: boolean;
+    } = {},
   ): Promise<TakenBundle> {
     this.ops.requireFolder(folderId);
     const placed = new Map<string | null, string | null>([[null, folderId]]);
@@ -194,7 +226,10 @@ export class LocalTransfer {
     const folders: Record<string, string> = {};
     for (const folder of bundle.folders) {
       const id = this.ops.createFolder({ name: folder.name, parentId: place(folder.parent) });
-      if (folder.sortMode !== 'manual') setSortMode(this.workspace, id, folder.sortMode);
+      carryFolder(this.workspace, id, folder, { moved: options.moved === true });
+      if (folder.position && isOrderKey(folder.position) && placed.has(folder.parent)) {
+        moveFolder(this.workspace, id, place(folder.parent), folder.position);
+      }
       placed.set(folder.id, id);
       folders[folder.id] = id;
     }
@@ -206,6 +241,9 @@ export class LocalTransfer {
     }
     const links = new Map(
       bundle.notes.filter((note) => !note.fresh).map((note) => [note.id, this.newId()]),
+    );
+    const keys = new Set(
+      options.moved ? this.notes.all({ bases: true, items: true }).map((note) => note.key) : [],
     );
     const notes: Record<string, string> = {};
     for (const note of bundle.notes) {
@@ -222,9 +260,19 @@ export class LocalTransfer {
         now: new Date(this.clock()),
         links,
         tags: options.tags !== false,
+        ...(options.moved ? { moved: { keepKey: (key: string) => !keys.has(key) } } : {}),
       });
       this.ops.engine.replica.adopt(copyId, record.update);
-      registerNote(this.workspace, { id: copyId, folderId: place(note.parent) });
+      const kept = note.parent !== null && placed.has(note.parent) ? note.position : undefined;
+      registerNote(this.workspace, {
+        id: copyId,
+        folderId: place(note.parent),
+        ...(kept && isOrderKey(kept) ? { position: kept } : {}),
+      });
+      if (record.key) {
+        keys.add(record.key);
+        raiseKeyFloors(this.workspace, record.key);
+      }
       notes[note.id] = copyId;
     }
     return { notes, folders, missingFiles };
@@ -305,6 +353,8 @@ const nullableText = (value: unknown, what: string): string | null =>
   value === null || value === undefined ? null : text(value, what);
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 const record = (value: unknown): Record<string, unknown> => (isRecord(value) ? value : {});
+const positionOf = (raw: Record<string, unknown>): { position?: string } =>
+  typeof raw['position'] === 'string' ? { position: raw['position'] } : {};
 const SORT_MODES: readonly SortMode[] = ['manual', 'alpha', 'modified'];
 
 /** A bundle read back from `bundleToJson`'s JSON; refused when it is not one. */
@@ -319,6 +369,10 @@ export function bundleFromJson(value: unknown): TransferBundle {
         name: text(folder['name'], 'folder name'),
         parent: nullableText(folder['parent'], 'folder parent'),
         sortMode: SORT_MODES.includes(sortMode as SortMode) ? (sortMode as SortMode) : 'manual',
+        ...positionOf(folder),
+        ...(folder['together'] === true ? { together: true as const } : {}),
+        ...aiOf(folder['aiDescription']),
+        ...keyAttrsOf(folder['keyPrefix'], folder['keyFloor'], folder['keyInherit']),
       };
     }),
     notes: list(raw['notes']).map((each) => {
@@ -328,6 +382,7 @@ export function bundleFromJson(value: unknown): TransferBundle {
         title: typeof note['title'] === 'string' ? note['title'] : '',
         parent: nullableText(note['parent'], 'note parent'),
         state: fromBase64(text(note['state'], 'note state')),
+        ...positionOf(note),
         ...(note['fresh'] === true ? { fresh: true } : {}),
       };
     }),

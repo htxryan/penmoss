@@ -29,6 +29,7 @@ export {
 } from './snapshot';
 export {
   hasCrdtPageData,
+  hasPageData,
   LEGACY_DEFAULT_KEY,
   PAGE_DATA_FILE,
   PAGE_DATA_SCHEMA,

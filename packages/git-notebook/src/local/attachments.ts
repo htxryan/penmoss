@@ -20,7 +20,7 @@ import { LocalError, fail, type NoteCatalog } from './catalog';
 import type { LocalNoteWrites } from './note-writes';
 import { bestEffort } from '@penmoss/core/best-effort';
 
-/** Attachments, for `LocalNotebook`. */
+/** The extensions tried in this device's store, which cannot be listed; the branch's can. */
 const ATTACHMENT_EXTS = [
   'png',
   'jpg',
@@ -32,6 +32,18 @@ const ATTACHMENT_EXTS = [
   'bin',
   'heic',
   'avif',
+  'excalidraw',
+  'docx',
+  'xlsx',
+  'pptx',
+  'csv',
+  'txt',
+  'zip',
+  'mp3',
+  'm4a',
+  'wav',
+  'mp4',
+  'mov',
 ] as const;
 const SHA256_HEX = /^[0-9a-f]{64}$/;
 const EXT_RE = /^[a-z0-9]{1,10}$/;
@@ -97,6 +109,9 @@ export class LocalAttachments {
       : `[${label || path}](${path})`;
     const file = { id: input.id, sha256, path, contentType, bytes: bytes.length, markdown };
     if (versionMarkdown(doc).includes(`(${path})`)) {
+      // Linked already, but its file may never have arrived: kept, and sent if the branch lacks it.
+      await this.ops.keepAttachment(bytes, path.slice(path.lastIndexOf('.') + 1));
+      this.ops.engine.replica.markDirty(input.id);
       return { ...file, added: false, baseVersion: this.notes.remember(input.id, doc) };
     }
     const op: EditOp = {
@@ -143,11 +158,15 @@ export class LocalAttachments {
     return { path: canonical, contentType: sniffFileType(bytes.subarray(0, 64)), bytes };
   }
 
-  /** Stores attachment bytes verified against their expected SHA-256 hash (A828). */
+  /**
+   * Stores attachment bytes verified against their expected SHA-256 hash (A828). `noteId`: the note
+   * that shows it, which may have synced already, so the next sync looks at it again.
+   */
   async keepAttachment(
     sha256: string,
     bytes: Uint8Array,
     ext: string,
+    noteId?: string,
   ): Promise<{ sha256: string; path: string }> {
     if (!SHA256_HEX.test(sha256)) {
       throw new LocalError(400, 'invalid_request', 'Not an attachment');
@@ -160,6 +179,7 @@ export class LocalAttachments {
     if (kept.sha256 !== sha256) {
       throw new LocalError(400, 'hash_mismatch', 'The file does not have that SHA-256');
     }
+    if (noteId) this.ops.engine.replica.markDirty(noteId);
     return { sha256, path: kept.path };
   }
 

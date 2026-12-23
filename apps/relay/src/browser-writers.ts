@@ -104,27 +104,30 @@ export class BrowserWriters {
     this.blobs.put(key, encoder.encode(JSON.stringify(value)));
   }
 
-  /** The pool's slot this session has, lending it a free one (or a new one) if it has none. */
-  private async lease(notebook: string, session: string): Promise<{ slots: Slot[]; at: number }> {
+  /** The place in the pool of this session's slot, a free or new one lent if it has none; or -1. */
+  private async lease(notebook: string, session: string): Promise<number> {
     const key = `${POOL}${notebook}`;
+    const ended = new Set<string>();
+    if (!(this.read<Slot[]>(key) ?? []).some((slot) => slot.session === session)) {
+      for (const slot of this.read<Slot[]>(key) ?? []) {
+        if (slot.session !== null && !(await this.live(slot.session))) ended.add(slot.session);
+      }
+    }
+    // Read again, and nothing waited for from here: another session asking at the same time has
+    // taken its slot by now. Two sessions on one writer would write over each other's edits.
     const slots = this.read<Slot[]>(key) ?? [];
     let at = slots.findIndex((slot) => slot.session === session);
     if (at === -1) {
-      for (const [index, slot] of slots.entries()) {
-        if (slot.session === null || !(await this.live(slot.session))) {
-          at = index;
-          break;
-        }
-      }
+      at = slots.findIndex((slot) => slot.session === null || ended.has(slot.session));
       if (at === -1) {
-        if (slots.length >= POOL_MAX) return { slots, at: -1 };
+        if (slots.length >= POOL_MAX) return -1;
         slots.push({ secret: null, record: null, session });
         at = slots.length - 1;
       }
       slots[at] = { ...slots[at]!, session };
       this.write(key, slots);
     }
-    return { slots, at };
+    return at;
   }
 
   async call(notebook: string, who: Borrower, request: WriterCall): Promise<WriterAnswer> {
@@ -145,9 +148,10 @@ export class BrowserWriters {
           return { ok: true, value: null };
       }
     }
-    const { slots, at } = await this.lease(notebook, who.session);
+    const at = await this.lease(notebook, who.session);
     // Every writer is out: nothing is lent, and nothing this session makes is kept.
     if (at === -1) return { ok: true, value: null };
+    const slots = this.read<Slot[]>(`${POOL}${notebook}`) ?? [];
     const slot = slots[at]!;
     switch (request.action) {
       case 'get':

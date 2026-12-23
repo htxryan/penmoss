@@ -134,6 +134,12 @@ describe('obsidian-import', () => {
     // Total notes in workspace: 2 notes + 1 base = 3.
     expect(workspace.getState().snapshot.notes).toHaveLength(3);
 
+    // One deleted since stays in Trash: a third import does not make it again.
+    await notes.deleteNote(second.notes[0]!);
+    const third = await importObsidian(services, secondVault);
+    expect(third.notes).toHaveLength(0);
+    expect(third.plan.skipped).toBe(2);
+
     notes.stop();
     workspace.stop();
   });

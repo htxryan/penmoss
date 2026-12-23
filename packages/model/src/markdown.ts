@@ -19,7 +19,7 @@ import { baseYaml } from '@penmoss/core/bases';
 import { isBase, readBase } from './base';
 import { isItem, itemVersionMarkdown } from './item';
 import { NOTE_ROOT } from './replica';
-import { readAiSetting, readDescription, readIdentity, readTitle } from './note';
+import { handDescription, readAiSetting, readDescription, readIdentity, readTitle } from './note';
 import { frontmatterTags, noteTags } from './tags';
 import { readProperties } from './properties';
 import type { Property } from '@penmoss/core/properties';
@@ -201,8 +201,8 @@ export function noteSearchParts(
 }
 
 /**
- * A note as compared between versions (T21): its title and frontmatter tags
- * as frontmatter, then the body. No id or dates, so only content differs.
+ * A note as compared between versions (T21): its title, a description someone wrote, frontmatter
+ * tags and custom properties as frontmatter, then the body. No id or dates, so only content differs.
  */
 export function versionMarkdown(doc: Y.Doc): string {
   // A base's version is its `.base` file, shown as a YAML code block so History's views (the
@@ -212,10 +212,15 @@ export function versionMarkdown(doc: Y.Doc): string {
   // A plugin's item: its files, each under its path (PEN-297 T6).
   if (isItem(doc)) return itemVersionMarkdown(doc, title);
   const tags = frontmatterTags(doc);
-  const frontmatter = createFrontmatter({
-    ...(title ? { title } : {}),
-    ...(tags.length > 0 ? { tags } : {}),
-  });
+  const description = handDescription(doc);
+  const frontmatter = createFrontmatter(
+    {
+      ...(title ? { title } : {}),
+      ...(description ? { description } : {}),
+      ...(tags.length > 0 ? { tags } : {}),
+    },
+    readProperties(doc),
+  );
   return serializeMarkdown({ frontmatter, doc: noteBodyForDisplay(doc) });
 }
 

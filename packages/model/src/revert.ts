@@ -5,7 +5,16 @@
  */
 import { merge3, splitLines, type MergeConflict } from '@penmoss/core/diff';
 import { frontmatterTagKeys, setBody, setTagKeys } from './history';
-import { readTitle, setTitle } from './note';
+import { isBase, isBaseAttr } from './base';
+import {
+  handDescription,
+  NOTE_META,
+  readDescription,
+  readTitle,
+  setTitle,
+  takeDescription,
+} from './note';
+import { isPropertyAttr } from './properties';
 import type * as Y from '@y/y';
 import { bodyMarkdown, mergedBodyDelta } from './markdown';
 import {
@@ -46,7 +55,9 @@ function revertItemFiles(live: Y.Doc, before: Y.Doc, after: Y.Doc): RevertConfli
       conflicts.push(
         ...merged.conflicts.map((conflict) => ({ ...conflict, part: 'body' as const })),
       );
-      writeItemText(live, path, merged.lines.length > 0 ? `${merged.lines.join('\n')}\n` : '');
+      // Its last line keeps the ending it has now, a line break or none.
+      const end = l.text === '' || l.text.endsWith('\n') ? '\n' : '';
+      writeItemText(live, path, merged.lines.length > 0 ? `${merged.lines.join('\n')}${end}` : '');
       continue;
     }
     conflicts.push({
@@ -61,8 +72,67 @@ function revertItemFiles(live: Y.Doc, before: Y.Doc, after: Y.Doc): RevertConfli
 }
 
 interface RevertConflict extends MergeConflict {
-  /** `body` (lines of markdown) or `title`. */
-  readonly part: 'body' | 'title';
+  /** `body` (lines of markdown), `title`, a custom `property`, or a part of a `base`. */
+  readonly part: 'body' | 'title' | 'property' | 'base';
+}
+
+/** A `meta` attribute that holds one part: its value, and its place (`o`) where it has one. */
+function partOf(attr: unknown): { value: unknown; order: string | null } {
+  if (attr === undefined || attr === null) return { value: null, order: null };
+  const { o, ...rest } = attr as { o?: unknown };
+  return typeof o === 'string' ? { value: rest, order: o } : { value: attr, order: null };
+}
+
+const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** A part as a conflict shows it: `status: Done`, or nothing where it has none. */
+function partLine(name: string, value: unknown): string[] {
+  if (value === null) return [];
+  const kept = typeof value === 'object' && 'v' in value ? value.v : value;
+  return [`${name}: ${typeof kept === 'string' ? kept : JSON.stringify(kept)}`];
+}
+
+/**
+ * Undoes what a change did to the note's custom properties (PEN-208) and a base's definition
+ * (PEN-27), one `meta` attribute each: a part still as the change left it goes back, its place
+ * too, and one changed again since is kept and reported.
+ */
+function revertParts(live: Y.Doc, before: Y.Doc, after: Y.Doc): RevertConflict[] {
+  const conflicts: RevertConflict[] = [];
+  const meta = live.get(NOTE_META);
+  const [was, became] = [before.get(NOTE_META).getAttrs(), after.get(NOTE_META).getAttrs()] as [
+    Record<string, unknown>,
+    Record<string, unknown>,
+  ];
+  const bases = isBase(live);
+  for (const attr of new Set([...Object.keys(was), ...Object.keys(became)])) {
+    if (!isPropertyAttr(attr) && !(bases && isBaseAttr(attr))) continue;
+    const [b, a, l] = [partOf(was[attr]), partOf(became[attr]), partOf(meta.getAttr(attr))];
+    let { value, order } = l;
+    if (!sameJson(b.value, a.value)) {
+      if (sameJson(l.value, a.value)) value = b.value;
+      else if (!sameJson(l.value, b.value)) {
+        const name = attr.slice(attr.indexOf('/') + 1);
+        conflicts.push({
+          part: isPropertyAttr(attr) ? 'property' : 'base',
+          at: 0,
+          base: partLine(name, a.value),
+          ours: partLine(name, l.value),
+          theirs: partLine(name, b.value),
+        });
+        continue;
+      }
+    }
+    if (order === null || (b.order !== null && order === a.order)) order = b.order;
+    if (sameJson(value, l.value) && order === l.order) continue;
+    if (value === null) {
+      if (meta.hasAttr(attr)) meta.deleteAttr(attr);
+    } else {
+      const next = order === null ? value : { ...(value as object), o: order };
+      meta.setAttr(attr, JSON.parse(JSON.stringify(next)));
+    }
+  }
+  return conflicts;
 }
 
 export interface RevertResult {
@@ -74,7 +144,7 @@ export interface RevertResult {
  * merge with `after` as the base, `live` as ours and `before` as theirs. The
  * body merges by markdown line; where a later edit overlaps the change, the
  * later text is kept and the region is reported. The title merges as one
- * value, the frontmatter tags one by one. Call inside a transaction.
+ * value, the frontmatter tags, properties and a base's parts one by one. Call inside a transaction.
  *
  * The merged body is applied block by block (`mergedBodyDelta`): a block one
  * of the three documents has as merged keeps its links and attributes; a
@@ -101,6 +171,21 @@ export function revertChange(live: Y.Doc, before: Y.Doc, after: Y.Doc): RevertRe
     }
   }
 
+  const [said, says] = [handDescription(before), handDescription(after)];
+  if (said !== says) {
+    const now = readDescription(live);
+    if (now === readDescription(after)) takeDescription(live, before);
+    else if (now !== readDescription(before)) {
+      conflicts.push({
+        part: 'property',
+        at: 0,
+        base: partLine('description', readDescription(after)),
+        ours: partLine('description', now),
+        theirs: partLine('description', readDescription(before)),
+      });
+    }
+  }
+
   const tagsBefore = frontmatterTagKeys(before);
   const tagsAfter = frontmatterTagKeys(after);
   const tags = new Set(frontmatterTagKeys(live));
@@ -113,5 +198,6 @@ export function revertChange(live: Y.Doc, before: Y.Doc, after: Y.Doc): RevertRe
     }
   }
   setTagKeys(live, tags);
+  conflicts.push(...revertParts(live, before, after));
   return { conflicts };
 }

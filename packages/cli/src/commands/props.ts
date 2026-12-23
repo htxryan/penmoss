@@ -21,6 +21,9 @@ const NOTE_HELP =
 
 // --- prop ---
 
+/** A number as people write one. */
+const PLAIN_NUMBER = /^-?\d+(?:\.\d+)?$/;
+
 /** A value typed on the command line, read as its type says, or as it reads (PEN-208). */
 function propertyArgument(raw: string, type: string | undefined): PropertyValue {
   if (type !== undefined && !(PROPERTY_TYPES as readonly string[]).includes(type)) {
@@ -34,8 +37,8 @@ function propertyArgument(raw: string, type: string | undefined): PropertyValue 
   }
   if (type === undefined) {
     if (raw === 'true' || raw === 'false') return raw === 'true';
-    if (raw.trim() !== '' && Number.isFinite(Number(raw))) return Number(raw);
-    return raw;
+    // Only a number that reads back as typed: 007, 1e5 and a 20-digit id stay text.
+    return PLAIN_NUMBER.test(raw) && String(Number(raw)) === raw ? Number(raw) : raw;
   }
   const converted = convertPropertyValue(raw, type as (typeof PROPERTY_TYPES)[number]);
   if (!converted.lossless)
@@ -70,7 +73,7 @@ async function getProperty(context: Context): Promise<void> {
     );
     return;
   }
-  if (!(name in properties)) {
+  if (!Object.hasOwn(properties, name)) {
     throw new CliError(
       EXIT.NOT_FOUND,
       `${named(content.title, content.id)} has no property “${name}”.`,

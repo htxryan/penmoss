@@ -240,7 +240,7 @@ export function splitLines(text: string): string[] {
  * It counts the body's lines of text, so a paragraph appended is one line
  * (not two with the blank line before it) and a five-line note is five
  * lines, whatever its frontmatter. When only the frontmatter differs it
- * says what: `Title changed`, `Tags changed` or both.
+ * says what: `Title changed`, `Tags and properties changed`.
  */
 export function summarise(before: string, after: string): string {
   const was = versionParts(before);
@@ -254,27 +254,40 @@ export function summarise(before: string, after: string): string {
   if (added > 0 || removed > 0) {
     return `+${added} −${removed} ${added + removed === 1 ? 'line' : 'lines'}`;
   }
-  const title = was.title !== now.title;
-  const tags = was.tags !== now.tags;
-  if (title && tags) return 'Title and tags changed';
-  if (title) return 'Title changed';
-  if (tags) return 'Tags changed';
-  return 'No text changes';
+  const parts = (['title', 'description', 'tags', 'properties'] as const).filter(
+    (part) => was[part] !== now[part],
+  );
+  if (parts.length === 0) return 'No text changes';
+  const words = [parts.slice(0, -1).join(', '), parts.at(-1)!].filter(Boolean).join(' and ');
+  return `${words[0]!.toUpperCase()}${words.slice(1)} changed`;
 }
 
-/** A version's markdown as its title and tags lines and its body's non-blank lines. */
-function versionParts(markdown: string): { title: string; tags: string; body: string[] } {
+/** A version's markdown as its title, tags and property lines and its body's non-blank lines. */
+function versionParts(markdown: string): {
+  title: string;
+  description: string;
+  tags: string;
+  properties: string;
+  body: string[];
+} {
   const { frontmatter, body } = splitFrontmatter(markdown);
   const title: string[] = [];
   const tags: string[] = [];
+  const properties: string[] = [];
+  const description: string[] = [];
   for (const line of splitLines(frontmatter)
     .slice(1)
     .filter((each) => each !== '---' && each !== '')) {
-    (line.startsWith('title:') ? title : tags).push(line);
+    if (line.startsWith('title:')) title.push(line);
+    else if (line.startsWith('description:')) description.push(line);
+    else if (line.startsWith('tags:')) tags.push(line);
+    else properties.push(line);
   }
   return {
     title: title.join('\n'),
+    description: description.join('\n'),
     tags: tags.join('\n'),
+    properties: properties.join('\n'),
     body: splitLines(body).filter((line) => line.trim() !== ''),
   };
 }

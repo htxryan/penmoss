@@ -5,6 +5,7 @@ import { ulid } from '@penmoss/core/ids';
 import { folderPath } from '@penmoss/core/workspace';
 import { createNoteThread, markWaiting, type CommentTarget } from '@penmoss/model/comments';
 import {
+  checkItemPlace,
   deleteItemFile,
   isItem,
   isPluginKind,
@@ -20,7 +21,10 @@ import {
 import { setTitle } from '@penmoss/model/note';
 import {
   applyPageDataBatch,
+  clearPageData,
   collectionToCsv,
+  hasPageData,
+  importPageDataJson,
   PAGE_DATA_FILE,
   PageDataError,
   pageDataStats,
@@ -52,6 +56,9 @@ function itemWrite(change: () => void): void {
   try {
     change();
   } catch (error) {
+    if (error instanceof PageDataError) {
+      throw new LocalError(400, 'invalid_request', error.message);
+    }
     if (!(error instanceof ItemFileError)) throw error;
     const status = error.code === 'not_found' ? 404 : error.code === 'exists' ? 409 : 400;
     const code =
@@ -62,6 +69,35 @@ function itemWrite(change: () => void): void {
           : error.code;
     throw new LocalError(status, code, error.message.replace(/\.$/, ''));
   }
+}
+
+/** A page's data as its file (`penmoss-data.json`), else the text file at `path`; null: none. */
+function fileText(doc: Y.Doc, path: string): string | null {
+  return (path === PAGE_DATA_FILE ? serializePageData(doc) : null) ?? readItemText(doc, path);
+}
+
+/**
+ * Makes the file at `path` hold `text`. A page's data is kept record by record, not as a file, so
+ * its file's text is read into it: written beside it, it would never be seen.
+ */
+function writeFileText(doc: Y.Doc, path: string, text: string): void {
+  if (path === PAGE_DATA_FILE) {
+    if (!importPageDataJson(doc, text)) {
+      throw new LocalError(400, 'invalid_request', `${PAGE_DATA_FILE} must be JSON`);
+    }
+    return;
+  }
+  checkItemPlace(doc, path);
+  writeItemText(doc, path, text);
+}
+
+/** Removes the file at `path`, or a page's data by its file's name; false when there is none. */
+function deleteFile(doc: Y.Doc, path: string): boolean {
+  if (path === PAGE_DATA_FILE && hasPageData(doc)) {
+    clearPageData(doc);
+    return true;
+  }
+  return deleteItemFile(doc, path);
 }
 
 export class LocalItems {
@@ -228,7 +264,10 @@ export class LocalItems {
     try {
       Y.applyUpdate(base, kept);
       const state = (of: Y.Doc) =>
-        new Map(readItemFiles(of).map((file) => [file.path, JSON.stringify(file)]));
+        new Map([
+          ...readItemFiles(of).map((file) => [file.path, JSON.stringify(file)] as const),
+          [PAGE_DATA_FILE, serializePageData(of)] as const,
+        ]);
       const then = state(base);
       const now = state(doc);
       const changed = paths.filter((path) => then.get(path) !== now.get(path));
@@ -248,11 +287,7 @@ export class LocalItems {
   /** One text file of an item, or `file_not_found`. */
   readItemFile(id: string, kind: string, path: string): string {
     const { doc } = this.itemOf(id, kind, false);
-    if (path === PAGE_DATA_FILE) {
-      const serialized = serializePageData(doc);
-      if (serialized !== null) return serialized;
-    }
-    const text = readItemText(doc, path);
+    const text = fileText(doc, path);
     if (text === null) {
       throw new LocalError(404, 'file_not_found', `The item has no text file “${path}”`);
     }
@@ -352,10 +387,10 @@ export class LocalItems {
     baseVersion: number | null = null,
   ): 'created' | 'changed' | 'same' {
     const { doc } = this.itemOf(id, kind, true);
-    const before = readItemText(doc, path);
+    const before = fileText(doc, path);
     checkPath(path);
     this.checkItemBase(id, doc, [path], baseVersion);
-    itemWrite(() => writeItemText(doc, path, text));
+    itemWrite(() => writeFileText(doc, path, text));
     return before === null ? 'created' : before === text ? 'same' : 'changed';
   }
 
@@ -374,6 +409,7 @@ export class LocalItems {
     if (paths.length === 0) throw new LocalError(400, 'invalid_request', 'files names no file');
     for (const path of paths) checkPath(path);
     const have = new Set(readItemFiles(doc).map((file) => file.path));
+    if (hasPageData(doc)) have.add(PAGE_DATA_FILE);
     const gone = paths.filter((path) => files[path] === null && !have.has(path));
     if (gone.length > 0) {
       throw new LocalError(
@@ -383,28 +419,29 @@ export class LocalItems {
       );
     }
     this.checkItemBase(id, doc, paths, baseVersion);
-    const out = {
-      created: [] as string[],
-      changed: [] as string[],
-      removed: [] as string[],
-      same: [] as string[],
+    // What goes, first: its room is there for what comes.
+    const removed = paths.filter((path) => files[path] === null);
+    const written = paths.filter((path) => files[path] !== null);
+    const apply = (target: Y.Doc) => {
+      const out = { created: [] as string[], changed: [] as string[], same: [] as string[] };
+      for (const path of removed) deleteFile(target, path);
+      for (const path of written) {
+        const text = files[path]!;
+        const before = fileText(target, path);
+        writeFileText(target, path, text);
+        (before === null ? out.created : before === text ? out.same : out.changed).push(path);
+      }
+      return { ...out, removed };
     };
-    itemWrite(() =>
-      doc.transact(() => {
-        for (const path of paths) {
-          const text = files[path]!;
-          if (text === null) {
-            deleteItemFile(doc, path);
-            out.removed.push(path);
-            continue;
-          }
-          const before = readItemText(doc, path);
-          writeItemText(doc, path, text);
-          (before === null ? out.created : before === text ? out.same : out.changed).push(path);
-        }
-      }),
-    );
-    return out;
+    // On a copy first: a file refused partway would leave the ones before it written.
+    const trial = new Y.Doc();
+    try {
+      Y.applyUpdate(trial, Y.encodeStateAsUpdate(doc));
+      itemWrite(() => void apply(trial));
+    } finally {
+      trial.destroy();
+    }
+    return doc.transact(() => apply(doc));
   }
 
   /** Replaces `find`, which must occur once (or every occurrence with `all`), in a text file. */
@@ -416,7 +453,7 @@ export class LocalItems {
     baseVersion: number | null = null,
   ): number {
     const { doc } = this.itemOf(id, kind, true);
-    const text = readItemText(doc, path);
+    const text = fileText(doc, path);
     if (text === null) {
       throw new LocalError(404, 'file_not_found', `The item has no text file “${path}”`);
     }
@@ -430,7 +467,7 @@ export class LocalItems {
     const next = edit.all
       ? text.split(edit.find).join(edit.replace)
       : text.replace(edit.find, () => edit.replace);
-    itemWrite(() => writeItemText(doc, path, next));
+    itemWrite(() => writeFileText(doc, path, next));
     return edit.all ? count : 1;
   }
 
@@ -438,7 +475,7 @@ export class LocalItems {
   deleteItemFile(id: string, kind: string, path: string, baseVersion: number | null = null): void {
     const { doc } = this.itemOf(id, kind, true);
     this.checkItemBase(id, doc, [path], baseVersion);
-    if (!deleteItemFile(doc, path)) {
+    if (!deleteFile(doc, path)) {
       throw new LocalError(404, 'file_not_found', `The item has no file “${path}”`);
     }
   }
@@ -453,7 +490,13 @@ export class LocalItems {
   ): void {
     const { doc } = this.itemOf(id, kind, true);
     this.checkItemBase(id, doc, [from, to], baseVersion);
-    itemWrite(() => renameItemFile(doc, from, to));
+    itemWrite(() => {
+      if (to === PAGE_DATA_FILE && hasPageData(doc)) {
+        throw new ItemFileError(`There is a file “${to}” already.`, 'exists');
+      }
+      checkItemPlace(doc, to, from);
+      renameItemFile(doc, from, to);
+    });
   }
 
   /** Renames a plugin's item (PEN-296): a note's title is its editor's, an item's is this. */

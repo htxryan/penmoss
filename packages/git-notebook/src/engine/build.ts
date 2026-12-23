@@ -879,11 +879,14 @@ export class Build {
     return (await this.git.read(this.head, [at])).get(at) ?? null;
   }
 
-  /** Attachments the notes use that the branch lacks, from this device's store. */
+  /**
+   * Attachments the notes use that the branch lacks, from this device's store: the notes this
+   * commit changes, and those marked for a file that came after them (`markDirty`).
+   */
   private async attachmentChanges(): Promise<void> {
     const { files, changes } = this;
-    for (const id of this.touchedNotes) {
-      const doc = this.replica.note(id);
+    for (const id of new Set([...this.touchedNotes, ...Object.keys(this.replica.state.dirty)])) {
+      const doc = this.purged.has(id) ? null : this.replica.note(id);
       if (!doc) continue;
       const used = attachmentFiles(noteBodyForDisplay(doc));
       for (const file of readItemFiles(doc)) {
@@ -896,7 +899,9 @@ export class Build {
         const path = this.layout.attachment(`${file.sha256}.${file.ext}`);
         if (files.has(path) || changes.has(path)) continue;
         const bytes = await this.options.storage.readAttachment(`${file.sha256}.${file.ext}`);
-        if (bytes) changes.set(path, bytes);
+        if (!bytes) continue;
+        changes.set(path, bytes);
+        this.touchedNotes.add(id);
       }
     }
   }

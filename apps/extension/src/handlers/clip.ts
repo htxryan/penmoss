@@ -96,12 +96,18 @@ export async function buildContextMenuPending(
   const title = tab?.title ?? '';
 
   if (id === 'penmoss.save-selection' || id === 'penmoss.add-selection-today') {
+    const given = info.selectionText?.trim() ?? '';
+    // The menu gives the text on one line, and Firefox only its start: the page has it whole. Text
+    // picked in a frame or a field isn't the page's own selection, so the menu's is kept.
+    const read = tab?.id !== undefined && api ? await readTabSnapshot(api, tab.id, pageUrl) : null;
+    const whole = read?.ok ? read.snapshot.selection : '';
+    const flat = (text: string) => text.replace(/\s+/g, '');
     return {
       kind: id,
       ...(tab?.id !== undefined ? { tabId: tab.id } : {}),
       url: pageUrl,
       title,
-      selection: info.selectionText?.trim() ?? '',
+      selection: given && flat(whole).startsWith(flat(given)) ? whole : given,
       autoSave: true,
     };
   }
