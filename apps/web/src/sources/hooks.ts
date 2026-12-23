@@ -4,7 +4,7 @@
  * The providers are in `context.tsx`.
  */
 import type { GitNotebookInfo } from '@penmoss/host-api';
-import { createContext, useContext, useMemo, useSyncExternalStore } from 'react';
+import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from 'react';
 import type { NoteDirectory, Notes } from '../notes';
 import type { Workspace } from '../workspace';
 import type { GitSyncStatus } from './engine-host';
@@ -129,4 +129,25 @@ export function useGitInfo(source: GitSource): GitNotebookInfo {
     () => source.info,
     () => source.info,
   );
+}
+
+/** Tracks whether any open git notebook is currently starting or syncing (PEN-351). */
+export function useAnySyncing(): boolean {
+  const { all } = useAllSources();
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      const offs = all.map((source) => source.feed.subscribe(onChange));
+      return () => offs.forEach((off) => off());
+    },
+    [all],
+  );
+  const snapshot = useCallback(
+    () =>
+      all.some((source) => {
+        const phase = source.feed.status.phase;
+        return phase === 'starting' || phase === 'syncing';
+      }),
+    [all],
+  );
+  return useSyncExternalStore(subscribe, snapshot, () => false);
 }

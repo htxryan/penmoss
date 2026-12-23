@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import type { ComponentProps } from 'react';
 import { NoteRoute } from '../notes';
 import { linkHandler, useLocation, type Route } from '../router';
 import { openOverlay } from '../commands';
@@ -10,20 +10,40 @@ import { TrashView } from '../trash';
 import { AppBar } from './AppBar';
 import { CommandButton } from './CommandButton';
 import { Home } from './Home';
+import { lazyPart } from './lazy-part';
+import { PartBoundary } from './PartBoundary';
 import { TitleNav } from './ShellSidebar';
 import { TitleBarLead } from './title-lead';
 
 // The graph (T17) loads with d3-force on first use, never with the shell.
-const GraphPage = lazy(() => import('../graph/GraphPage').then((m) => ({ default: m.GraphPage })));
+const GraphPage = lazyPart(() => import('../graph/GraphPage').then((m) => m.GraphPage), {
+  what: 'the Graph',
+  loading: (
+    <p className="graph-loading" role="status">
+      <span className="spinner" aria-hidden="true" />
+      Loading the graph…
+    </p>
+  ),
+});
 
 /** The routes the notes shell shows beside its sidebar. */
 export type ShellRoute = Exclude<Route, { name: 'settings' | 'capture' | 'window' }>;
+
+/** The page beside the sidebar. One that can't be drawn says so in its place, never the window's. */
+export function ShellPage(props: ComponentProps<typeof RoutePage>) {
+  const { route, pageKey } = props;
+  return (
+    <PartBoundary resetKey={`${pageKey}:${route.name}:${route.name === 'note' ? route.id : ''}`}>
+      <RoutePage {...props} />
+    </PartBoundary>
+  );
+}
 
 /**
  * What the notes shell shows beside its sidebar, by route: the open note (one view per tab and
  * page, PEN-140), the graph, a notebook's Trash, Tags, Home, or Nothing Here.
  */
-export function ShellPage({
+function RoutePage({
   route,
   params,
   fragment: pathFragment = null,
@@ -71,16 +91,7 @@ export function ShellPage({
         }
       >
         <AppBar title="Graph" />
-        <Suspense
-          fallback={
-            <p className="graph-loading" role="status">
-              <span className="spinner" aria-hidden="true" />
-              Loading the graph…
-            </p>
-          }
-        >
-          <GraphPage note={graphNote} local={params.get('local') === '1'} />
-        </Suspense>
+        <GraphPage note={graphNote} local={params.get('local') === '1'} />
       </SourceScopeOr>
     );
   }

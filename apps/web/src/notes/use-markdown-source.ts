@@ -52,6 +52,15 @@ export function useMarkdownSource({
     };
   }, [showSource, ready, id, links, editorRef]);
 
+  // Back in the editor: the focus was in the source, which has gone, so the note takes it.
+  const wasSource = useRef(false);
+  useEffect(() => {
+    if (wasSource.current && !showSource && document.activeElement === document.body) {
+      editorRef.current?.editor.view.focus();
+    }
+    wasSource.current = showSource;
+  }, [showSource, editorRef]);
+
   /** Applies the source view's edited body to the note (A1133). */
   const applySource = (body: string) => {
     const collab = editorRef.current;

@@ -1,7 +1,8 @@
 /**
  * Shared inline-rename text field (T6 of PEN-401): auto-focuses and selects its initial text,
  * commits once on Enter or blur (guarded against double-commit), cancels on Escape, and stops
- * keydown propagation so global shortcuts never fire while renaming.
+ * keydown propagation so global shortcuts never fire while renaming. Enter and Escape give the
+ * focus back to what had it, unless the caller moved it on.
  */
 import { useEffect, useRef, useState } from 'react';
 
@@ -52,6 +53,8 @@ export function InlineNameField({
   const [value, setValue] = useState(initial);
   const inputRef = useRef<HTMLInputElement>(null);
   const doneRef = useRef(false);
+  // Read as it first renders: `autoFocus` takes the focus before any effect runs.
+  const [before] = useState(() => document.activeElement);
 
   useEffect(() => {
     const el = inputRef.current;
@@ -59,6 +62,13 @@ export function InlineNameField({
     el.focus();
     el.select();
   }, []);
+  useEffect(
+    () => () => {
+      const lost = document.activeElement === null || document.activeElement === document.body;
+      if (lost && before instanceof HTMLElement && before.isConnected) before.focus();
+    },
+    [before],
+  );
 
   const currentProblem = validate ? validate(value.trim()) : null;
 

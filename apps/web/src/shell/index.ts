@@ -41,6 +41,8 @@ export { PaneResizer } from './PaneResizer';
 export { SectionHead } from './SectionHead';
 export { Segmented, type SegmentedOption } from './Segmented';
 export { ShellPage, type ShellRoute } from './ShellPage';
+export { lazyPart } from './lazy-part';
+export { PartBoundary } from './PartBoundary';
 export { PreviewSidebarBody } from './SidebarBody';
 export { SidebarSettings } from './SidebarSettings';
 export { TooltipLayer } from './Tooltip';

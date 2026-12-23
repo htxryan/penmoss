@@ -19,7 +19,7 @@ import { openPeriodic } from './journal';
 import { FirstRunGate } from './first-run';
 import { GIT_STATUS_CHANNEL, JournalScope, Sources, SourcesProvider } from './sources';
 import { errorRing, FeedbackContext, FeedbackService } from './feedback';
-import { followKeyboard, installModalFocusTrap } from './shell';
+import { followKeyboard, installModalFocusTrap, PartBoundary } from './shell';
 import { deviceStorage } from './device-pref';
 import { installClickTracking, installTypedTracking } from './analytics';
 import { installMainTabs, shownLayoutNotes } from './tabs';
@@ -299,7 +299,7 @@ createRoot(container).render(
           <FirstRunGate capture={capture}>
             <JournalScope>
               <ThemeProvider controller={theme}>
-                {capture ? <CaptureWindow /> : <App />}
+                <PartBoundary>{capture ? <CaptureWindow /> : <App />}</PartBoundary>
               </ThemeProvider>
             </JournalScope>
           </FirstRunGate>

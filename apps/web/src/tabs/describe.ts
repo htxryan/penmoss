@@ -5,7 +5,12 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { folderTrail } from '../notes';
 import { parseRoute } from '../router';
-import { type GitSource, useEveryOpenNoteList, useSourcesRegistry } from '../sources';
+import {
+  type GitSource,
+  useAnySyncing,
+  useEveryOpenNoteList,
+  useSourcesRegistry,
+} from '../sources';
 import { currentEntry, isBareHome, noteIdOfPath, type TabsState } from './state';
 import { displayTitle } from '@penmoss/core/titles';
 import { featureOnIn, plugins } from '../plugins';
@@ -160,6 +165,7 @@ export const facePath = (face: TabFace): string =>
 export function useTabFaces(state: TabsState | null, look: BadgeLook): TabFace[] {
   const registry = useSourcesRegistry();
   const list = useEveryOpenNoteList();
+  const syncing = useAnySyncing();
   // The notebooks whose Note Keys plugin is on (PEN-389): only their notes' tabs show the key.
   const keyed = useSyncExternalStore(
     plugins.subscribe,
@@ -177,12 +183,17 @@ export function useTabFaces(state: TabsState | null, look: BadgeLook): TabFace[]
           : entry.title,
       ]),
     );
+    // As its page says: a stale link, or a note deleted for good, once every notebook is read.
+    const gone = (id: string) =>
+      !syncing && registry.sourceOfNote(id)?.notes.knows(id) === false
+        ? 'Note Not Found'
+        : undefined;
     return describeTabs(state, {
       sourceOf: (id) => registry.sourceOfNote(id),
-      titleOf: (id) => titles.get(id),
+      titleOf: (id) => titles.get(id) ?? gone(id),
       look,
     });
-  }, [state, list, registry, look, keyed]);
+  }, [state, list, registry, look, keyed, syncing]);
 }
 
 /** The ids of the notebooks whose Note Keys plugin is on, as one string. */

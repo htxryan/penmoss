@@ -245,10 +245,25 @@
   height: 100%;
   display: flex;
 }
-.bx-cellinput {
-  height: 28px;
-  width: 100%;
-  font-size: var(--pm-text-item);
+/* The field is the cell: its text stays where the value was, and the cell's ring is the only one. */
+.bx-td:has(.bx-cellinput) {
+  background: var(--pm-raised);
+}
+.bx-td .bx-cellinput {
+  flex: 1 0 calc(100% + 20px);
+  height: 100%;
+  margin: 0 -10px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  font-size: inherit;
+}
+.bx-td .bx-cellinput.bx-num {
+  text-align: right;
+}
+.bx-td .bx-cellinput:focus {
+  outline: none;
+  box-shadow: none;
 }
 .bx-cellcheck {
   margin: 0;

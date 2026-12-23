@@ -150,7 +150,10 @@ class MathView implements NodeView {
     target.dataset['state'] = 'loading';
     if (!latex.trim()) {
       target.dataset['state'] = 'empty';
-      target.textContent = this.display ? 'Empty formula: click to edit' : 'Empty formula';
+      const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+      target.textContent = this.display
+        ? `Empty formula: ${touch ? 'tap' : 'click'} to edit`
+        : 'Empty formula';
       return;
     }
     if (!target.firstChild) target.textContent = latex;

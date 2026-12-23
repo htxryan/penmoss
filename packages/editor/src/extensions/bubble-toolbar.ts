@@ -104,6 +104,8 @@ export const SelectionToolbarExtension = Extension.create<object, SelectionToolb
     // Leaving the toolbar for somewhere other than the note hides it.
     const toolbar = this.storage.toolbar;
     toolbar?.element.addEventListener('focusout', (event) => {
+      // Going already, with the focus in it: hiding it again now takes it off the page twice.
+      if (toolbar.element.style.visibility === 'hidden') return;
       const next = event.relatedTarget as Node | null;
       if (next && (toolbar.element.contains(next) || this.editor.view.dom.contains(next))) return;
       if (!this.editor.view.hasFocus()) hide();

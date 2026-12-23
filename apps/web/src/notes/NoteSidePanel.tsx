@@ -11,18 +11,10 @@ import type { CollabEditor } from '@penmoss/editor';
 import type { PlacedThread } from '@penmoss/model/comments';
 import type { Yjs14Replica } from '@penmoss/model/yjs14';
 import { Icon, type IconName } from '@penmoss/ui/icons';
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useRef,
-  type KeyboardEvent,
-  type ReactNode,
-  type RefObject,
-} from 'react';
+import { useEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { useKeys } from '../commands';
 import { AboutVersions, HistoryPanel } from '../history';
-import { DialogClose, NOTE_MIN_REM, PANE_LIMITS, PaneResizer } from '../shell';
+import { DialogClose, lazyPart, NOTE_MIN_REM, PANE_LIMITS, PaneResizer } from '../shell';
 import { CommentsPanel, type CommentsDraft } from './CommentsPanel';
 import type { NotePanelTab, SidePanelTab } from './NoteActions';
 import { InfoPanel } from './NoteInfo';
@@ -31,9 +23,14 @@ import { useFeatureOn } from '../plugins';
 import { PANEL_TABS } from './panel-tabs';
 
 /** The Local Graph tab draws with d3-force: loaded the first time it shows (T51, as GraphPage). */
-const NoteGraph = lazy(() =>
-  import('../graph/NoteGraph').then((module) => ({ default: module.NoteGraph })),
-);
+const NoteGraph = lazyPart(() => import('../graph/NoteGraph').then((module) => module.NoteGraph), {
+  what: 'the Graph',
+  loading: (
+    <p className="muted note-graph-loading" role="status">
+      Loading the graph…
+    </p>
+  ),
+});
 
 /** A tab a plugin item's panel adds after the note's (PEN-296 T3): one of its plugin's panels. */
 export interface ExtraPanelTab {
@@ -283,15 +280,7 @@ export function NoteSidePanel<T extends SidePanelTab = NotePanelTab>({
             ) : tab === 'history' ? (
               <HistoryPanel noteId={id} />
             ) : (
-              <Suspense
-                fallback={
-                  <p className="muted note-graph-loading" role="status">
-                    Loading the graph…
-                  </p>
-                }
-              >
-                <NoteGraph noteId={id} />
-              </Suspense>
+              <NoteGraph noteId={id} />
             )}
           </div>
         </aside>
