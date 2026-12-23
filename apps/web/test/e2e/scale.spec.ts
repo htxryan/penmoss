@@ -10,7 +10,9 @@ import { GRAPH, NEW_NOTE } from './keys';
 
 const REPO = process.env['PENMOSS_SCALE_REPO'] ?? '';
 const NOTES = Number(process.env['PENMOSS_SCALE_NOTES'] ?? 0);
-const LIMIT = 40 * 60_000;
+/** The first open reads every note in; any later step taking this long is a failure to report. */
+const FIRST_OPEN = 60 * 60_000;
+const STEP = 3 * 60_000;
 
 test.skip(!REPO, 'only with a generated notebook');
 
@@ -40,7 +42,7 @@ async function heap(page: Page, when: string): Promise<void> {
 }
 
 test('measures the window on a big notebook @perf', async ({ browser }) => {
-  test.setTimeout(2 * LIMIT);
+  test.setTimeout(2 * FIRST_OPEN);
   test.skip(!existsSync(REPO), `no notebook at ${REPO}`);
   const mac = new GitHost();
   await mac.add(`file://${REPO}`, 'Scale');
@@ -49,7 +51,7 @@ test('measures the window on a big notebook @perf', async ({ browser }) => {
     viewport: { width: 1280, height: 800 },
   });
   const page = await context.newPage();
-  page.setDefaultTimeout(LIMIT);
+  page.setDefaultTimeout(FIRST_OPEN);
   await watchLongTasks(page);
   page.on('pageerror', (error) => console.log(`[scale] page error: ${error.message}`));
 
@@ -66,6 +68,9 @@ test('measures the window on a big notebook @perf', async ({ browser }) => {
       budget(name(`${what}, longest freeze`), await longest(page), null);
     } catch (error) {
       failed.push(what);
+      await page
+        .screenshot({ path: test.info().outputPath(`${what.replace(/\W+/g, '-')}.png`) })
+        .catch(() => undefined);
       console.log(`[scale] FAILED ${what}: ${String(error).slice(0, 400)}`);
       await page.keyboard.press('Escape').catch(() => undefined);
     }
@@ -84,6 +89,7 @@ test('measures the window on a big notebook @perf', async ({ browser }) => {
   await step('first open, until the tree shows', () => page.goto('/'), rows);
   await step('first open, until all is synced', async () => undefined, synced);
   await heap(page, 'after the first sync');
+  page.setDefaultTimeout(STEP);
   await step('opened again, until the tree shows', () => page.reload(), rows);
   await step('opened again, until synced', async () => undefined, synced);
   await heap(page, 'opened again');

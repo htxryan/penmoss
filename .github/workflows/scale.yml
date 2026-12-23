@@ -11,9 +11,6 @@ on:
     branches: [claude/project-thread-s1axs5]
 permissions:
   contents: read
-concurrency:
-  group: scale-${{ github.ref }}
-  cancel-in-progress: false
 jobs:
   measure:
     name: Scale (${{ matrix.notes }} notes, ${{ matrix.part }})
@@ -68,5 +65,7 @@ jobs:
         if: always()
         with:
           name: scale-${{ matrix.part }}-${{ matrix.notes }}
-          path: scale.json
+          path: |
+            scale.json
+            apps/web/test-results/**/*.png
           retention-days: 90
