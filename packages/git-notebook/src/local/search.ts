@@ -81,9 +81,6 @@ export interface LocalSearchInput {
   readonly every?: boolean;
 }
 
-/** The most matches `every` gives: more notes than any notebook Penmoss is built for. */
-const EVERY_LIMIT = 20_000;
-
 /** One note linking to another, by heading and embed, as `backlinks` lists it. */
 interface LocalBacklink {
   id: string;
@@ -233,7 +230,7 @@ export class LocalSearch {
       (input.after == null || updatedAt > input.after) &&
       (input.before == null || updatedAt < input.before) &&
       operatorsPass(id);
-    const limit = input.every ? EVERY_LIMIT : Math.min(Math.max(input.limit ?? 10, 1), 50);
+    const limit = input.every ? Infinity : Math.min(Math.max(input.limit ?? 10, 1), 50);
     const shownLine = (id: string): { snippet: string } | Record<string, never> => {
       if (parsed.operators.length === 0) return {};
       const note = this.notes.cached(id);

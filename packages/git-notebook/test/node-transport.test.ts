@@ -461,6 +461,30 @@ describe('the macOS preflight', () => {
     }
   });
 
+  it('never blames the signer for a commit that stopped before it was signed', async () => {
+    const sb = box();
+    const remote = sb.bare('stops');
+    // A git that never finishes writing the tree, as on a machine too busy for a large commit.
+    const wrapper = join(sb.dir, 'git-slow-tree');
+    const reached = join(sb.dir, 'reached');
+    const real = execFileSync('sh', ['-c', 'command -v git']).toString('utf8').trim();
+    writeFileSync(
+      wrapper,
+      `#!/bin/sh\ncase " $* " in *" write-tree "*) : > '${reached}'; exec sleep 30 ;; esac\nexec '${real}' "$@"\n`,
+    );
+    chmodSync(wrapper, 0o755);
+    const slow = await transport(sb.dir, remote.url, { gitPath: wrapper });
+    const committing = slow
+      .commit(null, new Map([['x.md', encoder.encode('x')]]), 'first')
+      .catch((e: unknown) => e);
+    await vi.waitFor(() => expect(existsSync(reached)).toBe(true), {
+      interval: 10,
+      timeout: 20_000,
+    });
+    slow.cancel();
+    expect(await committing).toMatchObject({ code: 'timeout' });
+  });
+
   it('reports a signer that waits for a person as a signing failure, quickly where asked', async () => {
     const sb = box();
     const key = join(sb.dir, 'signing');

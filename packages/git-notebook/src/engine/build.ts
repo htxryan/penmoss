@@ -252,6 +252,15 @@ export class Build {
     return this.commitBuilt();
   }
 
+  /**
+   * How many of `files` one read takes. A first sync wants every file of the notebook, and in one
+   * read they are all in memory at once, in one message between the app's processes: too much for
+   * a page at 50,000 notes.
+   */
+  private readSize(files: number): number {
+    return this.git.wholeReads ? Math.max(files, 1) : READ_PART;
+  }
+
   private readLogs(paths: Iterable<string>): Promise<Map<string, Uint8Array>> {
     return this.context.blobs.logs(this.git, this.head!, this.files, paths, this.skipped);
   }
@@ -457,7 +466,7 @@ export class Build {
       ),
     ];
     if (this.head) {
-      const size = this.git.wholeReads ? toApply.length : READ_PART;
+      const size = this.readSize(toApply.length);
       let shown = 0;
       let notes = 0;
       for (let from = 0; from < toApply.length; from += size) {
@@ -551,13 +560,18 @@ export class Build {
     this.renders = this.info.renderVersion <= RENDER_VERSION;
     const mdPaths = renderedPaths(layout, files);
     const unreadMd = mdPaths.filter((path) => replica.state.mdIds[files.get(path)!] === undefined);
-    const readMd: ReadonlyMap<string, Uint8Array> =
-      head && unreadMd.length > 0
-        ? await this.context.blobs.read(this.git, head, files, unreadMd)
-        : new Map();
+    const readIds = new Map<string, string | null>();
+    const size = this.readSize(unreadMd.length);
+    for (let from = 0; head && from < unreadMd.length; from += size) {
+      const part = unreadMd.slice(from, from + size);
+      for (const [path, bytes] of await this.context.blobs.read(this.git, head, files, part)) {
+        readIds.set(path, frontmatterId(bytes));
+      }
+      this.context.progress?.();
+    }
     for (const path of mdPaths) {
       const blob = files.get(path)!;
-      this.mdIds[blob] = replica.state.mdIds[blob] ?? frontmatterId(readMd.get(path)) ?? '';
+      this.mdIds[blob] = replica.state.mdIds[blob] ?? readIds.get(path) ?? '';
     }
     // The same head, WorkspaceDoc and notes as the last sync's: the same answer (A1791).
     const key = `${head ?? ''}:${replica.workspaceVersion}:${replica.notesVersion}`;
@@ -742,9 +756,10 @@ export class Build {
       '',
       ...[...candidates].filter((id) => replica.has(id) && !purged.has(id)).sort(),
     ];
-    const needed = new Set<string>();
-    for (const docKey of docKeys) for (const [path] of byDoc.get(docKey) ?? []) needed.add(path);
-    const parts = this.head ? await this.readLogs(needed) : new Map<string, Uint8Array>();
+    const logsOf = (keys: readonly string[]) =>
+      keys.flatMap((key) => (byDoc.get(key) ?? []).map(([path]) => path));
+    const size = this.readSize(docKeys.length);
+    let parts: ReadonlyMap<string, Uint8Array> = new Map();
     // A log of this writer's own that it cannot read (too large, or not a Yjs update) is never
     // written over: what it holds would be lost, and main refuses a log replaced with less. The
     // writer retires instead, and the new one writes its own log beside it.
@@ -754,7 +769,9 @@ export class Build {
       this.claimsDoc === replica.workspace && !this.context.full && !this.everything
         ? `${writer.id}:${replica.workspaceVersion}:${(byDoc.get('') ?? []).map(([path]) => this.files.get(path) ?? '').join(',')}`
         : null;
-    for (const docKey of docKeys) {
+    for (const [i, docKey] of docKeys.entries()) {
+      if (this.head && i % size === 0)
+        parts = await this.readLogs(logsOf(docKeys.slice(i, i + size)));
       await this.breathe();
       if (docKey === '' && workspaceKey !== null && quietWorkspace.get(replica) === workspaceKey) {
         continue;
