@@ -82,7 +82,8 @@
 
 @media (width <= 640px) {
   .tags-row.props-row {
-    grid-template-columns: minmax(0, 1fr) 6.5rem 2.75rem auto;
+    align-items: center;
+    grid-template-columns: minmax(0, 1fr) 6.5rem 2.75rem calc(var(--pm-hit) * 2 + 0.25rem);
   }
 
   .tags-row.props-row > :nth-child(4) {

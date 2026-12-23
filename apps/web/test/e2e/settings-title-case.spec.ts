@@ -141,7 +141,7 @@ test('every Settings section names its controls in Title Case', async ({ page, n
   found.push(...(await names(page, 'a notebook’s agents')));
   // The theme editor, on a copy of the theme.
   await open(page, '/settings/appearance');
-  await page.getByRole('button', { name: /^Customize / }).click();
+  await page.getByRole('button', { name: /^Customise / }).click();
   await expect(page.getByTestId('custom-theme-editor')).toBeVisible();
   found.push(...(await names(page, 'theme editor')));
 

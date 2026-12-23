@@ -183,7 +183,7 @@ describe('the other screens', () => {
       SETTINGS_INDEX.filter((entry) => entry.section === 'appearance').map((entry) => entry.id),
     );
     // As AppearanceSettings lays it out: the Settings and Preview tabs, Settings shown; then Mode,
-    // the built-in themes' cards (the drawn one checked) and Customize, before Text.
+    // the built-in themes' cards (the drawn one checked) and Customise, before Text.
     expect(
       [...root.querySelectorAll('.settings-tabs .settings-tab')].map((tab) => [
         tab.textContent,
@@ -199,7 +199,7 @@ describe('the other screens', () => {
     expect(
       root.querySelector('.theme-card:has(input:checked)')?.getAttribute('data-theme-id'),
     ).toBe('penmoss');
-    expect(root.querySelector('.settings-action-row .btn')?.textContent).toBe('Customize Penmoss…');
+    expect(root.querySelector('.settings-action-row .btn')?.textContent).toBe('Customise Penmoss…');
     expect(root.querySelector('.settings-head-bar')?.hasAttribute('data-pinned')).toBe(true);
   });
 
