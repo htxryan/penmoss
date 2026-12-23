@@ -28,13 +28,93 @@ const SUMMARY = 'summary:';
 const ATTACHMENT = 'attachment:';
 /** Each record's `rev` when the engine last took it in, or wrote it (A851). */
 const ADOPTED = 'adopted';
+/** Each note's change counter (`meta.revs`), which `meta` itself held before A2014. */
+const REVS = 'revs';
+/** Each rendered file's id by its git blob (`meta.mdIds`), which `meta` held too. */
+const MD_IDS = 'mdIds';
+/** Beside a value kept for every note (`adopted`, `revs`, `mdIds`): what changed since it was written. */
+const LATER = ':later';
+/** This many changed notes, and the whole value is written again. */
+const MAX_LATER = 1_000;
+
+/**
+ * One small value for each note, stored whole and then as what changed since. Written whole at each
+ * save, 50,000 of them held the page for a tenth of a second after every pause in typing.
+ */
+class NoteValues<V extends string | number> {
+  /** The whole value as stored, without what came later. */
+  private whole: ReadonlyMap<string, V> | null = null;
+
+  constructor(
+    private readonly kv: EngineKv,
+    private readonly key: string,
+    /** A value gone from the notebook may stay stored until the whole is written again. */
+    private readonly keepsGone = false,
+  ) {}
+
+  /** What is stored; null when nothing is. */
+  async load(): Promise<Record<string, V> | null> {
+    const whole = (await this.kv.get(this.key)) as Record<string, V> | undefined;
+    if (!whole) return null;
+    this.whole = new Map(Object.entries(whole));
+    const later = (await this.kv.get(`${this.key}${LATER}`)) as Record<string, V> | undefined;
+    return { ...whole, ...later };
+  }
+
+  /** What to write so that `values` is stored, and what to call once it is. */
+  change(values: ReadonlyMap<string, V>): {
+    readonly puts: Array<[string, unknown]>;
+    readonly stored: () => void;
+  } {
+    const later = this.whole && laterThan(this.whole, values, this.keepsGone);
+    if (later) return { puts: [[`${this.key}${LATER}`, later]], stored: () => undefined };
+    const whole = new Map(values);
+    return {
+      puts: [
+        [this.key, Object.fromEntries(whole)],
+        [`${this.key}${LATER}`, {}],
+      ],
+      stored: () => {
+        this.whole = whole;
+      },
+    };
+  }
+}
+
+/** The values that differ from `whole`; null when they are many, or some are gone and must be. */
+function laterThan<V>(
+  whole: ReadonlyMap<string, V>,
+  values: ReadonlyMap<string, V>,
+  keepsGone: boolean,
+): Record<string, V> | null {
+  const later: Array<[string, V]> = [];
+  let kept = 0;
+  for (const [id, value] of values) {
+    const before = whole.get(id);
+    if (before !== undefined) kept++;
+    if (before !== value) later.push([id, value]);
+    if (later.length > MAX_LATER) return null;
+  }
+  return keepsGone || kept === whole.size ? Object.fromEntries(later) : null;
+}
 
 export class EngineStorage implements NotebookStorage {
-  constructor(private readonly kv: EngineKv) {}
+  private readonly revs: NoteValues<number>;
+  private readonly mdIds: NoteValues<string>;
+  private readonly taken: NoteValues<string>;
+
+  constructor(private readonly kv: EngineKv) {
+    this.revs = new NoteValues(kv, REVS);
+    // By what the file holds, so an entry for a file since changed is never wrong, only unused.
+    this.mdIds = new NoteValues(kv, MD_IDS, true);
+    this.taken = new NoteValues(kv, ADOPTED);
+  }
 
   async load(): Promise<NotebookSnapshot | null> {
     const meta = (await this.kv.get(META)) as NotebookSnapshot['meta'] | undefined;
     if (!meta) return null;
+    const revs = (await this.revs.load()) ?? meta.revs;
+    const mdIds = (await this.mdIds.load()) ?? meta.mdIds;
     const workspace = (await this.kv.get(WORKSPACE)) as Uint8Array | undefined;
     const notes = new Map<string, Uint8Array>();
     for (const [key, value] of await this.kv.entries(NOTE)) {
@@ -44,11 +124,17 @@ export class EngineStorage implements NotebookStorage {
     for (const [key, value] of await this.kv.entries(SUMMARY)) {
       summaries.set(key.slice(SUMMARY.length), value);
     }
-    return { workspace: workspace ?? null, notes, meta, summaries };
+    return { workspace: workspace ?? null, notes, meta: { ...meta, revs, mdIds }, summaries };
   }
 
   async save(change: NotebookChange): Promise<void> {
-    const puts: Array<[string, unknown]> = [[META, change.meta]];
+    const revs = this.revs.change(new Map(Object.entries(change.meta.revs)));
+    const mdIds = this.mdIds.change(new Map(Object.entries(change.meta.mdIds)));
+    const puts: Array<[string, unknown]> = [
+      [META, { ...change.meta, revs: {}, mdIds: {} }],
+      ...revs.puts,
+      ...mdIds.puts,
+    ];
     const deletes: string[] = [];
     if (change.workspace) puts.push([WORKSPACE, change.workspace]);
     for (const [id, bytes] of change.notes) {
@@ -60,6 +146,8 @@ export class EngineStorage implements NotebookStorage {
       else deletes.push(`${SUMMARY}${id}`);
     }
     await this.kv.write(puts, deletes);
+    revs.stored();
+    mdIds.stored();
   }
 
   async readAttachment(file: string): Promise<Uint8Array | null> {
@@ -72,12 +160,13 @@ export class EngineStorage implements NotebookStorage {
   }
 
   async adopted(): Promise<Map<string, string>> {
-    const value = (await this.kv.get(ADOPTED)) as Record<string, string> | undefined;
-    return new Map(Object.entries(value ?? {}));
+    return new Map(Object.entries((await this.taken.load()) ?? {}));
   }
 
   async setAdopted(adopted: ReadonlyMap<string, string>): Promise<void> {
-    await this.kv.write([[ADOPTED, Object.fromEntries(adopted)]]);
+    const { puts, stored } = this.taken.change(adopted);
+    await this.kv.write(puts);
+    stored();
   }
 }
 
