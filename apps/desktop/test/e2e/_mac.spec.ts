@@ -157,10 +157,7 @@ test('mac', async () => {
     await page.waitForTimeout(1500);
     print('tip after a fast move in', await page.getByTestId('tooltip').count());
     // And straight out of the window while waiting.
-    for (const target of [
-      [400, 8],
-      [900, 20],
-    ] as const) {
+    for (const target of [[400, 8]] as const) {
       await here.hover();
       await page.waitForTimeout(1300);
       await page.mouse.move(...target);
@@ -175,9 +172,19 @@ test('mac', async () => {
   });
   await step('drag', async () => {
     const tree = page.getByRole('tree', { name: 'Folders and notes' });
-    const from = tree.getByRole('treeitem', { name: 'Errands', exact: true });
+    const from = tree.getByRole('treeitem', { name: 'Middlemarch', exact: true });
+    const to = tree.getByRole('treeitem', { name: 'Work', exact: true });
+    await to.scrollIntoViewIfNeeded();
     await from.scrollIntoViewIfNeeded();
-    await from.dragTo(tree.getByRole('treeitem', { name: 'Reading', exact: true }));
+    await page.waitForTimeout(400);
+    const [a, b] = [(await from.boundingBox())!, (await to.boundingBox())!];
+    print('boxes', a, b);
+    await page.mouse.move(a.x + 60, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(a.x + 66, a.y + a.height / 2 + 6, { steps: 3 });
+    await page.mouse.move(b.x + 60, b.y + b.height / 2, { steps: 12 });
+    await page.waitForTimeout(300);
+    await page.mouse.up();
     await shot('24-moved');
     await page.getByTestId('moved-undo').click();
     await page.waitForTimeout(500);
