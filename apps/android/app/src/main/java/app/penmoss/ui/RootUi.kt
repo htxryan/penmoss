@@ -61,6 +61,7 @@ import app.penmoss.updates.updatedNotice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -315,9 +316,9 @@ internal fun RootNotices(root: RootUi) {
     // After the version changed (PEN-109): once, when this version has notes for Android, a
     // snackbar says so, with What's New. A fresh install records its version and says nothing.
     LaunchedEffect(Unit) {
-        val store = ReleaseNotesStore.get(context)
         val version = BuildConfig.VERSION_NAME
-        val from = store.updatedFrom(version) ?: return@LaunchedEffect
+        val (store, updatedFrom) = withContext(Dispatchers.IO) { ReleaseNotesStore.get(context).let { it to it.updatedFrom(version) } }
+        val from = updatedFrom ?: return@LaunchedEffect
         store.load()
         store.refresh(version)
         val label = updatedNotice(store.notes.value, version, from) ?: return@LaunchedEffect

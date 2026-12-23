@@ -3,7 +3,6 @@ package app.penmoss.ui.plugins
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +26,7 @@ import app.penmoss.analytics.trackedToggle
 import app.penmoss.engine.api.PenmossJson
 import app.penmoss.engine.api.PluginSettingSummary
 import app.penmoss.engine.api.PluginSummary
+import app.penmoss.ui.common.DropdownMenu
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.settings.settingId
 import app.penmoss.ui.settings.settingRow

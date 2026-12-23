@@ -170,7 +170,7 @@ class BaseScreenTest {
         show()
         compose.onNodeWithTag("baseColumnFilter-rating").performClick()
         compose.onNodeWithText("Filter rating").assertExists()
-        compose.onNodeWithText("Only Table filters this way. Filter, in the bar at the bottom, holds rules for every view and groups of rules.").assertExists()
+        compose.onNodeWithText("Only Table filters this way. Filter, under Options, holds rules for every view and groups of rules.").assertExists()
         compose.onNodeWithTag("baseColumnClear").performClick()
         compose.waitUntil(5_000) { changes.isNotEmpty() }
         assertEquals("""{"op":"setFilter","scope":"view","view":"view-table","tree":{"kind":"group","mode":"all","items":[]}}""", changes.single().toString())

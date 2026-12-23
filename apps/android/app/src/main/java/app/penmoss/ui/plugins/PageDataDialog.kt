@@ -36,6 +36,8 @@ import app.penmoss.analytics.trackedClick
 import app.penmoss.ui.common.ConfirmDialog
 import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.PenmossDialog
+import app.penmoss.ui.common.SQUARE
+import app.penmoss.ui.common.SegmentLabel
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.counted
 import app.penmoss.ui.common.roles
@@ -214,11 +216,10 @@ internal fun PageDataDialog(
                         SegmentedButton(
                             selected = tab == entry,
                             onClick = trackedClick("page.data.tab") { tab = entry },
-                            shape = SegmentedButtonDefaults.itemShape(index, PageDataTab.entries.size),
+                            shape = SegmentedButtonDefaults.itemShape(index, PageDataTab.entries.size, SQUARE),
+                            icon = {},
                             modifier = Modifier.testTag("pageDataTab:${entry.name}"),
-                        ) {
-                            Text(entry.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
+                        ) { SegmentLabel(entry.label) }
                     }
                 }
 

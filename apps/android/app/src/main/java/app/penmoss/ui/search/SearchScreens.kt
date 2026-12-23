@@ -8,6 +8,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,7 +26,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -77,6 +77,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -111,6 +112,7 @@ import app.penmoss.ui.SEARCH_ROUTE
 import app.penmoss.ui.common.BackButton
 import app.penmoss.ui.common.DateLabels
 import app.penmoss.ui.common.DialogButton
+import app.penmoss.ui.common.DropdownMenu
 import app.penmoss.ui.common.EmptyMessage
 import app.penmoss.ui.common.FolderChoice
 import app.penmoss.ui.common.IconButton
@@ -307,7 +309,7 @@ fun SearchScreen(
                         value = query,
                         onValueChange = onQuery,
                         modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("searchField").typedLength("search", "query", query),
-                        placeholder = { Text("Search notes  path:  tag:  [property]") },
+                        placeholder = { Text("Search notes", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         // Enter only puts the keyboard away: the answer is already there (A1466).
@@ -417,6 +419,9 @@ fun SearchScreen(
                     }
                     Text(searchStatus(query, view), style = MaterialTheme.roles.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                if (query.isBlank()) {
+                    Text("Narrow it with path:, tag: or [property].", style = MaterialTheme.roles.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             if (query.isNotBlank() && view.answered && !view.searching && view.results.isEmpty() && actions.isEmpty()) {
                 EmptyMessage(view.notice ?: "No notes match “${query.trim()}”")
@@ -462,7 +467,7 @@ fun SearchScreen(
     }
     when (picking) {
         "folder" -> FolderPickerSheet(
-            title = "Search in",
+            title = "Search In",
             // The first choice is the whole vault here, not the top level alone.
             choices = folderChoices.map { if (it.id == null && it.name == Items.TOP_LEVEL) it.copy(name = "All Folders") else it },
             current = filters.folderId,
@@ -511,6 +516,8 @@ private fun TagFilterSheet(tags: List<String>, current: String?, onPick: (String
                         )
                     },
                     onClick = trackedClick("search.filter.tag.choose", tracked.done { onPick(tag) }),
+                    // Under the sheet's title, as every sheet's rows are.
+                    contentPadding = PaddingValues(horizontal = 24.dp),
                     modifier = Modifier.semantics { if (tag == current) contentDescription = "${tag?.let { "#$it" } ?: "Any Tag"}, chosen" },
                 )
             }
@@ -859,7 +866,7 @@ internal fun SaveSearchDialog(query: String, onDismiss: () -> Unit, onSave: (Str
             onValueChange = { text = it.replace("\n", " ").take(SearchNavCore.MAX_BOOKMARK_NAME) },
             singleLine = true,
             placeholder = { Text(query, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { save() }),
             modifier = Modifier.fillMaxWidth().testTag("saveSearchName").typedLength("saveSearch", "name", text),
         )

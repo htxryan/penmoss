@@ -22,10 +22,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.Analytics
 import app.penmoss.analytics.TrackedDialog
@@ -62,6 +63,7 @@ import app.penmoss.engine.api.CaptureRequest
 import app.penmoss.engine.attempt
 import app.penmoss.ui.common.Button
 import app.penmoss.ui.common.ConfirmDialog
+import app.penmoss.ui.common.DropdownMenu
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.counted
@@ -204,6 +206,7 @@ fun CaptureScreen(
                     minLines = 3,
                     maxLines = 10,
                     enabled = !ui.busy,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
                 if (ui.pictures > 0) {
                     Text(
@@ -297,6 +300,7 @@ private fun ShortSheet(
                     placeholder = { Text("Capture to Penmoss") },
                     maxLines = 2,
                     enabled = !ui.busy,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
                 if (oneRow) {
                     Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

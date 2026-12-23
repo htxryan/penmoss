@@ -25,7 +25,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -55,6 +54,7 @@ import app.penmoss.engine.api.BaseChanges
 import app.penmoss.engine.api.BaseQueryRow
 import app.penmoss.engine.api.BaseScreenReply
 import app.penmoss.engine.api.BaseViewSpec
+import app.penmoss.ui.common.DropdownMenu
 import app.penmoss.ui.common.EmptyMessage
 import app.penmoss.ui.common.TipIconButton
 import app.penmoss.ui.common.roles

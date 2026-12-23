@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -62,9 +61,11 @@ import app.penmoss.engine.keys.ShortcutCommand
 import app.penmoss.ui.common.BackButton
 import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.IconButton
+import app.penmoss.ui.common.KindIcons
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.SQUARE
+import app.penmoss.ui.common.SegmentLabel
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.settings.settingRow
@@ -360,8 +361,9 @@ private fun ShortcutViews(view: String, changed: Int, onView: (String) -> Unit) 
                 selected = view == value,
                 onClick = trackedClick("settings.shortcuts.show") { onView(value) },
                 shape = SegmentedButtonDefaults.itemShape(index, options.size, SQUARE),
+                icon = {},
                 modifier = Modifier.testTag("shortcutView-$value"),
-            ) { Text(label, maxLines = 1) }
+            ) { SegmentLabel(label) }
         }
     }
 }
@@ -415,7 +417,7 @@ private fun ShortcutRow(
                 if (later == null) Row {
                     if (canRecord) {
                         IconButton(onClick = trackedClick("settings.shortcuts.row.edit", onChange), modifier = Modifier.testTag("change-${command.id}")) {
-                            Icon(Icons.Default.Edit, contentDescription = "Change the Shortcut for ${command.title}")
+                            Icon(KindIcons.of("pencil"), contentDescription = "Change the Shortcut for ${command.title}")
                         }
                     }
                     if (canChange && keys.isNotEmpty()) {

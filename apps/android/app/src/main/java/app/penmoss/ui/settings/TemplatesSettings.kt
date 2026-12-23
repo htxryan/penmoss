@@ -27,6 +27,7 @@ import app.penmoss.analytics.trackedClick
 import app.penmoss.engine.api.TemplateEntry
 import app.penmoss.ui.bases.folderPathOf
 import app.penmoss.ui.common.Items
+import app.penmoss.ui.common.RowChevron
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.folders.FolderPickerSheet
@@ -145,7 +146,7 @@ private fun TemplatesFolderRow(graph: NotebookGraph, named: Boolean, watched: Bo
                     modifier = Modifier.testTag("templatesClear-${graph.localId}"),
                 ) { Text("Clear") }
             } else {
-                Text("›", style = MaterialTheme.roles.rowLabel)
+                RowChevron()
             }
         },
         modifier = Modifier.settingRow(settingId("Templates Folder")).testTag("templatesFolder-${graph.localId}")
@@ -222,7 +223,7 @@ private fun FolderTemplateRows(graph: NotebookGraph, named: Boolean, watched: Bo
         } else {
             null
         },
-        trailingContent = { Text("›", style = MaterialTheme.roles.rowLabel) },
+        trailingContent = { RowChevron() },
         modifier = Modifier.settingRow(settingId("Folder Templates")).testTag("folderTemplateAdd-${graph.localId}")
             .clickable(enabled = state.known, role = Role.Button, onClick = trackedClick("settings.templates.folder-template-add") { pickingFolder = true }),
     )

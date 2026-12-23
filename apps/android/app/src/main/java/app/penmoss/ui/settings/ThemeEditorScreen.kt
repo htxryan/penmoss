@@ -27,7 +27,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
@@ -91,11 +90,15 @@ import app.penmoss.engine.settings.ThemeEdits
 import app.penmoss.ui.common.BackButton
 import app.penmoss.ui.common.Button
 import app.penmoss.ui.common.ConfirmDialog
+import app.penmoss.ui.common.DropdownMenu
 import app.penmoss.ui.common.IconButton
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.SQUARE
+import app.penmoss.ui.common.SegmentLabel
 import app.penmoss.ui.common.SheetTitle
 import app.penmoss.ui.common.TextButton
+import app.penmoss.ui.common.menuBorder
+import app.penmoss.ui.common.menuColour
 import app.penmoss.ui.common.roles
 import java.util.Locale
 import kotlinx.coroutines.delay
@@ -231,8 +234,9 @@ fun ThemeEditorScreen(
                             selected = variant == value,
                             onClick = trackedClick("theme-editor.variant") { variant = value },
                             shape = SegmentedButtonDefaults.itemShape(index, 2, SQUARE),
+                            icon = {},
                             modifier = Modifier.testTag("variant-$value"),
-                        ) { Text(label) }
+                        ) { SegmentLabel(label) }
                     }
                 }
                 if (variant != shownVariant) Help("The app is showing the $shownVariant variant; the preview shows the $variant one.")
@@ -396,7 +400,7 @@ private fun FontField(key: String, label: String, stack: String, fonts: List<The
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = open) },
             modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled).testTag("font-$key"),
         )
-        ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = menuColour(), border = menuBorder()) {
             for (font in choices) {
                 DropdownMenuItem(
                     text = { Text(font.label) },

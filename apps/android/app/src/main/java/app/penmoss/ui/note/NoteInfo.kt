@@ -55,6 +55,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -777,7 +778,7 @@ private fun LazyListScope.descriptionItems(ui: DescriptionUi) {
             onValueChange = { draft = it.take(BridgeProtocol.MAX_DESCRIPTION_CHARS) },
             enabled = ui.editable,
             placeholder = { Text("No description yet. Write one, or let Claude.") },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { if (draft.trim() != ui.text.orEmpty()) ui.onText(draft) }),
             minLines = 2,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp).testTag("infoDescription")

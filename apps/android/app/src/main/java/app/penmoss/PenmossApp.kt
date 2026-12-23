@@ -10,17 +10,24 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.work.Configuration
+import app.penmoss.ai.AiKeyStore
 import app.penmoss.analytics.Analytics
 import app.penmoss.analytics.AnalyticsCatalogue
 import app.penmoss.analytics.AnalyticsFormat
 import app.penmoss.analytics.AnalyticsWork
 import app.penmoss.capture.ClipRenderService
 import app.penmoss.editor.NotePages
+import app.penmoss.editor.WebPictureSettings
 import app.penmoss.engine.attempt
+import app.penmoss.engine.keys.ShortcutCatalogue
 import app.penmoss.engine.settings.ThemeCatalogue
+import app.penmoss.feedback.PrefsFeedbackLedger
 import app.penmoss.git.GitNotebookHub
 import app.penmoss.git.GitWorkerFactory
 import app.penmoss.log.PenmossLog
+import app.penmoss.ui.common.LucideAssets
+import app.penmoss.ui.note.PanelMemory
+import app.penmoss.updates.ReleaseNotesStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -28,6 +35,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+
+/** The preferences files the first screens read. */
+private val FIRST_PREFS = listOf(PrefsFeedbackLedger.PREFS, WebPictureSettings.PREFS, AiKeyStore.PREFS, ReleaseNotesStore.PREFS, PanelMemory.FILE)
 
 class PenmossApp : Application(), Configuration.Provider {
     /** The app's graph (A1469): each git notebook's screens run on a [NotebookGraph] its hub builds. */
@@ -69,6 +79,13 @@ class PenmossApp : Application(), Configuration.Provider {
             runCatching { AnalyticsCatalogue.bundled }
             runCatching { ThemeCatalogue.bundled }
         }, "penmoss-catalogues").start()
+        // And what the first screens would read on the main thread, or wait for behind each other:
+        // the preferences files (asking for one starts its read), the shortcuts, Lucide's icons.
+        Thread({
+            for (file in FIRST_PREFS) runCatching { getSharedPreferences(file, MODE_PRIVATE) }
+            runCatching { ShortcutCatalogue.bundled }
+            runCatching { LucideAssets.icons(this) }
+        }, "penmoss-first-screens").start()
         // The app's own log (PEN-137): scrubbed, rotated and aged on this phone, whatever the answer below.
         PenmossLog.install(this)
         // Usage analytics (PEN-137): recorded on this phone whatever the answer, sent only with it.

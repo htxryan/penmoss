@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.NotebookGraph
@@ -210,7 +211,7 @@ internal fun BaseNewViewSheet(state: BaseScreenState, reply: BaseScreenReply, on
                 onValueChange = { name = it.replace("\n", " ") },
                 singleLine = true,
                 placeholder = { Text("Such as Finished This Year") },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { trackedClick("base.view.new-confirm", add)() }),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).testTag("baseNewViewName")
                     .semantics { contentDescription = "View Name" }

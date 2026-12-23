@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -42,6 +43,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -300,8 +302,8 @@ internal fun MoreOptions(branch: String, dir: String, onBranch: (String) -> Unit
     Column(Modifier.fillMaxWidth().testTag("first-run-more"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Link("More Options", "first-run-more-toggle", if (open) "chevron-down" else "chevron-right", event = "firstrun.more-options") { open = !open }
         if (open) {
-            OutlinedTextField(branch, onBranch, Modifier.fillMaxWidth().testTag("first-run-branch"), label = { Text("Branch") }, singleLine = true)
-            OutlinedTextField(dir, onDir, Modifier.fillMaxWidth().testTag("first-run-dir"), label = { Text("Folder (Optional)") }, singleLine = true)
+            OutlinedTextField(branch, onBranch, Modifier.fillMaxWidth().testTag("first-run-branch"), label = { Text("Branch") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false))
+            OutlinedTextField(dir, onDir, Modifier.fillMaxWidth().testTag("first-run-dir"), label = { Text("Folder (Optional)") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false))
         }
     }
 }
