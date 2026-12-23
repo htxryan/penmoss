@@ -248,7 +248,10 @@ function PluginOff({ info, title }: { readonly info: KindInfo; readonly title: s
             data-testid="plugin-item-turn-on"
             onClick={() => setAsking(true)}
           >
-            Turn On <span data-user-text="">{plugin.manifest.name}</span>…
+            {/* One child: the button's gap would come between the words. */}
+            <span>
+              Turn On <span data-user-text="">{plugin.manifest.name}</span>…
+            </span>
           </button>
         </>
       ) : (

@@ -170,6 +170,11 @@ test('Settings → Plugins lists Pages on, the plugins shipped since off, a note
     'Garden Dashboard is a page, from Pages.',
   );
   await expect(page.getByTestId('plugin-item-off')).toContainText('Pages is turned off here.');
+  // It has no text to count, so no Words row waiting for ever.
+  const infoTab = page.getByTestId('note-tab-info');
+  if ((await infoTab.getAttribute('aria-selected')) !== 'true') await infoTab.click();
+  await expect(page.getByTestId('info-folder')).toBeVisible();
+  await expect(page.getByTestId('info-words')).toHaveCount(0);
   await page.getByTestId('plugin-item-turn-on').click();
   await page
     .getByRole('dialog', { name: 'Turn On Pages?' })

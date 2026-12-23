@@ -1,6 +1,6 @@
 /**
  * The Mac app's menus from the command registry (T29): every Penmoss menu
- * item is a command, titled as in the palette and showing the shortcut the
+ * item is a command, titled as in the palette (less what its menu says already) and showing the shortcut the
  * user has now (their synced bindings, A70). The main process adds only the
  * system's own items (About, Services, Hide, Quit, Cut, Copy, Paste, Select
  * All, the Window menu), which are not app commands (A222).
@@ -45,6 +45,11 @@ const AREA_MENU: Readonly<Record<CommandArea, MenuLabel>> = {
 /** Commands whose menu is not their area's. */
 const PLACED: Readonly<Record<string, MenuLabel>> = {
   'app.settings': 'Penmoss',
+  // The sections of Settings with a command of their own, in a submenu under it.
+  'app.gitNotebooks': 'Penmoss',
+  'app.status': 'Penmoss',
+  'app.privacy': 'Penmoss',
+  'app.templates': 'Penmoss',
   // T64 item 2 (A1196): where Mac apps put it.
   'app.checkForUpdates': 'Penmoss',
   'editor.undo': 'Edit',
@@ -102,13 +107,55 @@ const PLACED: Readonly<Record<string, MenuLabel>> = {
 
 /**
  * Commands with keys but no menu item (PEN-140): ⌘1–⌘9 would be nine items, and Close Tabs to
- * the Right is the tab menu's.
+ * the Right is the tab menu's. The block menu's Footnote is Insert Footnote, there already.
  */
 export const NO_MENU_COMMANDS: ReadonlySet<string> = new Set([
   ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `tab.select${n}`),
   'tab.selectLast',
   'tab.closeRight',
+  'editor.insert.footnote',
 ]);
+
+/** Commands in a submenu of their menu, so the menu stays short enough to read. */
+const SUBMENUS: Readonly<Record<string, string>> = {
+  'app.gitNotebooks': 'Settings Sections',
+  'app.status': 'Settings Sections',
+  'app.privacy': 'Settings Sections',
+  'app.templates': 'Settings Sections',
+  'folder.sortManual': 'Sort the Current Folder',
+  'folder.sortAlpha': 'Sort the Current Folder',
+  'folder.sortModified': 'Sort the Current Folder',
+  'git.signCommits': 'This Git Notebook',
+  'git.pushAfter': 'This Git Notebook',
+  'git.pullEvery': 'This Git Notebook',
+  'git.useToken': 'This Git Notebook',
+  'git.forgetToken': 'This Git Notebook',
+  'git.identity': 'This Git Notebook',
+  'git.reconfirmPurges': 'This Git Notebook',
+  'git.remove': 'This Git Notebook',
+  'editor.previousCell': 'Table',
+  'editor.nextCell': 'Table',
+  'editor.addRow': 'Table',
+  'editor.addColumn': 'Table',
+};
+
+/**
+ * An item's place in its menu and its words there: the command's title, without what the menu
+ * around it says already (“Insert: Table” in Insert, “Sort the Current Folder: Manual” in its
+ * submenu). Settings opens a window's worth of choices, so it ends in “…” as every Mac app's does.
+ */
+function wording({ id, title }: CommandDefinition): { title: string; submenu?: string } {
+  if (id === 'app.settings') return { title: `${title}…` };
+  const callout = /^Insert: (.+) Callout$/.exec(title);
+  if (callout) return { title: callout[1]!, submenu: 'Callout Types' };
+  const submenu = SUBMENUS[id];
+  const short =
+    submenu && title.startsWith(`${submenu}: `) ? title.slice(submenu.length + 2) : title;
+  return {
+    title: short.replace(/^Insert(?:: | (?=Footnote$))/, ''),
+    ...(submenu ? { submenu } : {}),
+  };
+}
 
 /**
  * In a window with no tabs (a note window, D37), only New Tab of the tab commands, which opens a
@@ -230,7 +277,7 @@ export function menuModel(
     const checked = options.checked?.(definition.id);
     items.push({
       id: definition.id,
-      title: definition.title,
+      ...wording(definition),
       keys: [...keysOf(definition.id)],
       ...(enabled ? {} : { enabled: false }),
       ...(checked === undefined ? {} : { checked }),

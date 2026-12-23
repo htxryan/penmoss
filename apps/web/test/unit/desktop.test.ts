@@ -97,8 +97,31 @@ describe('menus from the command registry (T29, A222)', () => {
     ]);
     expect(menus[0]!.groups.flat().map((item) => item.id)).toEqual([
       'app.settings',
+      'app.gitNotebooks',
+      'app.status',
       'app.checkForUpdates',
+      'app.privacy',
+      'app.templates',
     ]);
+  });
+
+  it('leaves out of an item what its menu or submenu says already', () => {
+    const byId = new Map(items.map((item) => [item.id, item]));
+    expect(byId.get('app.settings')?.title).toBe('Settings…');
+    expect(byId.get('editor.insert.table')).toMatchObject({ title: 'Table' });
+    expect(byId.get('editor.footnote')?.title).toBe('Footnote');
+    expect(byId.get('editor.insertBlock')?.title).toBe('Insert a Block…');
+    expect(byId.get('folder.sortManual')).toMatchObject({
+      title: 'Manual',
+      submenu: 'Sort the Current Folder',
+    });
+    const insert = menus.find((menu) => menu.label === 'Insert')!.groups.flat();
+    expect(insert.find((item) => item.title === 'Warning')?.submenu).toBe('Callout Types');
+    // No two items of a menu read the same.
+    for (const menu of menus) {
+      const names = menu.groups.flat().map((item) => `${item.submenu ?? ''}/${item.title}`);
+      expect(new Set(names).size, menu.label).toBe(names.length);
+    }
   });
 
   it('puts Send feedback in Help, with the shortcut help (T49, A798)', () => {
