@@ -1,6 +1,6 @@
-import { parsePlainDate, type PlainDate } from '@penmoss/core/periodic';
+import { parsePlainDate, shortDate, type PlainDate } from '@penmoss/core/periodic';
 import { describe, expect, it } from 'vitest';
-import { dateOptions, formatDate, monthFirstIn, parseDate, shortDate } from '../src/dates';
+import { dateOptions, formatDate, monthFirstIn, parseDate } from '../src/dates';
 
 // Thursday 17 December 2026.
 const today = parsePlainDate('2026-12-17')!;
@@ -131,6 +131,24 @@ describe('dateOptions', () => {
     expect(iso.map((option) => option.insert)).toEqual(['2026-12-18']);
     const long = dateOptions('tomorrow', { ...context, form: 'long' });
     expect(long[0]!.insert).toBe('Friday 18 December 2026');
+  });
+
+  it('offers a task’s due date for @due, by any day it knows', () => {
+    expect(dateOptions('due', context).map((option) => option.title)).toEqual([
+      'Due Today',
+      'Due Yesterday',
+      'Due Tomorrow',
+    ]);
+    expect(dateOptions('Due  tom', context)).toEqual([
+      { title: 'Due Tomorrow', detail: 'Fri 18 Dec 2026', insert: '📅 2026-12-18' },
+    ]);
+    // Whatever Insert As is, the date is written as due dates are; no text or time is offered.
+    expect(dateOptions('due 24 dec', { ...context, form: 'long' })).toEqual([
+      expect.objectContaining({ insert: '📅 2026-12-24' }),
+    ]);
+    expect(dateOptions('due now', context)).toEqual([]);
+    expect(dateOptions('due due friday', context)).toEqual([]);
+    expect(dateOptions('dues', context)).toEqual([]);
   });
 
   it('offers nothing for words that name no day', () => {

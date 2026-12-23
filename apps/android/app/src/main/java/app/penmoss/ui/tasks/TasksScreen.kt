@@ -2,6 +2,7 @@ package app.penmoss.ui.tasks
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,10 +12,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -24,19 +28,29 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -44,9 +58,11 @@ import app.penmoss.NotebookGraph
 import app.penmoss.analytics.TrackedScreen
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.trackedToggle
+import app.penmoss.engine.api.TaskHead
 import app.penmoss.engine.api.TaskItem
 import app.penmoss.ui.RootUi
 import app.penmoss.ui.common.BackButton
+import app.penmoss.ui.common.DropdownMenu
 import app.penmoss.ui.common.EmptyMessage
 import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.KeyChip
@@ -54,17 +70,22 @@ import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.SQUARE
 import app.penmoss.ui.common.Said
 import app.penmoss.ui.common.SegmentLabel
+import app.penmoss.ui.common.TipIconButton
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.leave
+import app.penmoss.ui.settings.SettingsIcons
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.launch
 
 private val STATUS_OPTIONS = listOf(
     "open" to "Open",
     "completed" to "Completed",
     "all" to "All",
 )
+
+private val SORT_OPTIONS = listOf(BY_NOTE to "By Note", BY_DUE to "By Due Date")
 
 /** Tasks across notes route (PEN-214): open/completed/all checklist items and checkbox symbols. */
 internal fun NavGraphBuilder.taskRoutes(root: RootUi) {
@@ -91,13 +112,15 @@ internal fun TasksRoute(
     sayUndoable: (Said, suspend () -> Said?) -> Unit,
 ) {
     TrackedScreen("tasks")
-    val model = viewModel { TasksModel(graph) }
+    val context = LocalContext.current.applicationContext
+    val model = viewModel { TasksModel(graph, TasksSortMemory(context)) }
     val sayNow by rememberUpdatedState(say)
     val sayUndoableNow by rememberUpdatedState(sayUndoable)
     LaunchedEffect(model) { model.said.collect { sayNow(it) } }
     LaunchedEffect(model) { model.left.collect { task -> sayUndoableNow(tickedSaid(task)) { model.undo(task) } } }
+    LaunchedEffect(model) { model.dated.collect { dated -> sayUndoableNow(datedSaid(dated)) { model.undo(dated) } } }
 
-    LaunchedEffect(model.status, model.query) {
+    LaunchedEffect(model.status, model.query, model.sort) {
         // Typing asks once it pauses, not for every letter.
         if (model.query.isNotEmpty()) delay(TYPING_PAUSE_MS)
         model.reload()
@@ -109,12 +132,19 @@ internal fun TasksRoute(
         }
     }
 
-    val grouped = remember(model.tasks) {
-        val map = LinkedHashMap<String, MutableList<TaskItem>>()
-        for (task in model.tasks) {
-            map.getOrPut(task.noteId) { mutableListOf() }.add(task)
-        }
-        map.values.toList()
+    // Come back to on another day, other tasks are late.
+    val scope = rememberCoroutineScope()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (model.loaded) scope.launch { model.reload() } }
+
+    val grouped = remember(model.tasks, model.heads) {
+        val under = model.tasks.groupBy { it.head }
+        model.heads.mapNotNull { head -> under[head.id]?.let { head to it } }
+    }
+    var dating by remember { mutableStateOf<TaskItem?>(null) }
+    val rows = rememberLazyListState()
+    LaunchedEffect(rows, model) {
+        snapshotFlow { rows.layoutInfo.run { totalItemsCount > 0 && (visibleItemsInfo.lastOrNull()?.index ?: 0) >= totalItemsCount - NEAR_END } }
+            .collect { near -> if (near) model.more() }
     }
 
     Scaffold(
@@ -122,6 +152,12 @@ internal fun TasksRoute(
             TopAppBar(
                 title = { Text("Tasks", modifier = Modifier.testTag("tasksTitle")) },
                 navigationIcon = { BackButton(onBack) },
+                actions = {
+                    TasksSort(model.sort) { sort ->
+                        model.sortBy(sort)
+                        scope.launch { rows.scrollToItem(0) }
+                    }
+                },
             )
         },
         modifier = Modifier.testTag("tasksScreen"),
@@ -132,20 +168,53 @@ internal fun TasksRoute(
             when {
                 !model.loaded -> Spacer(Modifier.fillMaxSize())
                 grouped.isEmpty() -> EmptyMessage(noTasks(model.status, model.query.trim()))
-                else -> LazyColumn(Modifier.fillMaxSize().testTag("tasksList")) {
-                    for (group in grouped) {
-                        val first = group.first()
-                        item(key = "head-${first.noteId}") {
-                            TasksNoteHead(first, group.size) { onOpenNote(first.noteId) }
+                else -> LazyColumn(Modifier.fillMaxSize().testTag("tasksList"), state = rows) {
+                    for ((head, tasks) in grouped) {
+                        item(key = "head-${head.id}") {
+                            if (model.sort == BY_DUE) TasksDueHead(head) else TasksNoteHead(tasks.first(), head.count) { onOpenNote(head.id) }
                         }
-                        items(group, key = { "${it.noteId}-${it.index}" }) { task ->
-                            TaskRow(task, { model.toggle(task, it) }, Modifier.animateItem()) { onOpenTask(task.noteId, task.heading) }
+                        items(tasks, key = { "${it.noteId}-${it.index}" }) { task ->
+                            TaskRow(
+                                task,
+                                under = if (model.sort == BY_DUE) Items.noteTitle(task.noteTitle) else task.heading,
+                                onToggle = { model.toggle(task, it) },
+                                onDue = { dating = task },
+                                modifier = Modifier.animateItem(),
+                            ) { onOpenTask(task.noteId, task.heading) }
                         }
-                        item(key = "div-${first.noteId}") {
+                        item(key = "div-${head.id}") {
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                         }
                     }
                 }
+            }
+        }
+    }
+    dating?.let { task ->
+        TaskDueSheet(task, model.choices, model.today, onPick = { model.setDue(task, it) }, onDismiss = { dating = null })
+    }
+}
+
+/** Sort By (PEN-434): each note's tasks together, or every task by its due date. */
+@Composable
+private fun TasksSort(current: String, onPick: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        TipIconButton(SettingsIcons.Sort, "Sort By", onClick = trackedClick("tasks.sort") { open = true }, modifier = Modifier.testTag("tasksSort"))
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            for ((sort, label) in SORT_OPTIONS) {
+                DropdownMenuItem(
+                    text = { Text(label) },
+                    leadingIcon = { RadioButton(selected = current == sort, onClick = null) },
+                    onClick = trackedClick("tasks.sort.choose") {
+                        open = false
+                        onPick(sort)
+                    },
+                    modifier = Modifier.testTag("tasksSort-$sort").semantics {
+                        role = Role.RadioButton
+                        selected = current == sort
+                    },
+                )
             }
         }
     }
@@ -209,8 +278,38 @@ private fun TasksNoteHead(first: TaskItem, count: Int, onOpen: () -> Unit) {
     }
 }
 
+/** When the tasks below are due (Overdue, Today…), and how many there are. */
 @Composable
-private fun TaskRow(task: TaskItem, onToggle: (Boolean) -> Unit, modifier: Modifier = Modifier, onOpen: () -> Unit) {
+private fun TasksDueHead(head: TaskHead) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .semantics(mergeDescendants = true) { heading() }
+            .testTag("tasksGroup-${head.id}"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            head.title,
+            style = MaterialTheme.roles.listHead,
+            color = if (head.id == "overdue") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        Text(head.count.toString(), style = MaterialTheme.roles.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** A task: its box, its words with what it is [under] (its heading, or its note), and its due date. */
+@Composable
+private fun TaskRow(
+    task: TaskItem,
+    under: String?,
+    onToggle: (Boolean) -> Unit,
+    onDue: () -> Unit,
+    modifier: Modifier = Modifier,
+    onOpen: () -> Unit,
+) {
     val haptics = LocalHapticFeedback.current
     Row(
         modifier
@@ -219,7 +318,7 @@ private fun TaskRow(task: TaskItem, onToggle: (Boolean) -> Unit, modifier: Modif
                 role = Role.Button,
                 onClick = trackedClick("tasks.open", onOpen),
             )
-            .padding(start = 8.dp, end = 16.dp, top = 4.dp, bottom = 4.dp)
+            .padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
             .testTag("taskRow-${task.noteId}-${task.index}"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -230,13 +329,13 @@ private fun TaskRow(task: TaskItem, onToggle: (Boolean) -> Unit, modifier: Modif
                 onToggle(checked)
             },
             modifier = Modifier
-                .semantics { contentDescription = task.text.ifEmpty { "Untitled task" } }
+                .semantics { contentDescription = task.shown }
                 .testTag("taskCheck-${task.noteId}-${task.index}"),
         )
         Spacer(Modifier.width(4.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                task.text.ifEmpty { "Untitled task" },
+                task.shown,
                 style = MaterialTheme.roles.body.copy(
                     textDecoration = if (task.checked) TextDecoration.LineThrough else TextDecoration.None,
                 ),
@@ -244,9 +343,9 @@ private fun TaskRow(task: TaskItem, onToggle: (Boolean) -> Unit, modifier: Modif
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            task.heading?.takeIf { it.isNotEmpty() }?.let { heading ->
+            under?.takeIf { it.isNotEmpty() }?.let {
                 Text(
-                    heading,
+                    it,
                     style = MaterialTheme.roles.meta,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -254,8 +353,12 @@ private fun TaskRow(task: TaskItem, onToggle: (Boolean) -> Unit, modifier: Modif
                 )
             }
         }
+        TaskDueButton(task, onDue)
     }
 }
+
+/** A list this near its end reads on: about a screen of rows. */
+private const val NEAR_END = 20
 
 /** How long typing in the filter pauses before the tasks are asked for again. */
 private const val TYPING_PAUSE_MS = 150L
