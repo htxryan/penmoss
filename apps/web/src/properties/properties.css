@@ -75,9 +75,12 @@
 
 .props-notes {
   max-height: 50vh;
+  overflow-y: auto;
+}
+
+.props-notes ul {
   margin: 0;
   padding-left: 1.1rem;
-  overflow-y: auto;
 }
 
 @media (width <= 640px) {

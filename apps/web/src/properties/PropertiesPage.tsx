@@ -24,10 +24,10 @@ import { Select } from '@penmoss/ui/controls/Select';
 import { Icon } from '@penmoss/ui/icons';
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { EditOptionsDialog } from './EditOptions';
-import { displayTitle, useNoteList, useNotes } from '../notes';
+import { displayTitle, useNoteList, useNotes, type NoteListEntry } from '../notes';
 import { OptionChip } from './OptionPicker';
 import { linkHandler, notePath } from '../router';
-import { ConfirmDialog } from '../shell';
+import { ConfirmDialog, useGrowingList } from '../shell';
 import { type GitSource, SourceScope, useSource, useSourcesState } from '../sources';
 import { type TagDone, TagDoneToast } from '../tags';
 import { showToast } from '../toasts';
@@ -415,25 +415,7 @@ function NotebookProperties({ name, query }: { readonly name: string; readonly q
           onCancel={() => setShowing(null)}
           onSubmit={() => setShowing(null)}
         >
-          <ul className="props-notes">
-            {live
-              .filter((entry) => entry.properties?.[showing.name] !== undefined)
-              .map((entry) => (
-                <li key={entry.id}>
-                  <a
-                    href={notePath(entry.id)}
-                    data-event="properties.notes.open"
-                    data-ui="item"
-                    onClick={(event) => {
-                      setShowing(null);
-                      linkHandler(notePath(entry.id))(event);
-                    }}
-                  >
-                    {displayTitle(entry.title)}
-                  </a>
-                </li>
-              ))}
-          </ul>
+          <NotesWith name={showing.name} notes={live} onOpened={() => setShowing(null)} />
           <div className="confirm-actions">
             <button
               type="submit"
@@ -449,6 +431,45 @@ function NotebookProperties({ name, query }: { readonly name: string; readonly q
       ) : null}
       <TagDoneToast kind="property" done={done} onClose={closeDone} />
     </section>
+  );
+}
+
+/** The notes that have a property, as links. */
+function NotesWith({
+  name,
+  notes,
+  onOpened,
+}: {
+  readonly name: string;
+  readonly notes: readonly NoteListEntry[];
+  readonly onOpened: () => void;
+}) {
+  const having = useMemo(
+    () => notes.filter((entry) => entry.properties?.[name] !== undefined),
+    [notes, name],
+  );
+  const { drawn, end } = useGrowingList(having.length, name);
+  return (
+    <div className="props-notes">
+      <ul>
+        {having.slice(0, drawn).map((entry) => (
+          <li key={entry.id}>
+            <a
+              href={notePath(entry.id)}
+              data-event="properties.notes.open"
+              data-ui="item"
+              onClick={(event) => {
+                onOpened();
+                linkHandler(notePath(entry.id))(event);
+              }}
+            >
+              {displayTitle(entry.title)}
+            </a>
+          </li>
+        ))}
+      </ul>
+      {end}
+    </div>
   );
 }
 

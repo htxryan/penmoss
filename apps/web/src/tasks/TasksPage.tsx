@@ -15,7 +15,7 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { addressOf } from '../address';
 import type { NoteListEntry } from '../notes';
 import { linkHandler } from '../router';
-import { Segmented, type SegmentedOption } from '../shell';
+import { Segmented, useGrowingList, type SegmentedOption } from '../shell';
 import { type GitSource, useSourcesState } from '../sources';
 import { showToast } from '../toasts';
 import './tasks.css';
@@ -80,6 +80,11 @@ export function TasksPage() {
     );
     return { groups: matchedGroups, totalTasks: count, anyTasksInScope: any };
   }, [sources, effectiveNotebookId, status, query, tick]);
+
+  const { drawn, end } = useGrowingList(
+    groups.length,
+    JSON.stringify([effectiveNotebookId, status, query]),
+  );
 
   const toggle = async (source: GitSource, noteId: string, task: ExtractedTask) => {
     try {
@@ -202,7 +207,7 @@ export function TasksPage() {
           </div>
         ) : (
           <div className="tasks-groups" data-testid="tasks-groups">
-            {groups.map(({ source, entry, tasks }) => {
+            {groups.slice(0, drawn).map(({ source, entry, tasks }) => {
               const noteTitle = displayTitle(entry.title);
               const noteHref = `/notes/${entry.id}`;
               return (
@@ -271,6 +276,7 @@ export function TasksPage() {
                 </section>
               );
             })}
+            {end}
           </div>
         )}
       </div>

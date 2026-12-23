@@ -1,6 +1,7 @@
 export { anchoredStyle, placeAnchored, useAnchoredPlace, type AnchoredPlace } from './anchored';
 export { useStoredCollapse, useStoredOpen, useStoredSet } from './collapsed';
 export { installModalFocusTrap } from './focus-trap';
+export { useGrowingList } from './growing-list';
 export { followKeyboard } from './keyboard-inset';
 export { useNarrowWindow } from './media';
 export { NOTE_MIN_REM, PANE_LIMITS, usePaneSize } from './pane-widths';

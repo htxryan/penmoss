@@ -66,3 +66,40 @@ test('Tasks view lists open tasks, toggles inline, filters by status/query, and 
   await expect(page.locator('.pm-heading-target')).toBeVisible({ timeout: 10_000 });
   expect(errors).toEqual([]);
 });
+
+test.describe('a notebook with hundreds of tasks', () => {
+  const NOTES = 250;
+  test.use({
+    seed: {
+      notes: Array.from({ length: NOTES }, (_, i) => ({
+        title: `List ${String(i).padStart(3, '0')}`,
+        markdown: `- [ ] Task ${i}`,
+      })),
+    },
+  });
+
+  test('Tasks draws the first notes, then the rest as it is scrolled', async ({
+    page,
+    notebook,
+  }) => {
+    seeded(notebook);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.getByTestId('open-tasks').click();
+    // The count is of all of them.
+    await expect(page.getByTestId('tasks-count')).toHaveText(`${NOTES} Open`, { timeout: 60_000 });
+    const groups = page.getByTestId('tasks-group');
+    expect(await groups.count()).toBeLessThan(NOTES);
+    const last = await groups.last().getAttribute('data-note-id');
+    await expect(async () => {
+      await page
+        .getByTestId('tasks-scroll')
+        .evaluate((element) => element.scrollTo(0, element.scrollHeight));
+      await expect(groups).toHaveCount(NOTES, { timeout: 500 });
+    }).toPass({ timeout: 20_000 });
+    expect(await groups.last().getAttribute('data-note-id')).not.toBe(last);
+    // A filter starts from the top again, over every note.
+    await page.getByTestId('tasks-filter').fill('Task 249');
+    await expect(groups).toHaveCount(1);
+  });
+});
