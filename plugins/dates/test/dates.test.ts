@@ -1,6 +1,6 @@
-import { parsePlainDate, type PlainDate } from '@penmoss/core/periodic';
+import { parsePlainDate, shortDate, type PlainDate } from '@penmoss/core/periodic';
 import { describe, expect, it } from 'vitest';
-import { dateOptions, formatDate, monthFirstIn, parseDate, shortDate } from '../src/dates';
+import { dateOptions, formatDate, monthFirstIn, parseDate } from '../src/dates';
 
 // Thursday 17 December 2026.
 const today = parsePlainDate('2026-12-17')!;

@@ -184,6 +184,30 @@ export function longDate(date: PlainDate): string {
   return `${WEEKDAYS[isoWeekday(date) - 1]} ${date.day} ${MONTHS[date.month - 1]} ${date.year}`;
 }
 
+/** `Fri 25 Dec`. */
+export function shortDay(date: PlainDate): string {
+  return `${WEEKDAYS[isoWeekday(date) - 1]!.slice(0, 3)} ${date.day} ${MONTHS[date.month - 1]!.slice(0, 3)}`;
+}
+
+/** `Fri 25 Dec 2026`. */
+export function shortDate(date: PlainDate): string {
+  return `${shortDay(date)} ${date.year}`;
+}
+
+/** `December 2026`. */
+export function monthTitle(year: number, month: number): string {
+  return `${MONTHS[month - 1]} ${year}`;
+}
+
+/** The six Monday-first weeks a month's calendar shows, the days either side of it among them. */
+export function monthGrid(year: number, month: number): PlainDate[][] {
+  const first = plainDate(year, month, 1);
+  const start = addDays(first, 1 - isoWeekday(first));
+  return [0, 1, 2, 3, 4, 5].map((week) =>
+    [0, 1, 2, 3, 4, 5, 6].map((day) => addDays(start, week * 7 + day)),
+  );
+}
+
 /** The templates until the user sets their own in Settings (markdown, with placeholders). */
 export const DEFAULT_DAILY_TEMPLATE = '## Plan\n\n## Notes\n';
 export const DEFAULT_WEEKLY_TEMPLATE = '## Goals\n\n## Review\n';

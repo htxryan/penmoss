@@ -10,6 +10,7 @@ import {
   longDate,
   parsePlainDate,
   plainDate,
+  shortDate,
   type PlainDate,
 } from '@penmoss/core/periodic';
 
@@ -26,7 +27,6 @@ export interface DateOption {
 }
 
 const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
-const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MONTHS = [
   'january',
   'february',
@@ -41,7 +41,6 @@ const MONTHS = [
   'november',
   'december',
 ];
-const MONTH_SHORT = MONTHS.map((month) => month.slice(0, 3));
 
 /** A weekday's number (1 Monday … 7 Sunday) from its name or a short form, or null. */
 function weekdayOf(word: string): number | null {
@@ -244,11 +243,6 @@ export function parseDate(phrase: string, today: PlainDate, monthFirst = false):
     }
   }
   return null;
-}
-
-/** `Fri 25 Dec 2026`. */
-export function shortDate(date: PlainDate): string {
-  return `${WEEKDAY_SHORT[isoWeekday(date) - 1]} ${date.day} ${capital(MONTH_SHORT[date.month - 1]!)} ${date.year}`;
 }
 
 /** A date as it goes into the note: a link to its journal note, the ISO date, or the long one. */
