@@ -202,6 +202,12 @@
     min-height: 2.75rem;
   }
 
+  /* As wide as the row, so its edge is the Select's. */
+  .tasks-tools > .tasks-filter {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
   .tasks-due {
     justify-content: center;
     min-width: 2.75rem;
