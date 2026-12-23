@@ -9,6 +9,9 @@ import app.penmoss.engine.sync.NoteContent
 import app.penmoss.engine.sync.StoredUpdate
 import app.penmoss.engine.sync.SyncStore
 
+/** Ids in one question: under the 999 values older phones' SQLite takes. */
+internal const val MAX_IDS = 500
+
 /**
  * The Room side of sync (T32, A280): every method is one transaction, so a reply's update and its
  * cursor are saved together or not at all. The tree's folders, settings and Trash go through
@@ -267,8 +270,6 @@ class RoomSyncStore(
     }
 
     private companion object {
-        /** Ids in one question: under the 999 values older phones' SQLite takes. */
-        const val MAX_IDS = 500
         const val CHANGES_CLOCK = "changesClock"
         const val TREE_HASH = "treeHash"
         /** Set once a build whose [saveTree] keeps plugin item kinds has saved the tree. */

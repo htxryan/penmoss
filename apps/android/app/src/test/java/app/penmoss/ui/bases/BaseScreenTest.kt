@@ -4,6 +4,8 @@ import app.penmoss.engine.Contracts
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -26,10 +28,14 @@ import app.penmoss.data.DeviceDatabase
 import app.penmoss.data.PenmossDatabase
 import app.penmoss.engine.api.BaseChanged
 import app.penmoss.engine.api.BaseScreenReply
+import app.penmoss.engine.api.ChangedNote
+import app.penmoss.engine.api.ChangesPage
 import app.penmoss.engine.api.FakeNotebookApi
 import app.penmoss.stopMainScope
 import app.penmoss.ui.common.PenmossTheme
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -63,6 +69,7 @@ class BaseScreenTest {
     private val byView = screens.values.map { it.copy(definition = screens.getValue("list").definition) }.associateBy { it.view.id }
     private val changes = CopyOnWriteArrayList<JsonObject>()
     private val asked = CopyOnWriteArrayList<String?>()
+    private val threadReads = AtomicInteger()
 
     private val api = object : FakeNotebookApi() {
         override suspend fun baseScreen(baseId: String, view: String?, offset: Int, limit: Int?): BaseScreenReply {
@@ -73,6 +80,11 @@ class BaseScreenTest {
         override suspend fun changeBase(baseId: String, change: JsonObject): BaseChanged {
             changes += change
             return BaseChanged(null)
+        }
+
+        override suspend fun baseThreads(baseId: String): JsonObject {
+            threadReads.incrementAndGet()
+            return JsonObject(emptyMap())
         }
     }
 
@@ -172,6 +184,37 @@ class BaseScreenTest {
         compose.waitForIdle()
         compose.mainClock.advanceTimeByFrame()
         assertEquals(listOf(" / "), saved)
+    }
+
+    /** Set Property stays on the property chosen when a sync gives the view another before it (A2034). */
+    @Test
+    fun setPropertyKeepsTheOneChosenAsTheViewsPropertiesChange() {
+        val table = screens.getValue("table")
+        var reply by mutableStateOf(table)
+        compose.setContent {
+            PenmossTheme {
+                val scope = rememberCoroutineScope()
+                val state = remember { BaseScreenState(graph, "BASE", scope, say = {}) }
+                BaseBulkPropertySheet(state, reply, table.rows.map { it.id }, onDismiss = {})
+            }
+        }
+        compose.onNodeWithTag("baseBulkPropertyName").performClick()
+        compose.onNodeWithTag("baseBulkPropertyName-rating").performClick()
+        compose.onNodeWithTag("baseBulkPropertyName").assertTextEquals("rating")
+        val author = table.properties.first { it.id == "cover" }.copy(id = "author", label = "author")
+        compose.runOnIdle { reply = table.copy(properties = listOf(author) + table.properties) }
+        compose.onNodeWithTag("baseBulkPropertyName").assertTextEquals("rating")
+    }
+
+    /** An agent's reply syncs in while the base's Comments are open: read again, not at the next opening (A2034). */
+    @Test
+    fun openCommentsAreReadAgainAsTheBaseChanges() {
+        compose.setContent { PenmossTheme { BaseCommentsSheet(graph, "BASE", onDismiss = {}) } }
+        compose.waitUntil(5_000) { threadReads.get() == 1 }
+        runBlocking {
+            graph.store.saveChanges(ChangesPage(1, notes = listOf(ChangedNote("BASE", 1, "Books", "", 1_000, deleted = false))))
+        }
+        compose.waitUntil(5_000) { threadReads.get() > 1 }
     }
 
     @Test

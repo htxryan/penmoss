@@ -85,6 +85,7 @@ import app.penmoss.ui.open
 import app.penmoss.ui.common.ConfirmDialog
 import app.penmoss.ui.common.DialogButton
 import app.penmoss.ui.common.PenmossDialog
+import app.penmoss.ui.common.byItsWords
 
 /*
  * The Comments sheet (T48, D40, A770–A784): the note's threads in document order, orphans last,
@@ -631,7 +632,7 @@ private fun CommentItem(
                 color = colors.onSurfaceVariant,
             )
         } else {
-            Text(comment.body, style = MaterialTheme.roles.body)
+            Text(comment.body, Modifier.fillMaxWidth(), style = MaterialTheme.roles.body.byItsWords())
             if (actions) {
                 Row {
                     if (NoteComments.canEdit(comment)) {

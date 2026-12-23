@@ -23,6 +23,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextDirection
 import app.penmoss.engine.attempt
 
 /**
@@ -41,7 +42,13 @@ fun penmossFieldColors(): TextFieldColors {
     )
 }
 
-/** Material's outlined field with [penmossFieldColors]: every outlined field in the app. */
+/**
+ * Text that starts on the side its own words are read from (A2034): each line by its first letter,
+ * so Hebrew or Arabic starts at the right on a phone in English. Compose goes by the phone's language alone.
+ */
+fun TextStyle.byItsWords(): TextStyle = copy(textDirection = TextDirection.Content)
+
+/** Material's outlined field with [penmossFieldColors], its text [byItsWords]: every outlined field in the app. */
 @Composable
 fun OutlinedTextField(
     value: String,
@@ -73,7 +80,7 @@ fun OutlinedTextField(
     modifier = modifier,
     enabled = enabled,
     readOnly = readOnly,
-    textStyle = textStyle,
+    textStyle = textStyle.byItsWords(),
     label = label,
     placeholder = placeholder,
     leadingIcon = leadingIcon,
@@ -125,7 +132,7 @@ fun OutlinedTextField(
     modifier = modifier,
     enabled = enabled,
     readOnly = readOnly,
-    textStyle = textStyle,
+    textStyle = textStyle.byItsWords(),
     label = label,
     placeholder = placeholder,
     leadingIcon = leadingIcon,

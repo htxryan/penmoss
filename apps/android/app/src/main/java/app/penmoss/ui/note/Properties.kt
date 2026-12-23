@@ -73,6 +73,7 @@ import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.SheetAction
 import app.penmoss.ui.common.SheetTitle
+import app.penmoss.ui.common.rememberTypedText
 import app.penmoss.ui.common.roles
 import java.time.Instant
 import java.time.LocalDate
@@ -343,21 +344,20 @@ private fun PropertyRow(property: InfoProperty, ui: PropertiesUi, onMenu: () -> 
 /** Text or a number, saved on Done or when the field loses focus. */
 @Composable
 private fun FieldValue(property: InfoProperty, editable: Boolean, onSave: (String) -> Unit) {
-    var draft by rememberSaveable(property.name, property.text) { mutableStateOf(property.text) }
+    val draft = rememberTypedText(property.name, property.text, onSave)
     val number = property.type == "number"
-    val save = { if (draft.trim() != property.text) onSave(draft) }
     OutlinedTextField(
-        value = draft,
-        onValueChange = { draft = it.take(PropertiesCore.VALUE_MAX) },
+        value = draft.text,
+        onValueChange = { draft.type(it.take(PropertiesCore.VALUE_MAX)) },
         enabled = editable,
         singleLine = true,
         keyboardOptions = KeyboardOptions(
             keyboardType = if (number) KeyboardType.Decimal else KeyboardType.Text,
             imeAction = ImeAction.Done,
         ),
-        keyboardActions = KeyboardActions(onDone = { save() }),
+        keyboardActions = KeyboardActions(onDone = { draft.save() }),
         modifier = Modifier.fillMaxWidth().testTag("propertyValue-${property.name}")
-            .onFocusChanged { focus -> if (!focus.isFocused) save() },
+            .onFocusChanged { focus -> if (!focus.isFocused) draft.save() },
     )
 }
 

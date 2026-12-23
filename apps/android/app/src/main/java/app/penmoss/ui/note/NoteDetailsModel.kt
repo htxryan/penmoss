@@ -183,6 +183,7 @@ internal class NoteDetailsModel(
     fun editPropertyOptions(name: String, edit: OptionsEdit) {
         scope.launch {
             attempt { setSchema(name, propertySchema[name]?.type, edit.options, edit.renames) }
+                .onFailure { say("Couldn’t save the options for $name. Try again.") }
         }
     }
 }

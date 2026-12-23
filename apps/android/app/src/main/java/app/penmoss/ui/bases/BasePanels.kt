@@ -22,6 +22,7 @@ import app.penmoss.ui.note.editedLabel
 import app.penmoss.ui.note.folderLabel
 import app.penmoss.ui.note.notebookRow
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -40,7 +41,8 @@ import kotlinx.serialization.json.putJsonObject
 internal fun BaseCommentsSheet(graph: NotebookGraph, baseId: String, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val comments = remember(baseId) { baseComments(graph, baseId, scope) }
-    LaunchedEffect(comments) { comments.refresh() }
+    // Read again as the base changes, so an agent's reply that syncs in shows on the open sheet (A2034).
+    LaunchedEffect(comments) { graph.store.editor.observeNote(baseId).distinctUntilChanged().collect { comments.refresh() } }
     NoteCommentsSheet(graph, baseId, comments.sheet, editable = true, onDismiss = onDismiss)
 }
 
