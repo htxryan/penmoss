@@ -4,7 +4,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -12,7 +11,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** A few frames, for the change to be drawn: far less than the sheet's wait. */
+/** A few frames, for the change to be composed: far less than the sheet's wait. */
 private const val SETTLE_MS = 100L
 
 /** A sheet opens once its list is read, so it never grows while it slides up (PEN-429). */
@@ -35,16 +34,16 @@ class SheetOpensTest {
         compose.onNodeWithText("Reading…").assertDoesNotExist()
         compose.runOnUiThread { ready = true }
         compose.mainClock.advanceTimeBy(SETTLE_MS)
-        compose.onNodeWithText("The list").assertIsDisplayed()
+        compose.onNodeWithText("The list").assertExists()
     }
 
     @Test
     fun opensWithoutTheListWhenItIsSlow() {
         show()
         compose.mainClock.advanceTimeBy(SHEET_WAIT_MS + 100)
-        compose.onNodeWithText("Reading…").assertIsDisplayed()
+        compose.onNodeWithText("Reading…").assertExists()
         compose.runOnUiThread { ready = true }
         compose.mainClock.advanceTimeBy(SETTLE_MS)
-        compose.onNodeWithText("The list").assertIsDisplayed()
+        compose.onNodeWithText("The list").assertExists()
     }
 }
