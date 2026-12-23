@@ -9,4 +9,5 @@ export {
 export { EditOptionsDialog } from './EditOptions';
 export { OptionChip, OptionPicker } from './OptionPicker';
 export { PropertiesPage } from './PropertiesPage';
+export { valueTyped } from './typed-value';
 export { PropertiesSection } from './PropertiesSection';

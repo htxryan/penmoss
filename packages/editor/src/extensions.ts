@@ -451,7 +451,7 @@ export function noteExtensions(options: NoteExtensionsOptions = {}): AnyExtensio
     alignNode(Callout.configure({ foldState }), 'callout'),
     Folding.configure({ foldState }),
     // PEN-360: Find and Replace's matches.
-    Find,
+    Find.configure({ titles: options.links }),
     alignNode(PenmossTable, 'table').configure({
       widths: options.tableWidths ?? memoryTableWidths(),
     }),

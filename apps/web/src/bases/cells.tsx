@@ -10,15 +10,22 @@ import {
   type PropertyType,
   type PropertyValue,
   optionValuesOf,
-  propertyFromInput,
 } from '@penmoss/core/properties';
 import { Icon } from '@penmoss/ui/icons';
 import { useRef, useState, type KeyboardEvent } from 'react';
-import { OptionChip, OptionPicker } from '../properties';
+import { OptionChip, OptionPicker, valueTyped } from '../properties';
 
 /** Gives focus back to the cell an editor sits in (the keyboard grid's place). */
 function backToCell(element: Element | null): void {
   element?.closest<HTMLElement>('[role="gridcell"]')?.focus();
+}
+
+/** The cell after this one (or before it), going on to the row below (or above) at a row's end. */
+function cellBeside(cell: HTMLElement | null, back: boolean): HTMLElement | null {
+  const grid = cell?.closest('[role="grid"]');
+  if (!cell || !grid) return null;
+  const cells = [...grid.querySelectorAll<HTMLElement>('[role="gridcell"][data-r]')];
+  return cells[cells.indexOf(cell) + (back ? -1 : 1)] ?? null;
 }
 
 /** A cell shown as text: a formula's or a file fact's, an error marked. */
@@ -57,7 +64,8 @@ const rawText = (value: PropertyValue | undefined): string => {
 
 /**
  * A field typed into in place: a button showing the value until it is clicked (or Enter on its
- * cell), then a field that saves on Enter or when it loses focus; Escape puts it back.
+ * cell), then a field that saves on Enter, Tab (which goes on to the next cell) or when it loses
+ * focus; Escape puts it back.
  */
 function FieldCell({
   label,
@@ -74,13 +82,16 @@ function FieldCell({
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  // Leaving the field by a key blurs it as well: saved once.
+  const editing = useRef(false);
   const original = rawText(value);
   const commit = () => {
-    if (draft === null) return;
+    if (draft === null || !editing.current) return;
+    editing.current = false;
     const text = draft;
     setDraft(null);
+    const next = valueTyped(type, text, input.current);
     if (text.trim() === original.trim()) return;
-    const next = propertyFromInput(type, text);
     if (next !== undefined) onSave(next);
   };
   if (draft === null) {
@@ -92,7 +103,10 @@ function FieldCell({
         aria-label={`${label}: ${rawText(value) || 'Empty'}`}
         data-event="base.cell.edit"
         tabIndex={-1}
-        onClick={() => setDraft(original)}
+        onClick={() => {
+          editing.current = true;
+          setDraft(original);
+        }}
       >
         {type === 'list' ? <TextCell value={shown} /> : displayText(shown)}
       </button>
@@ -126,9 +140,17 @@ function FieldCell({
           event.preventDefault();
           commit();
           backToCell(event.currentTarget);
+        } else if (event.key === 'Tab') {
+          const cell = event.currentTarget.closest<HTMLElement>('[role="gridcell"]');
+          const next = cellBeside(cell, event.shiftKey);
+          commit();
+          if (!next) return;
+          event.preventDefault();
+          next.focus();
         } else if (event.key === 'Escape') {
           event.preventDefault();
           const cell = event.currentTarget;
+          editing.current = false;
           setDraft(null);
           backToCell(cell);
         }

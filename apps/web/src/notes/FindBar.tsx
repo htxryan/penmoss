@@ -103,10 +103,13 @@ export function FindBar({
   // Closing (or leaving the note) clears the matches.
   useEffect(() => () => target.close(), [target]);
 
+  const { replaceable } = summary;
+  const canReplace = target.editable && replaceable > 0;
+  const inLinks = summary.count - replaceable;
   const step = (dir: 1 | -1) => target.step(dir);
   const replace = () => target.replace(replacement);
   const replaceAll = () => {
-    if (summary.count > 0 && target.editable) setConfirming(true);
+    if (canReplace) setConfirming(true);
   };
   // Back to the replacement after a button or the confirm: the buttons may now be disabled (no
   // matches left), and a disabled button drops focus out of the bar, where Esc can't close it.
@@ -154,7 +157,6 @@ export function FindBar({
   const label = findCountLabel(summary);
   const anyOption = options.matchCase || options.wholeWord || options.regex;
   const canStep = summary.count > 0;
-  const canReplace = target.editable && summary.count > 0;
 
   return (
     <>
@@ -312,13 +314,23 @@ export function FindBar({
       </div>
       {confirming ? (
         <ConfirmDialog
-          title={summary.count === 1 ? 'Replace 1 Match?' : `Replace All ${summary.count} Matches?`}
+          title={replaceable === 1 ? 'Replace 1 Match?' : `Replace All ${replaceable} Matches?`}
           dialog="findReplaceAll"
           testId="find-replace-all-confirm"
           onCancel={() => endConfirm(false)}
           onSubmit={() => endConfirm(true)}
         >
-          <p>Each becomes “{replacement}”. Undo takes them all back.</p>
+          <p>
+            {replacement === ''
+              ? 'Each is taken out of the note.'
+              : `Each becomes “${replacement}”.`}{' '}
+            Undo takes them all back.
+            {inLinks > 0
+              ? inLinks === 1
+                ? ' The one in a link stays.'
+                : ` The ${inLinks} in links stay.`
+              : ''}
+          </p>
           <div className="confirm-actions">
             <button
               data-ui="dismiss"

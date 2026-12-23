@@ -104,16 +104,13 @@ export function CommentPopover({
     if (gone) onClose(false);
   }, [gone, onClose]);
 
-  // A click outside closes it (not one on another passage, which opens that one): a thread
-  // always, a new thread's composer only while nothing is typed in it, so no words are lost.
+  // A click outside closes it (not one on another passage, which opens that one), but only while
+  // nothing is typed in it, a comment or a reply, so no words are lost.
+  const typed = () => Boolean(ref.current?.querySelector('[data-typed]'));
   useOutsidePress(
     [ref],
     (target) => {
-      if (!(target instanceof Element) || target.closest('[data-thread]')) return;
-      if (floating.kind === 'draft') {
-        const typed = ref.current?.querySelector('textarea')?.value.trim() ?? '';
-        if (typed !== '') return;
-      }
+      if (!(target instanceof Element) || target.closest('[data-thread]') || typed()) return;
       onClose(false);
     },
     { capture: true },
@@ -130,16 +127,13 @@ export function CommentPopover({
     const onEditorKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
       if (dom.hasAttribute('aria-haspopup')) return;
-      // As for a click outside: a new thread's composer only while nothing is typed in it.
-      if (floating.kind === 'draft') {
-        const typed = ref.current?.querySelector('textarea')?.value.trim() ?? '';
-        if (typed !== '') return;
-      }
+      // As for a click outside: only while nothing is typed in it.
+      if (typed()) return;
       onClose(true);
     };
     dom.addEventListener('keydown', onEditorKeyDown, true);
     return () => dom.removeEventListener('keydown', onEditorKeyDown, true);
-  }, [editor, floating.kind, onClose]);
+  }, [editor, onClose]);
 
   // Focus goes in, and again once it is placed: until then it is measured hidden
   // (`visibility: hidden`), and a browser gives no focus to a hidden field, so the composer's

@@ -68,33 +68,24 @@ export function BulkPropertyDialog({
 
   const effectiveOp: BulkPropertyOp = !listLike && (op === 'add' || op === 'remove') ? 'set' : op;
 
+  // The value to set, or undefined until there is one: Clear is how a property is emptied.
+  const typed = (): PropertyValue | undefined => {
+    if (propType === 'checkbox') return checkedValue;
+    if (propType === 'select') return selectedChoices[0] ?? (textValue.trim() || undefined);
+    const parsed =
+      propType === 'multiselect'
+        ? [...new Set([...selectedChoices, ...(propertyFromInput('list', textValue) as string[])])]
+        : propertyFromInput(propType === 'other' ? 'text' : propType, textValue);
+    return parsed === null || (Array.isArray(parsed) && parsed.length === 0) ? undefined : parsed;
+  };
+  const value = effectiveOp === 'clear' ? undefined : typed();
+  const ready = effectiveOp === 'clear' || value !== undefined;
+
   const submit = () => {
     const trimmedName = propName.trim();
-    if (!trimmedName || busy) return;
-    let nextValue: PropertyValue | undefined;
-    if (effectiveOp !== 'clear') {
-      if (propType === 'checkbox') {
-        nextValue = checkedValue;
-      } else if (propType === 'select') {
-        const picked = selectedChoices[0] ?? textValue.trim();
-        if (!picked) return;
-        nextValue = picked;
-      } else if (propType === 'multiselect') {
-        const extra = textValue
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean);
-        const merged = [...new Set([...selectedChoices, ...extra])];
-        if (merged.length === 0) return;
-        nextValue = merged;
-      } else {
-        const parsed = propertyFromInput(propType === 'other' ? 'text' : propType, textValue);
-        if (parsed === undefined) return;
-        nextValue = parsed;
-      }
-    }
+    if (!trimmedName || busy || !ready) return;
     setBusy(true);
-    void onApply(trimmedName, propType, effectiveOp, nextValue).catch((error: unknown) => {
+    void onApply(trimmedName, propType, effectiveOp, value).catch((error: unknown) => {
       setBusy(false);
       showToast({
         text: `Couldn’t update ${trimmedName}: ${error instanceof Error ? error.message : String(error)}`,
@@ -242,7 +233,7 @@ export function BulkPropertyDialog({
         <button
           type="submit"
           className="btn primary"
-          disabled={busy || !propName.trim()}
+          disabled={busy || !propName.trim() || !ready}
           data-ui="submit"
           data-event="base.bulk.property-apply"
           data-testid="base-bulk-property-apply"

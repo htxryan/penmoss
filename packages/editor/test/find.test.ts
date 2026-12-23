@@ -9,6 +9,7 @@ import {
   findReplaceAll,
   findStateOf,
   findStep,
+  replaceableMatches,
   setFindQuery,
 } from '../src/extensions/find';
 import { foldables, foldKey, setFolded } from '../src/extensions/fold';
@@ -119,6 +120,45 @@ describe('find in the note', () => {
       setFindQuery(collab.editor.view, 'end\\s*start', options({ regex: true })).matches,
     ).toEqual([]);
     expect(setFindQuery(collab.editor.view, 'b', options()).matches).toHaveLength(1);
+  });
+
+  it('finds a link by the title it shows, whole, and Replace passes over it', () => {
+    const link = (attrs: Record<string, unknown>): JSONContent => ({
+      type: 'wikilink',
+      attrs: { noteId: null, target: 'Dune', heading: null, alias: null, ...attrs },
+    });
+    const collab = openEditor([
+      {
+        type: 'paragraph',
+        content: [
+          { type: 'text', text: 'Read ' },
+          link({}),
+          { type: 'text', text: ' and dune grass, ' },
+          link({ alias: 'the dune book' }),
+          { type: 'text', text: '; dune1' },
+        ],
+      },
+    ]);
+    const { view } = collab.editor;
+    const found = setFindQuery(view, 'dune', options());
+    expect(found.matches.map(({ from, to, fixed }) => [from, to, fixed])).toEqual([
+      [6, 7, true],
+      [12, 16, false],
+      [24, 25, true],
+      [27, 31, false],
+    ]);
+    expect(setFindQuery(view, 'read dune and', options()).matches).toHaveLength(1);
+    // One in a link: on to the next, nothing changed. Then the words around the links.
+    setFindQuery(view, '(dune)(\\d?)', options({ regex: true }));
+    expect(replaceableMatches(collab.editor.state)).toBe(2);
+    select(view, 1);
+    setFindQuery(view, '(dune)(\\d?)', options({ regex: true }));
+    expect(findReplaceAll(view, 'sand$2')).toBe(2);
+    expect(collab.editor.state.doc.textContent).toBe('Read  and sand grass, ; sand1');
+    expect(findStateOf(collab.editor.state).matches).toHaveLength(2);
+    const before = collab.editor.state.doc;
+    expect(findReplace(view, 'x')).toBe(false);
+    expect(collab.editor.state.doc.eq(before)).toBe(true);
   });
 
   it('follows edits made after searching, keeping the current match', () => {

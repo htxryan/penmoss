@@ -66,6 +66,42 @@ test('PEN-360: find marks every match and steps through them, with Match Case an
   expect(errors).toEqual([]);
 });
 
+test('find scrolls the note to a match out of sight, and finds a link by its title', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await newNote(page, `Find Far ${TAG}`, 'The first marrow.');
+  for (let line = 0; line < 40; line += 1) await page.keyboard.press('Enter');
+  await page.keyboard.type('The last marrow, by [[Bean Rows]] here');
+  const editor = body(page);
+  await page.keyboard.press(FIND);
+  const field = page.getByTestId('find-query');
+  const current = editor.locator('.pm-find-current');
+
+  // The bar keeps the focus as it goes from one end of the note to the other and back.
+  await field.fill('first marrow');
+  await expect(current).toBeInViewport();
+  await field.fill('last marrow');
+  await expect(current).toBeInViewport();
+  await field.fill('marrow');
+  await expect(page.getByTestId('find-count')).toHaveText(/of 2$/);
+  for (let step = 0; step < 3; step += 1) {
+    await field.press('Enter');
+    await expect(current).toBeInViewport();
+    await expect(field).toBeFocused();
+  }
+
+  // A link is found by the words it shows, and Replace has nothing of the note's to change.
+  await field.fill('bean');
+  await expect(page.getByTestId('find-count')).toHaveText('1 of 1');
+  await expect(current).toHaveText('Bean Rows');
+  await expect(current).toBeInViewport();
+  await page.keyboard.press(FIND_REPLACE);
+  await expect(page.getByTestId('find-replace-all')).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
 test('PEN-360: replace and replace all change the note, in one undo step', async ({ page }) => {
   const errors = collectErrors(page);
   const editor = await tomatoNote(page, 'Replace');

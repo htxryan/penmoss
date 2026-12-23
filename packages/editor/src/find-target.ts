@@ -12,6 +12,7 @@ import {
   findReplaceAll,
   findStateOf,
   findStep,
+  replaceableMatches,
   setFindQuery,
 } from './extensions/find';
 import {
@@ -28,11 +29,13 @@ import {
 interface FindSummary {
   readonly pattern: FindPattern['kind'];
   readonly count: number;
+  /** How many Replace can change: not those in a link to a note, or a file's name. */
+  readonly replaceable: number;
   /** From 0; -1 when none is. */
   readonly current: number;
 }
 
-const NO_SUMMARY: FindSummary = { pattern: 'empty', count: 0, current: -1 };
+const NO_SUMMARY: FindSummary = { pattern: 'empty', count: 0, replaceable: 0, current: -1 };
 
 export interface FindTarget {
   /** Whether Replace can change it (an editable note). */
@@ -53,7 +56,10 @@ export interface FindTarget {
 
 /** `next`, or `was` when they say the same, so an unchanged summary stays the same object. */
 function same(was: FindSummary, next: FindSummary): FindSummary {
-  return was.pattern === next.pattern && was.count === next.count && was.current === next.current
+  return was.pattern === next.pattern &&
+    was.count === next.count &&
+    was.replaceable === next.replaceable &&
+    was.current === next.current
     ? was
     : next;
 }
@@ -66,6 +72,7 @@ export function editorFindTarget(editor: Editor): FindTarget {
     last = same(last, {
       pattern: state.pattern,
       count: state.matches.length,
+      replaceable: replaceableMatches(editor.state),
       current: state.current,
     });
     return last;
@@ -192,7 +199,8 @@ export function sourceFindTarget(
   };
   let last = NO_SUMMARY;
   const summary = (): FindSummary => {
-    last = same(last, { pattern: pattern.kind, count: matches.length, current });
+    const count = matches.length;
+    last = same(last, { pattern: pattern.kind, count, replaceable: count, current });
     return last;
   };
   const changed = () => {

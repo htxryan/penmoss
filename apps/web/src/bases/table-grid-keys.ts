@@ -2,6 +2,7 @@
  * Keyboard grid navigation for `TableView` (PEN-269, PEN-409): tracks the active `(r, c)` cell,
  * keeps it inside the current row/column bounds as results change, scrolls it into view on arrow
  * / Home / End / PageUp / PageDown, and activates links, buttons, or checkboxes on Enter / F2 / Space.
+ * The arrows go on from a cell's own button or checkbox too (a picker closes back onto its button).
  */
 import { useState, type KeyboardEvent, type RefObject } from 'react';
 
@@ -45,7 +46,12 @@ export function useTableGridKeys<TItem>({
 
   const onGridKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement;
-    if (target.getAttribute('role') !== 'gridcell') return;
+    const inCell = target.getAttribute('role') !== 'gridcell';
+    if (
+      inCell &&
+      !target.matches('[role="gridcell"][data-r] :is(a, button, input[type="checkbox"])')
+    )
+      return;
     const page = Math.max(1, Math.floor((scroller.current?.clientHeight ?? 400) / rowHeight) - 1);
     const moves: Record<string, [number, number]> = {
       ArrowUp: [r - 1, c],
@@ -66,6 +72,7 @@ export function useTableGridKeys<TItem>({
       );
       return;
     }
+    if (inCell) return;
     if (event.key === 'Enter' || event.key === 'F2') {
       const control = target.querySelector<HTMLElement>('a, button, input');
       if (!control) return;
