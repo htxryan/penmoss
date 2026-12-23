@@ -14,12 +14,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -65,6 +62,7 @@ import app.penmoss.engine.api.TaskHead
 import app.penmoss.engine.api.TaskItem
 import app.penmoss.ui.RootUi
 import app.penmoss.ui.common.BackButton
+import app.penmoss.ui.common.DropdownMenu
 import app.penmoss.ui.common.EmptyMessage
 import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.KeyChip
@@ -72,6 +70,7 @@ import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.SQUARE
 import app.penmoss.ui.common.Said
 import app.penmoss.ui.common.SegmentLabel
+import app.penmoss.ui.common.TipIconButton
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.leave
 import app.penmoss.ui.settings.SettingsIcons
@@ -201,9 +200,7 @@ internal fun TasksRoute(
 private fun TasksSort(current: String, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = trackedClick("tasks.sort") { open = true }, modifier = Modifier.testTag("tasksSort")) {
-            Icon(SettingsIcons.Sort, contentDescription = "Sort By")
-        }
+        TipIconButton(SettingsIcons.Sort, "Sort By", onClick = trackedClick("tasks.sort") { open = true }, modifier = Modifier.testTag("tasksSort"))
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             for ((sort, label) in SORT_OPTIONS) {
                 DropdownMenuItem(
