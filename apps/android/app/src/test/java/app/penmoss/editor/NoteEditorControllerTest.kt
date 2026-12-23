@@ -1181,7 +1181,7 @@ class NoteEditorControllerTest {
         val controller = controller(id = "p")
         page(
             controller,
-            FromEditor.NoteInfo("p", "2026-12-14T00:00:00Z", "app.penmoss.pages/page", null, emptyList(), emptyList()),
+            FromEditor.NoteInfo("p", "2026-12-14T00:00:00Z", "app.penmoss.pages/page", null, emptyList(), emptyList(), emptyList()),
         )
         waitFor { runBlocking { db.notes().note("p")?.kind } == "app.penmoss.pages/page" }
         assertEquals("app.penmoss.pages/page", runBlocking { db.notes().note("p")?.kind })

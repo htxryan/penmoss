@@ -466,6 +466,8 @@ export type FromEditor =
       readonly period: string | null;
       readonly fields: readonly InfoField[];
       readonly links: readonly string[];
+      /** The titles of its links that hold no note, as written (`titleLinks`, A2007). */
+      readonly unresolved: readonly string[];
       /** Its description (PEN-161), who wrote it, its own AI Description setting, and whether Keep Your Description? asks. */
       readonly description: string | null;
       readonly descriptionBy: 'ai' | 'hand' | null;

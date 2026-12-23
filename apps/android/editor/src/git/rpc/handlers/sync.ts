@@ -3,6 +3,7 @@
  */
 import { sha256HexText } from '@penmoss/core/attachments';
 import { textHash } from '@penmoss/core/mirror';
+import { titleLinks } from '@penmoss/core/links';
 import { capNoteText } from '@penmoss/core/note-text';
 import { effectiveParents } from '@penmoss/core/workspace';
 import { isPurged, isUpdate, purgedIds } from '@penmoss/git-notebook';
@@ -231,6 +232,8 @@ export function createSyncHandlers(ctx: RpcContext): Record<SyncOp, OpHandler> {
           ...keyTargets,
         ]),
       ].sort();
+      // Links written before a note had their title: the phone matches them by it (A2007).
+      const unresolved = titleLinks(info.links);
       return {
         id,
         clock,
@@ -246,6 +249,7 @@ export function createSyncHandlers(ctx: RpcContext): Record<SyncOp, OpHandler> {
             ? { kind: info.kind }
             : {}),
         links,
+        ...(unresolved.length > 0 ? { unresolved } : {}),
         tags: info.deleted ? [] : [...info.tags].sort(),
         ...(info.deleted || Object.keys(info.properties).length === 0
           ? {}

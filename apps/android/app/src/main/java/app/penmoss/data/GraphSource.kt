@@ -11,4 +11,6 @@ data class GraphSource(
     val links: List<NoteLinkEntity>,
     val folders: List<FolderEntity>,
     val rootSortMode: String,
+    /** Links that hold no note, by title: matched with the notes above (A2007). */
+    val titleLinks: List<NoteTitleLinkEntity> = emptyList(),
 )

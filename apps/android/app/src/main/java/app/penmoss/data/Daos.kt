@@ -781,14 +781,37 @@ interface NoteLinkDao {
     @Query("SELECT * FROM note_links ORDER BY sourceId, targetId")
     fun observeAll(): Flow<List<NoteLinkEntity>>
 
-    /** The live notes linking to [targetId], most recently edited first, as the web lists them. */
+    @Query("DELETE FROM note_title_links WHERE sourceId = :sourceId")
+    suspend fun clearTitlesFrom(sourceId: String)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertTitles(links: List<NoteTitleLinkEntity>)
+
+    @Query("SELECT title FROM note_title_links WHERE sourceId = :sourceId ORDER BY title")
+    suspend fun titlesOf(sourceId: String): List<String>
+
+    /** Every link by title the phone knows, for the graph (A2007). */
+    @Query("SELECT * FROM note_title_links ORDER BY sourceId, title")
+    fun observeTitles(): Flow<List<NoteTitleLinkEntity>>
+
+    @Query("SELECT title FROM notes WHERE id = :noteId")
+    fun observeTitle(noteId: String): Flow<String?>
+
+    /**
+     * The live notes linking to [targetId], most recently edited first, as the web lists them: by
+     * its id, or by its title ([title], its [titleKey]) unless a note edited since has the same one.
+     */
     @Query(
         "SELECT n.id AS id, n.title AS title, n.excerpt AS excerpt, n.updatedAt AS updatedAt " +
-            "FROM note_links l JOIN notes n ON n.id = l.sourceId " +
-            "WHERE l.targetId = :targetId AND n.id != :targetId AND n.deleted = 0 AND n.gone = 0 " +
+            "FROM notes n WHERE n.id IN (" +
+            "SELECT sourceId FROM note_links WHERE targetId = :targetId " +
+            "UNION SELECT sourceId FROM note_title_links WHERE title = :title AND :title != '' AND NOT EXISTS (" +
+            "SELECT 1 FROM notes o JOIN notes t ON t.id = :targetId " +
+            "WHERE o.id != t.id AND o.updatedAt > t.updatedAt AND o.title = t.title COLLATE NOCASE AND o.deleted = 0 AND o.gone = 0)" +
+            ") AND n.id != :targetId AND n.deleted = 0 AND n.gone = 0 " +
             "ORDER BY n.updatedAt DESC, n.id",
     )
-    fun observeSources(targetId: String): Flow<List<BacklinkSource>>
+    fun observeSources(targetId: String, title: String): Flow<List<BacklinkSource>>
 }
 
 @Dao

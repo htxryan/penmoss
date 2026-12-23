@@ -204,7 +204,7 @@ private fun NoteEditorController.handleDocumentMessage(message: FromEditor) {
             val kind = noteKind(message.kind)
             scope.launch {
                 // The phone's own links show in backlinks before the server indexes them (A473).
-                store.index.setOwnLinks(noteId, message.links)
+                store.index.setOwnLinks(noteId, message.links, message.unresolved)
                 // A base or plugin item opened while Room still holds `note` switches to its own screen.
                 if (kind == BASE_KIND || isPluginKind(kind)) store.editor.repairKindFromNote(noteId, kind)
             }

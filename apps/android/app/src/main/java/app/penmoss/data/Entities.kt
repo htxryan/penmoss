@@ -450,6 +450,17 @@ data class DirectoryRow(val id: String, val title: String, val folderId: String?
 @Entity(tableName = "note_links", primaryKeys = ["sourceId", "targetId"], indices = [Index("targetId")])
 data class NoteLinkEntity(val sourceId: String, val targetId: String)
 
+/**
+ * A link that holds no note, by the title it was written with ([titleKey]; A2007): `[[Trip]]` before
+ * a note is called Trip. It is matched when it is read, so it counts from the moment one is.
+ * Filled as [NoteLinkEntity] is, from `changes` `unresolved` or the editor page.
+ */
+@Entity(tableName = "note_title_links", primaryKeys = ["sourceId", "title"], indices = [Index("title")])
+data class NoteTitleLinkEntity(val sourceId: String, val title: String)
+
+/** A title as links with no note match it, as core's `titleKey` is (A303). */
+internal fun titleKey(title: String): String = title.trim().lowercase()
+
 /** A note linking to the open one, as the Info sheet lists it offline (T40 P7, LK5). */
 data class BacklinkSource(val id: String, val title: String, val excerpt: String, val updatedAt: Long)
 

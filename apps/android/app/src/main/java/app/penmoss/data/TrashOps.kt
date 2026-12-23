@@ -180,6 +180,7 @@ class TrashOps(
         db.folds().delete(noteId)
         // Its links and the backlinks read for it (T40 P7): a purged note links nowhere.
         db.noteLinks().clearFrom(noteId)
+        db.noteLinks().clearTitlesFrom(noteId)
         // Links to it too: the engine unresolves them without moving the sources (review N2).
         db.noteLinks().clearTo(noteId)
         db.backlinksCache().delete(noteId)
