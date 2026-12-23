@@ -67,8 +67,8 @@ class TransferInstrumentedTest {
                 }
             }
             val screen = OnScreen(scenario)
-            // The Mac's order: Move to Folder…, Move to Notebook…, Copy to Notebook…, then Rename and Duplicate.
-            val actions = listOf("Move to Folder…", "Move to Notebook…", "Copy to Notebook…", "Rename", "Duplicate", "Move to Trash")
+            // The Mac's order: Rename and Duplicate, then Move to Folder…, Move to Notebook… and Copy to Notebook….
+            val actions = listOf("Rename", "Duplicate", "Move to Folder…", "Move to Notebook…", "Copy to Notebook…", "Move to Trash")
             val tops = actions.map { action ->
                 val bounds = android.graphics.Rect()
                 screen.dialogText(action).getBoundsInScreen(bounds)
