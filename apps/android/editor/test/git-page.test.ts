@@ -1109,6 +1109,24 @@ describe('bases on the phone (PEN-27)', () => {
 });
 
 describe('properties, embedded bases and plugin layouts on the phone (PEN-375–PEN-377)', () => {
+  it('names the links that hold no note by their titles, for the phone to match (A2007)', async () => {
+    const phone = fakeApp({ remote: new MemoryRemote() });
+    await phone.app.call('open', { notebookId: NOTEBOOK, name: 'Work', create: true });
+    await settle(phone.app);
+    const doc = new Y.Doc();
+    initNote(doc, { id: NOTE, created: '2026-10-29T10:00:00-05:00', kind: 'note' }, 'Review');
+    setBody(
+      doc,
+      docToDelta(parseMarkdown('Pack for [[Trip]] and [[trip]], then [[Rome|it]].').doc),
+    );
+    const update = [toBase64(Y.encodeStateAsUpdate(doc))];
+    await phone.call('batch', { notes: [{ id: NOTE, update, folderId: null, text: true }] });
+    const changes = (await phone.call('changes', { since: 0 })).json as {
+      notes: { links: string[]; unresolved?: string[] }[];
+    };
+    expect(changes.notes).toMatchObject([{ links: [], unresolved: ['Trip', 'Rome'] }]);
+  });
+
   it('lists, renames and deletes a property, embeds a base and gives a Map its rows', async () => {
     const phone = fakeApp({ remote: new MemoryRemote() });
     await phone.app.call('open', { notebookId: NOTEBOOK, name: 'Work', create: true });

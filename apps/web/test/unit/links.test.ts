@@ -29,7 +29,7 @@ function storeNote(
   id: string,
   title: string,
   text: string,
-  targets: Array<{ noteId: string; target: string }> = [],
+  targets: Array<{ noteId: string | null; target: string }> = [],
   unsynced = false,
 ) {
   const replica = createYjs14Replica();
@@ -269,6 +269,16 @@ describe('backlinks', () => {
     ]);
     expect(result.unlinked.map((note) => note.id)).toEqual(['M']);
     expect(result.unlinked[0]!.snippet.find((part) => part.match)?.text).toBe('garden plan');
+  });
+
+  it('count a link written before the note had its title (A2007)', async () => {
+    const { notes, store } = setup();
+    storeNote(store, 'T', 'Trip to Rome', 'Fly on Friday');
+    storeNote(store, 'S', 'Weekly review', 'Pack for ', [{ noteId: null, target: 'trip to rome' }]);
+    await notes.refreshLocal();
+    const result = await loadBacklinks(notes, 'T', 'Trip to Rome');
+    expect(result.linked.map((note) => note.id)).toEqual(['S']);
+    expect(result.unlinked).toEqual([]);
   });
 
   it('show a block holding two links to the note once', () => {

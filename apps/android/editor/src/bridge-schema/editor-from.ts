@@ -318,6 +318,12 @@ export const FROM_EDITOR_PROTOCOL: ProtocolSpec = {
           type: f.list(f.str({ pattern: 'NOTE_ID' }), { maxLen: BRIDGE_LIMITS.MAX_REPORTED_LINKS }),
         },
         {
+          name: 'unresolved',
+          type: f.list(f.str({ minLen: 1, maxLen: BRIDGE_LIMITS.MAX_TITLE_LINK_CHARS }), {
+            maxLen: BRIDGE_LIMITS.MAX_TITLE_LINKS,
+          }),
+        },
+        {
           name: 'description',
           type: f.str({ decodeTruncate: BRIDGE_LIMITS.MAX_DESCRIPTION_CHARS }),
           presence: 'optionalDropInvalid',

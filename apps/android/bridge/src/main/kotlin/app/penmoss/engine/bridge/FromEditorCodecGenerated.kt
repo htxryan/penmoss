@@ -887,6 +887,11 @@ private fun JsonObjectBuilder.encodeFromCoreNoteInfo(m: FromEditor.NoteInfo) {
             add(item)
         }
     }
+    putJsonArray("unresolved") {
+        for (item in m.unresolved) {
+            add(item)
+        }
+    }
     put("description", m.description?.let(::JsonPrimitive) ?: JsonNull)
     put("descriptionBy", m.descriptionBy?.let(::JsonPrimitive) ?: JsonNull)
     put("ai", m.ai)
@@ -1373,13 +1378,14 @@ private fun decodeFromCoreNoteInfo(noteId: String, obj: JsonObject): FromEditor.
     }
     val fields = (obj["fields"] as? JsonArray)?.map { el -> decodeInfoField(el) ?: return null } ?: return null
     val links = (obj["links"] as? JsonArray)?.takeIf { arr -> arr.size <= 1000 }?.map { el -> el.asStr()?.takeIf { BridgePatterns.NOTE_ID.matches(it) } ?: return null } ?: return null
+    val unresolved = (obj["unresolved"] as? JsonArray)?.takeIf { arr -> arr.size <= 200 }?.map { el -> el.asStr()?.takeIf { it.length >= 1 && it.length <= 300 } ?: return null } ?: return null
     val description = obj["description"].asStr()?.take(600)
     val descriptionBy = obj["descriptionBy"].asStr()?.takeIf { it in setOf("ai", "hand") }
     val ai = obj["ai"].asStr()?.takeIf { it in setOf("inherit", "on", "off") } ?: "inherit"
     val descriptionAsks = obj["descriptionAsks"].asBool() ?: false
     val properties = (obj["properties"] as? JsonArray)?.mapNotNull { el -> decodeInfoProperty(el) } ?: emptyList()
     val footnotes = (obj["footnotes"] as? JsonArray)?.takeIf { arr -> arr.size <= 1000 }?.map { el -> decodeInfoFootnote(el) }?.takeIf { list -> null !in list }?.filterNotNull() ?: emptyList()
-    return FromEditor.NoteInfo(noteId, created, kind, period, fields, links, description, descriptionBy, ai, descriptionAsks, properties, footnotes)
+    return FromEditor.NoteInfo(noteId, created, kind, period, fields, links, unresolved, description, descriptionBy, ai, descriptionAsks, properties, footnotes)
 }
 
 private fun decodeFromCoreText(noteId: String, obj: JsonObject): FromEditor.Text? {

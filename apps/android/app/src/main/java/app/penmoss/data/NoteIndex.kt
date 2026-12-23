@@ -3,9 +3,12 @@ package app.penmoss.data
 import androidx.room.withTransaction
 import app.penmoss.engine.api.PenmossJson
 import app.penmoss.engine.api.TagCount
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.builtins.ListSerializer
@@ -125,20 +128,25 @@ class NoteIndex(
 
     // --- links (T40 P7) ---
 
-    /** Replaces the notes [noteId] links to (A473); never itself. */
-    internal suspend fun replaceLinks(noteId: String, targets: Collection<String>) {
+    /** Replaces the notes [noteId] links to (A473), never itself, and the [titles] of its links that hold no note (A2007). */
+    internal suspend fun replaceLinks(noteId: String, targets: Collection<String>, titles: Collection<String>) {
         val links = db.noteLinks()
         links.clearFrom(noteId)
         links.insertAll(targets.filter { it != noteId }.distinct().map { NoteLinkEntity(noteId, it) })
+        links.clearTitlesFrom(noteId)
+        links.insertTitles(titles.map(::titleKey).filter { it.isNotEmpty() }.distinct().map { NoteTitleLinkEntity(noteId, it) })
     }
 
     /**
      * The notes the open note links to, as the editor page reads them from its own document
      * (T40 P7, A473): the phone's own edits show in backlinks before the engine indexes them.
      */
-    suspend fun setOwnLinks(noteId: String, targets: List<String>) = db.withTransaction {
-        if (db.noteLinks().targetsOf(noteId) != targets.filter { it != noteId }.distinct().sorted()) {
-            replaceLinks(noteId, targets)
+    suspend fun setOwnLinks(noteId: String, targets: List<String>, titles: List<String> = emptyList()) = db.withTransaction {
+        val links = db.noteLinks()
+        val same = links.targetsOf(noteId) == targets.filter { it != noteId }.distinct().sorted() &&
+            links.titlesOf(noteId).toSet() == titles.mapTo(HashSet(), ::titleKey)
+        if (!same) {
+            replaceLinks(noteId, targets, titles)
             ownLinksAt.update { it + (noteId to now()) }
         }
     }
@@ -161,10 +169,20 @@ class NoteIndex(
 
     /** What the graph is drawn from (T40 P7, LK7, LK8; A478): live notes, their links, the folders. */
     fun observeGraph(): Flow<GraphSource> =
-        combine(notes.observeDirectory(), db.noteLinks().observeAll(), db.folders().observeAll(), folders.observeRootSortMode(), ::GraphSource)
+        combine(
+            notes.observeDirectory(),
+            db.noteLinks().observeAll(),
+            db.folders().observeAll(),
+            folders.observeRootSortMode(),
+            db.noteLinks().observeTitles(),
+            ::GraphSource,
+        )
 
     /** The live notes linking to [noteId], most recently edited first (LK5), offline. */
-    fun observeBacklinkSources(noteId: String): Flow<List<BacklinkSource>> = db.noteLinks().observeSources(noteId)
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observeBacklinkSources(noteId: String): Flow<List<BacklinkSource>> =
+        db.noteLinks().observeTitle(noteId).map { titleKey(it.orEmpty()) }.distinctUntilChanged()
+            .flatMapLatest { title -> db.noteLinks().observeSources(noteId, title) }
 
     suspend fun cachedBacklinks(noteId: String): BacklinksCacheEntity? = db.backlinksCache().get(noteId)
 

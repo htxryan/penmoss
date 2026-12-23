@@ -110,6 +110,7 @@ sealed interface FromEditor {
         val period: String?,
         val fields: List<InfoField>,
         val links: List<String>,
+        val unresolved: List<String>,
         val description: String? = null,
         val descriptionBy: String? = null,
         val ai: String = "inherit",

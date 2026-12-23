@@ -1561,6 +1561,7 @@
         }
       ],
       "links": ["01JD2Z7Q8R4T6Y8W0E2R4T6YB2"],
+      "unresolved": ["Trip to Rome"],
       "description": "The day's plans and what got done.",
       "descriptionBy": "ai",
       "ai": "inherit",
@@ -1609,6 +1610,7 @@
         }
       ],
       "links": [],
+      "unresolved": [],
       "description": null,
       "descriptionBy": null,
       "ai": "on",

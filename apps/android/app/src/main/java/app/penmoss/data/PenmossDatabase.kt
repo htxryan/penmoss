@@ -15,8 +15,8 @@ import app.penmoss.feedback.FeedbackOutboxEntity
 
 /** The device's cache (T32): note metadata, the folder tree, and each note's opaque updates. */
 @Database(
-    entities = [NoteEntity::class, FolderEntity::class, FolderOpEntity::class, UpdateEntity::class, SettingEntity::class, AttachmentEntity::class, CaptureEntity::class, PendingSettingEntity::class, HistoryCacheEntity::class, FoldsEntity::class, NoteLinkEntity::class, BacklinksCacheEntity::class, NoteTagEntity::class, NotePropertyEntity::class, FeedbackOutboxEntity::class],
-    version = 24,
+    entities = [NoteEntity::class, FolderEntity::class, FolderOpEntity::class, UpdateEntity::class, SettingEntity::class, AttachmentEntity::class, CaptureEntity::class, PendingSettingEntity::class, HistoryCacheEntity::class, FoldsEntity::class, NoteLinkEntity::class, NoteTitleLinkEntity::class, BacklinksCacheEntity::class, NoteTagEntity::class, NotePropertyEntity::class, FeedbackOutboxEntity::class],
+    version = 25,
     exportSchema = true,
     // 2: each pending edit's epoch (A291). 3: pictures (A304) and notes made on the phone to file (A303).
     // 4: quick captures waiting to be sent (A337). 5: where a note moved here was moved from (A359).
@@ -44,6 +44,7 @@ import app.penmoss.feedback.FeedbackOutboxEntity
     // 24: drop the Kotlin Room FTS4 offline search tables (`note_texts`, `note_text_fts`,
     // `note_word_fts`, and the auxiliary `note_word_terms`); Android search now queries the
     // notebook's in-process engine page directly (A1997).
+    // 25: links that hold no note, by the title written (A2007); `changes` is read again for them.
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -68,6 +69,7 @@ import app.penmoss.feedback.FeedbackOutboxEntity
         AutoMigration(from = 21, to = 22, spec = PenmossDatabase.ReadChangesAgain::class),
         AutoMigration(from = 22, to = 23, spec = PenmossDatabase.ReadTreeAndChangesAgain::class),
         AutoMigration(from = 23, to = 24, spec = PenmossDatabase.DropOfflineSearch::class),
+        AutoMigration(from = 24, to = 25, spec = PenmossDatabase.ReadLinksAgain::class),
     ],
 )
 abstract class PenmossDatabase : RoomDatabase() {
@@ -113,7 +115,8 @@ abstract class PenmossDatabase : RoomDatabase() {
     /**
      * Schema 14 adds which notes link to which, which only `changes` rows bring (T40 P7,
      * A473): a note unchanged since would never link anywhere. So the next pass reads every row
-     * again from the start, filling them, as schema 8 did for seqs.
+     * again from the start, filling them, as schema 8 did for seqs. Schema 25 reads them again for
+     * the links that hold no note, by title (A2007), and for the excerpts A2006 made.
      */
     class ReadLinksAgain : AutoMigrationSpec {
         override fun onPostMigrate(db: SupportSQLiteDatabase) {

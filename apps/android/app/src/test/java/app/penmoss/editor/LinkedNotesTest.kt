@@ -271,10 +271,11 @@ class LinkedNotesTest {
     fun keepsTheNotesDetailsAndItsOwnLinks() {
         stored("n", UpdateEntity.SYNCED, "S1")
         val controller = controller()
-        val info = FromEditor.NoteInfo("n", "2026-10-23T10:00:00-05:00", "note", null, listOf(InfoField("id", "n")), listOf("garden"))
+        val info = FromEditor.NoteInfo("n", "2026-10-23T10:00:00-05:00", "note", null, listOf(InfoField("id", "n")), listOf("garden"), listOf("Trip"))
         page(controller, info)
         assertEquals(info, controller.info.value)
         waitFor { runBlocking { store.index.linksOf("n") } == listOf("garden") }
+        waitFor { runBlocking { db.noteLinks().titlesOf("n") } == listOf("trip") }
         // Another note's details are not this screen's.
         page(controller, info.copy(noteId = "other", links = listOf("beds")))
         assertEquals(info, controller.info.value)

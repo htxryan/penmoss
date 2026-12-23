@@ -19,7 +19,7 @@ import {
   type MeaningIndex,
   type MeaningNote,
 } from '@penmoss/core/search';
-import { outsideLinks } from '@penmoss/core/links';
+import { linksTo, outsideLinks } from '@penmoss/core/links';
 import { tagMatches } from '@penmoss/core/tags';
 import { mentionPattern } from '@penmoss/core/whole-word';
 import { folderPath, folderSubtree, type FolderRecord } from '@penmoss/core/workspace';
@@ -407,10 +407,12 @@ export class LocalSearch {
   backlinks(id: string) {
     const { info: target } = this.notes.require(id);
     const linked = new Map<string, LocalBacklink>();
-    for (const note of this.notes.live()) {
+    const live = this.notes.live();
+    const isHere = linksTo(id, live);
+    for (const note of live) {
       if (note.id === id) continue;
       for (const link of note.links) {
-        if (link.noteId !== id) continue;
+        if (!isHere(link)) continue;
         const key = `${note.id}\u0000${link.heading ?? ''}\u0000${link.embed}`;
         const row = linked.get(key);
         if (row) row.count++;

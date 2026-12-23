@@ -47,6 +47,11 @@ html:has(> body.android-editor) {
   field-sizing: content;
 }
 
+/* The cursor says where typing goes, as on the web: no ring around the title. */
+.android-note .doc-title:focus {
+  outline: none;
+}
+
 .android-unsupported {
   white-space: pre-wrap;
   color: var(--pm-muted);
