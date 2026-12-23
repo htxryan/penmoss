@@ -10,20 +10,19 @@ on:
       parts:
         description: What to measure, as a JSON list
         default: '["engine", "window", "android"]'
-  push:
-    branches: [claude/project-thread-s1axs5]
 permissions:
   contents: read
 jobs:
   measure:
     name: Scale (${{ matrix.notes }} notes, ${{ matrix.part }})
+    if: contains(fromJSON(inputs.parts), 'engine') || contains(fromJSON(inputs.parts), 'window')
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
-        notes: ${{ fromJSON(inputs.sizes || '[1000, 10000, 50000]') }}
-        part: ${{ fromJSON(inputs.parts || '["engine", "window"]') }}
+        notes: ${{ fromJSON(inputs.sizes) }}
+        part: ${{ fromJSON(inputs.parts) }}
         exclude:
           - part: android
     env:
@@ -83,13 +82,13 @@ jobs:
 
   android:
     name: Scale (${{ matrix.notes }} notes, android)
-    if: contains(fromJSON(inputs.parts || '["window", "android"]'), 'android')
+    if: contains(fromJSON(inputs.parts), 'android')
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
-        notes: ${{ fromJSON(inputs.sizes || '[1000, 10000, 50000]') }}
+        notes: ${{ fromJSON(inputs.sizes) }}
     env:
       PENMOSS_SCALE_NOTES: ${{ matrix.notes }}
       ANDROID_SERIAL: emulator-5580
