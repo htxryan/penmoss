@@ -57,6 +57,7 @@ import app.penmoss.ui.common.SQUARE
 import app.penmoss.ui.common.SheetTitle
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.roles
+import app.penmoss.ui.common.sheetOpens
 import app.penmoss.ui.folders.FolderPickerFor
 import app.penmoss.engine.attempt
 import kotlinx.coroutines.flow.map
@@ -108,6 +109,7 @@ fun TemplatePickerSheet(
     var load by remember { mutableStateOf<TemplatesLoad>(TemplatesLoad.Loading) }
     LaunchedEffect(Unit) { load = loadTemplates(graph) }
     var query by rememberSaveable { mutableStateOf("") }
+    if (!sheetOpens(ready = load != TemplatesLoad.Loading)) return
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().testTag("templatePicker")) {
             SheetTitle(title)
@@ -309,9 +311,10 @@ fun MergePickerSheet(graph: NotebookGraph, noteId: String, title: String, onPick
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val tracked = rememberTrackedDialog("mergePicker")
     var query by rememberSaveable { mutableStateOf("") }
-    val notes by remember(noteId) {
+    val read by remember(noteId) {
         graph.store.editor.observeList().map { rows -> rows.filter { it.id != noteId && it.kind == "note" } }
-    }.collectAsStateWithLifecycle(emptyList())
+    }.collectAsStateWithLifecycle(null)
+    if (!sheetOpens(ready = read != null)) return
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().testTag("mergePicker")) {
             SheetTitle("Merge “${title.ifBlank { "Untitled" }}” into a Note")
@@ -323,8 +326,10 @@ fun MergePickerSheet(graph: NotebookGraph, noteId: String, title: String, onPick
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).testTag("mergeFilter").typedLength("mergePicker", "query", query),
             )
             val wanted = query.trim()
-            val shown = notes.filter { wanted.isEmpty() || it.title.contains(wanted, ignoreCase = true) }.take(MAX_PICKER_ROWS)
-            if (shown.isEmpty()) {
+            val shown = read?.filter { wanted.isEmpty() || it.title.contains(wanted, ignoreCase = true) }?.take(MAX_PICKER_ROWS)
+            if (shown == null) {
+                PickerNote("Reading the notes…")
+            } else if (shown.isEmpty()) {
                 PickerNote(if (wanted.isEmpty()) "No other notes yet." else "No note matches “$wanted”")
             } else {
                 LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), contentPadding = PaddingValues(vertical = 8.dp)) {
