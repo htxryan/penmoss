@@ -72,6 +72,47 @@ class NoteStoreTest {
         assertEquals("f", store.editor.note("a")?.folderId)
     }
 
+    /** A new tree writes only what differs, and ends where writing it whole would. */
+    @Test
+    fun aNewTreeMovesRenumbersAndUnfilesWhatChanged() = runTest {
+        suspend fun placed() = db.notes().placements().sortedBy { it.id }
+        val folders = listOf(TreeFolder("f", "Projects"), TreeFolder("g", "Ideas"))
+        store.saveTree(
+            SyncTree(
+                "h1",
+                folders = folders,
+                notes = listOf(
+                    TreeNote("still", "f", "a0", key = "PEN-1"),
+                    TreeNote("moved", "f", "a1"),
+                    TreeNote("day", null, "a0", kind = "daily", period = "2026-12-23"),
+                    TreeNote("left", "g", "a0"),
+                ),
+            ),
+        )
+        store.saveTree(
+            SyncTree(
+                "h2",
+                folders = folders,
+                notes = listOf(
+                    TreeNote("still", "f", "a0", key = "PEN-1"),
+                    TreeNote("moved", "g", "a5", key = "PEN-2"),
+                    TreeNote("day", null, "a0", kind = "daily", period = "2026-12-23"),
+                    TreeNote("made", null, "a1"),
+                ),
+            ),
+        )
+        assertEquals(
+            listOf(
+                NotePlacementRow("day", null, "a0", null, "daily", "2026-12-23"),
+                NotePlacementRow("left", null, "", null, "note", null),
+                NotePlacementRow("made", null, "a1", null, "note", null),
+                NotePlacementRow("moved", "g", "a5", "PEN-2", "note", null),
+                NotePlacementRow("still", "f", "a0", "PEN-1", "note", null),
+            ),
+            placed(),
+        )
+    }
+
     @Test
     fun dueContentPutsUnsentEditsFirstThenStaleThenNew() = runTest {
         store.saveChanges(

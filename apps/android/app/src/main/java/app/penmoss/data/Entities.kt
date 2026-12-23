@@ -413,6 +413,16 @@ data class NoteListRow(
 /** A daily or weekly note's kind and period (T40 P5): what the Journal calendar marks. */
 data class JournalMark(val kind: String, val period: String)
 
+/** A note's place and identity as the tree tells them ([NoteDao.placements]). */
+data class NotePlacementRow(
+    val id: String,
+    val folderId: String?,
+    val position: String,
+    val noteKey: String?,
+    val kind: String,
+    val period: String?,
+)
+
 /** A base or copied row, as cleanup sees it (A309). */
 data class BaseRow(val id: Long, val noteId: String, val epoch: String?)
 

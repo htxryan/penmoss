@@ -135,7 +135,8 @@ export function noteFolderOf(doc: Y.Doc, noteId: string): string | null {
   return stringOrNull(child(doc, WORKSPACE_NOTES, noteId)?.getAttr('folder'));
 }
 
-export function readWorkspace(doc: Y.Doc): WorkspaceSnapshot {
+/** Every folder: what a change to one note needs, without reading every note's entry too. */
+export function readFolders(doc: Y.Doc): FolderRecord[] {
   const folders: FolderRecord[] = [];
   for (const [id, value] of doc.get(WORKSPACE_FOLDERS).attrEntries()) {
     if (!(value instanceof Y.Node)) continue;
@@ -155,15 +156,33 @@ export function readWorkspace(doc: Y.Doc): WorkspaceSnapshot {
       ),
     });
   }
+  return folders;
+}
+
+/** Whether the notebook has this folder. */
+export const hasFolder = (doc: Y.Doc, id: string): boolean =>
+  child(doc, WORKSPACE_FOLDERS, id) !== null;
+
+function entryOf(id: string, node: Y.Node): RegistryEntry {
+  return {
+    id,
+    folderId: stringOrNull(node.getAttr('folder')),
+    position: stringOrNull(node.getAttr('position')) ?? 'a0',
+    path: stringOrNull(node.getAttr('path')),
+  };
+}
+
+/** One note's entry in the registry, read alone; null when it has none. */
+export function noteEntry(doc: Y.Doc, noteId: string): RegistryEntry | null {
+  const node = child(doc, WORKSPACE_NOTES, noteId);
+  return node && entryOf(noteId, node);
+}
+
+export function readWorkspace(doc: Y.Doc): WorkspaceSnapshot {
+  const folders = readFolders(doc);
   const notes: RegistryEntry[] = [];
   for (const [id, value] of doc.get(WORKSPACE_NOTES).attrEntries()) {
-    if (!(value instanceof Y.Node)) continue;
-    notes.push({
-      id: String(id),
-      folderId: stringOrNull(value.getAttr('folder')),
-      position: stringOrNull(value.getAttr('position')) ?? 'a0',
-      path: stringOrNull(value.getAttr('path')),
-    });
+    if (value instanceof Y.Node) notes.push(entryOf(String(id), value));
   }
   const root = doc.get(WORKSPACE_ROOT);
   const described = readTagDescriptions(doc);
@@ -401,7 +420,7 @@ export function moveFolder(
 ): void {
   const node = requireFolder(doc, id);
   if (parentId !== null) requireFolder(doc, parentId);
-  const { folders } = readWorkspace(doc);
+  const folders = readFolders(doc);
   if (isWithin(folders, parentId, id)) {
     throw new WorkspaceError('A folder cannot move into itself or one of its subfolders');
   }
@@ -523,13 +542,53 @@ export function registerNote(
   origin: unknown = null,
 ): void {
   if (child(doc, WORKSPACE_NOTES, note.id)) return;
-  const position = note.position ?? endPosition(doc, note.folderId, 'notes');
+  const ends = note.position === undefined ? lastPositions(doc) : null;
+  const position = note.position ?? keyBetween(ends!.last.get(note.folderId) ?? null, null);
+  const before = ends?.updates;
   doc.transact(() => {
     const node = new Y.Node();
     doc.get(WORKSPACE_NOTES).setAttr(note.id, node);
     node.setAttr('folder', note.folderId);
     node.setAttr('position', position);
   }, origin);
+  // This note's entry was the only change: the rest of what was read still stands.
+  if (ends && ends.updates === before! + 1) {
+    ends.last.set(note.folderId, position);
+    ends.at = ends.updates;
+  }
+}
+
+/**
+ * The last position of a note in each folder, read once and kept while only `registerNote` changes
+ * the WorkspaceDoc: an import or an agent makes thousands of notes in a row, and reading every
+ * entry for each made that quadratic.
+ */
+interface LastPositions {
+  readonly last: Map<string | null, string>;
+  /** Updates to the doc so far, and how many `last` is as of. */
+  updates: number;
+  at: number;
+}
+const lastPositionsOf = new WeakMap<Y.Doc, LastPositions>();
+
+function lastPositions(doc: Y.Doc): LastPositions {
+  let kept = lastPositionsOf.get(doc);
+  if (!kept) {
+    const made: LastPositions = { last: new Map(), updates: 0, at: -1 };
+    doc.on('update', () => void made.updates++);
+    lastPositionsOf.set(doc, (kept = made));
+  }
+  if (kept.at === kept.updates) return kept;
+  kept.last.clear();
+  for (const [, value] of doc.get(WORKSPACE_NOTES).attrEntries()) {
+    if (!(value instanceof Y.Node)) continue;
+    const folderId = stringOrNull(value.getAttr('folder'));
+    const position = stringOrNull(value.getAttr('position')) ?? 'a0';
+    const last = kept.last.get(folderId);
+    if (last === undefined || position > last) kept.last.set(folderId, position);
+  }
+  kept.at = kept.updates;
+  return kept;
 }
 
 /**
@@ -546,14 +605,14 @@ export function fileJournalNote(
   period: string,
   salt?: string,
 ): void {
-  if (readWorkspace(doc).notes.some((entry) => entry.id === id)) return;
+  if (child(doc, WORKSPACE_NOTES, id)) return;
   const levels = journalLevels(kind, period);
   doc.transact(() => {
     let parentId: string | null = null;
     for (let depth = 1; depth <= levels.length; depth++) {
       const folderId = journalFolderId(levels.slice(0, depth).join('/'), salt);
       const name = levels[depth - 1]!;
-      const { folders } = readWorkspace(doc);
+      const folders = readFolders(doc);
       const own: { readonly id: string } | undefined =
         folders.find((folder) => folder.id === folderId) ??
         folders.find(
@@ -576,7 +635,7 @@ export const INBOX = 'Inbox';
  * capturing offline make one Inbox. Returns its id.
  */
 export function inboxFolder(doc: Y.Doc, salt?: string): string {
-  const folders = readWorkspace(doc).folders;
+  const folders = readFolders(doc);
   const own = folders.find(
     (folder) =>
       folder.parentId === null && folder.name.trim().toLowerCase() === INBOX.toLowerCase(),

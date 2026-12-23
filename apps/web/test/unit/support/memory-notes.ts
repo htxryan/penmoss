@@ -29,19 +29,21 @@ export function memoryNotes(): LocalNotes & {
       const record = records.get(noteId);
       return Promise.resolve(record ? toMeta(record) : undefined);
     },
-    listTexts: () =>
+    listTexts: (noteIds?: readonly string[]) =>
       Promise.resolve(
-        [...records.values()].map((record) => ({
-          noteId: record.noteId,
-          title: toMeta(record).title,
-          text: record.text,
-          headings: record.headings ?? '',
-          tags: record.tags ?? [],
-          updatedAt: record.updatedAt,
-          deleted: record.deleted ?? false,
-          ...(record.kind && record.kind !== 'note' ? { kind: record.kind } : {}),
-          ...(record.linksVersion !== undefined ? { linksVersion: record.linksVersion } : {}),
-        })),
+        (noteIds ? noteIds.flatMap((id) => records.get(id) ?? []) : [...records.values()]).map(
+          (record) => ({
+            noteId: record.noteId,
+            title: toMeta(record).title,
+            text: record.text,
+            headings: record.headings ?? '',
+            tags: record.tags ?? [],
+            updatedAt: record.updatedAt,
+            deleted: record.deleted ?? false,
+            ...(record.kind && record.kind !== 'note' ? { kind: record.kind } : {}),
+            ...(record.linksVersion !== undefined ? { linksVersion: record.linksVersion } : {}),
+          }),
+        ),
       ),
     delete: (noteId: string) => {
       records.delete(noteId);

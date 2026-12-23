@@ -102,6 +102,19 @@ function utf8Length(cp: number): number {
  * suffixes), then put back.
  */
 export function stemTerm(term: string): string {
+  let stemmed = stems.get(term);
+  if (stemmed === undefined) {
+    if (stems.size >= MAX_STEMS) stems.clear();
+    stems.set(term, (stemmed = stemOf(term)));
+  }
+  return stemmed;
+}
+
+/** Stems worked out already: a notebook says the same words again and again. */
+const stems = new Map<string, string>();
+const MAX_STEMS = 50_000;
+
+function stemOf(term: string): string {
   const chars = Array.from(term);
   let masked = '';
   for (const char of chars) {
@@ -135,7 +148,20 @@ export function tokenize(text: string, options: { readonly stem?: boolean } = {}
   const tokens: Token[] = [];
   let term = '';
   let start = -1;
+  /** Where the ASCII letters and digits being read began (-1: none), and whether any is a capital. */
+  let run = -1;
+  let capital = false;
+  // Cut from the text as one piece: put together letter by letter, each word was a chain of
+  // strings, which took most of the time an index took to build.
+  const endRun = (end: number) => {
+    if (run === -1) return;
+    const piece = capital ? text.slice(run, end).toLowerCase() : text.slice(run, end);
+    term = term ? term + piece : piece;
+    run = -1;
+    capital = false;
+  };
   const flush = (end: number) => {
+    endRun(end);
     if (start !== -1 && term) tokens.push({ term: stem ? stemTerm(term) : term, start, end });
     term = '';
     start = -1;
@@ -145,8 +171,9 @@ export function tokenize(text: string, options: { readonly stem?: boolean } = {}
     if (code < 0x80) {
       if (asciiTokenChar(code)) {
         if (start === -1) start = i;
-        term += code <= 90 && code >= 65 ? String.fromCharCode(code + 32) : text[i];
-      } else flush(i);
+        if (run === -1) run = i;
+        if (code >= 65 && code <= 90) capital = true;
+      } else if (start !== -1) flush(i);
       i++;
       continue;
     }
@@ -154,6 +181,7 @@ export function tokenize(text: string, options: { readonly stem?: boolean } = {}
     const width = cp > 0xffff ? 2 : 1;
     if (isSeparator(cp)) flush(i);
     else {
+      endRun(i);
       if (start === -1) start = i;
       term += foldCodePoint(cp);
     }

@@ -52,19 +52,29 @@ class RoomSyncStore(
                 )
             },
         )
-        notes.clearPlacements()
+        // Only what differs is written: a note made or moved anywhere brings the whole tree again,
+        // and writing 50,000 notes' places for it held the database for seconds.
+        val held = notes.placements().associateByTo(HashMap()) { it.id }
         for (placement in tree.notes) {
+            val was = held.remove(placement.id)
             // Filed before it was ever indexed: listed (untitled) until `changes` names it.
-            notes.insertIgnore(NoteEntity(placement.id))
-            notes.place(placement.id, placement.folderId, placement.position)
-            notes.updateNoteKey(placement.id, placement.key)
+            if (was == null) notes.insertIgnore(NoteEntity(placement.id))
+            if (was == null || was.folderId != placement.folderId || was.position != placement.position) {
+                notes.place(placement.id, placement.folderId, placement.position)
+            }
+            if (was?.noteKey != placement.key) notes.updateNoteKey(placement.id, placement.key)
             // A daily or weekly note's identity from the tree (T40 P5), a base's (PEN-27) or a
             // plugin item's (PEN-296): a tree lists every note, so the calendar's marks and every
             // item's kind are complete; older engines send none of them.
             val kind = noteKind(placement.kind)
-            if (kind == BASE_KIND || isPluginKind(kind) || kind != "note" && placement.period != null) {
+            val told = kind == BASE_KIND || isPluginKind(kind) || kind != "note" && placement.period != null
+            if (told && (was?.kind != kind || was?.period != placement.period)) {
                 notes.updateKindPeriod(placement.id, kind, placement.period)
             }
+        }
+        // Notes the tree does not have are in no folder.
+        for (left in held.values) {
+            if (left.folderId != null || left.position != "") notes.place(left.id, null, "")
         }
         // Notes moved or made on this phone and not filed yet show where they are going (T38),
         // or at the top level on this phone only while that folder has gone: the engine files

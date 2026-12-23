@@ -297,7 +297,9 @@ describe('the offline index at startup (A119)', () => {
     await vi.waitFor(() => expect(first.store.state.get('searchIndex')).toBeDefined());
 
     const second = setup({ saveDelayMs: 0 });
-    second.store.state.set('searchIndex', structuredClone(first.store.state.get('searchIndex')));
+    for (const [key, value] of first.store.state) {
+      second.store.state.set(key, structuredClone(value));
+    }
     const listTexts = vi.spyOn(second.store, 'listTexts');
     const get = vi.spyOn(second.store, 'get');
     // One note changed since the index was saved: only it is read.
@@ -309,5 +311,55 @@ describe('the offline index at startup (A119)', () => {
     expect(ids((await second.service.search(request('zanzibar'))).hits)).toEqual(['pests']);
     expect(listTexts).not.toHaveBeenCalled();
     expect(get.mock.calls.map(([id]) => id)).toEqual(['pests']);
+  });
+
+  it('saves again once enough notes changed, reads those together, and never answers from half a save', async () => {
+    const first = setup({ saveDelayMs: 0 });
+    await first.service.search(request('backup'));
+    await vi.waitFor(() => expect(first.store.state.get('searchIndex')).toBeDefined());
+    const saved = structuredClone(first.store.state.get('searchIndex'));
+
+    const change = (count: number, text: string) => {
+      for (let i = 0; i < count; i++) {
+        const doc = { ...docs[0]!, id: `more-${i}`, text, updatedAt: docs[0]!.updatedAt + count };
+        first.store.records.set(doc.id, recordOf(doc));
+      }
+      first.service.invalidate();
+    };
+    change(3, 'wombat');
+    expect((await first.service.search(request('wombat'))).hits).toHaveLength(3);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(first.store.state.get('searchIndex')).toEqual(saved);
+
+    const get = vi.spyOn(first.store, 'get');
+    change(30, 'numbat');
+    expect((await first.service.search(request('numbat'))).hits).toHaveLength(30);
+    expect(get).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(first.store.state.get('searchIndex')).not.toEqual(saved));
+    await vi.waitFor(() =>
+      expect(
+        [...first.store.state.keys()].filter((key) => key.startsWith('searchIndex:0')),
+      ).toEqual([]),
+    );
+
+    // A part lost: the index is built again.
+    const second = setup();
+    for (const [key, value] of first.store.state) second.store.state.set(key, value);
+    second.store.state.delete('searchIndex:1:1');
+    const listTexts = vi.spyOn(second.store, 'listTexts');
+    expect((await second.service.search(request('backup'))).hits).toHaveLength(3);
+    expect(listTexts).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers while notes keep coming (a first sync)', async () => {
+    const { service, store } = setup();
+    await service.search(request('backup'));
+    const listMeta = store.listMeta.bind(store);
+    vi.spyOn(store, 'listMeta').mockImplementation(() => {
+      service.invalidate();
+      return listMeta();
+    });
+    service.invalidate();
+    expect((await service.search(request('backup'))).hits).toHaveLength(3);
   });
 });
