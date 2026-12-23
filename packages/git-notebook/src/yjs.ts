@@ -22,7 +22,8 @@ export function mergeUpdates(parts: readonly Uint8Array[]): Uint8Array {
  * deletes alike, so a delete another writer already logged is never copied (#147's
  * `encodeStateAsUpdate(local, stateVector(head))` carries the whole delete set, and made 31% more
  * commits in G0). Nothing is marked sent: a lost push loses nothing, and the next sync computes
- * the same difference. Null when the head lacks nothing.
+ * the same difference. Null when the head lacks nothing; else the file, and the ids it adds to the
+ * one at head.
  */
 // @y/y rc.29's declarations use ContentIds in updates.d.ts without importing it (as in
 // @penmoss/model's yjs14.ts): restate the type.
@@ -34,16 +35,47 @@ const intersect = Y.intersectUpdateWithContentIds as (
 ) => Uint8Array;
 
 export function ownFile(
-  local: Uint8Array,
-  headParts: readonly Uint8Array[],
+  local: Y.Doc,
+  /** The content ids of each file at head. */
+  headIds: readonly Y.ContentIds[],
   ownAtHead: Uint8Array | null,
-): Uint8Array | null {
-  const mine = contentIdsOf(local);
-  const missing =
-    headParts.length > 0 ? Y.excludeContentIds(mine, contentIdsOf(mergeUpdates(headParts))) : mine;
+): { readonly bytes: Uint8Array; readonly added: Y.ContentIds } | null {
+  // Read from the document as it is: encoding all of it to read its ids back took a second for
+  // the WorkspaceDoc of 50,000 notes. Content Yjs holds back, or a gap where some is missing, is
+  // told apart only in the encoded document.
+  const { store } = local;
+  const whole =
+    store.pendingStructs !== null || store.pendingDs !== null || !store.skips.isEmpty()
+      ? Y.encodeStateAsUpdate(local)
+      : null;
+  let missing = whole ? contentIdsOf(whole) : Y.createContentIdsFromDoc(local, true);
+  for (const ids of headIds) missing = Y.excludeContentIds(missing, ids);
   if (isEmpty(missing)) return null;
-  const delta = intersect(local, missing);
-  return ownAtHead ? mergeUpdates([ownAtHead, delta]) : delta;
+  const delta = intersect(whole ?? encodedFrom(local, missing.inserts), missing);
+  return { bytes: ownAtHead ? mergeUpdates([ownAtHead, delta]) : delta, added: missing };
+}
+
+/** `doc` encoded from the first of `inserts` of each client on: at least those, and every delete. */
+function encodedFrom(doc: Y.Doc, inserts: Y.IdSet): Uint8Array {
+  const known = Y.decodeStateVector(Y.encodeStateVector(doc));
+  for (const [client, ranges] of inserts.clients) {
+    const first = ranges.getIds()[0];
+    if (first) known.set(client, first.clock);
+  }
+  return Y.encodeStateAsUpdate(doc, Y.encodeStateVector(known));
+}
+
+const PURGED = /* @__PURE__ */ new TextEncoder().encode('purged');
+
+/**
+ * Whether an update may set anything in a root node of this name (`WORKSPACE_PURGED`): Yjs writes
+ * the name as it is, once for each key of it at least. False is certain; true may be a title.
+ */
+export function mayPurge(update: Uint8Array): boolean {
+  for (let at = update.indexOf(PURGED[0]!); at !== -1; at = update.indexOf(PURGED[0]!, at + 1)) {
+    if (PURGED.every((byte, i) => update[at + i] === byte)) return true;
+  }
+  return false;
 }
 
 /** An update's content ids (inserts and deletes); null when the bytes are not an update. */
