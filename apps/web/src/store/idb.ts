@@ -124,8 +124,8 @@ export interface NoteText {
   readonly linksVersion?: number;
 }
 
-/** How many records `listTexts` reads at once. */
-const TEXTS_PART = 200;
+/** How many records `eachRecord` reads at once. */
+const RECORDS_PART = 200;
 /** How many records `listMeta` reads at once. */
 const METAS_PART = 2_000;
 
@@ -591,21 +591,35 @@ export class NoteStore implements ReplicaStore, AttachmentStore {
    * With `noteIds`, only those notes' that are here.
    */
   async listTexts(noteIds?: readonly string[]): Promise<NoteText[]> {
-    const store = () => this.db.transaction(NOTES_STORE, 'readonly').objectStore(NOTES_STORE);
     if (noteIds) {
-      const notes = store();
+      const notes = this.db.transaction(NOTES_STORE, 'readonly').objectStore(NOTES_STORE);
       const records = await Promise.all(noteIds.map((id) => promisify(notes.get(id))));
       return (records as Array<NoteRecord | undefined>).flatMap((record) =>
         record ? [textOf(record)] : [],
       );
     }
-    // Some at a time: a cursor takes a turn of the page for each note.
     const out: NoteText[] = [];
+    await this.eachRecord((record) => out.push(textOf(record)));
+    return out;
+  }
+
+  /** The ids of the records `known` does not know, whichever note or the workspace they are of. */
+  async idsUnknown(known: (record: NoteRecord) => boolean): Promise<string[]> {
+    const out: string[] = [];
+    await this.eachRecord((record) => {
+      if (!known(record)) out.push(record.noteId);
+    });
+    return out;
+  }
+
+  /** Every record, some at a time: a cursor takes a turn of the page for each. */
+  private async eachRecord(take: (record: NoteRecord) => void): Promise<void> {
     let range: IDBKeyRange | null = null;
     for (;;) {
-      const records = (await promisify(store().getAll(range, TEXTS_PART))) as NoteRecord[];
-      for (const record of records) out.push(textOf(record));
-      if (records.length < TEXTS_PART) return out;
+      const store = this.db.transaction(NOTES_STORE, 'readonly').objectStore(NOTES_STORE);
+      const records = (await promisify(store.getAll(range, RECORDS_PART))) as NoteRecord[];
+      for (const record of records) take(record);
+      if (records.length < RECORDS_PART) return;
       range = IDBKeyRange.lowerBound(records.at(-1)!.noteId, true);
     }
   }

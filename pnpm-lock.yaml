@@ -163,7 +163,7 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
-  lib0@1.0.0-rc.36: 74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f
+  lib0@1.0.0-rc.36: 6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1
 
 importers:
 
@@ -258,7 +258,7 @@ importers:
         version: 14.0.0-rc.29
       lib0:
         specifier: 1.0.0-rc.36
-        version: 1.0.0-rc.36(patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f)
+        version: 1.0.0-rc.36(patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1)
     devDependencies:
       '@penmoss/cli':
         specifier: workspace:*
@@ -539,7 +539,7 @@ importers:
         version: 6.2.6
       lib0:
         specifier: 1.0.0-rc.36
-        version: 1.0.0-rc.36(patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f)
+        version: 1.0.0-rc.36(patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1)
       lucide-static:
         specifier: 1.70.0
         version: 1.70.0
@@ -935,7 +935,7 @@ importers:
         version: 14.0.0-rc.29
       lib0:
         specifier: 1.0.0-rc.36
-        version: 1.0.0-rc.36(patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f)
+        version: 1.0.0-rc.36(patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1)
       minisearch:
         specifier: 7.2.0
         version: 7.2.0
@@ -10508,7 +10508,7 @@ snapshots:
     dependencies:
       '@y/protocols': 1.0.6-rc.1(@y/y@14.0.0-rc.29)
       '@y/y': 14.0.0-rc.29
-      lib0: 1.0.0-rc.36(patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f)
+      lib0: 1.0.0-rc.36(patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1)
       prosemirror-model: 1.25.12
       prosemirror-state: 1.4.4
       prosemirror-transform: 1.12.2
@@ -10517,11 +10517,11 @@ snapshots:
   '@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.29)':
     dependencies:
       '@y/y': 14.0.0-rc.29
-      lib0: 1.0.0-rc.36(patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f)
+      lib0: 1.0.0-rc.36(patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1)
 
   '@y/y@14.0.0-rc.29':
     dependencies:
-      lib0: 1.0.0-rc.36(patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f)
+      lib0: 1.0.0-rc.36(patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1)
 
   abbrev@4.0.0: {}
 
@@ -12523,7 +12523,7 @@ snapshots:
       prelude-ls: 1.2.1
       type-check: 0.4.0
 
-  lib0@1.0.0-rc.36(patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f): {}
+  lib0@1.0.0-rc.36(patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1): {}
 
   lightningcss-android-arm64@1.33.0:
     optional: true
