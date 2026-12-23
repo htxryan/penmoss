@@ -79,10 +79,13 @@ export function FindBar({
       field.current?.select();
     };
     // At once, so a letter typed right after the keys is the query's; and again once what opened
-    // it (the palette, a menu) has given the focus back.
+    // it (the palette, a menu) has given the focus back. Not from the bar's own other field: whoever
+    // moved there in between types there.
     if (document.activeElement === field.current) field.current?.select();
     take();
-    requestAnimationFrame(take);
+    requestAnimationFrame(() => {
+      if (!field.current?.closest('.find-bar')?.contains(document.activeElement)) take();
+    });
   }, [request, target]);
 
   // Search as the query or the options change.

@@ -21,6 +21,7 @@ import { WorkerStore } from './analytics-store';
 import { config, dataFile, log, logAt, logFile, mac } from './app-state';
 import { boundedExec } from './bounded-exec';
 import { broadcast } from './broadcast';
+import { weighOffMain } from './commit-check';
 import { EmbeddingService } from './embedding-service';
 import { FeedbackFiler } from './feedback-filer';
 import { GitNotebooks } from './git-notebooks';
@@ -79,6 +80,13 @@ export const gitNotebooks = new GitNotebooks({
   resolveSshHost: sshHostResolver((args) =>
     boundedExec({ command: 'ssh', args, timeoutMs: 3000, env: process.env }),
   ),
+  // A big commit's logs are read in a worker thread of their own (A2045).
+  weigh: (weight) =>
+    weighOffMain(
+      weight,
+      (workerData) => new Worker(join(__dirname, 'commit-check-worker.cjs'), { workerData }),
+      log,
+    ),
   // Commits default to the account's no-reply address, never git's private email (PEN-399).
   githubAccount: (_entry, token) => githubBrowse.account(token),
   ...(config.gitEnv ? { gitEnv: config.gitEnv } : {}),

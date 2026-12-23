@@ -261,6 +261,13 @@ test('measures the window on a big notebook @perf', async ({ browser }) => {
     () => page.getByTestId('graph-canvas').waitFor(),
   );
   await heap(page, 'at the end');
+  // As the Mac app asks each window to when it quits, with everything pushed already.
+  await synced();
+  await step(
+    'close, with nothing to send',
+    () => page.evaluate(() => window.__penmossFake!.close!('close')),
+    () => Promise.resolve(),
+  );
   console.log(`[scale] steps that failed: ${failed.join('; ') || 'none'}`);
   await context.close();
   await mac.close();
