@@ -16,4 +16,6 @@ export function writeFromBelow(
   if (event.clientY < dom.getBoundingClientRect().bottom) return;
   if (dom.ownerDocument.getSelection()?.isCollapsed === false) return;
   editor.commands.focus('end', { scrollIntoView: false });
+  // At once: the command focuses a frame later, and the first keys typed would be lost.
+  editor.view.focus();
 }
