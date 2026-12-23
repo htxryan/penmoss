@@ -4,6 +4,7 @@
  */
 import { useMemo, useSyncExternalStore } from 'react';
 import { folderTrail } from '../notes';
+import { registeredNotes } from '../workspace';
 import { parseRoute } from '../router';
 import {
   type GitSource,
@@ -115,7 +116,7 @@ export function describeTabs(
       const { snapshot } = source.workspace.getState();
       folders = folderTrail(
         snapshot.folders,
-        snapshot.notes.find((entry) => entry.id === note)?.folderId ?? null,
+        registeredNotes(snapshot).get(note)?.folderId ?? null,
       );
     }
     return {
@@ -175,14 +176,14 @@ export function useTabFaces(state: TabsState | null, look: BadgeLook): TabFace[]
   return useMemo(() => {
     if (!state || isBareHome(state)) return [];
     const withKeys = new Set(keyed.split(' '));
-    const titles = new Map(
-      list.map((entry) => [
-        entry.id,
-        entry.key && withKeys.has(registry.sourceOfNote(entry.id)?.id ?? '')
-          ? `${entry.key} ${displayTitle(entry.title)}`
-          : entry.title,
-      ]),
-    );
+    const titleOf = (id: string) => {
+      const source = registry.sourceOfNote(id);
+      const entry = source?.notes.entry(id);
+      if (!entry) return undefined;
+      return entry.key && withKeys.has(source?.id ?? '')
+        ? `${entry.key} ${displayTitle(entry.title)}`
+        : entry.title;
+    };
     // One in Trash keeps its title; else as its page says: a stale link, or a note deleted for good, once every notebook is read.
     const unlisted = (id: string) => {
       const notes = registry.sourceOfNote(id)?.notes;
@@ -191,9 +192,10 @@ export function useTabFaces(state: TabsState | null, look: BadgeLook): TabFace[]
     };
     return describeTabs(state, {
       sourceOf: (id) => registry.sourceOfNote(id),
-      titleOf: (id) => titles.get(id) ?? unlisted(id),
+      titleOf: (id) => titleOf(id) ?? unlisted(id),
       look,
     });
+    // `list` is when a title changed.
   }, [state, list, registry, look, keyed, syncing]);
 }
 

@@ -1,12 +1,15 @@
 /** Edge cases that lost, hid or stuck something: refused saves, looped folders, tied places. */
 import { readKey, readTitle, setTitle } from '@penmoss/model/note';
+import { setProperty } from '@penmoss/model/properties';
 import { bodyMarkdown } from '@penmoss/model/markdown';
 import {
   createFolder,
   moveFolder,
   moveNote,
+  readPropertySchema,
   readWorkspace,
   setFolderAiDescription,
+  setPropertySchemaEntry,
   setTogether,
 } from '@penmoss/model/workspace';
 import { compareOrder } from '@penmoss/core/workspace';
@@ -224,6 +227,25 @@ describe('a folder moved to another notebook', () => {
     expect(folder).toMatchObject({ keyPrefix: 'PEN', keyFloor: 2, aiDescription: 'off' });
     const next = to.ops.createNote({ title: 'Third', folderId: there });
     expect(keyOf(to, next)).toBe('PEN-3');
+  });
+
+  it('brings the types of its notes’ properties, with their options and colours', async () => {
+    const { from, to } = await both();
+    const status = {
+      type: 'select',
+      options: [
+        { value: 'Doing', colour: 'ochre' },
+        { value: 'Done', colour: 'rose' },
+      ],
+    } as const;
+    setPropertySchemaEntry(from.ops.workspace, 'status', status);
+    setPropertySchemaEntry(from.ops.workspace, 'unused', { type: 'number' });
+    const id = from.ops.createNote({ title: 'Task' });
+    setProperty(from.ops.engine.replica.note(id)!, 'status', 'Done');
+    // As Android passes it on: through JSON.
+    const crossing = JSON.stringify(bundleToJson(await from.book.transferBundle({ notes: [id] })));
+    await to.book.takeBundle(bundleFromJson(JSON.parse(crossing)), null, { moved: true });
+    expect(readPropertySchema(to.ops.workspace)).toEqual({ status });
   });
 
   it('leaves a key there already to the note that has it, and a copy takes none', async () => {

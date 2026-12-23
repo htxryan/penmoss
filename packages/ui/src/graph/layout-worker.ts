@@ -3,16 +3,16 @@
  * step's positions go back as they are made, and between steps the worker takes the page's
  * messages (a node held or let go), so dragging stays live while the layout moves.
  */
-import { layoutStart, simulateLayout, type Layout } from './layout';
-import type { FromLayout, ToLayout } from './layout-protocol';
+import { simulateLayout, type Layout, type LayoutBody } from './layout';
+import { startOf, type FromLayout, type ToLayout } from './layout-protocol';
 
-let layout: Layout | null = null;
+let layout: Layout<LayoutBody> | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
 
 const post = (message: FromLayout) =>
   (self as unknown as Worker).postMessage(message, [message.xy.buffer]);
 
-function positions(of: Layout): FromLayout {
+function positions(of: Layout<LayoutBody>): FromLayout {
   const xy = new Float64Array(of.nodes.length * 2);
   of.nodes.forEach((node, i) => {
     xy[2 * i] = node.x;
@@ -37,11 +37,7 @@ function run(): void {
 self.onmessage = (event: MessageEvent<ToLayout>) => {
   const message = event.data;
   if (message.type === 'start') {
-    layout = simulateLayout(
-      layoutStart(message.data, message.centre, new Map(message.previous), message.tuning),
-      message.centre,
-      message.tuning,
-    );
+    layout = simulateLayout(startOf(message.start), message.tuning);
     run();
     return;
   }

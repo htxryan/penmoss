@@ -27,7 +27,9 @@ import {
   keyBetween,
   type SortMode,
 } from '@penmoss/core/workspace';
+import { readSchemaEntry } from '@penmoss/core/properties';
 import { obsidianBundle, readObsidianSource } from '@penmoss/model/obsidian';
+import { carryPropertyTypes, crossedNote, type CrossedNote } from '@penmoss/model/property-carry';
 import { copyNote, copyTitle, noteAttachmentPaths } from '@penmoss/model/records';
 import {
   aiOf,
@@ -193,7 +195,8 @@ export class LocalTransfer {
         else missingFiles++;
       }
     }
-    return { folders, notes, files, missingFiles };
+    const properties = readPropertySchema(this.workspace);
+    return { folders, notes, properties, files, missingFiles };
   }
 
   /**
@@ -202,7 +205,7 @@ export class LocalTransfer {
    * id, links between them pointed at the copies. `tags` false leaves the notes' frontmatter
    * tags behind (A1353: Copy Tags); a move always keeps them. A `fresh` note (an import's) goes
    * in as it is, under its own id; a parent that isn't in the bundle is a folder here. What a
-   * folder that crosses holds keeps its order there.
+   * folder that crosses holds keeps its order there, and the notes' properties their types.
    */
   async take(
     bundle: TransferBundle,
@@ -246,9 +249,11 @@ export class LocalTransfer {
       options.moved ? this.notes.all({ bases: true, items: true }).map((note) => note.key) : [],
     );
     const notes: Record<string, string> = {};
+    const crossed: CrossedNote[] = [];
     for (const note of bundle.notes) {
       if (note.fresh) {
         this.ops.engine.replica.adopt(note.id, note.state);
+        crossed.push(crossedNote({ ...this.notes.info(note.id, null), update: note.state }));
         registerNote(this.workspace, { id: note.id, folderId: place(note.parent) });
         notes[note.id] = note.id;
         continue;
@@ -263,6 +268,7 @@ export class LocalTransfer {
         ...(options.moved ? { moved: { keepKey: (key: string) => !keys.has(key) } } : {}),
       });
       this.ops.engine.replica.adopt(copyId, record.update);
+      crossed.push(crossedNote(record));
       const kept = note.parent !== null && placed.has(note.parent) ? note.position : undefined;
       registerNote(this.workspace, {
         id: copyId,
@@ -275,6 +281,7 @@ export class LocalTransfer {
       }
       notes[note.id] = copyId;
     }
+    carryPropertyTypes(this.workspace, bundle.properties ?? {}, crossed, this.notes.live());
     return { notes, folders, missingFiles };
   }
 
@@ -337,6 +344,7 @@ export function bundleToJson(bundle: TransferBundle): Record<string, unknown> {
   return {
     folders: bundle.folders,
     notes: bundle.notes.map((note) => ({ ...note, state: toBase64(note.state) })),
+    ...(bundle.properties ? { properties: bundle.properties } : {}),
     files: Object.fromEntries(
       Object.entries(bundle.files).map(([path, bytes]) => [path, toBase64(bytes)]),
     ),
@@ -386,6 +394,12 @@ export function bundleFromJson(value: unknown): TransferBundle {
         ...(note['fresh'] === true ? { fresh: true } : {}),
       };
     }),
+    properties: Object.fromEntries(
+      Object.entries(record(raw['properties'])).flatMap(([name, each]) => {
+        const entry = readSchemaEntry(each);
+        return entry ? [[name, entry] as const] : [];
+      }),
+    ),
     files: Object.fromEntries(
       Object.entries(record(raw['files'])).map(([path, bytes]) => [
         path,

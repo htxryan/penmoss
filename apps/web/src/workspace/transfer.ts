@@ -10,6 +10,7 @@
 import { mainTabs } from '../tabs';
 import { ulid } from '@penmoss/core/ids';
 import { isOrderKey, type FolderNode, type WorkspaceTree } from '@penmoss/core/workspace';
+import { crossedNote, type CrossedNote } from '@penmoss/model/property-carry';
 import { copyNote, copyTitle, noteAttachmentPaths } from '@penmoss/model/records';
 
 /** Shared with the notebook engine, which duplicates for Android and agents too (PEN-217). */
@@ -21,10 +22,20 @@ import { counted } from '@penmoss/core/words';
 
 /** What a copy needs of a notebook: its notes and its folder tree. */
 export interface NotebookServices {
-  readonly notes: Pick<Notes, 'stateOf' | 'addCopy' | 'deleteNote' | 'attachments' | 'hasKey'>;
+  readonly notes: Pick<
+    Notes,
+    'stateOf' | 'addCopy' | 'deleteNote' | 'attachments' | 'hasKey' | 'list'
+  >;
   readonly workspace: Pick<
     Workspace,
-    'createFolder' | 'registerNote' | 'carryFolder' | 'raiseKeyFloors' | 'deleteFolder' | 'apply'
+    | 'getState'
+    | 'createFolder'
+    | 'registerNote'
+    | 'carryFolder'
+    | 'carryPropertyTypes'
+    | 'raiseKeyFloors'
+    | 'deleteFolder'
+    | 'apply'
   >;
 }
 
@@ -181,6 +192,7 @@ export async function transfer(options: {
 
   const links = new Map(notes.map((note) => [note.id, note.copyId]));
   const copied: string[] = [];
+  const crossed: CrossedNote[] = [];
   let skipped = 0;
   let missingFiles = 0;
   for (const note of notes) {
@@ -206,7 +218,10 @@ export async function transfer(options: {
     to.workspace.registerNote(note.copyId, place, note.position);
     if (record.key) to.workspace.raiseKeyFloors(record.key);
     copied.push(note.id);
+    crossed.push(crossedNote(record));
   }
+  const types = from.workspace.getState().snapshot.propertySchema ?? {};
+  to.workspace.carryPropertyTypes(types, crossed, to.notes.list());
 
   if (mode === 'move') {
     // Their tabs follow them to their copies first (PEN-140, A1501), so none closes.

@@ -25,7 +25,7 @@ import {
   type SearchMode,
 } from '@penmoss/core/search';
 import { tagMatches } from '@penmoss/core/tags';
-import { folderPath, folderSubtree, type FolderRecord } from '@penmoss/core/workspace';
+import { folderPaths, folderSubtree, type FolderRecord } from '@penmoss/core/workspace';
 import type { NoteText } from '../store';
 import type { NoteMeta, NoteRecord } from '@penmoss/model/record';
 import {
@@ -540,17 +540,8 @@ export class SearchService {
     const cached = this.placeCache;
     if (cached && cached.workspace === workspace && cached.list === list) return cached;
     const folderOf = new Map(workspace.notes.map((note) => [note.id, note.folderId]));
-    const paths = new Map<string, string>();
-    const pathOf = (id: string): string => {
-      const folder = folderOf.get(id) ?? null;
-      if (folder === null) return '';
-      let path = paths.get(folder);
-      if (path === undefined) {
-        path = folderPath(workspace.folders, folder) ?? '';
-        paths.set(folder, path);
-      }
-      return path;
-    };
+    const folderPathOf = folderPaths(workspace.folders);
+    const pathOf = (id: string): string => folderPathOf(folderOf.get(id) ?? '') ?? '';
     const properties = new Map((list ?? []).map((entry) => [entry.id, entry.properties]));
     this.placeCache = { workspace, list, pathOf, propertiesOf: (id) => properties.get(id) };
     return this.placeCache;

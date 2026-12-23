@@ -154,6 +154,7 @@ function fakeNotes(
   return {
     subscribe: () => () => undefined,
     list: () => list,
+    entry: (id: string) => list.find((entry) => entry.id === id),
     knows,
   } as unknown as Notes;
 }

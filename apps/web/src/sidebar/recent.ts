@@ -73,6 +73,9 @@ export function noteOpened(id: string, at: number): void {
   openedNotes.write(withOpened(openedNotes.read(), id, at));
 }
 
+/** Asked for more than this, sorting them all is quicker than picking. */
+const MOST_PICKED = 50;
+
 /**
  * Notes most recently used first: the later of "opened here" and "edited
  * anywhere". The open note, if any, comes first (the switcher starts on the
@@ -89,8 +92,24 @@ export function recentNotes(
     entry,
     at: entry.id === current ? Infinity : Math.max(opened.get(entry.id) ?? 0, entry.updatedAt),
   }));
-  timed.sort((a, b) => (a.at === b.at ? (a.entry.id < b.entry.id ? 1 : -1) : b.at - a.at));
-  return timed.slice(0, limit).map(({ entry }) => entry);
+  type Timed = (typeof timed)[number];
+  const order = (a: Timed, b: Timed) =>
+    a.at === b.at ? (a.entry.id < b.entry.id ? 1 : -1) : b.at - a.at;
+  if (limit >= timed.length || limit > MOST_PICKED) {
+    return timed
+      .sort(order)
+      .slice(0, limit)
+      .map(({ entry }) => entry);
+  }
+  // A few of them: picked in one pass, as the sidebar asks at each change to any note.
+  const first: Timed[] = [];
+  for (const each of timed) {
+    if (first.length === limit && (limit === 0 || order(each, first.at(-1)!) > 0)) continue;
+    const at = first.findIndex((other) => order(each, other) < 0);
+    first.splice(at === -1 ? first.length : at, 0, each);
+    if (first.length > limit) first.pop();
+  }
+  return first.map(({ entry }) => entry);
 }
 
 /**

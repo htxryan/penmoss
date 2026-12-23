@@ -304,11 +304,13 @@ export function useBookmarkRows(withNotebooks = false): readonly BookmarkRow[] {
   }, [lists, state]);
   const snapshot = useSyncExternalStore(subscribe, read, read);
   return useMemo(() => {
-    const notes = new Map<string, { entry: NoteListEntry; notebook: string }>();
-    snapshot.lists.forEach((each, index) => {
-      for (const entry of each)
-        notes.set(entry.id, { entry, notebook: state.all[index]?.name ?? '' });
-    });
+    const noteOf = (id: string) => {
+      for (const source of state.all) {
+        const entry = source.notes.entry(id);
+        if (entry) return { entry, notebook: source.name };
+      }
+      return null;
+    };
     const folders = new Map<string, { name: string; notebook: string }>();
     state.all.forEach((source, index) => {
       const records = (snapshot.folders[index] ?? []) as readonly { id: string; name: string }[];
@@ -318,7 +320,7 @@ export function useBookmarkRows(withNotebooks = false): readonly BookmarkRow[] {
     const rowOf = (bookmark: Bookmark): BookmarkRow | null => {
       switch (bookmark.kind) {
         case 'note': {
-          const found = notes.get(bookmark.id);
+          const found = noteOf(bookmark.id);
           if (!found) return null;
           return {
             bookmark,
@@ -329,7 +331,7 @@ export function useBookmarkRows(withNotebooks = false): readonly BookmarkRow[] {
           };
         }
         case 'heading': {
-          const found = notes.get(bookmark.noteId);
+          const found = noteOf(bookmark.noteId);
           if (!found) return null;
           return {
             bookmark,

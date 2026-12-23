@@ -225,6 +225,21 @@ class TrashModelTest {
         assertTrue(listedHere("far"))
     }
 
+    /** A note the engine listed goes from an open Trash once a sync brings it back, before the list is read again (A2034). */
+    @Test
+    fun aNoteRestoredOnAnotherDeviceLeavesAnOpenTrash() = withModel {
+        inTrash("back", now - day, "Back Soon")
+        api.onTrash = { listOf(TrashListed("back", "Back Soon", now - day), TrashListed("far", "Still There", now - 2 * day)) }
+        model.load()
+        until { it.entries.size == 2 && !it.loading }
+        store.saveChanges(ChangesPage(2, notes = listOf(ChangedNote("back", 2, "Back Soon", "", now, deleted = false))))
+        assertEquals(listOf("far"), until { it.entries.size == 1 }.entries.map { it.id })
+        // Read again quietly, as when Trash changes under the open page: never the pull's spinner.
+        api.onTrash = { emptyList() }
+        model.load(quietly = true)
+        assertEquals(false, until { it.entries.isEmpty() }.loading)
+    }
+
     @Test
     fun deleteForGoodAsksTheServerAndDropsTheCopy() = withModel {
         inTrash("old", now - day, "Old")

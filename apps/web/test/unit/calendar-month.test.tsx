@@ -34,6 +34,7 @@ const noNotes: never[] = [];
 const notes = {
   subscribe: () => () => undefined,
   list: () => noNotes,
+  entry: () => undefined,
   periodicId: (kind: string, key: string) => `${kind}:${key}`,
 } as unknown as Notes;
 

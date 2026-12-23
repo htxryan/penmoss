@@ -3,6 +3,7 @@ package app.penmoss.data
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * Trash (T40 P3a, NT12–NT15, A430): moves to Trash and restores made here, held until the engine
@@ -162,6 +163,11 @@ class TrashOps(
 
     /** Trash as the phone holds it, newest first (NT13). */
     fun observeTrash(): Flow<List<TrashRow>> = notes.observeTrash()
+
+    /** Which of [ids] are in the phone's lists, as they change: restored here, or by a sync. */
+    fun observeLiveAmong(ids: List<String>): Flow<Set<String>> =
+        if (ids.isEmpty()) flowOf(emptySet())
+        else db.throttled("notes") { ids.chunked(MAX_IDS).flatMapTo(HashSet<String>()) { notes.liveAmong(it) } as Set<String> }.distinctUntilChanged()
 
     suspend fun trashChangesWaiting(): Int = notes.trashChangesWaiting()
 

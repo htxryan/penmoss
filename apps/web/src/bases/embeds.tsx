@@ -26,7 +26,7 @@ import type { NoteDirectory, Notes, OpenNote } from '../notes';
 import { optionHex } from '../properties';
 import { plugins } from '../plugins';
 import { type GitSource, SourceScopeOr } from '../sources';
-import type { Workspace } from '../workspace';
+import { registeredNotes, type Workspace } from '../workspace';
 import { showBaseView } from './shown-views';
 import { PluginLayoutView } from './PluginLayoutView';
 import { baseFiles } from './query';
@@ -54,12 +54,12 @@ export class WebBaseEmbeds implements BaseEmbedServices {
     let baseId: string | null = null;
     let title = 'Base';
     if ('target' in ask) {
-      const folderOf = new Map(snapshot.notes.map((note) => [note.id, note.folderId] as const));
+      const filed = registeredNotes(snapshot);
       const bases = notes
         .list()
         .filter((entry) => entry.kind === 'base')
         .map((entry) => {
-          const folderId = folderOf.get(entry.id);
+          const folderId = filed.get(entry.id)?.folderId;
           return {
             id: entry.id,
             title: displayTitle(entry.title),

@@ -3,6 +3,7 @@
  * notes as whole Yjs documents, and the files the notes show. The notebook engine takes one in
  * (`LocalTransfer.take`), as the Mac's transfer does.
  */
+import type { PropertySchema } from '@penmoss/core/properties';
 import type { SortMode } from '@penmoss/core/workspace';
 
 /** A folder in a bundle: its id where it came from, name, parent's id in the bundle and sort. */
@@ -48,6 +49,8 @@ export interface BundleNote {
 export interface TransferBundle {
   readonly folders: readonly BundleFolder[];
   readonly notes: readonly BundleNote[];
+  /** The property types of the notebook they come from; the notes take the ones they use. */
+  readonly properties?: PropertySchema;
   /** Each file by its path as notes write it (`attachments/<sha256>.<ext>`). */
   readonly files: Readonly<Record<string, Uint8Array>>;
   /** Files the notes show that neither this device nor the notebook had, so not copied. */

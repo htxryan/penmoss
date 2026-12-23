@@ -26,6 +26,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -84,6 +85,7 @@ import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.SheetTitle
 import app.penmoss.ui.common.TextButton
+import app.penmoss.ui.common.byItsWords
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.open
 
@@ -225,6 +227,7 @@ internal fun FindBar(
                     value = query,
                     onValueChange = { query = it.take(NoteTools.MAX_FIND_QUERY) },
                     placeholder = { Text("Find in Note") },
+                    textStyle = LocalTextStyle.current.byItsWords(),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { if (canStep) target.step(true) }),
@@ -291,6 +294,7 @@ internal fun FindBar(
                         value = replacement,
                         onValueChange = { replacement = it.take(NoteTools.MAX_FIND_QUERY) },
                         placeholder = { Text("Replace With") },
+                        textStyle = LocalTextStyle.current.byItsWords(),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { if (canReplace) target.replace(replacement, all = false) }),

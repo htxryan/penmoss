@@ -84,6 +84,7 @@ export function baseFilesOf(notes: Iterable<BaseNote>): BaseFile[] {
     const name = path.slice(slash + 1);
     const dot = name.lastIndexOf('.');
     const target = (link: NoteLink) => (link.noteId && paths.get(link.noteId)) || link.target;
+    const from = backlinks.get(note.id);
     const links: string[] = [];
     const embeds: string[] = [];
     for (const link of note.links ?? []) (link.embed ? embeds : links).push(target(link));
@@ -97,10 +98,12 @@ export function baseFilesOf(notes: Iterable<BaseNote>): BaseFile[] {
       size: note.size,
       ctime: ctimeOf(note),
       mtime: note.updatedAt,
-      tags: note.tags.map((tag) => tag.replace(/^#/, '')),
-      links: [...new Set(links)],
+      tags: note.tags.some((tag) => tag.startsWith('#'))
+        ? note.tags.map((tag) => tag.replace(/^#/, ''))
+        : note.tags,
+      links: links.length > 1 ? [...new Set(links)] : links,
       embeds,
-      backlinks: [...(backlinks.get(note.id) ?? [])],
+      backlinks: from ? [...from] : [],
       properties: note.properties ?? {},
       ...(note.propertyTypes ? { propertyTypes: note.propertyTypes } : {}),
       ...(note.picture ? { picture: note.picture } : {}),
