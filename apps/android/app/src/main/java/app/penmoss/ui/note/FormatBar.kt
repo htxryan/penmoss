@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -51,6 +50,7 @@ import app.penmoss.engine.bridge.FormatCommand
 import app.penmoss.engine.bridge.PluginActionOffer
 import app.penmoss.engine.settings.LineSymbol
 import app.penmoss.ui.common.DialogButton
+import app.penmoss.ui.common.DropdownMenu
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.roles

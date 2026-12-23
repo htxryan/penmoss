@@ -12,7 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +31,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.rememberTrackedDialog
@@ -41,6 +41,7 @@ import app.penmoss.engine.search.SearchNavCore
 import app.penmoss.engine.settings.Bookmark
 import app.penmoss.ui.common.Button
 import app.penmoss.ui.common.DialogButton
+import app.penmoss.ui.common.DropdownMenu
 import app.penmoss.ui.common.KeyChip
 import app.penmoss.ui.common.LocalKeyConflicts
 import app.penmoss.ui.common.LucideAssets
@@ -209,7 +210,7 @@ internal fun HomeShortcutRow(
     fun Lucide(name: String, label: String, tag: String, onClick: () -> Unit) {
         val glyph = lucide?.icon(name) ?: return
         // untracked: a pass-through; both callers below give it their own trackedClick
-        TipIconButton(LucideAssets.vector(glyph), label, onClick = onClick, modifier = Modifier.testTag(tag))
+        TipIconButton(LucideAssets.vector(glyph, LucideAssets.LINE), label, onClick = onClick, modifier = Modifier.testTag(tag))
     }
     // Six 48dp targets fit a 320dp phone with no gap between them (each icon is 24dp in its 48);
     // with more shown, the row scrolls sideways rather than squeeze them.
@@ -339,7 +340,7 @@ internal fun BookmarkRenameDialog(current: String, onDismiss: () -> Unit, onSave
             value = text,
             onValueChange = { text = it.replace("\n", " ").take(SearchNavCore.MAX_BOOKMARK_NAME) },
             singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { save() }),
             modifier = Modifier.fillMaxWidth().testTag("quickAccessRenameField").typedLength("quickAccessRename", "name", text),
         )

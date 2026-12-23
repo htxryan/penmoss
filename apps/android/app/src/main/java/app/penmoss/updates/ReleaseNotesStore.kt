@@ -119,13 +119,16 @@ class ReleaseNotesStore(
         const val LAST_SEEN = "lastSeenVersion"
         const val PREVIOUS = "previousVersion"
 
+        /** Its preferences file, read ahead as the app starts. */
+        const val PREFS = "release-notes"
+
         @Volatile private var shared: ReleaseNotesStore? = null
 
         /** The app's one store, in its files directory and its own preferences. */
         fun get(context: Context): ReleaseNotesStore = shared ?: synchronized(this) {
             shared ?: run {
                 val app = context.applicationContext
-                val sp = app.getSharedPreferences("release-notes", Context.MODE_PRIVATE)
+                val sp = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 ReleaseNotesStore(
                     File(app.filesDir, "release-notes"),
                     object : Prefs {

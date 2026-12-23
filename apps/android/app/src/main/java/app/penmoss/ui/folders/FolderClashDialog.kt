@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -18,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
@@ -88,11 +90,11 @@ fun FolderClashDialog(clash: FolderClash, onChoose: (ClashChoice) -> Unit, onDis
                 Option("Merge Them: Its Notes and Folders Go Into the Other", kind == ClashKind.MERGE, "folderClash-merge", "tree.folder-clash.merge") { kind = ClashKind.MERGE }
                 Option("Rename the Folder Moving", kind == ClashKind.RENAME_MOVING, "folderClash-renameMoving", "tree.folder-clash.rename-moving") { kind = ClashKind.RENAME_MOVING }
                 if (kind == ClashKind.RENAME_MOVING) {
-                    OutlinedTextField(moving, { moving = it }, Modifier.fillMaxWidth().testTag("folderClashMovingName").typedLength("confirm", "name", moving), singleLine = true, label = { Text("New Name for the Folder Moving") })
+                    OutlinedTextField(moving, { moving = it }, Modifier.fillMaxWidth().testTag("folderClashMovingName").typedLength("confirm", "name", moving), singleLine = true, label = { Text("New Name for the Folder Moving") }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
                 }
                 Option("Rename the Folder Already There", kind == ClashKind.RENAME_THERE, "folderClash-renameThere", "tree.folder-clash.rename-there") { kind = ClashKind.RENAME_THERE }
                 if (kind == ClashKind.RENAME_THERE) {
-                    OutlinedTextField(there, { there = it }, Modifier.fillMaxWidth().testTag("folderClashThereName").typedLength("confirm", "name", there), singleLine = true, label = { Text("New Name for the Folder Already There") })
+                    OutlinedTextField(there, { there = it }, Modifier.fillMaxWidth().testTag("folderClashThereName").typedLength("confirm", "name", there), singleLine = true, label = { Text("New Name for the Folder Already There") }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
                 }
                 problem?.let { Text(it, Modifier.padding(top = 8.dp).testTag("folderClashProblem"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.roles.body) }
             }

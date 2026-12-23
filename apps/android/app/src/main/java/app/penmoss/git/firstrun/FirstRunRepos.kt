@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -25,9 +26,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.trackedClick
 import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.RowChevron
 import app.penmoss.ui.common.counted
 import app.penmoss.ui.common.roles
 import kotlinx.coroutines.launch
@@ -42,6 +45,7 @@ internal fun NameField(value: String, tag: String, onChange: (String) -> Unit) {
         label = { Text("Notebook Name") },
         placeholder = { Text("Field Notes") },
         singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
     )
 }
 
@@ -263,7 +267,7 @@ private fun RepoRow(repo: GitHubRepo, loaded: RepoRead?, added: Set<String>, onR
             }
             if (repo.empty) Chip("Empty")
             if (!repo.canPush) Chip("Read Only")
-            if (repo.canPush) Text("›", style = MaterialTheme.roles.rowLabel)
+            if (repo.canPush) RowChevron()
         }
         val notebooks = (loaded as? RepoRead.Ready)?.let { notebooksIn(it.folders) }.orEmpty()
         if (loaded == RepoRead.Loading) {

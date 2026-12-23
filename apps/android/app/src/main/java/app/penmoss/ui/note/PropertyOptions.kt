@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -27,10 +26,11 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import app.penmoss.ui.common.DropdownMenu
 import app.penmoss.ui.common.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -176,7 +176,7 @@ internal fun OptionPickerSheet(
                 onValueChange = { query = it.take(PropertiesCore.OPTION_MAX) },
                 placeholder = { Text("Find or Create an Option") },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = {
                     when {
                         canCreate -> trackedClick("note.properties.option-create", create)()
@@ -207,8 +207,7 @@ internal fun OptionPickerSheet(
                         .testTag("option-${option.value}"),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OptionChip(option.value, options, Modifier.weight(1f, fill = false))
-                    Spacer(Modifier.weight(1f))
+                    Box(Modifier.weight(1f)) { OptionChip(option.value, options) }
                     if (checked) Icon(Icons.Default.Check, contentDescription = null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
                 }
             }
@@ -373,6 +372,7 @@ internal fun EditOptionsSheet(
                             .testTag("editOptionName-$index")
                             .semantics { contentDescription = "Name of Option ${index + 1}" }
                             .typedLength("propertyOptions", "other", row.value),
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     )
                     Text(
                         "$used ${if (used == 1) "note" else "notes"}",
@@ -396,7 +396,7 @@ internal fun EditOptionsSheet(
                     onValueChange = { adding = it.take(PropertiesCore.OPTION_MAX) },
                     placeholder = { Text("New Option") },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { trackedClick("property-options.add", add)() }),
                     modifier = Modifier.weight(1f).testTag("editOptionNew").typedLength("propertyOptions", "name", adding),
                 )

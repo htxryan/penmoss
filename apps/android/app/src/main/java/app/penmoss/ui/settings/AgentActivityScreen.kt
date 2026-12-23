@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -47,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.TrackScroll
 import app.penmoss.analytics.trackedClick
 import app.penmoss.ui.common.BackButton
+import app.penmoss.ui.common.DropdownMenu
 import app.penmoss.ui.common.OutlinedButton
 import app.penmoss.ui.common.PenmossSnackbar
 import app.penmoss.ui.common.TextButton

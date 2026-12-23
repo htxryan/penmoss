@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +26,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import app.penmoss.ai.AiDescriptionCopy
 import app.penmoss.ai.TAG_DESCRIPTION_MAX
@@ -98,6 +100,7 @@ fun TagDescriptionDialog(tag: String, initial: String, onSave: (String) -> Unit,
                 placeholder = { Text("Add a description") },
                 minLines = 3,
                 modifier = Modifier.fillMaxWidth().testTag("tagDescriptionField").typedLength("tagDescription", "description", text),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
         },
         confirm = {

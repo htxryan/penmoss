@@ -27,6 +27,7 @@ import {
   type WebPictureMode,
 } from './protocol';
 import { PageKeys } from './keys';
+import { installTaskTaps } from './task-tap';
 import {
   type Captured,
   EDIT_IDLE_MS,
@@ -215,6 +216,7 @@ export abstract class HostBase {
     // A527). On a phone a short note leaves most of the screen empty below it, and a tap there
     // did nothing: the note seemed not to take typing.
     elements.root.ownerDocument.addEventListener('click', (event) => this.tappedBelow(event));
+    installTaskTaps(elements.root, () => this.current?.collab?.editor);
     // Ahead of ProseMirror's keymaps, as the web's dispatcher listens (A70, A493).
     const view = elements.root.ownerDocument.defaultView;
     view?.addEventListener('keydown', this.keys.handleKeyDown, true);
