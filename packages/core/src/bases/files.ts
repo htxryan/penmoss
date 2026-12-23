@@ -51,6 +51,20 @@ function pathOf(note: BaseNote): string {
   return note.folderPath ? `${note.folderPath}/${name}` : name;
 }
 
+const DAY = 86_400_000;
+
+/**
+ * When a note was made, for `file.ctime`. A daily or weekly note's `created` is a day with no time,
+ * kept as midnight UTC; a base's dates are read in this device's zone, where that is the evening
+ * before in the Americas, so it is that day's midnight here instead.
+ */
+function ctimeOf(note: BaseNote): number {
+  const day = (note.kind === 'daily' || note.kind === 'weekly') && note.createdAt % DAY === 0;
+  if (!day) return note.createdAt;
+  const at = new Date(note.createdAt);
+  return new Date(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()).getTime();
+}
+
 /** The notes as files: bases left out, each link to a note as that note's path. */
 export function baseFilesOf(notes: Iterable<BaseNote>): BaseFile[] {
   const live = [...notes].filter((note) => note.kind !== 'base');
@@ -81,7 +95,7 @@ export function baseFilesOf(notes: Iterable<BaseNote>): BaseFile[] {
       folder: slash === -1 ? '' : path.slice(0, slash),
       ext: dot > 0 ? name.slice(dot + 1) : '',
       size: note.size,
-      ctime: note.createdAt,
+      ctime: ctimeOf(note),
       mtime: note.updatedAt,
       tags: note.tags.map((tag) => tag.replace(/^#/, '')),
       links: [...new Set(links)],

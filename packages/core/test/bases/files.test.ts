@@ -64,4 +64,25 @@ describe('a base’s files', () => {
     expect(files[0]!.backlinks).toEqual(['F/B.md']);
     expect(files[1]!.backlinks).toEqual(['A.md']);
   });
+
+  it('dates a daily or weekly note by its own day in this device’s zone', () => {
+    const zone = process.env.TZ;
+    try {
+      for (const here of ['America/Chicago', 'UTC', 'Asia/Tokyo']) {
+        process.env.TZ = here;
+        const day = Date.UTC(2026, 11, 23);
+        const [daily, weekly, plain] = baseFilesOf([
+          note({ id: 'a', title: '2026-12-23', kind: 'daily', createdAt: day }),
+          note({ id: 'b', title: '2026-W52', kind: 'weekly', createdAt: Date.UTC(2026, 11, 21) }),
+          note({ id: 'c', title: 'Made at midnight UTC', kind: 'note', createdAt: day }),
+        ]);
+        expect(daily!.ctime).toBe(new Date(2026, 11, 23).getTime());
+        expect(weekly!.ctime).toBe(new Date(2026, 11, 21).getTime());
+        expect(plain!.ctime).toBe(day);
+      }
+    } finally {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    }
+  });
 });

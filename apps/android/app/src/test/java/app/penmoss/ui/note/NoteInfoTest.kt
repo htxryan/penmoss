@@ -37,6 +37,7 @@ import app.penmoss.engine.notes.SnippetPart
 import app.penmoss.engine.notes.UnlinkedNote
 import app.penmoss.ui.common.PenmossTheme
 import app.penmoss.ui.common.shortWhen
+import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -123,6 +124,11 @@ class NoteInfoTest {
         assertEquals(counted.size + 1, tokens.size)
         // A date the phone cannot read is shown as written; before the page says, an ellipsis.
         assertEquals("yesterday-ish", createdLabel("yesterday-ish", NOW))
+        // A daily note's `created` has no time: its own day, whichever zone the phone is in.
+        for (zone in listOf("America/Chicago", "UTC", "Asia/Tokyo")) {
+            assertEquals("Oct 25", createdLabel("2026-10-25", NOW, ZoneId.of(zone)))
+            assertEquals("Oct 25, 2025", createdLabel("2025-10-25", NOW, ZoneId.of(zone)))
+        }
         assertEquals("…", infoRows(emptyList(), null, null, NOW)[1].value)
     }
 
