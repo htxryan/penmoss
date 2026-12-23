@@ -10,6 +10,8 @@ export interface DesktopMenuItem {
   readonly enabled?: boolean;
   /** A checkbox item, ticked or not (T46: View → Keep on top, A720). Absent: a plain item. */
   readonly checked?: boolean;
+  /** The submenu it sits in, where its group's first item with the same one is. */
+  readonly submenu?: string;
 }
 
 /** A top-level menu, its items in groups (separators between groups). */

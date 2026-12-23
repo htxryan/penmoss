@@ -508,7 +508,8 @@ function PromptEditor({
       data-setting={kind.setting}
       data-testid={`${kind.testId}-setting`}
     >
-      <label className="settings-row-label" htmlFor={`${id}-prompt`}>
+      {/* The heading above says it to everyone else. */}
+      <label className="sr-only" htmlFor={`${id}-prompt`}>
         {kind.label}
       </label>
       <textarea

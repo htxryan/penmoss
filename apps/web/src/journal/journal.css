@@ -5,13 +5,14 @@
 
 /*
  * The month and its buttons, under the section's title row (A988): the month's name where the
- * notes under the other sections' titles start, Previous, Today and Next at the row's end.
+ * week numbers under it start, so “September 2026” fits a sidebar at its usual width; Previous,
+ * Today and Next at the row's end.
  */
 .calendar-nav {
   display: flex;
   align-items: center;
   gap: 0.1rem;
-  padding: 0 0 0 var(--sb-icon-inset);
+  padding: 0 0 0 0.6rem;
 }
 
 .calendar-month {

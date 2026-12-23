@@ -729,12 +729,19 @@ function NotebookSteps({
   );
 }
 
-/** The capture window with no notebook: nowhere to capture to yet. */
+/** The capture window with no notebook: nowhere to capture to yet. Escape closes it, as ever. */
 function CaptureFirstRun() {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') desktop()?.capture?.done(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
   return (
     <main className="app-shell first-run-plain" data-testid="first-run-capture">
       <p role="status">
-        Add a git notebook in the Penmoss window first: captures go into your Primary Notebook.
+        Add a notebook in Penmoss first. Quick Capture saves to your Primary Notebook.
       </p>
     </main>
   );

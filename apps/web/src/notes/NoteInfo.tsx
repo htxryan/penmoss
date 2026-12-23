@@ -14,6 +14,7 @@
  * typing pauses, off the keystroke (`NoteStats`), and only this bar and the
  * panel re-render for it, never the note view (the T31 typing budget).
  */
+import { isPluginKind } from '@penmoss/model/plugin-kind';
 import { readIdentity } from '@penmoss/model/note';
 import { noteKeyProblem, parseNoteKey } from '@penmoss/core/keys';
 import { copyAppText } from '../clipboard';
@@ -574,8 +575,8 @@ export function InfoPanel({
         <dt>Edited</dt>
         <dd data-testid="info-edited">{entry?.updatedAt ? shortWhen(entry.updatedAt) : '—'}</dd>
         {/* No Saved row: it changed with every keystroke (T62 item 5); the status bar has it.
-            Length is three rows, one per count (T62 item 4). A base has no text to count. */}
-        {shown === 'base' ? null : (
+            Length is three rows, one per count (T62 item 4). A base or a plugin's item has no text to count. */}
+        {shown === 'base' || (entry?.kind && isPluginKind(entry.kind)) ? null : (
           <>
             <dt>Words</dt>
             <dd data-testid="info-words">{doc ? doc.words.toLocaleString('en-US') : '…'}</dd>
