@@ -95,8 +95,9 @@ interface NoteDao {
     @Query("UPDATE notes SET title = :title WHERE id = :id")
     suspend fun updateTitle(id: String, title: String)
 
-    @Query("UPDATE notes SET folderId = NULL, position = ''")
-    suspend fun clearPlacements()
+    /** Where every note is and what the tree says it is: a new tree writes only what differs. */
+    @Query("SELECT id, folderId, position, noteKey, kind, period FROM notes")
+    suspend fun placements(): List<NotePlacementRow>
 
     @Query("UPDATE notes SET folderId = :folderId, position = :position WHERE id = :id")
     suspend fun place(id: String, folderId: String?, position: String)
