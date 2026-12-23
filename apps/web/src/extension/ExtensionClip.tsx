@@ -35,6 +35,7 @@ import { openPeriodic, today } from '../journal';
 import { useNotes } from '../notes';
 import { useSourcesRegistry, useSourcesState } from '../sources';
 import { useWorkspace } from '../workspace';
+import { ExtensionLoading } from './ExtensionEmpty';
 import { currentExtensionBackend } from './start';
 
 export type PendingClipPayload = PendingClipAction;
@@ -440,11 +441,7 @@ export function ExtensionClip({
   };
 
   if (loadingTab) {
-    return (
-      <div className="ext-empty" role="status">
-        <p>Reading active tab…</p>
-      </div>
-    );
+    return <ExtensionLoading>Reading active tab…</ExtensionLoading>;
   }
 
   const targetUrl = pending?.linkUrl || pending?.url || '';
@@ -552,17 +549,6 @@ export function ExtensionClip({
       <div className="ext-clip-actions">
         {clipFailed ? (
           <>
-            <button
-              type="button"
-              className="btn primary"
-              disabled={saving}
-              data-ui="submit"
-              data-event="extension.clip.link-only"
-              data-testid="extension-clip-link-only"
-              onClick={() => void handleSaveLinkOnly()}
-            >
-              Save Link Only
-            </button>
             {pending && !readReason ? (
               <button
                 type="button"
@@ -576,6 +562,17 @@ export function ExtensionClip({
                 Try Again
               </button>
             ) : null}
+            <button
+              type="button"
+              className="btn primary"
+              disabled={saving}
+              data-ui="submit"
+              data-event="extension.clip.link-only"
+              data-testid="extension-clip-link-only"
+              onClick={() => void handleSaveLinkOnly()}
+            >
+              Save Link Only
+            </button>
           </>
         ) : (
           <button

@@ -24,6 +24,7 @@ import {
   useOpenNotesIn,
 } from './prefs';
 import { currentExtensionBackend } from './start';
+import { ExtensionLoading } from './ExtensionEmpty';
 import './extension-panel.css';
 
 type PopupMode = 'capture' | 'clip';
@@ -159,23 +160,11 @@ export function ExtensionPopup() {
 
       <div className="ext-popup-body">
         {!ready ? (
-          <div className="ext-empty" role="status">
-            <p>Loading…</p>
-          </div>
+          <ExtensionLoading>Loading…</ExtensionLoading>
         ) : saved ? (
           <div className="ext-popup-saved" role="status" data-testid="extension-popup-saved">
             <p>{saved.destination === 'daily' ? 'Added to Today’s Note.' : 'Saved to Inbox.'}</p>
             <div className="ext-popup-saved-actions">
-              <button
-                type="button"
-                className="btn primary"
-                data-ui="item"
-                data-event="extension.popup.open-saved"
-                data-testid="extension-popup-open-saved"
-                onClick={handleOpenSaved}
-              >
-                Open in Penmoss
-              </button>
               <button
                 type="button"
                 className="btn quiet"
@@ -190,6 +179,16 @@ export function ExtensionPopup() {
                 }}
               >
                 New Capture
+              </button>
+              <button
+                type="button"
+                className="btn primary"
+                data-ui="item"
+                data-event="extension.popup.open-saved"
+                data-testid="extension-popup-open-saved"
+                onClick={handleOpenSaved}
+              >
+                Open in Penmoss
               </button>
             </div>
           </div>

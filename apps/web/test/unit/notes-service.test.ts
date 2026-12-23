@@ -1,7 +1,7 @@
 import { isUlid } from '@penmoss/core/ids';
 import { KEY_MIGRATION_CASES } from '@penmoss/core/testing/key-migration-cases';
 import { periodicNoteId } from '@penmoss/core/periodic';
-import { readIdentity, readTitle, setTitle } from '@penmoss/model/note';
+import { isDeleted, readIdentity, readTitle, setTitle } from '@penmoss/model/note';
 import { setProperty } from '@penmoss/model/properties';
 import { frontmatterTags, setFrontmatterTag } from '@penmoss/model/tags';
 import { createThread } from '@penmoss/model/comments';
@@ -11,6 +11,7 @@ import { Notes } from '../../src/notes/service';
 import { RestoreNeedsFolder } from '../../src/notes/trash';
 import type { LocalSyncBackend, LocalSyncState, NoteRegistry } from '../../src/notes/service-types';
 import type { UnloadWrite } from '@penmoss/model/record';
+import { deleteRecord } from '@penmoss/model/records';
 import { appendParagraph } from '@penmoss/model/testing';
 import { TEST_NOTEBOOK } from './support/local-sources';
 import { memoryNotes } from './support/memory-notes';
@@ -816,6 +817,40 @@ describe('Notes: offline-first replica (T8)', () => {
     expect(restore).toHaveBeenCalledWith(id, 'folder-7');
     expect(notes.localTrash()).toEqual([]);
     expect(notes.list().map((entry) => entry.id)).toContain(id);
+  });
+
+  it('lists a note again once another window takes it out of Trash', async () => {
+    const { notes, store } = setup();
+    await notes.start();
+    const id = notes.create(new Date('2026-10-22T15:00:00Z'));
+    await notes.settled(id);
+    await notes.deleteNote(id);
+    expect(notes.inTrash(id)).toBe(true);
+    await notes.refreshLocal();
+    expect(notes.inTrash(id)).toBe(true);
+
+    await store.update(id, (current) => deleteRecord(current!, false));
+    await notes.refreshLocal();
+    expect(notes.inTrash(id)).toBe(false);
+    expect(notes.list().map((entry) => entry.id)).toContain(id);
+  });
+
+  it('restores a note shown while in Trash in its open copy too', async () => {
+    const { notes, store } = setup();
+    await notes.start();
+    const id = notes.create(new Date('2026-10-22T15:00:00Z'));
+    await notes.settled(id);
+    await notes.deleteNote(id);
+    const open = notes.openNote(id);
+    await open.ready;
+    expect(isDeleted(open.replica.doc)).toBe(true);
+
+    await notes.restoreFromTrash(id);
+    expect(isDeleted(open.replica.doc)).toBe(false);
+    await open.flush();
+    open.close();
+    expect(store.records.get(id)?.deleted).toBeUndefined();
+    expect(notes.inTrash(id)).toBe(false);
   });
 
   it('asks where a note goes when Trash forgets its folder, and files it where the person chose (T43 review B2)', async () => {

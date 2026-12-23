@@ -58,6 +58,8 @@
 body {
   margin: 0;
   background: var(--pm-bg);
+  /* Every checkbox, radio and slider is the app's green, never the browser's blue. */
+  accent-color: var(--pm-accent);
   color: var(--pm-fg);
   font-family: var(--pm-font);
   /* Text that names no role of its own is running text (type.css, A1561). */

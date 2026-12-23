@@ -12,6 +12,7 @@ import { NoteView, useNotes } from '../notes';
 import { SourceScope, useSourcesState } from '../sources';
 import { openExtensionPage, openNoteInPreferredHost, useOpenNotesIn } from './prefs';
 import { currentExtensionBackend } from './start';
+import { ExtensionEmpty, ExtensionLoading } from './ExtensionEmpty';
 import './extension-panel.css';
 
 function ExtensionNoteBody({
@@ -34,40 +35,38 @@ function ExtensionNoteBody({
   );
 
   if (known === null) {
-    return (
-      <div className="ext-empty" role="status">
-        <p>Opening note…</p>
-      </div>
-    );
+    return <ExtensionLoading>Opening note…</ExtensionLoading>;
   }
   if (!known) {
     return (
-      <div className="ext-empty" data-testid="extension-note-missing">
-        <h1>Note Not Found</h1>
-        <p>No note matches this address in your connected notebooks.</p>
-      </div>
+      <ExtensionEmpty icon="file" title="Note Not Found" testId="extension-note-missing">
+        No note matches this address in your connected notebooks.
+      </ExtensionEmpty>
     );
   }
   if (kind === 'base' || (kind && isPluginKind(kind))) {
     const label = kind === 'base' ? 'Base' : 'Page';
     return (
-      <div className="ext-panel-handoff" data-testid="extension-note-handoff">
-        <h2>Open {label} in Penmoss</h2>
-        <p>
-          {label === 'Base'
-            ? 'Bases open in the Penmoss app rather than the extension tab.'
-            : 'Pages open in the Penmoss app rather than the extension tab.'}
-        </p>
-        <button
-          type="button"
-          className="btn primary"
-          data-ui="item"
-          data-event="extension.note.open-in-penmoss"
-          onClick={onOpenExternal}
-        >
-          Open in Penmoss
-        </button>
-      </div>
+      <ExtensionEmpty
+        icon={kind === 'base' ? 'base' : 'file'}
+        title={`Open ${label} in Penmoss`}
+        testId="extension-note-handoff"
+        action={
+          <button
+            type="button"
+            className="btn primary"
+            data-ui="item"
+            data-event="extension.note.open-in-penmoss"
+            onClick={onOpenExternal}
+          >
+            Open in Penmoss
+          </button>
+        }
+      >
+        {label === 'Base'
+          ? 'Bases open in the Penmoss app rather than the extension tab.'
+          : 'Pages open in the Penmoss app rather than the extension tab.'}
+      </ExtensionEmpty>
     );
   }
   return <NoteView key={noteId} id={noteId} />;
@@ -158,15 +157,13 @@ export function ExtensionNotePage() {
       </header>
       <div className="ext-note-page-body">
         {sourcesState.all.length === 0 ? (
-          <div className="ext-empty">
-            <h1>Not Connected</h1>
-            <p>Connect Penmoss on your Mac or sign in to your relay in Options.</p>
-          </div>
+          <ExtensionEmpty icon="link" title="Not Connected">
+            Connect Penmoss on your Mac or sign in to your relay in Options.
+          </ExtensionEmpty>
         ) : !noteId ? (
-          <div className="ext-empty">
-            <h1>No Note Selected</h1>
-            <p>Open a note from the Penmoss side panel or Quick Capture.</p>
-          </div>
+          <ExtensionEmpty icon="file" title="No Note Selected">
+            Open a note from the Penmoss side panel or Quick Capture.
+          </ExtensionEmpty>
         ) : (
           <SourceScope source={source}>
             <ExtensionNoteBody noteId={noteId} onOpenExternal={handleOpenExternal} />

@@ -28,7 +28,7 @@ import { Icon } from '@penmoss/ui/icons';
 import type * as Y from '@y/y';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useDeferredNoteList, useItemNoteCommands } from '../notes';
+import { InTrashNotice, useDeferredNoteList, useItemNoteCommands } from '../notes';
 import { usePluginRegistry } from '../plugins';
 import { AppBar, InlineNameField } from '../shell';
 import { useStripEnd } from '../tabs';
@@ -322,6 +322,7 @@ function BasePage({
           </div>
           {stripEnd ? null : actions}
         </div>
+        <InTrashNotice id={id} what="base" />
         <div className="bx-bar">
           <ViewTabs
             doc={doc}

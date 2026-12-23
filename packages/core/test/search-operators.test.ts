@@ -81,6 +81,16 @@ describe('parseSearch', () => {
     expect(parseSearch('halls -Dune').words).toBe('halls -Dune');
   });
 
+  it('reads curly quotes as the quotes they are, but in a regular expression', () => {
+    for (const query of ['path:"Big Projects"', 'line:("a b" c)', '[status:"to do"]', '"a b" c']) {
+      const curly = query.replace(/"([^"]*)"/g, '“$1”');
+      expect(parseSearch(curly)).toEqual(parseSearch(query));
+    }
+    expect(parseSearch('/“ha”/').operators).toEqual([
+      { kind: 'regex', source: '“ha”', flags: '', negated: false },
+    ]);
+  });
+
   it('keeps phrases inside a group together', () => {
     expect(parseSearch('line:("raised beds" march)').operators).toEqual([
       { kind: 'line', terms: ['raised beds', 'march'], negated: false },

@@ -11,6 +11,7 @@ import { isOpen, JournalScope, useAllSources } from '../sources';
 import { ThemeContext, type ThemeController, ThemeProvider } from '../theme';
 import { ToastStack } from '../toasts';
 import { openExtensionPage } from './prefs';
+import { ExtensionEmpty } from './ExtensionEmpty';
 import './extension-panel.css';
 
 export function ExtensionGate({
@@ -25,23 +26,24 @@ export function ExtensionGate({
     return (
       <ThemeContext.Provider value={theme}>
         <main className="ext-panel" data-testid="extension-disconnected">
-          <div className="ext-empty">
-            <h1>Not Connected</h1>
-            <p>
-              Connect Penmoss on your Mac or sign in to your relay in Options to use your notes
-              here.
-            </p>
-            <button
-              type="button"
-              className="btn primary"
-              data-ui="item"
-              data-event="extension.panel.options"
-              data-testid="extension-open-options"
-              onClick={() => openExtensionPage('options.html')}
-            >
-              Open Options…
-            </button>
-          </div>
+          <ExtensionEmpty
+            icon="link"
+            title="Not Connected"
+            action={
+              <button
+                type="button"
+                className="btn primary"
+                data-ui="item"
+                data-event="extension.panel.options"
+                data-testid="extension-open-options"
+                onClick={() => openExtensionPage('options.html')}
+              >
+                Open Options…
+              </button>
+            }
+          >
+            Connect Penmoss on your Mac or sign in to your relay in Options to use your notes here.
+          </ExtensionEmpty>
         </main>
       </ThemeContext.Provider>
     );

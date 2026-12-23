@@ -29,7 +29,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useCommands, useCommandShown } from '../../commands';
-import { type OpenNote, useItemNoteCommands, useNotes } from '../../notes';
+import { InTrashNotice, type OpenNote, useItemNoteCommands, useNotes } from '../../notes';
 import { OpenInAppButton } from '../../relay';
 import { useSource } from '../../sources';
 import { AppBar, InlineNameField, Menu, MenuItem, Segmented } from '../../shell';
@@ -461,6 +461,7 @@ function ItemPage({
             </div>
           ) : null}
         </div>
+        <InTrashNotice id={id} what={info.name.toLowerCase()} />
         <ItemColumns
           id={id}
           kind={info.kind}

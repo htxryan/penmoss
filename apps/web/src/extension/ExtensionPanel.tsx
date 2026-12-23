@@ -32,6 +32,7 @@ import {
   useOpenNotesIn,
 } from './prefs';
 import { currentExtensionBackend } from './start';
+import { ExtensionEmpty, ExtensionLoading } from './ExtensionEmpty';
 import './extension-panel.css';
 
 interface PickerEntry {
@@ -132,41 +133,39 @@ function PanelNoteSurface({
   );
 
   if (known === null) {
-    return (
-      <div className="ext-empty" role="status">
-        <p>Opening note…</p>
-      </div>
-    );
+    return <ExtensionLoading>Opening note…</ExtensionLoading>;
   }
   if (!known) {
     return (
-      <div className="ext-empty" data-testid="extension-panel-missing">
-        <h2>Note Not Found</h2>
-        <p>Choose another note from the bar above.</p>
-      </div>
+      <ExtensionEmpty icon="file" title="Note Not Found" testId="extension-panel-missing">
+        Choose another note from the bar above.
+      </ExtensionEmpty>
     );
   }
   if (kind === 'base' || (kind && isPluginKind(kind))) {
     const label = kind === 'base' ? 'Base' : 'Page';
     return (
-      <div className="ext-panel-handoff" data-testid="extension-panel-handoff">
-        <h2>Open {label} in Penmoss</h2>
-        <p>
-          {label === 'Base'
-            ? 'Bases open in Penmoss rather than the browser side panel.'
-            : 'Pages open in Penmoss rather than the browser side panel.'}
-        </p>
-        <button
-          type="button"
-          className="btn primary"
-          data-ui="item"
-          data-event="extension.panel.handoff.open"
-          data-testid="extension-panel-handoff-open"
-          onClick={onOpenInPenmoss}
-        >
-          Open in Penmoss
-        </button>
-      </div>
+      <ExtensionEmpty
+        icon={kind === 'base' ? 'base' : 'file'}
+        title={`Open ${label} in Penmoss`}
+        testId="extension-panel-handoff"
+        action={
+          <button
+            type="button"
+            className="btn primary"
+            data-ui="item"
+            data-event="extension.panel.handoff.open"
+            data-testid="extension-panel-handoff-open"
+            onClick={onOpenInPenmoss}
+          >
+            Open in Penmoss
+          </button>
+        }
+      >
+        {label === 'Base'
+          ? 'Bases open in Penmoss rather than the browser side panel.'
+          : 'Pages open in Penmoss rather than the browser side panel.'}
+      </ExtensionEmpty>
     );
   }
   return <NoteView key={noteId} id={noteId} />;
@@ -300,23 +299,26 @@ export function ExtensionPanel() {
   if (sourcesState.all.length === 0) {
     return (
       <main className="ext-panel" data-testid="extension-panel">
-        <div className="ext-empty" data-testid="extension-panel-disconnected">
-          <h1>Not Connected</h1>
-          <p>
-            Connect Penmoss on your Mac or sign in to your relay in Options to edit your notes in
-            the side panel.
-          </p>
-          <button
-            type="button"
-            className="btn primary"
-            data-ui="item"
-            data-event="extension.panel.options"
-            data-testid="extension-panel-open-options"
-            onClick={() => openExtensionPage('options.html')}
-          >
-            Open Options…
-          </button>
-        </div>
+        <ExtensionEmpty
+          icon="link"
+          title="Not Connected"
+          testId="extension-panel-disconnected"
+          action={
+            <button
+              type="button"
+              className="btn primary"
+              data-ui="item"
+              data-event="extension.panel.options"
+              data-testid="extension-panel-open-options"
+              onClick={() => openExtensionPage('options.html')}
+            >
+              Open Options…
+            </button>
+          }
+        >
+          Connect Penmoss on your Mac or sign in to your relay in Options to edit your notes in the
+          side panel.
+        </ExtensionEmpty>
       </main>
     );
   }
@@ -486,9 +488,7 @@ export function ExtensionPanel() {
             <PanelNoteSurface noteId={activeNoteId} onOpenInPenmoss={handleOpenInPenmoss} />
           </SourceScope>
         ) : (
-          <div className="ext-empty" role="status">
-            <p>Loading note…</p>
-          </div>
+          <ExtensionLoading>Loading note…</ExtensionLoading>
         )}
       </div>
 
@@ -496,7 +496,8 @@ export function ExtensionPanel() {
         <div className="ext-panel-status" title={syncHint(syncState)}>
           <span className="ext-status-dot" data-phase={syncState.phase} aria-hidden="true" />
           <span className="ext-panel-status-text" data-testid="extension-panel-status">
-            {backend.label} · {syncShortLabel(syncState.phase, syncState.pending)}
+            <span>{backend.label}</span>
+            <span>{syncShortLabel(syncState.phase, syncState.pending)}</span>
           </span>
         </div>
         <div className="ext-panel-actions">

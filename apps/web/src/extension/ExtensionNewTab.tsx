@@ -18,6 +18,7 @@ import { SourceScope, useSourcesState } from '../sources';
 import { useWorkspace } from '../workspace';
 import { openExtensionPage, openNoteInPreferredHost, useOpenNotesIn } from './prefs';
 import { currentExtensionBackend } from './start';
+import { ExtensionEmpty, ExtensionLoading } from './ExtensionEmpty';
 import './extension-panel.css';
 
 type NewTabView =
@@ -45,40 +46,37 @@ function NewTabNoteBody({
   );
 
   if (known === null) {
-    return (
-      <div className="ext-empty" role="status">
-        <p>Opening note…</p>
-      </div>
-    );
+    return <ExtensionLoading>Opening note…</ExtensionLoading>;
   }
   if (!known) {
     return (
-      <div className="ext-empty">
-        <h2>Note Not Found</h2>
-        <p>Choose Today or a Quick Access note from the rail.</p>
-      </div>
+      <ExtensionEmpty icon="file" title="Note Not Found">
+        Choose Today or a Quick Access note from the rail.
+      </ExtensionEmpty>
     );
   }
   if (kind === 'base' || (kind && isPluginKind(kind))) {
     const label = kind === 'base' ? 'Base' : 'Page';
     return (
-      <div className="ext-panel-handoff">
-        <h2>Open {label} in Penmoss</h2>
-        <p>
-          {label === 'Base'
-            ? 'Bases open in Penmoss rather than the new tab page.'
-            : 'Pages open in Penmoss rather than the new tab page.'}
-        </p>
-        <button
-          type="button"
-          className="btn primary"
-          data-ui="item"
-          data-event="extension.newtab.open-in-penmoss"
-          onClick={onOpenInPenmoss}
-        >
-          Open in Penmoss
-        </button>
-      </div>
+      <ExtensionEmpty
+        icon={kind === 'base' ? 'base' : 'file'}
+        title={`Open ${label} in Penmoss`}
+        action={
+          <button
+            type="button"
+            className="btn primary"
+            data-ui="item"
+            data-event="extension.newtab.open-in-penmoss"
+            onClick={onOpenInPenmoss}
+          >
+            Open in Penmoss
+          </button>
+        }
+      >
+        {label === 'Base'
+          ? 'Bases open in Penmoss rather than the new tab page.'
+          : 'Pages open in Penmoss rather than the new tab page.'}
+      </ExtensionEmpty>
     );
   }
   return <NoteView key={noteId} id={noteId} />;
@@ -151,9 +149,7 @@ export function ExtensionNewTab() {
             <NewTabNoteBody noteId={activeNoteId} onOpenInPenmoss={handleOpenInPenmoss} />
           </SourceScope>
         ) : (
-          <div className="ext-empty" role="status">
-            <p>Opening Today’s Note…</p>
-          </div>
+          <ExtensionLoading>Opening Today’s Note…</ExtensionLoading>
         )}
       </main>
 

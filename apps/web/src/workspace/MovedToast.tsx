@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { ActionToast, showToast, ToastSlot, useHeldTimeout } from '../toasts';
 import { MOVED_MS, movedCount, movedItems, undoMove } from './moved';
 
-/** "Moved “…” to “…”" with Undo, after a drag in the tree puts something in another folder. */
+/** "Moved “…” to “…”" with Undo, after a drag in the tree or Move to Folder… puts something in another folder. */
 export function MovedToast() {
   const moved = useSyncExternalStore(movedItems.subscribe, movedItems.get, movedItems.get);
   const setHeld = useHeldTimeout(moved, MOVED_MS, () => movedItems.set(null));

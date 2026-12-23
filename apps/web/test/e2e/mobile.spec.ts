@@ -307,7 +307,7 @@ test.describe('on a phone', () => {
     await expect(picker).toBeVisible();
     await picker.getByRole('option', { name: folder }).tap();
     await expect(picker).toBeHidden();
-    await expect(page.getByTestId('move-status')).toHaveText(`Moved to ${folder}`);
+    await expect(page.getByTestId('moved-toast')).toContainText(`to “${folder}”`);
     await expect(body(page)).toBeFocused();
     // The app bar shows where the note is now (T39 pass 3, A907).
     await expect(appBar.getByTestId('app-bar-path')).toHaveText(folder);

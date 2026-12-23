@@ -235,6 +235,43 @@ test('notes open in the tab on screen or in new tabs, and the keys switch betwee
   expect(errors).toEqual([]);
 });
 
+test('a key that changes the tab keeps the caret in the note shown, where it was', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  await expect(row(page, ALPHA)).toBeVisible({ timeout: 40_000 });
+  const body = page.locator('.note-body .ProseMirror');
+  await open(page, ALPHA);
+  await body.click();
+  await page.keyboard.press('Home');
+  await page.keyboard.type('One. ');
+  await row(page, BETA).click({ modifiers: ['ControlOrMeta', 'Shift'] });
+  await shows(page, BETA);
+  await body.click();
+  await page.keyboard.press('Control+Tab');
+  await shows(page, ALPHA);
+  await expect(body).toBeFocused();
+  await page.keyboard.type('Two. ');
+  await expect(body).toContainText('One. Two. The first note.');
+  // By the palette too, and to the tab that takes a closed one's place.
+  await palette(page, 'Show Next Tab');
+  await shows(page, BETA);
+  await expect(body).toBeFocused();
+  await palette(page, 'Close Tab');
+  await shows(page, ALPHA);
+  await expect(body).toBeFocused();
+  // Focus that was not in the note stays where it was.
+  await row(page, BETA).click({ modifiers: ['ControlOrMeta', 'Shift'] });
+  await shows(page, BETA);
+  await row(page, BETA).focus();
+  await page.keyboard.press('Control+Tab');
+  await shows(page, ALPHA);
+  await expect(row(page, BETA)).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
 test('⌘-click on a sidebar note opens a tab behind the one on screen, which stays as it was (A1570)', async ({
   page,
 }) => {

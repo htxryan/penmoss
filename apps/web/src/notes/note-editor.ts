@@ -226,6 +226,10 @@ export function useNoteEditor({
         // what is typed there stays there.
         if (view.dom.ownerDocument.activeElement?.closest('[role="dialog"]')) return;
         const at = notes.takeBodyCaret();
+        if (at === 'kept') {
+          view.focus();
+          return;
+        }
         collab.editor.commands.setTextSelection(
           at !== null && at <= view.state.doc.content.size ? at : 1,
         );

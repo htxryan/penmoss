@@ -5,6 +5,7 @@ export { useWorkspace, useWorkspaceState } from './hooks';
 export { localSettings } from './local-settings';
 export { folderChoices, planMoveTo, registeredNotes } from './model';
 export { revealFolder } from './reveal-folder';
+export { offerMoveUndo, placesOf } from './moved';
 export { moveSummary } from './selection';
 export { Workspace, type RestorePlace } from './service';
 export { folderTreeOf, useFolderTree, useNoteFolderId, useNoteFolders } from './tree';

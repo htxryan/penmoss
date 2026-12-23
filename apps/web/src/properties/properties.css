@@ -84,13 +84,33 @@
   padding-left: 1.1rem;
 }
 
+/* A narrow page puts a choice's options under its name, as the Tags page does its descriptions. */
+.props-table {
+  container-type: inline-size;
+}
+
+@container (width < 44rem) {
+  .tags-row.props-row {
+    grid-template-columns:
+      minmax(0, 1fr) 6.5rem 2.75rem
+      calc(var(--pm-control-sm) * 2 + 0.25rem);
+  }
+
+  .tags-row.props-row > .props-options {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    padding-bottom: 0.4rem;
+  }
+
+  .tags-row.props-row > .props-options:empty,
+  .tags-row.props-row > [role='columnheader']:nth-child(4) {
+    display: none;
+  }
+}
+
 @media (width <= 640px) {
   .tags-row.props-row {
     align-items: center;
     grid-template-columns: minmax(0, 1fr) 6.5rem 2.75rem calc(var(--pm-hit) * 2 + 0.25rem);
-  }
-
-  .tags-row.props-row > :nth-child(4) {
-    display: none;
   }
 }

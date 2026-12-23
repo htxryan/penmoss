@@ -375,7 +375,7 @@ test('a context menu on notes, a selection and folders: Move, Trash with Undo, R
   await expect(picker).toBeVisible();
   await page.keyboard.type(`Shelf ${RUN}`);
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('move-status')).toHaveText(`Moved 3 notes to Shelf ${RUN}`);
+  await expect(page.getByTestId('moved-toast')).toContainText(`Moved 3 notes to “Shelf ${RUN}”`);
   const shelf = tree.getByRole('treeitem', { name: `Shelf ${RUN}`, exact: true });
   await expect(shelf).toHaveAttribute('aria-expanded', 'true');
   for (const each of [one, two, three]) await expect(each).toHaveAttribute('aria-level', '2');
@@ -1046,7 +1046,7 @@ test('Move to folder… files the open note from the keyboard', async ({ page })
   await page.keyboard.type(`filing ${RUN}`);
   await page.keyboard.press('Enter');
   await expect(picker).toBeHidden();
-  await expect(page.getByTestId('move-status')).toHaveText(`Moved to ${folder}`);
+  await expect(page.getByTestId('moved-toast')).toContainText(`Moved “${title}” to “${folder}”`);
   // Focus goes back to the note, where it was before the palette (T39 review).
   await expect(body(page)).toBeFocused();
   await expect(treeRow(page, title)).toHaveAttribute('aria-level', '2');

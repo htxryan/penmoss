@@ -58,6 +58,18 @@ describe('search queries (T22)', () => {
     ]);
   });
 
+  it('reads curly quotes as the quotes they are', () => {
+    for (const [curly, straight] of [
+      ['“git mirror”', '"git mirror"'],
+      ['-“cold ferment” title:“weekly plan”', '-"cold ferment" title:"weekly plan"'],
+      ['“unclosed phrase', '"unclosed phrase'],
+    ] as const) {
+      expect(parseQuery(curly, { prefixLast: true })).toEqual(
+        parseQuery(straight, { prefixLast: true }),
+      );
+    }
+  });
+
   it('excludes words and phrases written with a leading minus, never matching them instead', () => {
     expect(parseQuery('backup -git -"cold ferment" e-mail').clauses).toEqual([
       { kind: 'term', text: 'backup', prefix: false },

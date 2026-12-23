@@ -307,6 +307,14 @@ test('Move to Trash offers Undo, which brings the note back where it was', async
   await expect(page.locator('.note-main')).toBeFocused();
   await expect(tree(page).getByRole('treeitem', { name: title, exact: true })).toHaveCount(0);
 
+  // Its address still opens it: it says it is in Trash, and comes back from there.
+  await page.goto(`/notes/${id}`);
+  const notice = page.getByTestId('in-trash');
+  await expect(notice).toContainText('This note is in Trash.');
+  await notice.getByRole('button', { name: 'Restore' }).click();
+  await expect(notice).toBeHidden();
+  await expect(tree(page).getByRole('treeitem', { name: title, exact: true })).toBeVisible();
+
   // The close button too, reached from Undo with Tab.
   await newNoteFromButtonAndEnter(page, `Trashed too ${RUN}`, 'Also going.');
   await noteAction(page, 'delete-note');

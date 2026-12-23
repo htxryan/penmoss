@@ -37,7 +37,7 @@
   min-height: var(--pm-control);
   padding: 0 0.5rem;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 0;
   background: transparent;
   color: var(--pm-muted);
   font-family: var(--pm-font);
@@ -62,6 +62,11 @@
   border-color: var(--pm-border);
 }
 
+/* Beside a chosen note, Today and This Week take only their words, and its name has the rest. */
+.ext-panel-tabs:has(.ext-panel-tab-label) .ext-panel-tab:not(:has(.ext-panel-tab-label)) {
+  flex: 0 0 auto;
+}
+
 .ext-panel-tab-label {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -81,10 +86,10 @@
   display: flex;
   flex-direction: column;
   max-height: min(24rem, 70vh);
-  background: var(--pm-bg);
-  border: 1px solid var(--pm-border);
-  border-radius: 8px;
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--pm-shadow-color) 16%, transparent);
+  background: var(--pm-raised);
+  border: 1px solid var(--pm-border-strong);
+  border-radius: 0;
+  box-shadow: var(--pm-popover-shadow);
   overflow: hidden;
 }
 
@@ -123,7 +128,7 @@
   min-height: var(--pm-control);
   padding: 0.35rem 0.5rem;
   border: 0;
-  border-radius: 6px;
+  border-radius: 0;
   background: transparent;
   color: var(--pm-fg);
   font-family: var(--pm-font);
@@ -162,7 +167,7 @@
   color: var(--pm-muted);
   background: var(--pm-sidebar);
   border: 1px solid var(--pm-border);
-  border-radius: 4px;
+  border-radius: 0;
   padding: 0.05rem 0.35rem;
 }
 
@@ -207,28 +212,6 @@
   max-width: 100%;
 }
 
-.ext-panel-handoff {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.75rem;
-  padding: 1.5rem 1.25rem;
-}
-
-.ext-panel-handoff h2 {
-  margin: 0;
-  font-size: var(--pm-text-group-head);
-  font-weight: var(--pm-weight-group-head);
-  line-height: var(--pm-leading-group-head);
-}
-
-.ext-panel-handoff p {
-  margin: 0;
-  font-size: var(--pm-text-body);
-  line-height: var(--pm-leading-body);
-  color: var(--pm-muted);
-}
-
 .ext-panel-foot {
   position: relative;
   z-index: 20;
@@ -269,45 +252,38 @@
 }
 
 .ext-panel-status-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ext-panel-status-text > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* A very narrow panel keeps the dot; its tooltip has the words. */
+@media (width < 24rem) {
+  .ext-panel-status-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
 .ext-panel-actions {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.15rem;
   flex-shrink: 0;
 }
 
 .ext-panel-actions .btn {
+  padding-inline: 0.4rem;
   white-space: nowrap;
-}
-
-.ext-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 0.75rem;
-  padding: 1.5rem;
-  flex: 1;
-}
-
-.ext-empty h1,
-.ext-empty h2 {
-  margin: 0;
-  font-size: var(--pm-text-group-head);
-  font-weight: var(--pm-weight-group-head);
-  line-height: var(--pm-leading-group-head);
-}
-
-.ext-empty p {
-  margin: 0;
-  font-size: var(--pm-text-body);
-  line-height: var(--pm-leading-body);
-  color: var(--pm-muted);
 }
 
 /* Quick Capture popup (popup.html) */
@@ -362,7 +338,7 @@
   gap: 0.15rem;
   padding: 0.5rem 0.65rem;
   border: 1px solid var(--pm-border);
-  border-radius: 6px;
+  border-radius: 0;
   background: var(--pm-sidebar);
 }
 
@@ -384,9 +360,12 @@
   white-space: nowrap;
 }
 
-.ext-clip-note {
+.input.ext-clip-note {
   width: 100%;
+  height: auto;
+  min-height: 4rem;
   box-sizing: border-box;
+  padding-block: 0.4rem;
   resize: vertical;
 }
 
@@ -425,6 +404,7 @@
 .ext-clip-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 0.5rem;
 }
 
@@ -451,6 +431,7 @@
 .ext-popup-saved-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 0.5rem;
 }
 
@@ -562,8 +543,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 auto;
 }
 
 .ext-newtab-rail-foot {
@@ -582,6 +562,18 @@
   .ext-newtab-rail {
     border-left: 0;
     border-top: 1px solid var(--pm-border);
-    max-height: 12rem;
+    max-height: 45vh;
+  }
+
+  /* Under the note, the rail is short: its notes sit side by side. */
+  .ext-newtab-nav,
+  .ext-newtab-qa-list {
+    flex-flow: row wrap;
+  }
+
+  .ext-newtab-nav .ext-picker-item,
+  .ext-newtab-qa-list .ext-picker-item {
+    width: auto;
+    max-width: 100%;
   }
 }
