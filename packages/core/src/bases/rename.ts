@@ -208,3 +208,7 @@ export function renameInBase(
   };
   return JSON.stringify(next) === JSON.stringify(base) ? null : next;
 }
+
+/** Whether the base names the note's property `name` anywhere: a column, a filter, a formula. */
+export const namesProperty = (base: BaseDefinition, name: string): boolean =>
+  renameInBase(base, name, `${name} `) !== null;

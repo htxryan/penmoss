@@ -17,6 +17,7 @@ import {
 } from '@penmoss/core/obsidian';
 import type { TransferBundle } from '@penmoss/model/bundle';
 import { obsidianBundle, readObsidianSource } from '@penmoss/model/obsidian';
+import { crossedNote, type CrossedNote } from '@penmoss/model/property-carry';
 import { recordFromUpdates } from '@penmoss/model/records';
 import { ulid } from '@penmoss/core/ids';
 import { folderPath } from '@penmoss/core/workspace';
@@ -132,6 +133,7 @@ async function takeBundle(
     if (!(await to.notes.attachments.copyIn(path, new Uint8Array(bytes)))) missingFiles++;
   }
   const notes: string[] = [];
+  const crossed: CrossedNote[] = [];
   for (const note of bundle.notes) {
     const record = recordFromUpdates(note.id, [note.state], {
       unsynced: true,
@@ -140,7 +142,9 @@ async function takeBundle(
     const id = to.notes.addCopy(record);
     to.workspace.registerNote(id, place(note.parent));
     notes.push(id);
+    crossed.push(crossedNote(record));
   }
+  to.workspace.carryPropertyTypes({}, crossed, to.notes.list());
   return { notes, missingFiles };
 }
 
