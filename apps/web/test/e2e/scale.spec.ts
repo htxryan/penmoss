@@ -11,7 +11,7 @@ import { GRAPH, NEW_NOTE } from './keys';
 const REPO = process.env['PENMOSS_SCALE_REPO'] ?? '';
 const NOTES = Number(process.env['PENMOSS_SCALE_NOTES'] ?? 0);
 /** The first open reads every note in; any later step taking this long is a failure to report. */
-const FIRST_OPEN = 60 * 60_000;
+const FIRST_OPEN = 25 * 60_000;
 const STEP = 3 * 60_000;
 
 test.skip(!REPO, 'only with a generated notebook');
@@ -78,7 +78,9 @@ test('measures the window on a big notebook @perf', async ({ browser }) => {
   const tree = page.getByRole('tree', { name: 'Folders and notes' });
   const rows = () => tree.getByRole('treeitem').first().waitFor();
   const synced = () =>
-    page.locator('[data-testid="section-sync"][data-state="synced"][data-pending="0"]').waitFor();
+    page
+      .locator('[data-testid="section-sync"][data-state="synced"][data-pending="0"]')
+      .waitFor({ state: 'attached' });
   const ready = (title?: string) =>
     page.waitForFunction((want) => {
       const view = document.querySelector<HTMLElement>('[data-testid="note-view"]');

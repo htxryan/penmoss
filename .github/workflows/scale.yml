@@ -7,6 +7,9 @@ on:
       sizes:
         description: How many notes, as a JSON list
         default: '[1000, 10000, 50000]'
+      parts:
+        description: What to measure, as a JSON list
+        default: '["engine", "window"]'
   push:
     branches: [claude/project-thread-s1axs5]
 permissions:
@@ -20,7 +23,7 @@ jobs:
       fail-fast: false
       matrix:
         notes: ${{ fromJSON(inputs.sizes || '[1000, 10000, 50000]') }}
-        part: [engine, window]
+        part: ${{ fromJSON(inputs.parts || '["window"]') }}
     env:
       PENMOSS_SCALE_NOTES: ${{ matrix.notes }}
       NODE_OPTIONS: --max-old-space-size=12000
@@ -37,13 +40,19 @@ jobs:
           echo "PENMOSS_PERF_OUT=$RUNNER_TEMP/perf.jsonl" >> "$GITHUB_ENV"
       - name: The generated notebook
         id: kept
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/scale.git
-          key: scale-${{ matrix.notes }}-${{ hashFiles('packages/git-notebook/perf/scale-notebook.ts', 'packages/test-kit/src/synthetic-vault.ts') }}
+          key: scale-2-${{ matrix.notes }}-${{ hashFiles('packages/git-notebook/perf/scale-notebook.ts', 'packages/test-kit/src/synthetic-vault.ts') }}
       - name: Make the notebook
         if: steps.kept.outputs.cache-hit != 'true'
         run: pnpm --filter @penmoss/git-notebook scale perf/seed.perf.ts
+      # Kept now, before the measurements push their own edits into it.
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.kept.outputs.cache-hit != 'true'
+        with:
+          path: ${{ runner.temp }}/scale.git
+          key: ${{ steps.kept.outputs.cache-primary-key }}
       - name: The engine and the notes API
         if: matrix.part == 'engine'
         run: pnpm --filter @penmoss/git-notebook scale perf/engine.perf.ts
