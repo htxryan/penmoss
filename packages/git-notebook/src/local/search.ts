@@ -228,7 +228,7 @@ export class LocalSearch {
       const folders = folderSubtree(this.notes.folders(), input.folderId);
       inFolder = new Set(
         this.notes
-          .live()
+          .live({ items: true })
           .filter((note) => note.folderId !== null && folders.has(note.folderId))
           .map((note) => note.id),
       );
@@ -292,7 +292,7 @@ export class LocalSearch {
     // Operators and no words (PEN-378): every note passing, newest first.
     if (!query) {
       const results = this.notes
-        .live()
+        .live({ items: true })
         .filter((note) => accepts(note.id, note.tags, note.updatedAt))
         .sort((a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : 1))
         .slice(0, limit)

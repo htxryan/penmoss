@@ -10,6 +10,7 @@
 import { parseDeepLinkUrl } from '@penmoss/core/penmoss-links';
 import { FrameError, type Handler, type StartedFrame } from '@penmoss/plugin-runner/host';
 import {
+  checkItemPlace,
   deleteItemFile,
   ItemFileError,
   readItemFiles,
@@ -307,14 +308,20 @@ export function itemApi(
     'item.files.write': (params) => {
       const at = path(params);
       const text = stringParam(params, 'text');
-      fileCall(() => writeItemText(doc, at, text, origin));
+      fileCall(() => {
+        checkItemPlace(doc, at);
+        writeItemText(doc, at, text, origin);
+      });
       return null;
     },
     'item.files.delete': (params) => fileCall(() => deleteItemFile(doc, path(params), origin)),
     'item.files.rename': (params) => {
       const from = stringParam(params, 'from');
       const to = stringParam(params, 'to');
-      fileCall(() => renameItemFile(doc, from, to, origin));
+      fileCall(() => {
+        checkItemPlace(doc, to, from);
+        renameItemFile(doc, from, to, origin);
+      });
       return null;
     },
     'item.files.upload': async (params) => {
@@ -327,7 +334,10 @@ export function itemApi(
       if (!store) throw new FrameError('failed', 'Files can’t be added here.');
       const ext = /\.([a-z0-9]{1,10})$/i.exec(at)?.[1]?.toLowerCase() ?? 'bin';
       const ref = await store(bytes, ext);
-      fileCall(() => writeItemAttachment(doc, at, ref, origin));
+      fileCall(() => {
+        checkItemPlace(doc, at);
+        writeItemAttachment(doc, at, ref, origin);
+      });
       return null;
     },
     ...live.handlers,

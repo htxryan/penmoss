@@ -102,15 +102,21 @@ function deltaToJson(node: DeltaJson, type: string): DocJson {
   for (const [name, attr] of Object.entries(node.attrs ?? {})) attrs[name] = attr.value ?? null;
   const content: DocJson[] = [];
   for (const op of node.children ?? []) {
+    const marks = Object.entries(op.format ?? {}).map(([mark, markAttrs]) =>
+      markAttrs && Object.keys(markAttrs).length > 0
+        ? { type: mark, attrs: { ...markAttrs } }
+        : { type: mark },
+    );
     if (typeof op.insert === 'string') {
-      const marks = Object.entries(op.format ?? {}).map(([mark, markAttrs]) =>
-        markAttrs && Object.keys(markAttrs).length > 0
-          ? { type: mark, attrs: { ...markAttrs } }
-          : { type: mark },
-      );
       content.push({ type: 'text', text: op.insert, ...(marks.length > 0 ? { marks } : {}) });
     } else if (Array.isArray(op.insert)) {
-      for (const child of op.insert) content.push(deltaToJson(child, child.name ?? 'unknown'));
+      // A picture's link (a drawing's source file, PEN-28) is a mark on its node.
+      for (const child of op.insert) {
+        content.push({
+          ...deltaToJson(child, child.name ?? 'unknown'),
+          ...(marks.length > 0 ? { marks } : {}),
+        });
+      }
     }
   }
   return { type, attrs, content };

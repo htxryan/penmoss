@@ -4,6 +4,7 @@
  * change, by whatever route, marks its note as changed here, through the docs' update events: the
  * engine needs no list of edits, only the docs and these marks (A821).
  */
+import { bestEffort } from '@penmoss/core/best-effort';
 import * as Y from '@y/y';
 import type { NotebookInfo } from './layout';
 import type { WriterRecord } from './writer';
@@ -618,6 +619,21 @@ export class NotebookReplica {
     this.metaUnsaved = true;
   }
 
+  /**
+   * The next sync looks at this note though nothing in it changed: a file it shows has only just
+   * reached this device's store (a large one that waited for Wi-Fi), and the branch lacks it.
+   */
+  markDirty(id: string): void {
+    if (!this.has(id)) return;
+    this.touch(id);
+    this.metaUnsaved = true;
+  }
+
+  private touch(id: string): void {
+    this.dirtyMarks.set(id, Math.max(this.clock(), (this.dirtyMarks.get(id) ?? 0) + 1));
+    this.dirtyStale = true;
+  }
+
   /** The note's local `baseVersion` (A821): its change counter on this device. */
   rev(id: string): number {
     return this.revs.get(id) ?? 1;
@@ -746,8 +762,24 @@ export class NotebookReplica {
     });
   }
 
-  /** Writes what changed since the last save. */
+  /** The save under way, if any: it never rejects. */
+  private saving: Promise<void> | null = null;
+
+  /**
+   * Writes what changed since the last save, one save at a time, so an older one never lands over
+   * a newer one. What a refused save (a full disk) did not write is written by the next.
+   */
   async save(storage: NotebookStorage): Promise<void> {
+    while (this.saving) await this.saving;
+    const run = this.write(storage);
+    const settled = bestEffort(run).then(() => {
+      if (this.saving === settled) this.saving = null;
+    });
+    this.saving = settled;
+    await run;
+  }
+
+  private async write(storage: NotebookStorage): Promise<void> {
     const undelivered = this.undelivered();
     if (JSON.stringify(undelivered) !== JSON.stringify(this.meta.undelivered)) {
       this.update({ undelivered });
@@ -799,7 +831,7 @@ export class NotebookReplica {
       if (workspace.workspace || workspace.workspaceLater) this.workspaceUnsaved = true;
       // The next save writes what this one didn't, and what changed meanwhile as it is by then.
       for (const [id, doc] of unsaved) if (!this.unsaved.has(id)) this.unsaved.set(id, doc);
-      for (const id of summariesUnsaved) this.summariesUnsaved.add(id);
+      for (const id of summariesUnsaved) if (this.has(id)) this.summariesUnsaved.add(id);
       this.metaUnsaved = true;
       throw error;
     }
@@ -877,8 +909,7 @@ export class NotebookReplica {
       this.metaUnsaved = true;
       if (origin === GIT_ORIGIN) this.fromGit.add(id);
       if (local) {
-        this.dirtyMarks.set(id, Math.max(this.clock(), (this.dirtyMarks.get(id) ?? 0) + 1));
-        this.dirtyStale = true;
+        this.touch(id);
         const ownClients = withIds(this.meta.ownClients, authors);
         if (ownClients !== this.meta.ownClients) this.update({ ownClients });
       } else if (authors.some((each) => !this.meta.ownClients.includes(each))) {

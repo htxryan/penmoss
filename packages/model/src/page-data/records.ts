@@ -63,14 +63,22 @@ export function prepareRecordPatch(
   return ops;
 }
 
-/** Shared in-transaction helper writing a record's metadata and fields (reused by batches). */
+/**
+ * Shared in-transaction helper writing a record's metadata and fields (reused by batches). Fields
+ * left of a deleted record with this id, by an edit made as it was deleted, go first.
+ */
 export function putRecordInTx(
-  recs: Y.Node,
+  doc: Y.Doc,
   collection: string,
   id: string,
   entries: readonly EncodedRecordField[],
   now: string,
 ): void {
+  const recs = recordsRoot(doc);
+  const index = getPageDataIndex(doc);
+  if (!index.hasRecord(collection, id)) {
+    for (const key of index.recordAttrKeys(collection, id)) recs.deleteAttr(key);
+  }
   const encodedNow = encodeJson(now);
   recs.setAttr(recordAttrKey(collection, id, META_CREATED), encodedNow);
   recs.setAttr(recordAttrKey(collection, id, META_UPDATED), encodedNow);
@@ -200,7 +208,7 @@ export function addPageRecord(
   const existedBefore = hasCrdtPageData(doc) && getPageDataIndex(doc).hasRecord(col, id);
   doc.transact(() => {
     migrateLegacyInTx(doc, origin);
-    putRecordInTx(recs, col, id, entries, now);
+    putRecordInTx(doc, col, id, entries, now);
   }, origin);
   try {
     assertQuota(doc);

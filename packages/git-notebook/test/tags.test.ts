@@ -3,6 +3,7 @@
  * into a tag that exists (a merge), and deleting a tag from every note, Trash included.
  */
 import { describe, expect, it } from 'vitest';
+import { noteTags } from '@penmoss/model/tags';
 import { setTagDescription } from '@penmoss/model/workspace';
 import { LocalNotebook, propertiesOp } from '../src/local';
 import { testNotebook } from './support/notebooks';
@@ -98,6 +99,18 @@ describe('tags in a git notebook', () => {
     // Nothing left to delete: no note changes.
     expect(notebook.deleteTag({ tag: 'garden' }).notes).toEqual([]);
     expect(() => notebook.deleteTag({ tag: 'not a tag' })).toThrow(/valid tag/);
+  });
+
+  it('renames and deletes a tag on a base too, as the Mac does', async () => {
+    const { notebook } = await setup();
+    const base = notebook.ops.createNote({ title: 'Reading', kind: 'base' });
+    expect(notebook.tagNotes([base], 'books', true).notes).toEqual([base]);
+    const tags = () => noteTags(notebook.ops.note(base)!);
+    expect(notebook.renameTag({ from: 'books', to: 'library' }).notes).toEqual([base]);
+    expect(tags()).toEqual(['library']);
+    expect(notebook.changeTags([{ from: 'library', to: 'shelf' }]).notes).toEqual([base]);
+    expect(notebook.deleteTag({ tag: 'shelf' }).notes).toEqual([base]);
+    expect(tags()).toEqual([]);
   });
 
   it('takes a deleted tag’s description, and its nested tags’, with it (PEN-216)', async () => {

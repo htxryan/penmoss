@@ -243,7 +243,7 @@ internal suspend fun transferAndSay(
 ): Said = try {
     from.sync.syncNow()
     val bundle = from.api.transferBundle(job.notes, job.folders)
-    val taken = to.api.transferTake(bundle, folderId, job.move || tags)
+    val taken = to.api.transferTake(bundle, folderId, tags = job.move || tags, moved = job.move)
     to.sync.requestSync()
     if (job.move) {
         val (notes, folders) = bundleItems(bundle)

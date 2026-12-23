@@ -281,8 +281,12 @@ interface NotebookApi {
      */
     suspend fun transferBundle(notes: List<String>, folders: List<String>): JsonObject = throw UnsupportedOperationException("transferBundle")
 
-    /** Takes a bundle in, into [folderId] (null: the top level), as new notes and folders; [tags] false leaves the notes' tags behind. */
-    suspend fun transferTake(bundle: JsonObject, folderId: String?, tags: Boolean): TakenBundle = throw UnsupportedOperationException("transferTake")
+    /**
+     * Takes a bundle in, into [folderId] (null: the top level), as new notes and folders; [tags] false
+     * leaves the notes' tags behind. [moved]: the originals go to Trash after, so the notes keep when
+     * they were made and their keys.
+     */
+    suspend fun transferTake(bundle: JsonObject, folderId: String?, tags: Boolean, moved: Boolean): TakenBundle = throw UnsupportedOperationException("transferTake")
 
     /** After a move: the originals to Trash, each note, then each folder. */
     suspend fun transferRemove(notes: List<String>, folders: List<String>): RemovedItems = throw UnsupportedOperationException("transferRemove")

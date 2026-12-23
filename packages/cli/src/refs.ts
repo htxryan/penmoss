@@ -102,7 +102,7 @@ export async function listFolder(
   const list = (input: { folderId?: string; path?: string }) =>
     context.read((notebook) => notebook.listFolder(input));
   if (!name || name === '/') return list({});
-  if (fullId(name)) return list({ folderId: name });
+  if (fullId(name)) return list({ folderId: name.toUpperCase() });
   try {
     return await list({ path: name });
   } catch (error) {

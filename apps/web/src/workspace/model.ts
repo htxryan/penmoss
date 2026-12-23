@@ -11,6 +11,7 @@ import {
   isWithin,
   keyBetween,
   keysBetween,
+  orderAt,
   type FolderNode,
   type NoteEntry,
   type SortMode,
@@ -577,34 +578,18 @@ function placeIn(
       together: true,
     };
   }
-  // Neighbours whose keys cannot frame a new one (a tie from two clients
-  // inserting at the same spot, or notes the registry does not know yet) are
-  // stepped past, and the siblings in between get fresh keys with the item.
-  const valid = (i: number) => i < 0 || i >= others.length || isOrderKey(others[i]!.position);
-  let lower = index - 1;
-  let upper = index;
-  for (;;) {
-    if (!valid(lower)) lower--;
-    else if (!valid(upper)) upper++;
-    else if (
-      lower >= 0 &&
-      upper < others.length &&
-      others[lower]!.position >= others[upper]!.position
-    ) {
-      upper++;
-    } else break;
-  }
-  const keys = keysBetween(
-    others[lower]?.position ?? null,
-    others[upper]?.position ?? null,
-    upper - lower,
-  );
-  const respace: Placement[] = [];
-  for (let i = lower + 1; i < upper; i++) {
-    const key = keys[i - lower - (i < index ? 1 : 0)]!;
-    respace.push({ kind: others[i]!.kind, id: others[i]!.id, position: key });
-  }
-  return { type: 'move', item, parentId, position: keys[index - lower - 1]!, respace };
+  const { position, respace } = orderAt(others, index);
+  return {
+    type: 'move',
+    item,
+    parentId,
+    position,
+    respace: respace.map(({ index: at, position: key }) => ({
+      kind: others[at]!.kind,
+      id: others[at]!.id,
+      position: key,
+    })),
+  };
 }
 
 /** Every note in a folder and its subfolders. */

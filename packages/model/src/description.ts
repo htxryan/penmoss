@@ -26,6 +26,8 @@ import * as Y from '@y/y';
 import {
   AI_DESCRIPTION_ATTR,
   META_DESCRIPTION,
+  META_DESCRIPTION_ASK,
+  META_DESCRIPTION_OF,
   NOTE_META,
   readAiSetting,
   readDescription,
@@ -38,9 +40,6 @@ import { readProperties } from './properties';
 import { noteTags } from './tags';
 import type { WorkspaceSnapshot } from './workspace';
 import { serializeMarkdown } from '@penmoss/core';
-
-const META_DESCRIPTION_OF = 'descriptionOf';
-const META_DESCRIPTION_ASK = 'descriptionAsk';
 
 export { readAiSetting, readDescription };
 

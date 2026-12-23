@@ -158,6 +158,45 @@ describe('createBackgroundController message handlers', () => {
     expect(await controller.handleMessage({ type: 'penmoss:clip:takePending' })).toBeNull();
   });
 
+  it('saves a selection with the lines the page has, not the menu’s one line', async () => {
+    const pending = async (onPage: string, inMenu: string) => {
+      const api = makeApi({
+        action: { openPopup: vi.fn(() => Promise.resolve()) },
+        scripting: {
+          executeScript: vi.fn(() =>
+            Promise.resolve([
+              {
+                result: {
+                  url: 'https://example.com/article',
+                  title: 'Article',
+                  html: '',
+                  selection: onPage,
+                  width: 1,
+                  height: 1,
+                  cut: false,
+                },
+              },
+            ]),
+          ) as never,
+        },
+      });
+      const controller = createBackgroundController({ api, testHooks: null });
+      await controller.handleContextMenuClick(
+        { menuItemId: 'penmoss.save-selection', selectionText: inMenu },
+        { id: 7, url: 'https://example.com/article', title: 'Article' },
+      );
+      return controller.handleMessage({ type: 'penmoss:clip:takePending' });
+    };
+    expect(await pending('One\n\nTwo\nThree', 'One Two')).toMatchObject({
+      selection: 'One\n\nTwo\nThree',
+    });
+    // Picked in a frame: the page's own selection is another, or none.
+    expect(await pending('Something else', 'In a frame')).toMatchObject({
+      selection: 'In a frame',
+    });
+    expect(await pending('', 'In a frame')).toMatchObject({ selection: 'In a frame' });
+  });
+
   it('supports test hooks when installed and ignores them when omitted', async () => {
     const openSidePanelMock = vi.fn(() => Promise.resolve());
     const openPopupMock = vi.fn(() => Promise.resolve());

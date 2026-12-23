@@ -21,11 +21,13 @@ import { recordFromUpdates } from '@penmoss/model/records';
 import { ulid } from '@penmoss/core/ids';
 import { folderPath } from '@penmoss/core/workspace';
 import * as Y from '@y/y';
+import type { Notes } from '../notes';
 import type { Workspace } from './service';
 import type { NotebookServices } from './transfer';
 
 /** What an import needs of a notebook: a transfer's, and its folders and notes as they are. */
 export interface ImportServices extends NotebookServices {
+  readonly notes: NotebookServices['notes'] & Pick<Notes, 'trash'>;
   readonly workspace: NotebookServices['workspace'] &
     Pick<Workspace, 'getState' | 'setPropertySchemaEntry'>;
 }
@@ -80,12 +82,20 @@ export function vaultCounts(vault: Vault): {
   };
 }
 
-/** The notes and folders an earlier run brought in from the vault named `vault`. */
+/**
+ * The notes and folders an earlier run brought in from the vault named `vault`: those in Trash too
+ * (A1759), which the tree no longer lists, so a second run does not bring back what was deleted.
+ */
 async function before(services: ImportServices, vault: string): Promise<ImportedBefore> {
   const snapshot = services.workspace.getState().snapshot;
   const parents = new Map(snapshot.folders.map((folder) => [folder.id, folder.parentId]));
   const sources: { id: string; path: string; folder: string | null }[] = [];
-  for (const note of snapshot.notes) {
+  const trashed = (await services.notes.trash()).map((note) => ({
+    id: note.id,
+    // Its folder says where the vault's folders are only while that folder is here.
+    folderId: note.folderId && parents.has(note.folderId) ? note.folderId : null,
+  }));
+  for (const note of [...snapshot.notes, ...trashed]) {
     const state = await services.notes.stateOf(note.id);
     if (!state) continue;
     const doc = new Y.Doc();

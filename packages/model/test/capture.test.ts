@@ -10,6 +10,8 @@ import {
   appendMarkdown,
   captureBlocks,
   captureTime,
+  linkMarkdown,
+  selectionMarkdown,
   splitCapture,
   CAPTURE_TITLE_MAX,
 } from '../src/capture';
@@ -220,5 +222,35 @@ describe('a capture filed as a new note', () => {
     const typed = new Y.Doc();
     appendMarkdown(typed, '## Sowing');
     expect(markdownOf(typed)).toBe('### Sowing');
+  });
+});
+
+describe('text picked on a page', () => {
+  const source = { title: 'Lists [draft] *v2*', url: 'https://example.com/a_(b)?c=(' };
+  const saved = (selection: string) => {
+    const doc = new Y.Doc();
+    appendMarkdown(doc, selectionMarkdown(source, selection), true);
+    return ynodeToPmnode(doc.get(NOTE_ROOT), schema);
+  };
+
+  it('reads back as it was: its signs, its lines and its paragraphs', () => {
+    const quote = saved('Array<string> and a * b * c\n# 1. [[x]]\n\n<b>Next</b>').child(1);
+    expect(quote.type.name).toBe('blockquote');
+    expect(quote.childCount).toBe(2);
+    const first = quote.child(0);
+    expect(first.child(1).type.name).toBe('hardBreak');
+    expect(first.textBetween(0, first.content.size, null, '\n')).toBe(
+      'Array<string> and a * b * c\n# 1. [[x]]',
+    );
+    expect(quote.child(1).textContent).toBe('<b>Next</b>');
+  });
+
+  it('comes under a link with the page’s whole title and address', () => {
+    const link = saved('x').child(0).child(0);
+    expect(link.text).toBe(source.title);
+    expect(link.marks[0]!.attrs['href']).toBe(source.url);
+    expect(linkMarkdown({ title: ' ', url: 'https://example.com/' })).toContain(
+      'https://example.com/',
+    );
   });
 });

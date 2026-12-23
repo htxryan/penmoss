@@ -19,3 +19,6 @@ allowBuilds:
   electron-winstaller: false
   # onnxruntime-web's dependency (A1152); its postinstall only prints a notice about its CLI.
   protobufjs: false
+
+patchedDependencies:
+  lib0@1.0.0-rc.36: patches/lib0@1.0.0-rc.36.patch

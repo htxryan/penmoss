@@ -13,8 +13,9 @@
  * `updated` is not stored in the document (it would change on every
  * keystroke); a record keeps it beside the document.
  */
-import { parseAiSetting, type AiSetting } from '@penmoss/core/ai-description';
+import { HAND_WRITTEN, parseAiSetting, type AiSetting } from '@penmoss/core/ai-description';
 import { parseNoteKey } from '@penmoss/core/keys';
+import { textEdit } from '@penmoss/core/text-edit';
 import * as Y from '@y/y';
 import { isPluginKind, type PluginKind } from './plugin-kind';
 
@@ -24,6 +25,10 @@ export const NOTE_META = 'meta';
 const META_KEY = 'key';
 /** A note's description in `meta` (PEN-161; see `./description`). */
 export const META_DESCRIPTION = 'description';
+/** What the description describes, or who wrote it (see `./description`). */
+export const META_DESCRIPTION_OF = 'descriptionOf';
+/** A hand edit of it waits for an answer (see `./description`). */
+export const META_DESCRIPTION_ASK = 'descriptionAsk';
 /** A note's or a folder's own AI Descriptions value, `on` or `off` (absent is Inherit). */
 export const AI_DESCRIPTION_ATTR = 'aiDescription';
 
@@ -76,6 +81,23 @@ export function readDescription(doc: Y.Doc): string | null {
   return typeof value === 'string' && value.trim() !== '' ? value : null;
 }
 
+/** The description a person or an agent wrote; null for none, or one AI Descriptions keeps. */
+export function handDescription(doc: Y.Doc): string | null {
+  const by: unknown = doc.get(NOTE_META).getAttr(META_DESCRIPTION_OF);
+  return by === HAND_WRITTEN ? readDescription(doc) : null;
+}
+
+/** Gives `doc` the description `from` has, and who wrote it (none: takes `doc`'s away). */
+export function takeDescription(doc: Y.Doc, from: Y.Doc): void {
+  const [meta, had] = [doc.get(NOTE_META), from.get(NOTE_META)];
+  for (const attr of [META_DESCRIPTION, META_DESCRIPTION_OF, META_DESCRIPTION_ASK]) {
+    const value: unknown = had.getAttr(attr);
+    if (value === undefined || value === null) {
+      if (meta.hasAttr(attr)) meta.deleteAttr(attr);
+    } else if (meta.getAttr(attr) !== value) meta.setAttr(attr, value);
+  }
+}
+
 /** The note's own AI Descriptions value (Inherit when unset). */
 export function readAiSetting(doc: Y.Doc): AiSetting {
   return parseAiSetting(doc.get(NOTE_META).getAttr(AI_DESCRIPTION_ATTR));
@@ -94,19 +116,11 @@ export function setTitle(doc: Y.Doc, next: string, origin: unknown = null): void
   const clean = next.replace(/[\r\n]+/g, ' ');
   const type = doc.get(NOTE_TITLE);
   const current = type.toString();
-  if (current === clean) return;
-  let start = 0;
-  const max = Math.min(current.length, clean.length);
-  while (start < max && current[start] === clean[start]) start++;
-  let end = 0;
-  while (end < max - start && current[current.length - 1 - end] === clean[clean.length - 1 - end]) {
-    end++;
-  }
+  const edit = textEdit(current, clean);
+  if (!edit) return;
   doc.transact(() => {
-    const removed = current.length - start - end;
-    if (removed > 0) type.delete(start, removed);
-    const inserted = clean.slice(start, clean.length - end);
-    if (inserted) type.insert(start, inserted);
+    if (edit.to > edit.from) type.delete(edit.from, edit.to - edit.from);
+    if (edit.insert) type.insert(edit.from, edit.insert);
   }, origin);
 }
 

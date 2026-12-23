@@ -183,6 +183,35 @@ async function storeEdit(
   await store.put(recordFromDoc(id, replica.doc, { unsynced: true, updatedAt }));
 }
 
+describe('a disk that refuses a write', () => {
+  it('loses no edit: what a failed look named is taken in by the next one', async () => {
+    const { host, store, git } = await setup({ pushDelayS: 1 });
+    await host.start();
+    await vi.waitFor(() => expect(host.status.phase).toBe('synced'));
+    const [first, second] = ['01JBNOTE00000000000000AAAA', '01JBNOTE00000000000000BBBB'];
+    await storeEdit(store, first, 'First');
+    const get = store.get.bind(store);
+    const refused = vi.spyOn(store, 'get').mockImplementationOnce(() => {
+      refused.mockImplementation(get);
+      return Promise.reject(new Error('QuotaExceededError'));
+    });
+    host.changed([first]);
+    await vi.waitFor(() => expect(refused).toHaveBeenCalled());
+    // Another note's edit: only that one is named now.
+    await storeEdit(store, second, 'Second');
+    host.changed([second]);
+    await vi.waitFor(
+      () => {
+        const replica = host.engineForTests!.replica;
+        expect(replica.note(first) && readTitle(replica.note(first)!)).toBe('First');
+        expect(replica.note(second) && readTitle(replica.note(second)!)).toBe('Second');
+      },
+      { timeout: 5000 },
+    );
+    await vi.waitFor(() => expect(git.calls).toContain('push'), { timeout: 5000 });
+  });
+});
+
 describe('a sync out of time (A852, A859)', () => {
   it('is stopped for good: a call that ends after the cancel is the last git call', async () => {
     const { git, host } = await setup({ syncLimitMs: 200 });

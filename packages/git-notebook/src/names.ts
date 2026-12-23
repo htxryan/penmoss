@@ -328,8 +328,22 @@ export function assignNames(input: {
     const file = stem(named.slice(named.lastIndexOf('/') + 1));
     committed.set(id, [...(committed.get(id) ?? []), file]);
   }
+  // A base's file and an item's directory end in an extension a folder's name may end in too
+  // (`Reading.base` beside the base Reading): git holds one of the two at a path, so the base or
+  // item takes another name. A note's `.md` never clashes: no folder is named `*.md`.
+  const folderPathKeys = new Set([...dirs.values()].map(nameKey));
+  const onFolder = (
+    entry: { readonly folderId: string | null },
+    held: NoteSummary,
+    key: string,
+  ) => {
+    const ext = held.base ? BASE_EXT : held.ext ? `.${held.ext}` : null;
+    if (ext === null) return false;
+    const dir = entry.folderId === null ? '' : (dirs.get(entry.folderId) ?? '');
+    return folderPathKeys.has(`${dir ? `${nameKey(dir)}/` : ''}${key}${ext}`);
+  };
   const names = new Map<string, NoteName & { title: string }>();
-  const later: Array<[string, string, string]> = [];
+  const later: Array<[(typeof live)[number], string, string]> = [];
   for (const entry of live) {
     const held = summaries.get(entry.id)!;
     const title = held.title;
@@ -341,17 +355,24 @@ export function assignNames(input: {
       storedNoteName(registry.getAttr(entry.id)) ??
       (kept === undefined ? null : { base, name: kept });
     const key = claim ? nameKey(claim.name) : null;
-    if (claim && claim.base === base && key !== null && !taken.has(key)) {
+    if (
+      claim &&
+      claim.base === base &&
+      key !== null &&
+      !taken.has(key) &&
+      !onFolder(entry, held, key)
+    ) {
       taken.add(key);
       names.set(entry.id, { base, name: claim.name, title });
     } else {
-      later.push([entry.id, base, title]);
+      later.push([entry, base, title]);
     }
   }
-  for (const [id, base, title] of later) {
-    const name = uniqueName(base, id, (key) => taken.has(key));
+  for (const [entry, base, title] of later) {
+    const held = summaries.get(entry.id)!;
+    const name = uniqueName(base, entry.id, (key) => taken.has(key) || onFolder(entry, held, key));
     taken.add(nameKey(name));
-    names.set(id, { base, name, title });
+    names.set(entry.id, { base, name, title });
   }
   const paths = new Map<string, string>();
   for (const entry of live) {

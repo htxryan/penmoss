@@ -16,7 +16,7 @@
  * Loaded lazily with the markdown codec, like daily-note templates.
  */
 import { isEmptyBody, findSection, replaceBlocks } from '@penmoss/core/diff-apply';
-import { parseMarkdown } from '@penmoss/core';
+import { parseMarkdown, serializeMarkdown } from '@penmoss/core';
 import { schema } from '@penmoss/core/schema';
 import { setBody } from './history';
 import { NOTE_ROOT } from './replica';
@@ -151,6 +151,52 @@ export function withMarkdown(body: PMNode, markdown: string, keepHeadings = fals
   const at = isEmptyBody(body) ? 0 : body.childCount;
   return replaceBlocks(body, at, body.childCount, blocks);
 }
+
+/** Where a capture came from: a page's title and address. */
+export interface CaptureSource {
+  readonly title: string;
+  readonly url: string;
+}
+
+/** A page as a link, its title the words whatever characters it has; the address without one. */
+export function linkMarkdown(source: CaptureSource): string {
+  return written([linkTo(source)]);
+}
+
+/**
+ * The page's link, then text picked on it as a quote. The text is a page's, never markdown: what
+ * it says is what the note shows (`Array<string>`, `a * b`, `# 1`), with its lines and paragraphs.
+ */
+export function selectionMarkdown(source: CaptureSource, selection: string): string {
+  const paragraphs = selection
+    .replace(/\r\n?/g, '\n')
+    .split(/\n[^\S\n]*\n\s*/)
+    .map((text) => text.trim())
+    .filter(Boolean)
+    .map((text) => {
+      const lines = text
+        .split('\n')
+        .flatMap((line, index) => [
+          ...(index > 0 ? [schema.node('hardBreak')] : []),
+          ...(line.trim() ? [schema.text(line.trim())] : []),
+        ]);
+      return schema.node('paragraph', null, lines);
+    });
+  return written([
+    linkTo(source),
+    ...(paragraphs.length > 0 ? [schema.node('blockquote', null, paragraphs)] : []),
+  ]);
+}
+
+function linkTo({ title, url }: CaptureSource): PMNode {
+  const words = title.replace(/\s+/g, ' ').trim() || url;
+  if (!words) return schema.node('paragraph');
+  const marks = url ? [schema.marks['link'].create({ href: url })] : [];
+  return schema.node('paragraph', null, [schema.text(words, marks)]);
+}
+
+const written = (blocks: PMNode[]): string =>
+  serializeMarkdown({ frontmatter: null, doc: schema.node('doc', null, blocks) }).trim();
 
 /** The longest title a capture's first line gives a new note. */
 export const CAPTURE_TITLE_MAX = 120;

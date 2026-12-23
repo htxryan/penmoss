@@ -19,7 +19,7 @@ import { matchNoteRef, notebookTag, noteRefNamer, parseNoteRef } from '@penmoss/
 import { noteExcerpt } from '@penmoss/core/note-text';
 import { type NoteSection } from '@penmoss/core/search';
 import { extractTasks, type ExtractedTask } from '@penmoss/core/tasks';
-import { type FolderRecord } from '@penmoss/core/workspace';
+import { effectivePlaces, type FolderRecord } from '@penmoss/core/workspace';
 import { type EditFailure } from '@penmoss/model/edit-engine';
 import { noteSearchParts, readNoteState } from '@penmoss/model/markdown';
 import { needsDescription, readDescriptionOf } from '@penmoss/model/description';
@@ -27,6 +27,7 @@ import { isDeleted, readIdentity } from '@penmoss/model/note';
 import { propertyTypesOf, propertyValuesOf } from '@penmoss/model/properties';
 import type { PropertyType, PropertyValue } from '@penmoss/core/properties';
 import {
+  hasFolder,
   noteEntry,
   noteFolderOf,
   readWorkspace,
@@ -106,6 +107,15 @@ const NOTE_ID = /^[A-Za-z0-9_-]{1,80}$/;
 /** How many earlier states of a note a process keeps as bases for edits (A121). */
 const MAX_BASES = 8;
 
+/**
+ * What is listed where the apps show it: a note or folder whose folder is gone (deleted on another
+ * device as this one filed it there), and one of two folders moved into each other, is at the top.
+ */
+const shownPlaces = (snapshot: WorkspaceSnapshot): WorkspaceSnapshot => ({
+  ...snapshot,
+  ...effectivePlaces(snapshot.folders, snapshot.notes),
+});
+
 export class NoteCatalog {
   private readonly cache = new Map<string, NoteInfo>();
   /** Earlier states of notes this process read: the bases edits are checked against (A121). */
@@ -137,9 +147,14 @@ export class NoteCatalog {
       this.workspaceSnapshot = null;
       this.purgedSnapshot = null;
     }
-    this.workspaceSnapshot ??= readWorkspace(doc);
+    this.workspaceSnapshot ??= shownPlaces(readWorkspace(doc));
     this.purgedSnapshot ??= purgedIds(doc);
     return { workspace: this.workspaceSnapshot, purged: this.purgedSnapshot };
+  }
+
+  /** The folder a note shows in: the top level when its own is gone. */
+  shownFolder(folderId: string | null): string | null {
+    return folderId !== null && hasFolder(this.workspace, folderId) ? folderId : null;
   }
 
   /** A note as listings see it, cached by revision and folder. */
@@ -242,7 +257,7 @@ export class NoteCatalog {
   require(id: string): { doc: Y.Doc; info: NoteInfo } {
     if (!NOTE_ID.test(id)) throw new LocalError(400, 'invalid_request', 'Invalid note id');
     const entry = isPurged(this.workspace, id) ? null : noteEntry(this.workspace, id);
-    const info = entry && this.info(id, entry.folderId);
+    const info = entry && this.info(id, this.shownFolder(entry.folderId));
     if (!info) throw new LocalError(404, 'not_found', 'No such note');
     return { doc: this.ops.note(id)!, info };
   }
@@ -288,6 +303,11 @@ export class NoteCatalog {
 
   folders(): FolderRecord[] {
     return this.snapshot().workspace.folders;
+  }
+
+  /** The tree with each folder and note where the apps show it (`effectivePlaces`). */
+  tree(): WorkspaceSnapshot {
+    return this.snapshot().workspace;
   }
 
   folder(id: string): FolderRecord | undefined {
@@ -386,7 +406,7 @@ export class NoteCatalog {
   notesByKey(key: string): ReadonlyArray<{ id: string; title: string; updatedAt: number }> {
     return (this.idsByKey().get(key) ?? []).flatMap((id) => {
       const entry = isPurged(this.workspace, id) ? null : noteEntry(this.workspace, id);
-      const note = entry && this.info(id, entry.folderId);
+      const note = entry && this.info(id, this.shownFolder(entry.folderId));
       return note?.key === key && !note.deleted
         ? [{ id: note.id, title: note.title, updatedAt: note.updatedAt }]
         : [];
@@ -517,7 +537,7 @@ export class NoteCatalog {
   describe(id: string, folderId?: string | null): Readonly<NoteInfo> | null {
     if (isPurged(this.ops.workspace, id)) return null;
     const filed = folderId !== undefined ? folderId : noteFolderOf(this.ops.workspace, id);
-    return this.info(id, filed);
+    return this.info(id, this.shownFolder(filed));
   }
 
   /**

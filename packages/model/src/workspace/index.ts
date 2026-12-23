@@ -47,7 +47,7 @@ import {
   type PropertySchemaEntry,
 } from '@penmoss/core/properties';
 import { parseAiSetting } from '@penmoss/core/ai-description';
-import { MAX_KEY_NUMBER, normaliseKeyPrefix } from '@penmoss/core/keys';
+import { MAX_KEY_NUMBER, normaliseKeyPrefix, parseNoteKey } from '@penmoss/core/keys';
 import { AI_DESCRIPTION_ATTR } from '../note';
 import * as Y from '@y/y';
 import { ModelError } from '../errors';
@@ -294,7 +294,7 @@ export function endPosition(
     if (!(value instanceof Y.Node)) continue;
     if (stringOrNull(value.getAttr(parentAttr)) !== parentId) continue;
     const position = stringOrNull(value.getAttr('position')) ?? 'a0';
-    if (last === null || position > last) last = position;
+    if ((last === null || position > last) && isOrderKey(position)) last = position;
   }
   return keyBetween(last, null);
 }
@@ -388,6 +388,8 @@ export function mergeFolder(
       if (!dstByName.has(key)) dstByName.set(key, folder);
     }
     for (const sub of srcFolders) {
+      // Two folders moved into each other on two devices: the target is inside its own source.
+      if (sub.id === dst) continue;
       const key = norm(sub.name);
       const twin = dstByName.get(key);
       if (twin) {
@@ -520,6 +522,65 @@ export function raiseFolderKeyFloor(
   doc.transact(() => node.setAttr(KEY_FLOOR_ATTR, clamped), origin);
 }
 
+/** Raises every counter of the key's prefix to its number, so none gives it out again. */
+export function raiseKeyFloors(doc: Y.Doc, key: string, origin: unknown = null): void {
+  const parsed = parseNoteKey(key);
+  if (!parsed) return;
+  for (const folder of readFolders(doc)) {
+    if (folder.keyPrefix === parsed.prefix) {
+      raiseFolderKeyFloor(doc, folder.id, parsed.number, origin);
+    }
+  }
+}
+
+/**
+ * The highest number any counter of `prefix` has given out: two folders may count one prefix, and
+ * a key given out by either is taken, its note here or gone for good.
+ */
+export function keyFloor(folders: Iterable<FolderRecord>, prefix: string): number {
+  let floor = 0;
+  for (const folder of folders) {
+    if (folder.keyPrefix === prefix) floor = Math.max(floor, folder.keyFloor ?? 0);
+  }
+  return floor;
+}
+
+/** What a folder brings to another notebook besides its name and what is in it (A1145). */
+export type CarriedFolder = Pick<
+  FolderRecord,
+  'sortMode' | 'together' | 'aiDescription' | 'keyPrefix' | 'keyFloor' | 'keyInherit'
+>;
+
+/**
+ * Gives a folder made for one of another notebook what that one had: its sort, its AI Descriptions
+ * value and, when it `moved`, its key counter. A copy's counter stays with the original (A1893).
+ */
+export function carryFolder(
+  doc: Y.Doc,
+  id: string,
+  from: CarriedFolder,
+  options: { readonly moved: boolean },
+  origin: unknown = null,
+): void {
+  doc.transact(() => {
+    if (from.sortMode !== 'manual') setSortMode(doc, id, from.sortMode, origin);
+    if (from.together) setTogether(doc, id, origin);
+    if (from.aiDescription) setFolderAiDescription(doc, id, from.aiDescription, origin);
+    if (options.moved && from.keyPrefix) {
+      setFolderKeys(
+        doc,
+        id,
+        {
+          prefix: from.keyPrefix,
+          floor: from.keyFloor ?? 0,
+          inherit: from.keyInherit !== false,
+        },
+        origin,
+      );
+    }
+  }, origin);
+}
+
 /**
  * Puts a folder's subfolders and notes (null: the top level's) in one Manual order (T62 item 6),
  * so a note may sit above or between them. Their order keys are then compared across both kinds;
@@ -585,7 +646,9 @@ function lastPositions(doc: Y.Doc): LastPositions {
     const folderId = stringOrNull(value.getAttr('folder'));
     const position = stringOrNull(value.getAttr('position')) ?? 'a0';
     const last = kept.last.get(folderId);
-    if (last === undefined || position > last) kept.last.set(folderId, position);
+    if ((last === undefined || position > last) && isOrderKey(position)) {
+      kept.last.set(folderId, position);
+    }
   }
   kept.at = kept.updates;
   return kept;

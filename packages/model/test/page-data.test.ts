@@ -172,6 +172,69 @@ describe('page-data CRDT model (PEN-342 T1)', () => {
     expect(listPageRecords(mac, 'new_col').map((r) => r.id)).toEqual(['01MACROW', '01PHONEROW']);
   });
 
+  /** Two devices with the same page, and a function that syncs them. */
+  function twoDevices(seed: (doc: Y.Doc) => void) {
+    const a = makePageDoc();
+    seed(a);
+    const b = new Y.Doc();
+    const sync = () => {
+      Y.applyUpdate(b, Y.encodeStateAsUpdate(a));
+      Y.applyUpdate(a, Y.encodeStateAsUpdate(b));
+    };
+    sync();
+    return { a, b, sync };
+  }
+
+  it('keeps a record deleted when another device edited it at the same time', () => {
+    const { a, b, sync } = twoDevices((doc) => {
+      addPageRecord(doc, 'todo', { title: 'Call Sam', done: false }, { id: 'r1' });
+      addPageRecord(doc, 'todo', { title: 'Water plants', done: false }, { id: 'r2' });
+    });
+    deletePageRecord(a, 'todo', 'r1');
+    updatePageRecord(b, 'todo', 'r1', { done: true });
+    sync();
+    for (const doc of [a, b]) {
+      expect(listPageRecords(doc, 'todo').map((row) => row.id)).toEqual(['r2']);
+      expect(getPageRecord(doc, 'todo', 'r1')).toBeNull();
+      expect(readPageData(doc).collections['todo']).toHaveLength(1);
+      const bytes = new TextEncoder().encode(serializePageData(doc)!).length;
+      expect(pageDataStats(doc)).toMatchObject({ recordCount: 1, bytes });
+    }
+    // Added again with its id, it has its new fields only.
+    addPageRecord(a, 'todo', { title: 'Call Sam back' }, { id: 'r1' });
+    expect(getPageRecord(a, 'todo', 'r1')).not.toHaveProperty('done');
+    // The last record of a collection, gone the same way, takes the collection with it.
+    deletePageRecord(a, 'todo', 'r1');
+    sync();
+    deletePageRecord(a, 'todo', 'r2');
+    updatePageRecord(b, 'todo', 'r2', { done: true });
+    sync();
+    expect(listPageCollections(b)).toEqual([]);
+    expect(serializePageData(b)).toBeNull();
+    expect(pageDataStats(b)).toMatchObject({ collectionCount: 0, recordCount: 0, bytes: 0 });
+  });
+
+  it('keeps what another device saved while the data file was edited in its folder', () => {
+    // Whichever device's ids sort last, so neither wins by them.
+    for (let round = 0; round < 6; round++) {
+      const { a, b, sync } = twoDevices((doc) => {
+        setPageKv(doc, 'theme', 'dark');
+        setPageKv(doc, 'step', 1);
+        addPageRecord(doc, 'todo', { title: 'Call Sam', done: false }, { id: 'r1' });
+      });
+      setPageKv(b, 'step', 2);
+      updatePageRecord(b, 'todo', 'r1', { done: true });
+      const edited = serializePageData(a)!.replace('"dark"', '"light"');
+      expect(importPageDataJson(a, edited)).toBe(true);
+      sync();
+      for (const doc of [a, b]) {
+        expect(getPageKv(doc, 'theme')).toBe('light');
+        expect(getPageKv(doc, 'step')).toBe(2);
+        expect(getPageRecord(doc, 'todo', 'r1')).toMatchObject({ title: 'Call Sam', done: true });
+      }
+    }
+  });
+
   it('reads legacy plain-text penmoss-data.json and migrates it on first CRDT write', () => {
     const doc = makePageDoc();
     writeItemText(doc, PAGE_DATA_FILE, JSON.stringify(['Tomatoes', 'Beans']));
