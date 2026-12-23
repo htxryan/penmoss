@@ -19,7 +19,7 @@ describe('global functions', () => {
     expect(ev('duration("1d")')).toEqual(duration(0, 86_400_000));
     expect(ev("now() + (duration('1d') * 2)")).toEqual(date(NOW + 2 * 86_400_000));
     expect(ev("duration('5h') * 2")).toEqual(duration(0, 10 * 3_600_000));
-    expect(problem('duration("1 fortnight")').message).toMatch(/isn't a duration/);
+    expect(problem('duration("1 fortnight")').message).toMatch(/isn’t a duration/);
   });
 
   it('file finds a file by path, link or file', () => {
@@ -102,8 +102,8 @@ describe('global functions', () => {
     expect(ev('number(false)')).toBe(0);
     expect(ev('number(date("2026-12-03"))')).toBe(local(2026, 12, 3));
     expect(ev('number(duration("1s"))')).toBe(1000);
-    expect(problem('number("abc")').message).toMatch(/isn't a number/);
-    expect(problem('number(genres)').message).toMatch(/can't make a number/);
+    expect(problem('number("abc")').message).toMatch(/isn’t a number/);
+    expect(problem('number(genres)').message).toMatch(/can’t make a number/);
   });
 
   it('random is between 0 and 1', () => {
@@ -114,7 +114,7 @@ describe('global functions', () => {
 
   it('refuses a function that is not one, and the wrong number of arguments', () => {
     expect(problem('nope(1)')).toEqual({
-      message: 'There’s no function called “nope”.'.replace('’', "'"),
+      message: 'There’s no function called “nope”.',
       at: 'nope',
     });
     expect(problem('constructor(1)').message).toMatch(/no function/);

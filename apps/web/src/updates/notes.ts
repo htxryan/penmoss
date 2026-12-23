@@ -179,7 +179,7 @@ export function notesView(
     const offeredAlpha = alphaBuildOf(offered) !== null;
     const start = here ?? before(file, there)?.build ?? null;
     offeredBlock = {
-      title: `What's New in ${headingVersion(versionLabel(offered))}`,
+      title: `What’s New in ${headingVersion(versionLabel(offered))}`,
       groups: groupNotes(range(file, start, there, platform)),
       builds: offeredAlpha,
     };

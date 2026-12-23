@@ -314,7 +314,7 @@ class BacklinksModel(
 /** What the sheet says under Backlinks about where they came from; null when they are the engine's. */
 internal fun backlinksNote(view: BacklinksView?, now: Long = System.currentTimeMillis()): String? = when (view?.source) {
     null, BacklinksSource.ENGINE -> null
-    BacklinksSource.CACHED -> "As of ${shortWhen(view.readAt, now)}, with this phone's own links"
+    BacklinksSource.CACHED -> "As of ${shortWhen(view.readAt, now)}, with this phone’s own links"
     BacklinksSource.LOCAL -> "From this phone only, without the text around each link or unlinked mentions."
 }
 

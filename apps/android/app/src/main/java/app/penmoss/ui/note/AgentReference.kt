@@ -58,8 +58,8 @@ object AgentReference {
     /** Puts [reference] on the clipboard as plain text; returns what to say ([COPIED], or why not). */
     fun copy(context: Context, reference: String, set: ((ClipData) -> Unit)? = null): String {
         val write = set ?: context.getSystemService(ClipboardManager::class.java)?.let { it::setPrimaryClip }
-            ?: return "Copying wasn't allowed here"
-        return if (runCatching { write(ClipData.newPlainText("Penmoss", reference)) }.isSuccess) COPIED else "Copying wasn't allowed here"
+            ?: return "Copying wasn’t allowed here"
+        return if (runCatching { write(ClipData.newPlainText("Penmoss", reference)) }.isSuccess) COPIED else "Copying wasn’t allowed here"
     }
 }
 

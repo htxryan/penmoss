@@ -58,12 +58,12 @@ suspend fun moveNoteAndSay(graph: NotebookGraph, noteId: String, folderId: Strin
 internal fun oneMoveSaid(result: NoteStore.Move, name: String): Said = when (result) {
     NoteStore.Move.MOVED -> Said("Moved to $name.", SnackbarTone.Done)
     NoteStore.Move.ALREADY_THERE -> Said("Already in $name.", SnackbarTone.Info)
-    NoteStore.Move.REFUSED -> Said("This note can't be moved.", SnackbarTone.Error)
+    NoteStore.Move.REFUSED -> Said("This note can’t be moved.", SnackbarTone.Error)
     NoteStore.Move.NO_FOLDER -> Said(FOLDER_GONE, SnackbarTone.Error)
 }
 
 /** What a folder action says when the folder has gone from the phone meanwhile. */
-private const val FOLDER_GONE = "That folder isn't on this phone any more."
+private const val FOLDER_GONE = "That folder isn’t on this phone any more."
 
 /**
  * Folder actions on this phone (T40 P4, NT2–NT7): each shows at once and is queued to the
@@ -72,7 +72,7 @@ private const val FOLDER_GONE = "That folder isn't on this phone any more."
 suspend fun createFolderAndSay(graph: NotebookGraph, name: String, parentId: String?): Said {
     val id = graph.store.folders.createFolder(name, parentId)
     if (id != null) graph.sync.requestSync()
-    return if (id == null) Said("That folder isn't on this phone yet.", SnackbarTone.Error) else Said("Made the folder “$name”.", SnackbarTone.Done)
+    return if (id == null) Said("That folder isn’t on this phone yet.", SnackbarTone.Error) else Said("Made the folder “$name”.", SnackbarTone.Done)
 }
 
 suspend fun renameFolderAndSay(graph: NotebookGraph, id: String, name: String): Said {
@@ -89,7 +89,7 @@ suspend fun moveFolderAndSay(graph: NotebookGraph, id: String, parentId: String?
     return when (result) {
         NoteStore.FolderMove.MOVED -> Said("Moved to $name.", SnackbarTone.Done)
         NoteStore.FolderMove.ALREADY_THERE -> Said("Already in $name.", SnackbarTone.Info)
-        NoteStore.FolderMove.REFUSED -> Said("That folder can't move there.", SnackbarTone.Error)
+        NoteStore.FolderMove.REFUSED -> Said("That folder can’t move there.", SnackbarTone.Error)
     }
 }
 

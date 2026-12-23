@@ -509,7 +509,7 @@ export class PluginHost {
       compactedPending = compact(message.pending);
     } catch (error) {
       replica.destroy();
-      this.fail(noteId, `The item's stored data could not be read: ${String(error)}`);
+      this.fail(noteId, `The item’s stored data could not be read: ${String(error)}`);
       return;
     }
     const doc = replica.doc;

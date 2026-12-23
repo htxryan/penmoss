@@ -239,7 +239,7 @@ internal class RootUi(
     fun copyAgentReference(id: String) {
         screenScope.launch {
             val said = agentReferenceIn(graph, id)?.let { AgentReference.copy(context, it) }
-                ?: "This note isn't on this phone any more"
+                ?: "This note isn’t on this phone any more"
             snackbar.currentSnackbarData?.dismiss()
             snackbar.say(said, if (said == AgentReference.COPIED) SnackbarTone.Done else SnackbarTone.Error)
         }

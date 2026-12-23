@@ -119,6 +119,22 @@ test('the palette runs commands and opens notes from the keyboard', async ({ pag
   expect(errors).toEqual([]);
 });
 
+test('a straight apostrophe finds a curly one, in Quick Open and in a note', async ({ page }) => {
+  await page.goto('/');
+  await newNote(page, `Ryan’s List ${TAG}`, 'It’s here.');
+  await newNote(page, `Elsewhere ${TAG}`, 'Nothing.');
+  await page.keyboard.press('ControlOrMeta+KeyP');
+  const quick = page.getByRole('dialog', { name: 'Quick Open' });
+  await quick.getByRole('combobox').fill("ryan's l");
+  await expect(quick.getByRole('option').first()).toContainText(`Ryan’s List ${TAG}`);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('note-title')).toHaveValue(`Ryan’s List ${TAG}`);
+  await expect(body(page)).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+KeyF');
+  await page.keyboard.type("it's");
+  await expect(page.locator('.pm-find-match')).toHaveText('It’s');
+});
+
 test('⌘K links selected text in the note instead of opening the palette (A42)', async ({
   page,
 }) => {

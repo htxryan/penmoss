@@ -283,7 +283,7 @@ class NoteInfoTest {
     fun theSheetSaysWhereTheBacklinksCameFrom() {
         assertNull(backlinksNote(BacklinksView(emptyList(), emptyList(), BacklinksSource.ENGINE), NOW))
         assertEquals(
-            "As of ${shortWhen(NOW - 60_000, NOW)}, with this phone's own links",
+            "As of ${shortWhen(NOW - 60_000, NOW)}, with this phone’s own links",
             backlinksNote(BacklinksView(emptyList(), emptyList(), BacklinksSource.CACHED, NOW - 60_000), NOW),
         )
         assertTrue(backlinksNote(BacklinksView(emptyList(), emptyList(), BacklinksSource.LOCAL), NOW)!!.startsWith("From this phone only"))

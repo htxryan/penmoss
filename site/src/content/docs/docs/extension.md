@@ -29,4 +29,4 @@ The extension reads a web page only when you clip it from the popup, the side pa
 
 ## Journal as New Tab
 
-Turn on **Journal as New Tab** in the extension's **Options** page to open Today's Note and Quick Access in every new browser tab. It is off by default and hands new tabs back to your browser.
+Turn on **Journal as New Tab** in the extension's **Options** page to open Today’s Note and Quick Access in every new browser tab. It is off by default and hands new tabs back to your browser.

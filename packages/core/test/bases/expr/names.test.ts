@@ -73,7 +73,7 @@ describe('formulas', () => {
 
   it('says a missing formula, and a formula’s own problem, at its use', () => {
     expect(problem('1 + formula.nope', with_)).toEqual({
-      message: "There's no formula called “nope”.",
+      message: 'There’s no formula called “nope”.',
       at: 'formula.nope',
     });
     expect(problem('formula.broken', with_).message).toMatch(/^In formula “broken”: /);

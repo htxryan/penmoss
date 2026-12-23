@@ -103,7 +103,7 @@ object LauncherShortcuts {
         return listOf(
             shortcut("capture", "Capture", "Quick Capture", capture, 0, R.drawable.ic_capture),
             shortcut("new-note", "New Note", "New Note", alias(context, ACTION_NEW_NOTE), 1, R.drawable.ic_shortcut_new_note),
-            shortcut("today", "Today", "Today's Note", alias(context, ACTION_TODAY), 2, R.drawable.ic_shortcut_today),
+            shortcut("today", "Today", "Today’s Note", alias(context, ACTION_TODAY), 2, R.drawable.ic_shortcut_today),
             shortcut("search", "Search", "Search Notes", alias(context, ACTION_SEARCH), 3, R.drawable.ic_shortcut_search),
         )
     }

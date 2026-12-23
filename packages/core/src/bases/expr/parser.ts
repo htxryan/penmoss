@@ -148,7 +148,7 @@ function tokenize(text: string): Token[] {
       try {
         new RegExp(source, flags);
       } catch {
-        throw new ParseProblem("This regular expression isn't valid.", { start, end: at });
+        throw new ParseProblem('This regular expression isn’t valid.', { start, end: at });
       }
       tokens.push({ kind: 'regexp', source, flags, start, end: at });
       continue;
@@ -179,7 +179,7 @@ function tokenize(text: string): Token[] {
       tokens.push({ kind: 'punct', value: char, start, end: at });
       continue;
     }
-    throw new ParseProblem(`“${char}” can't be used here.`, { start, end: at + 1 });
+    throw new ParseProblem(`“${char}” can’t be used here.`, { start, end: at + 1 });
   }
   tokens.push({ kind: 'end', start: text.length, end: text.length });
   return tokens;
@@ -381,7 +381,7 @@ class Parser {
       const close = this.expect('}', 'a closing }');
       return { type: 'object', entries, start: token.start, end: close.end };
     }
-    throw new ParseProblem(`“${token.value}” can't start an expression here.`, token);
+    throw new ParseProblem(`“${token.value}” can’t start an expression here.`, token);
   }
 }
 

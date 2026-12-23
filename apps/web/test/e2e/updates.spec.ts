@@ -134,7 +134,7 @@ test.describe('in the Mac window, in Quanta with two notes', () => {
     const foot = page.locator('.sb-foot');
     const notice = foot.getByTestId('updated-notice');
     await expect(notice).toContainText('Updated to build 1313.');
-    await expect(notice.getByRole('button', { name: "What's New" })).toBeVisible();
+    await expect(notice.getByRole('button', { name: 'What’s New' })).toBeVisible();
     await expect(notice.getByRole('button', { name: 'Dismiss' })).toBeVisible();
     // Not a toast any more; above Settings and Feedback, the sidebar's width.
     await expect(page.locator('.toast')).toHaveCount(0);
@@ -150,7 +150,7 @@ test.describe('in the Mac window, in Quanta with two notes', () => {
     // On the rail: one icon with a dot, named for what it does.
     await collapse(page);
     const icon = page.locator('.sidebar').getByTestId('updated-notice');
-    await expect(icon).toHaveAccessibleName("Updated to build 1313: What's New");
+    await expect(icon).toHaveAccessibleName('Updated to build 1313: What’s New');
     await expect(icon.locator('.sb-update-badge')).toBeVisible();
     const at = (await icon.boundingBox())!;
     const railFeedback = await box(page, '[data-testid="sidebar-feedback"]');

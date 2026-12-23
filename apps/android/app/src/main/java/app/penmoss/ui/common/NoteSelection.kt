@@ -302,19 +302,19 @@ internal suspend fun moveNotesAndSay(store: NoteStore, ids: List<String>, folder
     val noFolder = results.count { it == NoteStore.Move.NO_FOLDER }
     val refused = gone + noFolder
     val already = ids.size - moved - refused
-    val folderGone = "$folderName isn't on this phone any more"
-    val notesGone = "${if (gone == 1) "it isn't" else "they aren't"} on this phone any more"
+    val folderGone = "$folderName isn’t on this phone any more"
+    val notesGone = "${if (gone == 1) "it isn’t" else "they aren’t"} on this phone any more"
     // The folder can go part way through: then the notes after it could not move for that.
     val why = "$refused could not move: " + when {
         noFolder == 0 -> notesGone
         gone == 0 -> folderGone
-        else -> "$folderGone, and $gone of them aren't either"
+        else -> "$folderGone, and $gone of them aren’t either"
     }
     return when {
         noFolder == ids.size -> Said("$folderGone.", SnackbarTone.Error)
         refused == 0 && moved == 0 -> Said("Already in $folderName.", SnackbarTone.Info)
         refused == 0 -> Said("Moved ${noteCount(moved)} to $folderName.", SnackbarTone.Done)
-        refused == ids.size -> Said(if (ids.size == 1) "This note can't be moved." else "None of the ${ids.size} notes could move to $folderName.", SnackbarTone.Error)
+        refused == ids.size -> Said(if (ids.size == 1) "This note can’t be moved." else "None of the ${ids.size} notes could move to $folderName.", SnackbarTone.Error)
         moved == 0 -> Said("$already already in $folderName; $why.", SnackbarTone.Error)
         else -> Said("Moved $moved of ${ids.size} notes to $folderName; $why.", SnackbarTone.Error)
     }
@@ -368,4 +368,4 @@ internal fun CoroutineScope.moveNotesToTrashWithUndo(
 
 /** What Move to Trash says when none of [count] notes could go (#137, A658): each had gone already. */
 internal fun noneToTrash(count: Int): String =
-    if (count == 1) "This note can't be moved to Trash: it isn't on this phone any more" else "None of the $count notes could move to Trash: they aren't on this phone any more"
+    if (count == 1) "This note can’t be moved to Trash: it isn’t on this phone any more" else "None of the $count notes could move to Trash: they aren’t on this phone any more"

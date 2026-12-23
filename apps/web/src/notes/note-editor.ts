@@ -337,7 +337,7 @@ export function useNoteEditor({
                   created?.host?.copied(
                     ok
                       ? `Copied as ${format === 'markdown' ? 'Markdown' : 'rich text'}`
-                      : "Copying wasn't allowed here",
+                      : 'Copying wasn’t allowed here',
                     ok,
                   ),
                 nativeClipboard: nativeClipboard(),

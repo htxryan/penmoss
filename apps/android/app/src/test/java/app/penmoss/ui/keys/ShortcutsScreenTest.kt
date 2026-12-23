@@ -177,7 +177,7 @@ class ShortcutsScreenTest {
         show()
         record("app.search") { withKeyDown(Key.CtrlLeft) { pressKey(Key.D) } }
         assertEquals(emptyList<Any>(), writes)
-        compose.onNodeWithText("Ctrl+D is used by “Today's Note”.").assertExists()
+        compose.onNodeWithText("Ctrl+D is used by “Today’s Note”.").assertExists()
         compose.onNodeWithText("Replace This Shortcut?").assertExists()
         compose.onNodeWithTag("useHere").performScrollTo().performClick()
         assertEquals(listOf("journal.today" to emptyList<String>(), "app.search" to listOf("Mod+D")), writes)
@@ -225,7 +225,7 @@ class ShortcutsScreenTest {
     @Test
     fun aClashThatArrivedBySyncIsListed() {
         show(start = mapOf("app.search" to listOf("Mod+D")))
-        compose.onNodeWithTag("shortcutClashes").assertTextEquals("Ctrl+D is bound to both “Search Notes…” and “Today's Note”.")
+        compose.onNodeWithTag("shortcutClashes").assertTextEquals("Ctrl+D is bound to both “Search Notes…” and “Today’s Note”.")
     }
 
     @Test

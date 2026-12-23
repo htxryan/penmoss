@@ -164,7 +164,7 @@ test("after an update, a notice says so once and What's New opens this version's
     body: await first.page.screenshot(),
     contentType: 'image/png',
   });
-  await notice.getByRole('button', { name: "What's New" }).click();
+  await notice.getByRole('button', { name: 'What’s New' }).click();
   await expect(first.page).toHaveURL(/\/settings\/updates\?whats-new$/);
   await expect(notice).toBeHidden();
   const heading = first.page

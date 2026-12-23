@@ -286,7 +286,7 @@ internal class RootSheets(
                     if (ok) graph.sync.requestSync()
                     say(
                         if (ok) Said("Merged “${clash.movingName}” into “${clash.existingName}”.", SnackbarTone.Done)
-                        else Said("That folder can't move there.", SnackbarTone.Error),
+                        else Said("That folder can’t move there.", SnackbarTone.Error),
                     )
                 }
                 is ClashChoice.RenameMoving -> {

@@ -86,7 +86,7 @@ fun JournalScreen(
                 actions = {
                     TextButton(
                         onClick = trackedClick("calendar.today", onOpenToday),
-                        modifier = Modifier.testTag("journalToday").semantics { contentDescription = "Open Today's Note" },
+                        modifier = Modifier.testTag("journalToday").semantics { contentDescription = "Open Today’s Note" },
                     ) { Text("Today") }
                 },
             )

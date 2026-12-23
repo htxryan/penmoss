@@ -85,7 +85,7 @@ function toRegExp(inv: Invocation, value: RegExpValue, i?: number): RegExp {
   try {
     return new RegExp(value.source, value.flags);
   } catch {
-    return inv.fail(`/${value.source}/ isn't a regular expression that can be read.`, i);
+    return inv.fail(`/${value.source}/ isn’t a regular expression that can be read.`, i);
   }
 }
 
@@ -438,7 +438,7 @@ export const GLOBALS: Readonly<Record<string, Global>> = {
     if (typeof value !== 'string') return value;
     return (
       parseDateText(value) ??
-      inv.fail(`“${value}” isn't a date. Write it as YYYY-MM-DD HH:mm:ss.`, 0)
+      inv.fail(`“${value}” isn’t a date. Write it as YYYY-MM-DD HH:mm:ss.`, 0)
     );
   },
   duration: (inv) => {
@@ -446,7 +446,7 @@ export const GLOBALS: Readonly<Record<string, Global>> = {
     const value = want<string | DurationValue>(inv, 0, ['string', 'duration']);
     if (typeof value !== 'string') return value;
     return (
-      parseDuration(value) ?? inv.fail(`“${value}” isn't a duration, such as "1d" or "2 hours".`, 0)
+      parseDuration(value) ?? inv.fail(`“${value}” isn’t a duration, such as "1d" or "2 hours".`, 0)
     );
   },
   file: (inv) => {
@@ -510,13 +510,13 @@ export const GLOBALS: Readonly<Record<string, Global>> = {
       case 'string': {
         const trimmed = (value as string).trim();
         const n = Number(trimmed);
-        if (trimmed === '' || Number.isNaN(n)) inv.fail(`“${value as string}” isn't a number.`, 0);
+        if (trimmed === '' || Number.isNaN(n)) inv.fail(`“${value as string}” isn’t a number.`, 0);
         return n;
       }
       case 'null':
         return null;
       default:
-        return inv.fail(`number() can't make a number from ${TYPE_WORDS[typeOf(value)]}.`, 0);
+        return inv.fail(`number() can’t make a number from ${TYPE_WORDS[typeOf(value)]}.`, 0);
     }
   },
   random: (inv) => (arity(inv, 0), Math.random()),

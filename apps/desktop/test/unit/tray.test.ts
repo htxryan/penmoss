@@ -35,7 +35,7 @@ describe('the menu bar icon’s menu', () => {
   it('without pins: Quick Capture, Open Today’s Journal, a separator, Open Penmoss', () => {
     expect(describeMenu(trayMenuTemplate([], null, actions()))).toEqual([
       { id: 'tray.capture', label: 'Quick Capture' },
-      { id: 'tray.today', label: "Open Today's Journal" },
+      { id: 'tray.today', label: 'Open Today’s Journal' },
       '-',
       { id: 'tray.open', label: 'Open Penmoss' },
     ]);
@@ -52,7 +52,7 @@ describe('the menu bar icon’s menu', () => {
     );
     expect(describeMenu(template)).toEqual([
       { id: 'tray.capture', label: 'Quick Capture', accelerator: 'Control+Alt+Command+N' },
-      { id: 'tray.today', label: "Open Today's Journal" },
+      { id: 'tray.today', label: 'Open Today’s Journal' },
       '-',
       { id: `tray.note.${ID_B}`, label: 'Groceries' },
       { id: `tray.note.${ID_A}`, label: 'Untitled' },

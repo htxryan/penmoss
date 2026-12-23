@@ -73,7 +73,7 @@ export const PHONE_AUTHOR: CommentAuthor = {
 export const BODY_SETTLE_MS = 400;
 
 /** What the page says when a comment cannot be written. */
-export const COMMENT_READ_ONLY = "This note can't be changed here.";
+export const COMMENT_READ_ONLY = 'This note can’t be changed here.';
 const COMMENT_NO_PLACE = 'Put the caret in the note, or select some text, to comment on it.';
 export const COMMENT_NO_DRAFT =
   'Choose where the comment goes first: select text, or tap in the note.';
