@@ -13,11 +13,7 @@
         },
         "mode": {
           "type": "string",
-          "enum": [
-            "full-text",
-            "semantic",
-            "hybrid"
-          ],
+          "enum": ["full-text", "semantic", "hybrid"],
           "description": "hybrid (default), full-text or semantic."
         },
         "folderId": {
@@ -53,9 +49,7 @@
           "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
         }
       },
-      "required": [
-        "query"
-      ],
+      "required": ["query"],
       "additionalProperties": false
     },
     "annotations": {
@@ -96,9 +90,7 @@
           "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
         }
       },
-      "required": [
-        "id"
-      ],
+      "required": ["id"],
       "additionalProperties": false
     },
     "annotations": {
@@ -139,10 +131,7 @@
           "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
         }
       },
-      "required": [
-        "id",
-        "path"
-      ],
+      "required": ["id", "path"],
       "additionalProperties": false
     },
     "annotations": {
@@ -252,9 +241,7 @@
           "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
         }
       },
-      "required": [
-        "id"
-      ],
+      "required": ["id"],
       "additionalProperties": false
     },
     "annotations": {
@@ -337,9 +324,7 @@
           "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
         }
       },
-      "required": [
-        "id"
-      ],
+      "required": ["id"],
       "additionalProperties": false
     },
     "annotations": {
@@ -362,10 +347,7 @@
         },
         "period": {
           "type": "string",
-          "enum": [
-            "daily",
-            "weekly"
-          ],
+          "enum": ["daily", "weekly"],
           "description": "daily (default) or weekly."
         }
       },
@@ -489,10 +471,7 @@
           "description": "The baseVersion your last read_note (or last edit of this note) returned: the version your edit is based on."
         }
       },
-      "required": [
-        "id",
-        "markdown"
-      ],
+      "required": ["id", "markdown"],
       "additionalProperties": false
     },
     "annotations": {
@@ -525,11 +504,7 @@
         },
         "mode": {
           "type": "string",
-          "enum": [
-            "replace",
-            "prepend",
-            "append"
-          ],
+          "enum": ["replace", "prepend", "append"],
           "description": "replace (default), prepend or append."
         },
         "baseVersion": {
@@ -538,12 +513,7 @@
           "description": "The baseVersion your last read_note (or last edit of this note) returned: the version your edit is based on."
         }
       },
-      "required": [
-        "id",
-        "heading",
-        "markdown",
-        "baseVersion"
-      ],
+      "required": ["id", "heading", "markdown", "baseVersion"],
       "additionalProperties": false
     },
     "annotations": {
@@ -579,10 +549,7 @@
         },
         "scope": {
           "type": "string",
-          "enum": [
-            "text",
-            "markdown"
-          ],
+          "enum": ["text", "markdown"],
           "description": "text (prose only) or markdown. Default: prose, else the markdown."
         },
         "baseVersion": {
@@ -591,11 +558,7 @@
           "description": "The baseVersion your last read_note (or last edit of this note) returned: the version your edit is based on."
         }
       },
-      "required": [
-        "id",
-        "find",
-        "replace"
-      ],
+      "required": ["id", "find", "replace"],
       "additionalProperties": false
     },
     "annotations": {
@@ -646,9 +609,7 @@
           "description": "The baseVersion your last read_note (or last edit of this note) returned: the version your edit is based on."
         }
       },
-      "required": [
-        "id"
-      ],
+      "required": ["id"],
       "additionalProperties": false
     },
     "annotations": {
@@ -671,10 +632,7 @@
           "description": "The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder."
         },
         "key": {
-          "type": [
-            "string",
-            "null"
-          ],
+          "type": ["string", "null"],
           "description": "The new key (e.g. PEN-342), or null to clear the note’s key."
         },
         "reassign": {
@@ -682,9 +640,7 @@
           "description": "true: assign the next unused key for the folder/prefix counter."
         }
       },
-      "required": [
-        "id"
-      ],
+      "required": ["id"],
       "additionalProperties": false
     },
     "annotations": {
@@ -708,17 +664,11 @@
           "description": "The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder."
         },
         "folderId": {
-          "type": [
-            "string",
-            "null"
-          ],
+          "type": ["string", "null"],
           "description": "The folder to move it to; null for the top level."
         }
       },
-      "required": [
-        "id",
-        "folderId"
-      ],
+      "required": ["id", "folderId"],
       "additionalProperties": false
     },
     "annotations": {
@@ -742,9 +692,7 @@
           "description": "The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder."
         }
       },
-      "required": [
-        "id"
-      ],
+      "required": ["id"],
       "additionalProperties": false
     },
     "annotations": {
@@ -767,10 +715,7 @@
           "description": "The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder."
         },
         "folderId": {
-          "type": [
-            "string",
-            "null"
-          ],
+          "type": ["string", "null"],
           "description": "The folder to copy it into; null or left out for the top level."
         },
         "tags": {
@@ -778,9 +723,7 @@
           "description": "Copy its tags too (default true)."
         }
       },
-      "required": [
-        "id"
-      ],
+      "required": ["id"],
       "additionalProperties": false
     },
     "annotations": {
@@ -809,17 +752,11 @@
         },
         "place": {
           "type": "string",
-          "enum": [
-            "end",
-            "start"
-          ],
+          "enum": ["end", "start"],
           "description": "Where its text goes in into: end (default) or start."
         }
       },
-      "required": [
-        "id",
-        "into"
-      ],
+      "required": ["id", "into"],
       "additionalProperties": false
     },
     "annotations": {
@@ -873,9 +810,7 @@
           "description": "The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder."
         }
       },
-      "required": [
-        "id"
-      ],
+      "required": ["id"],
       "additionalProperties": false
     },
     "annotations": {
@@ -899,9 +834,7 @@
           "description": "The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder."
         }
       },
-      "required": [
-        "id"
-      ],
+      "required": ["id"],
       "additionalProperties": false
     },
     "annotations": {
@@ -935,9 +868,7 @@
           "description": "The folder to make it in, by its path, e.g. \"Projects/Garden\" (instead of folderId)."
         }
       },
-      "required": [
-        "name"
-      ],
+      "required": ["name"],
       "additionalProperties": false
     },
     "annotations": {
@@ -971,10 +902,7 @@
           "description": "The name you saw."
         }
       },
-      "required": [
-        "id",
-        "name"
-      ],
+      "required": ["id", "name"],
       "additionalProperties": false
     },
     "annotations": {
@@ -998,17 +926,11 @@
           "description": "The folder’s id, from list_folder."
         },
         "folderId": {
-          "type": [
-            "string",
-            "null"
-          ],
+          "type": ["string", "null"],
           "description": "The folder to move it into; null for the top level."
         },
         "expectedFolderId": {
-          "type": [
-            "string",
-            "null"
-          ],
+          "type": ["string", "null"],
           "description": "The folder you saw it in; null for the top level."
         },
         "before": {
@@ -1022,9 +944,7 @@
           "description": "Put it just after this sibling folder."
         }
       },
-      "required": [
-        "id"
-      ],
+      "required": ["id"],
       "additionalProperties": false
     },
     "annotations": {
@@ -1048,10 +968,7 @@
           "description": "The folder’s id, from list_folder."
         },
         "folderId": {
-          "type": [
-            "string",
-            "null"
-          ],
+          "type": ["string", "null"],
           "description": "The folder to copy it into (or left out); null for the top level."
         },
         "tags": {
@@ -1059,9 +976,7 @@
           "description": "Copy the notes’ tags too (default true)."
         }
       },
-      "required": [
-        "id"
-      ],
+      "required": ["id"],
       "additionalProperties": false
     },
     "annotations": {
@@ -1079,26 +994,16 @@
       "type": "object",
       "properties": {
         "folderId": {
-          "type": [
-            "string",
-            "null"
-          ],
+          "type": ["string", "null"],
           "description": "The folder; null for the top level."
         },
         "sortMode": {
           "type": "string",
-          "enum": [
-            "manual",
-            "alpha",
-            "modified"
-          ],
+          "enum": ["manual", "alpha", "modified"],
           "description": "The order."
         }
       },
-      "required": [
-        "folderId",
-        "sortMode"
-      ],
+      "required": ["folderId", "sortMode"],
       "additionalProperties": false
     },
     "annotations": {
@@ -1122,10 +1027,7 @@
           "description": "The folder’s id, from list_folder."
         },
         "prefix": {
-          "type": [
-            "string",
-            "null"
-          ],
+          "type": ["string", "null"],
           "description": "The key prefix (e.g. \"PEN\"), or null to turn off auto-keys on this folder."
         },
         "floor": {
@@ -1138,10 +1040,7 @@
           "description": "Whether subfolders inherit this counter (default true)."
         }
       },
-      "required": [
-        "folderId",
-        "prefix"
-      ],
+      "required": ["folderId", "prefix"],
       "additionalProperties": false
     },
     "annotations": {
@@ -1174,9 +1073,7 @@
           "description": "false (default): dry-run preview; true: apply the migration."
         }
       },
-      "required": [
-        "folderId"
-      ],
+      "required": ["folderId"],
       "additionalProperties": false
     },
     "annotations": {
@@ -1199,9 +1096,7 @@
           "description": "The folder’s id, from list_folder."
         }
       },
-      "required": [
-        "id"
-      ],
+      "required": ["id"],
       "additionalProperties": false
     },
     "annotations": {
@@ -1225,9 +1120,7 @@
           "description": "The note id (26 characters), its short id (e.g. K7QD-9HTF2CXA), or its sequential key (e.g. PEN-342), from search_notes, list_recent or list_folder."
         }
       },
-      "required": [
-        "id"
-      ],
+      "required": ["id"],
       "additionalProperties": false
     },
     "annotations": {
@@ -1256,10 +1149,7 @@
           "description": "A version id from get_history."
         }
       },
-      "required": [
-        "id",
-        "versionId"
-      ],
+      "required": ["id", "versionId"],
       "additionalProperties": false
     },
     "annotations": {
@@ -1288,10 +1178,7 @@
           "description": "A version id from get_history."
         }
       },
-      "required": [
-        "id",
-        "versionId"
-      ],
+      "required": ["id", "versionId"],
       "additionalProperties": false
     },
     "annotations": {
@@ -1334,11 +1221,7 @@
           "description": "Add it under this heading."
         }
       },
-      "required": [
-        "id",
-        "name",
-        "data"
-      ],
+      "required": ["id", "name", "data"],
       "additionalProperties": false
     },
     "annotations": {
@@ -1385,9 +1268,7 @@
           "description": "The values you saw, for the same keys."
         }
       },
-      "required": [
-        "set"
-      ],
+      "required": ["set"],
       "additionalProperties": false
     },
     "annotations": {
@@ -1431,10 +1312,7 @@
           "description": "The property’s name, e.g. status."
         },
         "type": {
-          "type": [
-            "string",
-            "null"
-          ],
+          "type": ["string", "null"],
           "description": "Its type for every note: text, number, checkbox, date, datetime, list, select, multiselect; or null for none."
         },
         "options": {
@@ -1451,10 +1329,7 @@
           "description": "Options renamed, each old text to its new one (which is in options)."
         }
       },
-      "required": [
-        "name",
-        "type"
-      ],
+      "required": ["name", "type"],
       "additionalProperties": false
     },
     "annotations": {
@@ -1472,10 +1347,7 @@
       "type": "object",
       "properties": {
         "folderId": {
-          "type": [
-            "string",
-            "null"
-          ],
+          "type": ["string", "null"],
           "description": "The folder whose bases to list; null for the top level."
         },
         "pull": {
@@ -1505,10 +1377,7 @@
         },
         "format": {
           "type": "string",
-          "enum": [
-            "yaml",
-            "json"
-          ],
+          "enum": ["yaml", "json"],
           "description": "yaml (default) or json."
         },
         "pull": {
@@ -1516,9 +1385,7 @@
           "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
         }
       },
-      "required": [
-        "id"
-      ],
+      "required": ["id"],
       "additionalProperties": false
     },
     "annotations": {
@@ -1560,9 +1427,7 @@
           "description": "true: pull from the remote first, for changes made on other devices. Pass it on your first call of a turn, not on every call."
         }
       },
-      "required": [
-        "id"
-      ],
+      "required": ["id"],
       "additionalProperties": false
     },
     "annotations": {
@@ -1579,10 +1444,7 @@
       "type": "object",
       "properties": {
         "folderId": {
-          "type": [
-            "string",
-            "null"
-          ],
+          "type": ["string", "null"],
           "description": "The folder to make the base in; null for the top level."
         },
         "title": {
@@ -1637,9 +1499,7 @@
           "description": "Changes applied in order, after yaml when both are given."
         }
       },
-      "required": [
-        "id"
-      ],
+      "required": ["id"],
       "additionalProperties": false
     },
     "annotations": {
@@ -1671,10 +1531,7 @@
           "description": "Merge into a tag that exists already (required when it does)."
         }
       },
-      "required": [
-        "from",
-        "to"
-      ],
+      "required": ["from", "to"],
       "additionalProperties": false
     },
     "annotations": {
@@ -1697,9 +1554,7 @@
           "description": "The tag, without #."
         }
       },
-      "required": [
-        "tag"
-      ],
+      "required": ["tag"],
       "additionalProperties": false
     },
     "annotations": {
@@ -1748,10 +1603,7 @@
           "description": "Its new name."
         }
       },
-      "required": [
-        "from",
-        "to"
-      ],
+      "required": ["from", "to"],
       "additionalProperties": false
     },
     "annotations": {
@@ -1774,9 +1626,7 @@
           "description": "The property’s name."
         }
       },
-      "required": [
-        "name"
-      ],
+      "required": ["name"],
       "additionalProperties": false
     },
     "annotations": {
@@ -1823,9 +1673,7 @@
           "description": "The baseVersion your last read_note (or last edit of this note) returned: the version your edit is based on."
         }
       },
-      "required": [
-        "id"
-      ],
+      "required": ["id"],
       "additionalProperties": false
     },
     "annotations": {
@@ -1844,19 +1692,12 @@
       "type": "object",
       "properties": {
         "folderId": {
-          "type": [
-            "string",
-            "null"
-          ],
+          "type": ["string", "null"],
           "description": "The folder whose tasks to list (including subfolders); null for the top level."
         },
         "status": {
           "type": "string",
-          "enum": [
-            "open",
-            "completed",
-            "all"
-          ],
+          "enum": ["open", "completed", "all"],
           "description": "open (default), completed, or all."
         },
         "query": {
@@ -1866,10 +1707,7 @@
         },
         "sort": {
           "type": "string",
-          "enum": [
-            "recent",
-            "due"
-          ],
+          "enum": ["recent", "due"],
           "description": "recent (default): by note, the last edited first. due: the soonest due first, then tasks with no date."
         },
         "dueBy": {
@@ -1923,10 +1761,7 @@
           "description": "Optional task text guard; recovers if another task was inserted above."
         }
       },
-      "required": [
-        "id",
-        "index"
-      ],
+      "required": ["id", "index"],
       "additionalProperties": false
     },
     "annotations": {
@@ -1955,10 +1790,7 @@
           "description": "0-based task index within the note, from list_tasks."
         },
         "due": {
-          "type": [
-            "string",
-            "null"
-          ],
+          "type": ["string", "null"],
           "description": "The day it is due, as YYYY-MM-DD; null removes its date."
         },
         "expectedText": {
@@ -1967,11 +1799,7 @@
           "description": "Optional task text guard; recovers if another task was inserted above."
         }
       },
-      "required": [
-        "id",
-        "index",
-        "due"
-      ],
+      "required": ["id", "index", "due"],
       "additionalProperties": false
     },
     "annotations": {
