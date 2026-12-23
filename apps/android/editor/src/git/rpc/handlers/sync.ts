@@ -3,7 +3,7 @@
  */
 import { sha256HexText } from '@penmoss/core/attachments';
 import { textHash } from '@penmoss/core/mirror';
-import { capNoteText, noteExcerpt } from '@penmoss/core/note-text';
+import { capNoteText } from '@penmoss/core/note-text';
 import { effectiveParents } from '@penmoss/core/workspace';
 import { isPurged, isUpdate, purgedIds } from '@penmoss/git-notebook';
 import { isPluginKind } from '@penmoss/model/item';
@@ -211,7 +211,7 @@ export function createSyncHandlers(ctx: RpcContext): Record<SyncOp, OpHandler> {
         seq: clock,
         ...(info.key ? { key: info.key } : {}),
         title: info.title,
-        excerpt: noteExcerpt(info.text),
+        excerpt: info.excerpt,
         updatedAt: info.updatedAt,
         deleted: info.deleted,
         ...(info.kind === 'daily' || info.kind === 'weekly'

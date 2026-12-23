@@ -43,6 +43,33 @@ describe('copying through a native clipboard (T29)', () => {
     expect(writes[0]!.markdown).toBe('**Bold**\n\nend');
   });
 
+  it('keeps a link’s words in the plain text', async () => {
+    const writes: NativeClipboardPayload[] = [];
+    const collab = openEditor(
+      [
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: 'Ask ' },
+            { type: 'wikilink', attrs: { noteId: null, target: 'Bob Smith' } },
+          ],
+        },
+      ],
+      {
+        clipboard: {
+          nativeClipboard: (payload) => {
+            writes.push(payload);
+            return Promise.resolve(true);
+          },
+        },
+      },
+    );
+    collab.editor.commands.copyAsRichText();
+    await vi.waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]!.text).toBe('Ask Bob Smith');
+    expect(writes[0]!.markdown).toBe('Ask [[Bob Smith]]');
+  });
+
   it('writes Copy as Markdown as plain text and markdown, without HTML', async () => {
     const write = vi.fn<NativeClipboardWriter>(() => Promise.resolve(true));
     note(write).editor.commands.copyAsMarkdown();

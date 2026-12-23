@@ -292,6 +292,23 @@ describe('backlinks', () => {
     expect(localUnlinked([{ noteId: 'a', title: 'A', text: 'x' }], 't', '  ', [])).toEqual([]);
   });
 
+  it('find no unlinked mention inside another link’s words', () => {
+    const links = (target: string) => [
+      { noteId: 'x', target, heading: null, alias: null, embed: false, context: [] },
+    ];
+    const texts = [
+      { noteId: 'a', title: 'A', text: 'See Garden Plan for beds.' },
+      { noteId: 'b', title: 'B', text: 'See Garden Plan for the garden.' },
+    ];
+    const local = [
+      { id: 'a', links: links('Garden Plan') },
+      { id: 'b', links: links('Garden Plan') },
+    ];
+    const found = localUnlinked(texts, 't', 'Garden', [], local);
+    expect(found.map((note) => note.id)).toEqual(['b']);
+    expect(found[0]!.snippet[1]).toEqual({ text: 'garden', match: true });
+  });
+
   it('treats underscores as word characters when matching unlinked mentions (A1975)', () => {
     const texts = [
       { noteId: 'a', title: 'A', text: 'Use my_Plan and Plan_v2 in code.' },

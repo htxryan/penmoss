@@ -106,6 +106,15 @@ describe('search in the app (T22, T23)', () => {
     expect(hybrid.hits).toHaveLength(3);
   });
 
+  it('indexes a record filled in since again, though its note has not changed', async () => {
+    const { service, store } = setup();
+    expect((await service.search(request('kumquat'))).hits).toEqual([]);
+    const record = store.records.get('sourdough')!;
+    store.records.set('sourdough', { ...record, text: 'Ask Kumquat', linksVersion: 5 });
+    service.invalidate();
+    expect(ids((await service.search(request('kumquat'))).hits)).toEqual(['sourdough']);
+  });
+
   it('indexes only what changed since the last search', async () => {
     const { service, store } = setup();
     expect(ids((await service.search(request('zanzibar'))).hits)).toEqual([]);

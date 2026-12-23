@@ -80,6 +80,8 @@ export interface NoteRecord {
   readonly tasks?: readonly ExtractedTask[];
   /** The notebook's pictures and files it shows, found with its links (PEN-379); absent: none. */
   readonly attachments?: readonly NoteAttachment[];
+  /** The start of its prose (`bodyExcerpt`), read with its links; absent: read from `text`. */
+  readonly excerpt?: string;
   /** When it was deleted (epoch ms) and from which folder (null: top level), if recorded (T21). */
   readonly deletedAt?: number;
   readonly deletedFrom?: string | null;
@@ -186,14 +188,15 @@ export interface ReplicaStore {
  * `linksVersion`: their links were never computed, which is not the same as
  * having none. Raise it when link extraction changes, to compute them again.
  */
-export const LINKS_VERSION = 4;
+export const LINKS_VERSION = 5;
 
 /**
  * The record's `links` fields for links just computed (`links` left out when
  * there are none), with the first picture found in the same read (version 2)
  * and bare key mentions (version 3), and its tasks and attachments (version 4: the Tasks
  * view, search's task operators and the graph's attachment nodes, PEN-214, PEN-378 and
- * PEN-379); nothing when they were not computed (`undefined`).
+ * PEN-379), and its excerpt (version 5, which also reads `text` again, with the words its links
+ * show); nothing when they were not computed (`undefined`).
  */
 export function linksField(
   links: readonly NoteLink[] | undefined,
@@ -207,6 +210,7 @@ export function linksField(
   picture?: string;
   tasks?: readonly ExtractedTask[];
   attachments?: readonly NoteAttachment[];
+  excerpt?: string;
 } {
   if (links === undefined) return {};
   return {
@@ -216,13 +220,15 @@ export function linksField(
     ...(picture !== undefined ? { picture } : {}),
     ...(extras?.tasks.length ? { tasks: extras.tasks } : {}),
     ...(extras?.attachments.length ? { attachments: extras.attachments } : {}),
+    ...(extras ? { excerpt: extras.excerpt } : {}),
   };
 }
 
-/** What a body's walk reads besides its links (LINKS_VERSION 4). */
+/** What a body's walk reads besides its links (LINKS_VERSION 5). */
 export interface BodyExtras {
   readonly tasks: readonly ExtractedTask[];
   readonly attachments: readonly NoteAttachment[];
+  readonly excerpt: string;
 }
 
 /** Whether a stored note's links were computed by an older build, or never. */
@@ -266,5 +272,6 @@ export function withoutLinks(record: NoteRecord): NoteRecord {
   delete copy.picture;
   delete copy.tasks;
   delete copy.attachments;
+  delete copy.excerpt;
   return copy;
 }

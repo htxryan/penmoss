@@ -3,15 +3,9 @@
  * editor: used by the replica keeper when another writer changed a record
  * (multi-window safety), by the git engine (A860) and for conflict copies (A1735).
  */
-import { walkDoc, type DocJson } from '@penmoss/core/doc-json';
+import { walkDoc } from '@penmoss/core/doc-json';
 import { ulid } from '@penmoss/core/ids';
-import {
-  extractAttachments,
-  extractKeyRefs,
-  extractLinks,
-  firstPicture,
-} from '@penmoss/core/links';
-import { extractTasks } from '@penmoss/core/tasks';
+import { extractKeyRefs, extractLinks, firstPicture } from '@penmoss/core/links';
 import { parseAttachmentPath } from '@penmoss/core/attachments';
 import { noteHeadings } from '@penmoss/core/search';
 import * as Y from '@y/y';
@@ -28,7 +22,6 @@ import {
 } from './note';
 import {
   linksField,
-  type BodyExtras,
   needsLinks,
   needsValues,
   valuesField,
@@ -48,8 +41,8 @@ import { NOTE_META } from './note';
 import { NOTE_ROOT } from './replica';
 import { META_TAG_PREFIX, noteTags } from './tags';
 import { isPropertyAttr, propertyTypesOf, propertyValuesOf } from './properties';
-import { bodyJson, createYjs14Replica } from './yjs14';
-import { noteExcerpt } from '@penmoss/core/note-text';
+import { bodyExtras, bodyJson, createYjs14Replica } from './yjs14';
+import { noteExcerpt, noteText } from '@penmoss/core/note-text';
 import { displayTitle } from '@penmoss/core/titles';
 
 /** Appended to a conflict copy's title (A1735). */
@@ -96,18 +89,15 @@ export function fillRecord(record: NoteRecord): NoteRecord {
     const values = needsValues(record)
       ? valuesField(propertyValuesOf(doc), kindOf(doc), createdOf(doc), readKey(doc))
       : {};
-    // An item stored by a build that read it as a note (VALUES_VERSION 3) gets its files' text.
-    const text = needsValues(record) && isItem(doc) ? { text: itemSearchText(doc) } : {};
+    // Read again with the links: an older build left out the words links show (LINKS_VERSION 5),
+    // and stored an item as a note (VALUES_VERSION 3).
+    const item = isItem(doc);
+    const text = item ? { text: itemSearchText(doc) } : body ? { text: noteText(body) } : {};
     const base = needsLinks(record) ? withoutLinks(record) : record;
     return { ...base, ...links, ...values, ...text, rev: newRev() };
   } finally {
     doc.destroy();
   }
-}
-
-/** A body's tasks and attachments, read with its links (LINKS_VERSION 4). */
-function bodyExtras(body: DocJson): BodyExtras {
-  return { tasks: extractTasks(body), attachments: extractAttachments(body) };
 }
 
 /** A new `rev` for a record write. */
@@ -140,7 +130,7 @@ export function recordFromDoc(noteId: string, doc: Y.Doc, fields: RecordFields):
     engine: replica.engine,
     update: replica.encodeStateAsUpdate(),
     stateVector: replica.encodeStateVector(),
-    text: isItem(doc) ? itemSearchText(doc) : replica.plainText(),
+    text: isItem(doc) ? itemSearchText(doc) : noteText(body),
     title: readTitle(doc),
     ...linksField(extractLinks(body), firstPicture(body), extractKeyRefs(body), bodyExtras(body)),
     tags: noteTags(doc),
@@ -366,7 +356,8 @@ export function toMeta(record: NoteRecord): NoteMeta {
     noteId: record.noteId,
     engine: record.engine,
     title: title.slice(0, TITLE_LENGTH),
-    excerpt: noteExcerpt(body),
+    // An item has no body: its excerpt is its files' words.
+    excerpt: record.excerpt || noteExcerpt(body),
     tags: record.tags ?? [],
     ...propertyTypesField(record.propertyTypes ?? {}),
     ...propertiesField(record.properties ?? {}),

@@ -52,10 +52,11 @@ export class LinksIndex {
           const before = local.get(noteId);
           const meta = toMeta(stored);
           local.set(noteId, meta);
-          // Links to draw, or values and kinds the list now carries for bases.
+          // Links to draw, an excerpt to show, or values and kinds the list now carries for bases.
           found ||=
             Boolean(stored.links?.length) ||
             meta.properties !== undefined ||
+            meta.excerpt !== before?.excerpt ||
             (meta.kind ?? 'note') !== (before?.kind ?? 'note');
         }
         await new Promise((resolve) => setTimeout(resolve, 0));

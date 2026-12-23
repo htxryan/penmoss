@@ -120,6 +120,8 @@ export interface NoteText {
   readonly deleted: boolean;
   /** Absent for a note; a base (PEN-27) is never searched. */
   readonly kind?: NoteRecord['kind'];
+  /** The `LINKS_VERSION` its text was read at. */
+  readonly linksVersion?: number;
 }
 
 export class NoteStore implements ReplicaStore, AttachmentStore {
@@ -554,6 +556,7 @@ export class NoteStore implements ReplicaStore, AttachmentStore {
           updatedAt: record.updatedAt,
           deleted: record.deleted ?? false,
           ...(record.kind && record.kind !== 'note' ? { kind: record.kind } : {}),
+          ...(record.linksVersion !== undefined ? { linksVersion: record.linksVersion } : {}),
         });
         current.continue();
       };
