@@ -5,6 +5,7 @@
  */
 import { parseMarkdown, serializeMarkdown } from '@penmoss/core';
 import { TextSelection } from '@tiptap/pm/state';
+import { mentionPattern } from '@penmoss/core/whole-word';
 import { yUndoPluginKey } from '@y/prosemirror';
 import { describe, expect, it } from 'vitest';
 import {
@@ -243,6 +244,43 @@ describe('Outgoing Links (PEN-373)', () => {
       { id: 'cap', title: 'Quick Capture', count: 2 },
       { id: 'sync', title: 'Sync Design', count: 1 },
     ]);
+  });
+
+  it('finds what one pattern of every name finds, whatever the names begin with', () => {
+    const titles = [
+      'Penmoss',
+      'Penmoss Plan',
+      '(Draft) Budget',
+      '#1 Garden',
+      '_private notes',
+      'straße',
+      'Σίσυφος',
+      'C++',
+      '2026-12-23',
+      '日本 旅行',
+      'Café au lait',
+      'plan b',
+      'Unnamed Here',
+    ];
+    const text =
+      'PENMOSS plan and penmoss, the (draft) budget; #1 garden, _Private Notes, STRASSE and Straße. ' +
+      'ΣΊΣΥΦΟΣ pushes c++ on 2026-12-23 to 日本 旅行. CAFÉ AU LAIT, plan bee, Plan B. my_penmoss.';
+    const every = mentionPattern(titles, 'giu')!;
+    const expected = new Map<string, number>();
+    for (const [found] of text.matchAll(every)) {
+      const title = titles.find((each) => each.toLocaleLowerCase() === found.toLocaleLowerCase())!;
+      expected.set(title, (expected.get(title) ?? 0) + 1);
+    }
+    expect(expected.size).toBeGreaterThan(9);
+    const collab = open('x');
+    const { state, view } = collab.editor;
+    view.dispatch(state.tr.insertText(text, 1, 2));
+    const out = outgoingOf(
+      collab.editor.state.doc,
+      'self',
+      mentionMatcher(titles.map((title) => ({ id: title, title, names: [] }))),
+    );
+    expect(new Map(out.mentions.map(({ title, count }) => [title, count]))).toEqual(expected);
   });
 
   it('leaves out notes it already links to', () => {

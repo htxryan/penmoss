@@ -4,6 +4,7 @@ import {
   mentionMatcher,
   outgoingOf,
   pointLinks,
+  type MentionMatcher,
   type MentionTarget,
   type Outgoing,
 } from '@penmoss/editor';
@@ -40,6 +41,31 @@ const RELOAD_DELAY_MS = 800;
 /** How long typing must pause before Outgoing Links looks at the note again (PEN-373). */
 const OUTGOING_DELAY_MS = 300;
 
+/** Matches the names of a list's notes: built again only when a title or an alias changes. */
+function notesMatcher(): (list: ReturnType<typeof useNoteList>) => MentionMatcher {
+  let targets = new Map<string, MentionTarget>();
+  let matcher = mentionMatcher([]);
+  return (list) => {
+    const next = new Map<string, MentionTarget>();
+    let changed = false;
+    for (const entry of list) {
+      if (entry.kind === 'base') continue;
+      const title = displayTitle(entry.title);
+      const names = aliasesOf(entry.properties);
+      const known = targets.get(entry.id);
+      const same =
+        known?.title === title &&
+        known.names.length === names.length &&
+        names.every((name, i) => name === known.names[i]);
+      next.set(entry.id, same ? known : { id: entry.id, title, names });
+      changed ||= !same;
+    }
+    if (changed || next.size !== targets.size) matcher = mentionMatcher([...next.values()]);
+    targets = next;
+    return matcher;
+  };
+}
+
 /**
  * Outgoing Links (PEN-373): read from the open editor as it changes (typing pauses), or, with no
  * editor (a base's or plugin item's panel), from the note's stored links, with no mentions.
@@ -50,29 +76,8 @@ function useOutgoing(
   list: ReturnType<typeof useNoteList>,
   localLinks: () => ReturnType<ReturnType<typeof useNotes>['localLinks']>,
 ): Outgoing {
-  // Every note's names, matched in one pass: built again only when a title or alias changes.
-  const namesKey = useMemo(
-    () =>
-      list
-        .filter((entry) => entry.kind !== 'base')
-        .map(
-          (entry) =>
-            `${entry.id}\u0001${entry.title}\u0001${aliasesOf(entry.properties).join('\u0001')}`,
-        )
-        .join('\u0000'),
-    [list],
-  );
-  const matcher = useMemo(() => {
-    const targets: MentionTarget[] = list
-      .filter((entry) => entry.kind !== 'base')
-      .map((entry) => ({
-        id: entry.id,
-        title: displayTitle(entry.title),
-        names: aliasesOf(entry.properties),
-      }));
-    return mentionMatcher(targets);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `namesKey` stands for the list.
-  }, [namesKey]);
+  const [matcherOf] = useState(notesMatcher);
+  const matcher = useMemo(() => matcherOf(list), [matcherOf, list]);
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     if (!editor) return;
