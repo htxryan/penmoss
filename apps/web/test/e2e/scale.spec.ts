@@ -122,6 +122,11 @@ test('measures the window on a big notebook @perf', async ({ browser }) => {
     () => ready(),
   );
   await step(
+    'open Backlinks',
+    () => page.getByTestId('note-tab-backlinks').click(),
+    () => page.getByTestId('backlinks').waitFor(),
+  );
+  await step(
     'expand a folder',
     () => tree.getByRole('treeitem').first().click(),
     () => page.waitForTimeout(0),
@@ -203,6 +208,15 @@ test('measures the window on a big notebook @perf', async ({ browser }) => {
     () => quick.getByRole('option').filter({ hasText: 'Typed at scale' }).first().waitFor(),
   );
   await page.keyboard.press('Escape');
+
+  await page.keyboard.press('ControlOrMeta+KeyP');
+  await quick.getByRole('combobox').fill('Scale base');
+  await quick.getByRole('option').filter({ hasText: 'Scale base' }).first().waitFor();
+  await step(
+    'open a base over every note',
+    () => page.keyboard.press('Enter'),
+    () => page.getByTestId('base-count').waitFor(),
+  );
 
   for (const [what, path] of [
     ['Tags', '/tags'],
