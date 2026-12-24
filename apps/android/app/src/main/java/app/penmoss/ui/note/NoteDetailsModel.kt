@@ -14,6 +14,8 @@ import app.penmoss.engine.api.PropertyName
 import app.penmoss.engine.api.PropertyOption
 import app.penmoss.engine.api.PropertySchemaEntry
 import app.penmoss.engine.attempt
+import app.penmoss.ui.common.Said
+import app.penmoss.ui.common.SnackbarTone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -29,7 +31,7 @@ internal class NoteDetailsModel(
     val controller: NoteEditorController,
     private val context: Context,
     private val scope: CoroutineScope,
-    private val say: suspend (String) -> Unit,
+    private val say: (Said) -> Unit,
 ) {
     var propertySchema by mutableStateOf<Map<String, PropertySchemaEntry>>(emptyMap())
         private set
@@ -63,7 +65,7 @@ internal class NoteDetailsModel(
     fun copyKey(key: String) {
         val clipboard = context.getSystemService(ClipboardManager::class.java)
         clipboard?.setPrimaryClip(ClipData.newPlainText("Note Key", key))
-        scope.launch { say("Copied $key") }
+        say(Said("Copied $key", SnackbarTone.Done))
     }
 
     fun reassignKey() {
@@ -75,9 +77,9 @@ internal class NoteDetailsModel(
                 graph.sync.syncNow()
                 reply.key
             }.onSuccess { nextKey ->
-                if (nextKey != null) say("Reassigned to $nextKey")
+                if (nextKey != null) say(Said("Reassigned to $nextKey", SnackbarTone.Done))
             }.onFailure { err ->
-                say(err.message ?: "Could not reassign key.")
+                say(Said(err.message ?: "Couldn’t reassign the key.", SnackbarTone.Error))
             }
             keyBusy = false
         }
@@ -91,7 +93,7 @@ internal class NoteDetailsModel(
                 graph.database.notes().updateNoteKey(noteId, reply.key)
                 graph.sync.syncNow()
             }.onFailure { err ->
-                say(err.message ?: "Could not update key.")
+                say(Said(err.message ?: "Couldn’t change the key.", SnackbarTone.Error))
             }
             keyBusy = false
             editingKey = false
@@ -183,7 +185,7 @@ internal class NoteDetailsModel(
     fun editPropertyOptions(name: String, edit: OptionsEdit) {
         scope.launch {
             attempt { setSchema(name, propertySchema[name]?.type, edit.options, edit.renames) }
-                .onFailure { say("Couldn’t save the options for $name. Try again.") }
+                .onFailure { say(Said("Couldn’t save the options for $name. Try again.", SnackbarTone.Error)) }
         }
     }
 }

@@ -4,6 +4,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import app.penmoss.data.NoteStore
+import app.penmoss.ui.common.Said
+import app.penmoss.ui.common.SnackbarTone
 
 /**
  * Copy Agent Reference (T52 item 4; shortened by PEN-69; version 3 in PEN-155): one line of plain
@@ -60,6 +62,12 @@ object AgentReference {
         val write = set ?: context.getSystemService(ClipboardManager::class.java)?.let { it::setPrimaryClip }
             ?: return "Copying wasn’t allowed here"
         return if (runCatching { write(ClipData.newPlainText("Penmoss", reference)) }.isSuccess) COPIED else "Copying wasn’t allowed here"
+    }
+
+    /** [copy], with its tone; [reference] is null for a note no longer on this phone. */
+    fun copyAndSay(context: Context, reference: String?): Said {
+        val said = reference?.let { copy(context, it) } ?: "This note isn’t on this phone any more"
+        return Said(said, if (said == COPIED) SnackbarTone.Done else SnackbarTone.Error)
     }
 }
 

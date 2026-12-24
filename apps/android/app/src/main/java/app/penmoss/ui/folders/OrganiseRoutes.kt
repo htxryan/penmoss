@@ -5,10 +5,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.NotebookGraph
+import app.penmoss.data.ItemPlace
 import app.penmoss.data.NoteStore
 import app.penmoss.ui.common.FolderChoice
 import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.Said
+import app.penmoss.ui.common.SaidUndoable
 import app.penmoss.ui.common.SnackbarTone
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -39,25 +41,45 @@ fun FolderPickerForMove(graph: NotebookGraph, title: String, current: String?, e
     FolderPickerSheet(title, choices, current?.takeIf { id -> choices.any { it.id == id } }, onPick, onDismiss)
 }
 
-/**
- * Moves a note on this phone and has it filed on the engine when it can be (T38): at once
- * online, after the next pass that reaches Penmoss offline. Returns what to tell the person.
- */
-suspend fun moveNoteAndSay(graph: NotebookGraph, noteId: String, folderId: String?): Said {
-    val result = graph.store.placement.moveNote(noteId, folderId)
-    if (result == NoteStore.Move.MOVED) graph.sync.requestSync()
-    val name = folderId?.let { id -> graph.store.folders.observeFolders().first().firstOrNull { it.id == id }?.name?.ifBlank { null } }
-        ?: if (folderId == null) Items.THE_TOP_LEVEL else "the folder"
-    return oneMoveSaid(result, name)
+/** Where a move went, as its snackbar names it: “Garden”, or the top level (A2041). */
+suspend fun folderWhere(graph: NotebookGraph, folderId: String?): String {
+    if (folderId == null) return Items.THE_TOP_LEVEL
+    val name = graph.store.folders.observeFolders().first().firstOrNull { it.id == folderId }?.name ?: return "the folder"
+    return "“${Items.folderName(name)}”"
 }
 
 /**
- * What one note's move says (T38), with [name] for where it went. A folder gone from the phone is
- * said as that (#137, A658); its name went with it.
+ * Moves a note on this phone and has it filed on the engine when it can be (T38): at once
+ * online, after the next pass that reaches Penmoss offline. Returns what to tell the person, with
+ * the Undo that puts it back where it was (A2041).
  */
-internal fun oneMoveSaid(result: NoteStore.Move, name: String): Said = when (result) {
-    NoteStore.Move.MOVED -> Said("Moved to $name.", SnackbarTone.Done)
-    NoteStore.Move.ALREADY_THERE -> Said("Already in $name.", SnackbarTone.Info)
+suspend fun moveNoteAndSay(graph: NotebookGraph, noteId: String, folderId: String?): SaidUndoable {
+    val store = graph.store
+    val before = store.placement.placesOf(listOf(noteId))
+    val result = store.placement.moveNote(noteId, folderId)
+    if (result == NoteStore.Move.MOVED) graph.sync.requestSync()
+    val said = oneMoveSaid(result, Items.noteTitle(store.editor.noteTitle(noteId).orEmpty()), folderWhere(graph, folderId))
+    return SaidUndoable(said, if (result == NoteStore.Move.MOVED) putBackAndSay(store, before) { graph.sync.requestSync() } else null)
+}
+
+/** A move's Undo: every note back in its folder at its place, silent unless one could not go (A2041). */
+internal fun putBackAndSay(store: NoteStore, before: List<ItemPlace>, requestSync: () -> Unit): suspend () -> Said? = {
+    val refused = store.placement.putBack(before)
+    if (refused < before.size) requestSync()
+    when {
+        refused == 0 -> null
+        before.size == 1 -> Said("It couldn’t go back: the note or its folder isn’t on this phone any more.", SnackbarTone.Error)
+        else -> Said("$refused of ${before.size} notes couldn’t go back: they or their folder aren’t on this phone any more.", SnackbarTone.Error)
+    }
+}
+
+/**
+ * What the move of one note, [title], says (T38), in the Mac's words, with [where] it went
+ * ([folderWhere]). A folder gone from the phone is said as that (#137, A658); its name went with it.
+ */
+internal fun oneMoveSaid(result: NoteStore.Move, title: String, where: String): Said = when (result) {
+    NoteStore.Move.MOVED -> Said("Moved “$title” to $where", SnackbarTone.Done)
+    NoteStore.Move.ALREADY_THERE -> Said("Already in $where.", SnackbarTone.Info)
     NoteStore.Move.REFUSED -> Said("This note can’t be moved.", SnackbarTone.Error)
     NoteStore.Move.NO_FOLDER -> Said(FOLDER_GONE, SnackbarTone.Error)
 }
@@ -81,15 +103,24 @@ suspend fun renameFolderAndSay(graph: NotebookGraph, id: String, name: String): 
     return if (ok) Said("Renamed to “$name”.", SnackbarTone.Done) else Said(FOLDER_GONE, SnackbarTone.Error)
 }
 
-suspend fun moveFolderAndSay(graph: NotebookGraph, id: String, parentId: String?): Said {
+suspend fun moveFolderAndSay(graph: NotebookGraph, id: String, parentId: String?): SaidUndoable {
+    val before = graph.store.folders.placeOf(id)
     val result = graph.store.folders.moveFolder(id, parentId)
-    if (result == NoteStore.FolderMove.MOVED) graph.sync.requestSync()
-    val name = parentId?.let { pid -> graph.store.folders.observeFolders().first().firstOrNull { it.id == pid }?.name?.ifBlank { null } }
-        ?: if (parentId == null) Items.THE_TOP_LEVEL else "the folder"
+    val where = folderWhere(graph, parentId)
     return when (result) {
-        NoteStore.FolderMove.MOVED -> Said("Moved to $name.", SnackbarTone.Done)
-        NoteStore.FolderMove.ALREADY_THERE -> Said("Already in $name.", SnackbarTone.Info)
-        NoteStore.FolderMove.REFUSED -> Said("That folder can’t move there.", SnackbarTone.Error)
+        NoteStore.FolderMove.MOVED -> {
+            graph.sync.requestSync()
+            SaidUndoable(Said("Moved ${folderWhere(graph, id)} to $where", SnackbarTone.Done)) {
+                if (before != null && graph.store.folders.putBack(before)) {
+                    graph.sync.requestSync()
+                    null
+                } else {
+                    Said("The folder couldn’t go back: the one it was in isn’t on this phone any more.", SnackbarTone.Error)
+                }
+            }
+        }
+        NoteStore.FolderMove.ALREADY_THERE -> SaidUndoable(Said("Already in $where.", SnackbarTone.Info))
+        NoteStore.FolderMove.REFUSED -> SaidUndoable(Said("That folder can’t move there.", SnackbarTone.Error))
     }
 }
 

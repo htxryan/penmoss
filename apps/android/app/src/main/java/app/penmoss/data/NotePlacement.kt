@@ -34,6 +34,36 @@ class NotePlacement(
     enum class Move { MOVED, ALREADY_THERE, REFUSED, NO_FOLDER }
 
     /**
+     * Where each of [ids] is now, in the order shown, for a move about to be made to offer Undo
+     * (A2041). One the phone does not list has no place.
+     */
+    suspend fun placesOf(ids: List<String>): List<ItemPlace> = db.withTransaction {
+        val moving = ids.toSet()
+        ids.mapNotNull { notes.note(it)?.takeUnless { note -> note.deleted || note.gone } }
+            .groupBy { it.folderId }
+            .flatMap { (folderId, rows) -> placesAmong(notes.positionsIn(folderId), folderId, rows.mapTo(HashSet()) { it.id }, moving) }
+    }
+
+    /**
+     * Puts notes back where [placesOf] found them: at once on this phone, each then filed there as
+     * any move is. Returns how many could not go back (gone since, or their folder is).
+     */
+    suspend fun putBack(places: List<ItemPlace>): Int = db.withTransaction {
+        places.count { place ->
+            when (moveNote(place.id, place.parentId)) {
+                Move.MOVED -> {
+                    notes.place(place.id, place.parentId, place.position)
+                    if (place.next != null) notes.setPlace(place.id, place.next, null)
+                    false
+                }
+                // Moved back already, here or on another device.
+                Move.ALREADY_THERE -> false
+                Move.REFUSED, Move.NO_FOLDER -> true
+            }
+        }
+    }
+
+    /**
      * Where the lists show a note: where a move not filed yet takes it, else where the tree has it.
      */
     suspend fun folderOf(noteId: String): String? = notes.note(noteId)?.folderId
@@ -87,4 +117,24 @@ class NotePlacement(
         /** Sorts after every key it is appended to: the highest UTF-16 code unit. */
         const val END_KEY = "\uFFFF"
     }
+}
+
+/** An item among its siblings: what a folder's order is read from. */
+data class SiblingRow(val id: String, val position: String)
+
+/**
+ * Where a note or folder was before a move, for its Undo (A2041): its folder (null: the top level),
+ * its place there, and the [next] item that stayed (null: it was last), which the engine is given.
+ */
+data class ItemPlace(val id: String, val parentId: String?, val position: String, val next: String?)
+
+/** The places of [wanted] among [siblings] in [parentId], in the order shown; [moving] items anchor nothing. */
+internal fun placesAmong(siblings: List<SiblingRow>, parentId: String?, wanted: Set<String>, moving: Set<String> = wanted): List<ItemPlace> {
+    var next: String? = null
+    val places = ArrayList<ItemPlace>(wanted.size)
+    for (row in siblings.sortedWith { a, b -> FolderTree.compareOrder(a.position, a.id, b.position, b.id) }.asReversed()) {
+        if (row.id in wanted) places += ItemPlace(row.id, parentId, row.position, next)
+        if (row.id !in moving) next = row.id
+    }
+    return places.asReversed()
 }

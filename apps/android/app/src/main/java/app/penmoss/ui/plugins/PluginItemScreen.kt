@@ -75,6 +75,7 @@ import app.penmoss.ui.note.NoteDetailsDialogs
 import app.penmoss.ui.note.NoteDetailsModel
 import app.penmoss.ui.note.NoteDetailsSheet
 import app.penmoss.ui.note.toggleQuickAccess
+import app.penmoss.ui.trash.InTrashNotice
 import kotlinx.coroutines.launch
 
 private enum class ItemSheet { Actions, Rename, Info, Move, History }
@@ -100,6 +101,7 @@ fun PluginItemRoute(
     onCopyAgentReference: () -> Unit = {},
     onOpenNote: (String) -> Unit = {},
     say: (Said) -> Unit = {},
+    sayUndoable: (Said, suspend () -> Said?) -> Unit = { said, _ -> say(said) },
 ) {
     val note by remember(id) { graph.store.editor.observeNote(id) }.collectAsStateWithLifecycle(initialValue = null)
     val looks by PluginKinds.looks.collectAsState()
@@ -156,6 +158,7 @@ fun PluginItemRoute(
     ) { padding ->
         if (on && controller != null) {
             Column(Modifier.fillMaxSize().padding(padding)) {
+                InTrashNotice(graph, id, look.name.lowercase(), say)
                 // Its kind's views (PEN-297 T6): on a phone, Preview and Source; Side by Side where there's room.
                 val wide = LocalConfiguration.current.screenWidthDp >= WIDE_DP
                 val views = plugin.kinds.firstOrNull { it.kind == kind }?.views.orEmpty().filter { wide || !it.wide }
@@ -184,43 +187,46 @@ fun PluginItemRoute(
             }
             return@Scaffold
         }
-        Column(
-            Modifier.fillMaxSize().padding(padding).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Icon(
-                KindIcons.of(look.icon),
-                contentDescription = null,
-                Modifier.size(28.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            when {
-                plugins.summary == null -> Unit
-                else -> {
-                    Text(
-                        "$title is ${aKind(look.name)}, from ${plugin?.name ?: look.pluginName}.",
-                        Modifier.testTag("pluginItemOff"),
-                        textAlign = TextAlign.Center,
-                    )
-                    if (plugin != null) {
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            InTrashNotice(graph, id, look.name.lowercase(), say)
+            Column(
+                Modifier.weight(1f).fillMaxWidth().padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(
+                    KindIcons.of(look.icon),
+                    contentDescription = null,
+                    Modifier.size(28.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                when {
+                    plugins.summary == null -> Unit
+                    else -> {
                         Text(
-                            if (plugin.status == "paused") "${plugin.name} now asks for more than it was allowed here."
-                            else "${plugin.name} is turned off here.",
+                            "$title is ${aKind(look.name)}, from ${plugin?.name ?: look.pluginName}.",
+                            Modifier.testTag("pluginItemOff"),
                             textAlign = TextAlign.Center,
-                            style = MaterialTheme.roles.body,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Button(
-                            onClick = trackedClick("plugin.item.turn-on") { asking = true },
-                            modifier = Modifier.testTag("pluginItemTurnOn"),
-                        ) { Text("Turn On ${plugin.name}…") }
-                    } else {
-                        Text(
-                            "That plugin isn’t in this notebook, so it can’t open here.",
-                            textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        if (plugin != null) {
+                            Text(
+                                if (plugin.status == "paused") "${plugin.name} now asks for more than it was allowed here."
+                                else "${plugin.name} is turned off here.",
+                                textAlign = TextAlign.Center,
+                                style = MaterialTheme.roles.body,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Button(
+                                onClick = trackedClick("plugin.item.turn-on") { asking = true },
+                                modifier = Modifier.testTag("pluginItemTurnOn"),
+                            ) { Text("Turn On ${plugin.name}…") }
+                        } else {
+                            Text(
+                                "That plugin isn’t in this notebook, so it can’t open here.",
+                                textAlign = TextAlign.Center,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }
@@ -268,7 +274,7 @@ fun PluginItemRoute(
             current = note?.folderId,
             onPick = { folder ->
                 sheet = null
-                scope.launch { say(moveNoteAndSay(graph, id, folder)) }
+                scope.launch { moveNoteAndSay(graph, id, folder).through(say, sayUndoable) }
             },
             onDismiss = { sheet = null },
         )
@@ -307,7 +313,7 @@ fun PluginItemRoute(
 private fun ItemMetadata(graph: NotebookGraph, controller: NoteEditorController, item: NoteEntity?, say: (Said) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val details = remember(controller) { NoteDetailsModel(graph, controller.noteId, controller, context, scope) { say(Said(it, SnackbarTone.Info)) } }
+    val details = remember(controller) { NoteDetailsModel(graph, controller.noteId, controller, context, scope, say) }
     val info by controller.info.collectAsStateWithLifecycle()
     val tags by controller.tags.collectAsStateWithLifecycle()
     val state by controller.state.collectAsStateWithLifecycle()
@@ -405,7 +411,7 @@ private fun ActionsSheet(
                 if (pinned) "note.menu.quick-access.unpin" else "note.menu.quick-access.pin",
                 {
                     then(null)
-                    say(Said(toggleQuickAccess(graph, id), SnackbarTone.Done))
+                    say(toggleQuickAccess(graph, id))
                 },
             )
             // While the Homepage plugin is on in the Primary Notebook (PEN-389).

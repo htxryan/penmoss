@@ -1010,6 +1010,7 @@ private fun JsonObjectBuilder.encodeFromParityFound(m: ParityFromEditor.Found) {
     put("noteId", m.noteId)
     put("pattern", m.pattern.wire)
     put("count", m.count)
+    put("replaceable", m.replaceable)
     put("current", m.current)
     put("editable", m.editable)
 }
@@ -1462,10 +1463,12 @@ private fun decodeFromParitySource(noteId: String, obj: JsonObject): ParityFromE
 private fun decodeFromParityFound(noteId: String, obj: JsonObject): ParityFromEditor.Found? {
     val pattern = FindPattern.of(obj["pattern"].asStr()) ?: return null
     val count = obj["count"].asInt()?.takeIf { it >= 0 && it <= 1000 } ?: return null
+    val replaceable = obj["replaceable"].asInt()?.takeIf { it >= 0 && it <= 1000 } ?: return null
     val current = obj["current"].asInt()?.takeIf { it >= -1 } ?: return null
     val editable = obj["editable"].asBool() ?: return null
+    if (replaceable > count) return null
     if (if (count == 0) current != -1 else current !in -1 until count) return null
-    return ParityFromEditor.Found(noteId, pattern, count, current, editable)
+    return ParityFromEditor.Found(noteId, pattern, count, replaceable, current, editable)
 }
 
 private fun decodeFromParityBlockDeleted(noteId: String, obj: JsonObject): ParityFromEditor.BlockDeleted? {

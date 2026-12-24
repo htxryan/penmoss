@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.penmoss.analytics.Analytics
 import app.penmoss.analytics.trackedClick
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The widest a snackbar grows; past it, its text wraps (PEN-63). */
 val SNACKBAR_MAX_WIDTH = 380.dp
@@ -73,6 +74,17 @@ data class PenmossSnackbarVisuals(
  */
 data class Said(val text: String, val tone: SnackbarTone)
 
+/**
+ * What an action said, with the Undo that takes it back (A2041); null where there is nothing to
+ * undo. What the undo says, if anything, is said next.
+ */
+data class SaidUndoable(val said: Said, val undo: (suspend () -> Said?)? = null) {
+    /** Says it: with Undo through [undoable] when there is one, else through [plain]. */
+    fun through(plain: (Said) -> Unit, undoable: (Said, suspend () -> Said?) -> Unit) {
+        if (undo == null) plain(said) else undoable(said, undo)
+    }
+}
+
 /** Shows [message] with [tone]'s leading glyph, as `showSnackbar` does otherwise; with a dismiss (×) counted as [dismissEvent] when one is named. */
 suspend fun SnackbarHostState.say(
     message: String,
@@ -81,6 +93,27 @@ suspend fun SnackbarHostState.say(
     dismissEvent: String? = null,
     duration: SnackbarDuration = if (actionLabel == null) SnackbarDuration.Short else SnackbarDuration.Indefinite,
 ): SnackbarResult = showSnackbar(PenmossSnackbarVisuals(message, tone, actionLabel, dismissEvent, duration))
+
+/** Says [said] in place of the snackbar showing, as the web's toasts replace each other, so none waits its turn. */
+suspend fun SnackbarHostState.sayNow(said: Said) {
+    currentSnackbarData?.dismiss()
+    say(said.text, said.tone)
+}
+
+/** How long a change's Undo is offered, as the Mac's toasts (`TAG_DONE_MS`, `MOVED_MS`). */
+internal const val UNDO_OFFER_MS = 8_000L
+
+/**
+ * Says [said] with Undo for [undoFor], in place of the snackbar showing; true when it was pressed.
+ * Its time up, its snackbar goes with it. It takes down no other: one said meanwhile, which put
+ * this one away, is the one to read.
+ */
+suspend fun SnackbarHostState.sayWithUndo(said: Said, undoFor: Long = UNDO_OFFER_MS): Boolean {
+    currentSnackbarData?.dismiss()
+    return withTimeoutOrNull(undoFor) {
+        say(said.text, said.tone, actionLabel = "Undo", duration = SnackbarDuration.Indefinite)
+    } == SnackbarResult.ActionPerformed
+}
 
 /** What a snackbar is drawn with: the theme's raised surface, text, accent and border. */
 internal data class SnackbarColours(val container: Color, val content: Color, val action: Color, val muted: Color, val border: Color, val danger: Color)

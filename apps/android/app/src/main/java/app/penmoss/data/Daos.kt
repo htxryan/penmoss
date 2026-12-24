@@ -204,11 +204,12 @@ interface NoteDao {
      * records the folder, A430) or it is a periodic note (filed through the daily intent, which
      * restores it under Journal, T40 P5, A144): filing would otherwise put it back in the tree.
      * A note moved to Trash here and not sent yet is filed first, so the engine records the
-     * folder this phone had it in (A430).
+     * folder this phone had it in (A430). In the order they show in, so several moved to one folder's
+     * end, or put back before the same note (A2041), arrive in that order.
      */
     @Query(
         "SELECT * FROM notes WHERE toFile = 1 AND gone = 0 AND (deleted = 0 OR trashChange = 1 OR fileKind IS NOT NULL) AND (clock > 0 OR (contentClock >= 0 " +
-            "AND NOT EXISTS (SELECT 1 FROM updates u WHERE u.noteId = notes.id AND u.state = 1)))",
+            "AND NOT EXISTS (SELECT 1 FROM updates u WHERE u.noteId = notes.id AND u.state = 1))) ORDER BY position, id",
     )
     suspend fun readyToFile(): List<NoteEntity>
 
@@ -241,6 +242,10 @@ interface NoteDao {
     @Transaction
     @Query("SELECT * FROM notes WHERE folderId IS :folderId AND deleted = 0 AND gone = 0")
     suspend fun inFolder(folderId: String?): List<NoteEntity>
+
+    /** A folder's live notes and where each shows, without their text: what a move's Undo puts back (A2041). */
+    @Query("SELECT id, position FROM notes WHERE folderId IS :folderId AND deleted = 0 AND gone = 0")
+    suspend fun positionsIn(folderId: String?): List<SiblingRow>
 
     /** Live notes filed in any of these folders (T40 P4, NT4): what a folder delete moves up. */
     @Transaction

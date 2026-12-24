@@ -85,6 +85,26 @@ class FolderOps(
         FolderMove.MOVED
     }
 
+    /** Where a folder is now, for a move about to be made to offer Undo (A2041); null for one not on this phone. */
+    suspend fun placeOf(id: String): ItemPlace? = db.withTransaction {
+        val folder = db.folders().get(id) ?: return@withTransaction null
+        placesAmong(db.folders().children(folder.parentId).map { SiblingRow(it.id, it.position) }, folder.parentId, setOf(id)).single()
+    }
+
+    /** Puts a folder back where [placeOf] found it, queued as any move is. False when it can't go there any more. */
+    suspend fun putBack(place: ItemPlace): Boolean = db.withTransaction {
+        when (moveFolder(place.id, place.parentId)) {
+            FolderMove.REFUSED -> false
+            // Moved back already, here or on another device.
+            FolderMove.ALREADY_THERE -> true
+            FolderMove.MOVED -> {
+                // Last there, it is at the end already.
+                if (place.next != null) reorderFolder(place.id, place.next, null)
+                true
+            }
+        }
+    }
+
     /**
      * Merge Them (PEN-311 item 10): [id]'s notes and folders go into [into] here at once, a folder
      * of the same name merged in turn, and [id] goes; one change queued, which the engine does

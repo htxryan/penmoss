@@ -115,12 +115,58 @@ class RootSnackbarTest {
         says { root.createFolder("Garden", null) }
         val garden = folderNamed("Garden")
         assertEquals(
-            Said("Moved 2 notes to Garden.", SnackbarTone.Done),
+            Said("Moved 2 notes to “Garden”", SnackbarTone.Done),
             says { root.moveNotes(listOf(Picked("n1", "Soup"), Picked("n2", "Tea")), garden) },
         )
-        assertEquals(Said("Moved to the top level.", SnackbarTone.Done), says { root.moveNote("n1", null) })
+        assertEquals(Said("Moved “Soup” to the top level", SnackbarTone.Done), says { root.moveNote("n1", null) })
         assertEquals(Said("Already in the top level.", SnackbarTone.Info), says { root.moveNote("n1", null) })
         assertEquals(null, ShadowToast.getTextOfLatestToast())
+    }
+
+    /** A2041: Undo puts it back; a snackbar said right after another with Undo stays on screen. */
+    @Test
+    fun undoPutsAFolderAndANoteBack() {
+        runBlocking { graph.database.notes().insert(NoteEntity("n1", title = "Soup")) }
+        says { root.createFolder("Garden", null) }
+        says { root.createFolder("Beds", null) }
+        val garden = folderNamed("Garden")
+        val beds = folderNamed("Beds")
+        assertEquals(Said("Moved “Garden” to “Beds”", SnackbarTone.Done), says { root.moveFolder(garden, beds) })
+        undo { runBlocking { graph.database.folders().get(garden)!!.parentId } == null }
+        // In its place too: Garden came before Beds.
+        val order = runBlocking { graph.store.folders.observeFolders().first() }.sortedBy { it.position }.map { it.name }
+        assertEquals(listOf("Garden", "Beds"), order)
+        assertEquals(Said("Moved “Soup” to “Beds”", SnackbarTone.Done), says { root.moveNote("n1", beds) })
+        undo { runBlocking { graph.store.placement.folderOf("n1") } == null }
+
+        root.sayUndoable(Said("First", SnackbarTone.Done)) { null }
+        shadowOf(Looper.getMainLooper()).idle()
+        root.sayUndoable(Said("Second", SnackbarTone.Done)) { null }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("Second", root.snackbar.currentSnackbarData?.visuals?.message)
+    }
+
+    /** Presses Undo, and waits until [done]. */
+    private fun undo(done: () -> Boolean) {
+        root.snackbar.currentSnackbarData!!.performAction()
+        val until = System.currentTimeMillis() + 5_000
+        while (!done() && System.currentTimeMillis() < until) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
+        assertEquals(true, done())
+    }
+
+    /** A pin that didn't happen (here nothing has synced) is an error, never a tick; the next message takes its place. */
+    @Test
+    fun aRefusedPinSaysSoAsAnErrorAndMessagesReplaceEachOther() {
+        assertEquals(
+            Said("Quick Access can be changed once the phone has synced with Penmoss.", SnackbarTone.Error),
+            says { root.pinNote("n1") },
+        )
+        root.say(Said("Next", SnackbarTone.Done))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("Next", root.snackbar.currentSnackbarData?.visuals?.message)
     }
 
     @Test

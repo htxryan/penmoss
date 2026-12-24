@@ -2,7 +2,6 @@ package app.penmoss.ui.tags
 
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,9 +21,12 @@ import app.penmoss.data.NoteStore
 import app.penmoss.ui.RootUi
 import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.NoteItem
+import app.penmoss.ui.common.Said
 import app.penmoss.ui.common.SnackbarTone
+import app.penmoss.ui.common.UNDO_OFFER_MS
 import app.penmoss.ui.common.collectKept
 import app.penmoss.ui.common.say
+import app.penmoss.ui.common.sayWithUndo
 import app.penmoss.ui.leave
 import app.penmoss.ui.open
 import app.penmoss.ui.settings.SettingsRoutes
@@ -33,7 +35,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 // Tags' routes: the tree and a tag's notes.
 /** Tags' route (TG1, TG3; A1677): the tree and descriptions from Room, its menu and dialogs. */
@@ -53,7 +54,7 @@ internal fun TagsRoute(
     describer: TagDescriber? = null,
     onOpenAiSettings: () -> Unit = {},
     /** How long Undo is offered; tests hold it open. */
-    undoFor: Long = TAG_UNDO_MS,
+    undoFor: Long = UNDO_OFFER_MS,
 ) {
     // The work lives in a ViewModel (T10 of PEN-219): a rotation keeps it, leaving cancels it.
     val model = viewModel { TagsModel(store, renamer, describer) }
@@ -77,19 +78,13 @@ internal fun TagsRoute(
     LaunchedEffect(model) {
         model.said.collect { said ->
             scope.launch {
-                snackbar.currentSnackbarData?.dismiss()
                 val undo = said.undo
                 if (undo == null) {
+                    snackbar.currentSnackbarData?.dismiss()
                     snackbar.say(said.text, said.tone, duration = SnackbarDuration.Long)
                     return@launch
                 }
-                val undone = withTimeoutOrNull(undoFor) {
-                    snackbar.say(said.text, said.tone, actionLabel = "Undo", duration = SnackbarDuration.Indefinite)
-                } == SnackbarResult.ActionPerformed
-                if (!undone) {
-                    snackbar.currentSnackbarData?.dismiss()
-                    return@launch
-                }
+                if (!snackbar.sayWithUndo(Said(said.text, said.tone), undoFor)) return@launch
                 undo()?.let { snackbar.say(it, SnackbarTone.Done, duration = SnackbarDuration.Long) }
             }
         }
@@ -168,9 +163,6 @@ internal fun TagsRoute(
         )
     }
 }
-
-/** How long a tag change's Undo is offered, as the Mac's tag toast (`TAG_DONE_MS`). */
-internal const val TAG_UNDO_MS = 8_000L
 
 /** A tag's notes' route (TG2). */
 @Composable

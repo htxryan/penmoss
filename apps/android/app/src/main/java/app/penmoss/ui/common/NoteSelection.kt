@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.currentStateAsState
 import app.penmoss.analytics.trackedClick
 import app.penmoss.data.NoteStore
 import app.penmoss.ui.folders.TransferWords
+import app.penmoss.ui.folders.putBackAndSay
 import app.penmoss.ui.settings.SettingsIcons
 import app.penmoss.ui.trash.UNDO_MS
 import kotlinx.coroutines.CoroutineScope
@@ -262,9 +263,11 @@ private fun SelectionIcon(note: Picked, close: () -> Unit) {
  * at once on the phone, each filed on the engine with the next pass. A note that cannot move
  * stops none of the others. Returns what to tell the person, in the web's words (`moveSummary`):
  * notes already there count as neither moved nor refused (review N1), and a folder gone from the
- * phone is named as the reason, not the notes (#137, A658).
+ * phone is named as the reason, not the notes (#137, A658). [where] names the folder
+ * (`folderWhere`). When every one could go, Undo puts them back where they were (A2041).
  */
-internal suspend fun moveNotesAndSay(store: NoteStore, ids: List<String>, folderId: String?, folderName: String, requestSync: () -> Unit): Said {
+internal suspend fun moveNotesAndSay(store: NoteStore, ids: List<String>, folderId: String?, where: String, requestSync: () -> Unit): SaidUndoable {
+    val before = store.placement.placesOf(ids)
     val results = ids.map { store.placement.moveNote(it, folderId) }
     if (NoteStore.Move.MOVED in results) requestSync()
     val moved = results.count { it == NoteStore.Move.MOVED }
@@ -272,7 +275,7 @@ internal suspend fun moveNotesAndSay(store: NoteStore, ids: List<String>, folder
     val noFolder = results.count { it == NoteStore.Move.NO_FOLDER }
     val refused = gone + noFolder
     val already = ids.size - moved - refused
-    val folderGone = "$folderName isn’t on this phone any more"
+    val folderGone = "${where.replaceFirstChar(Char::uppercase)} isn’t on this phone any more"
     val notesGone = "${if (gone == 1) "it isn’t" else "they aren’t"} on this phone any more"
     // The folder can go part way through: then the notes after it could not move for that.
     val why = "$refused could not move: " + when {
@@ -280,14 +283,21 @@ internal suspend fun moveNotesAndSay(store: NoteStore, ids: List<String>, folder
         gone == 0 -> folderGone
         else -> "$folderGone, and $gone of them aren’t either"
     }
-    return when {
+    val said = when {
         noFolder == ids.size -> Said("$folderGone.", SnackbarTone.Error)
-        refused == 0 && moved == 0 -> Said("Already in $folderName.", SnackbarTone.Info)
-        refused == 0 -> Said("Moved ${noteCount(moved)} to $folderName.", SnackbarTone.Done)
-        refused == ids.size -> Said(if (ids.size == 1) "This note can’t be moved." else "None of the ${ids.size} notes could move to $folderName.", SnackbarTone.Error)
-        moved == 0 -> Said("$already already in $folderName; $why.", SnackbarTone.Error)
-        else -> Said("Moved $moved of ${ids.size} notes to $folderName; $why.", SnackbarTone.Error)
+        refused == 0 && moved == 0 -> Said("Already in $where.", SnackbarTone.Info)
+        refused == 0 -> {
+            // One is named, as when it moves on its own.
+            val one = if (moved == 1) store.editor.noteTitle(ids[results.indexOf(NoteStore.Move.MOVED)]).orEmpty() else null
+            Said("Moved ${one?.let { "“${Items.noteTitle(it)}”" } ?: noteCount(moved)} to $where", SnackbarTone.Done)
+        }
+        refused == ids.size -> Said(if (ids.size == 1) "This note can’t be moved." else "None of the ${ids.size} notes could move to $where.", SnackbarTone.Error)
+        moved == 0 -> Said("$already already in $where; $why.", SnackbarTone.Error)
+        else -> Said("Moved $moved of ${ids.size} notes to $where; $why.", SnackbarTone.Error)
     }
+    if (moved == 0 || refused > 0) return SaidUndoable(said)
+    val went = ids.filterIndexed { index, _ -> results[index] == NoteStore.Move.MOVED }.toSet()
+    return SaidUndoable(said, putBackAndSay(store, before.filter { it.id in went }, requestSync))
 }
 
 /** What Move to Trash of several notes said, and then what its Undo did. */

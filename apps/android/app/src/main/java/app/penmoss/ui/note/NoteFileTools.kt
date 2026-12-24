@@ -19,9 +19,13 @@ import app.penmoss.editor.NoteFiles
 import app.penmoss.editor.OpenedFiles
 import app.penmoss.engine.bridge.FileAction
 import app.penmoss.engine.bridge.FileLimits
+import app.penmoss.ui.common.Said
+import app.penmoss.ui.common.SnackbarTone
+import app.penmoss.ui.common.sayNow
 import app.penmoss.ui.open
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -46,7 +50,7 @@ internal fun rememberNoteFiles(
             val picked = withContext(Dispatchers.IO) {
                 uris.take(NoteFiles.MAX_PICKED).map { OpenedFiles.picked(context.contentResolver, it) }
             }
-            if (uris.size > NoteFiles.MAX_PICKED) snackbar.showSnackbar("Up to ${NoteFiles.MAX_PICKED} files go in at once.")
+            if (uris.size > NoteFiles.MAX_PICKED) launch { snackbar.sayNow(Said("Up to ${NoteFiles.MAX_PICKED} files go in at once.", SnackbarTone.Info)) }
             // One at a time, each streamed to disk (review PS1); refusals say why through the note's notices.
             files.insertPicked(picked)
         }
@@ -64,22 +68,23 @@ internal fun rememberNoteFiles(
             val ok = file != null && withContext(Dispatchers.IO) { OpenedFiles.save(context.contentResolver, file, target) }
             // The picker made the document already: never leave it empty.
             if (!ok) withContext(Dispatchers.IO) { OpenedFiles.discard(context.contentResolver, target) }
-            snackbar.showSnackbar(
+            snackbar.sayNow(
                 when {
-                    ok -> "Saved a copy."
-                    request != null && file == null -> unavailable(FileRequest(request[0], request[1], FileAction.SAVE))
-                    else -> "The copy could not be saved."
+                    ok -> Said("Saved a copy.", SnackbarTone.Done)
+                    request != null && file == null -> Said(unavailable(FileRequest(request[0], request[1], FileAction.SAVE)), SnackbarTone.Error)
+                    else -> Said("The copy could not be saved.", SnackbarTone.Error)
                 },
             )
         }
     }
     LaunchedEffect(files) {
-        files.requests.collect { request ->
-            val ext = FileLimits.PATH.matchEntire(request.path)?.groupValues?.get(2) ?: return@collect
+        // The next file tapped is never kept waiting by what the last one said.
+        files.requests.collectLatest { request ->
+            val ext = FileLimits.PATH.matchEntire(request.path)?.groupValues?.get(2) ?: return@collectLatest
             val file = files.document(request.path)
             if (file == null) {
-                snackbar.showSnackbar(unavailable(request))
-                return@collect
+                snackbar.sayNow(Said(unavailable(request), SnackbarTone.Error))
+                return@collectLatest
             }
             when (request.action) {
                 FileAction.SAVE -> {

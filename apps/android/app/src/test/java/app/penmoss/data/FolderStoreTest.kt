@@ -225,6 +225,22 @@ class FolderStoreTest {
         assertFalse(store.folders.reorderFolder("missing", before = "a", after = null))
     }
 
+    /** A2041: a folder's move undone puts it back among its siblings. */
+    @Test
+    fun aFolderPutBackIsWhereItWas() = runTest {
+        synced()
+        val before = store.folders.placeOf("a")!!
+        assertEquals("b", before.next)
+        store.folders.moveFolder("a", "c")
+        assertTrue(store.folders.putBack(before))
+        assertEquals(listOf("a", "b", "c"), folderIds(null))
+        assertEquals(listOf(FolderOpEntity.MOVE, FolderOpEntity.MOVE, FolderOpEntity.REORDER), store.folders.folderOpsDue().map { it.kind })
+        assertNull(store.folders.placeOf("missing"))
+        store.folders.moveFolder("c", "a")
+        // Its folder is inside it now: it can't go back there.
+        assertFalse(store.folders.putBack(ItemPlace("a", "c", "a0", null)))
+    }
+
     @Test
     fun aNoteReorderShowsAtOnceAndWaitsToBeFiled() = runTest {
         synced()

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
@@ -138,6 +139,16 @@ class PropertiesTest {
         compose.runOnIdle { open = false }
         compose.waitForIdle()
         assertEquals(listOf("Ursula"), calls)
+    }
+
+    /** A number half typed: the engine says why, and the field shows the number the note still has (A2042). */
+    @Test
+    fun aHalfTypedNumberGoesBackToTheSavedOne() {
+        show(properties)
+        compose.onNodeWithTag("propertyValue-rating").performTextReplacement("5e")
+        compose.onNodeWithTag("propertyValue-rating").performImeAction()
+        compose.onNodeWithTag("propertyValue-rating").assertTextEquals("4.5")
+        assertEquals(listOf("set:rating:number:5e:"), calls)
     }
 
     @Test

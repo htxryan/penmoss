@@ -2,7 +2,6 @@ package app.penmoss.ui.properties
 
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,13 +11,14 @@ import app.penmoss.engine.api.PropertyNote
 import app.penmoss.engine.api.PropertyRow
 import app.penmoss.engine.api.PropertySchemaEntry
 import app.penmoss.engine.attempt
+import app.penmoss.ui.common.Said
 import app.penmoss.ui.common.SnackbarTone
 import app.penmoss.ui.common.say
+import app.penmoss.ui.common.sayNow
+import app.penmoss.ui.common.sayWithUndo
 import app.penmoss.ui.note.OptionsEdit
-import app.penmoss.ui.tags.TAG_UNDO_MS
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * State holder for the Properties screen (PEN-377, PEN-412): owns the property rows, option uses,
@@ -137,10 +137,7 @@ internal class PropertiesModel(
     }
 
     private fun say(text: String, tone: SnackbarTone) {
-        scope.launch {
-            snackbar.currentSnackbarData?.dismiss()
-            snackbar.say(text, tone)
-        }
+        scope.launch { snackbar.sayNow(Said(text, tone)) }
     }
 
     private fun failed(what: String, problem: Throwable) {
@@ -149,14 +146,7 @@ internal class PropertiesModel(
 
     private fun sayUndoable(text: String, undo: String) {
         scope.launch {
-            snackbar.currentSnackbarData?.dismiss()
-            val undone = withTimeoutOrNull(TAG_UNDO_MS) {
-                snackbar.say(text, SnackbarTone.Done, actionLabel = "Undo", duration = SnackbarDuration.Indefinite)
-            } == SnackbarResult.ActionPerformed
-            if (!undone) {
-                snackbar.currentSnackbarData?.dismiss()
-                return@launch
-            }
+            if (!snackbar.sayWithUndo(Said(text, SnackbarTone.Done))) return@launch
             attempt {
                 val back = graph.api.undoPropertyChange(undo)
                 graph.sync.requestSync()

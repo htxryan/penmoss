@@ -87,13 +87,14 @@ export class PageFind {
   /** Sends `found` when it says something new, or always in answer to a message. */
   private report(finding: Finding, always: boolean): void {
     if (this.finding !== finding) return;
-    const { pattern, count, current } = finding.target.summary();
+    const { pattern, count, replaceable, current } = finding.target.summary();
     const message = {
       v: BRIDGE_VERSION,
       type: 'found',
       noteId: finding.open.noteId,
       pattern,
       count,
+      replaceable,
       current,
       editable: finding.target.editable,
     } as const;

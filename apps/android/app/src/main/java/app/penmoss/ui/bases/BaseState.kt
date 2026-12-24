@@ -50,7 +50,7 @@ internal class BaseScreenState(
     private val scope: CoroutineScope,
     private val say: (Said) -> Unit,
     /** Says what a change did with Undo, which runs the block given (Set Property…). */
-    private val sayUndoable: (Said, suspend () -> Said) -> Unit = { said, _ -> say(said) },
+    private val sayUndoable: (Said, suspend () -> Said?) -> Unit = { said, _ -> say(said) },
 ) {
     /** The engine's answer for the view shown; null until the first one. */
     var reply by mutableStateOf<BaseScreenReply?>(null)
@@ -352,7 +352,7 @@ internal fun rememberBaseScreenState(
     graph: NotebookGraph,
     baseId: String,
     say: (Said) -> Unit,
-    sayUndoable: (Said, suspend () -> Said) -> Unit = { said, _ -> say(said) },
+    sayUndoable: (Said, suspend () -> Said?) -> Unit = { said, _ -> say(said) },
 ): BaseScreenState {
     val scope = rememberCoroutineScope()
     val state = remember(baseId) { BaseScreenState(graph, baseId, scope, say, sayUndoable) }

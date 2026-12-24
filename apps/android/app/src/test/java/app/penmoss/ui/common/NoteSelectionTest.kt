@@ -183,28 +183,48 @@ class NoteSelectionTest {
     fun moveSendsEveryNoteToTheOneFolderPickedInTheOrderChosen() = runBlocking {
         filed()
         var syncs = 0
-        assertEquals(Said("Moved 3 notes to Garden.", SnackbarTone.Done), moveNotesAndSay(store, listOf("c", "a", "b"), "garden", "Garden") { syncs++ })
+        assertEquals(Said("Moved 3 notes to “Garden”", SnackbarTone.Done), moveNotesAndSay(store, listOf("c", "a", "b"), "garden", "“Garden”") { syncs++ }.said)
         assertEquals(1, syncs)
         val garden = store.editor.observeList().first().filter { it.folderId == "garden" }.sortedBy { it.position }.map { it.id }
         assertEquals(listOf("c", "a", "b"), garden)
-        assertEquals(Said("Already in Garden.", SnackbarTone.Info), moveNotesAndSay(store, listOf("a", "b"), "garden", "Garden") {})
+        assertEquals(Said("Already in “Garden”.", SnackbarTone.Info), moveNotesAndSay(store, listOf("a", "b"), "garden", "“Garden”") {}.said)
         // One the phone no longer lists stops none of the others.
         assertEquals(
-            Said("Moved 2 of 3 notes to Kitchen; 1 could not move: it isn’t on this phone any more.", SnackbarTone.Error),
-            moveNotesAndSay(store, listOf("a", "gone", "b"), "kitchen", "Kitchen") {},
+            Said("Moved 2 of 3 notes to “Kitchen”; 1 could not move: it isn’t on this phone any more.", SnackbarTone.Error),
+            moveNotesAndSay(store, listOf("a", "gone", "b"), "kitchen", "“Kitchen”") {}.said,
         )
-        assertEquals(Said("None of the 2 notes could move to Kitchen.", SnackbarTone.Error), moveNotesAndSay(store, listOf("x", "y"), "kitchen", "Kitchen") {})
+        assertEquals(Said("None of the 2 notes could move to “Kitchen”.", SnackbarTone.Error), moveNotesAndSay(store, listOf("x", "y"), "kitchen", "“Kitchen”") {}.said)
         // Notes already there count as neither moved nor refused, as the web's moveSummary (review N1).
         assertEquals(
-            Said("Moved 1 of 3 notes to Kitchen; 1 could not move: it isn’t on this phone any more.", SnackbarTone.Error),
-            moveNotesAndSay(store, listOf("c", "gone", "a"), "kitchen", "Kitchen") {},
+            Said("Moved 1 of 3 notes to “Kitchen”; 1 could not move: it isn’t on this phone any more.", SnackbarTone.Error),
+            moveNotesAndSay(store, listOf("c", "gone", "a"), "kitchen", "“Kitchen”") {}.said,
         )
         assertEquals(
-            Said("1 already in Kitchen; 1 could not move: it isn’t on this phone any more.", SnackbarTone.Error),
-            moveNotesAndSay(store, listOf("a", "gone"), "kitchen", "Kitchen") {},
+            Said("1 already in “Kitchen”; 1 could not move: it isn’t on this phone any more.", SnackbarTone.Error),
+            moveNotesAndSay(store, listOf("a", "gone"), "kitchen", "“Kitchen”") {}.said,
         )
-        assertEquals(Said("Moved 1 note to Garden.", SnackbarTone.Done), moveNotesAndSay(store, listOf("b"), "garden", "Garden") {})
-        assertEquals(Said("Moved 1 note to Kitchen.", SnackbarTone.Done), moveNotesAndSay(store, listOf("c", "b"), "kitchen", "Kitchen") {})
+        assertEquals(Said("Moved “Tea” to “Garden”", SnackbarTone.Done), moveNotesAndSay(store, listOf("b"), "garden", "“Garden”") {}.said)
+        assertEquals(Said("Moved “Tea” to “Kitchen”", SnackbarTone.Done), moveNotesAndSay(store, listOf("c", "b"), "kitchen", "“Kitchen”") {}.said)
+    }
+
+    /** A2041: Undo puts each back in its own folder, in the order it had there. */
+    @Test
+    fun undoPutsEveryNoteBackWhereItWas() = runBlocking {
+        filed()
+        var syncs = 0
+        val moved = moveNotesAndSay(store, listOf("c", "b", "a"), "garden", "“Garden”") { syncs++ }
+        assertEquals(null, moved.undo!!())
+        assertEquals(2, syncs)
+        val rows = store.editor.observeList().first()
+        assertEquals(listOf("a", "c"), rows.filter { it.folderId == "kitchen" }.sortedBy { it.position }.map { it.id })
+        assertEquals(listOf("b"), rows.filter { it.folderId == null }.map { it.id })
+        // Nothing went anywhere, or one could not: nothing to undo.
+        assertEquals(null, moveNotesAndSay(store, listOf("a"), "kitchen", "“Kitchen”") {}.undo)
+        assertEquals(null, moveNotesAndSay(store, listOf("a", "gone"), "garden", "“Garden”") {}.undo)
+        // A note gone meanwhile can't go back, and it says so.
+        val again = moveNotesAndSay(store, listOf("b"), "garden", "“Garden”") {}
+        store.trash.moveToTrash("b")
+        assertEquals(Said("It couldn’t go back: the note or its folder isn’t on this phone any more.", SnackbarTone.Error), again.undo!!())
     }
 
     /** Review S2: a chosen note a sync pass takes out of the list is no longer chosen. */
@@ -320,13 +340,13 @@ class NoteSelectionTest {
     @Test
     fun aMoveToAFolderNoLongerOnThePhoneSaysTheFolderIsGone() = runBlocking {
         filed()
-        assertEquals(Said("Kitchen isn’t on this phone any more.", SnackbarTone.Error), moveNotesAndSay(store, listOf("a", "b"), "nowhere", "Kitchen") {})
-        assertEquals(Said("Kitchen isn’t on this phone any more.", SnackbarTone.Error), moveNotesAndSay(store, listOf("b"), "nowhere", "Kitchen") {})
+        assertEquals(Said("“Kitchen” isn’t on this phone any more.", SnackbarTone.Error), moveNotesAndSay(store, listOf("a", "b"), "nowhere", "“Kitchen”") {}.said)
+        assertEquals(Said("“Kitchen” isn’t on this phone any more.", SnackbarTone.Error), moveNotesAndSay(store, listOf("b"), "nowhere", "“Kitchen”") {}.said)
         // One note's move, from its sheet: the folder's name is gone with it.
-        assertEquals(Said("That folder isn’t on this phone any more.", SnackbarTone.Error), oneMoveSaid(NoteStore.Move.NO_FOLDER, "the folder"))
-        assertEquals(Said("Moved to Kitchen.", SnackbarTone.Done), oneMoveSaid(NoteStore.Move.MOVED, "Kitchen"))
-        assertEquals(Said("Already in Kitchen.", SnackbarTone.Info), oneMoveSaid(NoteStore.Move.ALREADY_THERE, "Kitchen"))
-        assertEquals(Said("This note can’t be moved.", SnackbarTone.Error), oneMoveSaid(NoteStore.Move.REFUSED, "Kitchen"))
+        assertEquals(Said("That folder isn’t on this phone any more.", SnackbarTone.Error), oneMoveSaid(NoteStore.Move.NO_FOLDER, "Soup", "the folder"))
+        assertEquals(Said("Moved “Soup” to “Kitchen”", SnackbarTone.Done), oneMoveSaid(NoteStore.Move.MOVED, "Soup", "“Kitchen”"))
+        assertEquals(Said("Already in “Kitchen”.", SnackbarTone.Info), oneMoveSaid(NoteStore.Move.ALREADY_THERE, "Soup", "“Kitchen”"))
+        assertEquals(Said("This note can’t be moved.", SnackbarTone.Error), oneMoveSaid(NoteStore.Move.REFUSED, "Soup", "“Kitchen”"))
     }
 
     /** #137 (review N1): when no note can go to Trash, it says so instead of nothing. */

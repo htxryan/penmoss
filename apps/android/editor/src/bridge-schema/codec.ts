@@ -297,9 +297,10 @@ function checkInvariant(
       return (obj['target'] !== undefined) !== (obj['yaml'] !== undefined);
     case 'commentDeliveryReasonOnlyFailed':
       return obj['reason'] === undefined || obj['state'] === 'failed';
-    case 'foundCurrentInRange': {
+    case 'foundCountsAgree': {
       const count = obj['count'] as number;
       const current = obj['current'] as number;
+      if ((obj['replaceable'] as number) > count) return false;
       return count === 0 ? current === -1 : current >= -1 && current < count;
     }
     case 'extractAskBothNullOrBothPresent':
