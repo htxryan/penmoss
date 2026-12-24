@@ -93,6 +93,14 @@ export function colourOf(
 /** A note's dot smaller than this (its radius on screen) is a square of its area: half the paint. */
 const DOT_AS_SQUARE = 1.2;
 const ROUND_TO_SQUARE = Math.sqrt(Math.PI);
+/**
+ * How many links and dots go in one path. A path is painted as one shape, whose every line is
+ * weighed against the others it crosses: 30,000 long links in one took 6.5 s, in fives 0.5 s.
+ */
+const LINKS_A_PATH = 5;
+const DOTS_A_PATH = 500;
+/** Links that would cover the canvas more times over than this are thinned: more look the same. */
+const COVERS = 2;
 
 export function drawGraph(
   ctx: Context2D,
@@ -115,16 +123,20 @@ export function drawGraph(
   // Only what can show (A1794): zoomed into a graph of 10,000 notes, stroking every link and
   // filling every node, nearly all of them far outside the canvas, took 100 ms a frame.
   const view = viewBox(width, height, state.transform);
-  // Edges: everything in one path, then the highlighted ones on top.
+  // Links, then the highlighted ones on top. Their colour is mixed with the background's, not seen
+  // through, so that a crossing between two paths is no darker than one within a path.
   const thickness = state.display?.linkThickness ?? 1;
   ctx.lineWidth = thickness / k;
   ctx.strokeStyle = colors.edge;
-  ctx.globalAlpha = near ? 0.25 : 0.8;
+  ctx.strokeStyle = `color-mix(in srgb, ${colors.edge} ${near ? 25 : 80}%, ${colors.background})`;
+  let batched = 0;
   ctx.beginPath();
-  for (const link of links) {
-    if (outside(view, link.source, link.target)) continue;
+  for (const link of drawnLinks(links, view, (COVERS * width * height) / (thickness * k))) {
     ctx.moveTo(link.source.x, link.source.y);
     ctx.lineTo(link.target.x, link.target.y);
+    if (++batched % LINKS_A_PATH > 0) continue;
+    ctx.stroke();
+    ctx.beginPath();
   }
   ctx.stroke();
   const active = state.hovered ?? state.focused;
@@ -151,6 +163,7 @@ export function drawGraph(
     for (const [colour, group] of byColour) {
       ctx.fillStyle = colour;
       ctx.globalAlpha = pass === 'dim' ? 0.2 : 1;
+      batched = 0;
       ctx.beginPath();
       for (const node of group) {
         if (
@@ -173,6 +186,9 @@ export function drawGraph(
           ctx.moveTo(node.x + node.radius, node.y);
           ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
         }
+        if (++batched % DOTS_A_PATH > 0) continue;
+        ctx.fill();
+        ctx.beginPath();
       }
       ctx.fill();
     }
@@ -214,7 +230,7 @@ export function drawGraph(
 }
 
 /** What of the graph the canvas shows, in the graph's coordinates, with a margin for rings. */
-interface ViewBox {
+export interface ViewBox {
   readonly left: number;
   readonly right: number;
   readonly top: number;
@@ -230,6 +246,26 @@ function viewBox(width: number, height: number, transform: Transform): ViewBox {
     top: -y / k - margin,
     bottom: (height - y) / k + margin,
   };
+}
+
+type Link = { readonly source: LayoutNode; readonly target: LayoutNode };
+
+/**
+ * The links to draw: those that can show, and no more line than `most` (a length in the graph's
+ * own measure). Over that, the short ones stay and one in so many of the long, always the same.
+ */
+export function drawnLinks(links: readonly Link[], view: ViewBox, most: number): Link[] {
+  // No more of a link shows than the view is across.
+  const across = view.right - view.left + (view.bottom - view.top);
+  const length = ({ source, target }: Link) =>
+    outside(view, source, target)
+      ? 0
+      : Math.min(across, Math.hypot(source.x - target.x, source.y - target.y));
+  const lengths = links.map(length);
+  const total = lengths.reduce((sum, each) => sum + each, 0);
+  const every = Math.ceil(total / most);
+  const short = every > 1 ? most / lengths.filter((each) => each > 0).length : Infinity;
+  return links.filter((_, i) => lengths[i]! > 0 && (lengths[i]! <= short || i % every === 0));
 }
 
 /** Whether a link cannot cross the view: both its ends beyond the same edge of it. */

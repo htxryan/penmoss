@@ -21,6 +21,9 @@ export interface LinksIndexHost {
   readonly changed: () => void;
 }
 
+/** What a mention is looked for in: a note's title and text. */
+export type MentionText = Pick<NoteText, 'noteId' | 'title' | 'text'>;
+
 export class LinksIndex {
   /** The running pass of `fillLinks`, if any. */
   private filling: Promise<void> | null = null;
@@ -166,7 +169,29 @@ export class LinksIndex {
     return out;
   }
 
-  /** Every local note's title and text (unlinked mentions, T16). */
+  /** Where every note's text is held already (`lendTexts`), if anywhere. */
+  private lent: (() => Promise<MentionText[]> | null) | null = null;
+
+  /** Search holds every note's text, and keeps it up to date: it is read from there (A2053). */
+  lendTexts(texts: () => Promise<MentionText[]> | null): void {
+    this.lent = texts;
+  }
+
+  /** `localTexts` from where they are held already; null when they are not yet. */
+  heldTexts(): Promise<MentionText[]> | null {
+    const held = this.lent?.();
+    if (!held) return null;
+    return held.then((texts) => {
+      const local = this.host.local();
+      const deleted = this.host.deleted();
+      return texts.filter(({ noteId }) => {
+        const meta = local.get(noteId);
+        return meta && !meta.deleted && isNoteKind(meta.kind) && !deleted.has(noteId);
+      });
+    });
+  }
+
+  /** Every local note's title and text, read from the store (unlinked mentions, T16). */
   async localTexts(): Promise<NoteText[]> {
     const store = await this.host.localStore();
     const texts = (await store.listTexts?.()) ?? [];

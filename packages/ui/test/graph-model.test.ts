@@ -109,6 +109,11 @@ describe('tagsOf and syntheticGraph', () => {
     const data = buildGraph(first, { kind: 'global' });
     expect(data.edges.length).toBeGreaterThan(4500);
   });
+
+  it('gives a big vault as many different links as asked for', () => {
+    const data = buildGraph(syntheticGraph(10_000, 30_000), { kind: 'global' });
+    expect(data.edges.length).toBeGreaterThan(28_000);
+  });
 });
 
 describe('the graph’s search filter, colour groups and extra nodes (PEN-379)', () => {

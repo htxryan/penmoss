@@ -44,7 +44,8 @@ const MAX_UNLINKED = 50;
 
 /**
  * Every note's stored text, read once per state of the list (PEN-337): a note opened next, with
- * nothing changed in between, finds its unlinked mentions without reading the store again.
+ * nothing changed in between, finds its unlinked mentions without reading the store again. Only
+ * until search holds the texts (A2053): two copies of a big notebook's are a lot to keep.
  */
 let texts: { readonly key: string; readonly read: Promise<NoteText[]> } | null = null;
 
@@ -69,7 +70,9 @@ export async function loadBacklinks(
 ): Promise<Backlinks> {
   const local = notes.localLinks();
   const linked = localLinked(local, noteId);
-  if (!texts || texts.key !== listKey || !listKey) {
+  const held = notes.heldTexts();
+  if (held) texts = null;
+  else if (!texts || texts.key !== listKey || !listKey) {
     const read = notes.localTexts();
     texts = { key: listKey, read };
     read.catch(() => {
@@ -78,7 +81,13 @@ export async function loadBacklinks(
   }
   const found = {
     linked,
-    unlinked: localUnlinked(await texts.read, noteId, [title, ...aliases], linked, local),
+    unlinked: localUnlinked(
+      await (held ?? texts!.read),
+      noteId,
+      [title, ...aliases],
+      linked,
+      local,
+    ),
   };
   shown.delete(noteId);
   shown.set(noteId, found);

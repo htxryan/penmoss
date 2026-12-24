@@ -302,6 +302,28 @@ describe('backlinks', () => {
     expect(result.unlinked[0]!.snippet.find((part) => part.match)?.text).toBe('garden plan');
   });
 
+  it('look for mentions in the texts search holds, not the store’s again (A2053)', async () => {
+    const { notes, store } = setup();
+    storeNote(store, 'T', 'Garden plan', 'Tomatoes');
+    storeNote(store, 'M', 'Shopping', 'Seeds.');
+    await notes.refreshLocal();
+    const read = vi.spyOn(store, 'listTexts');
+    const text = 'Seeds for the garden plan.';
+    let held: { noteId: string; title: string; text: string }[] | null = null;
+    notes.lendTexts(() => held && Promise.resolve(held));
+    // Not held yet: from the store.
+    expect((await loadBacklinks(notes, 'T', 'Garden plan', 'now')).unlinked).toEqual([]);
+    expect(read).toHaveBeenCalledTimes(1);
+    held = [
+      { noteId: 'M', title: 'Shopping', text },
+      // Gone from the list, and not yet from search.
+      { noteId: 'gone', title: 'Gone', text },
+    ];
+    const { unlinked } = await loadBacklinks(notes, 'T', 'Garden plan', 'now');
+    expect(unlinked.map((note) => note.id)).toEqual(['M']);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
   it('count a link written before the note had its title (A2007)', async () => {
     const { notes, store } = setup();
     storeNote(store, 'T', 'Trip to Rome', 'Fly on Friday');

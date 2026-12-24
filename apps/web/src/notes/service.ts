@@ -58,7 +58,7 @@ import { Trash, type TrashEntry } from './trash';
 import { browserOnline, browserPersist, followPage } from './page-follow';
 import { type BodyCaret, NoteFocus } from './focus-request';
 import { NoteKeys } from './keys';
-import { LinksIndex } from './links-index';
+import { LinksIndex, type MentionText } from './links-index';
 import { NoteListCache } from './list-state';
 import { NoteWriteTracker } from './write-tracker';
 import { SyncStateTracker } from './sync-state';
@@ -488,8 +488,13 @@ export class Notes {
   /** Every listed note as a base sees it (PEN-268). */
   baseNotes = (place: (id: string) => Pick<BaseNote, 'folderPath' | 'path'>): BaseNote[] =>
     this.linksIndex.baseNotes(place);
-  /** Every local note's title and text (unlinked mentions, T16). */
+  /** Every local note's title and text, read from the store (unlinked mentions, T16). */
   localTexts = (): Promise<NoteText[]> => this.linksIndex.localTexts();
+  /** The same from search, which holds them (A2053); null while it does not. */
+  heldTexts = (): Promise<MentionText[]> | null => this.linksIndex.heldTexts();
+  /** Search lends the texts it holds. */
+  lendTexts = (texts: () => Promise<MentionText[]> | null): void =>
+    this.linksIndex.lendTexts(texts);
 
   /**
    * A note's body as JSON (headings for `[[Title#`, T16; embeds, T13): from its open replica,
