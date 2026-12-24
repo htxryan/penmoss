@@ -161,3 +161,18 @@ describe.each([
     open.close();
   });
 });
+
+it('reads no list of notes in the Mac’s capture window, however big the notebook (A2061)', async () => {
+  listed = false;
+  const store = memoryNotes();
+  const read = vi.spyOn(store, 'listMeta');
+  const { notes, workspace } = await offlineDevice(store);
+  await saveCapture(notes, workspace, 'Call Sam', 'daily');
+  const { noteId } = await saveCapture(notes, workspace, 'Order seeds', 'inbox');
+  await notes.settled(noteId);
+  // Another window stored something, which the hidden capture window hears of too.
+  await notes.pullStored([noteId]);
+  await notes.pullStored();
+  expect(read).not.toHaveBeenCalled();
+  expect(store.records.get(noteId)).toBeDefined();
+});
