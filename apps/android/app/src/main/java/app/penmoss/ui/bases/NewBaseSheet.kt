@@ -10,13 +10,16 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -46,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -70,6 +74,7 @@ import app.penmoss.git.firstrun.FolderTreeBar
 import app.penmoss.git.firstrun.FolderTreeIds
 import app.penmoss.git.firstrun.FolderTreeRow
 import app.penmoss.ui.common.Button
+import app.penmoss.ui.common.FillOrScroll
 import app.penmoss.ui.common.IconButton
 import app.penmoss.ui.common.LucideGlyph
 import app.penmoss.ui.common.OutlinedButton
@@ -107,6 +112,16 @@ private val STEPS = listOf("Notes", "Properties", "Layout", "Name")
 private val WIDE_SHEET_DP = 720.dp
 private val SHEET_WIDTH = 672.dp
 private val SHEET_HEIGHT = 576.dp
+
+/** The least the sheet needs: its steps, a field and its answers. Shorter (the keyboard up, on its side), it all scrolls. */
+private val SHEET_MIN = 300.dp
+
+/** The least the Notes step needs, at the usual text size: its choice, its filter and a few folders. */
+private val NOTES_MIN = 400.dp
+
+/** On a sheet narrower than this, from this text size, the footer's three answers don't fit a line. */
+private val STACKED_FOOTER_DP = 480.dp
+private const val STACKED_FOOTER_SCALE = 1.3f
 
 /** The Notes step's tree's ids: the first run's tree, with New Base's own. */
 private val NEW_BASE_TREE = FolderTreeIds(
@@ -183,45 +198,53 @@ internal fun NewBaseSheet(
         }
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        // A phone: the whole screen. A tablet: the Mac's dialog, 42rem wide and one height on every step.
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        // A phone, on its side too: the whole screen. A tablet: the Mac's dialog, 42rem wide and one height on every step.
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            val wide = maxWidth >= WIDE_SHEET_DP
+            val wide = maxWidth >= WIDE_SHEET_DP && maxHeight >= SHEET_HEIGHT
+            // Large text on a phone: Skip and Make a Blank Base has a line of its own.
+            val stacked = maxWidth < STACKED_FOOTER_DP && LocalDensity.current.fontScale >= STACKED_FOOTER_SCALE
             Surface(
-                (if (wide) Modifier.width(SHEET_WIDTH).height(minOf(SHEET_HEIGHT, maxHeight * 0.76f)) else Modifier.fillMaxSize())
+                Modifier
+                    // Above the keyboard, so Make Base is in sight while the name is typed.
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .then(if (wide) Modifier.width(SHEET_WIDTH).height(minOf(SHEET_HEIGHT, maxHeight * 0.76f)) else Modifier.fillMaxSize())
                     .testTag("new-base-dialog"),
                 shape = RectangleShape,
                 color = MaterialTheme.colorScheme.surface,
                 shadowElevation = if (wide) 8.dp else 0.dp,
             ) {
-                Column {
+                FillOrScroll(SHEET_MIN) {
                     Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("New Base", style = MaterialTheme.roles.dialogTitle, modifier = Modifier.weight(1f).semantics { heading() })
                         IconButton(onClick = trackedClick("dialog.close", onDismiss)) { Icon(Icons.Default.Close, contentDescription = "Close New Base") }
                     }
                     Steps(step) { step = it }
                     HorizontalDivider()
-                    Column(Modifier.weight(1f).fillMaxWidth()) {
-                        when (step) {
-                            0 -> NotesStep(facts, scope, folder, tag, source != null, { scope = it }, { folder = it }, { tag = it })
-                            1 -> Scrolls { PropertiesStep(facts, off) { off = it } }
-                            2 -> Scrolls { LayoutStep(facts, layout, laneId, pictureId, { layout = it }, { lanes = it }, { picture = it }) }
-                            else -> Scrolls { NameStep(graph.name, model, ask, facts, choice, name ?: facts?.name.orEmpty(), { name = it }, make) }
-                        }
+                    val room = Modifier.weight(1f).fillMaxWidth()
+                    when (step) {
+                        0 -> FillOrScroll(NOTES_MIN * LocalDensity.current.fontScale, room) { NotesStep(facts, scope, folder, tag, source != null, { scope = it }, { folder = it }, { tag = it }) }
+                        1 -> Scrolls(room) { PropertiesStep(facts, off) { off = it } }
+                        2 -> Scrolls(room) { LayoutStep(facts, layout, laneId, pictureId, { layout = it }, { lanes = it }, { picture = it }) }
+                        else -> Scrolls(room) { NameStep(graph.name, model, ask, facts, choice, name ?: facts?.name.orEmpty(), { name = it }, make) }
                     }
                     HorizontalDivider()
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                    val blank: @Composable (Modifier) -> Unit = { place ->
                         TextButton(
                             onClick = trackedClick("base.new.blank") {
                                 tracked.done()
                                 onBlank()
                             },
-                            modifier = Modifier.weight(1f).testTag("new-base-blank"),
+                            modifier = place.testTag("new-base-blank"),
                         ) { Text("Skip and Make a Blank Base", maxLines = 2) }
+                    }
+                    if (stacked) blank(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp))
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = if (stacked) 0.dp else 12.dp, bottom = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (stacked) Spacer(Modifier.weight(1f)) else blank(Modifier.weight(1f))
                         if (step > 0) {
                             OutlinedButton(onClick = trackedClick("base.new.back") { step -= 1 }, modifier = Modifier.testTag("new-base-back")) { Text("Back") }
                         }
@@ -279,8 +302,8 @@ private fun Steps(step: Int, onStep: (Int) -> Unit) {
 
 /** A step's body that scrolls inside the sheet's one height. */
 @Composable
-private fun ColumnScope.Scrolls(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 8.dp), content = content)
+private fun Scrolls(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp), content = content)
 }
 
 /** Notes: In a Folder (the first run's Pick Folder tree), With a Tag, or Every Note. */
@@ -445,7 +468,7 @@ private fun PropertyLine(checked: Boolean, enabled: Boolean, label: String, kind
             .fillMaxWidth()
             .heightIn(min = 52.dp)
             .toggleable(checked, enabled = enabled, role = Role.Checkbox, onValueChange = trackedToggle("base.new.property", onChange))
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = 16.dp, vertical = 4.dp)
             .testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),

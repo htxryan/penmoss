@@ -6,10 +6,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -125,7 +127,8 @@ internal fun FolderTreeRow(
 ) {
     val colours = MaterialTheme.colorScheme
     val accent = colours.primary
-    Row(Modifier.fillMaxWidth().height(if (notebook != null) 56.dp else 44.dp), verticalAlignment = Alignment.CenterVertically) {
+    // As tall as its words when they are large; its guides and its chevron as tall as it.
+    Row(Modifier.fillMaxWidth().heightIn(min = if (notebook != null) 56.dp else 44.dp).height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
         for (lit in guides) {
             Box(Modifier.width(18.dp).fillMaxHeight(), contentAlignment = Alignment.Center) {
                 Box(Modifier.width(1.dp).fillMaxHeight().background(if (lit) accent.copy(alpha = 0.55f) else colours.outlineVariant))
@@ -158,7 +161,7 @@ internal fun FolderTreeRow(
             CompositionLocalProvider(
                 LocalContentColor provides if (notebook != null || selected || onLine) accent else colours.onSurfaceVariant,
             ) { LucideGlyph(if (notebook != null) "notebook" else "folder", null, 20) }
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).padding(vertical = 2.dp)) {
                 Text(
                     highlighted(name, highlight, accent),
                     style = MaterialTheme.roles.rowLabel.copy(fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal),

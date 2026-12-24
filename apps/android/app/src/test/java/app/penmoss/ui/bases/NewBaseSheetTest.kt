@@ -2,6 +2,7 @@ package app.penmoss.ui.bases
 
 import app.penmoss.engine.Contracts
 import android.content.Context
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.penmoss.DeviceGraph
@@ -30,6 +32,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 /**
  * Guided New Base on the phone (PEN-274), drawn from what the engine page answers
@@ -123,6 +126,16 @@ class NewBaseSheetTest {
             """{"source":{"kind":"folder","path":"Reading"},"properties":["status"],"layout":"kanban","lanes":"status"}""",
             choice.json.toString(),
         )
+    }
+
+    /** On a phone on its side the folders keep some room, and the step scrolls to them (A2058). */
+    @Test
+    @Config(qualifiers = "w640dp-h320dp-land")
+    fun onItsSideTheFoldersAreInReach() {
+        show()
+        compose.onNodeWithTag("new-base-folder-tree").performScrollTo()
+        compose.onNodeWithTag("new-base-folder-option").assertIsDisplayed()
+        compose.onNodeWithTag("new-base-next").assertIsDisplayed()
     }
 
     @Test

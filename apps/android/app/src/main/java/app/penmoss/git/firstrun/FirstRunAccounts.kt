@@ -7,10 +7,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -77,47 +78,48 @@ internal fun AccountSwitcher(
             open = false
         }
         ModalBottomSheet(onDismissRequest = { open = false }, modifier = Modifier.testTag("first-run-account-sheet")) {
-            Text(
-                "GitHub Account",
-                Modifier.padding(start = 22.dp, end = 22.dp, bottom = 8.dp),
-                style = MaterialTheme.roles.help,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            for (account in accounts) {
-                val current = account.login == login
-                SheetRow("first-run-switch-${account.login.orEmpty()}", current, event = "firstrun.account", onClose = close, onClick = { if (!current) onPick(account) }) {
-                    AccountInitial(account.login)
-                    Column(Modifier.weight(1f)) {
-                        Text(account.login?.let { "@$it" } ?: "Token (Account Not Named)", style = MaterialTheme.roles.rowLabel)
-                        Text(
-                            if (account.primary) "Your first account; Send Feedback uses it" else "Signed in on this phone",
-                            style = MaterialTheme.roles.help,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+                Text(
+                    "GitHub Account",
+                    Modifier.padding(start = 22.dp, end = 22.dp, bottom = 8.dp),
+                    style = MaterialTheme.roles.help,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                for (account in accounts) {
+                    val current = account.login == login
+                    SheetRow("first-run-switch-${account.login.orEmpty()}", current, event = "firstrun.account", onClose = close, onClick = { if (!current) onPick(account) }) {
+                        AccountInitial(account.login)
+                        Column(Modifier.weight(1f)) {
+                            Text(account.login?.let { "@$it" } ?: "Token (Account Not Named)", style = MaterialTheme.roles.rowLabel)
+                            Text(
+                                if (account.primary) "Your first account; Send Feedback uses it" else "Signed in on this phone",
+                                style = MaterialTheme.roles.help,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (current) LucideGlyph("check", contentDescription = "Listed now", size = 20)
                     }
-                    if (current) LucideGlyph("check", contentDescription = "Listed now", size = 20)
+                }
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                onAdd?.let { add ->
+                    SheetRow("first-run-switch-add", false, event = "firstrun.account.add", onClose = close, onClick = add) {
+                        LucideGlyph("user-plus", contentDescription = null, size = 22)
+                        Text("Add Another Account…", style = MaterialTheme.roles.rowLabel)
+                    }
+                }
+                onManage?.let { manage ->
+                    SheetRow("first-run-switch-manage", false, event = "firstrun.account.manage", onClose = close, onClick = manage) {
+                        LucideGlyph("settings", contentDescription = null, size = 22)
+                        Text("Manage GitHub Accounts…", style = MaterialTheme.roles.rowLabel)
+                    }
+                }
+                onRefresh?.let { refresh ->
+                    SheetRow("first-run-refresh", false, event = "firstrun.account.refresh", onClose = close, onClick = refresh) {
+                        LucideGlyph("refresh-cw", contentDescription = null, size = 22)
+                        Text("Refresh Repositories", style = MaterialTheme.roles.rowLabel)
+                    }
                 }
             }
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            onAdd?.let { add ->
-                SheetRow("first-run-switch-add", false, event = "firstrun.account.add", onClose = close, onClick = add) {
-                    LucideGlyph("user-plus", contentDescription = null, size = 22)
-                    Text("Add Another Account…", style = MaterialTheme.roles.rowLabel)
-                }
-            }
-            onManage?.let { manage ->
-                SheetRow("first-run-switch-manage", false, event = "firstrun.account.manage", onClose = close, onClick = manage) {
-                    LucideGlyph("settings", contentDescription = null, size = 22)
-                    Text("Manage GitHub Accounts…", style = MaterialTheme.roles.rowLabel)
-                }
-            }
-            onRefresh?.let { refresh ->
-                SheetRow("first-run-refresh", false, event = "firstrun.account.refresh", onClose = close, onClick = refresh) {
-                    LucideGlyph("refresh-cw", contentDescription = null, size = 22)
-                    Text("Refresh Repositories", style = MaterialTheme.roles.rowLabel)
-                }
-            }
-            Spacer(Modifier.padding(bottom = 16.dp))
         }
     }
 }

@@ -13,6 +13,8 @@
  *   4. No raw `androidx.compose.material3.OutlinedTextField` outside `Fields.kt`
  *      (`FieldColoursTest.kt`).
  *   5. No raw `AlertDialog`/`BasicAlertDialog` outside `PenmossDialog.kt` (`PenmossDialogTest.kt`).
+ *      Nor a bottom sheet or a calendar that doesn't scroll (A2058): on a phone on its side its last
+ *      item was out of reach.
  *   6. Never decode or parse Yjs in Kotlin (`NoYjsInKotlinTest.kt`, A11).
  *
  * And its own rules: `attempt {}` over `runCatching` in suspending code, no notebook engine
@@ -54,6 +56,8 @@ const TITLE_DIALOGS = new RegExp(
   'g',
 );
 const RAW_ALERT_DIALOGS = new RegExp(`${QUALIFIED}(AlertDialog|BasicAlertDialog)\\s*\\(`, 'g');
+const OPENED = new RegExp(`${QUALIFIED}(ModalBottomSheet|DatePicker)\\s*\\(`, 'g');
+const SCROLLS = /scroll|\bLazy[A-Z]|\bSheetBody\b/i;
 const TEXT_FIELDS = new RegExp(
   `${QUALIFIED}(OutlinedTextField|TextField|BasicTextField)\\s*\\(`,
   'g',
@@ -863,6 +867,15 @@ export function runConventions(repoRoot) {
     }
   }
 
+  // 5b. What opens fits a short window (A2058).
+  for (const { rel, text } of appTexts) {
+    for (const line of findUnscrolled(text)) {
+      errors.push(
+        `[opens-in-window] ${rel}:${line}: give its content a scroll, so its last item can be reached on a phone on its side`,
+      );
+    }
+  }
+
   // 6. Never parse Yjs or decode Base64 updates in Kotlin (A11).
   const allKotlin = walkFiles(androidRoot, new Set(['kt', 'kts']));
   if (allKotlin.length <= 10) {
@@ -983,6 +996,35 @@ function functionBodyRange(source, funPos) {
     i++;
   }
   return null;
+}
+
+/**
+ * The lines of bottom sheets whose own content never scrolls, and of calendars given no scroll. A
+ * sheet handed its content by its caller is the caller's to check; one whose scroll is out of
+ * sight here says so in a comment.
+ *
+ * @param {string} text
+ * @returns {number[]}
+ */
+export function findUnscrolled(text) {
+  const source = new KotlinSource(text);
+  /** @type {number[]} */
+  const lines = [];
+  OPENED.lastIndex = 0;
+  for (let match; (match = OPENED.exec(text)) !== null;) {
+    if (!source.code(match.index) || source.declared(match.index)) continue;
+    const open = match.index + match[0].length - 1;
+    const close = source.close(open);
+    if (close === null) continue;
+    let shown = text.slice(open, close);
+    if (match[1] === 'ModalBottomSheet') {
+      const body = source.skipSpace(close + 1);
+      if (text[body] !== '{') continue;
+      shown = text.slice(body, source.close(body) ?? body);
+    }
+    if (!SCROLLS.test(shown)) lines.push(source.line(match.index));
+  }
+  return lines;
 }
 
 /**

@@ -3,11 +3,13 @@ package app.penmoss.ui.plugins
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
@@ -254,9 +256,10 @@ private fun RepoPicker(installer: PluginInstaller, onPick: (String) -> Unit, onD
         if (typed != null && !listed) listOf(RepoChoice.Typed(typed)) + found else found
     }
     val choose = { choice: RepoChoice -> tracked.done { onPick(choice.name) }() }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Scaffold(
-            modifier = Modifier.testTag("pluginInstallPicker"),
+            // Above the keyboard, so the last repository can be reached.
+            modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing).testTag("pluginInstallPicker"),
             topBar = {
                 TopAppBar(
                     navigationIcon = {
@@ -282,7 +285,7 @@ private fun RepoPicker(installer: PluginInstaller, onPick: (String) -> Unit, onD
                 )
             },
         ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
                 LazyColumn(Modifier.fillMaxSize().testTag("pluginInstallRepos")) {
                     if (shown.isEmpty()) {
                         item(key = "none") {

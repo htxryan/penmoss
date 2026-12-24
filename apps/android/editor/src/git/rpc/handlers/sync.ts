@@ -63,15 +63,10 @@ export function createSyncHandlers(ctx: RpcContext): Record<SyncOp, OpHandler> {
     const workspace = readWorkspace(ctx.workspace);
     const parents = effectiveParents(workspace.folders);
     const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-    const settings = ctx.ops.settings();
     const timeZone = ctx.ops.timeZone();
-    const shown: Record<string, unknown> = { timeZone };
-    for (const key of ['template.daily', 'template.weekly']) {
-      if (typeof settings[key] === 'string') shown[key] = settings[key];
-    }
-    for (const [key, value] of Object.entries(settings)) {
-      if (key.startsWith('badge.') && typeof value === 'string') shown[key] = value;
-    }
+    // Every setting that is the notebook's own, as `putSettings` answers: the phone keeps the
+    // tree's as the whole, so one left out here is one it loses (A2059).
+    const shown: Record<string, unknown> = { ...ctx.notebook.settings().settings, timeZone };
     const kinds = new Map<string, { kind?: string; period?: string; key?: string }>();
     for (const note of workspace.notes) {
       if (isPurged(ctx.workspace, note.id)) continue;

@@ -4,8 +4,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -71,7 +73,7 @@ fun TagMenuSheet(
     val tracked = rememberTrackedDialog("tagMenu")
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         SheetTitle("#$tag")
-        Column(Modifier.fillMaxWidth().padding(bottom = 24.dp).testTag("tagMenu")) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp).testTag("tagMenu")) {
             SheetAction("Rename…", "tagAction-rename", "tags.pane.rename", tracked.done(onRename))
             ItemIconSheetActions("tag", tag, "#$tag", "tagAction", done = { tracked.done(it) })
             onMerge?.let { SheetAction("Merge Into…", "tagAction-merge", "tags.row.merge", tracked.done(it)) }

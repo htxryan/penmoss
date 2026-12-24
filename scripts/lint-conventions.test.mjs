@@ -6,6 +6,7 @@ import { describe, it } from 'node:test';
 import {
   findComposableApiCalls,
   findSuspendingRunCatching,
+  findUnscrolled,
   runConventions,
   scanTrackedControls,
 } from './lint-conventions.mjs';
@@ -190,6 +191,20 @@ describe('lint-conventions', () => {
       '}',
     ].join('\n');
     assert.deepEqual(findComposableApiCalls(sample), [3, 4]);
+  });
+
+  it('flags a sheet or a calendar that never scrolls', () => {
+    const sample = [
+      'fun Menus() {',
+      '    ModalBottomSheet(onDismissRequest = close) { Column { Rows() } }',
+      '    ModalBottomSheet(onDismissRequest = close) { Column(Modifier.verticalScroll(state)) { Rows() } }',
+      '    ModalBottomSheet(onDismissRequest = close) { LazyColumn { rows() } }',
+      '    ModalBottomSheet(onDismissRequest = close, content = content)',
+      '    DatePicker(state)',
+      '    DatePicker(state, Modifier.verticalScroll(rememberScrollState()))',
+      '}',
+    ].join('\n');
+    assert.deepEqual(findUnscrolled(sample), [2, 6]);
   });
 
   it('passes against the live Android sources', () => {

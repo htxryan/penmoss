@@ -67,7 +67,6 @@ fun FolderKeysDialog(
         title = "Key Counter",
         onDismiss = onDismiss,
         busy = busy,
-        clearOfKeyboard = true,
         modifier = Modifier.testTag("folderKeysDialog"),
         dismiss = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -200,7 +199,6 @@ fun MigrateKeysDialog(
         title = "Migrate Keys from Titles",
         onDismiss = onDismiss,
         busy = busy,
-        clearOfKeyboard = true,
         modifier = Modifier.testTag("migrateKeysDialog"),
         dismiss = {
             DialogButton(
@@ -294,7 +292,6 @@ fun EditNoteKeyDialog(
         title = "Edit Note Key",
         onDismiss = onDismiss,
         busy = busy,
-        clearOfKeyboard = true,
         modifier = Modifier.testTag("editNoteKeyDialog"),
         dismiss = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {

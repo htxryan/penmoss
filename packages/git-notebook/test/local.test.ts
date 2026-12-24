@@ -320,17 +320,41 @@ describe('the notes API, locally', () => {
     );
     notebook.changeSettings({ set: { timeZone: 'Europe/Paris' }, base: { timeZone: null } });
     // Its badge is its own (A1504), so a phone's change is kept (PEN-311 item 4).
+    const book = { kind: 'icon', value: 'lucide:book' };
     notebook.changeSettings({
-      set: { 'badge.glyph': 'icon:book', 'badge.color': '#2f6f4f' },
+      set: { 'badge.glyph': book, 'badge.color': '#2f6f4f' },
       base: { 'badge.glyph': null, 'badge.color': null },
     });
     expect(notebook.settings().settings).toMatchObject({
-      'badge.glyph': 'icon:book',
+      'badge.glyph': book,
       'badge.color': '#2f6f4f',
     });
+    // A glyph is a kind and a value, compared by what it says: the phone reads its base from JSON.
+    const letter = { kind: 'letter', value: 'Q' };
     expect(
-      (await change({ 'badge.glyph': 'x'.repeat(65) }, { 'badge.glyph': 'icon:book' })).code,
-    ).toBe('invalid_setting');
+      notebook.changeSettings({
+        set: { 'badge.glyph': letter },
+        base: { 'badge.glyph': { ...book } },
+      }),
+    ).toMatchObject({ changed: true });
+    expect(
+      notebook.changeSettings({
+        set: { 'badge.glyph': { ...letter } },
+        base: { 'badge.glyph': { ...letter } },
+      }),
+    ).toMatchObject({ changed: false });
+    for (const wrong of [
+      'icon:book',
+      { kind: 'word', value: 'Q' },
+      { kind: 'letter', value: '' },
+    ]) {
+      expect((await change({ 'badge.glyph': wrong }, { 'badge.glyph': letter })).code).toBe(
+        'invalid_setting',
+      );
+    }
+    expect(await change({ 'badge.glyph': null }, { 'badge.glyph': book })).toMatchObject({
+      code: 'setting_changed',
+    });
     // The graph's view is its own too (PEN-379, "sync per notebook"), up to 20,000 characters.
     const view = JSON.stringify({
       query: 'path:Garden',

@@ -11,9 +11,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -201,7 +199,6 @@ fun TemplateQuestionsDialog(ask: TemplateQuestionsAsk, onAnswer: (Map<String, St
     PenmossDialog(
         title = "Fill in Template",
         onDismiss = { onAnswer(null) },
-        clearOfKeyboard = true,
         modifier = Modifier.testTag("templateQuestions"),
         confirm = {
             DialogButton(
@@ -213,7 +210,7 @@ fun TemplateQuestionsDialog(ask: TemplateQuestionsAsk, onAnswer: (Map<String, St
         },
         dismiss = { DialogButton("Cancel", event = "template-questions.cancel", onClick = { onAnswer(null) }) },
     ) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("${ask.plugin} asks:", style = MaterialTheme.roles.help, color = MaterialTheme.colorScheme.onSurfaceVariant)
             for ((index, question) in ask.questions.withIndex()) {
                 OutlinedTextField(
@@ -252,7 +249,6 @@ fun ExtractDialog(
     PenmossDialog(
         title = "Extract to New Note",
         onDismiss = onDismiss,
-        clearOfKeyboard = true,
         modifier = Modifier.testTag("extractDialog"),
         confirm = {
             DialogButton(
@@ -264,7 +260,7 @@ fun ExtractDialog(
         },
         dismiss = { DialogButton("Cancel", event = "extract.cancel", onClick = onDismiss) },
     ) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it.replace("\n", " ").take(ComposerBridge.MAX_TITLE) },

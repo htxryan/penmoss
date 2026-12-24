@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -329,7 +329,7 @@ private fun RootRow(repo: String, selected: Boolean, onSelect: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .height(44.dp)
+            .heightIn(min = 44.dp)
             .selectable(selected, role = Role.RadioButton, onClick = trackedClick("firstrun.folder", onSelect))
             .background(if (selected) colours.primary.copy(alpha = 0.18f) else Color.Transparent)
             .padding(start = 8.dp, end = 10.dp)

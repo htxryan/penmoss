@@ -671,7 +671,7 @@ internal fun SendToDialog(
         onDismiss = onDismiss,
         title = "Send To…",
         content = {
-            LazyColumn(Modifier.fillMaxWidth().testTag("sendToList")) {
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 480.dp).testTag("sendToList")) {
                 if (ui.loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                 ui.problem?.let { problem ->
                     item {

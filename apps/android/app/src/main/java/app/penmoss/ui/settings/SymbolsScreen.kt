@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -333,12 +331,9 @@ private fun SymbolDialog(
     val tracked = rememberTrackedDialog("symbolEditor")
     PenmossDialog(
         onDismiss = onDismiss,
-        // Clear of the keyboard (T51 manual pass): the dialog shrinks above it and its body
-        // scrolls, so Remove, Cancel and Save stay in reach while the glyph or hex is typed.
-        clearOfKeyboard = true,
         title = if (isNew) "Add a Symbol" else "Edit ${initial.glyph}",
         content = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Glyph", style = MaterialTheme.roles.listHead)
                 // The symbol picker (A1569): every symbol and emoji, searched by name.
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

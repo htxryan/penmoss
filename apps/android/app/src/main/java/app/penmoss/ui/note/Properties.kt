@@ -433,7 +433,7 @@ private fun DateValue(property: InfoProperty, editable: Boolean, onSave: (String
                 )
             },
             dismissButton = { DialogButton("Cancel", event = "note.properties.form-cancel", onClick = { picking = false }) },
-        ) { DatePicker(state) }
+        ) { DatePicker(state, Modifier.verticalScroll(rememberScrollState())) }
     }
     pickedDate?.let { day ->
         val time = property.text.substringAfter('T', "").take(5).split(':')
@@ -530,7 +530,6 @@ private fun PropertyNameDialog(
     PenmossDialog(
         title = title,
         onDismiss = onDismiss,
-        clearOfKeyboard = true,
         confirm = { DialogButton(confirm, event = "note.properties.form-confirm", onClick = submit, enabled = name.isNotBlank(), modifier = Modifier.testTag("propertyFormSubmit")) },
         dismiss = { DialogButton("Cancel", event = "note.properties.form-cancel", onClick = onDismiss) },
     ) {
