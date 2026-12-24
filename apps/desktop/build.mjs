@@ -28,7 +28,7 @@ await build({
   // (cli-mode.ts, A992); both are inlined into it.
   // embed-utility.cjs: the app's embedding service in a utilityProcess (T76), and embed-model.cjs,
   // the model's own process for it and for `penmoss mcp`, there while it is used (A2060).
-  // agent-clone-worker.cjs: an agent's clone of a notebook, made off the main thread (A2037).
+  // agent-clone-process.cjs: an agent's clone of a notebook, in a process of its own (A2061).
   // commit-check-worker.cjs: what a big commit deletes for good, read off the main thread (A2045).
   // analytics-worker.cjs: the usage record's worker thread, which owns events.db (PEN-137).
   entryPoints: {
@@ -36,7 +36,7 @@ await build({
     'embed-utility': 'src/embed-utility.ts',
     'embed-model': 'src/embed-model.ts',
     'analytics-worker': 'src/analytics-worker.ts',
-    'agent-clone-worker': 'src/agent-clone-worker.ts',
+    'agent-clone-process': 'src/agent-clone-process.ts',
     'commit-check-worker': 'src/commit-check-worker.ts',
   },
   // onnxruntime-web's Node build finds its WASM from import.meta.url, which a CommonJS bundle

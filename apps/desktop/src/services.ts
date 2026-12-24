@@ -14,7 +14,13 @@ import { analyticsBase, consentPath, eventsPath, readConsentFile } from '@penmos
 import { penmossHome as resolvePenmossHome } from '@penmoss/core/node/home';
 import { setMeaningEnabled } from '@penmoss/embed';
 import { AdminCheck, runHelper } from './admin-check';
-import { agentNotebooks, fromWorker, type CloneData, type CloneTask } from './agent-clone';
+import {
+  agentNotebooks,
+  fromProcess,
+  type CloneData,
+  type CloneProcess,
+  type CloneTask,
+} from './agent-clone';
 import { AiProviders } from './ai-provider';
 import { Analytics, macFields, watchConsent } from './analytics';
 import { WorkerStore } from './analytics-store';
@@ -255,10 +261,15 @@ const agentsHome = {
   home: penmossHome,
   ...(config.gitEnv ? { gitEnv: config.gitEnv } : {}),
 };
-const cloneWorker = (task: CloneTask) =>
-  new Worker(join(__dirname, 'agent-clone-worker.cjs'), {
-    workerData: { ...agentsHome, task } satisfies CloneData,
+const cloneProcess = (task: CloneTask): CloneProcess => {
+  const child = utilityProcess.fork(join(__dirname, 'agent-clone-process.cjs'), [], {
+    serviceName: 'Penmoss Agent Copy',
+    stdio: 'ignore',
   });
+  // Not in its arguments or environment, which other programs can read: it may hold a token.
+  child.postMessage({ ...agentsHome, task } satisfies CloneData);
+  return child;
+};
 export const localAgents = new LocalAgents({
   cli: cli.cli,
   oldCli: cli.old,
@@ -268,8 +279,8 @@ export const localAgents = new LocalAgents({
   notebooks: () => ({
     ...agentNotebooks(agentsHome),
     // A whole first sync each, never on the main thread (A2037).
-    add: (input) => fromWorker(cloneWorker({ add: input }), workerGits),
-    sync: (name) => fromWorker(cloneWorker({ sync: name }), workerGits),
+    add: (input) => fromProcess(cloneProcess({ add: input }), workerGits),
+    sync: (name) => fromProcess(cloneProcess({ sync: name }), workerGits),
   }),
   notebook: (localId) => gitNotebooks.forAgent(localId),
   all: () => gitNotebooks.forAgents(),
