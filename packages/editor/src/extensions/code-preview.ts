@@ -95,6 +95,8 @@ export class CodePreview {
   /** Whether the picture has come near the viewport: a note's pictures draw as they're scrolled to. */
   private visible = false;
   private observer: IntersectionObserver | null = null;
+  /** Printing shows the whole note: a picture further down is drawn for it (A2054). */
+  private readonly onPrint = () => this.show();
   private readonly scheme: MediaQueryList | null;
   private readonly onScheme = () => void this.draw();
   /** The page's theme (T28): its id, mode and token values on `<html>`. */
@@ -153,6 +155,7 @@ export class CodePreview {
         ? win.matchMedia('(prefers-color-scheme: dark)')
         : null;
     this.scheme?.addEventListener('change', this.onScheme);
+    win?.addEventListener('beforeprint', this.onPrint);
     // Live edits in the theme editor change the tokens many times a second: draw once they settle.
     this.theme =
       typeof MutationObserver === 'function'
@@ -171,11 +174,7 @@ export class CodePreview {
     if (typeof IntersectionObserver === 'function') {
       this.observer = new IntersectionObserver(
         (entries) => {
-          if (!entries.some((entry) => entry.isIntersecting)) return;
-          this.observer?.disconnect();
-          this.observer = null;
-          this.visible = true;
-          void this.draw();
+          if (entries.some((entry) => entry.isIntersecting)) this.show();
         },
         { rootMargin: '400px 0px' },
       );
@@ -188,6 +187,15 @@ export class CodePreview {
 
   get language(): string {
     return this.block.language;
+  }
+
+  /** Draws the picture from now on, whether or not it is on screen. */
+  private show(): void {
+    if (this.visible || this.destroyed) return;
+    this.observer?.disconnect();
+    this.observer = null;
+    this.visible = true;
+    void this.draw();
   }
 
   private setMode(mode: 'preview' | 'edit') {
@@ -263,6 +271,7 @@ export class CodePreview {
     this.destroyed = true;
     if (this.timer !== null) clearTimeout(this.timer);
     this.scheme?.removeEventListener('change', this.onScheme);
+    this.host.ownerDocument.defaultView?.removeEventListener('beforeprint', this.onPrint);
     this.theme?.disconnect();
     if (this.themeTimer !== null) clearTimeout(this.themeTimer);
     this.observer?.disconnect();

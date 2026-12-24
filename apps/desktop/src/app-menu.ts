@@ -1,6 +1,6 @@
 /** The app's menus (T29, A712): built from the page's own description, sent to the window in front. */
 import { app, BrowserWindow, Menu } from 'electron';
-import { config, state, windows } from './app-state';
+import { config, log, state, windows } from './app-state';
 import { sendEvent } from './ipc';
 import {
   dockMenuTemplate,
@@ -9,6 +9,7 @@ import {
   type MenuModel,
   type MinimizedWindow,
 } from './menu';
+import { createPrinting } from './printing';
 import { ClipboardGate } from './security';
 import { analytics } from './services';
 import { captureWindow, hideCapture, showCapture } from './windows/capture-window';
@@ -48,6 +49,18 @@ function sendMenuCommand(id: string, accelerator: string | null): void {
   else send();
 }
 
+export const printing = createPrinting({
+  askPage: (contents) => sendEvent(contents, 'print', undefined),
+  log,
+});
+
+/** File → Print…: what the window in front shows (A2054). */
+function printWindow(): void {
+  const window = BrowserWindow.getFocusedWindow();
+  if (!window || window === captureWindow()) return;
+  printing.ask(window.webContents);
+}
+
 export function setMenus(menus: readonly MenuModel[]): void {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate(
@@ -57,6 +70,7 @@ export function setMenus(menus: readonly MenuModel[]): void {
         devTools: config.devTools,
         // A command's click is recorded by the page, which runs it (source `menu`): not here too.
         onCommand: sendMenuCommand,
+        onPrint: printWindow,
         onShowMain: () => {
           analytics.record('menu', 'window.main', { source: 'menubar' });
           openInMain(null);

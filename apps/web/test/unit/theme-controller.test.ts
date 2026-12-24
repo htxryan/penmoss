@@ -275,4 +275,19 @@ describe('the font settings over the theme (T51 item 16, A944)', () => {
       `'Hiragino Mincho ProN', ${FONT_PRESET_STACKS.system}`,
     );
   });
+
+  it('shows the light colours while the page prints, and tells the window nothing (A2054)', () => {
+    const { env, vars, attributes, applied } = environment({ dark: true });
+    const controller = new ThemeController(env);
+    controller.start();
+    const told = applied.length;
+    controller.print(true);
+    expect(attributes.get('data-mode')).toBe('light');
+    expect(vars.get('--pm-fg')).toBe(themeVariables(PENMOSS, 'light')['--pm-fg']);
+    expect(applied).toHaveLength(told);
+    expect(controller.getState().variant).toBe('dark');
+    controller.print(false);
+    expect(attributes.get('data-mode')).toBe('dark');
+    expect(vars.get('--pm-fg')).toBe(themeVariables(PENMOSS, 'dark')['--pm-fg']);
+  });
 });

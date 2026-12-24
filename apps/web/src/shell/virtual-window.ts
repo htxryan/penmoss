@@ -10,6 +10,7 @@
  *   over cumulative pixel `offsets`).
  */
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 
 /** A tree of at most this many rows draws them all. */
 export const VIRTUAL_FROM = 300;
@@ -233,6 +234,23 @@ function useViewportObserver(
   }, [enabled, ref, ancestorMode]);
 }
 
+/** Whether the page is being printed: every row shows then, since paper does not scroll (A2054). */
+function usePrinting(): boolean {
+  const [printing, setPrinting] = useState(false);
+  useLayoutEffect(() => {
+    // Drawn before the event is over: a browser lays the paper out right after it.
+    const before = () => flushSync(() => setPrinting(true));
+    const after = () => setPrinting(false);
+    window.addEventListener('beforeprint', before);
+    window.addEventListener('afterprint', after);
+    return () => {
+      window.removeEventListener('beforeprint', before);
+      window.removeEventListener('afterprint', after);
+    };
+  }, []);
+  return printing;
+}
+
 export function useVirtualWindow(options: AncestorVirtualOptions): AncestorVirtualResult;
 export function useVirtualWindow(options: SelfVirtualOptions): OffsetWindow;
 export function useVirtualWindow(
@@ -244,6 +262,7 @@ export function useVirtualWindow(
   const pinned = isAncestor ? options.pinned : [];
   const initialHeight = isAncestor ? 0 : (options.initialHeight ?? 800);
 
+  const printing = usePrinting();
   const [rowHeight, setRowHeight] = useState(0);
   const [view, setView] = useState<View | null>(null);
   const [scroll, setScroll] = useState(() => ({ top: 0, height: initialHeight }));
@@ -300,5 +319,7 @@ export function useVirtualWindow(
   if (isAncestor) {
     return { spans: drawnSpans(count, view, rowHeight, pinned), rowHeight };
   }
-  return offsetWindow(options.offsets, scroll.top, scroll.height, options.overscanPx);
+  const { offsets, overscanPx } = options;
+  if (printing) return offsetWindow(offsets, 0, offsets.at(-1) ?? 0, overscanPx);
+  return offsetWindow(offsets, scroll.top, scroll.height, overscanPx);
 }

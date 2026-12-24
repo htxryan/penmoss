@@ -7,12 +7,14 @@ import './notes/links.css';
 import './search/search.css';
 import './feedback/feedback.css';
 import './theme/theme.css';
+import './print/print.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { CaptureWindow } from './capture';
 import { desktop, host } from '@penmoss/host-api';
 import { startFieldUndo } from './field-undo';
+import { startPrinting } from './print';
 import { keepComposingKeys } from './text-field';
 import { startContextMenu, startTitleBar } from './desktop';
 import { NoteDirectory, type Notes, setTabNotes } from './notes';
@@ -86,6 +88,7 @@ if (!container) {
 const bridge = desktop();
 // In every window of the Mac app, Quick Capture's too: the right-click menu for text (A2050).
 if (host(bridge).kind === 'mac') startContextMenu(bridge);
+startPrinting(window, theme, bridge);
 // The last errors, for Send feedback's context (T49, A791); in memory only.
 errorRing.install(window);
 // The capture window and note windows (T45) show no folder notice, so they leave one to the

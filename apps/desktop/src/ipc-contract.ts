@@ -116,6 +116,8 @@ type TokenRefusal = { readonly ok: false; readonly message: string };
 interface Invokes {
   menuCommandPending: Call<[], string | { readonly path: string } | null>;
   clipboardWrite: Call<[data: ClipboardWrite], boolean>;
+  /** The page is ready for File → Print… (A2054): true once it printed, false when cancelled. */
+  print: Call<[], boolean>;
   windowState: Call<[], MacWindowState | null>;
   keepOnTop: Call<[on: boolean], MacWindowState | null>;
   compactTitleBar: Call<
@@ -319,6 +321,8 @@ export const INVOKE = {
     from: 'mac',
     gesture: { refused: null },
   },
+  // Only for a page File → Print… just asked (printing.ts).
+  print: { channel: 'penmoss:print:ready', from: 'window' },
   // The menu bar icon (T51 item 17, A945): this Mac's preference, set from Settings → Quick Capture.
   menuBarIconGet: { channel: 'penmoss:menu-bar-icon:get', from: 'mac' },
   menuBarIconSet: { channel: 'penmoss:menu-bar-icon:set', from: 'mac', gesture: { refused: null } },
@@ -569,6 +573,8 @@ export interface Events {
   captureShow: undefined;
   /** A right-click the page left alone, and whether it was on a misspelled word (A2050). */
   contextMenu: { readonly misspelled: boolean };
+  /** File → Print… was chosen (A2054): get ready, then call `print`. */
+  print: undefined;
   windowStateChanged: MacWindowState;
   githubTokenChanged: undefined;
   githubSignInChanged: GitHubSignInState;
@@ -594,6 +600,7 @@ export const EVENT = {
   save: 'penmoss:save',
   captureShow: 'penmoss:capture:show',
   contextMenu: 'penmoss:context-menu',
+  print: 'penmoss:print',
   windowStateChanged: 'penmoss:window:state-changed',
   githubTokenChanged: 'penmoss:github-token:changed',
   githubSignInChanged: 'penmoss:github:sign-in-changed',

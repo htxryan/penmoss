@@ -380,6 +380,10 @@ const api = {
     onAsked: (listener) => on('contextMenu', (clicked) => listener(clicked)),
     show: () => send('contextMenuShow'),
   },
+  print: {
+    onAsked: (listener) => on('print', () => listener()),
+    show: () => invoke('print'),
+  },
   capture: {
     done: (saved) => send('captureDone', saved === true),
     onShow: (listener) => on('captureShow', () => listener()),

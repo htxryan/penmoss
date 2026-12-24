@@ -51,6 +51,7 @@ describe('registerWindowIpc', () => {
       captureWindow: () => captureWin,
       hideCapture: vi.fn(),
       showContextMenu: vi.fn(),
+      print: vi.fn(() => Promise.resolve(true)),
       macWindowOf: (event: { sender?: unknown }) =>
         event.sender === mainContents ? mainWin : null,
       windowState: vi.fn(() => ({ keepOnTop: true, fullScreen: false })),
@@ -94,6 +95,9 @@ describe('registerWindowIpc', () => {
 
     harness.send('contextMenuShow', { event: fakeEvent('app', { sender: captureContents }) });
     expect(deps.showContextMenu).toHaveBeenCalledWith(captureContents);
+
+    void harness.invoke('print', { event: fakeEvent('window', { sender: mainContents }) });
+    expect(deps.print).toHaveBeenCalledWith(mainContents);
 
     harness.send('captureDone', { event: fakeEvent('app', { sender: mainContents }) }, true);
     expect(deps.hideCapture).not.toHaveBeenCalled();

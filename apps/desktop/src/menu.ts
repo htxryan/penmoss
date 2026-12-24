@@ -83,6 +83,8 @@ interface TemplateOptions {
   readonly devTools: boolean;
   /** A menu item was chosen; `accelerator` is set when its shortcut chose it. */
   readonly onCommand: (id: string, accelerator: string | null) => void;
+  /** File → Print…: the window in front (A2054). Without a shortcut: ⌘P is Quick Open. */
+  readonly onPrint?: () => void;
   /** Window → Penmoss: the main window, made again if it was closed (T45, A712). */
   readonly onShowMain?: () => void;
   /** The note windows minimized out of sight, listed after it (dock-minimize.ts). */
@@ -139,6 +141,9 @@ const MAIN_FROM_CAPTURE: ReadonlySet<string> = new Set([
   'tab.reopenClosed',
   'workspace.open',
 ]);
+
+/** File → Print…, the system's own as Cut and Copy are, so no command of the page's. */
+const PRINT_ID = 'file.print';
 
 /** Window → Penmoss's id (T45). */
 const SHOW_MAIN_ID = 'window.main';
@@ -304,11 +309,14 @@ export function menuTemplate(
     fileItems.push(...commandItems(group, options));
     if (mac && index === closing) fileItems.push(close);
   }
+  const { onPrint } = options;
   template.push({
     label: 'File',
     submenu: join(
       fileItems,
-      mac ? (closing >= 0 ? [] : [close]) : [...items('Penmoss'), { role: 'quit' }],
+      mac ? (closing >= 0 ? [] : [close]) : [],
+      onPrint ? [{ id: PRINT_ID, label: 'Print…', click: () => onPrint() }] : [],
+      mac ? [] : [...items('Penmoss'), { role: 'quit' }],
     ),
   });
   const edit = groupsOf('Edit');

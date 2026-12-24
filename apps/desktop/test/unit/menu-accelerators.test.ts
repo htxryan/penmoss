@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   dockMenuTemplate,
   inCapture,
@@ -245,6 +245,24 @@ describe('menu accelerators', () => {
     const plainFile = plain.find((menu) => menu.label === 'File')!
       .submenu as Electron.MenuItemConstructorOptions[];
     expect(plainFile.find((item) => item.role === 'close')).toEqual({ role: 'close' });
+  });
+
+  it('ends File with Print…, which has no shortcut: ⌘P is Quick Open (A2054)', () => {
+    const onPrint = vi.fn();
+    const template = menuTemplate(menus, {
+      platform: 'darwin',
+      appName: 'Penmoss',
+      devTools: false,
+      onCommand: () => undefined,
+      onPrint,
+    });
+    const file = template.find((menu) => menu.label === 'File')!
+      .submenu as Electron.MenuItemConstructorOptions[];
+    const print = file.at(-1)!;
+    expect(print.label).toBe('Print…');
+    expect(print.accelerator).toBeUndefined();
+    (print.click as () => void)();
+    expect(onPrint).toHaveBeenCalledOnce();
   });
 
   // PEN-140 (A1503): Close Tab, Close Other Tabs and Close Window are one closing group.

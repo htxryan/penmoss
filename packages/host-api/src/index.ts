@@ -326,6 +326,14 @@ export interface PenmossDesktop {
     onAsked(listener: (clicked: { readonly misspelled: boolean }) => void): () => void;
     show(): void;
   };
+  /**
+   * File → Print… (A2054, Mac app only): the page gets ready, then asks for the print panel, which
+   * answers once it is closed.
+   */
+  readonly print?: {
+    onAsked(listener: () => void): () => void;
+    show(): Promise<boolean>;
+  };
   /** Quick Capture window & global hotkey (Mac app only). */
   readonly capture?: {
     /** Hides the capture window (after Escape, or a save: `saved` tells the main window). */

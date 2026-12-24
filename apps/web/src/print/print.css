@@ -1,0 +1,219 @@
+/*
+ * Printing (A2054): what is open, alone, on as many pages as it takes. The app is a fixed window
+ * whose parts scroll, which paper would cut at the first screenful, so its frames flow here. The
+ * colours are the theme's light ones while it prints (print.ts).
+ */
+@media print {
+  @page {
+    margin: 18mm 16mm;
+  }
+
+  /* The app around the page: the sidebar, bars, panels, tabs, and whatever floats. */
+  .sidebar,
+  .drawer-scrim,
+  .overlay,
+  .tab-strip,
+  .app-bar,
+  .note-top,
+  .note-side,
+  .note-rail,
+  .status-bar,
+  .find-bar,
+  .fab,
+  .phone-format,
+  .bx-tools,
+  .bx-bar,
+  .bx-bulkbar,
+  .bx-lanenew,
+  .bx-cardmenu,
+  .plugin-item-views,
+  .pane-divider,
+  .pane-resizer,
+  .toast-stack,
+  .tooltip,
+  .settings-bar,
+  .pm-graph-bar,
+  .tags-page-top,
+  .notice.in-trash,
+  .note-source-hint,
+  .skip-link,
+  .comment-popover,
+  .pm-toolbar,
+  .pm-drag-handle,
+  .pm-drop-indicator,
+  .pm-table-toolbar,
+  .pm-table-grips,
+  .pm-image-tools,
+  .pm-image-resize,
+  .pm-image-lightbox,
+  .pm-image-copy,
+  .pm-drawing-tools,
+  .pm-code-toolbar,
+  .pm-diagram-toggle,
+  .pm-fold-toggle,
+  .pm-footnote-back,
+  .pm-comment-marker,
+  .note-pane:not([data-focused]),
+  body > :not(#root) {
+    display: none !important;
+  }
+
+  :root,
+  body {
+    background: none;
+  }
+
+  /* Every frame around the page flows on. */
+  html,
+  body,
+  #root,
+  #root > .notes-app,
+  .note-main,
+  .note-pane,
+  .tab-panel,
+  .note,
+  .note-columns,
+  .note-scroll,
+  .plugin-item,
+  .plugin-item-viewer,
+  .bx-route,
+  .bx-page,
+  .bx-body,
+  .settings-shell {
+    display: block !important;
+    position: static !important;
+    inset: auto !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    overflow: visible !important;
+  }
+
+  .doc {
+    max-width: none;
+    /* Room for a box's border at the paper's edge, which would be cut in half. */
+    padding: 0 1px;
+  }
+
+  /* A base: its table's columns share the paper's width, and its lanes wrap. */
+  .bx-page > .bx-body {
+    padding-inline: 0;
+  }
+
+  .bx-body > .bx-grid {
+    min-width: 0;
+  }
+
+  .bx-grid .bx-row {
+    position: static;
+    grid-template-columns: none !important;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    break-inside: avoid;
+  }
+
+  .bx-grid .bx-row > :is(.bx-td, .bx-th) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .bx-grid .bx-row > :is(.bx-sel-td, .bx-sel-th) {
+    display: none;
+  }
+
+  /* The name takes two columns' width. */
+  .bx-grid .bx-row > :is([data-c='0'], .bx-sel-th + .bx-th) {
+    grid-column: span 2;
+  }
+
+  .bx-boardbody .bx-lanes {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: none;
+    height: auto;
+    min-width: 0;
+    padding: 12px 1px;
+  }
+
+  .bx-lanes > .bx-lane {
+    max-height: none;
+  }
+
+  .bx-lane > .bx-lanecards {
+    overflow: visible;
+  }
+
+  /* A page is a document of its own, which a frame prints one screen of: give it a whole sheet. */
+  .plugin-frame {
+    height: 230mm !important;
+  }
+
+  .doc-title {
+    height: auto !important;
+  }
+
+  .doc-title:placeholder-shown {
+    display: none;
+  }
+
+  /* Contained while it is off screen, a block would print as an empty line. */
+  .note-body .ProseMirror > * {
+    content-visibility: visible !important;
+  }
+
+  /* Paper does not scroll sideways: long lines of code wrap, and a wide table fits the page. */
+  .note-body pre,
+  .note-body .pm-code-block code,
+  .note-markdown pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    overflow: visible;
+  }
+
+  .pm-table-scroll,
+  .pm-diagram-output,
+  .pm-bembed-scroll,
+  .pm-bembed-board {
+    overflow: visible;
+  }
+
+  /* A callout's type is its word, with nothing to choose. */
+  .note-body .pm-callout-type {
+    width: auto;
+    padding-inline: 0;
+    background-image: none;
+    appearance: none;
+    field-sizing: content;
+  }
+
+  /* Folded, a callout says so; open, there is nothing to press. */
+  .pm-callout-fold[aria-expanded='true'] {
+    display: none;
+  }
+
+  .note-body .pm-table :is(th, td) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* Browsers leave backgrounds out: these say something. */
+  .note-body :is(mark, pre, code, th, .pm-callout, .pm-tag, input),
+  .opt-chip,
+  .bx-chips * {
+    print-color-adjust: exact;
+  }
+
+  .note-body :is(h1, h2, h3, h4, h5, h6) {
+    break-after: avoid;
+  }
+
+  .note-body :is(img, svg, tr, .pm-image, .pm-math-block, .pm-diagram) {
+    break-inside: avoid;
+  }
+
+  .note-body :is(p, li, blockquote) {
+    orphans: 2;
+    widows: 2;
+  }
+}

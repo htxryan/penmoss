@@ -50,7 +50,7 @@ import {
 } from 'electron';
 import { killLiveGit, watchGitProcesses } from '@penmoss/git-notebook/system-git';
 import { countBucket, durationBucket } from '@penmoss/analytics';
-import { clipboardGate, setDockMenu, setMenus } from './app-menu';
+import { clipboardGate, printing, setDockMenu, setMenus } from './app-menu';
 import { killBoundedGroups } from './bounded-exec';
 import { notifyOthers } from './broadcast';
 import { createCaptureHotkey } from './capture-hotkey';
@@ -244,6 +244,7 @@ function registerIpc(): void {
     captureWindow,
     hideCapture,
     showContextMenu: (contents) => contextMenus.show(contents),
+    print: (contents) => printing.print(contents),
     macWindowOf,
     windowState,
     keepOnTop,

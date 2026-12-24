@@ -348,6 +348,19 @@ describe('the formula field with peers', () => {
 });
 
 describe('diagrams off screen', () => {
+  it('draws every diagram for paper, which shows the whole note (A2054)', async () => {
+    reportVisibleAtOnce(false);
+    try {
+      const collab = withDiagrams([codeBlock('graph TD\n  A --> B', 'mermaid')], fakeDiagrams());
+      const block = collab.editor.view.dom.querySelector<HTMLElement>('.pm-code-block')!;
+      expect(block.dataset['diagram']).toBe('pending');
+      window.dispatchEvent(new Event('beforeprint'));
+      await vi.waitFor(() => expect(block.dataset['diagram']).toBe('rendered'));
+    } finally {
+      reportVisibleAtOnce(true);
+    }
+  });
+
   it('draws a diagram only once it is near the viewport', async () => {
     reportVisibleAtOnce(false);
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });

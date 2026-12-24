@@ -110,6 +110,8 @@ test('edits a note in a git notebook, opens it again with the network blocked, a
       'onStoreChanged',
       // A page's folder (PEN-334, PEN-333): Open In and Launch Claude Code, each page checked in main.
       'pageFolder',
+      // File → Print… (A2054): the page says when it is ready.
+      'print',
       'stored',
       'theme',
       // Auto-Update's switch and Install and Restart (T64, A1196).

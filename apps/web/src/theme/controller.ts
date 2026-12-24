@@ -93,6 +93,8 @@ export class ThemeController {
   /** Previews by owner (the editor, the picker), the latest last: it is the one shown. */
   private previews: Array<{ readonly owner: object; readonly theme: Theme }> = [];
   private state: ThemeState;
+  /** The page is being printed. */
+  private printing = false;
   private readonly listeners = createEmitter();
   private stopSystem: (() => void) | null = null;
   /** What was last applied, to skip repeating identical work. */
@@ -152,6 +154,12 @@ export class ThemeController {
     this.refresh();
   }
 
+  /** Shows the light colours while the page prints, whatever is on screen (A2054). */
+  print(on: boolean): void {
+    this.printing = on;
+    this.refresh();
+  }
+
   getState = (): ThemeState => this.state;
 
   subscribe = (listener: () => void): (() => void) => {
@@ -170,14 +178,17 @@ export class ThemeController {
 
   private refresh(): void {
     const next = this.compute();
-    const key = JSON.stringify([next.shown, next.variant, this.choice.fonts]);
+    const variant = this.printing ? 'light' : next.variant;
+    const key = JSON.stringify([next.shown, variant, this.choice.fonts]);
     if (key !== this.appliedKey) {
       this.appliedKey = key;
-      applyThemeTo(this.env.root, next.shown, next.variant);
+      applyThemeTo(this.env.root, next.shown, variant);
       // The font settings win over the theme's fonts, a preview's too (A944).
       for (const [name, value] of Object.entries(this.choice.fonts)) {
         this.env.root.style.setProperty(name, value);
       }
+      // The window keeps its own colours while it prints.
+      if (this.printing) return;
       const colours = next.shown[next.variant];
       this.env.onApplied?.({
         id: next.shown.id,

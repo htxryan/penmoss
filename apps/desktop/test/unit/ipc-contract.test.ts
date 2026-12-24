@@ -138,6 +138,7 @@ function registerAllIpc(harness: ReturnType<typeof createIpcHarness>): void {
     captureWindow: () => null,
     hideCapture: noop,
     showContextMenu: noop,
+    print: noop,
     macWindowOf: () => null,
     windowState: noop,
     keepOnTop: noop,
