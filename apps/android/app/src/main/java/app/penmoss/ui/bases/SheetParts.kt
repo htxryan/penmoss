@@ -137,7 +137,6 @@ internal fun RenameDialog(
     PenmossDialog(
         title = title,
         onDismiss = onDismiss,
-        clearOfKeyboard = true,
         confirm = { DialogButton("Save", event = "base.rename.save", onClick = save, enabled = wrong == null, modifier = Modifier.testTag("baseRenameSave")) },
         dismiss = { DialogButton("Cancel", event = "base.rename.cancel", onClick = onDismiss) },
     ) {
@@ -162,6 +161,7 @@ internal fun RenameDialog(
 internal fun HistorySheet(graph: NotebookGraph, baseId: String, onDismiss: () -> Unit) {
     // untracked: HistoryRoute records the history dialog itself
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        // Its list scrolls by itself.
         Column(Modifier.fillMaxWidth().height(600.dp)) {
             HistoryRoute(graph, baseId, flushEditor = {}, exchangeNow = { graph.sync.syncNote(baseId) }, onBack = onDismiss, embedded = true)
         }

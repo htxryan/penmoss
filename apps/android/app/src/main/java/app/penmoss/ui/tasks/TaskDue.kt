@@ -135,5 +135,5 @@ private fun DueDayDialog(day: String, onPick: (String) -> Unit, onDismiss: () ->
             )
         },
         dismissButton = { DialogButton("Cancel", event = "due.cancel", onClick = onDismiss) },
-    ) { DatePicker(state) }
+    ) { DatePicker(state, Modifier.verticalScroll(rememberScrollState())) }
 }

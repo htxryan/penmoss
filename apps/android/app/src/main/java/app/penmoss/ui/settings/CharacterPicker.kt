@@ -3,11 +3,8 @@ package app.penmoss.ui.settings
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -21,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,8 +41,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import app.penmoss.analytics.rememberTrackedDialog
 import app.penmoss.analytics.trackedClick
 import app.penmoss.analytics.typedLength
@@ -56,6 +50,7 @@ import app.penmoss.engine.settings.GlyphSearch
 import app.penmoss.engine.settings.LineSymbols
 import app.penmoss.ui.common.IconButton
 import app.penmoss.ui.common.OutlinedTextField
+import app.penmoss.ui.common.TallDialog
 import app.penmoss.ui.common.roles
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
@@ -154,77 +149,69 @@ fun CharacterPicker(
             onPick(glyph)
         }
     }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    TallDialog(onDismiss, "character-picker") {
         // In the dialog's own composition, so the field is there to take the focus.
         LaunchedEffect(Unit) { focus.requestFocus() }
-        Surface(
-            Modifier.fillMaxWidth().fillMaxHeight(0.85f).padding(horizontal = 12.dp).testTag("character-picker"),
-            shape = RectangleShape,
-            color = MaterialTheme.colorScheme.surface,
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                title,
+                style = MaterialTheme.roles.dialogTitle,
+                modifier = Modifier.weight(1f).semantics { heading() },
+            )
+            IconButton(onClick = trackedClick("dialog.close", onDismiss)) { Icon(Icons.Default.Close, contentDescription = "Close Symbol Picker") }
+        }
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it.take(64) },
+            label = { Text("Search Symbols and Emoji") },
+            placeholder = { Text("A name, a word, or paste one") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("character-search").typedLength("symbolPicker", "query", query),
+        )
+        header?.invoke()
+        val said = pastedProblem
+            ?: if (pasted.isNotEmpty() && cells.isEmpty()) "No characters match “$pasted”." else null
+        if (said != null) {
+            Text(
+                said,
+                color = if (pastedProblem != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("character-said").semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(48.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp).weight(1f).testTag("character-grid"),
         ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        title,
-                        style = MaterialTheme.roles.dialogTitle,
-                        modifier = Modifier.weight(1f).semantics { heading() },
+            items(
+                cells,
+                key = PickerCell::key,
+                span = { cell -> if (cell is PickerCell.Head) GridItemSpan(maxLineSpan) else GridItemSpan(1) },
+            ) { cell ->
+                when (cell) {
+                    is PickerCell.Head -> Text(
+                        cell.label,
+                        style = MaterialTheme.roles.listHead,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp).semantics { heading() },
                     )
-                    IconButton(onClick = trackedClick("dialog.close", onDismiss)) { Icon(Icons.Default.Close, contentDescription = "Close Symbol Picker") }
-                }
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it.take(64) },
-                    label = { Text("Search Symbols and Emoji") },
-                    placeholder = { Text("A name, a word, or paste one") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("character-search").typedLength("symbolPicker", "query", query),
-                )
-                header?.invoke()
-                val said = pastedProblem
-                    ?: if (pasted.isNotEmpty() && cells.isEmpty()) "No characters match “$pasted”." else null
-                if (said != null) {
-                    Text(
-                        said,
-                        color = if (pastedProblem != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.testTag("character-said").semantics { liveRegion = LiveRegionMode.Polite },
-                    )
-                }
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(48.dp),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp).weight(1f).testTag("character-grid"),
-                ) {
-                    items(
-                        cells,
-                        key = PickerCell::key,
-                        span = { cell -> if (cell is PickerCell.Head) GridItemSpan(maxLineSpan) else GridItemSpan(1) },
-                    ) { cell ->
-                        when (cell) {
-                            is PickerCell.Head -> Text(
-                                cell.label,
-                                style = MaterialTheme.roles.listHead,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 12.dp, bottom = 4.dp).semantics { heading() },
+                    is PickerCell.Glyph -> {
+                        val chosen = LineSymbols.glyphKey(cell.glyph) == LineSymbols.glyphKey(current)
+                        val refused = if (chosen) null else refusal(cell.glyph)
+                        Box(
+                            Modifier
+                                .size(48.dp)
+                                .background(if (chosen) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent, RectangleShape)
+                                .border(1.dp, if (chosen) MaterialTheme.colorScheme.primary else Color.Transparent, RectangleShape)
+                                .selectable(selected = chosen, enabled = refused == null, role = Role.Button, onClick = trackedClick("symbol-picker.symbol") { pick(cell.glyph) })
+                                .testTag("character-${cell.glyph}")
+                                .semantics { contentDescription = if (refused != null) "${cell.label}, $refused" else cell.label },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                cell.glyph,
+                                style = MaterialTheme.roles.glyph,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (refused != null) 0.38f else 1f),
                             )
-                            is PickerCell.Glyph -> {
-                                val chosen = LineSymbols.glyphKey(cell.glyph) == LineSymbols.glyphKey(current)
-                                val refused = if (chosen) null else refusal(cell.glyph)
-                                Box(
-                                    Modifier
-                                        .size(48.dp)
-                                        .background(if (chosen) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent, RectangleShape)
-                                        .border(1.dp, if (chosen) MaterialTheme.colorScheme.primary else Color.Transparent, RectangleShape)
-                                        .selectable(selected = chosen, enabled = refused == null, role = Role.Button, onClick = trackedClick("symbol-picker.symbol") { pick(cell.glyph) })
-                                        .testTag("character-${cell.glyph}")
-                                        .semantics { contentDescription = if (refused != null) "${cell.label}, $refused" else cell.label },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        cell.glyph,
-                                        style = MaterialTheme.roles.glyph,
-                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (refused != null) 0.38f else 1f),
-                                    )
-                                }
-                            }
                         }
                     }
                 }

@@ -2532,7 +2532,7 @@ describe('the device settings in the Journal notebook (A1014)', () => {
     expect(refused.json).toEqual(conflict.body);
   });
 
-  it('keeps a badge chosen on the phone, and sends it back in the tree (PEN-311 item 4)', async () => {
+  it('keeps the notebook’s own settings chosen on the phone, and sends each back in the tree (PEN-311 item 4)', async () => {
     const phone = fakeApp({ remote: new MemoryRemote() });
     await phone.app.call('open', {
       notebookId: NOTEBOOK,
@@ -2541,13 +2541,23 @@ describe('the device settings in the Journal notebook (A1014)', () => {
       host: 'github.com',
     });
     await settle(phone.app);
+    const own = {
+      'badge.glyph': { kind: 'icon', value: 'lucide:book' },
+      'badge.color': 'teal',
+      'icon.tag.garden': 'lucide:leaf',
+      'template.folder': FOLDER,
+      [`template.for.${FOLDER}`]: NOTE,
+      'graph.view': '{"query":"path:Garden"}',
+      'plugin.app.penmoss.dates': '{"format":"iso"}',
+    };
     const set = await phone.call('putSettings', {
-      set: { 'badge.glyph': 'icon:book' },
-      base: { 'badge.glyph': null },
+      set: own,
+      base: Object.fromEntries(Object.keys(own).map((key) => [key, null])),
     });
-    expect(set.ok).toBe(true);
+    expect(set).toMatchObject({ ok: true });
+    // Every one comes back in the tree (A2059): the phone keeps what the tree says and no more.
     const tree = (await phone.call('tree')).json as { settings: Record<string, unknown> };
-    expect(tree.settings['badge.glyph']).toBe('icon:book');
+    expect(tree.settings).toMatchObject(own);
   });
 
   it('keeps the notebook’s own settings out, and agents’ settings route still refuses the device’s', async () => {

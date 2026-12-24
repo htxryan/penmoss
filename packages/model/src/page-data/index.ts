@@ -28,6 +28,7 @@ export {
   serializePageData,
 } from './snapshot';
 export {
+  deepEqual,
   hasCrdtPageData,
   hasPageData,
   LEGACY_DEFAULT_KEY,

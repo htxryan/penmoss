@@ -5,11 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ListItem
 import app.penmoss.ui.common.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -120,7 +118,7 @@ private fun FontDialog(title: String, current: String, onPick: (String) -> Unit,
         onDismiss = onDismiss,
         title = title,
         content = {
-            Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 for ((key, label) in FontSettings.PRESETS) {
                     val selected = !custom && key == current
                     ListItem(

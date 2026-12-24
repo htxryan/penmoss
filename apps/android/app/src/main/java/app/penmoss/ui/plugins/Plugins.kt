@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -156,7 +154,7 @@ internal fun TurnOnDialog(plugin: PluginSummary, onTurnOn: () -> Unit, onDismiss
         },
     ) {
         // Ryan's option C (PEN-331): rows that say where each thing shows or what it reaches.
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+        Column {
             Text(plugin.description)
             if (plugin.addRows.isNotEmpty()) {
                 RowsHeading("Adds")

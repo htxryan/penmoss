@@ -482,7 +482,6 @@ private fun ItemRenameDialog(title: String, current: String, onDismiss: () -> Un
     PenmossDialog(
         title = title,
         onDismiss = onDismiss,
-        clearOfKeyboard = true,
         confirm = { DialogButton("Save", event = "plugin.item.rename.save", onClick = save, enabled = ok, modifier = Modifier.testTag("pluginRenameSave")) },
         dismiss = { DialogButton("Cancel", event = "plugin.item.rename.cancel", onClick = onDismiss) },
     ) {

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -37,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -51,11 +53,15 @@ import app.penmoss.analytics.Analytics
 import app.penmoss.analytics.AnalyticsCatalogue
 import app.penmoss.analytics.trackedClick
 import app.penmoss.ui.common.Button
+import app.penmoss.ui.common.FillOrScroll
 import app.penmoss.ui.common.IconAndText
 import app.penmoss.ui.common.OutlinedButton
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.roles
+
+/** The least a filled screen needs, at the usual text size: its title, its fields and a few rows of its list. */
+private val FILLED_MIN = 520.dp
 
 /**
  * One screen of the first run (A1404): the "Step n of 3" bar, the screen's title, what it asks,
@@ -79,7 +85,7 @@ internal fun Frame(
     actions: (@Composable RowScope.() -> Unit)? = null,
     /** The screen's other ways on (Use a Token Instead, Paste a URL Instead): centred just above the footer. */
     below: (@Composable ColumnScope.() -> Unit)? = null,
-    /** The content fills the screen and scrolls itself (Pick Folder's tree): the frame doesn't scroll. */
+    /** The content fills the screen and scrolls itself (Pick Folder's tree): the frame scrolls only in a short window. */
     fill: Boolean = false,
     /** A full-width strip just above the footer, with its own rule (Pick Folder's Notebook Goes In). */
     strip: (@Composable RowScope.() -> Unit)? = null,
@@ -103,11 +109,7 @@ internal fun Frame(
                 .imePadding()
                 .testTag("first-run-$name"),
         ) {
-            Column(
-                Modifier.weight(1f).fillMaxWidth().then(if (fill) Modifier else Modifier.verticalScroll(rememberScrollState())).padding(horizontal = 24.dp, vertical = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
-            ) {
+            val body: @Composable ColumnScope.() -> Unit = {
                 // The welcome's words sit a third of the way down.
                 if (centered) Spacer(Modifier.height(96.dp))
                 if (step != null) StepBar(step)
@@ -120,6 +122,16 @@ internal fun Frame(
                     textAlign = if (centered) TextAlign.Center else TextAlign.Start,
                 )
                 content()
+            }
+            if (fill) {
+                FillOrScroll(FILLED_MIN * LocalDensity.current.fontScale, Modifier.weight(1f).fillMaxWidth(), PaddingValues(24.dp), Arrangement.spacedBy(16.dp), body)
+            } else {
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
+                    content = body,
+                )
             }
             if (below != null) {
                 Column(

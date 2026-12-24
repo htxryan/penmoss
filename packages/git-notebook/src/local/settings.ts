@@ -21,6 +21,7 @@ import {
   templateSetting,
 } from '@penmoss/core/settings';
 import { TEMPLATE_FOLDER_SETTING } from '@penmoss/core/templates';
+import { deepEqual } from '@penmoss/model/page-data';
 import {
   mergedSettings,
   readWorkspace,
@@ -43,6 +44,10 @@ const FOLDER_TEMPLATE = /^template\.for\.[A-Za-z0-9_-]{1,80}$/;
 /** A folder template's value: the template note's id. */
 const NOTE_ID = /^[A-Za-z0-9_-]{1,80}$/;
 
+/** A badge's glyph (A1504): `{ kind, value }`, never text. */
+const BADGE_GLYPH = 'badge.glyph';
+const BADGE_GLYPH_KINDS: readonly unknown[] = ['letter', 'number', 'icon'];
+
 /** The longest badge or AI Descriptions value: a colour, one glyph or an icon's name. */
 const SHORT_SETTING_MAX_CHARS = 64;
 
@@ -52,6 +57,21 @@ function keeps(key: string): boolean {
     isNotebookSetting(key) &&
     (!key.startsWith('template.') || TEMPLATE_KEYS.includes(key) || FOLDER_TEMPLATE.test(key))
   );
+}
+
+/**
+ * What is wrong with a badge's glyph, or null. Which letters, numbers and icons there are is for
+ * the apps that draw it: one they don't know reads as the default.
+ */
+function badgeGlyphProblem(value: unknown): string | null {
+  const glyph =
+    isRecord(value) &&
+    Object.keys(value).length === 2 &&
+    BADGE_GLYPH_KINDS.includes(value.kind) &&
+    typeof value.value === 'string' &&
+    value.value.length > 0 &&
+    value.value.length <= SHORT_SETTING_MAX_CHARS;
+  return glyph ? null : 'must be a letter, a number or an icon';
 }
 
 /** What is wrong with a plugin's settings value, or null: JSON text of an object of plain values. */
@@ -133,6 +153,11 @@ export class LocalSettings {
         if (problem) throw new LocalError(400, 'invalid_setting', `${key}: ${problem}`, { key });
         continue;
       }
+      if (key === BADGE_GLYPH) {
+        const problem = badgeGlyphProblem(value);
+        if (problem) throw new LocalError(400, 'invalid_setting', `${key} ${problem}`, { key });
+        continue;
+      }
       if (key.startsWith(PLUGIN_SETTING_PREFIX)) {
         const problem = pluginSettingsProblem(value);
         if (problem) throw new LocalError(400, 'invalid_setting', `${key}: ${problem}`, { key });
@@ -155,7 +180,7 @@ export class LocalSettings {
     // A notebook that never set its time zone reports the default one (the sync tree, A827), so a
     // base naming that default is the unset value it saw, not a change made since (A1557).
     const unchanged = (key: string) =>
-      (now[key] ?? null) === (base[key] ?? null) ||
+      deepEqual(now[key] ?? null, base[key] ?? null) ||
       (key === 'timeZone' && now[key] === undefined && base[key] === this.ops.timeZone());
     const changedSince = keys.filter((key) => !unchanged(key));
     if (changedSince.length > 0) {
@@ -168,7 +193,7 @@ export class LocalSettings {
         },
       );
     }
-    const writes = keys.filter((key) => (now[key] ?? null) !== (set[key] ?? null));
+    const writes = keys.filter((key) => !deepEqual(now[key] ?? null, set[key] ?? null));
     for (const key of writes) this.ops.setSetting(key, set[key] === null ? undefined : set[key]);
     return { ...this.settings(), changed: writes.length > 0 };
   }

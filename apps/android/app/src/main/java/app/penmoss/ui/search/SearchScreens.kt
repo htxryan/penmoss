@@ -871,7 +871,6 @@ internal fun SaveSearchDialog(query: String, onDismiss: () -> Unit, onSave: (Str
     PenmossDialog(
         title = "Save Search",
         onDismiss = onDismiss,
-        clearOfKeyboard = true,
         confirm = { DialogButton("Save", event = "search.save.confirm", onClick = save, modifier = Modifier.testTag("saveSearchSave")) },
         dismiss = { DialogButton("Cancel", event = "search.save.cancel", onClick = onDismiss) },
     ) {

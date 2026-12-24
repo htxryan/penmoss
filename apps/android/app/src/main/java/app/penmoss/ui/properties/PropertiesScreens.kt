@@ -158,7 +158,7 @@ internal fun PropertyMenuSheet(
     val tracked = rememberTrackedDialog("propertiesMenu")
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         SheetTitle(row.name)
-        Column(Modifier.fillMaxWidth().padding(bottom = 24.dp).testTag("propertyMenu")) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp).testTag("propertyMenu")) {
             SheetAction("Change Type…", "propertyAction-type", "properties.change-type", tracked.done(onChangeType))
             if (row.notes > 0) SheetAction("Show Notes", "propertyAction-notes", "properties.notes", tracked.done(onShowNotes))
             if (isChoice(row.type)) SheetAction("Edit Options…", "propertyAction-options", "properties.edit-options", tracked.done(onEditOptions))

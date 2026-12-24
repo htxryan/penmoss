@@ -4,9 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -72,7 +70,6 @@ fun NewItemDialog(
     PenmossDialog(
         title = "New ${kind.name}",
         onDismiss = onDismiss,
-        clearOfKeyboard = true,
         modifier = Modifier.testTag("newItemDialog"),
         confirm = {
             DialogButton(
@@ -88,7 +85,7 @@ fun NewItemDialog(
         dismiss = { DialogButton("Cancel", event = if (own) "page.new.cancel" else "plugin.new-item.cancel", onClick = onDismiss) },
     ) {
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             NameField(

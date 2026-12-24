@@ -334,7 +334,6 @@ internal fun BaseCellSheet(graph: NotebookGraph, state: BaseScreenState, reply: 
     PenmossDialog(
         title = title,
         onDismiss = onDismiss,
-        clearOfKeyboard = true,
         confirm = { DialogButton("Save", event = "base.cell.save", onClick = save, enabled = parsed != null, modifier = Modifier.testTag("baseCellSave")) },
         dismiss = {
             Row {

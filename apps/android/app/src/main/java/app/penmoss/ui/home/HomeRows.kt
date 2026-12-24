@@ -338,7 +338,6 @@ internal fun BookmarkRenameDialog(current: String, onDismiss: () -> Unit, onSave
     PenmossDialog(
         title = "Rename",
         onDismiss = onDismiss,
-        clearOfKeyboard = true,
         confirm = { DialogButton("Save", event = "sidebar.quick-access.rename.save", onClick = save, enabled = ok, modifier = Modifier.testTag("quickAccessRenameSave")) },
         dismiss = { DialogButton("Cancel", event = "sidebar.quick-access.rename.cancel", onClick = onDismiss) },
     ) {
