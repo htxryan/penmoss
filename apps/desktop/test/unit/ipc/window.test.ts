@@ -51,10 +51,15 @@ describe('registerWindowIpc', () => {
       captureWindow: () => captureWin,
       hideCapture: vi.fn(),
       showContextMenu: vi.fn(),
+      print: vi.fn(() => Promise.resolve(true)),
       macWindowOf: (event: { sender?: unknown }) =>
         event.sender === mainContents ? mainWin : null,
-      windowState: vi.fn(() => ({ keepOnTop: true, fullScreen: false })),
-      keepOnTop: vi.fn((_w: BrowserWindow, on: boolean) => ({ keepOnTop: on, fullScreen: false })),
+      windowState: vi.fn(() => ({ keepOnTop: true, fullScreen: false, zoom: 1 })),
+      keepOnTop: vi.fn((_w: BrowserWindow, on: boolean) => ({
+        keepOnTop: on,
+        fullScreen: false,
+        zoom: 1,
+      })),
       setCompactTitleBar: vi.fn((_w: BrowserWindow, compact: boolean) =>
         Promise.resolve({
           compact,
@@ -95,6 +100,9 @@ describe('registerWindowIpc', () => {
     harness.send('contextMenuShow', { event: fakeEvent('app', { sender: captureContents }) });
     expect(deps.showContextMenu).toHaveBeenCalledWith(captureContents);
 
+    void harness.invoke('print', { event: fakeEvent('window', { sender: mainContents }) });
+    expect(deps.print).toHaveBeenCalledWith(mainContents);
+
     harness.send('captureDone', { event: fakeEvent('app', { sender: mainContents }) }, true);
     expect(deps.hideCapture).not.toHaveBeenCalled();
 
@@ -119,10 +127,12 @@ describe('registerWindowIpc', () => {
     expect(await harness.invoke('windowState', { event: mainEvent })).toEqual({
       keepOnTop: true,
       fullScreen: false,
+      zoom: 1,
     });
     expect(await harness.invoke('keepOnTop', { event: mainEvent }, true)).toEqual({
       keepOnTop: true,
       fullScreen: false,
+      zoom: 1,
     });
     expect(
       await harness.invoke('compactTitleBar', { event: mainEvent, gesture: true }, false),

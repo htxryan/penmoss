@@ -1,0 +1,81 @@
+/*
+ * A note on paper (A2054): without what there is to press, and nothing cut off or left out. What
+ * is around the note goes in the app's own print.css.
+ */
+@media print {
+  .pm-toolbar,
+  .pm-drag-handle,
+  .pm-drop-indicator,
+  .pm-table-toolbar,
+  .pm-table-grips,
+  .pm-image-tools,
+  .pm-image-resize,
+  .pm-image-lightbox,
+  .pm-image-copy,
+  .pm-drawing-tools,
+  .pm-code-toolbar,
+  .pm-diagram-toggle,
+  .pm-fold-toggle,
+  .pm-footnote-back,
+  .pm-comment-marker,
+  .note-source-hint {
+    display: none !important;
+  }
+
+  /* Contained while it is off screen, a block would print as an empty line. */
+  .note-body .ProseMirror > * {
+    content-visibility: visible !important;
+  }
+
+  /* Paper does not scroll sideways: long lines of code wrap, and a wide table fits the page. */
+  .note-body pre,
+  .note-body .pm-code-block code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    overflow: visible;
+  }
+
+  .pm-table-scroll,
+  .pm-diagram-output,
+  .pm-bembed-scroll,
+  .pm-bembed-board {
+    overflow: visible;
+  }
+
+  /* A callout's type is its word, with nothing to choose. */
+  .note-body .pm-callout-type {
+    width: auto;
+    padding-inline: 0;
+    background-image: none;
+    appearance: none;
+    field-sizing: content;
+  }
+
+  /* Folded, a callout says so; open, there is nothing to press. */
+  .pm-callout-fold[aria-expanded='true'] {
+    display: none;
+  }
+
+  .note-body .pm-table :is(th, td) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* Browsers leave backgrounds out: these say something. */
+  .note-body :is(mark, pre, code, th, .pm-callout, .pm-tag, input) {
+    print-color-adjust: exact;
+  }
+
+  .note-body :is(h1, h2, h3, h4, h5, h6) {
+    break-after: avoid;
+  }
+
+  .note-body :is(img, svg, tr, .pm-image, .pm-math-block, .pm-diagram) {
+    break-inside: avoid;
+  }
+
+  .note-body :is(p, li, blockquote) {
+    orphans: 2;
+    widows: 2;
+  }
+}

@@ -7,6 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { parseWindowTheme, type WindowTheme } from './theme';
 import { writeFileAtomicSync } from './atomic-file';
+import { parseZoom } from './zoom';
 
 export interface Preferences {
   readonly captureHotkey?: string;
@@ -22,6 +23,8 @@ export interface Preferences {
    * the default since T53 (item 6, A976); only `false` hides it.
    */
   readonly menuBarIcon?: boolean;
+  /** How large the app is drawn (zoom.ts, A2056). Absent is 1, the actual size. */
+  readonly zoom?: number;
 }
 
 export function loadPreferences(file: string): Preferences {
@@ -35,6 +38,7 @@ export function loadPreferences(file: string): Preferences {
         ? { compactTitleBar: raw['compactTitleBar'] }
         : {}),
       ...(typeof raw['menuBarIcon'] === 'boolean' ? { menuBarIcon: raw['menuBarIcon'] } : {}),
+      ...(parseZoom(raw['zoom']) !== 1 ? { zoom: parseZoom(raw['zoom']) } : {}),
     };
   } catch {
     return {};

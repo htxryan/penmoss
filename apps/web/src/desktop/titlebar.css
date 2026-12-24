@@ -6,8 +6,9 @@
  * height: the note starts higher by the native title bar's 28 px.
  */
 html {
-  /* The room for the lights: 16 px, three buttons (60 px on macOS 26), and 12 px after them. */
-  --pm-titlebar-inset: 88px;
+  /* The room for the lights: 16 px, three buttons (60 px on macOS 26), and 12 px after them,
+     which stay their size as the page zooms (A2056). */
+  --pm-titlebar-inset: calc(88px / var(--pm-window-zoom, 1));
   /* The first row, where the lights are centred (TITLE_BAR_ROW in apps/desktop). */
   --pm-titlebar-row: 48px;
 }
@@ -299,6 +300,11 @@ html {
 
 @media (max-width: 700px) {
   /* A narrow window: the app bar is the first row, and Settings' bar spans the window. */
+  :root[data-titlebar='compact'] {
+    /* As tall as the lights' row, so they sit centred in it. */
+    --pm-bar: var(--pm-titlebar-row);
+  }
+
   :root[data-titlebar='compact'] .app-bar {
     padding-left: var(--pm-titlebar-inset);
   }

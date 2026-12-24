@@ -313,3 +313,9 @@
 .pm-graph-tuning > .pm-graph-button {
   align-self: flex-end;
 }
+
+@media print {
+  .pm-graph-bar {
+    display: none !important;
+  }
+}

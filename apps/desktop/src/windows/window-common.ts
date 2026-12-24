@@ -11,6 +11,7 @@ import {
   log,
   mac,
   macWindows,
+  preferencesFile,
   state,
   storeRequests,
   titleBars,
@@ -27,12 +28,14 @@ import {
   type TitleBarStyle,
 } from '../mac-window';
 import type { MenuModel } from '../menu';
+import { savePreferences } from '../preferences';
 import { analytics, gitNotebooks } from '../services';
 import { StoreRequests, storeReply } from '../store-requests';
 import { windowBackground } from '../theme';
 import type { WindowKind } from '../window-registry';
 import { fillsDisplay, isOnDisplay } from '../window-state';
 import { watchWindowEvents } from '../window-events';
+import { lightsAt, nextZoom, parseZoom, type ZoomChange } from '../zoom';
 
 /** Wired once in `main.ts` so window tracking updates menus without importing `app-menu.ts`. */
 let menuUpdater: (menus: readonly MenuModel[]) => void = () => undefined;
@@ -77,6 +80,7 @@ export function windowState(window: BrowserWindow): MacWindowState {
   return {
     keepOnTop: window.isAlwaysOnTop(),
     fullScreen: fullScreens.get(window) ?? window.isFullScreen(),
+    zoom: zoom(),
   };
 }
 
@@ -120,6 +124,34 @@ export function keepOnTop(window: BrowserWindow, on: boolean): MacWindowState {
   if (window === windows.main) state.saveMainState?.();
   sendWindowState(window);
   return windowState(window);
+}
+
+/** How large the app is drawn on this Mac (A2056). */
+export const zoom = (): number => parseZoom(state.preferences.zoom);
+
+/** View → Actual Size, Zoom In and Zoom Out: every window, now and from the next launch. */
+export function changeZoom(change: ZoomChange): void {
+  const next = nextZoom(zoom(), change);
+  if (next === zoom()) return;
+  state.preferences = { ...state.preferences, zoom: next };
+  try {
+    savePreferences(preferencesFile(), state.preferences);
+  } catch (error) {
+    log(`could not keep the zoom: ${String(error)}`);
+  }
+  for (const window of windows.all()) {
+    if (window.isDestroyed()) continue;
+    window.webContents.setZoomFactor(next);
+    if (mac && titleBars.get(window) === 'compact') window.setWindowButtonPosition(lightsAt(next));
+    sendWindowState(window);
+  }
+  zoomedCapture(next);
+}
+
+/** Quick Capture's window follows the zoom; wired in `main.ts`, as the menus are. */
+let zoomedCapture: (zoom: number) => void = () => undefined;
+export function setCaptureZoom(apply: (zoom: number) => void): void {
+  zoomedCapture = apply;
 }
 
 /**
@@ -194,6 +226,7 @@ export function webPreferences(
     webSecurity: true,
     spellcheck: true,
     devTools: config.devTools,
+    zoomFactor: zoom(),
     additionalArguments: [
       `${WINDOW_ARG}${kind}`,
       `${VERSION_ARG}${app.getVersion()}`,

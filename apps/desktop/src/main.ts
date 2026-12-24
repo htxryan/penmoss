@@ -50,7 +50,7 @@ import {
 } from 'electron';
 import { killLiveGit, watchGitProcesses } from '@penmoss/git-notebook/system-git';
 import { countBucket, durationBucket } from '@penmoss/analytics';
-import { clipboardGate, setDockMenu, setMenus } from './app-menu';
+import { clipboardGate, printing, setDockMenu, setMenus } from './app-menu';
 import { killBoundedGroups } from './bounded-exec';
 import { notifyOthers } from './broadcast';
 import { createCaptureHotkey } from './capture-hotkey';
@@ -114,6 +114,7 @@ import {
   hideCapture,
   showCapture,
   showFirst,
+  zoomCapture,
 } from './windows/capture-window';
 import { createMainWindow, deliverToMain, openInMain } from './windows/main-window';
 import { createNoteWindow } from './windows/note-window';
@@ -122,6 +123,7 @@ import {
   applyMode,
   bringBack,
   keepOnTop,
+  setCaptureZoom,
   setMenuUpdater,
   startQuitting,
   storeNow,
@@ -132,6 +134,7 @@ import { bestEffort } from '@penmoss/core/best-effort';
 // --- main-process controllers (acyclic composition) ---
 
 setMenuUpdater(setMenus, setDockMenu);
+setCaptureZoom(zoomCapture);
 
 const titleBarControl = createTitleBarController({
   state,
@@ -244,6 +247,7 @@ function registerIpc(): void {
     captureWindow,
     hideCapture,
     showContextMenu: (contents) => contextMenus.show(contents),
+    print: (contents) => printing.print(contents),
     macWindowOf,
     windowState,
     keepOnTop,

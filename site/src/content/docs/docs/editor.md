@@ -73,3 +73,7 @@ Line symbols are marks at the start of a line, such as ★ or ?, set in **Settin
 ## Copy and paste
 
 ⌘C copies rich text and markdown together, so a mail app gets formatting and a text editor markdown. ⌘⇧C copies markdown only, and ⌘⇧V pastes plain text.
+
+## Print
+
+**File → Print…** prints the note, or saves it as a PDF from the print panel. In a browser, choose Print in its own menu, since ⌘P (Ctrl+P) is Quick Open.

@@ -97,3 +97,19 @@ export function anchoredStyle(place: AnchoredPlace | null): CSSProperties {
     ? { top: `${place.top}px`, left: `${place.left}px` }
     : { top: 0, left: 0, visibility: 'hidden' };
 }
+
+/**
+ * Lets a menu scroll where the window ends below it (a short window, or a zoomed-in one):
+ * its last items were past the edge, out of reach. `data-scrolls` says so, for its flyouts,
+ * which a scrolling menu would clip (`SubMenu`).
+ */
+export function fitMenuBelow(menu: HTMLElement): void {
+  const { scrollTop } = menu;
+  menu.style.maxHeight = '';
+  delete menu.dataset['scrolls'];
+  const room = window.innerHeight - POPOVER_GAP - menu.getBoundingClientRect().top;
+  if (menu.offsetHeight <= room) return;
+  menu.style.maxHeight = `${Math.max(120, Math.floor(room))}px`;
+  menu.dataset['scrolls'] = '';
+  menu.scrollTop = scrollTop;
+}

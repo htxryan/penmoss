@@ -12,6 +12,7 @@
  */
 import type { MenuItemConstructorOptions } from 'electron';
 import { pinLabel } from './tray';
+import type { ZoomChange } from './zoom';
 
 interface MenuItemModel {
   readonly id: string;
@@ -83,6 +84,10 @@ interface TemplateOptions {
   readonly devTools: boolean;
   /** A menu item was chosen; `accelerator` is set when its shortcut chose it. */
   readonly onCommand: (id: string, accelerator: string | null) => void;
+  /** File → Print…: the window in front (A2054). Without a shortcut: ⌘P is Quick Open. */
+  readonly onPrint?: () => void;
+  /** View → Actual Size, Zoom In and Zoom Out (A2056), the system's own as Print… is. */
+  readonly onZoom?: (change: ZoomChange) => void;
   /** Window → Penmoss: the main window, made again if it was closed (T45, A712). */
   readonly onShowMain?: () => void;
   /** The note windows minimized out of sight, listed after it (dock-minimize.ts). */
@@ -139,6 +144,30 @@ const MAIN_FROM_CAPTURE: ReadonlySet<string> = new Set([
   'tab.reopenClosed',
   'workspace.open',
 ]);
+
+/** File → Print…, the system's own as Cut and Copy are, so no command of the page's. */
+const PRINT_ID = 'file.print';
+
+/** ⌘0, ⌘+ and ⌘−, as in every app that zooms; ⌘= too, + without its Shift. */
+function zoomItems(onZoom: (change: ZoomChange) => void): MenuItemConstructorOptions[] {
+  const item = (change: ZoomChange, label: string, key: string): MenuItemConstructorOptions => ({
+    id: `view.zoom.${change}`,
+    label,
+    accelerator: `CommandOrControl+${key}`,
+    click: () => onZoom(change),
+  });
+  return [
+    item('reset', 'Actual Size', '0'),
+    item('in', 'Zoom In', 'Plus'),
+    {
+      ...item('in', 'Zoom In', '='),
+      id: 'view.zoom.in.plain',
+      visible: false,
+      acceleratorWorksWhenHidden: true,
+    },
+    item('out', 'Zoom Out', '-'),
+  ];
+}
 
 /** Window → Penmoss's id (T45). */
 const SHOW_MAIN_ID = 'window.main';
@@ -304,11 +333,14 @@ export function menuTemplate(
     fileItems.push(...commandItems(group, options));
     if (mac && index === closing) fileItems.push(close);
   }
+  const { onPrint } = options;
   template.push({
     label: 'File',
     submenu: join(
       fileItems,
-      mac ? (closing >= 0 ? [] : [close]) : [...items('Penmoss'), { role: 'quit' }],
+      mac ? (closing >= 0 ? [] : [close]) : [],
+      onPrint ? [{ id: PRINT_ID, label: 'Print…', click: () => onPrint() }] : [],
+      mac ? [] : [...items('Penmoss'), { role: 'quit' }],
     ),
   });
   const edit = groupsOf('Edit');
@@ -333,6 +365,7 @@ export function menuTemplate(
     label: 'View',
     submenu: join(
       items('View'),
+      options.onZoom ? zoomItems(options.onZoom) : [],
       [{ role: 'togglefullscreen' }],
       options.devTools ? [{ role: 'reload' }, { role: 'toggleDevTools' }] : [],
     ),

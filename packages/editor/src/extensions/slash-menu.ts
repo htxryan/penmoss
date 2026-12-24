@@ -16,7 +16,7 @@
  * drawing, a table, code or a comment, keeps the page's own menu, and so does a second one while
  * the menu is open: a browser's own has its spelling suggestions (A2050).
  */
-import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom';
+import { autoUpdate, computePosition, flip, offset, shift, size } from '@floating-ui/dom';
 import { Extension, type Editor } from '@tiptap/core';
 import {
   Plugin,
@@ -81,7 +81,19 @@ let menus = 0;
  * the line to stay inside the window, so a menu opened near the right edge of a phone is
  * not cut off and does not scroll the page sideways.
  */
-export const MENU_FLOATING_UI = { middleware: [shift({ padding: 8 })] };
+export const MENU_FLOATING_UI = {
+  middleware: [
+    shift({ padding: 8 }),
+    // A short window (zoomed in, or a small one) scrolls the menu rather than cut its end off.
+    size({
+      padding: 8,
+      apply({ availableHeight, elements }) {
+        const room = Math.max(120, Math.floor(availableHeight));
+        elements.floating.style.maxHeight = `min(22rem, 60vh, ${room}px)`;
+      },
+    }),
+  ],
+};
 
 /** The menu's options and keyboard handling; one per editor, shown while a `/query` is active. */
 export class SlashMenu {

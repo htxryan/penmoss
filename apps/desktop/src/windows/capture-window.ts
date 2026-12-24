@@ -14,6 +14,7 @@ import {
   SAVE_BEFORE_CLOSE_MS,
   storeNow,
   webPreferences,
+  zoom,
 } from './window-common';
 
 const capture = {
@@ -39,10 +40,24 @@ function startedOnItsOwn(): boolean {
   return app.getLoginItemSettings().wasOpenedAtLogin;
 }
 
+/** Its size at the app's zoom (A2056), so it shows as much of a thought whatever that is. */
+const captureSize = (zoom: number) => ({
+  width: Math.round(560 * zoom),
+  height: Math.round(300 * zoom),
+});
+
+/** The app's zoom changed: the capture window's page and size follow. */
+export function zoomCapture(zoom: number): void {
+  const window = capture.window;
+  if (!window || window.isDestroyed()) return;
+  window.webContents.setZoomFactor(zoom);
+  const { width, height } = captureSize(zoom);
+  window.setSize(width, height);
+}
+
 function createCaptureWindow(): BrowserWindow {
   const window = new BrowserWindow({
-    width: 560,
-    height: 300,
+    ...captureSize(zoom()),
     show: false,
     frame: false,
     resizable: false,

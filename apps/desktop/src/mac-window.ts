@@ -64,6 +64,8 @@ export function titleBarStyle(
 export function titleBarOptions(
   style: TitleBarStyle | null,
   platform: NodeJS.Platform,
+  /** Where the lights go: `lightsAt` the app's zoom (zoom.ts). */
+  lights: { x: number; y: number } = { x: TRAFFIC_LIGHTS.x, y: TRAFFIC_LIGHTS.y },
 ): {
   titleBarStyle?: 'hiddenInset';
   trafficLightPosition?: { x: number; y: number };
@@ -71,7 +73,7 @@ export function titleBarOptions(
   if (style !== 'compact' || platform !== 'darwin') return {};
   return {
     titleBarStyle: 'hiddenInset',
-    trafficLightPosition: { x: TRAFFIC_LIGHTS.x, y: TRAFFIC_LIGHTS.y },
+    trafficLightPosition: lights,
   };
 }
 
@@ -122,6 +124,8 @@ export function showOnEverySpace(window: PinnableWindow): void {
 export interface MacWindowState {
   readonly keepOnTop: boolean;
   readonly fullScreen: boolean;
+  /** How large the app is drawn (zoom.ts, A2056): the room for the lights stays theirs. */
+  readonly zoom: number;
 }
 
 /** The value a page sent for keep on top, checked (it comes over IPC). */

@@ -40,7 +40,7 @@ let menuCommand: ((event: MenuCommandEvent) => void) | null;
 
 /** The main process as the page sees it: pinning answers with, and sends, the new state. */
 function fakeMac(titleBar: MacWindow['titleBar'] = 'compact') {
-  let state: MacWindowState = { keepOnTop: false, fullScreen: false };
+  let state: MacWindowState = { keepOnTop: false, fullScreen: false, zoom: 1 };
   const listeners = new Set<(state: MacWindowState) => void>();
   const emit = (next: Partial<MacWindowState>) => {
     state = { ...state, ...next };
@@ -193,6 +193,17 @@ describe('the compact title bar in the page (T47, A722, A723)', () => {
     expect(document.documentElement.dataset['titlebar']).toBe('compact');
     stop();
     expect(document.documentElement.dataset['titlebar']).toBeUndefined();
+  });
+
+  it('keeps the room for the lights their size as the page zooms (A2056)', () => {
+    const { mac, emit } = fakeMac('compact');
+    const stop = startTitleBar(document.documentElement, macWindowStore(install(mac)));
+    const zoom = () => document.documentElement.style.getPropertyValue('--pm-window-zoom');
+    expect(zoom()).toBe('1');
+    act(() => emit({ zoom: 1.25 }));
+    expect(zoom()).toBe('1.25');
+    stop();
+    expect(zoom()).toBe('');
   });
 
   it('changes nothing with the native title bar, in a browser or the capture window', () => {

@@ -20,7 +20,7 @@ import {
 import { bestEffort } from '@penmoss/core/best-effort';
 import { createEmitter } from '../store';
 
-const UNPINNED: MacWindowState = { keepOnTop: false, fullScreen: false };
+const UNPINNED: MacWindowState = { keepOnTop: false, fullScreen: false, zoom: 1 };
 
 /** One window's state, kept from the main process's events. */
 export class MacWindowStore {
@@ -57,8 +57,17 @@ export class MacWindowStore {
   }
 
   private set(state: MacWindowState): void {
-    const next = { keepOnTop: state.keepOnTop === true, fullScreen: state.fullScreen === true };
-    if (next.keepOnTop === this.state.keepOnTop && next.fullScreen === this.state.fullScreen) {
+    const next = {
+      keepOnTop: state.keepOnTop === true,
+      fullScreen: state.fullScreen === true,
+      zoom: state.zoom > 0 ? state.zoom : 1,
+    };
+    const was = this.state;
+    if (
+      next.keepOnTop === was.keepOnTop &&
+      next.fullScreen === was.fullScreen &&
+      next.zoom === was.zoom
+    ) {
       return;
     }
     this.state = next;
@@ -104,11 +113,14 @@ export function startTitleBar(
   const apply = () => {
     if (compactNow(mac.titleBar, mac.get())) root.dataset['titlebar'] = 'compact';
     else delete root.dataset['titlebar'];
+    // The lights keep their size as the page zooms, so the room for them does too (A2056).
+    root.style.setProperty('--pm-window-zoom', String(mac.get().zoom));
   };
   apply();
   const unsubscribe = mac.subscribe(apply);
   return () => {
     unsubscribe();
     delete root.dataset['titlebar'];
+    root.style.removeProperty('--pm-window-zoom');
   };
 }

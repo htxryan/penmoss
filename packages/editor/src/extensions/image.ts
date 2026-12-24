@@ -495,6 +495,7 @@ class ImageView implements NodeView {
     input.type = type;
     input.className = `pm-image-${label === 'Width' ? 'width' : 'alt'}`;
     input.addEventListener('keydown', (event) => {
+      if (event.isComposing) return;
       if (event.key === 'Enter') {
         event.preventDefault();
         this.commitFields();

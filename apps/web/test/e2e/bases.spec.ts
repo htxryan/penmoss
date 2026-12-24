@@ -202,6 +202,16 @@ test('the header is one docked row: the name, the view’s stats, Options and Ne
   expect(Math.round(optionsBox.width)).toBe(Math.round(newNoteBox.width));
   await expectCleanLayout(page, 'base header narrow', ['overflow']);
   await page.screenshot({ path: test.info().outputPath('header-narrow.png') });
+  // What hangs from the last tab is all in the window.
+  const inWindow = (id: string) =>
+    page.getByTestId(id).evaluate((panel) => {
+      const { left, right, bottom } = panel.getBoundingClientRect();
+      return left >= 0 && right <= window.innerWidth && bottom <= window.innerHeight;
+    });
+  // From the keyboard: this narrow, the note panel is over it.
+  await page.getByRole('button', { name: 'Add View' }).press('Enter');
+  expect(await inWindow('base-new-view')).toBe(true);
+  await page.keyboard.press('Escape');
 
   // New Note still makes a note in the base, from the header.
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -549,6 +559,28 @@ test('the Table edits notes in place, from the mouse and the keyboard, and git h
   await expect(cell(page, 'Piranesi', 'rating')).toHaveText('2');
   await page.keyboard.press('ControlOrMeta+z');
   await expect(cell(page, 'Piranesi', 'rating')).toHaveText('4.5');
+
+  // As in a spreadsheet: typing writes over the value, and Delete empties the cell.
+  await cell(page, 'Piranesi', 'rating').focus();
+  await page.keyboard.type('31');
+  await expect(cell(page, 'Piranesi', 'rating').getByRole('spinbutton')).toHaveValue('31');
+  await page.keyboard.press('Escape');
+  await expect(cell(page, 'Piranesi', 'rating')).toHaveText('4.5');
+  await expect(cell(page, 'Piranesi', 'rating')).toBeFocused();
+  await page.keyboard.press('Delete');
+  await expect(cell(page, 'Piranesi', 'rating')).toHaveText('');
+  await expect(cell(page, 'Piranesi', 'rating')).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(cell(page, 'Piranesi', 'rating')).toHaveText('4.5');
+  // Typing on a Select looks for the option.
+  await cell(page, 'Piranesi', 'status').focus();
+  await page.keyboard.type('Readi');
+  await expect(page.getByTestId('option-menu').getByRole('option')).toHaveText([
+    'Reading',
+    'Create “Readi”',
+  ]);
+  await page.keyboard.press('Escape');
+
   await expect(page.getByTestId('base-summaries')).toContainText('Average: 3.63');
 
   // In git: the note's file holds the new values, and the base's file its view.

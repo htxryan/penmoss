@@ -3,10 +3,18 @@ import { app, BrowserWindow, screen } from 'electron';
 import { mac, macWindows, state, windows } from '../app-state';
 import { PAGE_ORIGIN } from '../config';
 import { setKeepOnTop, titleBarOptions } from '../mac-window';
+import { lightsAt } from '../zoom';
 import type { Rect } from '../window-state';
 import { MIN_HEIGHT, MIN_WIDTH } from '../window-state';
 import { cascadeBounds } from '../window-registry';
-import { background, newTitleBar, storeBeforeClose, track, webPreferences } from './window-common';
+import {
+  background,
+  newTitleBar,
+  storeBeforeClose,
+  track,
+  webPreferences,
+  zoom,
+} from './window-common';
 
 /**
  * A note in a window of its own (T45, A712): `/window/notes/<id>`, 720×800, cascading from the
@@ -35,7 +43,7 @@ export function createNoteWindow(
     show: false,
     title: 'Penmoss',
     backgroundColor: background(),
-    ...titleBarOptions(titleBar, process.platform),
+    ...titleBarOptions(titleBar, process.platform, lightsAt(zoom())),
     webPreferences: webPreferences('note', titleBar),
   });
   track(window, 'note', titleBar);
