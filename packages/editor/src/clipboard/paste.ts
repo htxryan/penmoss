@@ -6,7 +6,8 @@
  * - ⌘⇧V / Ctrl+Shift+V (paste and match style) always inserts plain text with
  *   the marks around the cursor.
  * - Copies from VS Code (its `vscode-editor-data` entry) become a code block
- *   in the file's language.
+ *   in the file's language; other plain text laid out as code, a code block too.
+ * - Tab-separated rows become a table.
  * - A lone picture goes to T10's image path; pictures inside HTML that are
  *   `data:` or `blob:` URLs are stored the same way before the paste goes in.
  * - In a table cell, pasted blocks become one line of inline content.
@@ -39,6 +40,7 @@ import { resolveLanguage } from '../extensions/highlight';
 import { MAX_ATTACHMENT_BYTES, SNIFF_BYTES, sniffImageType } from '@penmoss/core/attachments';
 import { clipboardPayload, clipboardSerializer, selectionSlice, writePayload } from './copy';
 import { loadCodec, looksLikeMarkdown, markdownToSlice, readyCodec, type Codec } from './markdown';
+import { looksLikeCode, looksLikeRows } from './plain-layout';
 import { sanitizeClipboardHTML } from './sanitize';
 import { clipboardToken } from './token';
 
@@ -123,18 +125,22 @@ function inlineSlice(slice: Slice, schema: Schema): Slice {
 /**
  * Tab-separated lines (a copy from a spreadsheet, or `a\tb` text) as a table
  * slice, for a paste into a table cell: prosemirror-tables fills the cells from
- * there, adding rows and columns as needed. Null when no line has a tab.
+ * there, adding rows and columns as needed; with `header`, a table of its own, whose first row is
+ * its header. Null when no line has a tab.
  */
-function tsvTable(text: string, schema: Schema): Slice | null {
+function tsvTable(text: string, schema: Schema, header = false): Slice | null {
   const lines = text.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n');
   if (!lines.some((line) => line.includes('\t'))) return null;
-  const { table, tableRow, tableCell } = schema.nodes;
-  if (!table || !tableRow || !tableCell) return null;
-  const cell = (value: string) => {
-    const text = value.trim();
-    return tableCell.create(null, text ? schema.text(text) : null); // GFM cells hold inline content.
-  };
-  const rows = lines.map((line) => tableRow.create(null, line.split('\t').map(cell)));
+  const { table, tableRow, tableCell, tableHeader } = schema.nodes;
+  if (!table || !tableRow || !tableCell || !tableHeader) return null;
+  const rows = lines.map((line, row) => {
+    const type = header && row === 0 ? tableHeader : tableCell;
+    const cells = line.split('\t').map((value) => {
+      const text = value.trim();
+      return type.create(null, text ? schema.text(text) : null); // GFM cells hold inline content.
+    });
+    return tableRow.create(null, cells);
+  });
   return new Slice(Fragment.from(table.create(null, rows)), 0, 0);
 }
 
@@ -151,6 +157,13 @@ function plainSlice(text: string, $context: ResolvedPos, schema: Schema): Slice 
     .split(/\n+/)
     .map((line) => schema.nodes['paragraph']!.create(null, line ? schema.text(line, marks) : null));
   return Slice.maxOpen(Fragment.from(paragraphs), false);
+}
+
+/** Text as a code block. */
+function codeSlice(text: string, language: string | null, schema: Schema): Slice {
+  const code = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+  const block = schema.nodes['codeBlock']!.create({ language }, schema.text(code));
+  return new Slice(Fragment.from(block), 0, 0);
 }
 
 /** Inserts a slice as ProseMirror's paste does, optionally at a mapped earlier position. */
@@ -437,8 +450,7 @@ export function clipboardPlugin(schema: Schema, options: ClipboardPluginOptions 
       insertSlice(view, plainSlice(code, view.state.selection.$from, schema));
       return true;
     }
-    const block = schema.nodes['codeBlock']!.create({ language }, schema.text(code));
-    insertSlice(view, new Slice(Fragment.from(block), 0, 0));
+    insertSlice(view, codeSlice(code, language, schema));
     return true;
   };
 
@@ -501,6 +513,14 @@ export function clipboardPlugin(schema: Schema, options: ClipboardPluginOptions 
             event.preventDefault();
             return true;
           }
+          if (!html && looksLikeRows(text) && !inCell(view.state.selection.$from)) {
+            const table = tsvTable(text, view.state.schema, true);
+            if (table) {
+              event.preventDefault();
+              insertSlice(view, table);
+              return true;
+            }
+          }
           if (!html && text && looksLikeMarkdown(text)) {
             // Inserted here rather than through clipboardTextParser: ProseMirror re-opens
             // that slice fully, which would merge a pasted heading into the paragraph.
@@ -510,6 +530,12 @@ export function clipboardPlugin(schema: Schema, options: ClipboardPluginOptions 
               const { $from } = view.state.selection;
               insertSlice(view, markdownToSlice(text, view.state.schema, codec, $from));
             } else markdownLater(view, text);
+            return true;
+          }
+          // A paragraph's markdown keeps no indentation: code pasted as lines would lose it.
+          if (!html && looksLikeCode(text)) {
+            event.preventDefault();
+            insertSlice(view, codeSlice(text, null, view.state.schema));
             return true;
           }
           return false;

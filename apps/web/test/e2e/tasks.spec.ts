@@ -3,6 +3,7 @@
  * items and stacked checkbox line symbols, with inline conflict-safe Yjs toggling, status/search
  * filters, and jump-to-task highlighting.
  */
+import { addDays, todayIn } from '@penmoss/core/periodic';
 import { expect, seeded, test } from './fixtures';
 import { collectErrors } from './support/app';
 
@@ -77,13 +78,8 @@ test('Tasks view lists open tasks, toggles inline, filters by status/query, and 
   expect(errors).toEqual([]);
 });
 
-/** `2026-12-24` some days from today, in the notebook's time zone (the browser's own here). */
-const inDays = (days: number) => {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  const two = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
-};
+/** `2026-12-24` some days from today in the notebook's time zone, not the machine's. */
+const inDays = (days: number) => addDays(todayIn('America/Chicago'), days).toString();
 
 test.describe('due dates (PEN-434)', () => {
   test.use({
