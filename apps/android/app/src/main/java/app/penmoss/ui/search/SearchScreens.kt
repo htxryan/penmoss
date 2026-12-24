@@ -125,6 +125,7 @@ import app.penmoss.ui.common.NoteItem
 import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.PenmossSnackbar
+import app.penmoss.ui.common.Said
 import app.penmoss.ui.common.SheetTitle
 import app.penmoss.ui.common.SnackbarTone
 import app.penmoss.ui.common.byItsWords
@@ -133,7 +134,7 @@ import app.penmoss.ui.common.mark
 import app.penmoss.ui.common.noteCount
 import app.penmoss.ui.common.rememberLucideIcons
 import app.penmoss.ui.common.roles
-import app.penmoss.ui.common.say
+import app.penmoss.ui.common.sayNow
 import app.penmoss.ui.folders.FolderPickerSheet
 import app.penmoss.ui.leave
 import app.penmoss.ui.plugins.rememberCommandsOff
@@ -747,7 +748,7 @@ internal fun SearchRoute(
             removed != null -> "Removed from Quick Access." to SnackbarTone.Done
             else -> "Saved to Quick Access." to SnackbarTone.Done
         }
-        scope.launch { snackbar.say(said.first, said.second) }
+        scope.launch { snackbar.sayNow(Said(said.first, said.second)) }
     }
     if (naming && existing == null && query.isNotBlank()) {
         SaveSearchDialog(query.trim(), onDismiss = { naming = false }) { name ->

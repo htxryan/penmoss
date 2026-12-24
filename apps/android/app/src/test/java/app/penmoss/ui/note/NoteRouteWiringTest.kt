@@ -43,6 +43,7 @@ import app.penmoss.engine.bridge.DrawingFromEditor
 import app.penmoss.engine.bridge.DrawingAction
 import app.penmoss.engine.bridge.ContentState
 import app.penmoss.engine.bridge.FromEditor
+import app.penmoss.engine.bridge.PeriodKind
 import app.penmoss.engine.bridge.ToEditor
 import app.penmoss.stopMainScope
 import kotlinx.coroutines.runBlocking
@@ -85,6 +86,9 @@ class NoteRouteWiringTest {
     /** The stand-in page's hooks, once the note screen has built it. */
     private var hooks: NotePages.Hooks? = null
 
+    /** The notes, or the periods to make, the note screen has opened. */
+    private val opened = CopyOnWriteArrayList<String>()
+
     /** What the app sent the page. */
     private val sent = CopyOnWriteArrayList<ToEditor>()
 
@@ -125,7 +129,8 @@ class NoteRouteWiringTest {
     private fun openGarden() {
         TestGraphs.forgetNotebooks(app)
         WorkManagerTestInitHelper.initializeTestWorkManager(app, androidx.work.Configuration.Builder().setExecutor(SynchronousExecutor()).build())
-        val pages = NotePages { context, _, channel, built ->
+        val pages = NotePages { context, id, channel, built ->
+            opened += id
             channel.attach(proxy)
             hooks = built
             View(context)
@@ -164,6 +169,19 @@ class NoteRouteWiringTest {
         assertEquals(seeds, answer.noteId)
         assertEquals(ContentState.OK, answer.state)
         assertEquals(listOf("S1"), answer.updates.map { it.update })
+    }
+
+    /** The row's next day opened nothing from a note already made: its screen was never told how (A2041). */
+    @Test
+    fun aDailyNotesNextDayOpens() {
+        openGarden()
+        scenario!!.onActivity { hooks!!.onMessage(BridgeProtocol.encode(FromEditor.Ready)) }
+        val next = FromEditor.NavTarget("2026-10-22", "2026-10-22", "Thursday 22 October 2026", "2026-10-22")
+        val nav = FromEditor.PeriodicNavData(PeriodKind.DAILY, "2026-10-21", "Wednesday 21 October 2026", next, next, null, null)
+        scenario!!.onActivity { hooks!!.onMessage(BridgeProtocol.encode(FromEditor.PeriodicNav(garden, nav))) }
+        await { compose.onAllNodes(hasTestTag("periodNext")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("periodNext").performClick()
+        await { "periodic/daily/2026-10-22" in opened }
     }
 
     @Test

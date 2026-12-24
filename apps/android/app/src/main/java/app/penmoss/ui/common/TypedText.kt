@@ -19,6 +19,7 @@ class TypedText internal constructor(
     private val typing: MutableState<Boolean>,
     private val saved: () -> String,
     private val onSave: (String) -> Unit,
+    private val reads: (String) -> Boolean,
 ) {
     val text: String get() = words.value
 
@@ -31,7 +32,10 @@ class TypedText internal constructor(
     fun save() {
         if (!typing.value) return
         typing.value = false
-        if (words.value.trim() != saved()) onSave(words.value)
+        val typed = words.value
+        if (typed.trim() == saved()) return
+        onSave(typed)
+        if (!reads(typed)) words.value = saved()
     }
 
     internal fun follow(saved: String) {
@@ -43,17 +47,23 @@ class TypedText internal constructor(
  * What is typed in the field of [key] over its [saved] value, for a field that saves when it is
  * left (A2034). A value that arrives while someone types (a sync, AI Descriptions) never replaces
  * their words, as on the Mac, and closing the sheet or leaving the app saves
- * them as leaving the field does.
+ * them as leaving the field does. Words that [reads] says can't be the field's value go back to
+ * the saved one once [onSave] has refused them (A2042).
  */
 @Composable
-fun rememberTypedText(key: Any?, saved: String, onSave: (String) -> Unit): TypedText {
+fun rememberTypedText(key: Any?, saved: String, reads: (String) -> Boolean = { true }, onSave: (String) -> Unit): TypedText {
     val words = remember(key) { mutableStateOf(saved) }
     val typing = remember(key) { mutableStateOf(false) }
     val held by rememberUpdatedState(saved)
     val keep by rememberUpdatedState(onSave)
-    val typed = remember(words, typing) { TypedText(words, typing, { held }, { keep(it) }) }
+    val typed = remember(words, typing) { TypedText(words, typing, { held }, { keep(it) }, reads) }
     LaunchedEffect(typed, saved) { typed.follow(saved) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { typed.save() }
     DisposableEffect(typed) { onDispose { typed.save() } }
     return typed
 }
+
+private val NUMBER = Regex("""[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?""")
+
+/** The number [text] says, as core reads one: never Kotlin's “5f” or “NaN”, and null for “5e” or “4,5”. */
+internal fun typedNumber(text: String): Double? = text.trim().takeIf(NUMBER::matches)?.toDouble()?.takeIf { it.isFinite() }

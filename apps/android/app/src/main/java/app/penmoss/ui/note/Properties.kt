@@ -75,6 +75,7 @@ import app.penmoss.ui.common.SheetAction
 import app.penmoss.ui.common.SheetTitle
 import app.penmoss.ui.common.rememberTypedText
 import app.penmoss.ui.common.roles
+import app.penmoss.ui.common.typedNumber
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -344,8 +345,8 @@ private fun PropertyRow(property: InfoProperty, ui: PropertiesUi, onMenu: () -> 
 /** Text or a number, saved on Done or when the field loses focus. */
 @Composable
 private fun FieldValue(property: InfoProperty, editable: Boolean, onSave: (String) -> Unit) {
-    val draft = rememberTypedText(property.name, property.text, onSave)
     val number = property.type == "number"
+    val draft = rememberTypedText(property.name, property.text, { !number || it.isBlank() || typedNumber(it) != null }, onSave)
     OutlinedTextField(
         value = draft.text,
         onValueChange = { draft.type(it.take(PropertiesCore.VALUE_MAX)) },

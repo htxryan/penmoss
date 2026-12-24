@@ -135,6 +135,23 @@ class EditorToolsTest {
         compose.onNodeWithTag("findReplacement").assertDoesNotExist()
     }
 
+    /** The words of a link are the other note's title: counted as matches, never replaced (A2044). */
+    @Test
+    fun replaceAllCountsOnlyWhatItChanges() {
+        val find = FakeFind()
+        compose.setContent { PenmossTheme { FindBar(find, find.state, onClose = {}, request = FindRequest(replace = true, seq = 1)) } }
+        compose.onNodeWithTag("findQuery").performTextInput("bed")
+        compose.runOnIdle { find.state = FindState(FindPattern.PATTERN, 3, 0, true, fixed = 2) }
+        compose.onNodeWithTag("findCount").assertTextEquals("1 of 3")
+        compose.onNodeWithTag("findReplaceAll").performClick()
+        compose.onNodeWithText("Replace 1 Match?").assertExists()
+        compose.onNodeWithText("Each is taken out of the note. Undo takes them all back. The 2 in links stay.").assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.runOnIdle { find.state = FindState(FindPattern.PATTERN, 1, 0, true, fixed = 1) }
+        compose.onNodeWithTag("findReplaceAll").assertIsNotEnabled()
+        assertEquals("Each becomes “plot”. Undo takes them all back. The one in a link stays.", replaceAllBody("plot", 1))
+    }
+
     @Test
     fun hasNoReplaceWhereTheNoteCannotChange() {
         val find = FakeFind()

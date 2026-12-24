@@ -29,7 +29,20 @@ class BaseHelpersTest {
         assertEquals(JsonPrimitive("2026-12-03"), cellValue("date", "2026-12-03"))
         assertNull(cellValue("date", "3 December"))
         assertEquals(JsonArray(listOf(JsonPrimitive("fiction"), JsonPrimitive("trees"))), cellValue("list", "fiction, , trees"))
-        assertEquals(JsonPrimitive(" as typed "), cellValue("text", " as typed "))
+        assertEquals(JsonPrimitive("as typed"), cellValue("text", " as typed "))
+        assertEquals(JsonNull, cellValue("text", " "))
+        assertEquals(JsonNull, cellValue("date", ""))
+    }
+
+    /** What core would refuse, or read as other than what was typed (A2042). */
+    @Test
+    fun aHalfTypedValueIsNoValue() {
+        for (typed in listOf("5e", "4,5", "1,234", "5f", "NaN", "-", ".", "1e999")) assertNull(typed, cellValue("number", typed))
+        assertEquals(JsonPrimitive(1e300), cellValue("number", "1e300"))
+        for (typed in listOf("2026-13-01", "2026-12-32", "2026-12")) assertNull(typed, cellValue("date", typed))
+        for (typed in listOf("2026-12-03", "2026-12-03 9:30", "2026-12-03 25:00")) assertNull(typed, cellValue("datetime", typed))
+        assertEquals(JsonPrimitive("2026-12-03T09:30"), cellValue("datetime", "2026-12-03 09:30"))
+        assertEquals(JsonPrimitive("2026-12-03T09:30:00Z"), cellValue("datetime", "2026-12-03T09:30:00Z"))
     }
 
     @Test

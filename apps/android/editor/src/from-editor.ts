@@ -331,7 +331,8 @@ export type FromEditor =
     }
   /**
    * What find has now (PEN-360, ED18), after each change: whether the query is empty, not a valid
-   * pattern or a pattern; how many matches (at most 1,000); the current one, from 0, or -1; and
+   * pattern or a pattern; how many matches (at most 1,000), and of those how many Replace can change (not one
+   * in a link or a file's name, A2044); the current one, from 0, or -1; and
    * whether Replace can change what is searched (not the read-only source, nor a locked note).
    */
   | {
@@ -340,6 +341,7 @@ export type FromEditor =
       readonly noteId: string;
       readonly pattern: 'empty' | 'invalid' | 'pattern';
       readonly count: number;
+      readonly replaceable: number;
       readonly current: number;
       readonly editable: boolean;
     }

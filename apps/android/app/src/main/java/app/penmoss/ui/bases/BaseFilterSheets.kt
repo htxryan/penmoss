@@ -50,6 +50,7 @@ import app.penmoss.ui.common.OutlinedTextField
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.TipIconButton
 import app.penmoss.ui.common.roles
+import app.penmoss.ui.common.typedNumber
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -285,7 +286,7 @@ private fun ValueControl(reply: BaseScreenReply, condition: FilterNode, typed: S
             onChange(
                 when {
                     list -> JsonArray(text.split(",").map { it.trim() }.filter { it.isNotEmpty() }.map(::JsonPrimitive))
-                    kind == "number" && text.trim().toDoubleOrNull() != null -> JsonPrimitive(text.trim().toDouble())
+                    kind == "number" -> typedNumber(text)?.let(::JsonPrimitive) ?: JsonPrimitive(text)
                     else -> JsonPrimitive(text)
                 },
             )

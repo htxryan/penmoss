@@ -81,6 +81,7 @@ sealed interface ParityFromEditor : FromEditor {
         override val noteId: String,
         val pattern: FindPattern,
         val count: Int,
+        val replaceable: Int,
         val current: Int,
         val editable: Boolean,
     ) : ParityFromEditor

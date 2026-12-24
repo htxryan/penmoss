@@ -15,6 +15,7 @@ import app.penmoss.ui.common.counted
 import app.penmoss.ui.common.moveNotesAndSay
 import app.penmoss.ui.common.noteCount
 import app.penmoss.ui.folders.FolderPickerFor
+import app.penmoss.ui.folders.folderWhere
 import app.penmoss.ui.folders.moveNoteAndSay
 import app.penmoss.ui.tags.TagNotesDialog
 import app.penmoss.ui.tags.TagNotesTarget
@@ -36,6 +37,7 @@ internal fun BaseSheets(
     onTrashNotes: (List<String>) -> Unit = {},
     onCopyAgentReference: () -> Unit,
     say: (Said) -> Unit,
+    sayUndoable: (Said, suspend () -> Said?) -> Unit = { said, _ -> say(said) },
 ) {
     val view = reply.shownView ?: return
     val close = { onSheet(null) }
@@ -53,7 +55,7 @@ internal fun BaseSheets(
             current = graph.store.editor.observeNote(state.baseId).collectAsStateWithLifecycle(null).value?.folderId,
             onPick = { folder ->
                 close()
-                state.launch { say(moveNoteAndSay(graph, state.baseId, folder)) }
+                state.launch { moveNoteAndSay(graph, state.baseId, folder).through(say, sayUndoable) }
             },
             onDismiss = close,
         )
@@ -115,8 +117,7 @@ internal fun BaseSheets(
             onPick = { folder ->
                 close()
                 state.launch {
-                    val folderName = folder?.let { id -> reply.folders.firstOrNull { it.id == id }?.path } ?: "Top Level"
-                    say(moveNotesAndSay(graph.store, selectedList, folder, folderName) { graph.sync.requestSync() })
+                    moveNotesAndSay(graph.store, selectedList, folder, folderWhere(graph, folder)) { graph.sync.requestSync() }.through(say, sayUndoable)
                     state.load()
                 }
             },

@@ -43,6 +43,9 @@ import app.penmoss.git.setAsHomepage
 import app.penmoss.ui.bases.NoteBaseLayouts
 import app.penmoss.ui.common.FolderItem
 import app.penmoss.ui.common.Items
+import app.penmoss.ui.common.Said
+import app.penmoss.ui.common.SnackbarTone
+import app.penmoss.ui.common.sayNow
 import app.penmoss.ui.folders.moveNoteAndSay
 import app.penmoss.ui.history.HISTORY_FAILURE
 import app.penmoss.ui.keys.saveVersionNow
@@ -70,19 +73,22 @@ data class NoteNav(
     val onBack: () -> Unit,
     val onOpenNote: (String) -> Unit,
     /** A `#tag` tapped in the note (T40 P6, TG5): its notes. */
-    val onOpenTag: (String) -> Unit = {},
+    val onOpenTag: (String) -> Unit,
     /** The sync icon's explanation offers Sync and storage (PL10). */
-    val onSyncStorage: () -> Unit = {},
+    val onSyncStorage: () -> Unit,
     /** Move to Trash (T40 P3a, NT12): the screen leaves, then the note goes, with Undo. */
-    val onTrash: () -> Unit = {},
+    val onTrash: () -> Unit,
     /** The breadcrumb's folder (T40 P4, NT11): null is the top level, Home. */
-    val onOpenFolder: (String?) -> Unit = {},
+    val onOpenFolder: (String?) -> Unit,
     /** A neighbour of the open periodic note (T40 P5, JR4): its kind and an explicit day. */
-    val onOpenPeriodic: (PeriodKind, String) -> Unit = { _, _ -> },
+    val onOpenPeriodic: (PeriodKind, String) -> Unit,
     /** A link followed to a heading (T40 P7, LK3): the note, at the heading when there is one. */
-    val onOpenNoteAt: (String, String?) -> Unit = { id, _ -> onOpenNote(id) },
+    val onOpenNoteAt: (String, String?) -> Unit,
     /** The note's whole local graph on its own screen (T40 P7, LK8; T51, A936). */
-    val onLocalGraph: () -> Unit = {},
+    val onLocalGraph: () -> Unit,
+    /** What a move or a restore did, over every screen, so it outlives this one (A2041). */
+    val say: (Said) -> Unit,
+    val sayUndoable: (Said, suspend () -> Said?) -> Unit,
 )
 
 /** One-shot launch options for [NoteRoute] (new note, periodic note, initial focus/heading). */
@@ -159,7 +165,7 @@ internal class NoteScreenModel(
     val linkedBases = LinkedBases(graph.store, { graph.api }, graph.device.scope, noteId, channel::send, layouts = baseLayouts::layouts)
     val composer = NoteComposer(noteId, graph.store, graph.sync, { graph.api }, graph.device.scope, channel::send, controller::notify)
     val backlinks = BacklinksModel(noteId, graph.store, graph.api, screenScope)
-    val details = NoteDetailsModel(graph, noteId, controller, context, screenScope) { snackbar.showSnackbar(it) }
+    val details = NoteDetailsModel(graph, noteId, controller, context, screenScope, ::say)
 
     var ownCopy by mutableStateOf<PageNote?>(null)
 
@@ -371,7 +377,7 @@ internal class NoteScreenModel(
 
     fun addHeadingBookmark(heading: String) {
         headingChoices = null
-        controller.notify(bookmarkHeading(graph, noteId, heading))
+        say(bookmarkHeading(graph, noteId, heading))
     }
 
     fun openPanel(tab: PanelTab) {
@@ -393,6 +399,11 @@ internal class NoteScreenModel(
 
     fun webView(): WebView? = holder[0] as? WebView
 
+    /** Says what an action did in place of the message showing, as over every screen: they never queue up. */
+    fun say(said: Said) {
+        screenScope.launch { snackbar.sayNow(said) }
+    }
+
     fun retryPictures() {
         graph.device.launchReporting(Dispatchers.Main.immediate) {
             graph.attachments.retryFailed()
@@ -403,7 +414,7 @@ internal class NoteScreenModel(
     private fun copyReference() {
         screenScope.launch {
             val reference = agentReferenceIn(graph, noteId)
-            controller.notify(reference?.let { AgentReference.copy(context, it) } ?: "This note isn’t on this phone any more")
+            say(AgentReference.copyAndSay(context, reference))
         }
     }
 
@@ -412,14 +423,14 @@ internal class NoteScreenModel(
     }
 
     fun moveTo(folder: String?) {
-        graph.device.launchReporting(Dispatchers.Main.immediate) { controller.notify(moveNoteAndSay(graph, noteId, folder).text) }
+        graph.device.launchReporting(Dispatchers.Main.immediate) { moveNoteAndSay(graph, noteId, folder).through(nav.say, nav.sayUndoable) }
     }
 
     fun trash() = graph.device.scope.trashAfterClosing(controller::close, nav.onTrash)
 
     fun saveVersion() {
         graph.device.launchReporting(Dispatchers.Main.immediate) {
-            controller.notify(
+            say(
                 saveVersionNow(
                     flush = controller::flushAndWait,
                     exchange = { graph.sync.syncNote(noteId) },
@@ -430,9 +441,9 @@ internal class NoteScreenModel(
         }
     }
 
-    fun pin() = controller.notify(toggleQuickAccess(graph, noteId))
+    fun pin() = say(toggleQuickAccess(graph, noteId))
 
-    fun setHomepage() = controller.notify(setAsHomepage(context, graph.localId, noteId))
+    fun setHomepage() = say(Said(setAsHomepage(context, graph.localId, noteId), SnackbarTone.Done))
 
     fun insertTemplate(templateId: String) {
         pickingTemplate = false
@@ -468,7 +479,7 @@ internal class NoteScreenModel(
             }.getOrElse { error ->
                 merging = false
                 mergeInto = null
-                controller.notify("Couldn’t merge: ${error.message?.trimEnd('.') ?: "the notebook didn’t answer"}.")
+                say(Said("Couldn’t merge: ${error.message?.trimEnd('.') ?: "the notebook didn’t answer"}.", SnackbarTone.Error))
                 return@launchReporting
             }
             controller.close()

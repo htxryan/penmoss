@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -204,6 +205,27 @@ class BaseScreenTest {
         val author = table.properties.first { it.id == "cover" }.copy(id = "author", label = "author")
         compose.runOnIdle { reply = table.copy(properties = listOf(author) + table.properties) }
         compose.onNodeWithTag("baseBulkPropertyName").assertTextEquals("rating")
+    }
+
+    /** Set with nothing typed emptied the property on every note chosen; Clear is for that (A2042). */
+    @Test
+    fun setPropertyNeedsAValue() {
+        val table = screens.getValue("table")
+        compose.setContent {
+            PenmossTheme {
+                val scope = rememberCoroutineScope()
+                val state = remember { BaseScreenState(graph, "BASE", scope, say = {}) }
+                BaseBulkPropertySheet(state, table, table.rows.map { it.id }, onDismiss = {})
+            }
+        }
+        compose.onNodeWithTag("baseBulkPropertyName").performClick()
+        compose.onNodeWithTag("baseBulkPropertyName-rating").performClick()
+        compose.onNodeWithTag("baseBulkPropertyApply").assertIsNotEnabled()
+        compose.onNodeWithTag("baseBulkPropertyValue").performTextReplacement("5e")
+        compose.onNodeWithTag("baseBulkPropertyApply").assertIsNotEnabled()
+        compose.onNodeWithText("Write a number, such as 4.5.").assertExists()
+        compose.onNodeWithTag("baseBulkPropertyValue").performTextReplacement("5")
+        compose.onNodeWithTag("baseBulkPropertyApply").assertIsEnabled()
     }
 
     /** An agent's reply syncs in while the base's Comments are open: read again, not at the next opening (A2034). */

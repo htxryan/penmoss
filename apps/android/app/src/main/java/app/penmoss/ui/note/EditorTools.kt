@@ -48,6 +48,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -60,6 +61,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import app.penmoss.analytics.rememberTrackedDialog
@@ -161,6 +163,17 @@ internal fun findLabel(query: String, state: FindState): String {
 
 private const val MAX_FIND_MATCHES = 1000
 
+/** What Replace All does, in the Mac's words: what each match becomes, and the ones in links that stay. */
+internal fun replaceAllBody(replacement: String, inLinks: Int): String {
+    val each = if (replacement.isEmpty()) "Each is taken out of the note." else "Each becomes “$replacement”."
+    val stay = when (inLinks) {
+        0 -> ""
+        1 -> " The one in a link stays."
+        else -> " The $inLinks in links stay."
+    }
+    return "$each Undo takes them all back.$stay"
+}
+
 /** Find Options' toggles: the web's, in its order, each counted by its own name. */
 private val FIND_OPTIONS = listOf(
     Triple("Match Case", "editor.find.match-case") { o: FindOptions -> o.matchCase } to { o: FindOptions -> o.copy(matchCase = !o.matchCase) },
@@ -205,11 +218,7 @@ internal fun FindBar(
     }
     LaunchedEffect(query, options, refresh) { target.find(query, options) }
     val canStep = state.count > 0 && query.isNotEmpty()
-    val canReplace = canStep && state.editable
-    val fieldColors = TextFieldDefaults.colors(
-        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-    )
+    val canReplace = canStep && state.editable && state.replaceable > 0
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth().testTag("findBar")) {
         Column(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -226,12 +235,12 @@ internal fun FindBar(
                 TextField(
                     value = query,
                     onValueChange = { query = it.take(NoteTools.MAX_FIND_QUERY) },
-                    placeholder = { Text("Find in Note") },
+                    placeholder = { Text("Find in Note", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     textStyle = LocalTextStyle.current.byItsWords(),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { if (canStep) target.step(true) }),
-                    colors = fieldColors,
+                    colors = findFieldColors(),
                     modifier = Modifier.weight(1f).focusRequester(focus).testTag("findQuery")
                         // Named once text is typed too, when the placeholder is gone (review nit).
                         .semantics { contentDescription = "Find in Note" },
@@ -289,35 +298,19 @@ internal fun FindBar(
                 }
             }
             if (showReplace && state.editable) {
-                Row(Modifier.fillMaxWidth().padding(start = 48.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TextField(
-                        value = replacement,
-                        onValueChange = { replacement = it.take(NoteTools.MAX_FIND_QUERY) },
-                        placeholder = { Text("Replace With") },
-                        textStyle = LocalTextStyle.current.byItsWords(),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { if (canReplace) target.replace(replacement, all = false) }),
-                        colors = fieldColors,
-                        modifier = Modifier.weight(1f).focusRequester(replaceFocus).testTag("findReplacement")
-                            .semantics { contentDescription = "Replace With" },
-                    )
-                    TextButton(
-                        onClick = trackedClick("editor.find.replace") { target.replace(replacement, all = false) },
-                        enabled = canReplace,
-                        modifier = Modifier.testTag("findReplace"),
-                    ) { Text("Replace") }
-                    TextButton(
-                        onClick = trackedClick("editor.find.replace-all") { confirming = true },
-                        enabled = canReplace,
-                        modifier = Modifier.testTag("findReplaceAll"),
-                    ) { Text("Replace All…") }
-                }
+                ReplaceRow(
+                    replacement,
+                    onChange = { replacement = it },
+                    focus = replaceFocus,
+                    enabled = canReplace,
+                    onReplace = { target.replace(replacement, all = false) },
+                    onReplaceAll = { confirming = true },
+                )
             }
             if (confirming && canReplace) {
                 ConfirmDialog(
-                    title = if (state.count == 1) "Replace 1 Match?" else "Replace All ${state.count} Matches?",
-                    body = (if (replacement.isEmpty()) "Each is taken out of the note." else "Each becomes “$replacement”.") + " Undo takes them all back.",
+                    title = if (state.replaceable == 1) "Replace 1 Match?" else "Replace All ${state.replaceable} Matches?",
+                    body = replaceAllBody(replacement, state.fixed),
                     confirmLabel = "Replace All",
                     confirmEvent = "editor.find.replace-all-confirm",
                     cancelEvent = "editor.find.replace-all-cancel",
@@ -330,6 +323,64 @@ internal fun FindBar(
                     dialog = "findReplaceAll",
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun findFieldColors() = TextFieldDefaults.colors(
+    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+)
+
+/** From this text size the replacement has a row of its own: beside the answers it had no room for a word. */
+private const val STACKED_REPLACE_SCALE = 1.3f
+
+/** The replacement, Replace and Replace All…: one row, or two with large text. */
+@Composable
+private fun ReplaceRow(
+    replacement: String,
+    onChange: (String) -> Unit,
+    focus: FocusRequester,
+    enabled: Boolean,
+    onReplace: () -> Unit,
+    onReplaceAll: () -> Unit,
+) {
+    val field = @Composable { modifier: Modifier ->
+        TextField(
+            value = replacement,
+            onValueChange = { onChange(it.take(NoteTools.MAX_FIND_QUERY)) },
+            placeholder = { Text("Replace With", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            textStyle = LocalTextStyle.current.byItsWords(),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { if (enabled) onReplace() }),
+            colors = findFieldColors(),
+            modifier = modifier.focusRequester(focus).testTag("findReplacement")
+                .semantics { contentDescription = "Replace With" },
+        )
+    }
+    val answers = @Composable {
+        TextButton(
+            onClick = trackedClick("editor.find.replace", onReplace),
+            enabled = enabled,
+            modifier = Modifier.testTag("findReplace"),
+        ) { Text("Replace") }
+        TextButton(
+            onClick = trackedClick("editor.find.replace-all", onReplaceAll),
+            enabled = enabled,
+            modifier = Modifier.testTag("findReplaceAll"),
+        ) { Text("Replace All…") }
+    }
+    Column(Modifier.fillMaxWidth().padding(start = 48.dp, end = 4.dp)) {
+        if (LocalDensity.current.fontScale < STACKED_REPLACE_SCALE) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                field(Modifier.weight(1f))
+                answers()
+            }
+        } else {
+            field(Modifier.fillMaxWidth())
+            Row(Modifier.align(Alignment.End)) { answers() }
         }
     }
 }

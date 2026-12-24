@@ -78,6 +78,7 @@ describe('Find and Replace on the phone (PEN-360, ED18)', () => {
       noteId: NOTE,
       pattern: 'pattern',
       count: 3,
+      replaceable: 3,
       current: 0,
       editable: true,
     });
@@ -106,6 +107,24 @@ describe('Find and Replace on the phone (PEN-360, ED18)', () => {
     expect(found(sent)).toMatchObject({ count: 0, current: -1 });
     host.handle(message({ type: 'format', command: 'undo' }));
     expect(editor.getText()).toBe('one cat, two fish, red fish');
+  });
+
+  it('says how many matches Replace can change, those in a link left out (A2044)', () => {
+    const { host, sent, editor } = opened([
+      {
+        type: 'paragraph',
+        content: [
+          text('See '),
+          { type: 'wikilink', attrs: { target: 'Garden Plan', alias: null } },
+          text(' for the garden.'),
+        ],
+      },
+    ]);
+    host.handle(find('garden'));
+    expect(found(sent)).toMatchObject({ count: 2, replaceable: 1 });
+    host.handle(message({ type: 'findReplace', replacement: 'plot', all: true }));
+    expect(editor.getText()).toContain('for the plot.');
+    expect(found(sent)).toMatchObject({ count: 1, replaceable: 0 });
   });
 
   it('follows edits while it searches, and clears the matches when the bar closes', () => {
