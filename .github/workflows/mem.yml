@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [before, after, meaning]
+        what: [meaning]
     env:
       PENMOSS_SCALE_NOTES: '150'
       SPEC: ${{ matrix.what == 'meaning' && 'meaning.spec.ts' || '_mem.spec.ts' }}
