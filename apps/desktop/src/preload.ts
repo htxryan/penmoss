@@ -11,6 +11,7 @@
  * where a page script cannot change it; the main process decides with it.
  */
 import { contextBridge, ipcRenderer } from 'electron';
+import { giveBackPageMemory } from './give-back-page';
 import {
   MAC_HOST,
   type DesktopAgents,
@@ -394,3 +395,4 @@ const api = {
 } satisfies PenmossDesktop;
 
 contextBridge.exposeInMainWorld('penmossDesktop', api);
+giveBackPageMemory();

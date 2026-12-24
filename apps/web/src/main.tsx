@@ -166,6 +166,8 @@ const sources = new Sources({
     bareKeys: (notebookId) => featureOnIn('noteKeys', notebookId),
     // The window that holds a notebook's lock runs its engine (A822): never the capture window.
     canHost: bridge?.window !== 'capture',
+    // Nor does it show a list of notes (A2061).
+    listed: bridge?.window !== 'capture',
     notices: !noteWindow,
     locks: typeof navigator !== 'undefined' && 'locks' in navigator ? navigator.locks : null,
     channel:

@@ -374,6 +374,8 @@ export interface GitSourceDeps {
   readonly bareKeys?: (notebookId: string) => boolean;
   /** Runs the engine when this window gets the lock (main and note windows: true). */
   readonly canHost: boolean;
+  /** Whether this window reads the lists of notes: not the capture window (A2061). Absent: yes. */
+  readonly listed?: boolean;
   /** This window shows the folder notice (the main window). */
   readonly notices: boolean;
   readonly locks: EngineLocks | null;
@@ -446,6 +448,7 @@ export class GitSource {
       isPurged: (id) => this.workspace.isPurged(id),
       attachments: this.attachmentsElsewhere(),
       ...(deps.bareKeys ? { bareKeys: () => deps.bareKeys!(this.id) } : {}),
+      ...(deps.listed !== undefined ? { listed: deps.listed } : {}),
     });
     this.notes = notes;
     this.workspace = new Workspace({

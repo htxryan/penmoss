@@ -60,6 +60,7 @@ import { APP_SCHEME, DEEP_LINK_SCHEME } from './config';
 import { createContextMenus } from './context-menu';
 import { deepLinkFromArgv, parseDeepLink } from './deep-link';
 import { FRAME_SCHEME, serveFrame, signFrame } from './frames';
+import { giveBackMainMemory, letPagesCollect } from './give-back-main';
 import { harden } from './harden';
 import { IpcHandlers, sendEvent } from './ipc';
 import { registerAgentsIpc } from './ipc/agents';
@@ -130,6 +131,8 @@ import {
   windowState,
 } from './windows/window-common';
 import { bestEffort } from '@penmoss/core/best-effort';
+
+letPagesCollect();
 
 // --- main-process controllers (acyclic composition) ---
 
@@ -395,6 +398,7 @@ if (!app.requestSingleInstanceLock()) {
     // Usage analytics (PEN-137): the record's worker, the send timer and the consent watcher.
     log(`Penmoss ${app.getVersion()} starting`);
     startAnalytics();
+    giveBackMainMemory();
     recordLaunch();
     setMenus([]);
 

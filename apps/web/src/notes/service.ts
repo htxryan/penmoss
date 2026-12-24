@@ -120,10 +120,13 @@ export class Notes {
   private readonly isPurged: (id: string) => boolean;
   /** Whether bare keys link (the Note Keys plugin, PEN-389). */
   private readonly bareKeys: () => boolean;
+  /** Whether this window reads the list of notes (`NotesOptions.listed`). */
+  private readonly listed: boolean;
 
   constructor(options: NotesOptions) {
     this.backend = options.backend;
     this.bareKeys = options.bareKeys ?? (() => true);
+    this.listed = options.listed ?? true;
     this.periodicSalt = options.periodicSalt;
     this.isPurged = options.isPurged ?? (() => false);
     this.openStore = options.openStore;
@@ -214,6 +217,8 @@ export class Notes {
       }
       this.syncChanged();
     }
+    // Opened all the same, so a capture need not wait for it.
+    if (!this.listed) return this.localStore().then(() => undefined);
     return this.refreshLocal().then(() => {
       // A tag rename the last session did not finish (the window closed) completes now.
       void this.tags.resume();
@@ -316,6 +321,7 @@ export class Notes {
   syncState = (): AppSyncState => this.syncTracker.state();
 
   async refreshLocal(): Promise<void> {
+    if (!this.listed) return;
     const read = this.listState.beginLocalRead();
     const metas = await (await this.localStore()).listMeta();
     // Reads overlap (every stored write starts one) and a long list can take a while: one that
