@@ -28,6 +28,7 @@ describe('registerMeaningIpc', () => {
       update: vi.fn(() => Promise.resolve(['n1'])),
       close: vi.fn(() => Promise.resolve(undefined)),
       search: vi.fn(() => Promise.resolve({ floor: 0.3, hits: [] })),
+      wake: vi.fn(() => Promise.resolve(undefined)),
       setEnabled: vi.fn((on: boolean) =>
         Promise.resolve({ state: on ? 'ready' : 'off', enabled: on }),
       ),
@@ -49,6 +50,7 @@ describe('registerMeaningIpc', () => {
     ]);
     await harness.invoke('meaningClose', { caller: 'window' }, 'nb1');
     await harness.invoke('meaningSearch', { caller: 'window' }, 'nb1', 'hello', { limit: 5 });
+    await harness.invoke('meaningWake', { caller: 'window' });
     await harness.invoke('meaningSetEnabled', { caller: 'main', gesture: true }, true);
     await harness.invoke('meaningRemoveModel', { caller: 'main', gesture: true });
     await harness.invoke('meaningRemoveIndex', { caller: 'main', gesture: true });
@@ -57,6 +59,7 @@ describe('registerMeaningIpc', () => {
     expect(meaning.close).toHaveBeenCalledWith('nb1');
     expect(meaning.search).toHaveBeenCalledWith('nb1', 'hello', { limit: 5 });
     expect(recordSetting).toHaveBeenCalledWith('meaning.enabled', true);
+    expect(meaning.wake).toHaveBeenCalledOnce();
     expect(meaning.removeModel).toHaveBeenCalledOnce();
     expect(meaning.removeIndex).toHaveBeenCalledOnce();
   });

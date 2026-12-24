@@ -26,15 +26,15 @@ await build({
   ...common,
   // boot.cjs, the package's main, starts the app (main.ts) or, with --penmoss-cli, the CLI
   // (cli-mode.ts, A992); both are inlined into it.
-  // embed-worker.cjs: search by meaning's worker thread for `penmoss mcp` (T75, A1152), and
-  // embed-utility.cjs, the app's embedding service in a utilityProcess (T76).
+  // embed-utility.cjs: the app's embedding service in a utilityProcess (T76), and embed-model.cjs,
+  // the model's own process for it and for `penmoss mcp`, there while it is used (A2060).
   // agent-clone-worker.cjs: an agent's clone of a notebook, made off the main thread (A2037).
   // commit-check-worker.cjs: what a big commit deletes for good, read off the main thread (A2045).
   // analytics-worker.cjs: the usage record's worker thread, which owns events.db (PEN-137).
   entryPoints: {
     boot: 'src/boot.ts',
-    'embed-worker': '../../packages/embed/src/embed-worker.ts',
     'embed-utility': 'src/embed-utility.ts',
+    'embed-model': 'src/embed-model.ts',
     'analytics-worker': 'src/analytics-worker.ts',
     'agent-clone-worker': 'src/agent-clone-worker.ts',
     'commit-check-worker': 'src/commit-check-worker.ts',

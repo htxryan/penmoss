@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, globSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
@@ -50,16 +51,38 @@ const agentsSynced = ({ home }: Launched) => {
   return at ? statSync(at).mtimeMs : null;
 };
 
+/**
+ * What Activity Monitor calls each process's memory: what macOS would have to find room for. The
+ * resident size above also counts pages the process has already given back, until something else
+ * wants them.
+ */
+function footprints(processes: ReadonlyArray<{ name: string; pid: number }>, when: string): void {
+  let total = 0;
+  for (const { name, pid } of processes) {
+    const text = execFileSync('footprint', [String(pid)], { encoding: 'utf8' });
+    const [, size = '0', unit = 'MB'] = /phys_footprint: ([\d.]+) (KB|MB|GB)/.exec(text) ?? [];
+    const mb = Number(size) * (unit === 'KB' ? 0.001 : unit === 'GB' ? 1000 : 1);
+    total += mb;
+    console.log(`[scale] ${when}: ${name} footprint ${mb.toFixed(0)} MB`);
+    // The largest kinds of it (tag 16 is V8's heap, 14 Chromium's own allocator).
+    const kinds = text.split('\n').filter((line) => /^\s*\d+ MB/.test(line));
+    if (mb > 300) console.log(kinds.slice(0, 5).join('\n'));
+  }
+  report(`footprint of every process ${when}`, total, 'MB');
+}
+
 /** Each process's memory, and the longest the main process (menus, windows) could not answer. */
 async function processes({ app }: Launched, when: string): Promise<void> {
   const { memory, gap } = await app.evaluate(({ app: electron }) => ({
     memory: electron.getAppMetrics().map((each) => ({
       name: each.name ?? each.serviceName ?? each.type,
+      pid: each.pid,
       mb: each.memory.workingSetSize / 1000,
     })),
     gap: (globalThis as unknown as { longestGap?: number }).longestGap ?? 0,
   }));
   for (const { name, mb } of memory) console.log(`[scale] ${when}: ${name} ${mb.toFixed(0)} MB`);
+  if (process.platform === 'darwin') footprints(memory, when);
   report(
     `memory of every process ${when}`,
     memory.reduce((sum, { mb }) => sum + mb, 0),
@@ -146,6 +169,8 @@ test('the Mac app on a big notebook @perf', async () => {
   );
   await shot(first, 'first-synced');
   await processes(first, 'after the first sync');
+  await first.page.waitForTimeout(60_000);
+  await processes(first, 'a minute after the first sync');
   await profile?.stop('first-open');
   await timed('quit right after the first sync', () => first.app.close());
   running.delete(first);
@@ -162,6 +187,8 @@ test('the Mac app on a big notebook @perf', async () => {
     expect(synced(again)).toBeAttached({ timeout: STEP }),
   );
   await processes(again, 'launched again');
+  await again.page.waitForTimeout(60_000);
+  await processes(again, 'a minute after launching again');
 
   const { page } = again;
   const notes = tree(again).locator('[data-key^="note:"]');
@@ -223,7 +250,8 @@ test('the Mac app on a big notebook @perf', async () => {
   await processes(again, 'at the end');
   await later?.stop('later');
   await expect(synced(again)).toBeAttached({ timeout: STEP });
-  await page.waitForTimeout(20_000);
+  await page.waitForTimeout(60_000);
+  await processes(again, 'a minute after the end');
   await timed('quit after a rest', () => again.app.close());
   running.delete(again);
   expect(errors).toEqual([]);

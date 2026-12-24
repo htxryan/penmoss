@@ -97,6 +97,7 @@ function conceptSource(): MeaningSource {
                   held: () => Promise.resolve(true),
                   release: () => Promise.resolve(),
                 }),
+              wake: () => undefined,
               close: () => Promise.resolve(),
             }
           : null,

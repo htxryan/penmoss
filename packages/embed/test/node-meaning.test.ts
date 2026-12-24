@@ -2,10 +2,11 @@ import { existsSync, mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'n
 import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MessageChannel } from 'node:worker_threads';
+import { MessageChannel, type MessagePort } from 'node:worker_threads';
 import { dot, fakeEmbedder, type Embedder } from '@penmoss/core/search';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { leaseHolder } from '../src/lease';
+import { serveModel, type ModelPort } from '../src/model-process';
 import { NodeMeaning, meaningEnabled, setMeaningEnabled } from '../src/node-meaning';
 import { remoteEmbedder, serveEmbedder } from '../src/remote-embedder';
 import { TINY, fixtureServer, type FixtureServer } from './support';
@@ -22,6 +23,33 @@ afterEach(async () => {
 });
 
 const meaning = () => new NodeMeaning({ home, manifest: TINY, baseUrl: server.url, threads: 1 });
+
+/** Model processes over message channels: each serves the model, or ends as it starts. */
+function modelProcesses(next: () => 'serves' | 'ends' = () => 'serves') {
+  let started = 0;
+  let running = 0;
+  const port = (end: MessagePort): ModelPort => ({
+    postMessage: (message) => end.postMessage(message),
+    on: (_event, listener) => end.on('message', listener),
+    onClose: (listener) => end.on('close', listener),
+    close: () => end.close(),
+  });
+  const processes = {
+    next,
+    started: () => started,
+    running: () => running,
+    host: () => {
+      const { port1, port2 } = new MessageChannel();
+      started++;
+      running++;
+      port2.on('close', () => running--);
+      if (processes.next() === 'ends') port2.close();
+      else serveModel(port(port2));
+      return Promise.resolve(port(port1));
+    },
+  };
+  return processes;
+}
 
 describe('NodeMeaning (T75)', () => {
   it('reports, fetches, opens and removes the model', async () => {
@@ -59,18 +87,50 @@ describe('NodeMeaning (T75)', () => {
     expect((await node.status()).state).toBe('absent');
   });
 
-  it('fails to open, rather than waiting forever, when its worker exits first', async () => {
-    const workerPath = join(home, 'exits.cjs');
-    writeFileSync(workerPath, 'process.exit(3);\n');
+  it('runs the model apart only while it is used, and starts it again after (A2060)', async () => {
+    const processes = modelProcesses();
     const node = new NodeMeaning({
       home,
       manifest: TINY,
       baseUrl: server.url,
       threads: 1,
-      workerPath,
+      host: processes.host,
+      restAfter: { queryMs: 20, documentsMs: 20 },
     });
     await node.fetch();
-    await expect(node.open('mcp', { thread: true })).rejects.toThrow(/exit code 3/);
+    const opened = (await node.open('mcp', { apart: true }))!;
+    // Opening it says what the model is without starting it.
+    expect(opened.embedder).toMatchObject({ model: 'tiny@01234567/4/p1', dimensions: 4 });
+    expect(processes.started()).toBe(0);
+    const inProcess = (await meaning().open('cli'))!;
+    const want = await inProcess.embedder.embedQuery('sourdough');
+    expect(await opened.embedder.embedQuery('sourdough')).toEqual(want);
+    expect(processes.started()).toBe(1);
+    await expect.poll(() => processes.running()).toBe(0);
+    expect(await opened.embedder.embedDocuments(['dns', 'vlan'])).toHaveLength(2);
+    expect(processes.started()).toBe(2);
+    await opened.close();
+    await expect.poll(() => processes.running()).toBe(0);
+    await inProcess.close();
+  });
+
+  it('fails what asked, rather than waiting forever, when its process ends first', async () => {
+    const processes = modelProcesses(() => 'ends');
+    const node = new NodeMeaning({
+      home,
+      manifest: TINY,
+      baseUrl: server.url,
+      threads: 1,
+      host: processes.host,
+    });
+    await node.fetch();
+    const opened = (await node.open('mcp', { apart: true }))!;
+    await expect(opened.embedder.embedQuery('x')).rejects.toThrow(/ended before it opened/);
+    // And says why when the model itself does not open.
+    await rm(join((await node.status()).dir, TINY.graph));
+    processes.next = () => 'serves';
+    await expect(opened.embedder.embedQuery('x')).rejects.toThrow(/did not open: /);
+    await opened.close();
   });
 
   it('opens nothing while Semantic Search is off (A1158)', async () => {

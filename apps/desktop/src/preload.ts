@@ -249,6 +249,7 @@ const appWindow = {
     close: (notebookId) => invoke('meaningClose', String(notebookId)),
     search: (notebookId, query, options) =>
       invoke('meaningSearch', String(notebookId), String(query), options),
+    wake: () => invoke('meaningWake'),
     setEnabled: (value) => invoke('meaningSetEnabled', value === true),
     removeModel: () => invoke('meaningRemoveModel'),
     removeIndex: () => invoke('meaningRemoveIndex'),

@@ -6,15 +6,14 @@
  */
 import { readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { Worker } from 'node:worker_threads';
 import type { Embedder, VectorCache } from '@penmoss/core/search';
-import type { EmbedWorkerData, EmbedWorkerHello } from './embed-worker';
 import { FileVectorCache, removeOtherVectors, vectorsDir } from './file-cache';
 import { Lease } from './lease';
 import { EMBEDDING_GEMMA, modelId, type ModelManifest } from './manifest';
+import { startModel, type ModelHost } from './model-process';
 import { fetchModel, modelStatus, openModel, otherModels, removeModel } from './model-store';
 import { createOnnxEmbedder } from './onnx-embedder';
-import { remoteEmbedder } from './remote-embedder';
+import { restingEmbedder, type RestAfter } from './resting-embedder';
 
 export interface MeaningStatus {
   /** Settings → Semantic Search on this Mac (A1158). */
@@ -46,6 +45,8 @@ export interface OpenedMeaning {
   };
   /** The indexer lease (A1157), or undefined while another process holds it. */
   lease(): Promise<MeaningLease | undefined>;
+  /** Someone is about to search: a model at rest is opened now (A2060). */
+  wake(): void;
   close(): Promise<void>;
 }
 
@@ -54,8 +55,12 @@ export interface NodeMeaningOptions {
   readonly manifest?: ModelManifest;
   /** Where onnxruntime-web's `.mjs` and `.wasm` are, in a bundle (the app's `dist/ort`). */
   readonly wasmPaths?: string;
-  /** The bundled worker (`dist/embed-worker.cjs`); without it, `thread` embeds in-process. */
-  readonly workerPath?: string;
+  /**
+   * Starts a process for the model (A2060), which `apart` runs it in while it is used; without
+   * one the model stays open in this process.
+   */
+  readonly host?: ModelHost;
+  readonly restAfter?: RestAfter;
   readonly threads?: number;
   /** Tests: Hugging Face's stand-in. */
   readonly baseUrl?: string;
@@ -179,13 +184,14 @@ export class NodeMeaning {
   /**
    * The model and vectors for `writer`, or null when Semantic Search is off or the model is not
    * here. Throws `ModelError('corrupt')` when a file fails its checksum (it is deleted, so a fetch
-   * gets it again). With `thread`, inference runs in a worker thread. The app's service, opening
+   * gets it again). With `apart`, the model runs in a process of its own, started by the first
+   * text to embed and ended once nothing has for a while (A2060). The app's service, opening
    * the model, first removes other models' files (`removeOthers`), so a model change frees the
    * old one's space; the CLI and `penmoss mcp` never do, as an older one may still use them.
    */
   async open(
     writer: 'cli' | 'mcp' | 'app',
-    options: { readonly thread?: boolean } = {},
+    options: { readonly apart?: boolean } = {},
   ): Promise<OpenedMeaning | null> {
     const status = await this.status();
     if (!status.enabled || status.state !== 'ready') return null;
@@ -194,36 +200,20 @@ export class NodeMeaning {
     if (writer === 'app') await this.removeOthers().catch(() => []);
     const threads = this.options.threads ?? 4;
     let embedder: Embedder;
+    let wake = () => {};
     let close: () => Promise<void>;
-    if (options.thread && this.options.workerPath) {
-      const worker = new Worker(this.options.workerPath, {
-        workerData: {
-          dir,
-          manifest: this.manifest,
-          threads,
-          ...(this.options.wasmPaths ? { wasmPaths: this.options.wasmPaths } : {}),
-        } satisfies EmbedWorkerData,
-      });
-      const hello = await new Promise<EmbedWorkerHello>((resolve, reject) => {
-        worker.once('message', (message: EmbedWorkerHello) => resolve(message));
-        worker.once('error', reject);
-        // A worker that exits before it answers must not leave every caller waiting.
-        worker.once('exit', (code) =>
-          reject(new Error(`The embedding worker stopped (exit code ${code}) before it opened.`)),
-        );
-      });
-      if ('failed' in hello) {
-        await worker.terminate();
-        throw new Error(`The model did not open: ${hello.failed}`);
-      }
-      const remote = remoteEmbedder(worker, hello.ready);
-      worker.on('error', (error: Error) => remote.failAll(error.message));
-      worker.on('exit', () => remote.failAll('The embedding worker stopped.'));
-      worker.unref();
-      embedder = remote;
-      close = async () => {
-        await worker.terminate();
-      };
+    const { host } = this.options;
+    if (options.apart && host) {
+      const { manifest } = this;
+      const { dimensions, floor } = manifest;
+      const resting = restingEmbedder(
+        { model: modelId(manifest), dimensions, floor },
+        () => startModel(host, { dir, manifest, threads }),
+        this.options.restAfter,
+      );
+      embedder = resting;
+      wake = () => resting.wake();
+      close = () => resting.close();
     } else {
       const onnx = await createOnnxEmbedder({
         dir,
@@ -249,6 +239,7 @@ export class NodeMeaning {
         if (lease) leases.push(lease);
         return lease;
       },
+      wake,
       close: async () => {
         for (const lease of leases) await lease.release();
         await close();

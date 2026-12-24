@@ -206,6 +206,11 @@ export class MeaningService {
     });
   }
 
+  /** Search opened in a window: a model at rest is ready by the time the words are typed (A2060). */
+  wake(): void {
+    this.opened?.wake();
+  }
+
   /** Search by meaning's floor for the page's fusion (A1155), once the model is open. */
   floor(): number | null {
     return this.opened?.embedder.floor ?? null;
@@ -335,7 +340,7 @@ export class MeaningService {
       if (this.stopped || !this.enabled) return;
       this.state = 'opening';
       await this.emitStatus();
-      this.opened = await this.node.open('app');
+      this.opened = await this.node.open('app', { apart: true });
       if (!this.opened) {
         this.state = 'absent';
         await this.emitStatus();
@@ -368,9 +373,14 @@ export class MeaningService {
       },
       onSlice: (ctx) => this.indexSlice(ctx),
       onError: (error) => {
-        this.options.log?.(
-          `[meaning] indexing failed: ${error instanceof Error ? error.message : String(error)}`,
-        );
+        const why = error instanceof Error ? error.message : String(error);
+        this.options.log?.(`[meaning] indexing failed: ${why}`);
+        if (this.indexer !== indexer) return;
+        // A model that does not open is found out here, not as the service starts (A2060). The next
+        // run, in a while, clears it.
+        this.state = 'failed';
+        this.error = why;
+        void this.emitStatus();
       },
       ...(this.options.log
         ? { log: (text: string) => this.options.log!(`[meaning] ${text}`) }
@@ -395,6 +405,7 @@ export class MeaningService {
       waiting += index.waiting;
     }
     this.state = waiting > 0 ? 'indexing' : 'ready';
+    this.error = undefined;
     await this.emitStatus();
     if (waiting > 0) return 0;
     if (

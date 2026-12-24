@@ -64,6 +64,7 @@ function calls(overrides: Partial<ServiceCalls> = {}): ServiceCalls {
         floor: 0.28,
         hits: [{ id: 'ups', score: 0.6, heading: null, preview: '' }],
       }),
+    wake: () => Promise.resolve(),
     setEnabled: (enabled) =>
       Promise.resolve({ ...READY, enabled, state: enabled ? 'ready' : 'off' }),
     removeModel: () => Promise.resolve({ ...READY, enabled: false, state: 'off', modelBytes: 0 }),
@@ -113,6 +114,7 @@ describe('the embedding service in main (T76)', () => {
     expect(service.status()).toMatchObject({ state: 'ready' });
     expect(await service.setEnabled(false)).toMatchObject({ state: 'off', enabled: false });
     expect(service.pid()).toBe(100);
+    await service.wake();
   });
 
   it('starts the service again after a crash, the page searching by words meanwhile', async () => {

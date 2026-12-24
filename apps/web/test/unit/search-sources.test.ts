@@ -18,6 +18,9 @@ const hit = (id: string): SearchHit => ({
   sources: ['full-text'],
 });
 
+/** The sources whose model was woken. */
+const woken: string[] = [];
+
 function source(id: string, outcome: SearchOutcome): SourceSearch & { asked: SearchRequest[] } {
   const asked: SearchRequest[] = [];
   return {
@@ -26,6 +29,7 @@ function source(id: string, outcome: SearchOutcome): SourceSearch & { asked: Sea
     asked,
     service: {
       invalidate: () => undefined,
+      wake: () => woken.push(id),
       refresh: () => Promise.resolve(),
       typing: (request) => {
         asked.push(request);
@@ -46,6 +50,13 @@ const request: SearchRequest = {
 };
 
 describe('search across sources (A826)', () => {
+  it('wakes the one model they share once (A2060)', () => {
+    const none = { source: 'device', hits: [], notice: null } as const;
+    new SourcesSearch(() => [source('W', none), source('H', none)]).wake();
+    new SourcesSearch(() => []).wake();
+    expect(woken).toEqual(['W']);
+  });
+
   it('asks each notebook in the mode asked, and labels every hit with its notebook', async () => {
     const work = source('W', { source: 'device', hits: [hit('G1')], notice: null });
     const home = source('H', { source: 'device', hits: [hit('G2')], notice: null });

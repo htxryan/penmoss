@@ -184,6 +184,7 @@ interface Invokes {
     ],
     { readonly floor: number; readonly hits: DesktopMeaningHit[] } | null
   >;
+  meaningWake: Call<[], void>;
   meaningSetEnabled: Call<[on: boolean], DesktopMeaningStatus | null>;
   meaningRemoveModel: Call<[], DesktopMeaningStatus | null>;
   meaningRemoveIndex: Call<[], DesktopMeaningStatus | null>;
@@ -382,6 +383,7 @@ export const INVOKE = {
   meaningUpdate: { channel: 'penmoss:meaning:update', from: 'window', refused: [] },
   meaningClose: { channel: 'penmoss:meaning:close', from: 'window' },
   meaningSearch: { channel: 'penmoss:meaning:search', from: 'window' },
+  meaningWake: { channel: 'penmoss:meaning:wake', from: 'window' },
   meaningSetEnabled: {
     channel: 'penmoss:meaning:set-enabled',
     from: 'main',

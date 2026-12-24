@@ -7,7 +7,7 @@
 import type { SearchHit, SearchOutcome, SearchRequest, SearchService } from './service';
 
 /** What the search overlay needs of a search. */
-export type Searcher = Pick<SearchService, 'invalidate' | 'refresh' | 'typing' | 'search'>;
+export type Searcher = Pick<SearchService, 'invalidate' | 'wake' | 'refresh' | 'typing' | 'search'>;
 
 export interface SourceSearch {
   readonly id: string;
@@ -20,6 +20,11 @@ export class SourcesSearch implements Searcher {
 
   invalidate(): void {
     for (const source of this.sources()) source.service.invalidate();
+  }
+
+  /** One model answers for every notebook: any of them wakes it. */
+  wake(): void {
+    this.sources()[0]?.service.wake();
   }
 
   async refresh(): Promise<void> {

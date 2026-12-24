@@ -275,10 +275,13 @@ export interface MeaningIo {
   status(): Promise<MeaningStatus>;
   fetch(onProgress?: (received: number, total: number) => void): Promise<MeaningStatus>;
   remove(): Promise<void>;
-  /** Null when Semantic Search is off or the model is not here. `thread`: in a worker thread. */
+  /**
+   * Null when Semantic Search is off or the model is not here. `apart`: the model runs in a process
+   * of its own, only while it is used (A2060).
+   */
   open(
     writer: 'cli' | 'mcp',
-    options?: { readonly thread?: boolean },
+    options?: { readonly apart?: boolean },
   ): Promise<OpenedMeaning | null>;
 }
 
