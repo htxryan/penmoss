@@ -46,8 +46,12 @@ jobs:
         if: inputs.version-code == ''
         uses: ./.github/actions/build-number
 
-      # The command-line tools, platform 37 and build tools, and Gradle's downloads.
+      # The command-line tools, platform 37 and build tools, and the android job's Gradle downloads
+      # and build cache. It saves none of its own (A2047): they were 6 GB of the repository's 10.
       - uses: ./.github/actions/android-toolchain
+        with:
+          cache: restore
+          robolectric: 'true'
 
       # The key exists only in this step's runner temp folder, and is removed at the end.
       - name: The public APK, release-signed with the sideload key
