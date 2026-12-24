@@ -7,3 +7,10 @@
   border: 0;
   background: var(--pm-bg);
 }
+
+@media print {
+  /* A page is a document of its own, which a frame prints one screen of: give it a whole sheet. */
+  .plugin-frame {
+    height: 230mm !important;
+  }
+}

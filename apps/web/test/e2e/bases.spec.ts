@@ -561,6 +561,7 @@ test('the Table edits notes in place, from the mouse and the keyboard, and git h
   await expect(cell(page, 'Piranesi', 'rating')).toHaveText('4.5');
 
   // As in a spreadsheet: typing writes over the value, and Delete empties the cell.
+  await cell(page, 'Piranesi', 'rating').focus();
   await page.keyboard.type('31');
   await expect(cell(page, 'Piranesi', 'rating').getByRole('spinbutton')).toHaveValue('31');
   await page.keyboard.press('Escape');
@@ -573,8 +574,11 @@ test('the Table edits notes in place, from the mouse and the keyboard, and git h
   await expect(cell(page, 'Piranesi', 'rating')).toHaveText('4.5');
   // Typing on a Select looks for the option.
   await cell(page, 'Piranesi', 'status').focus();
-  await page.keyboard.type('Rea');
-  await expect(page.getByTestId('option-menu').getByRole('option')).toHaveText(['Reading']);
+  await page.keyboard.type('Readi');
+  await expect(page.getByTestId('option-menu').getByRole('option')).toHaveText([
+    'Reading',
+    'Create “Readi”',
+  ]);
   await page.keyboard.press('Escape');
 
   await expect(page.getByTestId('base-summaries')).toContainText('Average: 3.63');
