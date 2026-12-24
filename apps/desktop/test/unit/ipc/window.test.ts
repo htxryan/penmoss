@@ -54,8 +54,12 @@ describe('registerWindowIpc', () => {
       print: vi.fn(() => Promise.resolve(true)),
       macWindowOf: (event: { sender?: unknown }) =>
         event.sender === mainContents ? mainWin : null,
-      windowState: vi.fn(() => ({ keepOnTop: true, fullScreen: false })),
-      keepOnTop: vi.fn((_w: BrowserWindow, on: boolean) => ({ keepOnTop: on, fullScreen: false })),
+      windowState: vi.fn(() => ({ keepOnTop: true, fullScreen: false, zoom: 1 })),
+      keepOnTop: vi.fn((_w: BrowserWindow, on: boolean) => ({
+        keepOnTop: on,
+        fullScreen: false,
+        zoom: 1,
+      })),
       setCompactTitleBar: vi.fn((_w: BrowserWindow, compact: boolean) =>
         Promise.resolve({
           compact,
@@ -123,10 +127,12 @@ describe('registerWindowIpc', () => {
     expect(await harness.invoke('windowState', { event: mainEvent })).toEqual({
       keepOnTop: true,
       fullScreen: false,
+      zoom: 1,
     });
     expect(await harness.invoke('keepOnTop', { event: mainEvent }, true)).toEqual({
       keepOnTop: true,
       fullScreen: false,
+      zoom: 1,
     });
     expect(
       await harness.invoke('compactTitleBar', { event: mainEvent, gesture: true }, false),

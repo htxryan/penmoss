@@ -114,6 +114,7 @@ import {
   hideCapture,
   showCapture,
   showFirst,
+  zoomCapture,
 } from './windows/capture-window';
 import { createMainWindow, deliverToMain, openInMain } from './windows/main-window';
 import { createNoteWindow } from './windows/note-window';
@@ -122,6 +123,7 @@ import {
   applyMode,
   bringBack,
   keepOnTop,
+  setCaptureZoom,
   setMenuUpdater,
   startQuitting,
   storeNow,
@@ -132,6 +134,7 @@ import { bestEffort } from '@penmoss/core/best-effort';
 // --- main-process controllers (acyclic composition) ---
 
 setMenuUpdater(setMenus, setDockMenu);
+setCaptureZoom(zoomCapture);
 
 const titleBarControl = createTitleBarController({
   state,

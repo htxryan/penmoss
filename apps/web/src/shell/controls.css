@@ -194,6 +194,17 @@
   overflow-y: auto;
 }
 
+/* The window ends below it (anchored.ts). */
+.menu[data-scrolls] {
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+
+.menu[data-scrolls] > *,
+.menu[data-fixed] > * {
+  flex: none;
+}
+
 .menu-item {
   display: flex;
   align-items: center;

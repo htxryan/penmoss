@@ -265,6 +265,33 @@ describe('menu accelerators', () => {
     expect(onPrint).toHaveBeenCalledOnce();
   });
 
+  it('zooms from View with ⌘0, ⌘+ (⌘= too) and ⌘− (A2056)', () => {
+    const onZoom = vi.fn();
+    const template = menuTemplate(menus, {
+      platform: 'darwin',
+      appName: 'Penmoss',
+      devTools: false,
+      onCommand: () => undefined,
+      onZoom,
+    });
+    const view = template.find((menu) => menu.label === 'View')!
+      .submenu as Electron.MenuItemConstructorOptions[];
+    const zoom = view.filter((item) => item.id?.startsWith('view.zoom.'));
+    expect(zoom.filter((item) => item.visible !== false).map((item) => item.label)).toEqual([
+      'Actual Size',
+      'Zoom In',
+      'Zoom Out',
+    ]);
+    expect(zoom.map((item) => item.accelerator)).toEqual([
+      'CommandOrControl+0',
+      'CommandOrControl+Plus',
+      'CommandOrControl+=',
+      'CommandOrControl+-',
+    ]);
+    for (const item of zoom) (item.click as () => void)();
+    expect(onZoom.mock.calls).toEqual([['reset'], ['in'], ['in'], ['out']]);
+  });
+
   // PEN-140 (A1503): Close Tab, Close Other Tabs and Close Window are one closing group.
   it('ends the group Close Tab is in with Close Window, after the File menu’s other groups', () => {
     const template = menuTemplate(

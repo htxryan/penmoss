@@ -10,7 +10,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { anchoredStyle, useAnchoredPlace } from './anchored';
+import { anchoredStyle, fitMenuBelow, useAnchoredPlace } from './anchored';
 import { MENU_ITEMS, menuKeyDown } from './menu-keys';
 import { usePopover } from './popover';
 
@@ -78,6 +78,11 @@ export function Menu({
     [open, fixed],
     { flip: true, gap: 4 },
   );
+
+  // After each draw: a menu's items can come later (a page's Open In apps).
+  useLayoutEffect(() => {
+    if (open && !sheet && menuRef.current && (!fixed || place)) fitMenuBelow(menuRef.current);
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -227,6 +232,10 @@ function towards(
   return !(negative && positive);
 }
 
+/** Between a menu and its flyout, and how far above its item the flyout starts (controls.css). */
+const FLYOUT_GAP = 4;
+const FLYOUT_RISE = 5;
+
 export function SubMenu({
   icon,
   label,
@@ -298,11 +307,38 @@ export function SubMenu({
     setOpen(false);
     item.current?.focus();
   };
-  // Kept in the window: it opens to the left when the right has no room.
+  // Kept in the window: it opens to the left when the right has no room, and higher when the
+  // window ends below it.
   useLayoutEffect(() => {
     const box = flyout.current;
-    if (!open || !box) return;
-    if (box.getBoundingClientRect().right > window.innerWidth - 4) box.dataset['flip'] = '';
+    const opener = item.current;
+    // On a phone's sheet it is under its item, in the sheet.
+    if (!open || !box || !opener || getComputedStyle(box).position === 'static') return;
+    const wanted = () => {
+      const at = opener.getBoundingClientRect();
+      const flip = at.right + FLYOUT_GAP + box.offsetWidth > window.innerWidth - 4;
+      const lowest = window.innerHeight - 4 - box.offsetHeight;
+      return { at, flip, top: Math.max(4, Math.min(at.top - FLYOUT_RISE, lowest)) };
+    };
+    const { at, flip, top } = wanted();
+    if (flip) box.dataset['flip'] = '';
+    const menu = opener.closest<HTMLElement>('.menu');
+    if (menu?.dataset['scrolls'] === undefined && menu?.dataset['fixed'] === undefined) {
+      if (top < at.top - FLYOUT_RISE) box.style.top = `${top - at.top}px`;
+      return;
+    }
+    // A menu that scrolls would clip it: beside its item in the window instead, and it follows.
+    Object.assign(box.style, { animation: 'none', position: 'fixed', right: 'auto' });
+    const beside = () => {
+      const { at, flip, top } = wanted();
+      const left = flip ? at.left - FLYOUT_GAP - box.offsetWidth : at.right + FLYOUT_GAP;
+      Object.assign(box.style, { top: '0', left: '0' });
+      const from = box.getBoundingClientRect();
+      Object.assign(box.style, { top: `${top - from.top}px`, left: `${left - from.left}px` });
+    };
+    beside();
+    menu.addEventListener('scroll', beside);
+    return () => menu.removeEventListener('scroll', beside);
   }, [open]);
   return (
     <div

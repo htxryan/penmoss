@@ -14,7 +14,7 @@ import { ClipboardGate } from './security';
 import { analytics } from './services';
 import { captureWindow, hideCapture, showCapture } from './windows/capture-window';
 import { openInMain } from './windows/main-window';
-import { bringBack } from './windows/window-common';
+import { bringBack, changeZoom } from './windows/window-common';
 
 /** The clipboard is written only just after a key press or click, or a menu command (A224). */
 export const clipboardGate = new ClipboardGate();
@@ -71,6 +71,7 @@ export function setMenus(menus: readonly MenuModel[]): void {
         // A command's click is recorded by the page, which runs it (source `menu`): not here too.
         onCommand: sendMenuCommand,
         onPrint: printWindow,
+        onZoom: changeZoom,
         onShowMain: () => {
           analytics.record('menu', 'window.main', { source: 'menubar' });
           openInMain(null);

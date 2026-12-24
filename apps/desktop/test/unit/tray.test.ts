@@ -148,6 +148,11 @@ describe('the menu bar icon preference', () => {
     expect(loadPreferences(file).menuBarIcon).toBeUndefined();
     savePreferences(file, { compactTitleBar: false, menuBarIcon: true });
     expect(loadPreferences(file)).toEqual({ compactTitleBar: false, menuBarIcon: true });
+    // The app's zoom (A2056): a step, or the actual size.
+    savePreferences(file, { zoom: 1.25 });
+    expect(loadPreferences(file)).toEqual({ zoom: 1.25 });
+    savePreferences(file, { zoom: 40 });
+    expect(loadPreferences(file)).toEqual({});
     savePreferences(file, { menuBarIcon: false });
     expect(loadPreferences(file).menuBarIcon).toBe(false);
   });

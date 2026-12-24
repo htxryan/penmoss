@@ -4,6 +4,7 @@ import { macWindows, mac, mainInbox, dataFile, log, started, state, windows } fr
 import { sendEvent } from '../ipc';
 import { PAGE_ORIGIN } from '../config';
 import { setKeepOnTop, titleBarOptions } from '../mac-window';
+import { lightsAt } from '../zoom';
 import type { MainDelivery } from '../main-inbox';
 import {
   fitToDisplays,
@@ -21,6 +22,7 @@ import {
   storeBeforeClose,
   track,
   webPreferences,
+  zoom,
 } from './window-common';
 
 export function createMainWindow(path = '/'): BrowserWindow {
@@ -39,7 +41,7 @@ export function createMainWindow(path = '/'): BrowserWindow {
     show: false,
     title: 'Penmoss',
     backgroundColor: background(),
-    ...titleBarOptions(titleBar, process.platform),
+    ...titleBarOptions(titleBar, process.platform, lightsAt(zoom())),
     webPreferences: webPreferences('main', titleBar),
   });
   track(window, 'main', titleBar);

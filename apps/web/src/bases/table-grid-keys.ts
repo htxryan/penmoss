@@ -2,9 +2,11 @@
  * Keyboard grid navigation for `TableView` (PEN-269, PEN-409): tracks the active `(r, c)` cell,
  * keeps it inside the current row/column bounds as results change, scrolls it into view on arrow
  * / Home / End / PageUp / PageDown, and activates links, buttons, or checkboxes on Enter / F2 / Space.
+ * As in a spreadsheet, typing in a cell writes over its value, and Backspace or Delete empties it.
  * The arrows go on from a cell's own button or checkbox too (a picker closes back onto its button).
  */
 import { useState, type KeyboardEvent, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 
 export function useTableGridKeys<TItem>({
   scroller,
@@ -13,6 +15,7 @@ export function useTableGridKeys<TItem>({
   offsets,
   rowHeight,
   columnCount,
+  onClear,
 }: {
   readonly scroller: RefObject<HTMLDivElement | null>;
   readonly items: readonly TItem[];
@@ -20,6 +23,8 @@ export function useTableGridKeys<TItem>({
   readonly offsets: readonly number[];
   readonly rowHeight: number;
   readonly columnCount: number;
+  /** Empties a cell's value, where it has one to empty. */
+  readonly onClear: (row: number, column: number) => void;
 }) {
   const [active, setActive] = useState<{ r: number; c: number }>({ r: 0, c: 0 });
   const maxR = dataRows.length - 1;
@@ -84,6 +89,15 @@ export function useTableGridKeys<TItem>({
         event.preventDefault();
         check.click();
       }
+    } else if (event.key === 'Backspace' || event.key === 'Delete') {
+      event.preventDefault();
+      onClear(r, c);
+    } else if (event.key.length === 1 && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      // The letter goes on to the field this opens, over the value selected in it.
+      const button = target.querySelector<HTMLButtonElement>('button.bx-cellbtn');
+      if (!button) return;
+      flushSync(() => button.click());
+      target.querySelector<HTMLInputElement>('input.bx-cellinput')?.select();
     }
   };
 

@@ -178,7 +178,7 @@ export function installFakeBridge(config: {
   const state: FakeBridgeState = { menus: null, theme: null, close: null };
   window.__penmossFake = state;
   /** This window's pin (`macWindow`), as main keeps it per window. */
-  let macState = { keepOnTop: false, fullScreen: false };
+  let macState = { keepOnTop: false, fullScreen: false, zoom: 1 };
   const macListeners = new Set<(state: typeof macState) => void>();
   const menuListeners = new Set<(event: MenuCommandEvent) => void>();
   const storeListeners = new Set<(ids?: readonly string[]) => void>();

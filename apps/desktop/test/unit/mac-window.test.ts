@@ -178,7 +178,9 @@ describe('the compact title bar (T47, A722, A724, A725)', () => {
       new URL('../../../../apps/web/src/desktop/titlebar.css', import.meta.url),
       'utf8',
     );
-    expect(css).toContain(`--pm-titlebar-inset: ${TITLE_BAR_INSET}px;`);
+    expect(css).toContain(
+      `--pm-titlebar-inset: calc(${TITLE_BAR_INSET}px / var(--pm-window-zoom, 1));`,
+    );
     expect(css).toContain(`--pm-titlebar-row: ${TITLE_BAR_ROW}px;`);
   });
 

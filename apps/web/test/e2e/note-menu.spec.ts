@@ -1,5 +1,5 @@
 // A note’s ⋯ menu.
-import { expect, type Page, test } from './fixtures';
+import { expect, type Locator, type Page, test } from './fixtures';
 import { collectErrors, newNote, ULID } from './support/app';
 
 const RUN = `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
@@ -141,4 +141,41 @@ test.describe('in Quanta, with two folders and two notes', () => {
     await expect(quanta.getByRole('treeitem', { name: 'Alpha', exact: true })).toBeVisible();
     expect(errors).toEqual([]);
   });
+});
+
+// A2057: a zoomed-in window, or a small one, is shorter than the longest menus.
+test('in a short window a menu scrolls to its last item, and a flyout beside it is whole', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 900, height: 360 });
+  await page.goto('/');
+  const title = `Short ${RUN}`;
+  await newNote(page, title, 'Text.');
+  const inside = (menu: Locator) =>
+    menu.evaluate((element) => {
+      const { top, bottom, left, right } = element.getBoundingClientRect();
+      const across = left >= -0.5 && right <= window.innerWidth + 0.5;
+      return top >= 0 && bottom <= window.innerHeight && across;
+    });
+
+  await page.getByTestId('note-menu').click();
+  const actions = page.getByRole('menu', { name: 'Note Actions' });
+  await expect.poll(() => inside(actions)).toBe(true);
+  await page.keyboard.press('End');
+  await expect(actions.getByTestId('delete-note')).toBeFocused();
+  await expect(actions.getByTestId('delete-note')).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Escape');
+
+  // The sidebar's menu, and New's flyout, which a scrolling menu would clip.
+  await page.getByRole('treeitem', { name: title }).first().click({ button: 'right' });
+  const context = page.getByTestId('context-menu');
+  await expect.poll(() => inside(context)).toBe(true);
+  await context.getByTestId('note-new').click();
+  const flyout = page.getByTestId('note-new-flyout');
+  await expect.poll(() => inside(flyout)).toBe(true);
+  await flyout.getByRole('menuitem').last().click({ trial: true });
+  await page.keyboard.press('ArrowLeft');
+  await expect(flyout).toHaveCount(0);
+  expect(errors).toEqual([]);
 });

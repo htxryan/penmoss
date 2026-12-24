@@ -167,7 +167,7 @@ export class SymbolPicker {
     void computePosition(reference, this.element, {
       placement: 'bottom-start',
       strategy: 'fixed',
-      middleware: [offset(4), flip(), shift({ padding: 8 })],
+      middleware: [offset(4), flip(), shift({ padding: 8, crossAxis: true })],
     }).then(({ x, y }) => {
       this.element.style.left = `${x}px`;
       this.element.style.top = `${y}px`;

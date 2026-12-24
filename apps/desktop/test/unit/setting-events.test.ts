@@ -154,7 +154,7 @@ describe('titleBar.compact (mac-window-control.ts)', () => {
       preferencesFile: () => '/nowhere/preferences.json',
       savePreferences,
       storeNow: () => Promise.resolve('saved'),
-      windowState: () => ({ keepOnTop: false, fullScreen: false }),
+      windowState: () => ({ keepOnTop: false, fullScreen: false, zoom: 1 }),
       createMainWindow: () => ({ once: () => undefined }) as unknown as BrowserWindow,
       createNoteWindow: () => ({ once: () => undefined }) as unknown as BrowserWindow,
       recordSetting,

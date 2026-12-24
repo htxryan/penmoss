@@ -146,6 +146,16 @@ export function TableView({
     offsets,
     rowHeight,
     columnCount: columns.length,
+    onClear: (at, index) => {
+      const row = dataRows[at]?.row;
+      const column = columns[index];
+      const name = column && noteProperty(column.id);
+      if (!row || !name || row.errors?.[column.id]) return;
+      const type: PropertyType = column.property?.type ?? 'text';
+      const was = row.file.properties[name];
+      if (type === 'checkbox' || type === 'other' || was === undefined || was === null) return;
+      onSave(row.file.id, name, type === 'multiselect' || type === 'list' ? [] : null, type);
+    },
   });
 
   const sortBy = (id: string, add: boolean) =>

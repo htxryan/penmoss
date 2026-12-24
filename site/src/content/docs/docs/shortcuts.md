@@ -11,20 +11,21 @@ With a hardware keyboard on Android, or in a [browser](/docs/browser/) on Window
 
 ### Getting around
 
-| Action                         | Mac     | Android, Windows, Linux |
-| ------------------------------ | ------- | ----------------------- |
-| Command palette                | ⌘K      | Ctrl+K                  |
-| Quick Open Note…               | ⌘P      | Ctrl+P                  |
-| Search Notes…                  | ⌘⇧F     | Ctrl+Shift+F            |
-| Switch to a Recent Note        | ⌘E      | Ctrl+E                  |
-| Today’s Note                   | ⌘D      | Ctrl+D                  |
-| This Week’s Note               | ⌘⌥W     | Alt+W, Ctrl+Shift+W     |
-| Graph                          | ⌘⌥G     | Ctrl+Shift+G            |
-| Preview a Link (point at it)   | Hold ⌘  | Hold Ctrl               |
-| Back / Forward                 | ⌘[ / ⌘] | Alt+← / Alt+→           |
-| Collapse or Expand the Sidebar | ⌘\\     | Ctrl+\\                 |
-| Keyboard Shortcuts             | ⌘/      | Ctrl+/                  |
-| Settings                       | ⌘,      | Ctrl+,                  |
+| Action                           | Mac          | Android, Windows, Linux                 |
+| -------------------------------- | ------------ | --------------------------------------- |
+| Command palette                  | ⌘K           | Ctrl+K                                  |
+| Quick Open Note…                 | ⌘P           | Ctrl+P                                  |
+| Search Notes…                    | ⌘⇧F          | Ctrl+Shift+F                            |
+| Switch to a Recent Note          | ⌘E           | Ctrl+E                                  |
+| Today’s Note                     | ⌘D           | Ctrl+D                                  |
+| This Week’s Note                 | ⌘⌥W          | Alt+W, Ctrl+Shift+W                     |
+| Graph                            | ⌘⌥G          | Ctrl+Shift+G                            |
+| Preview a Link (point at it)     | Hold ⌘       | Hold Ctrl                               |
+| Back / Forward                   | ⌘[ / ⌘]      | Alt+← / Alt+→                           |
+| Collapse or Expand the Sidebar   | ⌘\\          | Ctrl+\\                                 |
+| Keyboard Shortcuts               | ⌘/           | Ctrl+/                                  |
+| Settings                         | ⌘,           | Ctrl+,                                  |
+| Zoom In / Zoom Out / Actual Size | ⌘+ / ⌘− / ⌘0 | Ctrl++ / Ctrl+− / Ctrl+0 (in a browser) |
 
 ### Tabs
 
@@ -104,7 +105,7 @@ With a folder focused, F2 renames it, Delete deletes it, and ⌥↑ and ⌥↓ (
 
 ### In a base
 
-With a view tab focused, ⌥← and ⌥→ (Alt+← and Alt+→) reorder views.
+In a table, typing writes over the focused cell, Return edits it and Delete empties it. With a view tab focused, ⌥← and ⌥→ (Alt+← and Alt+→) reorder views.
 
 ### Browser extension
 

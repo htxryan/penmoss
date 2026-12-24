@@ -160,6 +160,8 @@ test('the compact title bar: room for the lights in every layout, rows that drag
   await expect(page.locator('.graph-page')).toBeVisible();
   expect(await overLights(page)).toEqual([]);
   expect(await region(page, '.app-bar')).toBe('drag');
+  // As tall as the row the lights are centred on.
+  expect((await page.getByTestId('app-bar').boundingBox())!.height).toBe(TITLE_BAR_ROW);
   expect(await region(page, '.pm-graph-bar')).toBe('drag');
   const drawerOpen = async () => {
     await page.getByRole('button', { name: 'Open Navigation' }).click();

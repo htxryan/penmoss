@@ -8,7 +8,7 @@ import {
   type RefObject,
 } from 'react';
 import { MENU_ITEMS, menuKeyDown } from './menu-keys';
-import { anchoredStyle, pointBox, useAnchoredPlace } from './anchored';
+import { anchoredStyle, fitMenuBelow, pointBox, useAnchoredPlace } from './anchored';
 import { useOutsidePress } from './popover';
 
 /**
@@ -50,6 +50,7 @@ export function ContextMenu({
   useLayoutEffect(() => {
     if (!place) return;
     const menu = ref.current;
+    if (menu) fitMenuBelow(menu);
     const first = menu?.querySelector<HTMLElement>(MENU_ITEMS);
     // A menu of choices starts on the one chosen; any other, on its first item.
     const chosen = first?.hasAttribute('aria-checked')

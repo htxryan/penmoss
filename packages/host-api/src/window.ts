@@ -52,6 +52,8 @@ export interface MacWindowState {
   readonly keepOnTop: boolean;
   /** In full screen: the traffic lights hide, and so does the room left for them (A722). */
   readonly fullScreen: boolean;
+  /** View → Zoom In and Zoom Out (A2056), 1 for the actual size: the traffic lights do not grow. */
+  readonly zoom: number;
 }
 
 /**

@@ -16,8 +16,8 @@ test('File → Print… opens the panel once the page shows its light colours', 
   const { app, page } = launched;
   await gitNotebook(launched);
   await newNote(page, `Print ${Date.now().toString(36)}`, 'On paper');
-  await app.evaluate(({ BrowserWindow, nativeTheme }) => {
-    nativeTheme.themeSource = 'dark';
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await app.evaluate(({ BrowserWindow }) => {
     const panel = { asked: 0, close: () => undefined as void };
     (globalThis as unknown as { panel: typeof panel }).panel = panel;
     for (const { webContents } of BrowserWindow.getAllWindows()) {

@@ -360,6 +360,25 @@ test('T44: the picker, the slash menu, the palette and a click in the margin', a
   await page.keyboard.press('Escape');
   await expect(picker).toBeHidden();
 
+  // A short window, as a zoomed-in one is: the menus scroll inside it, never past its bottom.
+  await page.setViewportSize({ width: 1280, height: 300 });
+  const insideWindow = (menu: Locator) =>
+    menu.evaluate((element) => {
+      const { top, bottom } = element.getBoundingClientRect();
+      return top >= 0 && bottom <= window.innerHeight;
+    });
+  await body(page).locator('p').nth(1).click();
+  await page.keyboard.press(SYMBOL_PICKER);
+  await expect(picker).toBeVisible();
+  await expect.poll(() => insideWindow(picker)).toBe(true);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press(LINE_END);
+  await page.keyboard.type(' /');
+  await expect(page.getByTestId('slash-menu')).toBeVisible();
+  await expect.poll(() => insideWindow(page.getByTestId('slash-menu'))).toBe(true);
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1280, height: 860 });
+
   // Edit symbols… goes to Settings → Symbols.
   await page.keyboard.press(SYMBOL_PICKER);
   await picker.getByRole('menuitem', { name: 'Edit Symbols…' }).click();
