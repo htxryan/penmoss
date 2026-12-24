@@ -8,6 +8,8 @@
  * nobody has touched it for a while. An everyday notebook never grows enough for one.
  */
 
+import { bestEffort } from '@penmoss/core/best-effort';
+
 /** Unused memory worth a collection (MB). */
 export const WORTH_MB = 128;
 /** A heap that moved less than this between two looks is at rest (MB). */
@@ -59,7 +61,7 @@ export type Collect = (options: { type: 'major'; execution: 'async' }) => Promis
 export function giveBackMemory(heap: HeapToWatch): void {
   const giveBack = new GiveBack(heap);
   const timer: { unref?(): void } | number = setInterval(
-    () => void giveBack.look().catch(() => undefined),
+    () => void bestEffort(giveBack.look()),
     LOOK_EVERY_MS,
   );
   if (typeof timer === 'object') timer.unref?.();
