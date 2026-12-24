@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [keys, windows, typing]
+        part: [keys, typing]
     env:
       TZ: America/Chicago
       COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'

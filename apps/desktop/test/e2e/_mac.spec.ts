@@ -493,7 +493,7 @@ test('mac', async () => {
       await open('Long Read');
       const [win] = await Promise.all([
         app.waitForEvent('window', { timeout: 5000 }),
-        choose('tab.moveToWindow').then((r) => print('move tab', r)),
+        choose('note.openInNewWindow').then((r) => print('move tab', r)),
       ]);
       await win.getByTestId('note-title').waitFor();
       await wait(500);
@@ -785,6 +785,7 @@ test('mac', async () => {
       await page.keyboard.press('Enter');
       await wait(400);
       print('palette after Return while composing', await focus());
+      await cdp.send('Input.insertText', { text: '庭' });
       await page.keyboard.press('Escape');
       await page.keyboard.press('Escape');
     });
@@ -1114,6 +1115,7 @@ test('mac', async () => {
       await key('z', 'command');
       print('⌘Z', await text());
       // A word spelled right: Insert Block, and no toolbar or selection left.
+      await key('124');
       const parcel = await page.evaluate(() => {
         const p = [...document.querySelectorAll('.ProseMirror p')].find(
           (e) => e.textContent?.includes('parcel') && e.getClientRects().length,
