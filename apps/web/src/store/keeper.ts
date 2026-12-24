@@ -153,6 +153,8 @@ export class ReplicaKeeper {
     extras?: BodyExtras | undefined;
     at: number;
   } | null = null;
+  /** When the text last written was read, kept when `described` is let go for a fresh one. */
+  private describedAt: number | null = null;
   /** The last write reused an old text, so a refresh write is due. */
   private describeStale = false;
   private closing: Promise<void> | null = null;
@@ -386,11 +388,13 @@ export class ReplicaKeeper {
     const now = Date.now();
     let described = this.described;
     // A description that catches up with content changed since the last one (the trailing
-    // refresh after typing pauses) is stamped now, so lists and panels keyed on `updatedAt` see
-    // its text and links; any other write keeps the content's time.
+    // refresh after typing pauses, or the last write as the note closes) is stamped now, so lists,
+    // panels and search, keyed on `updatedAt`, see its text and links: a write in between may have
+    // stored the older text under the content's time. Any other write keeps the content's time.
     let caughtUp = false;
     if (!described || now - described.at >= textIntervalMs) {
-      caughtUp = described !== null && this.contentAt !== null && this.contentAt > described.at;
+      caughtUp =
+        this.describedAt !== null && this.contentAt !== null && this.contentAt > this.describedAt;
       described = {
         text: replica.plainText(),
         ...(tags ? { tags: tags() } : {}),
@@ -405,6 +409,7 @@ export class ReplicaKeeper {
       if (trash?.at !== undefined) described.deletedAt = trash.at;
       if (trash?.folderId !== undefined) described.deletedFrom = trash.folderId;
       this.described = described;
+      this.describedAt = now;
       this.describeStale = false;
     } else {
       this.describeStale = true;
@@ -430,7 +435,7 @@ export class ReplicaKeeper {
       ...linksField(described.links, described.picture, described.keyRefs, described.extras),
       ...(described.deletedAt !== undefined ? { deletedAt: described.deletedAt } : {}),
       ...(described.deletedFrom !== undefined ? { deletedFrom: described.deletedFrom } : {}),
-      updatedAt: caughtUp ? now : (this.contentAt ?? now),
+      updatedAt: caughtUp ? Math.max(now, this.contentAt! + 1) : (this.contentAt ?? now),
       unsynced: this.unsynced,
       rev: crypto.randomUUID(),
     };
