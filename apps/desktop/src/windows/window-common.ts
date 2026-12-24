@@ -4,7 +4,7 @@
  * the registry's tracking and storing before a window closes.
  */
 import { join } from 'node:path';
-import { app, BrowserWindow, ipcMain, nativeTheme, type IpcMainEvent } from 'electron';
+import { app, BrowserWindow, ipcMain, nativeTheme, screen, type IpcMainEvent } from 'electron';
 import {
   config,
   fullScreens,
@@ -31,6 +31,7 @@ import { analytics, gitNotebooks } from '../services';
 import { StoreRequests, storeReply } from '../store-requests';
 import { windowBackground } from '../theme';
 import type { WindowKind } from '../window-registry';
+import { fillsDisplay, isOnDisplay } from '../window-state';
 import { watchWindowEvents } from '../window-events';
 
 /** Wired once in `main.ts` so window tracking updates menus without importing `app-menu.ts`. */
@@ -88,11 +89,24 @@ function sendWindowState(window: BrowserWindow): void {
 
 /** Full screen hides the lights, and the page the room it left for them (A722). */
 function watchWindowState(window: BrowserWindow): void {
+  // Its size and place before full screen (A2052): macOS put it back at the size it first opened
+  // with, whatever it had been given since.
+  let before = window.getBounds();
+  const remember = () => {
+    if (window.isFullScreen() || fullScreens.get(window)) return;
+    const bounds = window.getBounds();
+    if (!fillsDisplay(bounds, screen.getDisplayMatching(bounds).bounds)) before = bounds;
+  };
+  window.on('resize', remember);
+  window.on('move', remember);
   window.on('enter-full-screen', () => {
     fullScreens.set(window, true);
     sendWindowState(window);
   });
   window.on('leave-full-screen', () => {
+    // Not where no display shows it any more (one unplugged meanwhile).
+    const areas = screen.getAllDisplays().map((display) => display.workArea);
+    if (isOnDisplay(before, areas)) window.setBounds(before);
     fullScreens.set(window, false);
     sendWindowState(window);
   });

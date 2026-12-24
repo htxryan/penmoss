@@ -22,6 +22,7 @@ export { useNow } from './use-now';
 export { useReturnFocus } from './use-return-focus';
 export { useVirtualWindow } from './virtual-window';
 export { AppBar } from './AppBar';
+export { AwayCommands } from './AwayCommands';
 export { BatchDialog } from './BatchDialog';
 export { ColourPicker, type ColourSwatch } from './ColourPicker';
 export { CommandButton } from './CommandButton';

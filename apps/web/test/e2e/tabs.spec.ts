@@ -514,6 +514,12 @@ test('New Tab asks which note, and makes no tab when cancelled', async ({ page, 
   expect(await titles(page)).toEqual([`*${ALPHA}`, BETA, GAMMA]);
   await expect(tab(page, ALPHA)).toBeFocused();
   await expect(page).toHaveURL(/\/notes\//);
+  // ⌘W closes the picker, never the tab behind it (A2051).
+  await page.keyboard.press('ControlOrMeta+KeyT');
+  await expect(field).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+KeyW');
+  await expect(picker).toBeHidden();
+  expect(await titles(page)).toEqual([`*${ALPHA}`, BETA, GAMMA]);
   // A click outside cancels it too.
   await page.getByTestId('tab-new').click();
   await expect(field).toBeFocused();

@@ -13,6 +13,20 @@
   flex: 1 1 0;
 }
 
+/* A base or a plugin's item there: the row with the window's buttons, then the item. */
+.item-window {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.item-window > :is(.bx-route, .plugin-item) {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+}
+
 .window-nav {
   display: flex;
   flex: 1;

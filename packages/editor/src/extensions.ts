@@ -264,9 +264,10 @@ export interface NoteExtensionsOptions {
   /**
    * A right-click in the note with nothing selected (or the context-menu key, Shift+F10) opens
    * the slash menu's blocks there, with no `/` typed. The Mac app and the web; off on Android,
-   * where a long-press selects.
+   * where a long-press selects. A function is given what opens it, to call or not once it knows
+   * more: the Mac app offers a misspelled word's suggestions instead (A2050).
    */
-  readonly blockContextMenu?: boolean;
+  readonly blockContextMenu?: boolean | ((open: () => boolean) => void);
   /** Plugins' suggesters (Plugin API 2, PEN-367): typed triggers such as `@`. None without. */
   readonly plugins?: PluginEditorServices;
   /**

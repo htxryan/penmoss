@@ -1,11 +1,17 @@
 /** The app's menus (T29, A712): built from the page's own description, sent to the window in front. */
-import { app, Menu } from 'electron';
+import { app, BrowserWindow, Menu } from 'electron';
 import { config, state, windows } from './app-state';
 import { sendEvent } from './ipc';
-import { dockMenuTemplate, menuTemplate, type MenuModel, type MinimizedWindow } from './menu';
+import {
+  dockMenuTemplate,
+  inCapture,
+  menuTemplate,
+  type MenuModel,
+  type MinimizedWindow,
+} from './menu';
 import { ClipboardGate } from './security';
 import { analytics } from './services';
-import { showCapture } from './windows/capture-window';
+import { captureWindow, hideCapture, showCapture } from './windows/capture-window';
 import { openInMain } from './windows/main-window';
 import { bringBack } from './windows/window-common';
 
@@ -17,6 +23,14 @@ function sendMenuCommand(id: string, accelerator: string | null): void {
   if (state.holdingInput) return;
   // A menu click is a user's choice the page never sees: its copy command may write.
   clipboardGate.menuCommand(Date.now());
+  const capture = captureWindow();
+  if (capture && BrowserWindow.getFocusedWindow() === capture) {
+    const what = inCapture(id);
+    if (what === 'undo') capture.webContents.undo();
+    else if (what === 'redo') capture.webContents.redo();
+    else if (what === 'hide') hideCapture();
+    if (what !== 'main') return;
+  }
   // To the window in front (A712); with none open, the main window, made again.
   const active = windows.active;
   const window =
@@ -24,6 +38,11 @@ function sendMenuCommand(id: string, accelerator: string | null): void {
   // A minimized note window shows first, as the main window does: ⌘N or Move to Trash
   // never acts where you cannot see it.
   bringBack(window);
+  // With the keys in a plugin's frame, Undo and Redo are its fields', not the note's (A2049).
+  if (window.webContents.focusedFrame?.parent) {
+    if (id === 'editor.undo') return window.webContents.undo();
+    if (id === 'editor.redo') return window.webContents.redo();
+  }
   const send = () => sendEvent(window.webContents, 'menuCommand', { id, accelerator });
   if (window.webContents.isLoading()) window.webContents.once('did-finish-load', send);
   else send();

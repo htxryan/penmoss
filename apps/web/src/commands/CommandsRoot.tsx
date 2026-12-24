@@ -22,6 +22,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { historyInput } from '../field-undo';
 import { CaptureDialog } from '../capture';
 import {
   captureWindow,
@@ -68,8 +69,10 @@ import { revealNote } from '../shell';
 import { COMMANDS } from './definitions';
 import { CommandsContext, useCommand, useCommands } from './hooks';
 import {
+  closePicker,
   getOverlayReturnFocus,
   openOverlay,
+  openPicker,
   setOverlayReturnFocus,
   takeOverlayClose,
   updateOverlay,
@@ -106,9 +109,16 @@ export function CommandsProvider({ children }: { children: ReactNode }) {
       if (openLightboxNow()) return;
       center.handleKeyDown(event);
     };
+    // A browser's own Edit → Undo in a note: the note's history, not the page's (A2049).
+    const onBeforeInput = (event: InputEvent) => {
+      if (event.defaultPrevented || !center.undoInNote(historyInput(event), event.target)) return;
+      event.preventDefault();
+    };
     window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('beforeinput', onBeforeInput, true);
     return () => {
       window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('beforeinput', onBeforeInput, true);
       center.dispose();
     };
   }, [center]);
@@ -168,6 +178,15 @@ function LightboxHost() {
   return null;
 }
 
+/**
+ * ⌘W closes the picker in front (A2051), not the tab behind it: the last registration answers.
+ * Close Tab chosen in the palette finds the palette closed already, and is the tab's.
+ */
+function CloseWithTab({ onClose }: { onClose: () => void }) {
+  useCommand('tab.close', onClose, () => openPicker() !== null, { yields: true });
+  return null;
+}
+
 /** How long "Moved to …" / git status notices show. */
 const MOVED_MS = 3000;
 
@@ -193,6 +212,14 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
   useSymbolCommandTitles(commands, settingsWorkspace);
   const search = useSourcesSearch(sourcesState);
   const overlay = useOverlay();
+  // Another page shows (a link from another app, Settings' shortcut): a picker left over it goes.
+  const location = useLocation();
+  const shownAt = useRef(location);
+  useEffect(() => {
+    if (shownAt.current === location) return;
+    shownAt.current = location;
+    closePicker(openPicker());
+  }, [location]);
   /** The switcher's notes, fixed while it is open (the list re-sorts as notes change). */
   const [recent, setRecent] = useState<ReturnType<typeof recentNotes>>([]);
   const setMoved = (moved: { readonly text: string; readonly ok: boolean }) =>
@@ -430,6 +457,13 @@ export function CommandOverlays({ currentNoteId }: { currentNoteId: string | nul
       <MovedToast />
       <FeedbackToasts />
       {renderOverlay()}
+      {overlay && overlay === openPicker() ? (
+        <CloseWithTab
+          onClose={() =>
+            overlay.kind === 'palette' && overlay.mode === 'newTab' ? leaveNewTab() : close()
+          }
+        />
+      ) : null}
     </>
   );
 

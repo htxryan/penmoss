@@ -3,6 +3,7 @@ import { CommandOverlays, CommandsProvider } from './commands';
 import { FullWidthCommand, LinkPreviewLayer, useFullWidth } from './notes';
 import { SettingsPage } from './settings';
 import {
+  AwayCommands,
   HistoryCommands,
   HomepageCommands,
   NotesShell,
@@ -61,6 +62,8 @@ export function App({ location }: { location?: RouteLocation | undefined }) {
       <LayoutTracking noteWindow={route.name === 'window'} />
       {/* What a launch opens (PEN-372): On Launch's choice; Last Session by default. */}
       {route.name === 'window' ? null : <OnLaunch home={route.name === 'home'} />}
+      {/* Settings has the whole window: New Note, Today's Note and the graph still go there. */}
+      {route.name === 'settings' ? <AwayCommands /> : null}
       <HomepageCommands noteId={overlaysNote} main={route.name !== 'window'} />
       {page}
       {/* The palette, the switcher and Move work in the open note's source (A826). */}

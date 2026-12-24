@@ -76,14 +76,23 @@ export function fitToDisplays(state: WindowState, workAreas: readonly Rect[]): W
     keepOnTop: state.keepOnTop,
   };
   if (x === undefined || y === undefined) return sized;
-  const visible = workAreas.some((area) => {
+  return isOnDisplay({ x, y, width, height }, workAreas) ? { ...sized, x, y } : sized;
+}
+
+/** Whether enough of a window's title bar shows on some display to take hold of. */
+export function isOnDisplay({ x, y, width }: Rect, workAreas: readonly Rect[]): boolean {
+  return workAreas.some((area) => {
     const left = Math.max(x, area.x);
     const right = Math.min(x + width, area.x + area.width);
     const top = Math.max(y, area.y);
     const bottom = Math.min(y + VISIBLE_H, area.y + area.height);
     return right - left >= VISIBLE_W && bottom - top >= VISIBLE_H / 2;
   });
-  return visible ? { ...sized, x, y } : sized;
+}
+
+/** Whether a window covers its whole display, as one on its way into full screen does. */
+export function fillsDisplay(bounds: Rect, display: Rect): boolean {
+  return bounds.width >= display.width && bounds.height >= display.height;
 }
 
 export function loadWindowState(file: string): WindowState {

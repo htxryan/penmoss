@@ -33,23 +33,24 @@ const menuIds = (app: ElectronApplication, label: string) =>
     return menu?.submenu?.items.map((item) => item.id).filter(Boolean) ?? [];
   }, label);
 
+/** Records the labels of each native menu asked for, and shows none: it would hold the test. */
+const recordPopups = (app: ElectronApplication) =>
+  app.evaluate(({ Menu }) => {
+    const shown: string[][] = [];
+    (globalThis as unknown as { popups: string[][] }).popups = shown;
+    Reflect.set(Menu.prototype, 'popup', function (this: Electron.Menu) {
+      shown.push(this.items.map((item) => item.label).filter(Boolean));
+    });
+  });
+const popups = (app: ElectronApplication) =>
+  app.evaluate(() => (globalThis as unknown as { popups: string[][] }).popups);
+
 test('a right-click opens the page’s own menu; the note’s ⋯ menu; Display settings', async () => {
   const launched = await start();
   const { app, page } = launched;
   await gitNotebook(launched);
-  // Electron would show nothing of its own on a right-click; no native menu is ever popped up.
-  await app.evaluate(({ Menu }) => {
-    const shown: string[] = [];
-    (globalThis as unknown as { popups: string[] }).popups = shown;
-    const popup = Reflect.get(Menu.prototype, 'popup') as (
-      this: Electron.Menu,
-      ...args: unknown[]
-    ) => void;
-    Reflect.set(Menu.prototype, 'popup', function (this: Electron.Menu, ...args: unknown[]) {
-      shown.push('popup');
-      popup.apply(this, args);
-    });
-  });
+  // No native menu pops up over the page's own.
+  await recordPopups(app);
   await newNote(page, `Mac ctx one ${RUN}`, 'One.');
   await newNote(page, `Mac ctx two ${RUN}`, 'Two.');
   const tree = page.getByRole('tree', { name: 'Folders and notes' });
@@ -73,9 +74,7 @@ test('a right-click opens the page’s own menu; the note’s ⋯ menu; Display 
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
   await page.waitForTimeout(200);
-  expect(
-    await app.evaluate(() => (globalThis as unknown as { popups: string[] }).popups.length),
-  ).toBe(0);
+  expect(await popups(app)).toEqual([]);
 
   // The note's actions in one ⋯ menu.
   await page.getByTestId('note-menu').click();
@@ -87,4 +86,42 @@ test('a right-click opens the page’s own menu; the note’s ⋯ menu; Display 
   expect(await menuIds(app, 'File')).not.toContain('app.sync');
   await chooseMenu(app, 'app.display');
   await expect(page.getByTestId('display-settings')).toBeVisible();
+});
+
+// A2049, A2050: text has macOS's own right-click menu, and Undo is the field's.
+test('text has a menu of its own on a right-click, a note Insert Block, and a title its Undo', async () => {
+  const launched = await start();
+  const { app, page } = launched;
+  await gitNotebook(launched);
+  await recordPopups(app);
+  await newNote(page, `Text ${RUN}`, 'Beds and paths');
+  const edit = ['Cut', 'Copy', 'Paste', 'Paste and Match Style', 'Select All'];
+
+  // The title: Cut, Copy and Paste.
+  const title = page.getByTestId('note-title');
+  await title.click({ button: 'right' });
+  await expect.poll(async () => (await popups(app)).length).toBe(1);
+  expect((await popups(app))[0]).toEqual(expect.arrayContaining(edit));
+
+  // The note with nothing selected: Insert Block, once main has said the word is spelled right.
+  const line = page.locator('.ProseMirror p', { hasText: 'Beds and paths' });
+  await line.click();
+  await line.click({ button: 'right' });
+  await expect(page.getByTestId('slash-menu')).toBeVisible();
+  expect(await popups(app)).toHaveLength(1);
+  // Again: the text's menu.
+  await line.click({ button: 'right' });
+  await expect.poll(async () => (await popups(app)).length).toBe(2);
+  await expect(page.getByTestId('slash-menu')).toHaveCount(0);
+
+  // Edit → Undo with the title focused takes back the title's typing, never the note's.
+  await title.click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' again');
+  await expect(title).toHaveValue(`Text ${RUN} again`);
+  await chooseMenu(app, 'editor.undo');
+  await expect(title).toHaveValue(`Text ${RUN}`);
+  await chooseMenu(app, 'editor.redo');
+  await expect(title).toHaveValue(`Text ${RUN} again`);
+  await expect(line).toBeVisible();
 });

@@ -10,7 +10,7 @@ export {
   useCommandsVersion,
   useKeys,
 } from './hooks';
-export { openOverlay, type TemplateAsk } from './overlays';
+export { closePicker, openOverlay, openPicker, type TemplateAsk } from './overlays';
 export { paneScope } from './pane-scope';
 export { useKeyRecorder } from './recorder';
 export { tabIntentOf, type TabIntent } from './tab-intent';

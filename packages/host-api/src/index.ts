@@ -318,6 +318,14 @@ export interface PenmossDesktop {
       }) => void,
     ): () => void;
   };
+  /**
+   * The right-click menu for text (A2050, Mac app only): main says a right-click the page left
+   * alone landed on, and the page asks for the menu, or opens one of its own instead.
+   */
+  readonly contextMenu?: {
+    onAsked(listener: (clicked: { readonly misspelled: boolean }) => void): () => void;
+    show(): void;
+  };
   /** Quick Capture window & global hotkey (Mac app only). */
   readonly capture?: {
     /** Hides the capture window (after Escape, or a save: `saved` tells the main window). */

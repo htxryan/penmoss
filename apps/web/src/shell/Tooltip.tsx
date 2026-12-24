@@ -51,17 +51,25 @@ export function TooltipLayer() {
         suppressFocus = false;
       }, 150);
     };
+    // Its words can change while it shows: Comments' icon, focused as its panel opens, closes it.
+    const changes = new MutationObserver(() => {
+      if (current?.isConnected && current.dataset['tip']) show(current);
+      else hide();
+    });
     const hide = () => {
       if (timer !== null) clearTimeout(timer);
       timer = null;
       current = null;
       source = null;
+      changes.disconnect();
       delete document.documentElement.dataset['tipHover'];
       setShown(null);
     };
     const show = (element: HTMLElement) => {
       const text = element.dataset['tip'];
       if (!text || element.getAttribute('aria-expanded') === 'true') return;
+      changes.disconnect();
+      changes.observe(element, { attributeFilter: ['data-tip'] });
       const rect = element.getBoundingClientRect();
       setShown({
         text,

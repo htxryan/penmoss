@@ -376,6 +376,10 @@ const api = {
         screenshot: want.screenshot === true,
       }),
   },
+  contextMenu: {
+    onAsked: (listener) => on('contextMenu', (clicked) => listener(clicked)),
+    show: () => send('contextMenuShow'),
+  },
   capture: {
     done: (saved) => send('captureDone', saved === true),
     onShow: (listener) => on('captureShow', () => listener()),

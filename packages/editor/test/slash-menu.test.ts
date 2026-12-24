@@ -640,6 +640,49 @@ describe('the block menu on a right-click (no `/` typed)', () => {
     expect(isOpen(collab)).toBe(false);
   });
 
+  it('leaves a second right-click the page’s own menu, and opens again on the next', () => {
+    const collab = withMenu([paragraph('Beds'), paragraph('Paths')]);
+    expect(rightClick(collab, 2).defaultPrevented).toBe(true);
+    // A right press closes the menu before the note hears of it.
+    const down = { bubbles: true, button: 2 };
+    document.body.dispatchEvent(new MouseEvent('pointerdown', down));
+    expect(isOpen(collab)).toBe(false);
+    expect(rightClick(collab, 2).defaultPrevented).toBe(false);
+    expect(isOpen(collab)).toBe(false);
+    document.body.dispatchEvent(new MouseEvent('pointerdown', down));
+    expect(rightClick(collab, 2).defaultPrevented).toBe(true);
+    expect(isOpen(collab)).toBe(true);
+    // Closed by a left press, the next right-click opens it as ever.
+    document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    expect(rightClick(collab, 2).defaultPrevented).toBe(true);
+    expect(isOpen(collab)).toBe(true);
+  });
+
+  it('waits to be told on the Mac, with the word clicked selected meanwhile (A2050)', () => {
+    let open: (() => boolean) | null = null;
+    const collab = openEditor([paragraph('Beds and gardn')], {
+      blockContextMenu: (opens: () => boolean) => {
+        open = opens;
+      },
+    });
+    const { view } = collab.editor;
+    const event = rightClick(collab, 12);
+    // The page's own menu is still to come: main says whether the word is misspelled.
+    expect(event.defaultPrevented).toBe(false);
+    expect(isOpen(collab)).toBe(false);
+    select(view, 10, 15);
+    expect(open!()).toBe(true);
+    expect(isOpen(collab)).toBe(true);
+    expect(view.state.selection.empty).toBe(true);
+    expect(view.state.selection.from).toBe(12);
+    // Text selected before the click asks for nothing.
+    press(view, 'Escape');
+    open = null;
+    select(view, 1, 5);
+    rightClick(collab, 3);
+    expect(open).toBeNull();
+  });
+
   it('leaves the page its own menu with text selected', () => {
     const collab = withMenu([paragraph('Beds and paths')]);
     const { view } = collab.editor;

@@ -85,6 +85,8 @@ test('edits a note in a git notebook, opens it again with the network blocked, a
       // Web clips (PEN-213): main fetches a captured link's page, its pictures and a screenshot.
       'clip',
       'clipboard',
+      // The menu a right-click opens (A2050): the page says when, main builds it.
+      'contextMenu',
       // Browser extension native messaging host installer (PEN-256, A1910).
       'extensionHost',
       'feedback',
