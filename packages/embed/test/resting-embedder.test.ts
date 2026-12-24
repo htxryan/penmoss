@@ -40,7 +40,7 @@ describe('an embedder whose model rests (A2060)', () => {
     await vi.advanceTimersByTimeAsync(120_000);
     expect(start).not.toHaveBeenCalled();
     const query = await after(100, embedder.embedQuery('bread'));
-    expect(query).toEqual((await after(0, Promise.resolve(fakeEmbedder().embedQuery('bread'))))!);
+    expect(query).toEqual(await after(0, Promise.resolve(fakeEmbedder().embedQuery('bread'))));
     expect(open()).toBe(1);
   });
 

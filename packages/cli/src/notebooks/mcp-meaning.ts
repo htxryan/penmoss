@@ -1,10 +1,11 @@
 /**
  * Search by meaning for `penmoss mcp` over every notebook (PEN-153, A1157, A1350, A1355, A1995):
  * one model, however many notebooks are served, in a process that is there only while something is
- * embedded (A2060), and each notebook has a meaning index of its own over the one vector cache. While this process holds the Mac's one
- * indexing lease, `MeaningIndexer` indexes every served notebook, a slice at a time, in turn;
- * without the lease a search embeds only within its small budget. Whoever holds the lease, each
- * notebook claims the vectors its notes use every ten minutes, so the app's compaction keeps them.
+ * embedded (A2060), and each notebook has a meaning index of its own over the one vector cache.
+ * While this process holds the Mac's one indexing lease, `MeaningIndexer` indexes every served
+ * notebook, a slice at a time, in turn; without the lease a search embeds only within its small
+ * budget. Whoever holds the lease, each notebook claims the vectors its notes use every ten
+ * minutes, so the app's compaction keeps them.
  */
 import { MeaningIndex } from '@penmoss/core/search';
 import {

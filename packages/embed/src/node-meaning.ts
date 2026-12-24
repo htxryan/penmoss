@@ -212,8 +212,8 @@ export class NodeMeaning {
         this.options.restAfter,
       );
       embedder = resting;
-      wake = resting.wake;
-      close = resting.close;
+      wake = () => resting.wake();
+      close = () => resting.close();
     } else {
       const onnx = await createOnnxEmbedder({
         dir,
