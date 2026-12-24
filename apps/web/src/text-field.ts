@@ -25,3 +25,23 @@ export function isTextField(target: EventTarget | null): boolean {
 export function isWriting(target: EventTarget | null): target is HTMLElement {
   return isTextField(target) || elementOf(target)?.closest(EDITABLE) != null;
 }
+
+/** What Safari and Chromium say a key is while an input method has it. */
+const TAKEN_BY_INPUT_METHOD = 229;
+
+/**
+ * Keys an input method has are never the app's in a text field: Return chooses a Japanese word,
+ * and Escape puts it back, while a folder is renamed or a filter typed (A2049). They reach the
+ * field and nothing else, so no handler has to ask. Returns the stop.
+ */
+export function keepComposingKeys(win: Window): () => void {
+  const onKeyDown = (event: KeyboardEvent) => {
+    // Safari ends the word before its Return arrives; a phone's keyboard names no key at all.
+    const taken =
+      event.isComposing ||
+      (event.keyCode === TAKEN_BY_INPUT_METHOD && event.key !== 'Unidentified');
+    if (taken && isTextField(event.target)) event.stopPropagation();
+  };
+  win.addEventListener('keydown', onKeyDown, true);
+  return () => win.removeEventListener('keydown', onKeyDown, true);
+}

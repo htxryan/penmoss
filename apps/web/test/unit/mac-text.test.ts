@@ -5,7 +5,7 @@ import { CommandCenter, memoryBindings, type ActiveEditor } from '../../src/comm
 import { COMMANDS } from '../../src/commands/definitions';
 import { blockContextMenu, startContextMenu } from '../../src/desktop/context-menu';
 import { startFieldUndo, undoFromMenu } from '../../src/desktop/field-undo';
-import { isTextField, isWriting } from '../../src/text-field';
+import { isTextField, isWriting, keepComposingKeys } from '../../src/text-field';
 
 // A2049, A2050: text in the Mac app. ⌘Z is a text field's own, and a right-click offers spelling
 // suggestions, Cut, Copy and Paste, with Insert Block still a note's.
@@ -87,6 +87,63 @@ describe('text fields (A2049)', () => {
     expect(asked).toHaveLength(3);
   });
 
+  it('takes back what was typed without a pause as one step, and a step back is one too', () => {
+    const $ = page();
+    const title = $('title') as HTMLTextAreaElement;
+    stops.push(startFieldUndo(window));
+    title.focus();
+    // The browser's own history, a letter at a time, as Chromium keeps it here.
+    const before: string[] = [];
+    const after: string[] = [];
+    const fire = (type: string, inputType: string, at: number) => {
+      const event = new InputEvent(type, { bubbles: true, inputType });
+      Object.defineProperty(event, 'timeStamp', { value: at });
+      title.dispatchEvent(event);
+    };
+    let at = 1000;
+    const type = (text: string) => {
+      for (const letter of text) {
+        fire('beforeinput', 'insertText', at);
+        before.push(title.value);
+        after.length = 0;
+        title.value += letter;
+        fire('input', 'insertText', at);
+        at += 80;
+      }
+      at += 2000;
+    };
+    document.execCommand = (what: string) => {
+      const [from, to] = what === 'undo' ? [before, after] : [after, before];
+      if (from.length === 0) return false;
+      to.push(title.value);
+      title.value = from.pop()!;
+      fire('input', what === 'undo' ? 'historyUndo' : 'historyRedo', at);
+      return true;
+    };
+    title.value = 'Beds';
+    type(' and paths');
+    type(' again');
+    press(title, 'z');
+    expect(title.value).toBe('Beds and paths');
+    press(title, 'z');
+    expect(title.value).toBe('Beds');
+    press(title, 'z');
+    expect(title.value).toBe('Beds');
+    press(title, 'z', { shiftKey: true });
+    expect(title.value).toBe('Beds and paths');
+    press(title, 'z', { shiftKey: true });
+    expect(title.value).toBe('Beds and paths again');
+    press(title, 'z', { shiftKey: true });
+    expect(title.value).toBe('Beds and paths again');
+    // Typing after an undo starts from there.
+    press(title, 'z');
+    type('!');
+    press(title, 'z');
+    expect(title.value).toBe('Beds and paths');
+    press(title, 'z');
+    expect(title.value).toBe('Beds');
+  });
+
   it('gives Edit → Undo to the field with focus, else to a page with a history of its own', () => {
     const $ = page();
     const asked = undos();
@@ -109,6 +166,24 @@ describe('text fields (A2049)', () => {
     $('note').focus();
     expect(undoFromMenu('undo')).toBe(false);
     expect(asked).toHaveLength(1);
+  });
+
+  it('keeps a key an input method has from every handler, in a text field alone', () => {
+    const $ = page();
+    const heard: string[] = [];
+    const listen = (event: KeyboardEvent) => heard.push(event.key);
+    document.addEventListener('keydown', listen);
+    stops.push(keepComposingKeys(window), () => document.removeEventListener('keydown', listen));
+    const composing = { isComposing: true, ctrlKey: false };
+    press($('find'), 'Enter', composing);
+    press($('title'), 'Escape', composing);
+    // Safari's Return, just after the word is chosen.
+    press($('find'), 'Enter', { ctrlKey: false, keyCode: 229 });
+    expect(heard).toEqual([]);
+    press($('find'), 'Enter', { ctrlKey: false });
+    // The note's editor follows its own compositions.
+    press($('text'), 'Enter', composing);
+    expect(heard).toEqual(['Enter', 'Enter']);
   });
 
   it('never undoes the note from a field inside it', () => {

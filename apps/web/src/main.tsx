@@ -12,6 +12,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { CaptureWindow } from './capture';
 import { desktop, host } from '@penmoss/host-api';
+import { keepComposingKeys } from './text-field';
 import { startContextMenu, startFieldUndo, startTitleBar } from './desktop';
 import { NoteDirectory, type Notes, setTabNotes } from './notes';
 import { featureOnIn, plugins } from './plugins';
@@ -56,6 +57,8 @@ if (import.meta.env['VITE_PENMOSS_HOST'] === 'relay') {
 const theme = new ThemeController(browserThemeEnvironment());
 theme.start();
 
+// Before every other listener of keys.
+keepComposingKeys(window);
 // Tab stays inside an open modal dialog (T39).
 installModalFocusTrap(document);
 // The phone's formatting bar stays above an iPhone's keyboard (PEN-204).
