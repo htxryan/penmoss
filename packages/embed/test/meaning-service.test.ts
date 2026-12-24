@@ -526,6 +526,35 @@ describe('the embedding service (T76)', () => {
     await service.stop();
   });
 
+  it('says so when the model does not open for the notes, and clears it once it does (A2060)', async () => {
+    vi.useFakeTimers();
+    try {
+      const works = fakeEmbedder();
+      let broken = true;
+      const { source } = fakeSource({
+        embedder: {
+          ...works,
+          embedDocuments: (texts) =>
+            broken ? Promise.reject(new Error('did not open')) : works.embedDocuments(texts),
+        },
+      });
+      const statuses: ServiceStatus[] = [];
+      const service = new MeaningService(source, (status) => statuses.push(status));
+      await service.start();
+      await service.update('nb', NOTES);
+      await vi.waitFor(() =>
+        expect(statuses.at(-1)).toMatchObject({ state: 'failed', error: 'did not open' }),
+      );
+      broken = false;
+      await vi.advanceTimersByTimeAsync(30_000);
+      await vi.waitFor(() => expect(statuses.at(-1)).toMatchObject({ state: 'ready', indexed: 3 }));
+      expect(statuses.at(-1)!.error).toBeUndefined();
+      await service.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('reports a failure to open, with its reason', async () => {
     const { source } = fakeSource();
     const statuses: ServiceStatus[] = [];
