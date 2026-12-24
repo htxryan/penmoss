@@ -1,8 +1,43 @@
 diff --git a/src/delta/delta.js b/src/delta/delta.js
-index 1edbf4af4c6d7867256b514baca4002d51bf9ab7..b2a9b6127f4e66fb3836d1cdffa621c14c0eb8d0 100644
+index 1edbf4a..099458c 100644
 --- a/src/delta/delta.js
 +++ b/src/delta/delta.js
-@@ -4229,6 +4229,14 @@ const sameStyle = (a, b) => fun.equalityDeep(a.format, b.format) && fun.equality
+@@ -1388,6 +1388,19 @@ export const createMark = (key, id, assoc, attrs, transient) => new Mark(key, id
+  * @typedef {(import('../ts.js').TypeIsAny<D1, any, PrettifyDeltaConf<{[K in (keyof D1|keyof D2)]: K extends keyof D2 ? D2[K] : (K extends keyof D1 ? D1[K] : never)}>> & {}) extends infer DC extends DeltaConf ? DC : never} DeltaConfOverwrite
+  */
+ 
++/**
++ * The iterator of every delta's `attrs`: one function for all of them. A generator written in each
++ * object literal made a new function per delta, and iterating never warmed up: half the time of
++ * reading a document.
++ *
++ * @this {{[k:string]:any}}
++ */
++function * eachAttr () {
++  for (const k in this) {
++    yield this[k]
++  }
++}
++
+ /**
+  * @template {string} Name
+  * @template {{[K in string|number]:any}} Attrs
+@@ -1407,13 +1420,7 @@ class DeltaData {
+      *       & { [Symbol.iterator]: () => Iterator<{ [K in keyof Attrs]: K extends string|number ? (SetAttrOp<Attrs[K],K>|DeleteAttrOp<Attrs[K],K>|(Attrs[K] extends never ? never : (Delta<any> extends Attrs[K] ? ModifyAttrOp<Extract<Attrs[K],Delta<any>>,K> : never))) : never }[keyof Attrs]> }
+      * }
+      */
+-    this.attrs = /** @type {any} */ ({
+-      * [Symbol.iterator] () {
+-        for (const k in this) {
+-          yield this[k]
+-        }
+-      }
+-    })
++    this.attrs = /** @type {any} */ ({ [Symbol.iterator]: eachAttr })
+ 
+     /**
+      * @type {list.List<
+@@ -4229,6 +4236,14 @@ const sameStyle = (a, b) => fun.equalityDeep(a.format, b.format) && fun.equality
   */
  const sameItem = (x, y) => $deltaAny.check(x) ? $deltaAny.check(y) && x.fingerprint === y.fingerprint : fun.equalityDeep(x, y)
  
@@ -17,7 +52,7 @@ index 1edbf4af4c6d7867256b514baca4002d51bf9ab7..b2a9b6127f4e66fb3836d1cdffa621c1
  /**
   * Count the equal units of `a` and `b` after `ai` / `bi` units were already consumed from the walked end
   * (the start, or the end when `back`), at most `max`. Text runs are compared as native string equality of
-@@ -4259,6 +4267,12 @@ const commonUnits = (a, ai, b, bi, max, back) => {
+@@ -4259,6 +4274,12 @@ const commonUnits = (a, ai, b, bi, max, back) => {
          step = n >> 1
        }
      }
@@ -30,7 +65,7 @@ index 1edbf4af4c6d7867256b514baca4002d51bf9ab7..b2a9b6127f4e66fb3836d1cdffa621c1
    } else {
      const c1 = /** @type {InsertOp<any>} */ (a).insert
      const c2 = /** @type {InsertOp<any>} */ (b).insert
-@@ -4486,7 +4500,8 @@ export const diff = (d1, d2, options = {}) => {
+@@ -4486,7 +4507,8 @@ export const diff = (d1, d2, options = {}) => {
      let changeset = [{ index: prefixLen, insert: cs2, remove: cs1 }]
      changeset = diffChangesetWithSeparator(changeset, /[\n]+/g, leftmostIndex)
      changeset = diffChangesetWithSeparator(changeset, patience.smartSplitRegex, leftmostIndex)

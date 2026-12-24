@@ -156,8 +156,12 @@ test('the Mac app on a big notebook @perf', async () => {
     again = await start(first.userData);
     await expect(rows(again)).toBeVisible({ timeout: STEP });
   });
+  const later = PROFILES ? await profileMain(again) : null;
   errors.push(...again.errors);
-  await expect(synced(again)).toBeAttached({ timeout: STEP });
+  await timed('launched again, from then until synced', () =>
+    expect(synced(again)).toBeAttached({ timeout: STEP }),
+  );
+  await processes(again, 'launched again');
 
   const { page } = again;
   const notes = tree(again).locator('[data-key^="note:"]');
@@ -217,6 +221,7 @@ test('the Mac app on a big notebook @perf', async () => {
     Math.max(0, agentsSynced(again)! - relaunched),
   );
   await processes(again, 'at the end');
+  await later?.stop('later');
   await expect(synced(again)).toBeAttached({ timeout: STEP });
   await page.waitForTimeout(20_000);
   await timed('quit after a rest', () => again.app.close());

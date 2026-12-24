@@ -579,13 +579,16 @@ export class GitEngineHost {
     store: LocalNotes,
     named: ReadonlySet<string> | null,
   ): Promise<void> {
-    const ids = named ? [...named] : await allRecordIds(store);
+    const known = (record: NoteRecord) => this.adopted.get(record.noteId) === revOf(record);
+    const ids = named ? [...named] : await store.idsUnknown(known);
+    // The workspace first: it says which notes were deleted for good (`take`).
+    if (ids.includes(WORKSPACE_RECORD_KEY)) ids.sort((a, b) => rank(a) - rank(b));
     let any = false;
     await engine.exclusive(async () => {
       for (const id of ids) {
         const record = await store.get(id);
         if (!record) continue;
-        if (this.adopted.get(id) === revOf(record)) continue;
+        if (known(record)) continue;
         const started = performance.now();
         if (this.take(engine, record)) any = true;
         // A big notebook's workspace takes a while to take in, and as long again to save: the page
@@ -861,8 +864,4 @@ function editedAt(
   return at > 0 ? at : null;
 }
 
-/** Every record in the store (notes, trashed ones, and the WorkspaceDoc). */
-async function allRecordIds(store: LocalNotes): Promise<string[]> {
-  const metas = await store.listMeta();
-  return [WORKSPACE_RECORD_KEY, ...metas.map((meta) => meta.noteId)];
-}
+const rank = (id: string) => (id === WORKSPACE_RECORD_KEY ? 0 : 1);

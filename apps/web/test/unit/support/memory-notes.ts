@@ -25,6 +25,10 @@ export function memoryNotes(): LocalNotes & {
       return Promise.resolve(next);
     },
     listMeta: () => Promise.resolve([...records.values()].map(toMeta)),
+    idsUnknown: (known: (record: NoteRecord) => boolean) =>
+      Promise.resolve(
+        [...records.values()].flatMap((record) => (known(record) ? [] : [record.noteId])),
+      ),
     getMeta: (noteId: string) => {
       const record = records.get(noteId);
       return Promise.resolve(record ? toMeta(record) : undefined);

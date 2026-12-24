@@ -32,6 +32,11 @@ export interface LocalNotes extends ReplicaStore, AttachmentStore {
   onWrite?(listener: (noteIds: readonly string[]) => void): () => void;
   /** Every note's text (offline unlinked mentions, T16), or only these notes'. */
   listTexts?(noteIds?: readonly string[]): Promise<NoteText[]>;
+  /**
+   * The ids of every record (the workspace's too) that `known` does not know, read many at a
+   * time: one at a time, 50,000 records took ten seconds.
+   */
+  idsUnknown(known: (record: NoteRecord) => boolean): Promise<string[]>;
   /** Small values kept with the notes (the tag-rename journal, T18). */
   getState?(key: string): Promise<unknown>;
   setState?(key: string, value: unknown): Promise<void>;

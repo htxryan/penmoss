@@ -8,7 +8,8 @@
  * - `window.open` follows the Mac's window rules (A712): note windows open with no opener, other
  *   app paths go to the main window's `onOpenPath`.
  * - `menu`, `theme`, `capture`, `onBeforeClose`: kept, never fired by main (the suite has no
- *   native menu; keys reach the page).
+ *   native menu; keys reach the page). A spec asks the page to close with
+ *   `window.__penmossFake.close('close')`.
  * - `clipboard.write`: the browser's clipboard, as main writes the system's.
  * - `feedback.file` and `githubToken`: main's filing with the person's GitHub token (A1010),
  *   through the binding too; `feedback.capture` takes no picture of the window (null).
@@ -47,6 +48,7 @@ export const MEANING_CHANGED = '__penmossMeaningChanged';
 interface FakeBridgeState {
   menus: unknown;
   theme: unknown;
+  close: ((reason: 'close' | 'flush') => Promise<void>) | null;
 }
 
 /**
@@ -173,7 +175,7 @@ export function installFakeBridge(config: {
     return () => void set.delete(listener);
   };
 
-  const state: FakeBridgeState = { menus: null, theme: null };
+  const state: FakeBridgeState = { menus: null, theme: null, close: null };
   window.__penmossFake = state;
   /** This window's pin (`macWindow`), as main keeps it per window. */
   let macState = { keepOnTop: false, fullScreen: false };
@@ -688,7 +690,10 @@ export function installFakeBridge(config: {
           })(),
         }
       : {}),
-    onBeforeClose: () => () => undefined,
+    onBeforeClose: (save) => {
+      state.close = save;
+      return () => undefined;
+    },
     onStoreChanged: (listener) => listen(storeListeners, listener),
     stored: (ids) => store?.postMessage({ ids }),
     onOpenPath: (listener) => listen(openPaths, listener),

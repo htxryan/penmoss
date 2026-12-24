@@ -90,6 +90,10 @@ export function colourOf(
   return colors.groups[index % colors.groups.length] ?? colors.ungrouped;
 }
 
+/** A note's dot smaller than this (its radius on screen) is a square of its area: half the paint. */
+const DOT_AS_SQUARE = 1.2;
+const ROUND_TO_SQUARE = Math.sqrt(Math.PI);
+
 export function drawGraph(
   ctx: Context2D,
   size: { width: number; height: number; ratio: number },
@@ -162,6 +166,9 @@ export function drawGraph(
         if (node.node.kind === 'tag' || node.node.kind === 'attachment') {
           ctx.moveTo(node.x + node.radius, node.y);
           ctx.rect(node.x - node.radius, node.y - node.radius, node.radius * 2, node.radius * 2);
+        } else if (node.radius * k < DOT_AS_SQUARE) {
+          const side = node.radius * ROUND_TO_SQUARE;
+          ctx.rect(node.x - side / 2, node.y - side / 2, side, side);
         } else {
           ctx.moveTo(node.x + node.radius, node.y);
           ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);

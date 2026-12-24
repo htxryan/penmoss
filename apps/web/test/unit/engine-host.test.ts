@@ -745,6 +745,21 @@ describe('quitting waits for the push (#170 F8)', () => {
     expect(readTitle(cli.engine.replica.note('01JBNOTEMAC000000000000005')!)).toBe('Both');
   });
 
+  it('reads no record it has taken in already, one by one, as it closes', async () => {
+    const { host, store } = await setup();
+    await host.start();
+    await vi.waitFor(() => expect(host.status.phase).toBe('synced'), { timeout: 3000 });
+    await storeEdit(store, '01JBNOTE00000000000000CCCC', 'Stored by another window');
+    const get = vi.spyOn(store, 'get');
+    await host.beforeClose();
+    expect(new Set(get.mock.calls.map(([id]) => id))).toEqual(
+      new Set(['01JBNOTE00000000000000CCCC']),
+    );
+    expect(readTitle(host.engineForTests!.replica.note('01JBNOTE00000000000000CCCC')!)).toBe(
+      'Stored by another window',
+    );
+  });
+
   it('a pull longer than the closing time is never stopped when nothing waits (#174 review)', async () => {
     const { git, host } = await setup({ closingSyncMs: 300, syncLimitMs: 5000 });
     await host.start();

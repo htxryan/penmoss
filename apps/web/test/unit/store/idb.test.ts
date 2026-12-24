@@ -146,6 +146,19 @@ describe('NoteStore', () => {
     expect(await store.keys()).toEqual(['n1', 'n2']);
   });
 
+  it('names every record not known, past what one read takes', async () => {
+    const store = await openFresh();
+    const ids = Array.from({ length: 201 }, (_, n) => `n${String(n).padStart(3, '0')}`);
+    await store.updateMany(ids, (id) => record(id, { rev: `r${id}` }));
+    const asked: string[] = [];
+    const unknown = await store.idsUnknown(({ noteId, rev }) => {
+      asked.push(noteId);
+      return rev === `r${noteId}` && noteId !== 'n007' && noteId !== 'n200';
+    });
+    expect(unknown).toEqual(['n007', 'n200']);
+    expect(asked).toEqual(ids);
+  });
+
   it('aborts the transaction when the change throws', async () => {
     const store = await openFresh();
     await store.put(record('n1', { text: 'kept' }));
