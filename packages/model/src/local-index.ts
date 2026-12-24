@@ -188,8 +188,10 @@ function columnsOf(doc: LocalSearchDocument): string[] {
  * Map per term was most of what building the index of a big notebook took.
  */
 class Postings {
-  readonly numbers: number[] = [];
-  readonly packed: number[] = [];
+  constructor(
+    readonly numbers: number[] = [],
+    readonly packed: number[] = [],
+  ) {}
 
   add(number: number, packed: number): void {
     this.numbers.push(number);
@@ -211,6 +213,14 @@ class Postings {
 
   has(number: number): boolean {
     return this.at(number) !== -1;
+  }
+
+  /**
+   * The same without room to grow. An array that was pushed to keeps room for half as many again
+   * and 16 more, and most words are in a note or two: at 50,000 notes that room was the most of it.
+   */
+  trimmed(): Postings {
+    return new Postings(this.numbers.slice(), this.packed.slice());
   }
 
   delete(number: number): void {
@@ -285,6 +295,12 @@ export class LocalSearchIndex {
       this.add(doc);
       if (++count % slice === 0) await pause();
     }
+    for (const [term, postings] of this.terms) {
+      const trimmed = postings.trimmed();
+      this.terms.set(term, trimmed);
+      this.termTree.set(term, trimmed);
+      if (++count % (slice * 10) === 0) await pause();
+    }
   }
 
   /**
@@ -347,8 +363,9 @@ export class LocalSearchIndex {
         if (++count % slice === 0) await pause();
       }
       for (const [term, flat] of part.terms ?? []) {
-        const postings = new Postings();
-        for (let i = 0; i + 1 < flat.length; i += 2) postings.add(flat[i]!, flat[i + 1]!);
+        const grown = new Postings();
+        for (let i = 0; i + 1 < flat.length; i += 2) grown.add(flat[i]!, flat[i + 1]!);
+        const postings = grown.trimmed();
         index.terms.set(term, postings);
         index.termTree.set(term, postings);
         if (++count % slice === 0) await pause();

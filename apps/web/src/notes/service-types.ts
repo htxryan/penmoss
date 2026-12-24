@@ -141,6 +141,12 @@ export interface NotesOptions {
    * Keys plugin (PEN-389). Absent: always.
    */
   readonly bareKeys?: () => boolean;
+  /**
+   * False in a window that shows no list of notes (Quick Capture's, A2061): it is never read, as it
+   * is what such a window would hold most memory for in a big notebook. `knows` can't tell then,
+   * and a new note gets no key from its folder's counter. Absent: true.
+   */
+  readonly listed?: boolean;
 }
 
 /** What the store reports about database versions (see NoteStore.open). */

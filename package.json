@@ -59,7 +59,7 @@
       },
       "apps/desktop": {
         "entry": [
-          "src/{boot,preload,analytics-worker,embed-utility,embed-model,cli-mode}.ts",
+          "src/{boot,preload,analytics-worker,embed-utility,embed-model,agent-clone-process,cli-mode}.ts",
           "scripts/*.mjs"
         ],
         "playwright": {

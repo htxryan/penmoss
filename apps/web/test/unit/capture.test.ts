@@ -2,7 +2,7 @@ import type { DocJson } from '@penmoss/core/links';
 import { journalFolderId, periodicNoteId } from '@penmoss/core/periodic';
 import { readWorkspace } from '@penmoss/model/workspace';
 import { bodyJson, createYjs14Replica } from '@penmoss/model/yjs14';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CAPTURE_DESTINATION_SETTING, captureDestinationOf } from '@penmoss/core/settings';
 import { saveCapture } from '../../src/capture/save';
 import { INBOX } from '../../src/workspace/service';
@@ -18,9 +18,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** Whether the window lists notes: the web app's dialog does, the Mac's capture window not. */
+let listed = true;
+
 /** A git notebook's notes and folders on this device, offline. */
 async function offlineDevice(store = memoryNotes()) {
   const notes = testNotes(store, {
+    listed,
     online: () => false,
     persistStorage: () => Promise.resolve(true),
   });
@@ -59,7 +63,14 @@ function storedMarkdown(store: ReturnType<typeof memoryNotes>, id: string): stri
   return text;
 }
 
-describe('saving a capture (T30)', () => {
+describe.each([
+  ['in the web app', true],
+  ['in the Mac’s capture window, which reads no list of notes (A2061)', false],
+])('saving a capture (T30) %s', (_where, lists) => {
+  beforeEach(() => {
+    listed = lists;
+  });
+
   it('appends to today’s note under one ## Captures heading, offline, with the time in the synced zone', async () => {
     const { notes, workspace, store } = await offlineDevice();
     // 14:32 in Chicago (the default zone) on 23 October: the 23rd's note, whatever the device's zone.
@@ -149,4 +160,19 @@ describe('saving a capture (T30)', () => {
     expect(blocks(bodyJson(open.replica.doc))).toContain('**10:00** Seen at once');
     open.close();
   });
+});
+
+it('reads no list of notes in the Mac’s capture window, however big the notebook (A2061)', async () => {
+  listed = false;
+  const store = memoryNotes();
+  const read = vi.spyOn(store, 'listMeta');
+  const { notes, workspace } = await offlineDevice(store);
+  await saveCapture(notes, workspace, 'Call Sam', 'daily');
+  const { noteId } = await saveCapture(notes, workspace, 'Order seeds', 'inbox');
+  await notes.settled(noteId);
+  // Another window stored something, which the hidden capture window hears of too.
+  await notes.pullStored([noteId]);
+  await notes.pullStored();
+  expect(read).not.toHaveBeenCalled();
+  expect(store.records.get(noteId)).toBeDefined();
 });

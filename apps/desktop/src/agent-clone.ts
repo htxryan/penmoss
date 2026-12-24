@@ -1,17 +1,18 @@
 /**
- * An agent's clone of a notebook, made in a worker thread (D52, A2037). Making one is a whole
- * first sync, with every note read and its state written: at 50,000 notes that is half a minute
- * of work, and in the main process it stopped every window for seconds at a time.
+ * An agent's clone of a notebook, made in a process of its own (D52, A2037, A2061). Making one is
+ * a whole first sync, with every note read and its state written: at 50,000 notes that is half a
+ * minute of work, and in the main process it stopped every window for seconds at a time. In a
+ * worker thread it left the main process holding up to 0.8 GB long after the thread had ended.
  *
- * `agent-clone-worker.ts` runs `serveClone` in the worker; main asks with `fromWorker`, one
- * worker per task, gone once it answers. The gits it runs are main's to know of (A853): each is
- * told as it starts and ends, so quitting stops them, and those of a worker that died are killed.
+ * `agent-clone-process.ts` runs `serveClone` there; main asks with `fromProcess`, one process per
+ * task, gone once it answers. The gits it runs are main's to know of (A853): each is told as it
+ * starts and ends, so quitting stops them, and those of a process that died are killed.
  */
 import { CliError, nodeNotebooks, type NotebookIo } from '@penmoss/cli/node';
 import { bestEffort } from '@penmoss/core/best-effort';
 import type { GitProcessListener } from '@penmoss/git-notebook/system-git';
 
-/** What the worker is asked: make a clone, or finish the first sync of one that has not. */
+/** What the process is asked: make a clone, or finish the first sync of one that has not. */
 export type CloneTask =
   { readonly add: Parameters<NotebookIo['add']>[0] } | { readonly sync: string };
 /** The registry's entry of a clone made. */
@@ -24,12 +25,12 @@ interface CloneHome {
   readonly gitEnv?: Readonly<Record<string, string | undefined>>;
 }
 
-/** What the worker is started with. A token in `task` goes from memory to memory only. */
+/** What the process is started with. A token in `task` goes from memory to memory only. */
 export interface CloneData extends CloneHome {
   readonly task: CloneTask;
 }
 
-/** The CLI's notebooks on this Mac, the same in main and in the worker. */
+/** The CLI's notebooks on this Mac, the same in main and in that process. */
 export function agentNotebooks({ home, gitEnv }: CloneHome): NotebookIo {
   return nodeNotebooks({
     home,
@@ -50,7 +51,7 @@ export type CloneMessage =
   | { readonly refused: Refusal }
   | { readonly failed: string };
 
-/** The worker's side: does the task and answers once. */
+/** The process's side: does the task and answers once. */
 export async function serveClone(
   notebooks: Pick<NotebookIo, 'add' | 'sync'>,
   task: CloneTask,
@@ -68,23 +69,22 @@ export async function serveClone(
   }
 }
 
-/** A worker thread, or a stand-in in the tests. */
-export interface CloneWorker {
+/** Electron's `UtilityProcess`, or a stand-in in the tests. */
+export interface CloneProcess {
   on(event: 'message', listener: (message: CloneMessage) => void): unknown;
-  on(event: 'error', listener: (error: Error) => void): unknown;
   on(event: 'exit', listener: (code: number) => void): unknown;
-  terminate(): Promise<unknown>;
+  kill(): boolean;
 }
 
-/** Main's side: what `worker`, given an `add` or a `sync`, answers, or the CLI's own error. */
-export function fromWorker<T extends CloneMade | CloneSynced>(
-  worker: CloneWorker,
+/** Main's side: what `child`, given an `add` or a `sync`, answers, or the CLI's own error. */
+export function fromProcess<T extends CloneMade | CloneSynced>(
+  child: CloneProcess,
   gits: GitProcessListener,
   kill: (pid: number) => void = (pid) => process.kill(-pid, 'SIGKILL'),
 ): Promise<T> {
   const live = new Set<number>();
   return new Promise<T>((resolve, reject) => {
-    worker.on('message', (message) => {
+    child.on('message', (message) => {
       if ('git' in message) {
         if (message.git === 'started') live.add(message.pid);
         else live.delete(message.pid);
@@ -95,15 +95,14 @@ export function fromWorker<T extends CloneMade | CloneSynced>(
         reject(new CliError(exitCode, text, code, details, hints));
       } else reject(new Error(message.failed));
     });
-    worker.on('error', reject);
-    worker.on('exit', (code) => {
+    child.on('exit', (code) => {
       // It died with a git running, which would outlive it.
       for (const pid of live) {
         void bestEffort(() => kill(pid));
         gits.ended(pid);
       }
       live.clear();
-      reject(new Error(`the worker ended (${code})`));
+      reject(new Error(`the process ended (${code})`));
     });
-  }).finally(() => void bestEffort(worker.terminate()));
+  }).finally(() => void bestEffort(() => child.kill()));
 }
