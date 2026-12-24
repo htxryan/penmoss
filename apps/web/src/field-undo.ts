@@ -24,11 +24,21 @@ const PAUSE_MS = 500;
 /** The edits remembered for a field. */
 const MAX_EDITS = 1000;
 
+interface Edit {
+  /** The field's text after it, and when it was made. */
+  readonly text: string;
+  readonly at: number;
+  /** One step with the edit before it. */
+  readonly joined: boolean;
+}
+
 interface Edits {
-  /** The field's text after each edit, and when it was made; the first is the text before them. */
-  readonly made: Array<{ readonly text: string; readonly at: number }>;
+  /** The edits made; the first is the text before them. */
+  readonly made: Edit[];
   /** Which of them the field shows now. */
   now: number;
+  /** The field lost the focus since the last one: the next starts a step. */
+  left: boolean;
 }
 
 const fields = new WeakMap<Element, Edits>();
@@ -49,7 +59,7 @@ function editsOf(field: Element): Edits {
   let edits = fields.get(field);
   if (!edits || edits.made[edits.now]?.text !== text) {
     // New to us, or its text was set by the page.
-    edits = { made: [{ text, at: 0 }], now: 0 };
+    edits = { made: [{ text, at: 0, joined: false }], now: 0, left: false };
     fields.set(field, edits);
   }
   return edits;
@@ -59,26 +69,28 @@ function edited(field: Element, at: number): void {
   const edits = fields.get(field);
   if (!edits) return;
   const text = textOf(field);
-  if (edits.made[edits.now]?.text === text) return;
+  const last = edits.made[edits.now]!;
+  if (last.text === text) return;
   edits.made.length = edits.now + 1;
-  edits.made.push({ text, at });
-  if (edits.made.length > MAX_EDITS) edits.made.splice(0, edits.made.length - MAX_EDITS);
+  const joined = edits.now > 0 && !edits.left && at - last.at < PAUSE_MS;
+  edits.made.push({ text, at, joined });
+  edits.left = false;
+  if (edits.made.length > MAX_EDITS) {
+    edits.made.splice(0, edits.made.length - MAX_EDITS);
+    edits.made[0] = { ...edits.made[0]!, joined: false };
+  }
   edits.now = edits.made.length - 1;
 }
-
-/** Whether edits `i` and the one before it are one step. */
-const together = ({ made }: Edits, i: number): boolean =>
-  i > 1 && made[i]!.at - made[i - 1]!.at < PAUSE_MS;
 
 /** Where one step from here ends: the start of the typing before it, or the end of that after. */
 function stepFrom(edits: Edits, what: Undo): number {
   let end = edits.now;
   if (what === 'undo') {
-    while (together(edits, end)) end -= 1;
+    while (edits.made[end]!.joined) end -= 1;
     return Math.max(0, end - 1);
   }
   end = Math.min(end + 1, edits.made.length - 1);
-  while (end + 1 < edits.made.length && together(edits, end + 1)) end += 1;
+  while (edits.made[end + 1]?.joined) end += 1;
   return end;
 }
 
@@ -182,13 +194,19 @@ export function startFieldUndo(win: Window): () => void {
     latest = event.target;
     if (isTextField(event.target)) edited(event.target as Element, event.timeStamp);
   };
+  const onFocusOut = (event: FocusEvent) => {
+    const edits = event.target instanceof Element ? fields.get(event.target) : undefined;
+    if (edits) edits.left = true;
+  };
   win.addEventListener('keydown', onKeyDown, true);
   win.addEventListener('beforeinput', onBeforeInput, true);
   win.addEventListener('input', onInput, true);
+  win.addEventListener('focusout', onFocusOut, true);
   return () => {
     win.removeEventListener('keydown', onKeyDown, true);
     win.removeEventListener('beforeinput', onBeforeInput, true);
     win.removeEventListener('input', onInput, true);
+    win.removeEventListener('focusout', onFocusOut, true);
   };
 }
 

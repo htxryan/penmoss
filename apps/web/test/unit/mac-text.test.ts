@@ -57,14 +57,14 @@ function typing() {
     replaced,
     fire,
     /** Letters 80 ms apart, then a pause. */
-    type: (text: string) => {
+    type: (text: string, pause = 2000) => {
       const field = document.activeElement as HTMLTextAreaElement;
       for (const letter of text) {
         fire(field, 'beforeinput', 'insertText');
         put(letter);
         at += 80;
       }
-      at += 2000;
+      at += pause;
     },
   };
 }
@@ -132,6 +132,23 @@ describe('text fields (A2049)', () => {
     // Never the browser's own undo, which goes on into the note's text.
     expect(asked).not.toContain('undo');
     expect(asked).not.toContain('redo');
+  });
+
+  it('starts a step where the field was left, however quickly it is typed in again', () => {
+    const $ = page();
+    const title = $('title') as HTMLTextAreaElement;
+    const { type, fire } = typing();
+    stops.push(startFieldUndo(window));
+    title.focus();
+    type('Beds', 0);
+    title.blur();
+    fire(title, 'focusout', '');
+    title.focus();
+    type(' again');
+    press(title, 'z');
+    expect(title.value).toBe('Beds');
+    press(title, 'z');
+    expect(title.value).toBe('');
   });
 
   it('changes only what differs, and never half an emoji', () => {

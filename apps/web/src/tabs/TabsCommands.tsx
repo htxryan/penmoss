@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useCommand, useCommands } from '../commands';
+import { useCommand, useCommands, type RunContext } from '../commands';
 import { useSourcesRegistry } from '../sources';
 import { openInMain, openNoteWindow } from '../window';
 import { useLayoutState, useTabs, useTabsState } from './hooks';
@@ -26,10 +26,10 @@ export function TabsCommands() {
    * Changes the tab on screen. The keys were in the note this hides: the note now shown takes them,
    * its caret where it was, so typing goes on there and not nowhere.
    */
-  const show = (change: () => void) => () => {
+  const show = (change: (context: RunContext) => void) => (context: RunContext) => {
     const was = tabs?.getState().active;
     const writing = document.activeElement?.closest('.note-scroll') != null;
-    change();
+    change(context);
     const next = tabs && writing ? activeTab(tabs.getState()) : null;
     const id = next && next.id !== was ? noteIdOfPath(currentEntry(next).path) : null;
     if (id !== null) registry.sourceOfNote(id)?.notes.requestBodyFocus(id, 'kept');
@@ -59,9 +59,11 @@ export function TabsCommands() {
   // ⌘W leaves a pinned tab open (A1499).
   useCommand(
     'tab.close',
-    show(() => {
-      // Nor the tab behind a dialog: what is typed in it stays (A2051).
-      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+    show(({ source }) => {
+      // Nor the tab behind a dialog: what is typed in it stays (A2051). The palette it was chosen
+      // in is on its way out.
+      const dialog = '[role="dialog"][aria-modal="true"]';
+      if (source !== 'palette' && document.querySelector(dialog)) return;
       tabs?.close(undefined, { fromKey: true });
     }),
     () => has() && active !== null && !active.pinned,
