@@ -4,10 +4,10 @@ import type { PenmossDesktop } from '@penmoss/host-api';
 import { CommandCenter, memoryBindings, type ActiveEditor } from '../../src/commands/center';
 import { COMMANDS } from '../../src/commands/definitions';
 import { blockContextMenu, startContextMenu } from '../../src/desktop/context-menu';
-import { startFieldUndo, undoFromMenu } from '../../src/desktop/field-undo';
+import { startFieldUndo, undoFromMenu } from '../../src/field-undo';
 import { isTextField, isWriting, keepComposingKeys } from '../../src/text-field';
 
-// A2049, A2050: text in the Mac app. ⌘Z is a text field's own, and a right-click offers spelling
+// A2049, A2050: ⌘Z is a text field's own, and in the Mac app a right-click offers spelling
 // suggestions, Cut, Copy and Paste, with Insert Block still a note's.
 
 const stops: Array<() => void> = [];
@@ -31,14 +31,42 @@ function page() {
   return (id: string) => document.getElementById(id)!;
 }
 
-/** Records what the page asks a field to undo (happy-dom has no undo history). */
-function undos(): string[] {
+/** Types into the field with focus as a browser does, and the edits a page asks for. */
+function typing() {
   const asked: string[] = [];
-  document.execCommand = (what: string) => {
-    asked.push(what);
+  const replaced: Array<[number, number, string]> = [];
+  let at = 1000;
+  const fire = (field: Element, type: string, inputType: string) => {
+    const event = new InputEvent(type, { bubbles: true, cancelable: true, inputType });
+    Object.defineProperty(event, 'timeStamp', { value: at });
+    return field.dispatchEvent(event);
+  };
+  const put = (text: string) => {
+    const field = document.activeElement as HTMLTextAreaElement;
+    replaced.push([field.selectionStart, field.selectionEnd, text]);
+    field.setRangeText(text, field.selectionStart, field.selectionEnd, 'end');
+    fire(field, 'input', text ? 'insertText' : 'deleteContentBackward');
     return true;
   };
-  return asked;
+  document.execCommand = (what: string, _ui?: boolean, text = '') => {
+    asked.push(what);
+    return what === 'insertText' || what === 'delete' ? put(text) : true;
+  };
+  return {
+    asked,
+    replaced,
+    fire,
+    /** Letters 80 ms apart, then a pause. */
+    type: (text: string) => {
+      const field = document.activeElement as HTMLTextAreaElement;
+      for (const letter of text) {
+        fire(field, 'beforeinput', 'insertText');
+        put(letter);
+        at += 80;
+      }
+      at += 2000;
+    },
+  };
 }
 
 const press = (target: Element, key: string, init: KeyboardEventInit = {}) => {
@@ -70,86 +98,126 @@ describe('text fields (A2049)', () => {
     expect(isTextField(null)).toBe(false);
   });
 
-  it('undoes and redoes typing in the field with focus, and leaves the note’s keys alone', () => {
-    const $ = page();
-    const asked = undos();
-    stops.push(startFieldUndo(window));
-    $('title').focus();
-    expect(press($('title'), 'z').defaultPrevented).toBe(true);
-    expect(press($('title'), 'z', { shiftKey: true }).defaultPrevented).toBe(true);
-    expect(press($('title'), 'y').defaultPrevented).toBe(true);
-    expect(asked).toEqual(['undo', 'redo', 'redo']);
-    // Not while a word is being composed, nor other keys, nor in the note's text.
-    press($('title'), 'z', { isComposing: true });
-    press($('title'), 'b');
-    $('note').focus();
-    expect(press($('text'), 'z').defaultPrevented).toBe(false);
-    expect(asked).toHaveLength(3);
-  });
-
   it('takes back what was typed without a pause as one step, and a step back is one too', () => {
     const $ = page();
     const title = $('title') as HTMLTextAreaElement;
+    const { type, asked } = typing();
     stops.push(startFieldUndo(window));
-    title.focus();
-    // The browser's own history, a letter at a time, as Chromium keeps it here.
-    const before: string[] = [];
-    const after: string[] = [];
-    const fire = (type: string, inputType: string, at: number) => {
-      const event = new InputEvent(type, { bubbles: true, inputType });
-      Object.defineProperty(event, 'timeStamp', { value: at });
-      title.dispatchEvent(event);
-    };
-    let at = 1000;
-    const type = (text: string) => {
-      for (const letter of text) {
-        fire('beforeinput', 'insertText', at);
-        before.push(title.value);
-        after.length = 0;
-        title.value += letter;
-        fire('input', 'insertText', at);
-        at += 80;
-      }
-      at += 2000;
-    };
-    document.execCommand = (what: string) => {
-      const [from, to] = what === 'undo' ? [before, after] : [after, before];
-      if (from.length === 0) return false;
-      to.push(title.value);
-      title.value = from.pop()!;
-      fire('input', what === 'undo' ? 'historyUndo' : 'historyRedo', at);
-      return true;
-    };
     title.value = 'Beds';
+    title.focus();
+    title.setSelectionRange(4, 4);
     type(' and paths');
     type(' again');
-    press(title, 'z');
+    const undo = () => expect(press(title, 'z').defaultPrevented).toBe(true);
+    const redo = () => expect(press(title, 'z', { shiftKey: true }).defaultPrevented).toBe(true);
+    undo();
     expect(title.value).toBe('Beds and paths');
-    press(title, 'z');
+    undo();
     expect(title.value).toBe('Beds');
-    press(title, 'z');
+    undo();
     expect(title.value).toBe('Beds');
-    press(title, 'z', { shiftKey: true });
+    redo();
     expect(title.value).toBe('Beds and paths');
-    press(title, 'z', { shiftKey: true });
+    expect(press(title, 'y').defaultPrevented).toBe(true);
     expect(title.value).toBe('Beds and paths again');
-    press(title, 'z', { shiftKey: true });
+    redo();
     expect(title.value).toBe('Beds and paths again');
     // Typing after an undo starts from there.
-    press(title, 'z');
+    undo();
     type('!');
-    press(title, 'z');
+    undo();
     expect(title.value).toBe('Beds and paths');
-    press(title, 'z');
+    undo();
     expect(title.value).toBe('Beds');
+    // Never the browser's own undo, which goes on into the note's text.
+    expect(asked).not.toContain('undo');
+    expect(asked).not.toContain('redo');
+  });
+
+  it('changes only what differs, and never half an emoji', () => {
+    const $ = page();
+    const title = $('title') as HTMLTextAreaElement;
+    const { type, replaced } = typing();
+    stops.push(startFieldUndo(window));
+    title.value = 'Beds 🌱 paths';
+    title.focus();
+    title.setSelectionRange(5, 7);
+    type('🌿');
+    expect(title.value).toBe('Beds 🌿 paths');
+    press(title, 'z');
+    expect(title.value).toBe('Beds 🌱 paths');
+    expect(replaced.at(-1)).toEqual([5, 7, '🌱']);
+  });
+
+  it('starts again when the page changes the field, and leaves other keys alone', () => {
+    const $ = page();
+    const title = $('title') as HTMLTextAreaElement;
+    const { type } = typing();
+    stops.push(startFieldUndo(window));
+    title.focus();
+    type('Beds');
+    title.value = 'Paths';
+    title.setSelectionRange(5, 5);
+    press(title, 'z');
+    expect(title.value).toBe('Paths');
+    type('!');
+    // Not while a word is being composed, nor other keys, nor in the note's text.
+    press(title, 'z', { isComposing: true });
+    press(title, 'b');
+    expect(title.value).toBe('Paths!');
+    $('note').focus();
+    expect(press($('text'), 'z').defaultPrevented).toBe(false);
+  });
+
+  it('answers a browser’s own Edit → Undo, in a field and in the note', () => {
+    const $ = page();
+    const title = $('title') as HTMLTextAreaElement;
+    const { type, fire } = typing();
+    stops.push(startFieldUndo(window));
+    title.focus();
+    type('Beds');
+    expect(fire(title, 'beforeinput', 'historyUndo')).toBe(false);
+    expect(title.value).toBe('');
+    expect(fire(title, 'beforeinput', 'historyRedo')).toBe(false);
+    expect(title.value).toBe('Beds');
+    // The note's is the editor's command.
+    const center = new CommandCenter(COMMANDS, memoryBindings());
+    const run = vi.spyOn(center, 'run').mockReturnValue(true);
+    center.setEditor({ editor: { view: { dom: $('note') } } } as unknown as ActiveEditor);
+    expect(center.undoInNote('undo', $('text'))).toBe(true);
+    expect(run).toHaveBeenCalledExactlyOnceWith('editor.undo', { source: 'menu' });
+    expect(center.undoInNote('undo', $('caption'))).toBe(false);
+    expect(center.undoInNote(null, $('text'))).toBe(false);
+    expect(center.undoInNote('undo', $('button'))).toBe(false);
+  });
+
+  it('asks the browser for the markdown source’s undo, only while it was typed in last', () => {
+    const $ = page();
+    const cell = $('cell');
+    const { asked, fire } = typing();
+    stops.push(startFieldUndo(window));
+    cell.focus();
+    fire(cell, 'beforeinput', 'insertText');
+    cell.append('y');
+    fire(cell, 'input', 'insertText');
+    press(cell, 'z');
+    expect(asked).toEqual(['undo']);
+    fire($('note'), 'input', 'insertText');
+    press(cell, 'z');
+    expect(asked).toEqual(['undo']);
   });
 
   it('gives Edit → Undo to the field with focus, else to a page with a history of its own', () => {
     const $ = page();
-    const asked = undos();
-    $('find').focus();
+    const { type } = typing();
+    stops.push(startFieldUndo(window));
+    const find = $('find') as HTMLInputElement;
+    find.focus();
+    type('beds');
+    expect(undoFromMenu('undo')).toBe(true);
+    expect(find.value).toBe('');
     expect(undoFromMenu('redo')).toBe(true);
-    expect(asked).toEqual(['redo']);
+    expect(find.value).toBe('beds');
     // A base takes its keys (cell-history.ts).
     const keys: string[] = [];
     const base = (event: KeyboardEvent) => {
@@ -165,7 +233,6 @@ describe('text fields (A2049)', () => {
     // The note's own undo is the command's.
     $('note').focus();
     expect(undoFromMenu('undo')).toBe(false);
-    expect(asked).toHaveLength(1);
   });
 
   it('keeps a key an input method has from every handler, in a text field alone', () => {

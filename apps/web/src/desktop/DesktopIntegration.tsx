@@ -8,11 +8,11 @@ import {
   useCommandsAvailability,
   useCommandsVersion,
 } from '../commands';
+import { undoFromMenu } from '../field-undo';
 import { hasTabs, useLocation } from '../router';
 import { openFromOutside } from '../tabs';
 import { useThemeState } from '../theme';
 import { desktop } from '@penmoss/host-api';
-import { undoFromMenu } from './field-undo';
 import { macWindowStore, useMacWindowState } from './mac-window';
 import { menuModel } from './menu';
 import { QuickAccessMenuBar } from './QuickAccessMenuBar';

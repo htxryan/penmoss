@@ -491,6 +491,13 @@ export class CommandCenter implements CommandScope {
     return this.dispatch(wanted, target);
   }
 
+  /** Undo or Redo asked of the note's text by the browser; false when `target` is not in it. */
+  undoInNote(what: 'undo' | 'redo' | null, target: EventTarget | null): boolean {
+    if (!what || !this.targetInEditor(target) || isTextField(target)) return false;
+    this.run(`editor.${what}`, { source: 'menu' });
+    return true;
+  }
+
   /** Runs what `combo` means with focus at `target`; returns whether a command took it. */
   private dispatch(combo: string, target: EventTarget | null, event?: KeyboardEvent): boolean {
     const inEditor = this.targetInEditor(target);

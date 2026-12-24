@@ -206,6 +206,36 @@ test.describe('in Caret, with its notes', () => {
     await expect(title(page)).toBeFocused();
   });
 
+  // A2049: a browser has one history for the whole page, so ⌘Z in a title went on into the note.
+  test('Undo in the title takes back the title’s typing alone, and never the note’s text', async ({
+    page,
+  }) => {
+    const errors = collectErrors(page);
+    await openNote(page, 'Plain');
+    const line = body(page).locator('p').first();
+    await line.click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' and more');
+    await titleCaret(page);
+    await page.keyboard.type(' words');
+    await expect(title(page)).toHaveValue('Plain words');
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(title(page)).toHaveValue('Plain');
+    for (let i = 0; i < 4; i++) await page.keyboard.press('ControlOrMeta+z');
+    await expect(title(page)).toBeFocused();
+    await expect(line).toHaveText('First line of the note and more');
+    await page.keyboard.press('ControlOrMeta+Shift+z');
+    await expect(title(page)).toHaveValue('Plain words');
+    // The note's own undo is still there.
+    await line.click();
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(line).toHaveText('First line of the note');
+    await expect(title(page)).toHaveValue('Plain words');
+    // The other tests open the note by its name.
+    await title(page).fill('Plain');
+    expect(errors).toEqual([]);
+  });
+
   test('moving the caret between the title and the note moves no text', async ({ page }) => {
     // Tall enough for the whole note: a click below the fold would scroll it.
     await page.setViewportSize({ width: 1280, height: 1400 });

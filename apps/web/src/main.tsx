@@ -12,8 +12,9 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { CaptureWindow } from './capture';
 import { desktop, host } from '@penmoss/host-api';
+import { startFieldUndo } from './field-undo';
 import { keepComposingKeys } from './text-field';
-import { startContextMenu, startFieldUndo, startTitleBar } from './desktop';
+import { startContextMenu, startTitleBar } from './desktop';
 import { NoteDirectory, type Notes, setTabNotes } from './notes';
 import { featureOnIn, plugins } from './plugins';
 import { openPeriodic } from './journal';
@@ -59,6 +60,8 @@ theme.start();
 
 // Before every other listener of keys.
 keepComposingKeys(window);
+// ⌘Z in a text field is that field's, never the note's (A2049).
+startFieldUndo(window);
 // Tab stays inside an open modal dialog (T39).
 installModalFocusTrap(document);
 // The phone's formatting bar stays above an iPhone's keyboard (PEN-204).
@@ -81,12 +84,8 @@ if (!container) {
 }
 
 const bridge = desktop();
-// In every window of the Mac app, Quick Capture's too: ⌘Z in a text field, and the right-click
-// menu for text (A2049, A2050).
-if (host(bridge).kind === 'mac') {
-  startFieldUndo(window);
-  startContextMenu(bridge);
-}
+// In every window of the Mac app, Quick Capture's too: the right-click menu for text (A2050).
+if (host(bridge).kind === 'mac') startContextMenu(bridge);
 // The last errors, for Send feedback's context (T49, A791); in memory only.
 errorRing.install(window);
 // The capture window and note windows (T45) show no folder notice, so they leave one to the

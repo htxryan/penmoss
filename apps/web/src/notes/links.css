@@ -218,13 +218,9 @@
   grid-column: 2;
 }
 
-/* The panel covers what floats over the text too, the selection toolbar among them. */
-.note-columns[data-over] > :not(.note-side, .note-rail, .pane-resizer) {
-  isolation: isolate;
-}
-
 .note-columns[data-over] > .note-side {
-  z-index: 3;
+  /* Over what floats on the text (the selection toolbar, 30), under menus (40) and a comment (45). */
+  z-index: 35;
   justify-self: end;
   width: min(var(--pm-panel-width, 26rem), 100%);
   background: var(--pm-bg);
@@ -310,6 +306,8 @@
   }
 
   .note-columns[data-over] > .note-side {
+    /* Over the formatting bar (15), under the app bar and the sheets it opens (25). */
+    z-index: 20;
     width: 100%;
     box-shadow: none;
     border-left: 0;
