@@ -315,7 +315,8 @@ test('an agent’s penmoss mcp runs the model only while it is used, and leaves 
       capabilities: {},
       clientInfo: { name: 'claude-code', version: '1' },
     });
-    expect(await byMeaning(), log).toBe('UPS shutdown');
+    // It indexes the notes first: the model starts for them, and is gone once nothing needs it.
+    await expect.poll(byMeaning, { timeout: 60_000 }).toBe('UPS shutdown');
     expect(mine()).toHaveLength(1);
     await expect.poll(mine, { timeout: 30_000 }).toEqual([]);
     expect(await byMeaning(), log).toBe('UPS shutdown');
