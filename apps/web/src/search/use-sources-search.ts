@@ -22,7 +22,7 @@ export function useSourcesSearch(sourcesState: SourcesState): SourcesSearch {
         const sourceNotes = source.notes;
         // In the Mac app, meaning too (T77): the main window feeds the embedding service.
         const bridge = desktop()?.meaning;
-        return new SearchService({
+        const service = new SearchService({
           store: () => sourceNotes.openLocal(),
           list: () => sourceNotes.list(),
           workspace: () => source.workspace.getState().snapshot,
@@ -36,6 +36,8 @@ export function useSourcesSearch(sourcesState: SourcesState): SourcesSearch {
               }
             : {}),
         });
+        sourceNotes.lendTexts(() => service.texts());
+        return service;
       }),
   );
   const search = useMemo(

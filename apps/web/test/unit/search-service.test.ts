@@ -63,6 +63,23 @@ const request = (input: string, extra: Partial<Parameters<SearchService['search'
 });
 
 describe('search in the app (T22, T23)', () => {
+  it('lends the texts it holds, up to date, once its index is read in (A2053)', async () => {
+    const { service, store } = setup();
+    expect(service.texts()).toBeNull();
+    const reading = service.refresh();
+    expect(service.texts()).toBeNull();
+    await reading;
+    const held = async () => new Map((await service.texts()!).map((each) => [each.noteId, each]));
+    expect((await held()).size).toBe(docs.length);
+    const [doc] = docs;
+    store.records.set(
+      doc!.id,
+      recordOf(doc!, { text: 'New words.', updatedAt: doc!.updatedAt + 1 }),
+    );
+    service.invalidate();
+    expect((await held()).get(doc!.id)).toMatchObject({ title: doc!.title, text: 'New words.' });
+  });
+
   it('searches this device, ranked as FTS5 ranks, with the last word as a prefix', async () => {
     const { service } = setup();
     const outcome = await service.search(request('backup'));
