@@ -784,6 +784,217 @@ test('mac', async () => {
     });
   }
 
+  if (PART === 'keys') {
+    // Real key presses, through macOS and the menu bar, which Playwright's own go around.
+    const osa = (script: string) => {
+      try {
+        return execFileSync(
+          'osascript',
+          ['-e', `tell application "System Events" to ${script}`],
+          { encoding: 'utf8', timeout: 15000 },
+        ).trim();
+      } catch (e) {
+        return `OSA FAILED ${String((e as Error).message).slice(0, 300)}`;
+      }
+    };
+    const type = async (text: string) => {
+      const r = osa(`keystroke "${text}"`);
+      if (r) print(r);
+      await wait(350);
+    };
+    const key = async (k: string, ...mods: string[]) => {
+      const using = mods.length ? ` using {${mods.map((m) => `${m} down`).join(', ')}}` : '';
+      const r = osa(k.length > 1 ? `key code ${k}${using}` : `keystroke "${k}"${using}`);
+      if (r) print(k, mods, r);
+      await wait(450);
+    };
+    const ESC = '53';
+    const RETURN = '36';
+    const front = () =>
+      app.evaluate(({ BrowserWindow, app: a }) => {
+        a.focus({ steal: true });
+        const d = (
+          globalThis as never as {
+            penmossDesktop: { mainWindow(): Electron.BrowserWindow | null };
+          }
+        ).penmossDesktop;
+        d.mainWindow()?.show();
+        d.mainWindow()?.focus();
+        return BrowserWindow.getFocusedWindow()?.getTitle() ?? 'none';
+      });
+    const title = () => page.getByTestId('note-title').filter({ visible: true }).first();
+    const note = () => body(page).filter({ visible: true }).first();
+    const text = async () => (await note().innerText()).slice(0, 160);
+    const brief = async () => (await windows()).map((w) => [w.title, w.visible, w.focused]);
+    await step('undo in the body', async () => {
+      print('front', await front());
+      await open('Nothing Here');
+      await note().click();
+      await type('body words');
+      print('typed', await text());
+      await key('z', 'command');
+      print('⌘Z', await text());
+      await key('z', 'command', 'shift');
+      print('⇧⌘Z', await text());
+    });
+    await step('undo in the title', async () => {
+      await title().click();
+      await page.keyboard.press('End');
+      await type(' extra');
+      print('title', await title().inputValue());
+      await key('z', 'command');
+      print('⌘Z title', await title().inputValue(), 'body', await text(), await focus());
+      await key('z', 'command', 'shift');
+      print('⇧⌘Z title', await title().inputValue(), 'body', await text());
+      print('menu Undo with the title focused', await choose('editor.undo'));
+      await wait(400);
+      print('→ title', await title().inputValue(), 'body', await text());
+    });
+    await step('undo in fields', async () => {
+      const starts: [string, () => Promise<unknown>][] = [
+        ['palette', () => key('k', 'command')],
+        [
+          'find',
+          async () => {
+            await note().click();
+            await key('f', 'command');
+          },
+        ],
+        [
+          'settings',
+          async () => {
+            await go(page, '/settings/templates');
+            await wait(400);
+            await page.getByPlaceholder('Search Settings').first().click();
+          },
+        ],
+      ];
+      for (const [name, start] of starts) {
+        await open('Nothing Here');
+        await start();
+        await type('hello');
+        const value = () =>
+          page.evaluate(
+            () => (document.activeElement as HTMLInputElement | null)?.value ?? 'none',
+          );
+        const before = await value();
+        await key('z', 'command');
+        print(name, before, '→ ⌘Z →', await value());
+        await key(ESC);
+        await key(ESC);
+      }
+    });
+    await step('keys in Quick Capture', async () => {
+      await open('Garden Plan');
+      await body(page).getByText('Every other day.').click();
+      await type('MAIN');
+      const has = async () => (await note().innerText()).includes('MAIN');
+      const show = () =>
+        app.evaluate(() =>
+          (
+            globalThis as never as { penmossDesktop: { showCapture(): void } }
+          ).penmossDesktop.showCapture(),
+        );
+      await show();
+      const cap = await capturePage(app);
+      await wait(900);
+      await type('captured');
+      const value = () =>
+        cap.evaluate(() => (document.activeElement as HTMLTextAreaElement).value);
+      print('capture', await value(), 'main has MAIN', await has());
+      await key('z', 'command');
+      print('⌘Z in capture', await value(), 'main has MAIN', await has());
+      await type('again');
+      await key('b', 'command');
+      print('⌘B in capture: main bold', (await note().innerHTML()).includes('<strong>'));
+      await key('w', 'command');
+      print('⌘W in capture', await brief(), 'main at', page.url());
+      await shot('keys-after-capture-w');
+      await key(ESC);
+    });
+    await step('windows by keys', async () => {
+      await front();
+      await open('Garden Plan');
+      await key('o', 'command', 'option');
+      await wait(1500);
+      print('⌥⌘O', await brief());
+      await key('w', 'command');
+      await wait(900);
+      print('⌘W in the note window', await brief(), 'main at', page.url());
+      await key('t', 'command');
+      await shot('keys-new-tab');
+      await key('w', 'command');
+      await wait(400);
+      await shot('keys-new-tab-w');
+      print('⌘W over New Tab', await focus(), page.url());
+      await key(ESC);
+      await key(',', 'command');
+      await wait(500);
+      print('⌘,', page.url());
+      await key(ESC);
+      print('Escape', page.url());
+      await key('n', 'command', 'option');
+      await wait(700);
+      print('⌥⌘N', page.url(), await focus());
+      await type('Made by keys');
+      await key(RETURN);
+      await type('and words');
+      print(await title().inputValue(), await text());
+      await key('=', 'command');
+      await key('=', 'command');
+      print('⌘=', await page.evaluate(() => [devicePixelRatio, innerWidth]));
+    });
+    await step('full screen keeps the size', async () => {
+      const at = async () => (await windows()).find(isMain)!.bounds;
+      await mainBounds(app, { x: 60, y: 80, width: 1000, height: 700 });
+      await wait(600);
+      print('before', await at());
+      await key('f', 'command', 'control');
+      await wait(3000);
+      print('full', await at());
+      await key('f', 'command', 'control');
+      await wait(3000);
+      print('after', await at());
+      // And as a person drags it: AppleScript sets the size.
+      print(
+        osa(
+          'tell (first process whose frontmost is true) to set size of window 1 to {1100, 720}',
+        ),
+      );
+      await wait(600);
+      print('resized', await at());
+      await key('f', 'command', 'control');
+      await wait(3000);
+      await key('f', 'command', 'control');
+      await wait(3000);
+      print('after', await at());
+    });
+    await step('real spelling menu', async () => {
+      await open('Nothing Here');
+      await note().click();
+      await type('I recieve teh parcel ');
+      await wait(1200);
+      await shot('keys-spelling');
+      const word = await page.evaluate(() => {
+        const p = [...document.querySelectorAll('.ProseMirror p')].find(
+          (e) => e.textContent?.includes('recieve') && e.getClientRects().length,
+        )!;
+        const r = document.createRange();
+        const t = p.firstChild!;
+        const at = t.textContent!.indexOf('recieve');
+        r.setStart(t, at);
+        r.setEnd(t, at + 7);
+        const b = r.getBoundingClientRect();
+        return [b.x + b.width / 2, b.y + b.height / 2] as const;
+      });
+      await page.mouse.click(word[0], word[1], { button: 'right' });
+      await wait(900);
+      await screen('spelling-menu');
+      print('menus', await page.getByRole('menu').allInnerTexts());
+      await page.keyboard.press('Escape');
+    });
+  }
+
   await step('quit', async () => {
     const t = Date.now();
     await app.close();
