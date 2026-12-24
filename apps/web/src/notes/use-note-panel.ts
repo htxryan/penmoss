@@ -9,6 +9,7 @@ import { useLayoutPart } from '../analytics';
 import { useCommands } from '../commands';
 import { usePaneSize } from '../shell';
 import { useSource } from '../sources';
+import { isWriting } from '../text-field';
 import { useGoneDeliveries, useThreads } from './comments';
 import type { NotePanelTab, SidePanelTab } from './NoteActions';
 import { useNotePanelInTab } from './panel-in-tab';
@@ -122,18 +123,30 @@ export function useSidePanel<Tab extends SidePanelTab = NotePanelTab>({
   /** Opens the panel on Comments. */
   const showComments = useCallback(() => openTabRef.current('comments' as Tab), []);
 
+  /** Where the person was writing when a command opened the panel, which takes focus. */
+  const wroteIn = useRef<HTMLElement | null>(null);
+  /** Closes the panel, and writing goes on where it was (A2051). */
+  const closeToWriting = () => {
+    setPanelMode('closed');
+    const back = wroteIn.current;
+    wroteIn.current = null;
+    const focused = document.activeElement;
+    if (back?.isConnected && (!isWriting(focused) || focused.closest('.note-side'))) back.focus();
+  };
   /** A tab's icon or command: it opens its tab, or closes the panel while that tab shows. */
   const togglePanel = (tab: Tab) => {
     if (showPanel && panelTab === tab) {
-      setPanelMode('closed');
+      closeToWriting();
       return;
     }
+    const focused = document.activeElement;
+    if (isWriting(focused)) wroteIn.current = focused;
     openTab(tab);
     setTabFocus((count) => count + 1);
   };
   /** `note.togglePanel`: the panel opens on the tab shown last, or closes. */
   const flipPanel = () => {
-    if (showPanel) setPanelMode('closed');
+    if (showPanel) closeToWriting();
     else openTab(panelTab);
   };
   const togglePanelRef = useRef(togglePanel);

@@ -1,10 +1,18 @@
 import { openLightboxNow } from '@penmoss/editor';
 import { useEffect } from 'react';
-import { useCommand, useCommands, useCommandsAvailability, useCommandsVersion } from '../commands';
+import {
+  closePicker,
+  openPicker,
+  useCommand,
+  useCommands,
+  useCommandsAvailability,
+  useCommandsVersion,
+} from '../commands';
 import { hasTabs, useLocation } from '../router';
 import { openFromOutside } from '../tabs';
 import { useThemeState } from '../theme';
 import { desktop } from '@penmoss/host-api';
+import { undoFromMenu } from './field-undo';
 import { macWindowStore, useMacWindowState } from './mac-window';
 import { menuModel } from './menu';
 import { QuickAccessMenuBar } from './QuickAccessMenuBar';
@@ -43,7 +51,8 @@ export function DesktopIntegration() {
     const timer = setTimeout(() =>
       menu.set(
         menuModel(commands.definitions.values(), (id) => commands.keysOf(id), {
-          available: (id) => commands.available(id),
+          // Undo and Redo are a text field's or a base's too, with no note open (A2049).
+          available: (id) => commands.available(id) || id === 'editor.undo' || id === 'editor.redo',
           checked: (id) => (id === 'window.keepOnTop' && macWindow ? keepOnTop : undefined),
           macWindow: macWindow !== null,
           // The tab commands, in the main window (PEN-140); a note window has New Tab only.
@@ -72,7 +81,12 @@ export function DesktopIntegration() {
         // A menu chosen with the pointer is deliberate: the image lightbox, modal to the page,
         // gives way to it (T51 review, A948). A menu's keys wait while it is open.
         openLightboxNow()?.close();
+        if (id === 'editor.undo' && undoFromMenu('undo')) return;
+        if (id === 'editor.redo' && undoFromMenu('redo')) return;
+        // Nor does it act behind a picker left open.
+        const picker = openPicker();
         commands.run(id, { source: 'menu' });
+        closePicker(picker);
       }
     });
     // Listening now: what main held while this window loaded runs or opens (T51, A945).

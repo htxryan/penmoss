@@ -196,6 +196,27 @@ describe('the note’s panel as vertical tabs (T51, A936; T53 item 9)', () => {
     expect(document.activeElement).toBe($('note-tab-history'));
   });
 
+  it('gives the caret back to the title when the command that opened a tab closes it (A2051)', () => {
+    const { container, $ } = mount();
+    click($('note-panel-close'));
+    const title = container.querySelector<HTMLElement>('[data-testid="note-title"]')!;
+    act(() => title.focus());
+    // Version History's keys.
+    const press = () =>
+      act(() => {
+        const keys = { key: 'H', code: 'KeyH', altKey: true, shiftKey: true, bubbles: true };
+        const event = new KeyboardEvent('keydown', keys);
+        // happy-dom reports AltGraph held whenever Alt is; a browser does not.
+        Object.defineProperty(event, 'getModifierState', { value: () => false });
+        document.activeElement!.dispatchEvent(event);
+      });
+    press();
+    expect(document.activeElement).toBe($('note-tab-history'));
+    press();
+    expect(container.querySelector('aside.note-side')).toBeNull();
+    expect(document.activeElement).toBe(title);
+  });
+
   it('closes on Escape inside it, giving focus back to its tab’s icon', () => {
     const { container, $ } = mount();
     const close = $('note-panel-close')!;

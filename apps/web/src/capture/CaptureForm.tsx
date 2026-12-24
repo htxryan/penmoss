@@ -185,6 +185,8 @@ export function CaptureForm({
   const save = () => (clipping ? saveClip() : saveText());
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    // Escape and Return belong to an input method while it composes (Japanese, an accent).
+    if (event.nativeEvent.isComposing) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();

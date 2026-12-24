@@ -1,13 +1,22 @@
 import { Icon } from '@penmoss/ui/icons';
-import { useContext, useEffect, useRef, useSyncExternalStore, type ComponentProps } from 'react';
+import {
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ComponentProps,
+  type ReactNode,
+} from 'react';
 import { linkHandler } from '../router';
-import { AppBar, TitleBarLead } from '../shell';
+import { AppBar, TitleBarLead, useNarrowWindow } from '../shell';
 import { useAllSources, useAnySyncing } from '../sources';
 import { useNotes } from './hooks';
 import { BaseRoute } from '../bases';
 import { NoteView } from './NoteView';
 import { isPluginKind } from '@penmoss/model/item';
 import { PluginItemRoute } from '../plugins';
+import { TabStripEnd } from '../tabs';
 
 /**
  * A note's page, once the id is known to be a note (B12): a mistyped or stale
@@ -81,9 +90,48 @@ export function NoteRoute(
     );
   }
   // A base opens as a base (PEN-27), in the same tab, window and notebook a note would.
-  if (kind === 'base') return <BaseRoute id={id} />;
+  if (kind === 'base')
+    return (
+      <ItemWindow nav={props.nav} actions={props.actions}>
+        <BaseRoute id={id} />
+      </ItemWindow>
+    );
   // A plugin's item opens in its plugin's viewer, or says its plugin is off (PEN-296).
   if (kind && isPluginKind(kind))
-    return <PluginItemRoute id={id} kind={kind} fragment={fragment} />;
+    return (
+      <ItemWindow nav={props.nav} actions={props.actions}>
+        <PluginItemRoute id={id} kind={kind} fragment={fragment} />
+      </ItemWindow>
+    );
   return <NoteView {...props} heading={props.heading ?? fragment} />;
+}
+
+/**
+ * A base or a plugin's item in a window of its own (T45): under the row a note has there, with
+ * Back and Forward, the pin and the item's own buttons, which go there as they go to the tab
+ * strip's end in the main window. In the Mac app the window's own buttons are in that row.
+ */
+function ItemWindow({
+  nav,
+  actions,
+  children,
+}: {
+  readonly nav: ReactNode;
+  readonly actions: ReactNode;
+  readonly children: ReactNode;
+}) {
+  const [end, setEnd] = useState<HTMLElement | null>(null);
+  // Narrow, the app bar is the first row, and the item keeps its own buttons.
+  const narrow = useNarrowWindow();
+  if (!nav) return children;
+  return (
+    <div className="item-window">
+      <header className="note-top">
+        {nav}
+        <div className="note-actions">{actions}</div>
+        <div className="tab-strip-end" ref={setEnd} />
+      </header>
+      <TabStripEnd.Provider value={narrow ? null : end}>{children}</TabStripEnd.Provider>
+    </div>
+  );
 }

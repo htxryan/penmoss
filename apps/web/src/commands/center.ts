@@ -23,8 +23,12 @@ import {
 } from '@penmoss/editor/keys';
 import { recordCommand } from '../analytics';
 import { createEmitter } from '../store';
+import { isTextField } from '../text-field';
 import { usableBindings } from './bindings';
 import type { CommandDefinition, KeyScope } from './definitions';
+
+/** The keys of a text field's own Undo and Redo. */
+const FIELD_UNDO: ReadonlySet<string> = new Set(['Mod+Z', 'Mod+Shift+Z', 'Mod+Y']);
 
 type RunSource = 'key' | 'palette' | 'button' | 'menu';
 
@@ -466,6 +470,8 @@ export class CommandCenter implements CommandScope {
     // AltGr types a character (Windows reports it as Ctrl+Alt): never a shortcut.
     if (isAltGraph(event)) return false;
     if (!combo) return false;
+    // A text field inside the note (a block's, a link's) undoes its own typing, not the note's.
+    if (FIELD_UNDO.has(combo) && isTextField(event.target)) return false;
     if (!this.dispatch(combo, event.target, event)) return false;
     event.preventDefault();
     event.stopPropagation();

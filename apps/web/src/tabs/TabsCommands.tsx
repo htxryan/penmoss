@@ -59,7 +59,11 @@ export function TabsCommands() {
   // ⌘W leaves a pinned tab open (A1499).
   useCommand(
     'tab.close',
-    show(() => tabs?.close(undefined, { fromKey: true })),
+    show(() => {
+      // Nor the tab behind a dialog: what is typed in it stays (A2051).
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      tabs?.close(undefined, { fromKey: true });
+    }),
     () => has() && active !== null && !active.pinned,
   );
   useCommand(

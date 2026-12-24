@@ -218,6 +218,11 @@
   grid-column: 2;
 }
 
+/* The panel covers what floats over the text too, the selection toolbar among them. */
+.note-columns[data-over] > :not(.note-side, .note-rail, .pane-resizer) {
+  isolation: isolate;
+}
+
 .note-columns[data-over] > .note-side {
   z-index: 3;
   justify-self: end;

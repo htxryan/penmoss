@@ -13,7 +13,8 @@
  * or Shift+F10 at the caret, opens the same menu there, with no `/` typed: the caret goes to the
  * click, the menu holds what is typed to filter it (shown as `/query` at its top), and the item
  * chosen goes in at that spot. A right-click with text selected, or on a link, a picture or
- * drawing, a table, code or a comment, keeps the page's own menu.
+ * drawing, a table, code or a comment, keeps the page's own menu, and so does a second one while
+ * the menu is open: a browser's own has its spelling suggestions (A2050).
  */
 import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom';
 import { Extension, type Editor } from '@tiptap/core';
@@ -93,6 +94,8 @@ export class SlashMenu {
   private readonly filterLine: HTMLDivElement;
   /** Set while the menu is open with no `/` typed: where its block goes, and its filter. */
   private context: { pos: number; query: string } | null = null;
+  /** The press that closed the menu was a right-click: it gets the page's own menu instead. */
+  closedByRightClick = false;
 
   constructor(
     private readonly editor: Editor,
@@ -160,6 +163,9 @@ export class SlashMenu {
     if (this.isOpen) return false;
     const { editor } = this;
     const { view } = editor;
+    // A Mac may have selected the word clicked, which the view has not read yet: the caret first.
+    const caret = view.domAtPos(pos);
+    view.dom.ownerDocument.getSelection()?.collapse(caret.node, caret.offset);
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos)));
     if (!view.hasFocus()) view.focus();
     const context = { pos, query: '' };
@@ -224,7 +230,9 @@ export class SlashMenu {
     };
     const stopUpdates = autoUpdate(reference, element, update);
     const outside = (event: Event) => {
-      if (!element.contains(event.target as globalThis.Node | null)) this.close();
+      if (element.contains(event.target as globalThis.Node | null)) return;
+      this.closedByRightClick = (event as PointerEvent).button === 2;
+      this.close();
     };
     doc.addEventListener('pointerdown', outside, true);
     const follow = ({ transaction }: { transaction: Transaction }) => {
@@ -357,8 +365,9 @@ export interface SlashMenuOptions {
   /**
    * A right-click with nothing selected, or the context-menu key or Shift+F10, opens the menu at
    * that spot with no `/` typed. The Mac app and the web; not Android, where a long-press selects.
+   * A function is given what opens it on a right-click, to call or not once it knows more (A2050).
    */
-  contextMenu?: boolean;
+  contextMenu?: boolean | ((open: () => boolean) => void);
 }
 
 export interface SlashMenuStorage {
@@ -415,6 +424,9 @@ export const SlashMenuExtension = Extension.create<SlashMenuOptions, SlashMenuSt
      * selection by then.
      */
     let pressed: number | null = null;
+    /** The last right-button press gets the page's own menu: it closed this one. */
+    let passed = false;
+    const defer = typeof options.contextMenu === 'function' ? options.contextMenu : null;
     storage.openAt = (pos) =>
       editor.view.editable &&
       storage.menu?.isOpen !== true &&
@@ -433,9 +445,12 @@ export const SlashMenuExtension = Extension.create<SlashMenuOptions, SlashMenuSt
         },
         handleDOMEvents: {
           mousedown: (view, event) => {
-            pressed = event.button === 2 ? placeFor(view, event) : null;
-            // No word selected under it: the menu opens at the caret's new place instead.
-            if (pressed !== null) event.preventDefault();
+            passed = event.button === 2 && storage.menu?.closedByRightClick === true;
+            if (storage.menu) storage.menu.closedByRightClick = false;
+            pressed = event.button === 2 && !passed ? placeFor(view, event) : null;
+            // No word selected under it: the menu opens at the caret's new place instead. Asked
+            // about first, the word is selected as macOS does it: its spelling is known only then.
+            if (pressed !== null && !defer) event.preventDefault();
             return pressed !== null;
           },
           contextmenu: (view, event) => {
@@ -444,9 +459,18 @@ export const SlashMenuExtension = Extension.create<SlashMenuOptions, SlashMenuSt
               event.preventDefault();
               return true;
             }
+            if (passed) {
+              passed = false;
+              return false;
+            }
             const at = pressed ?? placeFor(view, event);
             pressed = null;
-            if (at === null || !menu().openAt(at)) return false;
+            if (at === null) return false;
+            if (defer) {
+              defer(() => !view.isDestroyed && menu().openAt(at));
+              return true;
+            }
+            if (!menu().openAt(at)) return false;
             event.preventDefault();
             return true;
           },

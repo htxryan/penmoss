@@ -99,6 +99,29 @@ export function takeOverlayClose(): HTMLElement | null {
   return target;
 }
 
+/** The overlays that only pick something; the rest hold what someone has typed or set out to do. */
+const PICKERS: ReadonlySet<ActiveOverlay['kind']> = new Set([
+  'palette',
+  'recent',
+  'cheatsheet',
+  'search',
+  'themes',
+]);
+
+/** The picker open now, or null. */
+export function openPicker(): Overlay {
+  const overlay = overlayStore.get();
+  return overlay && PICKERS.has(overlay.kind) ? overlay : null;
+}
+
+/**
+ * Closes `picker` if it is still the overlay open: another page opened behind it (a link from
+ * another app, Settings), or a menu's command did something else.
+ */
+export function closePicker(picker: Overlay): void {
+  if (picker && overlayStore.get() === picker) takeOverlayClose();
+}
+
 export function useOverlay(): Overlay {
   return useSyncExternalStore(overlayStore.subscribe, overlayStore.get, overlayStore.get);
 }

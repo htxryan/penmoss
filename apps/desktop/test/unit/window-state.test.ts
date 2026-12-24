@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_WINDOW, fitToDisplays, parseWindowState } from '../../src/window-state';
+import {
+  DEFAULT_WINDOW,
+  fillsDisplay,
+  fitToDisplays,
+  isOnDisplay,
+  parseWindowState,
+} from '../../src/window-state';
 
 describe('window state', () => {
   const screen = [{ x: 0, y: 0, width: 1440, height: 900 }];
@@ -32,5 +38,13 @@ describe('window state', () => {
     expect(parseWindowState('nonsense')).toEqual(DEFAULT_WINDOW);
     expect(parseWindowState({ width: 'big', x: 1 })).toEqual(DEFAULT_WINDOW);
     expect(parseWindowState({ width: 10, height: 10 })).toMatchObject({ width: 480, height: 360 });
+  });
+
+  it('tells a window on a display from one no display shows, and one that fills its display', () => {
+    const display = { x: 0, y: 0, width: 1920, height: 1080 };
+    expect(isOnDisplay({ x: 100, y: 100, width: 900, height: 700 }, [display])).toBe(true);
+    expect(isOnDisplay({ x: 2400, y: 100, width: 900, height: 700 }, [display])).toBe(false);
+    expect(fillsDisplay({ x: 0, y: 0, width: 1920, height: 1080 }, display)).toBe(true);
+    expect(fillsDisplay({ x: 0, y: 25, width: 1920, height: 1055 }, display)).toBe(false);
   });
 });

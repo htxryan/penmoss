@@ -24,6 +24,7 @@ import { openOverlay, useCommands } from '../commands';
 import { nativeClipboard } from '../clipboard';
 import { blockServices } from '../blocks';
 import { useSource } from '../sources';
+import { blockContextMenu } from '../desktop';
 import { deviceStorage } from '../device-pref';
 import { assertFileSize } from '../store';
 import type { NoteDirectory } from './directory';
@@ -316,7 +317,7 @@ export function useNoteEditor({
               files,
               ...(pluginBlocks ? { pluginBlocks } : {}),
               // A right-click with nothing selected opens the block menu there (Mac and web).
-              blockContextMenu: true,
+              blockContextMenu: blockContextMenu(),
               // Plugins' suggesters, `@` dates among them (Plugin API 2, PEN-367).
               ...(source ? { plugins: editorPluginServices(source) } : {}),
               foldState: localFoldState(id, deviceStorage()),

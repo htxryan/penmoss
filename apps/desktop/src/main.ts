@@ -44,7 +44,7 @@ import {
   session,
   shell,
   Tray,
-  type BrowserWindow,
+  BrowserWindow,
   type IpcMainEvent,
   type IpcMainInvokeEvent,
 } from 'electron';
@@ -54,13 +54,14 @@ import { clipboardGate, setDockMenu, setMenus } from './app-menu';
 import { killBoundedGroups } from './bounded-exec';
 import { notifyOthers } from './broadcast';
 import { createCaptureHotkey } from './capture-hotkey';
-import { clipPage, clipPicture, clipRender } from './clip';
+import { clipPage, clipPicture, clipRender, isClipContents } from './clip';
 import { writeClipboard } from './clipboard';
 import { APP_SCHEME, DEEP_LINK_SCHEME } from './config';
+import { createContextMenus } from './context-menu';
 import { deepLinkFromArgv, parseDeepLink } from './deep-link';
 import { FRAME_SCHEME, serveFrame, signFrame } from './frames';
 import { harden } from './harden';
-import { IpcHandlers } from './ipc';
+import { IpcHandlers, sendEvent } from './ipc';
 import { registerAgentsIpc } from './ipc/agents';
 import { registerAiIpc } from './ipc/ai';
 import { registerAnalyticsIpc } from './ipc/analytics';
@@ -146,6 +147,19 @@ const titleBarControl = createTitleBarController({
   log,
 });
 
+const contextMenus = createContextMenus({
+  platform: process.platform,
+  popup: (contents, items, { x, y, frame }) => {
+    const window = BrowserWindow.fromWebContents(contents);
+    if (!window) return;
+    // With the frame, macOS adds its own: Writing Tools, AutoFill and Services.
+    Menu.buildFromTemplate(items).popup({ window, x, y, ...(frame ? { frame } : {}) });
+  },
+  tellPage: (contents, clicked) => sendEvent(contents, 'contextMenu', clicked),
+  openLink: (url) => void shell.openExternal(url),
+  copyText: (text) => void writeClipboard({ text }),
+});
+
 const captureHotkey = createCaptureHotkey({
   platform: process.platform,
   globalShortcut,
@@ -229,6 +243,7 @@ function registerIpc(): void {
     notifyOthers,
     captureWindow,
     hideCapture,
+    showContextMenu: (contents) => contextMenus.show(contents),
     macWindowOf,
     windowState,
     keepOnTop,
@@ -304,7 +319,11 @@ function recordLaunch(): void {
     .then((notebooks) => analytics.record('app', 'launch', { notebooks: countBucket(notebooks) }));
 }
 
-app.on('web-contents-created', (_event, contents) => harden(contents));
+app.on('web-contents-created', (_event, contents) => {
+  harden(contents);
+  // Never a web clip's hidden page: nobody sees its window.
+  if (!isClipContents(contents)) contextMenus.watch(contents);
+});
 
 // --- deep links ---
 

@@ -38,6 +38,7 @@ export interface WindowIpcDeps {
   ) => void;
   readonly captureWindow: () => BrowserWindow | null;
   readonly hideCapture: () => void;
+  readonly showContextMenu: (contents: WebContents) => void;
   /** The main or note window with the Mac's window behaviours that sent this (A725). */
   readonly macWindowOf: (event: IpcMainEvent | IpcMainInvokeEvent) => BrowserWindow | null;
   readonly windowState: (window: BrowserWindow) => MacWindowState;
@@ -78,6 +79,7 @@ export function registerWindowIpc(ipc: IpcHandlers, deps: WindowIpcDeps): void {
   ipc.handle('clipboardWrite', ({ gesture }, data) =>
     deps.clipboardGate.allows({ gesture, now: Date.now() }) ? deps.writeClipboard(data) : false,
   );
+  ipc.on('contextMenuShow', ({ event }) => deps.showContextMenu(event.sender));
   ipc.on('captureDone', ({ event }, saved) => {
     if (event.sender !== deps.captureWindow()?.webContents) return;
     deps.hideCapture();

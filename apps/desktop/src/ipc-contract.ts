@@ -527,6 +527,8 @@ export interface Sends {
   menuSet: [menus: readonly DesktopMenu[]];
   /** The theme on screen (T28): kept for the next launch, and painted behind every window. */
   themeSet: [theme: DesktopTheme];
+  /** The page left its last right-click to main: the text's menu shows (A2050). */
+  contextMenuShow: [];
   /** The capture window is done (`saved`: the other windows read the store now). */
   captureDone: [saved: boolean];
   /** A page stored these records (null: too many to name, T45, A711). */
@@ -546,6 +548,7 @@ export type SendName = keyof Sends;
 export const SEND = {
   menuSet: { channel: 'penmoss:menu:set', from: 'window' },
   themeSet: { channel: 'penmoss:theme:set', from: 'window' },
+  contextMenuShow: { channel: 'penmoss:context-menu:show', from: 'app' },
   captureDone: { channel: 'penmoss:capture:done', from: 'app' },
   stored: { channel: 'penmoss:stored', from: 'app' },
   quickAccessSet: { channel: 'penmoss:quick-access:set', from: 'mac' },
@@ -564,6 +567,8 @@ export interface Events {
   /** Store everything now (`close`: the window closes or the app quits). */
   save: StoreRequest;
   captureShow: undefined;
+  /** A right-click the page left alone, and whether it was on a misspelled word (A2050). */
+  contextMenu: { readonly misspelled: boolean };
   windowStateChanged: MacWindowState;
   githubTokenChanged: undefined;
   githubSignInChanged: GitHubSignInState;
@@ -588,6 +593,7 @@ export const EVENT = {
   storeChanged: 'penmoss:store-changed',
   save: 'penmoss:save',
   captureShow: 'penmoss:capture:show',
+  contextMenu: 'penmoss:context-menu',
   windowStateChanged: 'penmoss:window:state-changed',
   githubTokenChanged: 'penmoss:github-token:changed',
   githubSignInChanged: 'penmoss:github:sign-in-changed',

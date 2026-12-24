@@ -116,6 +116,30 @@ export function dockMenuTemplate(
 /** The page's Close Tab (PEN-140): a File menu with it belongs to a window with tabs. */
 const CLOSE_TAB_ID = 'tab.close';
 
+/**
+ * What a menu command does with Quick Capture in front (A2049), its shortcut or a click: Undo and
+ * Redo are its text field's and Close Tab hides it, never the note's or the tab's behind it. What
+ * acts on the open note does nothing; the rest (Settings, New Note) shows in the main window.
+ */
+export function inCapture(id: string): 'undo' | 'redo' | 'hide' | 'nothing' | 'main' {
+  if (id === 'editor.undo') return 'undo';
+  if (id === 'editor.redo') return 'redo';
+  if (id === CLOSE_TAB_ID) return 'hide';
+  if (MAIN_FROM_CAPTURE.has(id)) return 'main';
+  return /^(app|journal|theme|git)\./.test(id) && id !== 'app.capture' ? 'main' : 'nothing';
+}
+const MAIN_FROM_CAPTURE: ReadonlySet<string> = new Set([
+  'note.new',
+  'note.newFromTemplate',
+  'note.random',
+  'base.new',
+  'page.new',
+  'folder.new',
+  'tab.new',
+  'tab.reopenClosed',
+  'workspace.open',
+]);
+
 /** Window → Penmoss's id (T45). */
 const SHOW_MAIN_ID = 'window.main';
 

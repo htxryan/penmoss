@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  closePicker,
   getOverlayReturnFocus,
   openOverlay,
+  openPicker,
   setOverlayReturnFocus,
   takeOverlayClose,
   updateOverlay,
@@ -32,6 +34,21 @@ describe('overlay registry', () => {
 
     button.remove();
     other.remove();
+  });
+
+  it('knows a picker from an overlay that holds typing, and closes only the picker asked for', () => {
+    expect(openPicker()).toBeNull();
+    openOverlay({ kind: 'capture' });
+    expect(openPicker()).toBeNull();
+    openOverlay({ kind: 'palette', mode: 'newTab' });
+    const picker = openPicker();
+    expect(picker).toEqual({ kind: 'palette', mode: 'newTab' });
+    // Another opened from it meanwhile stays.
+    openOverlay({ kind: 'search' });
+    closePicker(picker);
+    expect(openPicker()).toEqual({ kind: 'search' });
+    closePicker(openPicker());
+    expect(openPicker()).toBeNull();
   });
 
   it('ignores empty move requests and allows overriding return focus', () => {

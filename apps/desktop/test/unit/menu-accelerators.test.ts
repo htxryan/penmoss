@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   dockMenuTemplate,
+  inCapture,
   menuTemplate,
   parseMenus,
   toAccelerator,
@@ -37,6 +38,18 @@ describe('menu accelerators', () => {
       ],
     },
   ];
+
+  it('keeps Quick Capture’s menu commands off the note and the tab behind it (A2049)', () => {
+    expect(inCapture('editor.undo')).toBe('undo');
+    expect(inCapture('editor.redo')).toBe('redo');
+    expect(inCapture('tab.close')).toBe('hide');
+    for (const id of ['editor.bold', 'copy-markdown', 'note.delete', 'pane.close', 'app.capture']) {
+      expect(inCapture(id), id).toBe('nothing');
+    }
+    for (const id of ['app.settings', 'note.new', 'tab.new', 'journal.today', 'theme.toggleDark']) {
+      expect(inCapture(id), id).toBe('main');
+    }
+  });
 
   it('puts items that name a submenu in one, where the first of them is', () => {
     const item = (id: string, submenu?: string) => ({
