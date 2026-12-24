@@ -83,6 +83,16 @@ async function processes({ app }: Launched, when: string): Promise<void> {
   }));
   for (const { name, mb } of memory) console.log(`[scale] ${when}: ${name} ${mb.toFixed(0)} MB`);
   if (process.platform === 'darwin') footprints(memory, when);
+  const main = await app.evaluate(() => process.memoryUsage());
+  console.log(`[tmp] ${when}: main ${JSON.stringify(main)}`);
+  for (const page of app.context().pages()) {
+    const heap = await page.evaluate(() => ({
+      path: location.pathname,
+      gc: typeof (globalThis as { gc?: unknown }).gc,
+      heap: (performance as unknown as { memory: { usedJSHeapSize: number; totalJSHeapSize: number } }).memory.totalJSHeapSize,
+    }));
+    console.log(`[tmp] ${when}: page ${JSON.stringify(heap)}`);
+  }
   report(
     `memory of every process ${when}`,
     memory.reduce((sum, { mb }) => sum + mb, 0),
