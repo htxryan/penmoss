@@ -39,7 +39,11 @@ import {
   type GitHubAccount,
 } from '@penmoss/git-notebook/identity';
 import { cleanNotebookName, NOTEBOOK_NAME_MAX } from '@penmoss/git-notebook/layout';
-import { commitPurges } from '@penmoss/git-notebook/purge-check';
+import {
+  commitPurges,
+  type CommitPurges,
+  type CommitWeight,
+} from '@penmoss/git-notebook/purge-check';
 import { PurgeGuard, Refused } from './git-notebook-guards';
 import {
   GitNotebookStore,
@@ -81,6 +85,8 @@ export interface GitNotebooksOptions {
    * in `~/.ssh/config`, is `github.com` (A1565). Absent: the host as the remote says it.
    */
   readonly resolveSshHost?: (host: string) => Promise<string>;
+  /** Reads a commit's logs for what it deletes (`weighCommit`), off the main thread when big. */
+  readonly weigh?: (weight: CommitWeight) => Promise<CommitPurges>;
   /**
    * The GitHub account a notebook on github.com pushes as (PEN-399): `GET /user` with its own
    * token, else its account's sign-in, else git's credential. Null when none says.
@@ -788,16 +794,13 @@ export class GitNotebooks {
           entry.dir ? `${entry.dir}/` : '',
           head,
           changes,
+          this.options.weigh,
         );
         this.guard.check(entry.localId, purges, entry.purges ?? [], message);
         return purges;
       },
       afterCommit: (commit, purges) => {
-        this.guard.committed(
-          entry.localId,
-          commit,
-          (purges as Awaited<ReturnType<typeof commitPurges>>).added,
-        );
+        this.guard.committed(entry.localId, commit, (purges as CommitPurges).added);
       },
       afterPush: async (commit, pushed) => {
         // Those purges are on the branch: their confirmations are spent.

@@ -3,7 +3,7 @@
  * good only once confirmed, and never empty or cut a writer's log.
  */
 import * as Y from '@y/y';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { setTitle } from '@penmoss/model/note';
 import { commitPurges } from '../src/purge-check';
 import { Layout } from '../src/layout';
@@ -34,6 +34,35 @@ describe('commitPurges', () => {
     const next = (await mac.read(later!, [log])).get(log)!;
     const grown = await commitPurges(mac, '', head, new Map([[log, next]]));
     expect(grown.shrunk).toEqual([]);
+  });
+
+  it('reads no workspace for edits to notes the head has, and still sees a log cut (A2045)', async () => {
+    const nb = testNotebook();
+    const cli = await nb.open('CLI', { create: true });
+    const id = cli.ops.createNote({ title: 'Theirs', markdown: 'not yours to empty' });
+    await cli.engine.sync();
+    const mac = nb.transport('Mac');
+    const head = await mac.fetch();
+    const read = vi.spyOn(mac, 'read');
+    const layout = new Layout('');
+    const theirs = layout.note(id, cli.engine.writer!.id);
+    const mine = layout.note(id, '01JBWRITER000000000000AAAA');
+    const empty = Y.encodeStateAsUpdate(new Y.Doc());
+    const purges = await commitPurges(
+      mac,
+      '',
+      head,
+      new Map([
+        [theirs, empty],
+        [mine, empty],
+      ]),
+    );
+    expect(read.mock.calls.map(([, paths]) => paths)).toEqual([[theirs]]);
+    expect(purges).toMatchObject({ shrunk: [theirs], added: [], stray: [], raced: [] });
+    // The note's log taken away is no edit: the workspace says whether that was a delete.
+    const removed = await commitPurges(mac, '', head, new Map([[theirs, null]]));
+    expect(removed.stray).toEqual([id]);
+    expect(read.mock.lastCall![1]).toEqual([layout.workspace(cli.engine.writer!.id)]);
   });
 
   it('reports a copy a commit adds whose original was deleted for good at head, never one on the branch or one whose original this commit deletes (A886)', async () => {

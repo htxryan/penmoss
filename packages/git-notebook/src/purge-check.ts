@@ -52,30 +52,83 @@ export interface HeadReader {
   read(head: string, paths: readonly string[]): Promise<ReadonlyMap<string, Uint8Array>>;
 }
 
-/** The notes a commit of `changes` on top of `head` deletes for good, and logs it drops. */
+/** What `weighCommit` reads of a commit and of the head it goes on: plain data, for a worker. */
+export interface CommitWeight {
+  readonly root: string;
+  /** The logs the commit writes (null: removes), by path. */
+  readonly changes: ReadonlyMap<string, Uint8Array | null>;
+  /** The head's workspace logs, and its version of each log the commit replaces. */
+  readonly head: ReadonlyMap<string, Uint8Array>;
+  /** The notes the commit writes to or removes that have a log at the head. */
+  readonly notesAtHead: ReadonlySet<string>;
+}
+
+const NOTHING: CommitPurges = {
+  added: [],
+  stray: [],
+  shrunk: [],
+  reversed: [],
+  raced: [],
+  undoneMarks: [],
+};
+
+/**
+ * The notes a commit of `changes` on top of `head` deletes for good, and logs it drops. `weigh`
+ * does the reading of the logs: a big notebook's workspace takes a second, so the Mac app's main
+ * process has a worker thread do it.
+ */
 export async function commitPurges(
   reader: HeadReader,
   root: string,
   head: string | null,
   changes: ReadonlyMap<string, Uint8Array | null>,
+  weigh: (weight: CommitWeight) => CommitPurges | Promise<CommitPurges> = weighCommit,
 ): Promise<CommitPurges> {
   const layout = new Layout(root);
   const isLog = (path: string) => {
     const kind = layout.parse(path)?.kind;
     return kind === 'workspace' || kind === 'note';
   };
-  if (![...changes.keys()].some(isLog)) {
-    return { added: [], stray: [], shrunk: [], reversed: [], raced: [], undoneMarks: [] };
-  }
+  const logs = new Map([...changes].filter(([path]) => isLog(path)));
+  if (logs.size === 0) return NOTHING;
   const files = head ? await reader.list(head) : new Map<string, string>();
-  const atHead = [...files.keys()].filter((path) => layout.parse(path)?.kind === 'workspace');
-  const rewritten = [...changes]
-    .filter(([path, bytes]) => bytes !== null && isLog(path) && files.has(path))
+  const written = new Set<string>();
+  let workspaceToo = false;
+  let removes = false;
+  for (const [path, bytes] of logs) {
+    const parsed = layout.parse(path);
+    if (parsed?.kind === 'note') written.add(parsed.noteId);
+    else workspaceToo = true;
+    if (bytes === null) removes = true;
+  }
+  const workspaceLogs: string[] = [];
+  const notesAtHead = new Set<string>();
+  for (const path of files.keys()) {
+    const parsed = layout.parse(path);
+    if (parsed?.kind === 'workspace') workspaceLogs.push(path);
+    else if (parsed?.kind === 'note' && written.has(parsed.noteId)) notesAtHead.add(parsed.noteId);
+  }
+  // Edits to notes the head has, and nothing else: they purge nothing, bring back no copy and mark
+  // nothing undone, so the head's workspace is not read. Only their own logs are.
+  const editsOnly = !workspaceToo && !removes && notesAtHead.size === written.size;
+  const rewritten = [...logs]
+    .filter(([path, bytes]) => bytes !== null && files.has(path))
     .map(([path]) => path);
-  const wanted = [...new Set([...atHead, ...rewritten])];
+  const wanted = [...new Set([...(editsOnly ? [] : workspaceLogs), ...rewritten])];
   const read =
     head && wanted.length > 0 ? await reader.read(head, wanted) : new Map<string, Uint8Array>();
-  const shrunk = rewritten.filter((path) => !covers(changes.get(path)!, read.get(path))).sort();
+  return weigh({ root, changes: logs, head: read, notesAtHead });
+}
+
+/** What a commit purges, drops and brings back, from its logs and the head's. */
+export function weighCommit({ root, changes, head, notesAtHead }: CommitWeight): CommitPurges {
+  const layout = new Layout(root);
+  const atHead = [...head.keys()].filter((path) => layout.parse(path)?.kind === 'workspace');
+  const rewritten = [...changes].filter(([path, bytes]) => bytes !== null && head.has(path));
+  const shrunk = rewritten
+    .filter(([path, bytes]) => !covers(bytes!, head.get(path)))
+    .map(([path]) => path)
+    .sort();
   const merged = (logs: Iterable<Uint8Array | null | undefined>) => {
     const doc = new Y.Doc();
     for (const bytes of logs) if (bytes && isUpdate(bytes)) Y.applyUpdate(doc, bytes);
@@ -91,14 +144,14 @@ export async function commitPurges(
   };
   let copies = new Map<string, string>();
   let marks = new Map<string, string>();
-  const before = merged(atHead.map((path) => read.get(path)));
+  const before = merged(atHead.map((path) => head.get(path)));
   const marksBefore = marks;
   const paths = new Set([
     ...atHead,
     ...[...changes.keys()].filter((path) => layout.parse(path)?.kind === 'workspace'),
   ]);
   const after = merged(
-    [...paths].map((path) => (changes.has(path) ? changes.get(path) : read.get(path))),
+    [...paths].map((path) => (changes.has(path) ? changes.get(path) : head.get(path))),
   );
   // Added, changed or taken away.
   const undoneMarks = [...new Set([...marks.keys(), ...marksBefore.keys()])]
@@ -117,16 +170,10 @@ export async function commitPurges(
   }
   // A copy the commit adds (no log of it at head) whose original is deleted for good at head
   // (A886): a purge this commit makes is the person's own, with the copy in front of them.
-  const noteAtHead = new Set(
-    [...files.keys()].flatMap((path) => {
-      const parsed = layout.parse(path);
-      return parsed?.kind === 'note' ? [parsed.noteId] : [];
-    }),
-  );
   const raced = new Set<string>();
   for (const [path, bytes] of changes) {
     const parsed = layout.parse(path);
-    if (bytes === null || parsed?.kind !== 'note' || noteAtHead.has(parsed.noteId)) continue;
+    if (bytes === null || parsed?.kind !== 'note' || notesAtHead.has(parsed.noteId)) continue;
     const from = copies.get(parsed.noteId);
     if (from !== undefined && before.has(from) && !after.has(parsed.noteId)) {
       raced.add(parsed.noteId);
