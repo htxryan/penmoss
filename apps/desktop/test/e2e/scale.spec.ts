@@ -101,6 +101,55 @@ async function processes({ app }: Launched, when: string): Promise<void> {
   report(`main process's longest pause, ${when}`, gap);
 }
 
+/** TEMPORARY: what each way of collecting gives back. */
+async function experiment({ app, page }: Launched, when: string): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  const pids = await app.evaluate(({ app: electron, BrowserWindow }) => ({
+    main: process.pid,
+    gpu: electron.getAppMetrics().find((each) => each.type === 'GPU')?.pid ?? 0,
+    page: BrowserWindow.getAllWindows().find((w) => !w.webContents.getURL().includes('/capture'))!
+      .webContents.getOSProcessId(),
+  }));
+  const look = async (what: string) => {
+    await page.waitForTimeout(4000);
+    const heap = (await cdp.send('Runtime.getHeapUsage')) as unknown as Record<string, number>;
+    const size = (pid: number) => {
+      const text = execFileSync('footprint', [String(pid)], { encoding: 'utf8' });
+      const kinds = text.split('\n').filter((l) => /app-specific tag|MALLOC|IOSurf|untagged/.test(l) && /^\s*\d+ MB/.test(l));
+      return `${/phys_footprint: (.*)/.exec(text)?.[1]} [${kinds.map((l) => l.trim().replace(/\s+/g, ' ')).join(' | ')}]`;
+    };
+    console.log(`[exp] ${when}, ${what}: page ${size(pids.page)} heap ${JSON.stringify(heap)}`);
+    console.log(`[exp] ${when}, ${what}: main ${size(pids.main)}`);
+  };
+  await look('nothing');
+  type Gc = (options?: object) => Promise<void>;
+  await page.evaluate(() => (globalThis as unknown as { gc: Gc }).gc({ type: 'major', execution: 'async' }));
+  await look('page gc async');
+  await page.evaluate(() => void (globalThis as unknown as { gc: Gc }).gc({ type: 'major', flavor: 'last-resort' }));
+  await look('page gc last resort');
+  await cdp.send('HeapProfiler.collectGarbage');
+  await look('page cdp collect');
+  await cdp.send('Memory.simulatePressureNotification', { level: 'critical' });
+  await look('page pressure');
+  const main = (options: object) =>
+    app.evaluate(async (_electron, given) => {
+      process.getBuiltinModule('node:v8').setFlagsFromString('--expose-gc');
+      const gc = process.getBuiltinModule('node:vm').runInNewContext('gc') as Gc;
+      await gc(given);
+    }, options);
+  await main({ type: 'major', execution: 'async' });
+  await look('main gc');
+  await main({ type: 'major', flavor: 'last-resort' });
+  await look('main gc last resort');
+  const heaps = await app.evaluate(() => {
+    const v8 = process.getBuiltinModule('node:v8');
+    return JSON.stringify({ s: v8.getHeapStatistics(), m: process.memoryUsage() });
+  });
+  console.log(`[exp] ${when}: main heaps ${heaps}`);
+  console.log(execFileSync('footprint', [String(pids.main)], { encoding: 'utf8' }));
+  await cdp.detach();
+}
+
 const watchMain = ({ app }: Launched) =>
   app.evaluate(() => {
     const at = globalThis as unknown as { longestGap: number };
@@ -181,6 +230,7 @@ test('the Mac app on a big notebook @perf', async () => {
   await processes(first, 'after the first sync');
   await first.page.waitForTimeout(60_000);
   await processes(first, 'a minute after the first sync');
+  await experiment(first, 'first sync');
   await profile?.stop('first-open');
   await timed('quit right after the first sync', () => first.app.close());
   running.delete(first);
@@ -199,6 +249,7 @@ test('the Mac app on a big notebook @perf', async () => {
   await processes(again, 'launched again');
   await again.page.waitForTimeout(60_000);
   await processes(again, 'a minute after launching again');
+  await experiment(again, 'again');
 
   const { page } = again;
   const notes = tree(again).locator('[data-key^="note:"]');
