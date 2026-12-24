@@ -5,6 +5,7 @@ import { buildGraph, type GraphNoteInput } from '../src/graph/model';
 import {
   colourOf,
   drawGraph,
+  drawnLinks,
   fitTransform,
   labelled,
   nodeAt,
@@ -145,6 +146,38 @@ describe('renderer', () => {
     draw(2.5);
     expect(widths[0]).toBe(1);
     expect(widths).toContain(2.5);
+  });
+
+  it('paints many links and dots in parts: in one shape they held the page for seconds', () => {
+    const nodes = Array.from({ length: 1200 }, (_, i) => at(`n${i}`, i % 40, i / 40, 0));
+    const links = nodes.slice(1, 101).map((target) => ({ source: nodes[0]!, target }));
+    const { ctx, calls } = recorder();
+    const size = { width: 800, height: 400, ratio: 1 };
+    drawGraph(ctx, size, nodes, links, [], FALLBACK_THEME, state());
+    const between = calls.join(' ').split('beginPath');
+    const most = (call: string) =>
+      Math.max(...between.map((part) => part.split(` ${call}`).length - 1));
+    expect(most('lineTo')).toBeLessThanOrEqual(5);
+    expect(most('arc')).toBeLessThanOrEqual(500);
+    expect(calls.filter((call) => call === 'lineTo')).toHaveLength(100);
+    expect(calls.filter((call) => call === 'arc')).toHaveLength(1200);
+  });
+
+  it('thins the long links once they cover the canvas, never the short ones', () => {
+    const view = { left: 0, top: 0, right: 1000, bottom: 1000 };
+    const link = (length: number, x = 0) => ({ source: at('a', x, 0), target: at('b', x, length) });
+    const long = Array.from({ length: 100 }, () => link(900));
+    const short = Array.from({ length: 100 }, () => link(5));
+    const beyond = link(900, 5000);
+    const all = [...long, ...short, beyond];
+    expect(drawnLinks(all, view, 100_000)).toEqual([...long, ...short]);
+    const drawn = drawnLinks(all, view, 9000);
+    expect(short.every((each) => drawn.includes(each))).toBe(true);
+    expect(drawn.length - short.length).toBeGreaterThan(5);
+    expect(drawn.length - short.length).toBeLessThanOrEqual(10);
+    // The same ones when the view moves, so none come and go.
+    const moved = drawnLinks(all, { ...view, top: -10, bottom: 990 }, 9000);
+    expect(moved).toEqual(drawn);
   });
 
   it('finds the node under a point and the nearest node in a direction', () => {

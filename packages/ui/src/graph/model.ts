@@ -264,9 +264,13 @@ export function tagsOf(input: readonly GraphNoteInput[]): string[] {
 /** A synthetic vault of `notes` notes and about `links` links, in clusters (perf tests). */
 export function syntheticGraph(notes: number, links: number, seed = 1): GraphNoteInput[] {
   let state = seed;
+  // `Math.imul`: a plain product loses its low bits past 2^53, and the numbers soon repeat, so
+  // 150,000 links were 10,657 different ones.
   const random = () => {
-    state = (state * 1_103_515_245 + 12_345) % 2_147_483_648;
-    return state / 2_147_483_648;
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
   };
   const groups = ['Journal', 'Projects', 'Areas', 'Reading', 'Inbox', null];
   const out = Array.from({ length: notes }, (_, i) => ({
