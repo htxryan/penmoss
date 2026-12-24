@@ -30,7 +30,7 @@ export interface RestAfter {
   readonly documentsMs: number;
 }
 
-export const REST_AFTER: RestAfter = { queryMs: 60_000, documentsMs: 15_000 };
+const REST_AFTER: RestAfter = { queryMs: 60_000, documentsMs: 15_000 };
 
 export function restingEmbedder(
   info: EmbedderInfo,
