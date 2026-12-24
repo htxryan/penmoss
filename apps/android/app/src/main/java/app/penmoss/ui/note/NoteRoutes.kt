@@ -70,6 +70,7 @@ internal fun NavGraphBuilder.noteRoutes(root: RootUi) {
                 onCopyAgentReference = { root.copyAgentReference(id) },
                 onOpenNote = root::openNote,
                 say = root::say,
+                sayUndoable = root::sayUndoable,
             )
             return@composable
         }
@@ -88,6 +89,9 @@ internal fun NavGraphBuilder.noteRoutes(root: RootUi) {
                     root.trashNote(id)
                 },
                 onOpenFolder = root::openFolderFromNote,
+                onOpenPeriodic = root::openPeriodic,
+                say = root::say,
+                sayUndoable = root::sayUndoable,
             ),
             launch = NoteLaunch(
                 create = create,
@@ -106,10 +110,16 @@ internal fun NavGraphBuilder.noteRoutes(root: RootUi) {
             nav = NoteNav(
                 onBack = { nav.leave(entry) },
                 onOpenNote = root::openNote,
+                onOpenNoteAt = root::openNoteAt,
+                // Only until the note is made, which then opens on its own screen: nothing to trash or graph yet.
+                onLocalGraph = {},
+                onTrash = {},
                 onOpenTag = root::openTag,
-                onOpenPeriodic = { next, date -> root.openPeriodic(next, date) },
+                onOpenPeriodic = root::openPeriodic,
                 onSyncStorage = { nav.open(SettingsRoutes.notebook(graph.localId, NotebookTab.SYNC)) },
                 onOpenFolder = root::openFolderFromNote,
+                say = root::say,
+                sayUndoable = root::sayUndoable,
             ),
             launch = NoteLaunch(
                 periodic = PeriodicNoteRequest(kind, day),

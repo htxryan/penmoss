@@ -696,8 +696,9 @@ function emitInvariantStmt(invariant: InvariantName, indent: string): string[] {
       return [`${indent}if ((target == null) == (yaml == null)) return null`];
     case 'commentDeliveryReasonOnlyFailed':
       return [`${indent}if (reason != null && state != DeliveryState.FAILED) return null`];
-    case 'foundCurrentInRange':
+    case 'foundCountsAgree':
       return [
+        `${indent}if (replaceable > count) return null`,
         `${indent}if (if (count == 0) current != -1 else current !in -1 until count) return null`,
       ];
     case 'extractAskBothNullOrBothPresent':

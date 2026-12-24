@@ -56,6 +56,7 @@ import app.penmoss.ui.common.Items
 import app.penmoss.ui.common.Said
 import app.penmoss.ui.common.TipIconButton
 import app.penmoss.ui.common.roles
+import app.penmoss.ui.trash.InTrashNotice
 
 /** The sheet or dialog open over a base's screen. */
 internal sealed interface BaseSheet {
@@ -106,7 +107,7 @@ fun BaseRoute(
     onTrashNotes: (List<String>) -> Unit = {},
     onCopyAgentReference: () -> Unit = {},
     say: (Said) -> Unit = {},
-    sayUndoable: (Said, suspend () -> Said) -> Unit = { said, _ -> say(said) },
+    sayUndoable: (Said, suspend () -> Said?) -> Unit = { said, _ -> say(said) },
 ) {
     TrackedScreen("base")
     val note by remember(id) { graph.store.editor.observeNote(id) }.collectAsStateWithLifecycle(initialValue = null)
@@ -151,6 +152,7 @@ fun BaseRoute(
         modifier = Modifier.testTag("baseScreen"),
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
+            InTrashNotice(graph, id, "base", say)
             when {
                 reply == null && state.problem != null -> EmptyMessage("Couldn’t read the base: ${state.problem!!.trimEnd('.')}.")
                 reply == null -> Box(Modifier.fillMaxSize())
@@ -178,6 +180,7 @@ fun BaseRoute(
             onTrashNotes = onTrashNotes,
             onCopyAgentReference = onCopyAgentReference,
             say = say,
+            sayUndoable = sayUndoable,
         )
     }
 }

@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -154,6 +155,9 @@ class JournalScreensTest {
         click("periodDay-2026-10-21")
         click("periodPrev")
         assertEquals(listOf("daily:2026-10-21", "weekly:2026-10-12"), events)
+        // All seven on one row, none scrolled out of sight (A2041).
+        val cells = days.map { compose.onNodeWithTag("periodDay-${it.date}").assertIsDisplayed().fetchSemanticsNode().boundsInRoot }
+        assertEquals(1, cells.map { it.top }.distinct().size)
     }
 
     @Test

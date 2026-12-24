@@ -222,8 +222,8 @@ class NoteToolsTest {
             ),
             sent.filterIsInstance<ParityToEditor>().filter { it !is ParityToEditor.Folds },
         )
-        page(controller, ParityFromEditor.Found("n", FindPattern.PATTERN, 12, 2, true))
-        assertEquals(FindState(FindPattern.PATTERN, 12, 2, true), controller.tools.found.value)
+        page(controller, ParityFromEditor.Found("n", FindPattern.PATTERN, 12, 10, 2, true))
+        assertEquals(FindState(FindPattern.PATTERN, 12, 2, true, fixed = 2), controller.tools.found.value)
         // A reloaded page has no matches.
         page(controller, FromEditor.Ready)
         assertEquals(FindState.NONE, controller.tools.found.value)

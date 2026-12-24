@@ -14,12 +14,18 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.penmoss.editor.FindOptions
+import app.penmoss.editor.FindState
+import app.penmoss.engine.bridge.FindPattern
 import app.penmoss.engine.bridge.FromEditor
 import app.penmoss.engine.bridge.PeriodKind
 import app.penmoss.ui.bases.Segments
 import app.penmoss.ui.journal.JournalMarks
 import app.penmoss.ui.journal.JournalMonth
 import app.penmoss.ui.journal.JournalScreen
+import app.penmoss.ui.note.FindBar
+import app.penmoss.ui.note.FindRequest
+import app.penmoss.ui.note.FindTarget
 import app.penmoss.ui.note.PeriodNavRow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -95,6 +101,47 @@ class LargeTextTest {
         }
         val label = layoutOf(hasText("Wednesday 23 December 2026"))
         assertFalse(label.isLineEllipsized(label.lineCount - 1))
+    }
+
+    /** "Replace With" broke over three lines beside Replace and Replace All…. */
+    @Test
+    fun theReplacementHasRoomForItsWords() {
+        val find = object : FindTarget {
+            override fun find(query: String, options: FindOptions) = Unit
+            override fun step(forward: Boolean) = Unit
+            override fun replace(replacement: String, all: Boolean) = Unit
+            override fun clear() = Unit
+        }
+        large {
+            Box(Modifier.width(360.dp)) {
+                FindBar(find, FindState(FindPattern.PATTERN, 2, 0, true), onClose = {}, request = FindRequest(replace = true, seq = 1))
+            }
+        }
+        for (words in listOf("Replace With", "Replace", "Replace All…")) {
+            val laid = layoutOf(hasText(words))
+            assertEquals(words, 1, laid.lineCount)
+            assertFalse(words, laid.isLineEllipsized(0))
+        }
+    }
+
+    /** The week beside a day lost its number where the row was too narrow for it. */
+    @Test
+    fun aDaysWeekIsNamedWholeInANarrowRow() {
+        val target = { day: String -> FromEditor.NavTarget(day, day, day, day) }
+        large {
+            Box(Modifier.width(320.dp)) {
+                PeriodNavRow(
+                    FromEditor.PeriodicNavData(
+                        PeriodKind.DAILY, "2026-12-23", "Wednesday 23 December 2026", target("2026-12-22"), target("2026-12-24"),
+                        FromEditor.NavTarget("2026-12-21", "Week 2026-W52", "Week of Monday 21 December 2026", "2026-W52"), null,
+                    ),
+                    onOpenPeriodic = { _, _ -> },
+                )
+            }
+        }
+        val week = layoutOf(hasText("Week 2026-W52"))
+        assertFalse(week.hasVisualOverflow)
+        assertEquals("Week 2026-W52".length, week.getLineEnd(week.lineCount - 1))
     }
 
     @Test

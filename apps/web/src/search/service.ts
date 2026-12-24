@@ -273,6 +273,21 @@ export class SearchService {
   }
 
   /**
+   * Every indexed note's title and text, up to date, for what else looks through them (A2053).
+   * Null while there is no index yet, or it is being read in: that can take a while.
+   */
+  texts(): Promise<{ noteId: string; title: string; text: string }[]> | null {
+    if (!this.index || this.refreshing) return null;
+    return this.refresh().then(() =>
+      Array.from(this.index!.documents(), ({ id, title, body }) => ({
+        noteId: id,
+        title,
+        text: body,
+      })),
+    );
+  }
+
+  /**
    * The answer while typing (A111, A1156): the words at once. With meaning to come it is a
    * preview the hybrid answer replaces; without, it is the answer. Null for semantic search.
    */

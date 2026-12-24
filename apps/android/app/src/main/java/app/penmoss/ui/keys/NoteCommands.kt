@@ -10,6 +10,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.penmoss.editor.NoteEditorController
 import app.penmoss.engine.bridge.FromEditor
 import app.penmoss.engine.bridge.PeriodKind
+import app.penmoss.ui.common.Said
+import app.penmoss.ui.common.SnackbarTone
 import kotlinx.coroutines.CancellationException
 
 /** What the open note's commands do (T40 P9): the note screen's own actions. */
@@ -167,16 +169,16 @@ suspend fun saveVersionNow(
     exchange: suspend () -> Any?,
     save: suspend () -> Unit,
     failure: (Exception) -> String,
-): String = try {
+): Said = try {
     flush()
     if (exchange() == null) {
-        "The version was not saved: the note could not be exchanged. Check the connection and try again."
+        Said("The version was not saved: the note could not be exchanged. Check the connection and try again.", SnackbarTone.Error)
     } else {
         save()
-        "Saved a version of the note as it is now."
+        Said("Saved a version of the note as it is now.", SnackbarTone.Done)
     }
 } catch (error: CancellationException) {
     throw error
 } catch (error: Exception) {
-    failure(error)
+    Said(failure(error), SnackbarTone.Error)
 }

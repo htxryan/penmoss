@@ -71,6 +71,27 @@ class OrganiseStoreTest {
         assertEquals(listOf("soup" to "garden"), store.placement.readyToFile().map { it.id to it.fileIn })
     }
 
+    /** A2041: a move's Undo files each note back beside the one after it, in the order they had. */
+    @Test
+    fun undoneMovesGoBackInTheirOrder() = runTest {
+        val order = listOf("z", "m", "b", "last")
+        store.saveChanges(ChangesPage(4, notes = order.mapIndexed { i, id -> ChangedNote(id, i + 1L, id, "", 10) }))
+        store.saveTree(tree.copy(notes = order.mapIndexed { i, id -> TreeNote(id, "home", "a$i") }))
+        val before = store.placement.placesOf(listOf("m", "z", "nobody"))
+        assertEquals(listOf(ItemPlace("z", "home", "a0", "b"), ItemPlace("m", "home", "a1", "b")), before)
+        for (id in listOf("m", "z")) store.placement.moveNote(id, "garden")
+        assertEquals(0, store.placement.putBack(before))
+        assertEquals(order, store.editor.observeList().first().filter { it.folderId == "home" }.sortedBy { it.position }.map { it.id })
+        // Asked of the engine in that order, each before the note that never left.
+        assertEquals(listOf("z" to "b", "m" to "b"), store.placement.readyToFile().map { it.id to it.filePlaceBefore })
+        // The last goes to the end, where a move puts it; one whose note is gone is counted.
+        val end = store.placement.placesOf(listOf("last"))
+        assertEquals(null, end.single().next)
+        store.placement.moveNote("last", null)
+        assertEquals(1, store.placement.putBack(end + ItemPlace("nobody", "home", "a0", null)))
+        assertEquals("home", store.placement.folderOf("last"))
+    }
+
     @Test
     fun aMoveToTheTopLevelIsAMoveToo() = runTest {
         synced()

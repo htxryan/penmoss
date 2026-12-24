@@ -55,8 +55,14 @@ data class NoteCounts(
     }
 }
 
-/** What the page last said find has (PEN-360): see [ParityFromEditor.Found]. */
-data class FindState(val pattern: FindPattern, val count: Int, val current: Int, val editable: Boolean) {
+/**
+ * What the page last said find has (PEN-360): see [ParityFromEditor.Found]. Of the [count] matches,
+ * the [fixed] ones are the words of a link or a file, which Replace never changes (A2044).
+ */
+data class FindState(val pattern: FindPattern, val count: Int, val current: Int, val editable: Boolean, val fixed: Int = 0) {
+    /** How many matches Replace can change. */
+    val replaceable: Int get() = count - fixed
+
     companion object {
         val NONE = FindState(FindPattern.EMPTY, 0, -1, true)
     }
@@ -144,7 +150,7 @@ class NoteTools(
             }
             // What shows, as the page says after each change (review S6).
             is ParityFromEditor.Source -> _source.value = message.on
-            is ParityFromEditor.Found -> _found.value = FindState(message.pattern, message.count, message.current, message.editable)
+            is ParityFromEditor.Found -> _found.value = message.run { FindState(pattern, count, current, editable, fixed = count - replaceable) }
             is ParityFromEditor.BlockDeleted -> _deleted.tryEmit(message.label)
             // Files are [NoteFiles]'.
             is ParityFromEditor.File, is ParityFromEditor.FileInfo, is ParityFromEditor.OpenFile -> Unit

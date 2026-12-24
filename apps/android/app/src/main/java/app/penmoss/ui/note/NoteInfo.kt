@@ -787,7 +787,7 @@ private fun AiEffectiveRow(status: AiNoteStatus) {
 private fun LazyListScope.descriptionItems(ui: DescriptionUi) {
     item { SheetHeading("Description") }
     item {
-        val draft = rememberTypedText("description", ui.text.orEmpty(), ui.onText)
+        val draft = rememberTypedText("description", ui.text.orEmpty(), onSave = ui.onText)
         OutlinedTextField(
             value = draft.text,
             onValueChange = { draft.type(it.take(BridgeProtocol.MAX_DESCRIPTION_CHARS)) },

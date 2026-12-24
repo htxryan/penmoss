@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { CDPSession } from '@playwright/test';
 import { budget } from '../../../../scripts/budget.mjs';
 import { GitHost, macContext, PREVIEW, test, type Page } from './fixtures';
 import { GRAPH, NEW_NOTE } from './keys';
@@ -37,11 +38,20 @@ const clearTasks = (page: Page) =>
 const longest = (page: Page) =>
   page.evaluate(() => Math.max(0, ...(window as unknown as { longTasks: number[] }).longTasks));
 
+/** With `PROFILES`: what each function allocated that is still held, sampled from the start. */
+let sampler: CDPSession | null = null;
+
 async function heap(page: Page, when: string): Promise<void> {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('HeapProfiler.collectGarbage');
   const { usedSize } = await cdp.send('Runtime.getHeapUsage');
   budget(name(`heap ${when}`), usedSize / 1e6, null, { unit: 'MB' });
+  if (PROFILES) {
+    const { profile } = await sampler!.send('HeapProfiler.getSamplingProfile');
+    mkdirSync(PROFILES, { recursive: true });
+    const file = `window-${when.replace(/\W+/g, '-')}.heapprofile`;
+    writeFileSync(join(PROFILES, file), JSON.stringify(profile));
+  }
   await cdp.detach();
 }
 
@@ -60,6 +70,8 @@ test('measures the window on a big notebook @perf', async ({ browser }) => {
   page.on('pageerror', (error) => console.log(`[scale] page error: ${error.message}`));
 
   const cdp = PROFILES ? await context.newCDPSession(page) : null;
+  sampler = cdp;
+  await cdp?.send('HeapProfiler.startSampling', { samplingInterval: 65_536 });
   await cdp?.send('Profiler.enable');
   await cdp?.send('Profiler.setSamplingInterval', { interval: 1000 });
 

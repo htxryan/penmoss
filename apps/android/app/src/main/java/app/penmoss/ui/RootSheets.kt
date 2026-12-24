@@ -20,6 +20,7 @@ import app.penmoss.ui.common.NoteItem
 import app.penmoss.ui.common.NoteSelection
 import app.penmoss.ui.common.Picked
 import app.penmoss.ui.common.Said
+import app.penmoss.ui.common.SaidUndoable
 import app.penmoss.ui.common.SnackbarTone
 import app.penmoss.ui.common.moveNotesAndSay
 import app.penmoss.ui.common.say
@@ -30,6 +31,7 @@ import app.penmoss.ui.folders.TransferWords
 import app.penmoss.ui.folders.createFolderAndSay
 import app.penmoss.ui.folders.deleteFolderAndSay
 import app.penmoss.ui.folders.duplicateNote
+import app.penmoss.ui.folders.folderWhere
 import app.penmoss.ui.folders.moveFolderAndSay
 import app.penmoss.ui.folders.moveNoteAndSay
 import app.penmoss.ui.folders.renameFolderAndSay
@@ -97,6 +99,7 @@ internal class RootSheets(
     private val screenScope: CoroutineScope,
     private val keep: (suspend CoroutineScope.() -> Unit) -> Unit,
     private val say: (Said) -> Unit,
+    private val sayUndoable: (Said, suspend () -> Said?) -> Unit,
     private val openNote: (String) -> Unit,
     private val newNote: (String?) -> Unit,
 ) {
@@ -240,7 +243,7 @@ internal class RootSheets(
             graph.api.setFolderKeys(folderId, prefix, floor, inherit)
             graph.sync.syncNow()
         }.onFailure { err ->
-            snackbar.showSnackbar(err.message ?: "Could not update key counter.")
+            say(Said(err.message ?: "Couldn’t change the key counter.", SnackbarTone.Error))
         }
         folderKeyCounter = null
     }
@@ -255,7 +258,7 @@ internal class RootSheets(
             graph.api.migrateFolderKeys(folderId, prefix, apply = true)
             graph.sync.syncNow()
         }.onFailure { err ->
-            snackbar.showSnackbar(err.message ?: "Could not migrate keys.")
+            say(Said(err.message ?: "Couldn’t migrate the keys.", SnackbarTone.Error))
         }
         folderMigratingKeys = null
     }
@@ -267,6 +270,8 @@ internal class RootSheets(
     fun renameFolder(id: String, name: String) {
         keep { say(renameFolderAndSay(graph, id, name)) }
     }
+
+    private fun sayMoved(moved: SaidUndoable) = moved.through(say, sayUndoable)
 
     fun moveFolder(id: String, parent: String?) {
         keep {
@@ -286,7 +291,7 @@ internal class RootSheets(
                 )
                 return@keep
             }
-            say(moveFolderAndSay(graph, id, parent))
+            sayMoved(moveFolderAndSay(graph, id, parent))
         }
     }
 
@@ -305,11 +310,11 @@ internal class RootSheets(
                 }
                 is ClashChoice.RenameMoving -> {
                     graph.store.folders.renameFolder(clash.movingId, choice.name)
-                    say(moveFolderAndSay(graph, clash.movingId, clash.parentId))
+                    sayMoved(moveFolderAndSay(graph, clash.movingId, clash.parentId))
                 }
                 is ClashChoice.RenameThere -> {
                     graph.store.folders.renameFolder(clash.existingId, choice.name)
-                    say(moveFolderAndSay(graph, clash.movingId, clash.parentId))
+                    sayMoved(moveFolderAndSay(graph, clash.movingId, clash.parentId))
                 }
             }
         }
@@ -439,15 +444,13 @@ internal class RootSheets(
 
     /** Moves one note to [folder] (null: the top level), and says so. */
     fun moveNote(noteId: String, folder: String?) {
-        keep { say(moveNoteAndSay(graph, noteId, folder)) }
+        keep { sayMoved(moveNoteAndSay(graph, noteId, folder)) }
     }
 
     /** Moves the notes chosen to [folder] (null: the top level) in one pick (A652), and says so. */
     fun moveNotes(picked: List<Picked>, folder: String?) {
         keep {
-            val name = folder?.let { id -> graph.store.folders.observeFolders().first().firstOrNull { it.id == id }?.name?.ifBlank { null } }
-                ?: if (folder == null) Items.THE_TOP_LEVEL else "the folder"
-            say(moveNotesAndSay(graph.store, picked.map { it.id }, folder, name) { graph.sync.requestSync() })
+            sayMoved(moveNotesAndSay(graph.store, picked.map { it.id }, folder, folderWhere(graph, folder)) { graph.sync.requestSync() })
         }
     }
 }

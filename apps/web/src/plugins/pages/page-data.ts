@@ -84,7 +84,7 @@ export function webPageData(source: GitSource): PageData {
       if (wanted.length === 0) return [];
       const entries = new Map(source.notes.list().map((entry) => [entry.id, entry] as const));
       const hits: (PageNoteHit & { rank: number; at: number })[] = [];
-      for (const note of await source.notes.localTexts()) {
+      for (const note of await (source.notes.heldTexts() ?? source.notes.localTexts())) {
         const entry = entries.get(note.noteId);
         const title = entry?.title ?? note.title ?? '';
         const haystack =

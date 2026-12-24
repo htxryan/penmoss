@@ -35,6 +35,7 @@ import app.penmoss.engine.settings.Bookmark
 import app.penmoss.engine.settings.Bookmarks
 import app.penmoss.engine.settings.FontSettings
 import app.penmoss.engine.settings.QuickAccess
+import app.penmoss.ui.common.Said
 import app.penmoss.ui.common.SnackbarTone
 import app.penmoss.ui.common.readableTheme
 import app.penmoss.ui.common.say
@@ -58,32 +59,38 @@ private val DEFAULT_FONTS = ToEditor.Fonts(
 /**
  * Pins [noteId] to Quick Access or unpins it (T51, A946), a note's or a base's; what to say.
  */
-internal fun toggleQuickAccess(graph: NotebookGraph, noteId: String): String {
+internal fun toggleQuickAccess(graph: NotebookGraph, noteId: String): Said {
     val now = graph.device.settings.value
     val next = Bookmarks.toggledNote(now.settings.bookmarks, noteId)
     return when {
-        !now.known -> "Quick Access can be changed once the phone has synced with Penmoss."
-        next == null -> "Quick Access is full: it holds ${QuickAccess.MAX} bookmarks. Remove one to pin this note."
+        !now.known -> Said(QUICK_ACCESS_UNKNOWN, SnackbarTone.Error)
+        next == null -> Said("Quick Access is full: it holds ${QuickAccess.MAX} bookmarks. Remove one to pin this note.", SnackbarTone.Error)
         else -> {
             graph.device.changeSettings(Bookmarks.settings(next))
-            if (noteId in Bookmarks.notes(next)) "Pinned to Quick Access." else "Unpinned from Quick Access."
+            Said(if (noteId in Bookmarks.notes(next)) "Pinned to Quick Access." else "Unpinned from Quick Access.", SnackbarTone.Done)
         }
     }
 }
+
+private const val QUICK_ACCESS_UNKNOWN = "Quick Access can be changed once the phone has synced with Penmoss."
 
 /**
  * Adds the heading above the caret to Quick Access (PEN-370), [heading] as the note shows it;
  * what to say.
  */
-internal fun bookmarkHeading(graph: NotebookGraph, noteId: String, heading: String?): String {
+internal fun bookmarkHeading(graph: NotebookGraph, noteId: String, heading: String?): Said {
     val now = graph.device.settings.value
-    if (!now.known) return "Quick Access can be changed once the phone has synced with Penmoss."
+    if (!now.known) return Said(QUICK_ACCESS_UNKNOWN, SnackbarTone.Error)
     val text = heading?.trim().orEmpty()
-    if (text.isEmpty()) return "Put the cursor under a heading to add it to Quick Access."
+    if (text.isEmpty()) return Said("Put the cursor under a heading to add it to Quick Access.", SnackbarTone.Info)
     val item = Bookmark.Heading(Bookmarks.newId("heading"), noteId, text.take(SearchNavCore.MAX_BOOKMARK_NAME))
-    if (Bookmarks.find(now.settings.bookmarks, item) != null) return "“$text” is already in Quick Access."
+    if (Bookmarks.find(now.settings.bookmarks, item) != null) return Said("“$text” is already in Quick Access.", SnackbarTone.Info)
     val ok = graph.device.changeBookmarks { Bookmarks.added(it, item) }
-    return if (ok) "Added “$text” to Quick Access." else "Quick Access is full: it holds ${QuickAccess.MAX} bookmarks. Remove one to add this heading."
+    return if (ok) {
+        Said("Added “$text” to Quick Access.", SnackbarTone.Done)
+    } else {
+        Said("Quick Access is full: it holds ${QuickAccess.MAX} bookmarks. Remove one to add this heading.", SnackbarTone.Error)
+    }
 }
 
 /**
@@ -157,7 +164,7 @@ internal fun rememberNoteScreenModel(
     val typing = imeVisible || hasHardwareKeyboard(configuration)
     LaunchedEffect(note.services, typing) { note.services.setIme(ToEditor.Ime(typing)) }
 
-    LaunchedEffect(note.controller) { note.controller.notices.collect { note.snackbar.showSnackbar(it) } }
+    LaunchedEffect(note.controller) { note.controller.notices.collect { note.say(Said(it, SnackbarTone.Info)) } }
     LaunchedEffect(note.services) {
         note.copies.collect { (copy, merged) ->
             val shown = note.snackbar.showSnackbar(
@@ -197,7 +204,7 @@ internal fun rememberNoteScreenModel(
     }
 
     LaunchedEffect(note.tools) {
-        note.tools.clips.collect { clip -> NoteClipboard.write(context, clip)?.let { launch { note.snackbar.showSnackbar(it) } } }
+        note.tools.clips.collect { clip -> NoteClipboard.write(context, clip)?.let { note.say(Said(it, SnackbarTone.Error)) } }
     }
     LaunchedEffect(note.tools) {
         note.tools.deleted.collect { label ->

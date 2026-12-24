@@ -112,7 +112,7 @@ export type InvariantName =
   | 'createdPeriodicTitleMatches'
   | 'baseEmbedTargetXorYaml'
   | 'commentDeliveryReasonOnlyFailed'
-  | 'foundCurrentInRange'
+  | 'foundCountsAgree'
   | 'extractAskBothNullOrBothPresent'
   | 'pluginKindMatchesPluginId'
   | 'blockPluginsTotalBundleSize';

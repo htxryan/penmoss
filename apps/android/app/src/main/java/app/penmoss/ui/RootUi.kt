@@ -43,6 +43,8 @@ import app.penmoss.ui.common.SnackbarTone
 import app.penmoss.ui.common.copyText
 import app.penmoss.ui.common.moveNotesToTrashWithUndo
 import app.penmoss.ui.common.say
+import app.penmoss.ui.common.sayNow
+import app.penmoss.ui.common.sayWithUndo
 import app.penmoss.ui.folders.ClashChoice
 import app.penmoss.ui.folders.FolderClash
 import app.penmoss.ui.folders.TransferJob
@@ -53,7 +55,6 @@ import app.penmoss.ui.note.agentReferenceIn
 import app.penmoss.ui.note.toggleQuickAccess
 import app.penmoss.ui.plugins.NewItemChoice
 import app.penmoss.ui.settings.SettingsRoutes
-import app.penmoss.ui.tags.TAG_UNDO_MS
 import app.penmoss.ui.tags.TagNotesTarget
 import app.penmoss.ui.trash.moveToTrashWithUndo
 import app.penmoss.ui.trash.trashRefusedMessage
@@ -63,7 +64,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * What a git notebook's screens share (A6): the navigation ([navActions]), the snackbar over every
@@ -110,6 +110,7 @@ internal class RootUi(
         screenScope = screenScope,
         keep = ::keep,
         say = ::say,
+        sayUndoable = ::sayUndoable,
         openNote = navActions::openNote,
         newNote = navActions::newNote,
     )
@@ -231,7 +232,7 @@ internal class RootUi(
                 else -> "Added to Quick Access." to SnackbarTone.Done
             }
         }
-        graph.device.scope.launch { snackbar.say(said.first, said.second) }
+        graph.device.scope.launch { snackbar.sayNow(Said(said.first, said.second)) }
     }
 
     // Outlives the screen: the move to Trash the person asked for, and its Undo, over every screen.
@@ -242,12 +243,7 @@ internal class RootUi(
 
     /** Copy Agent Reference from a list (T52 item 4): read from Room, said over every screen. */
     fun copyAgentReference(id: String) {
-        screenScope.launch {
-            val said = agentReferenceIn(graph, id)?.let { AgentReference.copy(context, it) }
-                ?: "This note isn’t on this phone any more"
-            snackbar.currentSnackbarData?.dismiss()
-            snackbar.say(said, if (said == AgentReference.COPIED) SnackbarTone.Done else SnackbarTone.Error)
-        }
+        screenScope.launch { say(AgentReference.copyAndSay(context, agentReferenceIn(graph, id))) }
     }
 
     /**
@@ -256,26 +252,16 @@ internal class RootUi(
      * gone there is no snackbar to show, and nothing waits on one.
      */
     fun say(said: Said) {
-        screenScope.launch {
-            snackbar.currentSnackbarData?.dismiss()
-            snackbar.say(said.text, said.tone)
-        }
+        screenScope.launch { snackbar.sayNow(said) }
     }
 
     /**
-     * [said] with Undo for [TAG_UNDO_MS], as the Mac's toast (a base's Set Property…); a press
+     * [said] with Undo for a while, as the Mac's toast (a base's Set Property…); a press
      * runs [undo], and what it says, if anything, is said next.
      */
     fun sayUndoable(said: Said, undo: suspend () -> Said?) {
         screenScope.launch {
-            snackbar.currentSnackbarData?.dismiss()
-            val undone = withTimeoutOrNull(TAG_UNDO_MS) {
-                snackbar.say(said.text, said.tone, actionLabel = "Undo", duration = SnackbarDuration.Indefinite)
-            } == SnackbarResult.ActionPerformed
-            if (!undone) {
-                snackbar.currentSnackbarData?.dismiss()
-                return@launch
-            }
+            if (!snackbar.sayWithUndo(said)) return@launch
             val back = undo() ?: return@launch
             snackbar.say(back.text, back.tone)
         }
@@ -360,7 +346,7 @@ internal fun RootUi.pinnedNote(id: String): Boolean {
 
 /** Pin to or Unpin from Quick Access, saying which. */
 internal fun RootUi.pinNote(id: String) {
-    say(Said(toggleQuickAccess(graph, id), SnackbarTone.Done))
+    say(toggleQuickAccess(graph, id))
 }
 
 /** Over the screen's own top bar while notes are chosen (A652); Back ends it first. */

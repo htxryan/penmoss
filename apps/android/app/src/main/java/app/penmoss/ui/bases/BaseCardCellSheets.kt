@@ -41,6 +41,7 @@ import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.counted
 import app.penmoss.ui.common.noteCount
 import app.penmoss.ui.common.roles
+import app.penmoss.ui.common.typedNumber
 import app.penmoss.ui.note.EditOptionsSheet
 import app.penmoss.ui.note.OptionChip
 import app.penmoss.ui.note.OptionPickerSheet
@@ -48,6 +49,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
+import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -170,34 +172,23 @@ internal fun BaseBulkPropertySheet(
     val entry = reply.schema[propName]
     val type = entry?.type ?: reply.property(chosenId)?.type ?: "text"
     val options = if (type == "select" || type == "multiselect") entry?.options.orEmpty() else emptyList()
-    val listLike = isBulkListPropertyType(type)
     val ops = bulkPropertyOps(type)
     val effectiveOp = effectiveBulkPropertyOp(type, op)
     val rowsById = remember(reply.rows) { reply.rows.associateBy { it.id } }
 
-    val canApply = when {
-        propName.isBlank() || selectedIds.isEmpty() -> false
-        effectiveOp == "clear" -> true
-        type == "checkbox" -> true
-        type == "select" -> chosenOptions.isNotEmpty() || text.isNotBlank()
-        type == "multiselect" -> chosenOptions.isNotEmpty() || text.isNotBlank()
-        else -> cellValue(type, text) != null
-    }
+    // The value to set, or null until there is one: Clear is how a property is emptied (A2042).
+    val incomingValue: JsonElement? = when {
+        effectiveOp == "clear" -> null
+        type == "checkbox" -> JsonPrimitive(checked)
+        type == "select" -> chosenOptions.firstOrNull()?.let(::JsonPrimitive) ?: cellValue(type, text)
+        type == "multiselect" -> JsonArray((chosenOptions.map(::JsonPrimitive) + (cellValue("list", text) as JsonArray)).distinct())
+        else -> cellValue(type, text)
+    }?.takeUnless { it is JsonNull || it is JsonArray && it.isEmpty() }
+    val canApply = propName.isNotBlank() && selectedIds.isNotEmpty() && (effectiveOp == "clear" || incomingValue != null)
 
     val apply = {
         val values = LinkedHashMap<String, JsonElement>()
         val prior = LinkedHashMap<String, JsonElement>()
-        val incomingValue: JsonElement? = when {
-            effectiveOp == "clear" -> null
-            type == "checkbox" -> JsonPrimitive(checked)
-            type == "select" -> JsonPrimitive(chosenOptions.firstOrNull() ?: text.trim())
-            listLike -> {
-                val parsed = text.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-                val items = if (type == "multiselect") (chosenOptions + parsed).distinct() else parsed
-                JsonArray(items.map(::JsonPrimitive))
-            }
-            else -> cellValue(type, text)
-        }
         for (noteId in selectedIds) {
             val row = rowsById[noteId]
             val current = row?.values?.get(chosenId) ?: row?.values?.get("note.$propName") ?: row?.values?.get(propName)
@@ -273,6 +264,7 @@ internal fun BaseBulkPropertySheet(
                                     .testTag("baseBulkPropertyValue")
                                     .typedLength("baseBulkProperty", "other", text),
                             )
+                            if (cellValue(type, text) == null) CellProblem(type, Modifier.padding(horizontal = 24.dp))
                         }
                     }
                 }
@@ -361,22 +353,34 @@ internal fun BaseCellSheet(graph: NotebookGraph, state: BaseScreenState, reply: 
                 keyboardActions = KeyboardActions(onDone = { save() }),
                 modifier = Modifier.fillMaxWidth().testTag("baseCellField").typedLength("baseCell", "other", text),
             )
-            if (parsed == null) Text(cellProblem(type), Modifier.padding(top = 8.dp), style = MaterialTheme.roles.help, color = MaterialTheme.colorScheme.error)
+            if (parsed == null) CellProblem(type)
         }
     }
 }
 
-/** A cell's text as the value its type stores, or null when it can't be one. */
+private const val DAY = """\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])"""
+private val DATE = Regex(DAY)
+private val DATE_TIME = Regex("""$DAY[T ]([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d+)?)?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)?""")
+
+/**
+ * A cell's text as the value its type stores, or null when it can't be one, read as core's
+ * `propertyFromInput` reads every app's fields: nothing typed empties it, and a time may follow
+ * its day after a space.
+ */
 internal fun cellValue(type: String, text: String): JsonElement? {
     val value = text.trim()
-    return when (type) {
-        "number" -> if (value.isEmpty()) JsonNull else value.replace(",", "").toDoubleOrNull()?.let { if (it % 1.0 == 0.0) JsonPrimitive(it.toLong()) else JsonPrimitive(it) }
-        "date" -> if (value.isEmpty() || Regex("""\d{4}-\d{2}-\d{2}""").matches(value)) JsonPrimitive(value) else null
-        "datetime" -> if (value.isEmpty() || Regex("""\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2})?)?""").matches(value)) JsonPrimitive(value) else null
-        "list", "tags" -> JsonArray(value.split(",").map { it.trim() }.filter { it.isNotEmpty() }.map(::JsonPrimitive))
-        else -> JsonPrimitive(text)
+    return when {
+        type == "list" || type == "tags" -> JsonArray(value.split(",").map { it.trim() }.filter { it.isNotEmpty() }.distinct().map(::JsonPrimitive))
+        value.isEmpty() -> JsonNull
+        type == "number" -> typedNumber(value)?.let { if (it % 1.0 == 0.0 && abs(it) < WHOLE_MAX) JsonPrimitive(it.toLong()) else JsonPrimitive(it) }
+        type == "date" -> value.takeIf(DATE::matches)?.let(::JsonPrimitive)
+        type == "datetime" -> value.takeIf(DATE_TIME::matches)?.let { JsonPrimitive(it.replace(' ', 'T')) }
+        else -> JsonPrimitive(value)
     }
 }
+
+/** Above this a whole number is no longer exact, so it stays as it was read. */
+private const val WHOLE_MAX = 9e15
 
 private fun cellHint(type: String) = when (type) {
     "number" -> "Such as 4.5"
@@ -386,7 +390,13 @@ private fun cellHint(type: String) = when (type) {
     else -> ""
 }
 
+/** Why what is typed can't be saved, under its field. */
+@Composable
+private fun CellProblem(type: String, modifier: Modifier = Modifier) =
+    Text(cellProblem(type), modifier.padding(top = 8.dp), style = MaterialTheme.roles.help, color = MaterialTheme.colorScheme.error)
+
 private fun cellProblem(type: String) = when (type) {
     "number" -> "Write a number, such as 4.5."
+    "datetime" -> "Write a date and time as YYYY-MM-DD HH:MM."
     else -> "Write a date as YYYY-MM-DD."
 }

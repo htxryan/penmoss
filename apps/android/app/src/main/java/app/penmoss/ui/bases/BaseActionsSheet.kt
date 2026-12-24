@@ -84,7 +84,7 @@ internal fun BaseActionsSheet(
                 if (pinned) "note.menu.quick-access.unpin" else "note.menu.quick-access.pin",
                 {
                     then(null)
-                    say(Said(toggleQuickAccess(graph, state.baseId), SnackbarTone.Done))
+                    say(toggleQuickAccess(graph, state.baseId))
                 },
             )
             // While the Homepage plugin is on in the Primary Notebook (PEN-389).

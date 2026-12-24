@@ -90,12 +90,14 @@ import app.penmoss.ui.common.LucideGlyph
 import app.penmoss.ui.common.OutlinedButton
 import app.penmoss.ui.common.PenmossDialog
 import app.penmoss.ui.common.PenmossSnackbar
+import app.penmoss.ui.common.Said
 import app.penmoss.ui.common.SnackbarTone
 import app.penmoss.ui.common.TextButton
 import app.penmoss.ui.common.clockTime
 import app.penmoss.ui.common.counted
 import app.penmoss.ui.common.roles
 import app.penmoss.ui.common.say
+import app.penmoss.ui.common.sayNow
 import app.penmoss.ui.common.shortWhen
 import app.penmoss.ui.settings.SettingsIcons
 import kotlinx.coroutines.launch
@@ -162,7 +164,7 @@ fun HistoryScreen(
                     onRevert = { onRevert(version.id) },
                     onCopy = { detail ->
                         clipboard.setText(AnnotatedString(bodyOf(detail.markdown)))
-                        scope.launch { snackbar.say("Copied the text of this version.", SnackbarTone.Done) }
+                        scope.launch { snackbar.sayNow(Said("Copied the text of this version.", SnackbarTone.Done)) }
                     },
                 )
             } else {

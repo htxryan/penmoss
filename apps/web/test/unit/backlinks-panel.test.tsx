@@ -56,6 +56,7 @@ function standIn() {
       },
     ],
     localTexts: texts,
+    heldTexts: () => null,
   } as unknown as Notes;
   const directory = { title: (id: string) => list.find((each) => each.id === id)?.title ?? null };
   return {

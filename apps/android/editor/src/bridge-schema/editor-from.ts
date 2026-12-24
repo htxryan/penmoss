@@ -486,10 +486,11 @@ export const FROM_EDITOR_PROTOCOL: ProtocolSpec = {
       family: 'parity',
       hasNoteId: true,
       overrideNoteId: true,
-      invariant: 'foundCurrentInRange',
+      invariant: 'foundCountsAgree',
       fields: [
         { name: 'pattern', type: f.enum('FindPattern') },
         { name: 'count', type: f.int({ min: 0, max: BRIDGE_LIMITS.MAX_FIND_MATCHES }) },
+        { name: 'replaceable', type: f.int({ min: 0, max: BRIDGE_LIMITS.MAX_FIND_MATCHES }) },
         { name: 'current', type: f.int({ min: -1 }) },
         { name: 'editable', type: f.bool() },
       ],

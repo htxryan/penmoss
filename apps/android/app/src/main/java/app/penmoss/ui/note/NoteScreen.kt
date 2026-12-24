@@ -73,6 +73,7 @@ import app.penmoss.ui.keys.NoteActions
 import app.penmoss.ui.keys.NoteCommands
 import app.penmoss.ui.plugins.OpenLinkDialog
 import app.penmoss.ui.plugins.rememberFeatureOn
+import app.penmoss.ui.trash.InTrashNotice
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -201,7 +202,6 @@ fun NoteRoute(
                 )
             }
         },
-        snackbarHost = { SnackbarHost(note.snackbar) { PenmossSnackbar(it) } },
     ) { padding ->
         val noteKey = note.placed?.noteKey?.takeIf { LocalNoteKeys.current }
         val colliding by remember(noteKey, noteId) {
@@ -210,6 +210,7 @@ fun NoteRoute(
         }.collectAsStateWithLifecycle(emptyList())
 
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
+            if (!note.makingPeriodic && !note.lightbox && note.drawing == null) InTrashNotice(graph, noteId, "note", nav.say)
             note.ownCopy?.takeIf { note.drawing == null }?.let { copy ->
                 CopyNotice(copy.title, onOpen = { nav.onOpenNote(copy.id) }, onDismiss = { note.ownCopy = null })
             }
@@ -263,6 +264,8 @@ fun NoteRoute(
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
+                // Over the note, clear of the format bar and the keyboard, which a Scaffold's own would cover or sit under.
+                SnackbarHost(note.snackbar, Modifier.align(Alignment.BottomCenter)) { PenmossSnackbar(it) }
             }
             if (!note.lightbox && note.drawing == null && showsFormatBar(note.editable, source, format)) {
                 FormatBar(
