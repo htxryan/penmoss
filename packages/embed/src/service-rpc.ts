@@ -17,6 +17,8 @@ export interface ServiceCalls {
     query: string,
     options?: { readonly limit?: number; readonly ids?: readonly string[] },
   ): Promise<{ readonly floor: number; readonly hits: MeaningHit[] } | null>;
+  /** Search opened: the model is made ready (A2060). */
+  wake(): Promise<void>;
   setEnabled(enabled: boolean): Promise<ServiceStatus>;
   /** Delete Model… (A1566): off, then the model and its vectors deleted. */
   removeModel(): Promise<ServiceStatus>;
@@ -30,6 +32,7 @@ const METHODS: ReadonlySet<string> = new Set<ServiceMethod>([
   'update',
   'close',
   'search',
+  'wake',
   'setEnabled',
   'removeModel',
   'removeIndex',
@@ -70,6 +73,7 @@ export function serviceCalls(service: MeaningService): ServiceCalls {
       const floor = service.floor();
       return hits && floor !== null ? { floor, hits } : null;
     },
+    wake: () => Promise.resolve(service.wake()),
     setEnabled: (enabled) => service.setEnabled(enabled),
     removeModel: () => service.removeModel(),
     removeIndex: () => service.removeIndex(),
@@ -88,6 +92,8 @@ function dispatch(calls: ServiceCalls, request: ServiceRequest): Promise<unknown
       return calls.close(...(args as Parameters<ServiceCalls['close']>));
     case 'search':
       return calls.search(...(args as Parameters<ServiceCalls['search']>));
+    case 'wake':
+      return calls.wake();
     case 'setEnabled':
       return calls.setEnabled(...(args as Parameters<ServiceCalls['setEnabled']>));
     case 'removeModel':
@@ -149,6 +155,7 @@ export function serviceClient(
     update: (notebookId, notes) => call('update', notebookId, notes),
     close: (notebookId) => call('close', notebookId),
     search: (notebookId, query, options) => call('search', notebookId, query, options ?? {}),
+    wake: () => call('wake'),
     setEnabled: (enabled) => call('setEnabled', enabled),
     removeModel: () => call('removeModel'),
     removeIndex: () => call('removeIndex'),

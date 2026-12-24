@@ -64,6 +64,7 @@ describe('Settings → Semantic Search (T78)', () => {
     update: () => Promise.resolve([]),
     close: () => Promise.resolve(),
     search: () => Promise.resolve(null),
+    wake: () => Promise.resolve(),
     setEnabled: (on) => {
       asked.push(on);
       // Off keeps the model (A1566): On opens it again, unless Delete Model took it.

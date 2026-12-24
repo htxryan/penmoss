@@ -13,6 +13,8 @@ import { channelOf } from '@penmoss/analytics';
 import { penmossHome } from '@penmoss/core/node/home';
 import { NodeMeaning } from '@penmoss/embed';
 import { CLI_FLAG } from './local-agents';
+import { forkModel } from './model-fork';
+import { modelPort, restAfterFrom } from './model-port';
 import { previewPage, registerPreviewScheme } from './page-preview';
 
 app.dock?.hide();
@@ -74,12 +76,16 @@ const at = process.argv.indexOf(CLI_FLAG);
 // switch (in development, the app's folder first).
 const self = process.argv.slice(1, at + 1).map((arg) => (arg === '.' ? app.getAppPath() : arg));
 
-// Search by meaning (T75, A1152): onnxruntime-web's WASM and the embedding worker are bundled
-// beside this file (dist/ort, dist/embed-worker.cjs), inside app.asar.
+// Search by meaning (T75, A1152): onnxruntime-web's WASM is bundled beside this file (dist/ort),
+// inside app.asar. `penmoss mcp` runs the model in a process of its own while it is used (A2060).
 const meaning = new NodeMeaning({
   home: penmossHome(),
   wasmPaths: join(__dirname, 'ort'),
-  workerPath: join(__dirname, 'embed-worker.cjs'),
+  host: async () => {
+    await app.whenReady();
+    return modelPort(forkModel());
+  },
+  ...restAfterFrom(process.env),
 });
 
 // Usage analytics (PEN-137): the CLI's and its MCP server's events carry the app's version.

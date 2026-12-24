@@ -256,6 +256,11 @@ export class SearchService {
     this.deps.meaning?.schedule();
   }
 
+  /** A search that uses meaning is about to be typed: its model, at rest, is made ready (A2060). */
+  wake(): void {
+    this.deps.meaning?.wake();
+  }
+
   /** Builds or updates the offline index (search calls it; opening search warms it). */
   async refresh(): Promise<void> {
     if (!this.stale && this.index) return;

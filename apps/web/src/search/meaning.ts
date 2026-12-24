@@ -145,6 +145,11 @@ export class NotebookMeaning {
     }, delayMs);
   }
 
+  /** Search opened: the service has its model ready by the time the words are typed (A2060). */
+  wake(): void {
+    if (this.ready()) void bestEffort(this.bridge.wake());
+  }
+
   /** Meaning's hits and floor, or null: then the notebook searches by words alone. */
   async search(
     query: string,

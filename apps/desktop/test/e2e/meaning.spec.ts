@@ -1,5 +1,6 @@
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, statSync, symlinkSync } from 'node:fs';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { EMBEDDING_GEMMA, fetchModel, modelId, modelPaths, vectorsDir } from '@penmoss/embed';
@@ -8,7 +9,9 @@ import { expect, test, type ElectronApplication } from '@playwright/test';
 import type { DesktopMeaningNote, DesktopMeaningStatus } from '@penmoss/host-api';
 import {
   answerChecks,
+  bareRepository,
   dataDir,
+  DESKTOP,
   gitNotebook,
   go,
   launch,
@@ -54,10 +57,10 @@ function meaningHome(copy = false): string {
   return home;
 }
 
-async function start(home: string): Promise<Launched> {
+async function start(home: string, env: Record<string, string> = {}): Promise<Launched> {
   const launched = await launch({
     offline: true,
-    env: { PENMOSS_HOME: home, PENMOSS_TEST_MEANING: 'no-download' },
+    env: { PENMOSS_HOME: home, PENMOSS_TEST_MEANING: 'no-download', ...env },
   });
   opened.push(launched);
   return launched;
@@ -198,6 +201,133 @@ test('a crash is restarted, the page searching by words meanwhile', async () => 
   expect(
     (await search(app, 'keep the computers running during a blackout')).answer?.hits[0]?.id,
   ).toBe('ups');
+});
+
+/** The app's processes of this name: each one's id and memory (MB). */
+const processesNamed = (app: ElectronApplication, name: string) =>
+  app.evaluate(
+    ({ app: electron }, wanted) =>
+      electron
+        .getAppMetrics()
+        .filter((each) => each.name === wanted)
+        .map((each) => ({ pid: each.pid, mb: Math.round(each.memory.workingSetSize / 1000) })),
+    name,
+  );
+
+test('the model’s process is there only while meaning is used, and its memory goes with it (A2060)', async () => {
+  const { app } = await start(meaningHome(), { PENMOSS_TEST_MEANING_REST_MS: '3000' });
+  const model = () => processesNamed(app, 'Penmoss Semantic Search Model');
+  const service = async () => (await processesNamed(app, 'Penmoss Semantic Search'))[0]!.mb;
+  const question = 'keep the computers running during a blackout';
+  await untilStarted(app);
+  await untilReady(app, 1, 0);
+  // Nothing to index: it was not started.
+  expect(await model()).toEqual([]);
+  await send(app, NOTES);
+  await untilReady(app);
+  const [working] = await model();
+  expect(working!.mb).toBeGreaterThan(200);
+  await expect.poll(model, { timeout: 30_000 }).toEqual([]);
+  console.log(
+    `[A2060] the model used ${working!.mb} MB; the service, resting: ${await service()} MB`,
+  );
+  expect(await service()).toBeLessThan(250);
+  // Search opened: ready by the time the words are typed, and gone again after.
+  await inPage(app, 'window.penmossDesktop.meaning.wake()');
+  await expect.poll(async () => (await model()).length).toBe(1);
+  const answered = await search(app, question);
+  expect(answered.answer?.hits[0]?.id).toBe('ups');
+  await expect.poll(model, { timeout: 30_000 }).toEqual([]);
+  // From rest, a search waits for the model and answers; and one it was killed under starts it again.
+  const cold = await search(app, question);
+  console.log(`[A2060] a query from rest took ${Math.round(cold.ms)} ms`);
+  expect(cold.answer?.hits[0]?.id).toBe('ups');
+  const [running] = await model();
+  process.kill(running!.pid, 'SIGKILL');
+  await expect
+    .poll(async () => (await search(app, question)).answer?.hits[0]?.id, { timeout: 30_000 })
+    .toBe('ups');
+  expect((await model())[0]!.pid).not.toBe(running!.pid);
+  expect((await status(app))?.generation).toBe(1);
+});
+
+test('an agent’s penmoss mcp runs the model only while it is used, and leaves none behind (A2060)', async () => {
+  const home = meaningHome();
+  const gitconfig = join(home, 'gitconfig');
+  writeFileSync(gitconfig, '[user]\n  name = Ryan\n  email = ryan@example.invalid\n');
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    PENMOSS_HOME: home,
+    GIT_CONFIG_GLOBAL: gitconfig,
+    GIT_CONFIG_NOSYSTEM: '1',
+    PENMOSS_ANALYTICS: 'off',
+    PENMOSS_TEST_MEANING_REST_MS: '3000',
+  };
+  const electron = createRequire(import.meta.url)('electron') as unknown as string;
+  const cli = (...args: string[]) => {
+    const ran = spawnSync(electron, [DESKTOP, '--penmoss-cli', ...args], { env, encoding: 'utf8' });
+    expect(ran.status, ran.stderr).toBe(0);
+  };
+  cli('notebook', 'add', `file://${bareRepository()}`, '--name', 'notes');
+  for (const { title, sections } of NOTES) cli('new', title!, '--text', sections![0]!.text);
+
+  const server = spawn(electron, [DESKTOP, '--penmoss-cli', 'mcp', '--notebook', 'notes'], { env });
+  let out = '';
+  let log = '';
+  server.stdout.on('data', (chunk: Buffer) => (out += chunk.toString()));
+  server.stderr.on('data', (chunk: Buffer) => (log += chunk.toString()));
+  /** The model's processes: Node services this server started, itself or through Chromium's zygote. */
+  const models = () =>
+    execFileSync('ps', ['-axww', '-o', 'pid=,ppid=,command='], { encoding: 'utf8' })
+      .split('\n')
+      .filter((line) => line.includes('node.mojom.NodeService') && line.includes('Penmoss CLI'))
+      .map((line) => Number(line.trim().split(/\s+/)[0]));
+  const before = models();
+  const mine = () => models().filter((pid) => !before.includes(pid));
+  let next = 1;
+  const ask = async (method: string, params: object) => {
+    const id = next++;
+    server.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
+    const reply = () =>
+      out
+        .split('\n')
+        .filter(Boolean)
+        .map(
+          (line) => JSON.parse(line) as { id?: number; result?: { structuredContent?: unknown } },
+        )
+        .find((each) => each.id === id);
+    await expect.poll(reply, { timeout: 60_000, message: log }).toBeTruthy();
+    return reply()!.result!;
+  };
+  const byMeaning = async () => {
+    const from = performance.now();
+    const { structuredContent } = await ask('tools/call', {
+      name: 'search_notes',
+      arguments: { query: 'keep the computers running during a blackout', mode: 'semantic' },
+    });
+    const { results } = structuredContent as { results: { title: string }[] };
+    console.log(`[A2060] an agent's search by meaning: ${Math.round(performance.now() - from)} ms`);
+    return results[0]?.title;
+  };
+  try {
+    await ask('initialize', {
+      protocolVersion: '2025-06-18',
+      capabilities: {},
+      clientInfo: { name: 'claude-code', version: '1' },
+    });
+    expect(await byMeaning(), log).toBe('UPS shutdown');
+    expect(mine()).toHaveLength(1);
+    await expect.poll(mine, { timeout: 30_000 }).toEqual([]);
+    expect(await byMeaning(), log).toBe('UPS shutdown');
+    expect(mine()).toHaveLength(1);
+    // The agent goes while the model is open: so does its process.
+    const exited = new Promise((resolve) => server.once('exit', resolve));
+    server.stdin.end();
+    await exited;
+    await expect.poll(mine, { timeout: 10_000 }).toEqual([]);
+  } finally {
+    server.kill('SIGKILL');
+  }
 });
 
 test('Settings → Semantic Search: Off keeps the model, and Delete Model removes it and the vectors, after a click (A1158, A1566)', async () => {

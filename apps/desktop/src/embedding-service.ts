@@ -1,7 +1,8 @@
 /**
  * Search by meaning's service on the Mac (T76, A1152, A1157, A1158): main forks it as a
- * utilityProcess (`dist/embed-utility.cjs`), which holds the model, the indexing lease and one
- * index per open notebook, off every UI thread. The page reaches it through main's named calls
+ * utilityProcess (`dist/embed-utility.cjs`), which holds the indexing lease and one index per
+ * open notebook, off every UI thread, and has the model in a further process while it is used
+ * (A2060, `model-fork.ts`). The page reaches it through main's named calls
  * (`penmossDesktop.meaning`), which main relays over the process's port. A crash is restarted,
  * a little later each time; meanwhile the page searches by words alone. Each start has a new
  * `generation`, so the page knows to send its notes again.
@@ -165,6 +166,11 @@ export class EmbeddingService {
     options: { readonly limit?: number; readonly ids?: readonly string[] },
   ): Promise<{ readonly floor: number; readonly hits: MeaningHit[] } | null> {
     return (await this.client?.search(notebookId, query, options).catch(this.failed(null))) ?? null;
+  }
+
+  /** Search opened in a window: the model, at rest since it was last used, is made ready (A2060). */
+  async wake(): Promise<void> {
+    await this.client?.wake().catch(this.failed(undefined));
   }
 
   /** Settings → Semantic Search (A1158, A1566): Off stops it and keeps the model. */

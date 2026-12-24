@@ -257,6 +257,10 @@ export function SearchOverlay({
     });
   }, [service]);
 
+  useEffect(() => {
+    if (mode !== 'full-text') service.wake();
+  }, [service, mode]);
+
   /** No words, but a filter that lists notes on its own. */
   const browsing = !query.trim() && browsable(filters);
   const asking = Boolean(query.trim()) || browsing;

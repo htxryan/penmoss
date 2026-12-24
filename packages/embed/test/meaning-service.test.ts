@@ -62,6 +62,7 @@ function fakeSource(options: { embedder?: Embedder; ready?: boolean } = {}) {
   });
   const embedder = options.embedder ?? fakeEmbedder();
   const opens: string[] = [];
+  const woken = vi.fn();
   const status = (): MeaningStatus => ({
     enabled,
     state: ready ? 'ready' : 'absent',
@@ -106,6 +107,7 @@ function fakeSource(options: { embedder?: Embedder; ready?: boolean } = {}) {
           if (lease) leases.push(lease);
           return lease;
         },
+        wake: woken,
         close: async () => {
           for (const lease of leases.splice(0)) await lease.release();
         },
@@ -113,7 +115,7 @@ function fakeSource(options: { embedder?: Embedder; ready?: boolean } = {}) {
       return Promise.resolve(opened);
     },
   };
-  return { source, cache, opens };
+  return { source, cache, opens, woken };
 }
 
 /** Waits until the service reports `state`. */
@@ -156,6 +158,18 @@ describe('the embedding service (T76)', () => {
     expect(await client.search('nb', 'bread')).toBeNull();
     await service.stop();
     port1.close();
+  });
+
+  it('wakes the model it has open, and nothing before (A2060)', async () => {
+    const { source, woken } = fakeSource();
+    const service = new MeaningService(source, () => undefined);
+    const calls = serviceCalls(service);
+    await calls.wake();
+    expect(woken).not.toHaveBeenCalled();
+    await service.start();
+    await calls.wake();
+    expect(woken).toHaveBeenCalledOnce();
+    await service.stop();
   });
 
   it('answers null until the model opens, keeping the notes sent before', async () => {

@@ -1,7 +1,7 @@
 /**
  * Search by meaning for `penmoss mcp` over every notebook (PEN-153, A1157, A1350, A1355, A1995):
- * the model opens once in a worker thread, however many notebooks are served, and each notebook
- * has a meaning index of its own over the one vector cache. While this process holds the Mac's one
+ * one model, however many notebooks are served, in a process that is there only while something is
+ * embedded (A2060), and each notebook has a meaning index of its own over the one vector cache. While this process holds the Mac's one
  * indexing lease, `MeaningIndexer` indexes every served notebook, a slice at a time, in turn;
  * without the lease a search embeds only within its small budget. Whoever holds the lease, each
  * notebook claims the vectors its notes use every ten minutes, so the app's compaction keeps them.
@@ -62,7 +62,7 @@ export class SharedMeaning {
     private readonly options: SharedMeaningOptions = {},
   ) {}
 
-  /** Opens the model, once; calls wait for it (about two seconds), so meaning answers. */
+  /** Checks the model's files and reads the vectors, once; calls wait for it, so meaning answers. */
   open(): Promise<void> {
     this.opening ??= this.openModel();
     return this.opening;
@@ -128,7 +128,7 @@ export class SharedMeaning {
 
   private async openModel(): Promise<void> {
     try {
-      const opened = await this.meaning.open('mcp', { thread: true });
+      const opened = await this.meaning.open('mcp', { apart: true });
       if (!opened) return;
       if (!this.serving) {
         await opened.close();

@@ -9,7 +9,7 @@ import type { SettingRecorder } from '../setting-events';
 export interface MeaningIpcDeps {
   readonly meaning: Pick<
     EmbeddingService,
-    'status' | 'update' | 'close' | 'search' | 'setEnabled' | 'removeModel' | 'removeIndex'
+    'status' | 'update' | 'close' | 'search' | 'wake' | 'setEnabled' | 'removeModel' | 'removeIndex'
   > | null;
   readonly recordSetting: SettingRecorder;
 }
@@ -30,6 +30,7 @@ export function registerMeaningIpc(ipc: IpcHandlers, deps: MeaningIpcDeps): void
     if (typeof query !== 'string' || query.length > 2_000 || !parsed) return null;
     return deps.meaning?.search(notebookId, query, parsed) ?? null;
   });
+  ipc.handle('meaningWake', () => deps.meaning?.wake());
   ipc.handle('meaningSetEnabled', async (_call, on) => {
     if (typeof on !== 'boolean' || !deps.meaning) return null;
     const status = await deps.meaning.setEnabled(on);

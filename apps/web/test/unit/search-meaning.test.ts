@@ -37,7 +37,7 @@ function scriptedBridge(initial: DesktopMeaningStatus = READY) {
   const updates: DesktopMeaningNote[][] = [];
   const searches: Array<{ query: string; ids?: readonly string[] }> = [];
   const closes: string[] = [];
-  const state = { hits: [] as DesktopMeaningHit[], floor: 0.28 };
+  const state = { hits: [] as DesktopMeaningHit[], floor: 0.28, wakes: 0 };
   const bridge: DesktopMeaning = {
     status: () => Promise.resolve(status),
     update: (_notebook, notes) => {
@@ -56,6 +56,10 @@ function scriptedBridge(initial: DesktopMeaningStatus = READY) {
     search: (_notebook, query, options) => {
       searches.push({ query, ...(options?.ids ? { ids: options.ids } : {}) });
       return Promise.resolve({ floor: state.floor, hits: state.hits });
+    },
+    wake: () => {
+      state.wakes++;
+      return Promise.resolve();
     },
     setEnabled: () => Promise.resolve(null),
     removeModel: () => Promise.resolve(null),
@@ -313,6 +317,15 @@ describe('the search box with meaning (T77, A1155, A1156)', () => {
     expect(typing).toMatchObject({ preview: true, notice: null });
     expect(ids(typing!.hits)).toHaveLength(3);
     expect(await service.typing(hybrid('backu', { mode: 'semantic' }))).toBeNull();
+  });
+
+  it('has the model woken as Search opens, only where it can answer (A2060)', async () => {
+    const { service, state } = await setup();
+    service.wake();
+    expect(state.wakes).toBe(1);
+    const off = await setup({ status: { ...READY, state: 'off', enabled: false } });
+    off.service.wake();
+    expect(off.state.wakes).toBe(0);
   });
 
   it('says how much meaning covers while it indexes', async () => {

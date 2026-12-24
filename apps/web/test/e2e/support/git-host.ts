@@ -129,6 +129,7 @@ export const MEANING_CALLS = [
   'meaningUpdate',
   'meaningClose',
   'meaningSearch',
+  'meaningWake',
   'meaningSetEnabled',
   'meaningRemoveModel',
   'meaningRemoveIndex',
@@ -592,6 +593,8 @@ export class GitHost {
         return this.meaning && typeof a === 'string' && typeof b === 'string'
           ? this.meaning.search(a, b, c ?? {})
           : null;
+      case 'meaningWake':
+        return null;
       case 'meaningSetEnabled':
         return this.meaning && typeof a === 'boolean' ? this.meaning.setEnabled(a) : null;
       case 'meaningRemoveModel':

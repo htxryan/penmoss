@@ -65,6 +65,8 @@ export interface DesktopMeaning {
     query: string,
     options?: { readonly limit?: number; readonly ids?: readonly string[] },
   ): Promise<{ readonly floor: number; readonly hits: DesktopMeaningHit[] } | null>;
+  /** Search opened: the model, at rest while nothing uses it, is made ready (A2060). */
+  wake(): Promise<void>;
   /** After a key press or click only, main window only (null otherwise; A1158). */
   setEnabled(on: boolean): Promise<DesktopMeaningStatus | null>;
   /**

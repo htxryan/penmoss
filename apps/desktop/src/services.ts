@@ -33,6 +33,8 @@ import { chromiumInit } from './chromium-init';
 import { GitHubToken } from './github-token';
 import { cliCommand, keptLoginPath, LocalAgents, loginShellPath } from './local-agents';
 import { userShell } from './login-path';
+import { forkModel } from './model-fork';
+import { START_MODEL } from './model-port';
 import { NativeHostInstaller } from './native-host-install';
 import { ReleaseNotes } from './release-notes';
 import { createSettingRecorder, type SettingRecorder } from './setting-events';
@@ -153,6 +155,10 @@ export const meaning =
           };
           child.stdout?.on('data', forward);
           child.stderr?.on('data', forward);
+          // Only main can start a process: the service asks for the model's, and gets its port.
+          child.on('message', (message) => {
+            if (message === START_MODEL) child.postMessage(START_MODEL, [forkModel()]);
+          });
           return child;
         },
         onStatus: (status) => broadcast('meaningChanged', status),

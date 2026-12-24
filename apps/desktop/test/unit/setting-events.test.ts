@@ -291,6 +291,7 @@ describe('meaning.enabled (ipc/meaning.ts)', () => {
         update: vi.fn(),
         close: vi.fn(),
         search: vi.fn(),
+        wake: vi.fn(),
         setEnabled: meaningSetEnabled,
         removeModel: vi.fn(),
         removeIndex: vi.fn(),
